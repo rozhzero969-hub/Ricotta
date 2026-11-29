@@ -1,0 +1,246 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld of %lld days had orders": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld من %2$lld أيام فيها طلبات"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld لە %2$lld ڕۆژ داواکاری تێدا بوو"
+          }
+        }
+      }
+    },
+    "Days": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأيام"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ڕۆژ"
+          }
+        }
+      }
+    },
+    "Grade %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدرجة %@"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نمرە %@"
+          }
+        }
+      }
+    },
+    "Items": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأصناف"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کاڵا"
+          }
+        }
+      }
+    },
+    "Monthly report card": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بطاقة التقرير الشهري"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کارتی ڕاپۆرتی مانگانە"
+          }
+        }
+      }
+    },
+    "Open Ricotta to see this month’s numbers.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح ريكوتا لرؤية أرقام هذا الشهر."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ریکۆتا بکەرەوە بۆ بینینی ژمارەکانی ئەم مانگە."
+          }
+        }
+      }
+    },
+    "Open orders, recipes, or Rico from your desktop.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح الطلبات أو الوصفات أو ريكو من سطح المكتب."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داواکاری، ڕێچەتە یان ریکۆ لە سەر مێزەکەتەوە بکەرەوە."
+          }
+        }
+      }
+    },
+    "Orders": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الطلبات"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داواکارییەکان"
+          }
+        }
+      }
+    },
+    "Orders each day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الطلبات كل يوم"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داواکاری هەر ڕۆژێک"
+          }
+        }
+      }
+    },
+    "Recipes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصفات"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ڕێچەتەکان"
+          }
+        }
+      }
+    },
+    "Rico": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ريكو"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ریکۆ"
+          }
+        }
+      }
+    },
+    "Ricotta shortcuts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختصارات ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کورتەڕێکانی ریکۆتا"
+          }
+        }
+      }
+    },
+    "See how your kitchen is doing this month.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اطّلع على أداء مطبخك هذا الشهر."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ببینە چێشتخانەکەت ئەم مانگە چۆنە."
+          }
+        }
+      }
+    },
+    "Streak": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السلسلة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زنجیرە"
+          }
+        }
+      }
+    },
+    "Today’s order": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب اليوم"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داواکاری ئەمڕۆ"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

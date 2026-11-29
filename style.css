@@ -3504,6 +3504,14 @@ html.dark .stock-old{color:#FDBA74}
 }
 @media (max-width:959px){html.mac-shell:not(.mac-full-screen) .topbar{padding-left:92px}}
 @media (min-width:960px){html.mac-shell:not(.mac-full-screen) .login-map-top{padding-top:64px}}
+/* Watch Rico floats over the window like a Mac panel: frosted material, a hairline edge and a soft deep
+   shadow; the live picture sits in a rounded inset. Solid with Reduce Transparency. */
+html.mac-shell .rr-watch-popover{border-radius:14px;border-color:rgba(0,0,0,.1);
+  background:color-mix(in srgb,var(--surface) 80%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 22px 48px -14px rgba(0,0,0,.42),0 4px 12px -4px rgba(0,0,0,.18)}
+html.mac-shell.dark .rr-watch-popover{border-color:rgba(255,255,255,.1)}
+html.mac-shell .rr-watch-screen{border-radius:9px;overflow:hidden;background:#000}
+@media (prefers-reduced-transparency:reduce){html.mac-shell .rr-watch-popover{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* "Always see-through" (html.see-through): the Mac's blurred window background shows behind the page and
    the sidebar, a light tint over the page side. Cards, lists, sheets, menus and fields keep their solid
    surfaces, and buttons drawn straight on the page get a solid base, so text never sits on the wallpaper

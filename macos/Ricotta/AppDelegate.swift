@@ -61,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleTouchID(_:)) {
             menuItem.state = Preferences.useTouchID ? .on : .off
+            // Only on a Mac with Touch ID (kept while it is on, so it can always be turned off).
+            menuItem.isHidden = !Preferences.useTouchID && !MainWindowController.hasTouchID
             return controller?.startupLocked == false
         }
         if menuItem.action == #selector(toggleSeeThrough(_:)) { menuItem.state = Preferences.seeThrough ? .on : .off }
@@ -142,6 +144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let icons = add(view, String(localized: "App Icon"), nil)
         icons.submenu = NSMenu(title: String(localized: "App Icon"))
         for icon in AppIconChoice.allCases {
+            if icon == AppIconChoice.allCases.first(where: { $0.group == icon.group }) {
+                if icon != AppIconChoice.allCases.first { icons.submenu!.addItem(.separator()) }
+                icons.submenu!.addItem(.sectionHeader(title: icon.group.title))
+            }
             let item = add(icons.submenu!, icon.title, #selector(chooseAppIcon(_:)), target: self)
             item.representedObject = icon.rawValue
             item.image = icon.preview(size: 18)

@@ -39,15 +39,32 @@ if there is no Open button: try to open it once, then go to **System Settings > 
   only while loading, then solid like the website. On: the page background and the sidebar stay see-through; cards,
   lists, sheets and buttons stay solid. Only the person's own choice is ever saved, so a choice made before the default
   changed is kept.
-- **Theme**: Ricotta, Shayda Cosmetic, or Shayda Beauty. These choices stay on the Mac. Each has a native loading animation that respects Reduce Motion. The browser and phone always use the standard Ricotta appearance.
-- **App icon**: the default Ricotta icon or one of nine supplied choices grouped into Cosmetic, Beauty, and Ricotta. The choice affects the running app’s Dock icon.
-- **Desktop widget**: choose **Ricotta shortcuts** in the macOS widget gallery. The small widget opens Orders; the medium widget links to Orders, Recipes, and Rico. The shortcuts still require the app’s normal sign-in and permissions.
-- **Touch ID**: after signing in with your PIN, enable **Ricotta → Unlock with Touch ID**. On launch the app checks your fingerprint through macOS before opening the site. **Use PIN** clears this Mac app’s saved session before opening the sign-in page. Ricotta never stores the PIN or fingerprint, and Touch ID does not extend the server session.
-- **Rico notifications**: open **Rico → Scheduled → Turn on notifications** and allow alerts in macOS. The custom chime and banners work while Ricotta is running and signed in, including when its window is closed. When Ricotta is quit, use a device with web push enabled. macOS Focus and notification preferences still apply.
-
-- **Notifications.** Web push does not work inside a WKWebView app on macOS (`PushManager` is not available to the
-  page), and native push would need Apple's push service with a paid developer account. The website in Safari or
-  Chrome (or the Home Screen app on iPhone) stays the way to get Ricotta's notifications.
+- **Theme**: Ricotta (the app's normal green look, the default), Shayda Cosmetic or Shayda Beauty, from View > Theme
+  or Ricotta's Settings > Look > Theme and app icon. The choice stays on this Mac; browsers, phones and the iPhone app
+  always use the Ricotta look.
+- **App icon**: the default Ricotta icon or one of nine others, in three groups (Ricotta, Shayda Cosmetic, Shayda
+  Beauty) in both View > App Icon and Settings. Each is drawn on Apple's icon grid so it sits in the Dock at the same
+  size as other apps. Only the running app's Dock icon changes (changing the app bundle would break its signature).
+- **Loading**: the see-through window with the chosen icon in the middle, which settles in once; a small spinner joins
+  it only if loading takes longer than a moment. Nothing moves with Reduce Motion. If macOS ends the page's process,
+  Ricotta loads again by itself once.
+- **Desktop widgets** (in the widget gallery): **Ricotta shortcuts** (small: Orders; medium: Orders, Recipes, Rico)
+  and **Monthly report card** (large: this month's grade, orders, days, items, streak and orders per day). The report
+  card shows the kitchen's real numbers, written by the app each time it loads the order history, and is refreshed
+  only then and when the month ends. The widgets only open the app; the app's normal sign-in still applies.
+- **Touch ID** (optional): after signing in with your PIN, turn on **Ricotta > Unlock with Touch ID** (shown only on a
+  Mac with Touch ID). On launch the app asks for your fingerprint before it opens the page. **Use PIN** removes this
+  Mac app's saved session and opens the sign-in. Ricotta never stores the PIN or fingerprint, and Touch ID does not
+  extend the server session. It is a lock on this app, not encryption: someone signed in to your Mac account could
+  still turn it off.
+- **Rico reminders**: Rico > Scheduled > Turn on notifications, then allow alerts in macOS. The banners (with Rico's
+  own chime) come while Ricotta is running, also with its window closed; clicking one opens Rico. When Ricotta is quit
+  there are none: web push does not work inside a WKWebView app on macOS, and native push would need Apple's push
+  service with a paid developer account, so the website in Safari or Chrome (or the iPhone app) stays the way to get
+  reminders then.
+- **Watch Rico**: the floating viewer of Rico's browser reads frames from the Rico helper on this Mac
+  (127.0.0.1:17692) through a fixed native bridge: only `/ready` and `/frame` with a valid ticket, no redirects,
+  read off the main thread.
 - No App Store or notarised build: there is no paid developer account.
 
 ## Testing against a local Lab
