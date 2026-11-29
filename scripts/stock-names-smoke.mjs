@@ -49,4 +49,8 @@ const got = cleanFixes({ fixes: [
 assert.deepEqual(got.map(x=>x.name), ['Mozarella - پەنیری مۆزارێلا'], 'numbers changed, no change, unknown names and duplicates are dropped');
 assert.deepEqual(cleanFixes({ nope: 1 }, sent), []);
 assert.deepEqual(cleanFixes(null, sent), []);
+// Kurdish first, English second: the English goes first.
+assert.ok(codes('لیمۆ - Lemon').includes('order'));
+assert.equal(fixed('لیمۆ - Lemon'), 'Lemon - لیمۆ');
+assert.ok(!codes('Lemon - لیمۆ').includes('order'));
 console.log('Stock names PASS: spacing, separator, mixed letters, digits, glued words and one-language names are found with the right name to copy; correct and Arabic names are left alone; AI fixes only for names sent, real changes and the same numbers');
