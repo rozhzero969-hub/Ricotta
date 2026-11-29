@@ -365,8 +365,8 @@ const WARN: Record<string, (w: any) => string> = {
 async function onButton(d: any, chat: number, who: string, cb: any) {
   const data = String(cb.data ?? "");
   await tg("answerCallbackQuery", { callback_query_id: cb.id });
-  const tact = data.match(/^(tap|tapy|tcx):([0-9a-f-]{36})$/);
-  if (tact) return tApprove(d, chat, who, tact[1], tact[2], cb);
+  const tact = data.match(/^(tap|tapy|tcx):([0-9a-f-]{36})(?::([0-9]+))?$/);
+  if (tact) return tApprove(d, chat, who, tact[1], tact[2], cb, tact[3] === undefined ? undefined : Number(tact[3]));
   if (/^(nt|tx|ta|tundo|ty|tyy|tyn|tsend|tsendok|tp:\d+|tz:\d+|ti:\d+|tu:\d+)$/.test(data)) return tButton(d, chat, who, data, cb);
   // Approve or cancel a receipt Rico filled in.
   const act = data.match(/^(ap|apy|cx):([0-9a-f-]{36})(?::([0-9]+))?$/);
@@ -374,7 +374,8 @@ async function onButton(d: any, chat: number, who: string, cb: any) {
     const { data: r } = await d.from("app_rr_receipts").select("*").eq("id", act[2]).maybeSingle();
     if (!r) { await say(chat, "That receipt is no longer here."); return; }
     const version = act[3] === undefined ? undefined : Number(act[3]);
-    if (version !== undefined && version !== r.version) {
+    // A button always names the photo it was sent with; an older button without one never approves.
+    if ((version === undefined && act[1] !== "cx") || (version !== undefined && version !== r.version)) {
       await say(chat, "This receipt was updated. Open the latest photo or check it in Orders.");
       return;
     }
@@ -713,17 +714,21 @@ const tWarn = (w: any) => w.code === "pressed" ? "Rico already pressed Move it f
   : w.code === "unusualLow" ? `Item ${w.line}: far less than ${w.zone ? esc(w.zone) + " usually gets" : "usual"} (about ${num(w.usual.qty, 3)} ${esc(w.usual.unit)}). A typo?`
   : w.code === "newRoute" ? `Item ${w.line}: never went from ${esc(w.from)} to ${esc(w.to)} in the last 3 weeks${w.usualTo?.length ? `; it usually goes to ${esc(w.usualTo.join(", "))}` : ""}. The right storage?` : w.code === "yesterday" ? "Recorded for yesterday" : w.code;
 /* Approve (asked once more) or cancel a transfer Rico filled in. */
-async function tApprove(d: any, chat: number, who: string, kind: string, id: string, cb: any) {
+async function tApprove(d: any, chat: number, who: string, kind: string, id: string, cb: any, version?: number) {
   const { data: r } = await d.from("app_rr_transfers").select("*").eq("id", id).maybeSingle();
   if (!r) { await say(chat, "That transfer is no longer here."); return; }
   if (!(await canTransfer(d, who))) { await say(chat, "Transfers aren't turned on for this account."); return; }
+  if ((version === undefined && kind !== "tcx") || (version !== undefined && version !== r.version)) {
+    await say(chat, "This transfer was updated. Open the latest photo or check it in Orders.");
+    return;
+  }
   if (kind === "tap") {
     const ws = (r.warnings ?? []).filter((w: any) => w.code !== "yesterday").map((w: any) => "• " + tWarn(w)).join("\n");
     await say(chat, `Are you sure? Move ${(r.lines ?? []).length} item(s) <b>${esc(r.from_zone)} → ${esc(r.to_zone)}</b>${r.yesterday ? ", recorded for yesterday" : ""}?${ws ? "\n\n" + ws : ""}`,
-      [[{ text: "Yes, approve and move", data: "tapy:" + r.id }, { text: "Cancel transfer", data: "tcx:" + r.id }]]);
+      [[{ text: "Yes, approve and move", data: "tapy:" + r.id + ":" + r.version }, { text: "Cancel transfer", data: "tcx:" + r.id + ":" + r.version }]]);
     return;
   }
-  const res = kind === "tapy" ? await approveTransfer(d, r, who) : await cancelTransfer(d, r, who);
+  const res = kind === "tapy" ? await approveTransfer(d, r, who, version) : await cancelTransfer(d, r, who);
   await tg("editMessageReplyMarkup", { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
   await say(chat, res.error ? (res.error === "too_late" ? "Too late: Rico already moved it." : res.error === "not_waiting" ? "This transfer isn't waiting for approval any more." : "That didn't work. Try in the app.")
     : kind === "tapy" ? `Approved. Rico checks the stock again and moves <b>${esc(r.from_zone)} → ${esc(r.to_zone)}</b> now.` : "Cancelled. Rico clears it; nothing was moved.");
@@ -739,7 +744,7 @@ async function transferEvent(d: any, r: any, event: string) {
     if (photos.length) await sendPhotos(chat, photos.map((p: any) => p.url));
     const ws = (r.warnings ?? []).filter((w: any) => w.code !== "yesterday").map((w: any) => "• " + tWarn(w)).join("\n");
     await say(chat, `Rico filled in this transfer in Ricotta Restaurant. Nothing has moved yet.\n\n${head}\n${lines}${ws ? "\n\n" + ws : ""}`,
-      [[{ text: "Approve and move", data: "tap:" + r.id }, { text: "Cancel", data: "tcx:" + r.id }]]);
+      [[{ text: "Approve and move", data: "tap:" + r.id + ":" + r.version }, { text: "Cancel", data: "tcx:" + r.id + ":" + r.version }]]);
     return;
   }
   if (event === "moved") {
