@@ -159,6 +159,15 @@ async function run(){
     await page.locator('#tfSmartEntry').focus();
     await page.waitForTimeout(100);
     assert.equal(await page.evaluate(near, target),true,'the player never jumps around on its own');
+    // Right-click: bigger or smaller, Check now, Stop Rico and close, in a small menu.
+    await preview.click({button:'right'});
+    await page.locator('#ctxLayer [data-ctx=size]').waitFor();
+    assert.ok(await page.locator('#ctxLayer [data-ctx=close]').count(), 'close is in the menu');
+    await page.locator('#ctxLayer [data-ctx=size]').click();
+    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth >= 580);
+    await preview.click({button:'right'});
+    await page.locator('#ctxLayer [data-ctx=size]').click();
+    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 330);
     await page.setViewportSize({width:390,height:720});
     await page.waitForFunction(()=>{
       const popup = document.getElementById('rrWatchFloating');

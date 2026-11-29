@@ -99,6 +99,13 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await macSay('notifications-on');
   await sched.locator('.sched-delivery').waitFor({state:'detached'});
   await page.keyboard.press('Escape'); await sched.waitFor({state:'detached'});
+  // Settings: the Mac app says whether macOS shows its alerts (never the browser message).
+  await page.evaluate(()=>goView('settings'));
+  await page.locator('.mac-notif-row').waitFor();
+  assert.equal(await page.locator('.mac-notif-state').count(),1,'On is shown when macOS allows alerts');
+  assert.doesNotMatch(await page.locator('#mainContent').innerText(),/This browser can/);
+  await macSay('notifications-off');
+  await page.locator('#macNotifOn').waitFor();
   assert.deepEqual(errors,[]);await ctx.close();}
  // Desktop tooltip uses real Order controls, and all 22 scenes render without duplicate live IDs.
  {const {ctx,page,errors}=await open({});

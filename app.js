@@ -4764,6 +4764,12 @@ function renderPrivacySettings(){
 const reminderTimeLabel = time=>formatStoredIraqTime(time || DEFAULT_REMINDER_TIME);
 /* Notifications are this phone's: one switch. On, it gets Rico's messages and the suppliers' reminders. */
 function renderNotifSettings(){
+  // The Mac app: alerts come from macOS (not the browser). Say whether they are on, and offer Turn on only when off.
+  if(macShell()){
+    if(macNotifications === null) setTimeout(()=>window.webkit?.messageHandlers?.ricotta?.postMessage('notifications-status'), 0);
+    const on = macNotifications === true;
+    return `<div class="section-title">${esc(t('settingsGroup_notif'))}</div><div class="form-card"><div class="check-row preference-row has-ico mac-notif-row">${setIcon('notif')}<span>${esc(t('macNotifTitle'))}<small>${esc(macNotifications === null ? t('macNotifChecking') : on ? t('macNotifOn') : t('macNotifOff'))}</small></span>${macNotifications === false ? `<button type="button" class="btn btn-ghost" id="macNotifOn">${esc(t('notifEnable'))}</button>` : on ? `<span class="mac-notif-state">${esc(t('switchOn'))}</span>` : ''}</div></div>`;
+  }
   const note = !pushConfigured() ? t('notifNotConfigured') : !pushStatus.supported ? t('notifUnsupported') : '';
   return `<div class="section-title">${esc(t('settingsGroup_notif'))}</div><div class="form-card">${note ? `<div class="notif-sub">${esc(note)}</div>` : `<label class="check-row preference-row has-ico"><input type="checkbox" id="pushSwitch" ${pushStatus.subscribed ? 'checked' : ''}>${setIcon('notif')}<span>${esc(t('notifSwitch'))}<small>${esc(state.account === 'ahmad' && !canOpen('order') ? t('notifSwitchHintRecipes') : t('notifSwitchHint'))}</small></span></label>`}</div>`;
 }
@@ -4788,7 +4794,11 @@ document.addEventListener('pointerdown', e=>{
   const done = ()=>{ box.classList.remove('pressing'); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t=>box.removeEventListener(t, done)); };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t=>box.addEventListener(t, done));
 }, true);
+// When macOS answers (or alerts are turned on), Settings shows the new state where it is.
+window.addEventListener('ricotta-mac-notifications', ()=>{ if(state.view === 'settings' && document.querySelector('.mac-notif-row')) keepRowInPlace('.mac-notif-row', render); });
 function attachNotifEvents(){
+  const mac = document.getElementById('macNotifOn');
+  if(mac) mac.onclick = ()=>{ mac.disabled = true; window.webkit?.messageHandlers?.ricotta?.postMessage('enable-rico-notifications'); };
   const box = document.getElementById('pushSwitch');
   if(box) box.onchange = async ()=>{
     box.disabled = true;

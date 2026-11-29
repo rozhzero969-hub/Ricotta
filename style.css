@@ -2878,7 +2878,7 @@ html.dark .help-pop{box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 .5px rgba
    does sits right after its name instead of looking like a second button beside the switch. */
 .settings-page .preference-row>.set-ico,.settings-page .set-head>.set-ico,.rico-set-row>.set-ico{align-self:center;margin-top:0}
 .settings-page .set-head{align-items:center}
-.settings-page .form-card:not(.rs-card){padding-block:6px}
+.settings-page .form-card:not(.rs-card):not(.settings-rows){padding-block:6px}
 .settings-page .form-card:not(.rs-card)>.check-row,.settings-page .form-card:not(.rs-card)>.dark-row{position:relative;margin:0;min-height:52px;padding:10px 0}
 .settings-page .form-card:not(.rs-card)>:is(.check-row,.dark-row)+:is(.check-row,.dark-row)::before{content:'';position:absolute;top:0;inset-inline:42px 0;border-top:.5px solid var(--line)}
 .settings-page .form-card:not(.rs-card)>.dark-row{padding-bottom:12px}
@@ -3939,3 +3939,12 @@ html.dark .rc-kind.free{color:#8ec2ff}
 /* Scheduled: when each task runs next, under its rule. */
 .sched-next{display:block;margin-top:2px;color:var(--tint);font-weight:500}
 .mem-routine.off .sched-next{display:none}
+
+/* Windows key names are joined with a small +, as Windows writes them (Ctrl + K). */
+.kbd-plus{margin:0 2px;color:var(--ink-faint);font-size:.75rem}
+
+/* Mac app: whether macOS shows Ricotta's alerts, with Turn on only when they are off. */
+.mac-notif-row{cursor:default}
+.mac-notif-row .btn{flex:none;min-height:34px;padding:0 14px;font-size:.9375rem}
+.mac-notif-state{flex:none;font-size:.9375rem;color:var(--ok-ink);font-weight:500}
+html.dark .mac-notif-state{color:var(--ok)}
