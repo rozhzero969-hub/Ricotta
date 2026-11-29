@@ -359,7 +359,8 @@ assert.equal(whatsappCalls[0].body.type, 'text');
 assert.equal(whatsappCalls[0].body.text.body, '[TEST] Bakery\nNew order from Ricotta:\n• Burger bread: 24 piece\n• Toast bread: 2 piece', 'usual amounts plus the named one');
 assert.equal(ricoOrders.length, 1);
 assert.equal(ricoOrders[0].status, 'sent');
-assert.equal(ricoOrders[0].message_id, 'wamid.test1');
+assert.deepEqual(ricoOrders[0].message_ids, ['wamid.test1']);
+assert.ok(!('message_id' in ricoOrders[0]), 'only message_ids is written');
 assert.match(ricoOrders[0].reason, /usual amounts .*based on the last 3 orders.*with the amounts Rozh named/);
 const toolResult = JSON.parse(requests.filter(r => r.url === 'https://api.anthropic.com/v1/messages').at(-1).body.messages.at(-1).content[0].content);
 assert.deepEqual(toolResult.results[0].lines, ['Burger bread: 24 piece', 'Toast bread: 2 piece']);
@@ -499,30 +500,36 @@ assert.equal(requests.slice(beforeNoHaiku).some(r => new URL(r.url).hostname ===
   assert.match(_internals.MANUAL, /Ahmad \(who runs the minibar/); assert.ok(_internals.TOOLS.some(t => t.name === 'minibar_stock'), 'Rico reads Ahmad\'s minibar stock');
 }
 
-// Chat saves a clearly specified repeating task directly, without a confirmation card.
+// Chat shows a task as a card: nothing is saved or changed until the person taps Save.
 {
   const world = await _internals.loadWorld(db, session);
   const schedule = {kind:'remind',text:'Check stock',time:'22:00',days:[1,4]};
-  const run = (w, args) => _internals.runTool(db,w,'schedule_task',args,()=>assert.fail('no extra card'),false);
+  const cards = [];
+  const run = (w, args) => _internals.runTool(db,w,'schedule_task',args,e=>cards.push(e.proposal),false);
   assert.equal((await run(world,{kind:'remind',text:'Check stock'})).error,'when');
   assert.equal((await run(world,{...schedule,days:[null,4]})).error,'days');
-  assert.equal(routines.length,0);
   const result = await run(world,schedule);
-  assert.equal(result.saved,true);
+  assert.equal(result.shown,true);
   assert.match(result.when,/Mon, Thu.*10:00 PM/);
-  assert.equal(world.acted,true,'provider retries do not restart a saved task');
-  assert.deepEqual(routines.map(r=>[r.account,r.time,r.days]), [['rozha','22:00',[1,4]]]);
-  assert.equal((await run(world,schedule)).saved,true);
-  assert.equal(routines.length,1,'an identical schedule stays a single task');
-  const edit = (w, args) => _internals.runTool(db,w,'change_scheduled_task',args,()=>{},false);
-  assert.equal((await edit(world,{task:'Check stock',action:'reschedule',time:'23:15'})).saved,true);
-  assert.deepEqual([routines[0].time,routines[0].days],['23:15',[1,4]],'chat edits the exact schedule and preserves the days');
-  assert.equal((await edit(world,{task:'Check stock',action:'pause'})).enabled,false);
+  assert.equal(routines.length,0,'a schedule waits for the person to tap Save');
+  assert.deepEqual([cards.at(-1).kind,cards.at(-1).routine.time,cards.at(-1).routine.days],['routine','22:00',[1,4]]);
+  const once = await run(world,{kind:'remind',text:'Call the baker',in_seconds:600});
+  assert.equal(once.shown,true); assert.ok(cards.at(-1).routine.runAt,'a one-off card carries its moment');
+  routines.push({id:'33333333-3333-4333-8333-333333333333',account:'rozha',kind:'remind',text:'Check stock',time:'22:00',days:[1,4],enabled:true,last_run_day:null,run_at:null,supplier_ids:[],updated_at:new Date().toISOString()});
+  const saved = await _internals.loadWorld(db, session);
+  const changes = [];
+  const edit = (w, args) => _internals.runTool(db,w,'change_scheduled_task',args,e=>changes.push(e.proposal),false);
+  assert.equal((await edit(saved,{task:'Check stock',action:'reschedule',time:'23:15'})).shown,true);
+  assert.deepEqual(changes.at(-1).body,{text:'Check stock',time:'23:15',days:[1,4]},'the card keeps the days');
+  assert.equal(routines[0].time,'22:00','nothing changes before Save');
+  assert.equal((await edit(saved,{task:'Check stock',action:'pause'})).shown,true);
+  assert.deepEqual(changes.at(-1).body,{enabled:false});
   const yunis = await _internals.loadWorld(db,{id:'y',account:'yunis',deviceId:null,roles:['assistant']});
   assert.equal((await edit(yunis,{task:routines[0].id,action:'resume'})).error,'not_unique','chat cannot edit another account’s task');
   const question = await run(world,{kind:'ask',text:'What is low?',time:'21:30',days:[0]});
   assert.match(question.note,/after they tap/);
   const ahmad = await _internals.loadWorld(db,{id:'a',account:'ahmad',deviceId:null,roles:['assistant']});
   assert.equal((await run(ahmad,{...schedule,kind:'prepare_order',suppliers:['Supplier']})).error,'no_access');
+  routines.length = 0;
 }
 console.log('Rico provider smoke: PASS (History and Record roles inside Rico; Rico sends test orders by WhatsApp to Rozh only; Claude Haiku first with tool calls, thinking and caching; free AIs take over on no credit, rejected key, busy or slow; Admin AI states and tokens, never keys; Gemini, Groq tool calls, Groq-to-Gemini fallback (never twice), mood tags dropped (any shape), Kurdish to Gemini, a photo to Haiku or Gemini but never Groq, quick answers, draft check, insights, empty response)');

@@ -784,8 +784,17 @@
     }
     if(path.startsWith('rico-routines/')){
       const id = path.split('/')[1], r = (db.routines || []).find(x=>x.id === id);
-      if(!r) return json({error:'not_found'}, 404);
-      if(method === 'PUT'){ r.enabled = !!body.enabled; save(); return json({ok:true}); }
+      if(!r || (account !== 'rozha' && r.account !== account)) return json({error:'not_found'}, 404);
+      if(method === 'PUT' && typeof body.enabled === 'boolean' && Object.keys(body).length === 1){ r.enabled = body.enabled; save(); return json({ok:true}); }
+      if(method === 'PUT'){
+        // An edit (Scheduled, or a change card from Rico): the text and the timing, like the API.
+        const text = String(body.text || '').trim().slice(0, 200), at = body.runAt ? Date.parse(body.runAt) : NaN;
+        if(!text || (r.runAt ? !Number.isFinite(at) || at <= Date.now() : !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time || '') || !Array.isArray(body.days) || !body.days.length)) return json({error:'invalid_input'}, 400);
+        r.text = text;
+        if(r.runAt){ r.runAt = new Date(at).toISOString(); r.time = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Baghdad', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(at); }
+        else { r.time = body.time; r.days = [...new Set(body.days.map(Number))].sort(); }
+        save(); return json({ok:true});
+      }
       if(method === 'DELETE'){ db.routines = db.routines.filter(x=>x.id !== id); save(); return json({ok:true}); }
     }
     if(path.startsWith('rico-rules/') && method === 'DELETE'){ db.rules = (db.rules || []).filter(r=>r.id !== path.split('/')[1]); return json({ok:true}); }
