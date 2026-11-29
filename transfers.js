@@ -1137,17 +1137,28 @@ async function tfPost(r, codes, ask = true){
   const gen = tf.gen;
   codes = [...new Set(codes)];
   const sendDay = tfToday();
-  let res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:codes}});
+  // What the screen said (Send, or Send and move): the server refuses if the setting changed since.
+  const auto = featureOn('tfAuto');
+  let res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:codes, auto}});
   if(gen !== tf.gen || res.stale) return null;
+  if(!res.ok && res.data?.error === 'approval_setting_changed') return tfSettingChanged(res);
   if(ask && !res.ok && res.data?.error === 'needs_confirmation'){
     const more = (res.data.warnings || []).filter(w=>!codes.includes(w.code));
     if(!more.length) return res;
     if(!await showConfirm(tfSummary(r, more.map(w=>tfWarnText(w, r))), {title:t('rrSureTitle'), okLabel:t('rrSendAnyway'), okClass:'btn-danger', wide:true})) return null;
     if(gen !== tf.gen) return null;
     if(tfToday() !== sendDay){ toast(t('tfBatchChanged'), 'warn'); return null; }
-    res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:[...codes, ...more.map(w=>w.code)]}});
+    res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:[...codes, ...more.map(w=>w.code)], auto}});
+    if(!res.ok && res.data?.error === 'approval_setting_changed') return tfSettingChanged(res);
   }
   return gen === tf.gen && !res.stale ? res : null;
+}
+/* "Move without asking again" was changed on another device: this one learns it, nothing is sent. */
+function tfSettingChanged(res){
+  if(typeof res.data?.auto === 'boolean') state.settings = {...state.settings, tfAuto:res.data.auto};
+  toast(t('tfAutoChanged'), 'warn', {ms:6000});
+  render();
+  return null;
 }
 
 /* ---------- A sent transfer ---------- */
@@ -1207,8 +1218,8 @@ function attachTransferView(){
       ? await showConfirm(tfSummary(r, ws), {title:t('tfApproveTitle')(r.lines.length), okLabel:t('tfApprove'), okClass:'btn-primary', enter:true, wide:true})
       : await showConfirm(esc(t('tfCancelAsk')), {okLabel:t('tfCancelOne'), okClass:'btn-danger'});
     if(!ok) return;
-    const res = await api(`transfers/${r.id}/${action}`, {method:'POST', body:{}});
-    if(!res.ok){ toast(res.data?.error === 'too_late' ? t('tfTooLate') : t('saveFailed'), 'error'); tfLoad(true); return; }
+    const res = await api(`transfers/${r.id}/${action}`, {method:'POST', body:action === 'approve' ? {version:r.version} : {}});
+    if(!res.ok){ toast(res.data?.error === 'too_late' ? t('tfTooLate') : res.data?.error === 'changed_elsewhere' ? t('rrChangedReload') : t('saveFailed'), 'error'); tfLoad(true); return; }
     Object.assign(r, res.data); render();
   };
   const ap = document.getElementById('tfApprove'); if(ap) ap.onclick = ()=>act('approve');

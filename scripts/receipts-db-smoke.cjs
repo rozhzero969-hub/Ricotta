@@ -13,12 +13,38 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  assert.equal((await q("select has_function_privilege('authenticated','app_internal_rr_claim(text)','execute') as a"))[0].a,false);
  // Yunis may be given Receipts.
  await db.exec("update app_accounts set roles=array['history','receipts'] where id='yunis'");
- const ins=(inv,status,ago='0')=>db.exec(`insert into app_rr_receipts(created_by,status,supplier,invoice,lines,sent_at,created_at,approved_by,approved_at) values('rozha','${status}','Jabal Amman','${inv}','[]',now()-interval '${ago} minutes',now()-interval '${ago} minutes',${status === 'approved' ? "'rozha',now()" : 'null,null'})`);
+ const photo=`[{"kind":"before","path":"x","at":"${new Date().toISOString()}"}]`;
+ // An approved one is approved the only way there is: from review, by a person, after a fresh photo.
+ const ins=async(inv,status,ago='0')=>{
+  await db.exec(`insert into app_rr_receipts(created_by,status,supplier,invoice,lines,sent_at,created_at,photos) values('rozha','${status === 'approved' ? 'review' : status}','Jabal Amman','${inv}','[]',now()-interval '${ago} minutes',now()-interval '${ago} minutes','${photo}')`);
+  if(status === 'approved') await db.exec(`update app_rr_receipts set status='approved',approved_by='rozha',approved_at=now() where invoice='${inv}'`);
+ };
  await ins('1','queued','10'); await ins('2','queued','5'); await ins('3','approved','1'); await ins('4','draft');
  // A person always approves: never Rico himself, never without a name; the switch can't be turned on.
- await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines) values('rozha','approved','Jabal Amman','70','[]')"),/person_approves/);
- await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines,approved_by,approved_at) values('rozha','saved','Jabal Amman','71','[]','auto',now())"),/person_approves/);
+ await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines) values('rozha','approved','Jabal Amman','70','[]')"),/person_approves|rico_steps/);
+ await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines,approved_by,approved_at) values('rozha','saved','Jabal Amman','71','[]','auto',now())"),/person_approves|rico_steps/);
  await assert.rejects(db.exec("update app_rr_helper set auto_approve=true"),/never_auto/);
+ // No way around it: never created approved, never approved from anything but review or without a fresh
+ // photo of this send, never saving before approval, never saved before Save was pressed, and Save is
+ // pressed once per send, only after a person approved.
+ await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines,approved_by,approved_at) values('rozha','approved','Jabal Amman','72','[]','rozha',now())"),/rico_steps/);
+ await db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines,sent_at) values('rozha','filling','Jabal Amman','73','[]',now()-interval '5 minutes')");
+ const step=(set)=>db.exec(`update app_rr_receipts set ${set} where invoice='73'`);
+ await assert.rejects(step("status='approved',approved_by='rozha',approved_at=now()"),/rico_steps/,'not approved while filling');
+ await step("status='review'");
+ await assert.rejects(step("status='approved',approved_by='rozha',approved_at=now()"),/rico_steps/,'not approved without a photo');
+ await step(`photos='[{"kind":"before","path":"x","at":"${new Date(Date.now()-3600e3).toISOString()}"}]'`);
+ await assert.rejects(step("status='approved',approved_by='rozha',approved_at=now()"),/rico_steps/,'not approved on a photo from an earlier send');
+ await step(`photos='${photo}'`);
+ await assert.rejects(step("status='saving'"),/rico_steps/,'not saving before approval');
+ await assert.rejects(step("pressed_at=now()"),/rico_steps/,'Save is never pressed before approval');
+ await step("status='approved',approved_by='yunis',approved_at=now()");
+ await assert.rejects(step("status='saved'"),/rico_steps/,'not saved before Save was pressed');
+ await step("status='saving'"); await step("pressed_at=now()");
+ await assert.rejects(step("pressed_at=now()+interval '1 second'"),/rico_steps/,'Save is pressed once per send');
+ await step("status='saved',saved_at=now()");
+ assert.equal((await q("select status from app_rr_receipts where invoice='73'"))[0].status,'saved');
+ await db.exec("delete from app_rr_receipts where invoice='73'");
  // Approved ones first (they only need saving), then the oldest queued one; each is taken once.
  const take=async()=> (await q('select invoice,status from app_internal_rr_claim()'))[0];
  assert.deepEqual(await take(),{invoice:'3',status:'saving'});
@@ -50,10 +76,23 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  // takes approved ones first, each once; every step is in his activity record as a transfer; Yunis may be
  // given Transfers.
  await db.exec("update app_accounts set roles=array['history','transfers'] where id='yunis'");
- const tins=(st,ago='0',extra='')=>db.query(`insert into app_rr_transfers(created_by,status,from_zone,to_zone,lines,sent_at${extra?',approved_by,approved_at':''}) values('rozha','${st}','Main Storage','Minibar','[{"item":"Lemon","unit":"کیلۆ","qty":2}]',now()-interval '${ago} minutes'${extra?",'rozha',now()":''}) returning id`);
- await assert.rejects(db.exec("insert into app_rr_transfers(created_by,status,from_zone,to_zone) values('rozha','approved','Main Storage','Minibar')"),/person_approves/);
+ const tins=async(st,ago='0',extra='')=>{
+  const r=await db.query(`insert into app_rr_transfers(created_by,status,from_zone,to_zone,lines,sent_at,photos) values('rozha','${extra?'review':st}','Main Storage','Minibar','[{"item":"Lemon","unit":"کیلۆ","qty":2}]',now()-interval '${ago} minutes','${photo}') returning id`);
+  if(extra) await db.exec(`update app_rr_transfers set status='${st}',approved_by='rozha',approved_at=now() where id='${r.rows[0].id}'`);
+  return r;
+ };
+ await assert.rejects(db.exec("insert into app_rr_transfers(created_by,status,from_zone,to_zone) values('rozha','approved','Main Storage','Minibar')"),/person_approves|rico_steps/);
  await assert.rejects(db.exec("insert into app_rr_transfers(created_by,status,from_zone,to_zone) values('rozha','draft','Main Storage','Main Storage')"),/two_zones/);
  await assert.rejects(db.exec("insert into app_rr_transfers(created_by,status,from_zone,to_zone) values('rozha','draft','Main Storage','نانی بەیانی (Breakfast)')"),/no_breakfast/);
+ // The same steps for transfers, except that "Move without asking again" approves at sending.
+ const t1=(await tins('filling','0')).rows[0].id, tstep=(set)=>db.exec(`update app_rr_transfers set ${set} where id='${t1}'`);
+ await assert.rejects(tstep("approved_by='rozha',approved_at=now()"),/rico_steps/,'approved early only with Move without asking again');
+ await assert.rejects(tstep("status='moving',approved_by='rozha',approved_at=now()"),/rico_steps/,'never moving without approval');
+ await tstep("auto=true,approved_by='rozha',approved_at=now()"); await tstep("status='moving'");
+ await assert.rejects(tstep("status='moved'"),/rico_steps/,'not moved before Move it was pressed');
+ await tstep("pressed_at=now()"); await assert.rejects(tstep("pressed_at=now()+interval '1 second'"),/rico_steps/,'Move it is pressed once');
+ await tstep("status='moved',moved_at=now()");
+ await db.exec(`delete from app_rr_transfers where id='${t1}'`);
  await tins('queued','10'); await tins('approved','1','yes');
  const ttake=async()=> (await q("select status,mode from app_internal_rr_claim_transfer('real')"))[0];
  assert.deepEqual(await ttake(),{status:'moving',mode:null});
@@ -61,5 +100,5 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  assert.equal(await ttake(),undefined);
  assert.ok((await q("select count(*)::int n from app_rr_events where what='transfer' and status='filling'"))[0].n>=1);
  assert.equal((await q("select has_table_privilege('authenticated','app_rr_transfers','select') as a"))[0].a,false);
- console.log('Receipts DB PASS: a person always approves, private tables, practice/real mode, activity record, Yunis role, claim order and once only, one invoice at a time, stop switch, stuck and 60-day clean-up, live signal');
+ console.log('Receipts DB PASS: a person always approves, every step in order (approve from review with a fresh photo, Save and Move it once, saved only after pressing), private tables, practice/real mode, activity record, Yunis role, claim order and once only, one invoice at a time, stop switch, stuck and 60-day clean-up, live signal');
 })().catch(e=>{console.error(e);process.exit(1);});

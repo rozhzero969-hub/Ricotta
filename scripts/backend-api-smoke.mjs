@@ -427,6 +427,74 @@ try {
   assert.equal(rechecked.photos.length,1,'only the new photo is shown to approve');
   assert.equal((await receiptRequest('approve',{version:3})).status,409,'approval of the old version is refused');
   assert.equal((await receiptRequest('approve',{version:rechecked.version})).status,200);
+  // Safety rules on the server. A person approves the version and the photo they saw; Save is pressed
+  // once per send and only after a person approved; "saved" only after Save was pressed.
+  {
+    const id = '1f9a713e-183c-470b-9e55-8ba6e7ed1e01', sentAt = new Date(Date.now()-60000).toISOString();
+    const row = {id, status:'review', created_by:'rozha', supplier:'Test supplier', invoice:'19', zone:'Main Storage', currency:'IQD',
+      lines:[{item:'Cups',unit:'piece',qty:2,cost:100}], sent_at:sentAt, photos:[], log:[], version:5};
+    tables.app_rr_receipts.push(row);
+    const ask = (action, body, account='rozha')=>receiptsRoute({...receiptCtx, account}, 'POST', `receipts/${id}/${action}`, body);
+    const report = body=>helperRoute(receiptCtx,'POST',`helper/receipts/${id}/report`,body);
+    const error = async res=>(await res.json()).error;
+    assert.equal(await error(await ask('approve',{})),'changed_elsewhere','no approval without the version that was seen');
+    assert.equal(await error(await ask('approve',{version:5})),'no_photo','no approval without a photo of this send');
+    row.photos=[{kind:'before',at:new Date(Date.now()-120000).toISOString()}];
+    assert.equal(await error(await ask('approve',{version:5})),'no_photo','a photo from an earlier send does not count');
+    row.photos=[{kind:'before',at:new Date().toISOString()}];
+    assert.equal(await error(await ask('approve',{version:5},'ahmad')),'forbidden','only a person with Receipts approves');
+    assert.equal((await report({pressed:true})).status,409,'Save is never pressed while waiting for approval');
+    assert.equal((await report({status:'approved'})).status,409,'Rico can never approve');
+    assert.equal((await ask('approve',{version:5})).status,200);
+    assert.equal(row.approved_by,'rozha');
+    row.status='saving';
+    assert.equal((await report({status:'saved'})).status,409,'never saved before Save was pressed');
+    assert.equal((await report({pressed:true})).status,200);
+    const pressedAt=row.pressed_at; assert.ok(pressedAt);
+    const again=await report({pressed:true});
+    assert.equal(again.status,409); assert.equal(await error(again),'already_pressed','Save is pressed once per send');
+    // Stopped after pressing: a retry keeps when Save was pressed, so Rico checks Ricotta Restaurant first.
+    row.status='problem';
+    assert.equal(await error(await ask('send',{retry:true,version:row.version,confirm:[]})),'needs_confirmation','the person confirms Save was pressed');
+    const resent=await (await ask('send',{retry:true,version:row.version,confirm:['pressed']})).json();
+    assert.equal(resent.status,'queued'); assert.equal(resent.pressedAt,null); assert.equal(resent.priorPressedAt,pressedAt);
+    assert.equal(resent.approvedBy,null,'a resend always needs a new approval');
+    tables.app_rr_receipts=tables.app_rr_receipts.filter(r=>r.id!==id);
+  }
+  // Transfers: the on/off approval setting ("Move without asking again") is respected exactly.
+  {
+    const tid='2f9a713e-183c-470b-9e55-8ba6e7ed1e02';
+    tables.app_accounts=[{id:'rozha',name:'Rozh',settings:{tfAuto:false}}];
+    tables.app_rr_catalog=[{id:true,data:{zones:['Main Storage','Minibar'],items:[{name:'Cups',base:'piece'}],suppliers:['S'],titems:[{name:'Cups',base:'piece',stock:{'Main Storage':50}}]}}];
+    const row={id:tid,status:'draft',created_by:'rozha',from_zone:'Main Storage',to_zone:'Minibar',yesterday:false,lines:[{item:'Cups',unit:'piece',qty:2}],photos:[],log:[],version:1};
+    tables.app_rr_transfers=[row];
+    const tctx={...receiptCtx};
+    const tsend=body=>transfersRoute(tctx,'POST',`transfers/${tid}/send`,body);
+    const treport=body=>helperRoute(receiptCtx,'POST',`helper/transfers/${tid}/report`,body);
+    const changed=await tsend({confirm:[],auto:true});
+    assert.equal(changed.status,409); assert.deepEqual(await changed.json(),{error:'approval_setting_changed',auto:false},'never moves without approval the sender did not expect');
+    const sent=await (await tsend({confirm:[],auto:false})).json();
+    assert.equal(sent.status,'queued'); assert.equal(sent.auto,false); assert.equal(sent.approvedBy,null,'setting off: a person approves the photo');
+    row.status='filling';
+    assert.equal((await treport({status:'moving'})).status,409,'setting off: Rico can not move it before approval');
+    // Setting on: sending is the approval, but only while it stays on.
+    Object.assign(row,{status:'draft',approved_by:null,approved_at:null,auto:false,version:row.version});
+    tables.app_accounts[0].settings.tfAuto=true;
+    const auto=await (await tsend({confirm:[],auto:true})).json();
+    assert.equal(auto.auto,true); assert.equal(auto.approvedBy,'rozha');
+    row.status='filling'; row.photos=[{kind:'before',at:new Date(Date.now()+1000).toISOString()}];
+    tables.app_accounts[0].settings.tfAuto=false;
+    const waits=await (await treport({status:'moving'})).json();
+    assert.equal(waits.status,'review','turned off after sending: it waits for approval'); assert.equal(waits.approvedBy,null); assert.equal(waits.auto,false);
+    assert.equal(await (await transfersRoute(tctx,'POST',`transfers/${tid}/approve`,{})).json().then(x=>x.error),'changed_elsewhere','approval names the version seen');
+    assert.equal((await transfersRoute(tctx,'POST',`transfers/${tid}/approve`,{version:row.version})).status,200);
+    row.status='moving';
+    assert.equal((await treport({status:'moved'})).status,409,'never moved before Move it was pressed');
+    assert.equal((await treport({pressed:true})).status,200);
+    assert.equal((await treport({pressed:true})).status,409,'Move it is pressed once');
+    assert.equal((await treport({status:'moved',result:{checked:true,extra:'x'}})).status,200);
+    assert.deepEqual(row.result,{checked:true,note:null});
+  }
   reset();
   const secret = 'local-test-screen-capability-secret';
   environment.RICO_HELPER_TOKEN = secret;
@@ -644,4 +712,4 @@ try {
   assert.equal((await call('settings',{key:'recipeAlerts',value:false},'PUT')).status,200,'Ahmad can turn recipe alerts off');
   reset();tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';tables.app_sessions[0].app_accounts={roles:[]};assert.equal((await call('recipes',null,'GET')).status,403,'Yunis needs Recipes access');
 } finally { console.error = mute; }
-console.log('Backend API smoke: PASS (fail-closed login, session persistence, atomic orders, strict quantities, subscription ownership, Admin PIN change, live change signals, locked Transfers, retired endpoints, edits that change only the fields they name, usage batches, redacted problem reports, real signed-in devices, History and Record roles in the start-up data, 503 when the session check cannot run)');
+console.log('Backend API smoke: PASS (fail-closed login, session persistence, atomic orders, strict quantities, subscription ownership, Admin PIN change, live change signals, locked Transfers, retired endpoints, edits that change only the fields they name, usage batches, redacted problem reports, real signed-in devices, History and Record roles in the start-up data, Rico safety steps (approval by a person on the photo seen, Save and Move it once, retry keeps the earlier press, transfer approval setting respected), 503 when the session check cannot run)');

@@ -35,7 +35,8 @@ export function tview(r: any, withLog = true) {
     id: r.id, by: r.created_by, source: r.source, mode: r.mode ?? null, status: r.status, from: r.from_zone, to: r.to_zone,
     yesterday: !!r.yesterday, forDay: r.for_day, lines: r.lines ?? [], warnings: r.warnings ?? [], problem: r.problem, result: r.result,
     photos: (r.photos ?? []).map((p: any) => ({ kind: p.kind, at: p.at })), log: withLog ? r.log ?? [] : undefined,
-    approvedBy: r.approved_by, approvedAt: r.approved_at, sentAt: r.sent_at, movedAt: r.moved_at, pressedAt: r.pressed_at ?? null, auto: !!r.auto, version: r.version,
+    approvedBy: r.approved_by, approvedAt: r.approved_at, sentAt: r.sent_at, movedAt: r.moved_at, pressedAt: r.pressed_at ?? null,
+    priorPressedAt: r.prior_pressed_at ?? null, auto: !!r.auto, version: r.version,
     createdAt: r.created_at, updatedAt: r.updated_at,
   };
 }
@@ -68,7 +69,15 @@ export function onTransferEvent(fn: typeof notifyT) { notifyT = fn; }
 async function tellT(db: any, r: any, event: string) { try { await notifyT(db, r, event); } catch (e) { console.error("telegram transfer notify", event, e); } }
 
 /* ---------- What a person does to a transfer (the app and Telegram share these) ---------- */
-export async function sendTransfer(db: any, r: any, who: string, confirm: unknown, source?: string): Promise<Done> {
+/* "Move without asking again", as the account has it right now. */
+export async function movesWithoutAsking(db: any, who: string) {
+  const { data, error } = await db.from("app_accounts").select("settings").eq("id", who).maybeSingle();
+  if (error) throw error;
+  return data?.settings?.tfAuto === true;
+}
+/* expectAuto: what the sender saw on the screen (Send, or Send and move). If the setting changed since,
+   nothing is sent and the screen is told, so a transfer never moves without the approval they expect. */
+export async function sendTransfer(db: any, r: any, who: string, confirm: unknown, source?: string, expectAuto?: unknown): Promise<Done> {
   if (!["draft", "problem"].includes(r.status)) return { error: "already_sent" };
   if (r.status === "draft" && r.created_by !== who) return { error: "forbidden", status: 403 };
   const [cat, usual] = await Promise.all([catalogOf(db), usualAmounts(db)]);
@@ -85,11 +94,12 @@ export async function sendTransfer(db: any, r: any, who: string, confirm: unknow
   if (warnings.some((w: any) => !confirmed.has(w.code))) return { error: "needs_confirmation", extra: { warnings } };
   // "Move without asking again" (the sender's setting): sending is the approval, so Rico moves it as
   // soon as it is filled in and checked. Otherwise a person approves Rico's photo first.
-  const { data: acc } = await db.from("app_accounts").select("settings").eq("id", who).maybeSingle();
-  const auto = acc?.settings?.tfAuto === true;
+  const auto = await movesWithoutAsking(db, who);
+  if (typeof expectAuto === "boolean" && expectAuto !== auto) return { error: "approval_setting_changed", extra: { auto } };
+  const prior = [r.pressed_at, r.prior_pressed_at].filter(Boolean).sort().at(-1) ?? null;
   const { data: sent, error } = await tt(db).update({
     auto, approved_by: auto ? who : null, approved_at: auto ? now() : null,
-    status: "queued", warnings, problem: null, pressed_at: null, sent_at: now(), for_day: forDay,
+    status: "queued", warnings, problem: null, pressed_at: null, prior_pressed_at: prior, sent_at: now(), for_day: forDay,
     version: r.version + 1, updated_at: now(), ...(source ? { source } : {}),
     log: [...(r.log ?? []), logEntry(`Sent to Rico by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}${r.yesterday ? " (record for yesterday)" : ""}${auto ? ", to move without asking again" : ""}`, who)],
   }).eq("id", r.id).eq("version", r.version).select("*").maybeSingle();
@@ -106,8 +116,12 @@ async function sameTransfer(db: any, r: any, forDay: string) {
   const mine = sig(r.lines);
   return (data ?? []).find((x: any) => (x.status !== "problem" || x.pressed_at) && sig(x.lines) === mine) ?? null;
 }
-export async function approveTransfer(db: any, r: any, who: string): Promise<Done> {
+export async function approveTransfer(db: any, r: any, who: string, version?: unknown): Promise<Done> {
   if (r.status !== "review") return { error: "not_waiting" };
+  if (!["rozha", "yunis"].includes(who)) return { error: "forbidden", status: 403 };
+  // The person approves the photo they saw: that version, and a photo of this send.
+  if (version !== r.version) return { error: "changed_elsewhere" };
+  if (!(r.photos ?? []).some((p: any) => p.kind === "before" && (!r.sent_at || Date.parse(p.at) >= Date.parse(r.sent_at)))) return { error: "no_photo" };
   const { data, error } = await tt(db).update({
     status: "approved", approved_by: who, approved_at: now(), version: r.version + 1, updated_at: now(),
     log: [...(r.log ?? []), logEntry(`Approved by ${nameOf(who)}`, who)],
@@ -246,7 +260,7 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
     if (M === "GET" && action === "photos") return json({ photos: await transferPhotoLinks(db, r) });
     if (M !== "POST" || !action || action === "photos") return fail("not_found", 404);
     const who = ctx.account ?? "rozha";
-    const res = action === "send" ? await sendTransfer(db, r, who, b.confirm) : action === "approve" ? await approveTransfer(db, r, who) : await cancelTransfer(db, r, who);
+    const res = action === "send" ? await sendTransfer(db, r, who, b.confirm, undefined, b.auto) : action === "approve" ? await approveTransfer(db, r, who, b.version) : await cancelTransfer(db, r, who);
     return res.error ? json({ error: res.error, ...(res.extra ?? {}) }, res.status ?? 409) : json(tview(res.row));
   }
   return null;
@@ -291,15 +305,28 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
     const log = [...(r.log ?? []), ...(Array.isArray(b.log) ? b.log : []).slice(0, 30).map((x: unknown) => logEntry(String(x)))].slice(-120);
     const to = typeof b.status === "string" ? b.status : null;
     const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1 };
-    // Rico says so just before pressing Move it; if this isn't saved he doesn't press.
-    if (b.pressed === true) { if (!["approved", "moving"].includes(r.status)) return fail("bad_status", 409); patch.pressed_at = now(); }
+    // Rico says so just before pressing Move it; if this isn't saved he doesn't press. Once per send.
+    if (b.pressed === true) {
+      if (!["approved", "moving"].includes(r.status) || !r.approved_by || !r.approved_at) return fail("bad_status", 409);
+      if (r.pressed_at) return fail("already_pressed", 409);
+      patch.pressed_at = now();
+    }
+    let to2 = to;
     if (to && to !== r.status) {
-      // A transfer sent to move without asking again goes from filled in straight to moving.
-      const autoMove = r.auto && r.approved_by && r.status === "filling" && to === "moving";
-      if (!autoMove && !(NEXT[r.status] ?? []).includes(to)) return fail("bad_status", 409);
-      patch.status = to;
-      if (to === "problem") patch.problem = tx(b.problem || "Rico stopped. See his notes.", 500);
-      if (to === "moved") { patch.moved_at = now(); patch.result = b.result && typeof b.result === "object" ? b.result : null; }
+      // A transfer sent to move without asking again goes from filled in straight to moving, but only
+      // while the sender still has that setting on. Turned off since: it waits for approval instead.
+      let autoMove = !!(r.auto && r.approved_by && r.status === "filling" && to === "moving");
+      if (autoMove && !(await movesWithoutAsking(db, r.approved_by))) {
+        autoMove = false; to2 = "review";
+        Object.assign(patch, { auto: false, approved_by: null, approved_at: null });
+        log.push(logEntry("Move without asking again was turned off after sending: waiting for approval."));
+      }
+      if (to2 === "review" && !(r.photos ?? []).some((p: any) => p.kind === "before" && (!r.sent_at || Date.parse(p.at) >= Date.parse(r.sent_at)))) return fail("fresh_photo_required", 409);
+      if (!autoMove && !(NEXT[r.status] ?? []).includes(to2!)) return fail("bad_status", 409);
+      if (to2 === "moved" && !r.pressed_at) return fail("bad_status", 409);
+      patch.status = to2;
+      if (to2 === "problem") patch.problem = tx(b.problem || "Rico stopped. See his notes.", 500);
+      if (to2 === "moved") { patch.moved_at = now(); patch.result = b.result && typeof b.result === "object" ? { checked: b.result.checked === true, note: b.result.note ? tx(b.result.note, 300) : null } : null; }
     }
     if (["moved", "problem", "cancelled"].includes(String(patch.status ?? r.status))) await db.from("app_rr_helper").update({ busy_with: null }).eq("id", true);
     const { data: u, error: e2 } = await tt(db).update(patch).eq("id", id).eq("version", r.version).select("*").maybeSingle();
