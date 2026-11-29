@@ -157,6 +157,7 @@ const T = {
     recipe_colorWord:'Color',
     macIconDefaultGroup:'Default', macTheme_ricotta:'Ricotta', macTheme_cosmetic:'Shayda Cosmetic', macTheme_beauty:'Shayda Beauty', 'macIcon_ricotta':'Default Ricotta', 'macIcon_cosmetic-ink':'Ink', 'macIcon_cosmetic-pearl':'Pearl', 'macIcon_cosmetic-signature':'Cosmetic Signature', 'macIcon_beauty-feather':'Gold Feather', 'macIcon_beauty-gold':'Golden S', 'macIcon_beauty-signature':'Beauty Signature', 'macIcon_ricotta-mark':'Ricotta R', 'macIcon_ricotta-cheese':'Ricotta Cheese', 'macIcon_ricotta-word':'Ricotta Wordmark',
     alertOnShort:'Alert on', alertOffShort:'No alert', filterWithAlert:'With alert', filterNoAlert:'No alert',
+    tfAutoChanged:'Move without asking again was changed on another device. Check the button and send again.', rrChangedReload:'This changed in the meantime. Check the latest photo and try again.', rrDeliveryToggleHint:'What the supplier charged to deliver.', rrDeliveryUsd:'Not used on a dollar receipt.', rrMathToggleHint:'Type each line\'s full price; the unit cost is worked out for you.',
     ricoBack:'Back to the app', ricoSearchChats:'Search chats', ricoIntroSub:'Ask about stock, prices, orders or transfers.', ricoIntroSubRecipes:'Ask about your recipes, prices or what is in Main Storage.',
     ricoCardLow:z=>'Low in '+z, ricoDaysLeft:n=>n<1?'Less than a day left':'About '+Math.round(n)+' days left', ricoEmptyNow:'Empty',
     ricoMoreRows:n=>'And '+n+' more', ricoMoveLow:'Prepare a transfer', ricoMoveLowAsk:z=>'Prepare a transfer for what is low in '+z,
@@ -540,6 +541,7 @@ const T = {
     recipe_colorWord:'ڕەنگ',
     macIconDefaultGroup:'بنەڕەت', macTheme_ricotta:'ریکۆتا', macTheme_cosmetic:'شەیدا کۆسمەتیک', macTheme_beauty:'شەیدا بیوتی', 'macIcon_ricotta':'Default Ricotta', 'macIcon_cosmetic-ink':'Ink', 'macIcon_cosmetic-pearl':'Pearl', 'macIcon_cosmetic-signature':'Cosmetic Signature', 'macIcon_beauty-feather':'Gold Feather', 'macIcon_beauty-gold':'Golden S', 'macIcon_beauty-signature':'Beauty Signature', 'macIcon_ricotta-mark':'Ricotta R', 'macIcon_ricotta-cheese':'Ricotta Cheese', 'macIcon_ricotta-word':'Ricotta Wordmark',
     alertOnShort:'ئاگادارکردنەوە هەیە', alertOffShort:'ئاگادارکردنەوە نییە', filterWithAlert:'ئاگادارکردنەوەی هەیە', filterNoAlert:'ئاگادارکردنەوەی نییە',
+    tfAutoChanged:'«بێ پرسیارکردنەوە بیگوازەوە» لە ئامێرێکی تر گۆڕدرا. دوگمەکە بپشکنە و دووبارە بینێرە.', rrChangedReload:'لەم ماوەیەدا گۆڕدرا. دوایین وێنە بپشکنە و دووبارە هەوڵ بدەوە.', rrDeliveryToggleHint:'ئەوەی دابینکەر بۆ گەیاندن وەریگرت.', rrDeliveryUsd:'لە وەسڵی دۆلاردا بەکارنایەت.', rrMathToggleHint:'کۆی نرخی هەر دێڕێک بنووسە؛ نرخی یەکە بۆت دەژمێردرێت.',
     ricoBack:'گەڕانەوە بۆ ئەپ',
     ricoSearchChats:'گەڕان لە گفتوگۆکان',
     ricoIntroSub:'پرسیار بکە دەربارەی کۆگا، نرخ، داواکاری یان گواستنەوە.',
@@ -1429,6 +1431,7 @@ const T = {
     recipe_colorWord:'اللون',
     macIconDefaultGroup:'الافتراضي', macTheme_ricotta:'ريكوتا', macTheme_cosmetic:'شيدا كوزمتك', macTheme_beauty:'شيدا بيوتي', 'macIcon_ricotta':'Default Ricotta', 'macIcon_cosmetic-ink':'Ink', 'macIcon_cosmetic-pearl':'Pearl', 'macIcon_cosmetic-signature':'Cosmetic Signature', 'macIcon_beauty-feather':'Gold Feather', 'macIcon_beauty-gold':'Golden S', 'macIcon_beauty-signature':'Beauty Signature', 'macIcon_ricotta-mark':'Ricotta R', 'macIcon_ricotta-cheese':'Ricotta Cheese', 'macIcon_ricotta-word':'Ricotta Wordmark',
     alertOnShort:'التنبيه مفعّل', alertOffShort:'بلا تنبيه', filterWithAlert:'مع تنبيه', filterNoAlert:'بلا تنبيه',
+    tfAutoChanged:'تم تغيير «النقل دون السؤال مجددا» من جهاز آخر. تحقق من الزر وأرسل مرة أخرى.', rrChangedReload:'تغيّر هذا في هذه الأثناء. تحقق من آخر صورة وحاول مرة أخرى.', rrDeliveryToggleHint:'ما تقاضاه المورد مقابل التوصيل.', rrDeliveryUsd:'لا يُستخدم في إيصال بالدولار.', rrMathToggleHint:'اكتب السعر الإجمالي لكل سطر، وتُحسب تكلفة الوحدة تلقائيا.',
     ricoBack:'العودة إلى التطبيق', ricoSearchChats:'ابحث في المحادثات', ricoIntroSub:'اسأل عن المخزون أو الأسعار أو الطلبات أو التحويلات.', ricoIntroSubRecipes:'اسأل عن وصفاتك أو الأسعار أو ما في المخزن الرئيسي.',
     ricoCardLow:z=>'ناقص في '+z, ricoDaysLeft:n=>n<1?'أقل من يوم':'نحو '+Math.round(n)+' أيام', ricoEmptyNow:'فارغ',
     ricoMoreRows:n=>'و'+n+' أخرى', ricoMoveLow:'جهّز تحويلًا', ricoMoveLowAsk:z=>'جهّز تحويلًا لما ينقص في '+z,
@@ -2398,7 +2401,7 @@ T.ar.settingHelp.swipe = 'اسحب الصنف إلى اليسار في شاشة 
 
 Object.assign(T.en, {
   tfManual:'Manual Transfer', tfSmart:'Smart Transfer', tfReserved:'Reserved · unavailable',
-  rrSwitchOff:'Off', rrSwitchOn:'On', tfSmartAdded:'Added to this transfer', tfSmartEntry:'Item, quantity and unit', tfSmartExample:'Oranges 5 kilos',
+  tfSmartAdded:'Added to this transfer', tfSmartEntry:'Item, quantity and unit', tfSmartExample:'Oranges 5 kilos',
   tfLockedDestination:"Destination locked", tfCommand_help:"Command guide", tfCommand_repeat:"Repeat last transfer", tfCommand_undo:"Undo last addition", tfCommand_draft:"Keep as draft", tfCommand_ok:"Review and send", tfCommand_related:"Items usually sent to this zone", tfCommand_find:"Find an item in stock", tfCommand_example_0:"Add half of the unreserved stock.", tfCommand_example_1:"Add the usual amount for this route.", tfCommand_example_2:"Keep the specified amount in the source and add the rest.", tfCommand_example_3:"Split the available stock evenly between two drafts.", tfCommand_example_4:"Add to the existing line in this draft.", tfCommandSplitZone:"Choose a storage", tfCommandSplitZones:"Choose two different destinations, including the current one.", tfCommandNoUsual:"There is no usual amount for this item and route yet.", tfCommandLeaveFormat:"Enter an amount and an available unit after leave.", tfCommandOneLine:"Use + with exactly one existing line for this item.", tfCommandNothingUndo:"There is no Smart Transfer edit to undo.", tfCommandUndone:"Last addition undone.", tfCommandRepeatEmpty:"Start with an empty draft and a previous completed transfer for this route.", ricoJumpLatest:"Jump to latest",
   tfSmartHint:'Enter adds the highlighted match. Try Oranges 1.5, Oranges 1500, or Oranges all.', tfSmartAddAmount:'Add', tfSmartAllPrecision:'This exact amount cannot be entered using this item’s units. Enter a smaller amount manually.',
   tfSmartFormat:'Enter the item, quantity and unit in that order.', tfSmartAmount:'Enter a positive quantity with up to 3 decimal places.',
@@ -2424,7 +2427,7 @@ Object.assign(T.en, {
 });
 Object.assign(T.ku, {
   tfManual:'گواستنەوەی دەستی', tfSmart:'گواستنەوەی زیرەک', tfReserved:'گیراوە · بەردەست نییە',
-  rrSwitchOff:'ناچالاک', rrSwitchOn:'چالاک', tfSmartAdded:'زیاد کراوە بۆ ئەم گواستنەوەیە', tfSmartEntry:'کاڵا، بڕ و یەکە', tfSmartExample:'پرتەقاڵ 5 کیلۆ',
+  tfSmartAdded:'زیاد کراوە بۆ ئەم گواستنەوەیە', tfSmartEntry:'کاڵا، بڕ و یەکە', tfSmartExample:'پرتەقاڵ 5 کیلۆ',
   tfLockedDestination:"کۆگای مەبەست داخراوە", tfCommand_help:"ڕێبەری فەرمانەکان", tfCommand_repeat:"دووبارەکردنەوەی دوا گواستنەوە", tfCommand_undo:"گەڕاندنەوەی دوا زیادکردن", tfCommand_draft:"هەڵگرتن وەک ڕەشنووس", tfCommand_ok:"پێداچوونەوە و ناردن", tfCommand_related:"کاڵاکانی ئەم کۆگایە", tfCommand_find:"گەڕان بۆ کاڵا لە کۆگا", tfCommand_example_0:"نیوەی بڕی بەردەست زیاد بکە.", tfCommand_example_1:"بڕی ئاسایی ئەم ڕێگایە زیاد بکە.", tfCommand_example_2:"بڕێک لە سەرچاوە بهێڵەوە و ماوەکە زیاد بکە.", tfCommand_example_3:"بڕی بەردەست بە یەکسانی بۆ دوو ڕەشنووس دابەش بکە.", tfCommand_example_4:"بڕەکە بۆ هەمان دێڕ زیاد بکە.", tfCommandSplitZone:"کۆگایەک هەڵبژێرە", tfCommandSplitZones:"دوو کۆگای جیاواز هەڵبژێرە، لەگەڵ کۆگای ئێستا.", tfCommandNoUsual:"بڕی ئاسایی بۆ ئەم ڕێگایە نییە.", tfCommandLeaveFormat:"دوای leave بڕ و یەکەیەک بنووسە.", tfCommandOneLine:"بۆ + تەنها یەک دێڕی ئەم کاڵایە پێویستە.", tfCommandNothingUndo:"دەستکارییەک نییە بگەڕێندرێتەوە.", tfCommandUndone:"دوا زیادکردن گەڕایەوە.", tfCommandRepeatEmpty:"ڕەشنووسێکی بەتاڵ و گواستنەوەیەکی تەواوکراو پێویستە.", ricoJumpLatest:"بڕۆ بۆ نوێترین",
   tfSmartHint:'Enter بۆ زیادکردنی هاوتای هەڵبژێردراو. تاقی بکەوە: پرتەقاڵ 1.5 یان پرتەقاڵ هەموو.', tfSmartAddAmount:'زیادکردن', tfSmartAllPrecision:'ئەم بڕە وردە بە یەکەکانی ئەم کاڵایە تۆمار ناکرێت. بڕێکی کەمتر بنووسە.',
   tfSmartFormat:'ناوی کاڵا، بڕ و یەکە بەم ڕیزە بنووسە.', tfSmartAmount:'بڕێکی پۆزەتیڤ بە زۆرترین 3 ژمارەی دوای خاڵ بنووسە.',
@@ -2450,7 +2453,7 @@ Object.assign(T.ku, {
 });
 Object.assign(T.ar, {
   tfManual:'تحويل يدوي', tfSmart:'تحويل ذكي', tfReserved:'محجوز · غير متاح',
-  rrSwitchOff:'إيقاف', rrSwitchOn:'تشغيل', tfSmartAdded:'أضيف إلى هذا التحويل', tfSmartEntry:'الصنف والكمية والوحدة', tfSmartExample:'برتقال 5 كيلو',
+  tfSmartAdded:'أضيف إلى هذا التحويل', tfSmartEntry:'الصنف والكمية والوحدة', tfSmartExample:'برتقال 5 كيلو',
   tfLockedDestination:"الوجهة مثبّتة", tfCommand_help:"دليل الأوامر", tfCommand_repeat:"تكرار آخر تحويل", tfCommand_undo:"التراجع عن آخر إضافة", tfCommand_draft:"حفظ كمسودة", tfCommand_ok:"مراجعة وإرسال", tfCommand_related:"الأصناف المعتادة لهذه المنطقة", tfCommand_find:"البحث عن صنف في المخزون", tfCommand_example_0:"إضافة نصف المخزون غير المحجوز.", tfCommand_example_1:"إضافة الكمية المعتادة لهذا المسار.", tfCommand_example_2:"ترك الكمية المحددة في المصدر وإضافة الباقي.", tfCommand_example_3:"تقسيم المخزون المتاح بالتساوي بين مسودتين.", tfCommand_example_4:"إضافة الكمية إلى السطر الموجود.", tfCommandSplitZone:"اختر مخزنًا", tfCommandSplitZones:"اختر وجهتين مختلفتين، إحداهما الوجهة الحالية.", tfCommandNoUsual:"لا توجد كمية معتادة لهذا الصنف والمسار بعد.", tfCommandLeaveFormat:"أدخل كمية ووحدة متاحة بعد leave.", tfCommandOneLine:"استخدم + إذا كان لهذا الصنف سطر واحد موجود.", tfCommandNothingUndo:"لا توجد إضافة يمكن التراجع عنها.", tfCommandUndone:"تم التراجع عن آخر إضافة.", tfCommandRepeatEmpty:"ابدأ بمسودة فارغة وتحويل سابق مكتمل لهذا المسار.", ricoJumpLatest:"انتقل إلى الأحدث",
   tfSmartHint:'اضغط Enter لإضافة العنصر المحدد. جرّب برتقال 1.5 أو برتقال الكل.', tfSmartAddAmount:'إضافة', tfSmartAllPrecision:'لا يمكن إدخال هذه الكمية بدقة بوحدات هذا العنصر. أدخل كمية أقل يدويًا.',
   tfSmartFormat:'أدخل الصنف ثم الكمية ثم الوحدة.', tfSmartAmount:'أدخل كمية موجبة بما لا يزيد على 3 منازل عشرية.',
@@ -2485,7 +2488,7 @@ Object.assign(T.en, {
   rrSlowConnection:'Connection is slow on this device. Rico’s updates may arrive late.',
   stockValueEstimate:'Estimated value at last purchase prices', stockValueCoverage:(n, m)=>n+' in-stock items priced · '+m+' without a usable price',
   stockLastRead:'Stock last read', stockLastPrice:'Last price paid', stockPricePurchase:'Purchased',
-  stockPriceMissing:'No price available', stockEquivalent:'Equivalent', stockValueShort:'Est. value', stockItemValue:'Estimated value in Main Storage',
+  stockPriceMissing:'No price available', stockValueShort:'Est. value', stockItemValue:'Estimated value in Main Storage',
 });
 Object.assign(T.ku, {
   tfCommand_supplier:'کاڵای بەردەست بەپێی دابینکەر', tfSupplierLimited:'مێژووی کڕین بەردەست نییە. دابینکەر و کاڵای بەستراو لە داواکارییەکان پیشان دەدرێن.', tfSupplierNoStock:'هیچ کاڵایەکی ئەم دابینکەرە لێرە بەردەست نییە.',
@@ -2497,7 +2500,7 @@ Object.assign(T.ku, {
   rrSlowConnection:'پەیوەندی ئەم ئامێرە خاوە. لەوانەیە نوێکارییەکانی ریکۆ درەنگ بگەن.',
   stockValueEstimate:'بەهای خەمڵێنراو بە نرخی دوا کڕین', stockValueCoverage:(n, m)=>n+' کاڵای نرخدار · '+m+' بێ نرخی بەکارهێنراو',
   stockLastRead:'دوا خوێندنەوەی کۆگا', stockLastPrice:'نرخی دوا کڕین', stockPricePurchase:'کڕدراوە',
-  stockPriceMissing:'نرخ بەردەست نییە', stockEquivalent:'هاوتا', stockValueShort:'بەهای خەمڵێنراو', stockItemValue:'بەهای خەمڵێنراو لە کۆگای سەرەکی',
+  stockPriceMissing:'نرخ بەردەست نییە', stockValueShort:'بەهای خەمڵێنراو', stockItemValue:'بەهای خەمڵێنراو لە کۆگای سەرەکی',
 });
 Object.assign(T.ar, {
   tfCommand_supplier:'البحث عن الأصناف المتوفرة حسب المورد', tfSupplierLimited:'سجل المشتريات غير متاح. يتم عرض الموردين والأصناف المرتبطة في الطلبات.', tfSupplierNoStock:'لا تتوفر أصناف من هذا المورد هنا.',
@@ -2509,5 +2512,5 @@ Object.assign(T.ar, {
   rrSlowConnection:'الاتصال بطيء على هذا الجهاز. قد تتأخر تحديثات ريكو.',
   stockValueEstimate:'القيمة التقديرية بأسعار آخر شراء', stockValueCoverage:(n, m)=>n+' صنف متوفر له سعر · '+m+' بلا سعر صالح',
   stockLastRead:'آخر قراءة للمخزون', stockLastPrice:'آخر سعر شراء', stockPricePurchase:'تاريخ الشراء',
-  stockPriceMissing:'السعر غير متوفر', stockEquivalent:'ما يعادل', stockValueShort:'القيمة التقديرية', stockItemValue:'القيمة التقديرية في المخزن الرئيسي',
+  stockPriceMissing:'السعر غير متوفر', stockValueShort:'القيمة التقديرية', stockItemValue:'القيمة التقديرية في المخزن الرئيسي',
 });

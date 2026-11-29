@@ -1967,10 +1967,10 @@ html.dark .rr-ctl-note.warn{color:#FCD34D}
   .rr-del{position:static;align-self:end;margin-bottom:6px}
   .rr-line-warn{margin-top:-2px}
 }
-/* Sections like Ricotta Restaurant's: a light header strip with an orange mark, fields in light boxes,
-   the selected currency filled green, and the total with Cancel and Receive at the bottom. */
-.rr-edit .rr-card{padding:0;border:1px solid var(--line-strong);box-shadow:0 1px 3px rgba(15,23,42,.06);overflow:visible}
-.rr-edit .rr-card-title{margin:0;padding:14px 20px;border-bottom:1px solid var(--line-strong);border-radius:var(--r-card) var(--r-card) 0 0;background:var(--rr-strip);display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:1rem;font-weight:600}
+/* Grouped cards like Settings: a plain title, fields in soft boxes, and the total with Cancel, Keep as
+   draft and Send at the bottom. */
+.rr-edit .rr-card{padding:0;overflow:visible}
+.rr-edit .rr-card-title{margin:0;padding:18px 20px 0;display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:1.0625rem;font-weight:600}
 .rr-edit .rr-card-title .rr-count{margin-inline-start:auto}
 .rr-edit .rr-card>.rr-grid{padding:20px 20px 4px;row-gap:18px}
 .rr-edit .rr-card>.rr-lines{padding:20px 20px 4px}
@@ -1979,13 +1979,16 @@ html.dark .rr-ctl-note.warn{color:#FCD34D}
 .rr-edit .rr-card>:last-child{margin-bottom:20px}
 .rr-edit .rr-field>label,.rr-edit .rr-field>.rr-label{font-size:.9375rem;font-weight:500;color:var(--ink)}
 .rr-edit .rr-line .rr-field>label,.rr-edit .rr-total>span{font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft)}
-.rr-edit .rr-input,.rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.rr-edit .rr-input,.rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line);border-radius:12px}
 .rr-edit .rr-input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;background:var(--surface)}
-.rr-edit .rr-line{border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.rr-edit .rr-line{border-radius:14px}
 .rr-edit .rr-del{color:#F87171}
-.rr-edit .rr-cur{border:1px solid var(--line-strong);border-radius:12px;padding:3px;background:var(--surface)}
-.rr-edit .rr-cur .pill-seg-btn{border-radius:9px}
-.rr-edit .rr-cur .pill-seg-btn[aria-pressed=true]{background:var(--accent-strong);color:#fff;box-shadow:none}
+/* Delivery fee and Calculate unit cost: switches, as in Settings. */
+.rr-toggles{grid-column:1/-1;display:grid;background:var(--rr-box);border:1px solid var(--line);border-radius:14px}
+.rr-toggle.check-row{margin:0;padding:12px 14px;gap:14px;font-size:.9688rem;font-weight:500}
+.rr-toggle+.rr-toggle{border-top:.5px solid var(--line)}
+.rr-toggle.is-off>span{opacity:.55}
+.rr-toggle input:disabled{opacity:.5;cursor:default}
 .rr-edit .rr-sum{background:none;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:18px 4px 4px;align-items:center}
 .rr-edit .rr-sum-total{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:6px}
 .rr-edit .rr-sum-total span{font-size:1rem;font-weight:500;color:var(--ink-soft)}
@@ -2004,8 +2007,8 @@ html.dark .rr-cancel{background:rgba(255,69,58,.2);color:#FF6961}
   .rr-sum .btn-primary{padding:0 12px;gap:6px;font-size:.9375rem}
   .rr-sum .btn-primary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-:root{--rr-strip:#F8FAFC;--rr-box:#F8FAFC}
-html.dark{--rr-strip:rgba(255,255,255,.04);--rr-box:rgba(255,255,255,.05)}
+:root{--rr-box:#F8FAFC}
+html.dark{--rr-box:rgba(255,255,255,.05)}
 .rr-add{height:42px;padding:0 16px;border:1px solid rgba(var(--accent-rgb),.55);border-radius:12px;background:rgba(var(--accent-rgb),.08);color:var(--tint);font:inherit;font-size:.9375rem;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .rr-add svg{width:16px;height:16px}
 .rr-keys{margin:6px 0 0;font-size:.75rem;color:var(--ink-faint)}
@@ -2080,7 +2083,7 @@ html.dark .rr-line-warn{color:#FDBA74}
 .tf-adds{display:flex;align-items:center;gap:8px;margin:14px 20px 0;flex-wrap:wrap}
 .tf-adds .rr-add{margin:0}
 .tf-addn{height:42px;min-width:52px;padding:0 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9375rem;font-weight:600}
-.tf-yest{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:inherit;text-align:start}
+.tf-yest{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px;border:1px solid transparent;border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:inherit;text-align:start}
 .tf-yest span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tf-yest b{font-weight:600}
 .tf-yest small{font-size:.8125rem;color:var(--ink-soft)}
@@ -2106,7 +2109,11 @@ html.dark .tf-yest.on i{background:#C98A2E}
 /* Receipts and Transfers open on their form: Rico's line on top, the lists under the form. */
 .rr-ricobar{padding:12px 16px}
 .rr-edit .rr-ricobar{padding:12px 16px;border:0;box-shadow:none}
-.rr-ricobar .rr-ov-rico{padding-top:0;border-top:0}
+.rr-ricobar .rr-ov-rico{padding-top:0;border-top:0;gap:8px}
+.rr-ricobar .rr-ov-rico>span{flex:1 1 12em}
+.rr-ricobar .rr-ctl{white-space:nowrap}
+/* A phone: Rico's status on its own line, his buttons under it. */
+@media (max-width:599px){.rr-ricobar .rr-ov-rico>span{flex-basis:calc(100% - 20px)}}
 .rr-ricobar .rr-ctl-note{margin:8px 0 0}
 .rr-below{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .rr-below>.section-title{margin:6px 16px 0}
@@ -2257,7 +2264,6 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 .quick-btn,.pdf-btn,.item-sort-trigger,.lang-actions .btn,.map-directions,.search-input{border-radius:12px}
 .chip{border-radius:10px}
 .rr-ricobar .rr-ctl-note:empty{display:none}
-.rr-ricobar{padding:10px 16px}
 
 /* Admin > Server: two bars, each with its size, how much room is left and one sentence. */
 .ad-srv-bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
@@ -2407,13 +2413,24 @@ html.rtl .rico-side-row input[type=checkbox]:checked::after{transform:translateX
 .news-entry ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:8px;font-size:.9375rem;line-height:1.45}
 
 /* Stock (read only): a calm list of Main Storage, amounts lined up on the right. */
-.stk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}
+.stk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0 10px}
 .stk-tools>.list-search{flex:1 1 260px;min-width:0;margin:0}
 .stk-tools>.list-search .search-wrap{width:100%}
-.stk-exports{display:flex;gap:6px}
-.stk-exports .btn{min-height:40px;padding:0 12px;font-size:.875rem}
-.stk-exports .btn svg{width:16px;height:16px}
-.stk-meta{margin:8px 4px 10px;font-size:.8125rem;color:var(--ink-soft)}
+.stk-export{min-height:40px;padding:0 14px;font-size:.9375rem}
+.stk-export svg{width:16px;height:16px}
+.stk-export-list{background:var(--surface-2);border-radius:14px;overflow:hidden;margin:8px 0 4px}
+/* The summary: Main Storage, how many items and when Rico read them, with Check now; then the value. */
+.stk-summary{background:var(--surface);border-radius:var(--r-card);padding:16px 18px}
+.stk-sum-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stk-sum-name{display:grid;gap:2px;min-width:0}
+.stk-sum-name b{font-size:1.0625rem;font-weight:600}
+.stk-meta{font-size:.8125rem;color:var(--ink-soft)}
+.stk-value-card{display:grid;gap:2px;margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
+.stk-value-card span,.stk-value-card small{font-size:.8125rem;color:var(--ink-soft)}
+.stk-value-total{font-size:1.75rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
+.stk-value-total.none{font-size:1.0625rem;font-weight:600;color:var(--ink-soft)}
+.stk-summary .rr-ctl-note,.stk-summary .rr-foot{margin:10px 0 0}
+.stk-sum-head .rr-ctl{flex:none;white-space:nowrap}
 .stk-list{background:var(--surface);border-radius:var(--r-card);overflow:hidden}
 .stk-note{margin:12px 4px;font-size:.8125rem;color:var(--ink-faint)}
 .stk-d{display:grid;background:var(--surface-2);border-radius:14px;margin:10px 0}
@@ -2421,7 +2438,7 @@ html.rtl .rico-side-row input[type=checkbox]:checked::after{transform:translateX
 .stk-d-row+.stk-d-row{border-top:.5px solid var(--line)}
 .stk-d-row span{color:var(--ink-soft);font-size:.875rem}.stk-d-row b{font-weight:500;text-align:end}
 .stk-sort{flex:none}
-@media (max-width:599px){.stk-tools>.list-search{flex:1 1 100%}.stk-exports{width:100%}.stk-exports .btn{flex:1}}
+@media (max-width:599px){.stk-tools>.list-search{flex:1 1 100%}.stk-export{margin-inline-start:auto}}
 
 /* Right to left: the ricotta mark stays clear of the sidebar's hide button. */
 html.rtl .nav-brand,[dir=rtl] .nav-brand{justify-content:flex-end}
@@ -2544,7 +2561,7 @@ html.dark .dev-vpn{color:#FF6961}
 .stk-tip{position:fixed;z-index:400;width:min(440px,calc(100vw - 24px));display:grid;gap:10px;padding:16px 18px;border-radius:16px;background:var(--menu);-webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong);box-shadow:var(--float-shadow);pointer-events:none;font-size:.9688rem;animation:fadeIn .15s ease-out}
 .stk-tip-name{font-size:1.0625rem;font-weight:600}
 .stk-tip div{display:flex;justify-content:space-between;gap:16px}.stk-tip span{color:var(--ink-soft);flex:none}.stk-tip div b{font-weight:600;text-align:end}
-@media (max-width:599px){.stk-row{flex-wrap:wrap;row-gap:2px}.stk-name{flex:1 1 calc(100% - 80px)}.stk-amt{margin-inline-start:21px;flex:1;text-align:start}}
+@media (max-width:599px){.stk-row{padding:10px 14px;gap:10px}.stk-name{font-size:.9688rem}.stk-amt{font-size:.9688rem}}
 /* Only the switch flips a setting: the row itself is not a button. */
 label.preference-row:has(input[type=checkbox]),label.rico-set-row{cursor:default}
 /* Settings: one calm column, like the iPhone's Settings. */
@@ -2754,8 +2771,6 @@ html.dark .rr-check.done{color:#30D158}
 .rr-spin{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
 @media (prefers-reduced-motion:reduce){.rr-spin{animation:none;border-right-color:currentColor;opacity:.5}}
 /* Stock: the read time with Check now beside it. */
-.stk-meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.stk-meta-row .stk-meta{margin:0}
 /* What a setting does: a small card beside the row (computer) or a sheet (phone), with a picture. */
 .help-pop{position:fixed;z-index:400;width:280px;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.18),inset 0 0 0 .5px var(--line-strong);pointer-events:none;animation:helpIn .16s var(--ease-out) both}
 html.dark .help-pop{box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.12)}
@@ -3529,10 +3544,9 @@ html.mac-shell.see-through .topbar:not(.scrolled){background:transparent;-webkit
 
 /* Transfer review and quick entry */
 .tf-modes{width:max-content;max-width:100%;margin-bottom:14px}
-.tf-modes [aria-pressed=true]{background:var(--accent-soft);color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
 .tf-batch,.tf-smart-body,.tf-smart-suggestions{display:grid;gap:10px}
 .tf-batch section{border:1px solid var(--line);border-radius:12px;padding:12px}
-.tf-batch-head,.tf-batch-actions,.rr-options{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.tf-batch-head,.tf-batch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .tf-batch-head{justify-content:space-between}
 .tf-batch-actions{margin:10px 0}
 .tf-batch-head select,.tf-smart-body select{min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--fill);padding-inline:8px;color:var(--ink);max-width:100%}
@@ -3546,21 +3560,14 @@ html.mac-shell.see-through .topbar:not(.scrolled){background:transparent;-webkit
 .rr-opt.tf-option-locked{background:color-mix(in srgb,#8067d6 13%,var(--surface));flex-wrap:wrap;color:#49368f;cursor:not-allowed}
 .rr-opt.tf-option-locked small{color:inherit;flex-basis:100%;white-space:normal}
 html.dark .rr-opt.tf-option-locked{color:#c9bcff}
-.rr-math-hint{margin:12px 16px 0;font-size:.875rem}
-.rr-options .rr-cur{flex:none}
+.rr-math-hint{margin:12px 20px 0;font-size:.875rem}
 
 #tfSmartChoices .rr-field{width:min(100%,280px)}
 
-/* Receipt entry keeps all the inputs in the same grid row. */
-.rr-options{align-items:flex-start}
-.rr-cur .pill-seg-btn:disabled{opacity:.48}
 .rr-cost-box{position:relative}
 .rr-total-edit{position:absolute;inset-inline-end:5px;top:5px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:var(--fill);color:var(--tint)}
 .rr-cost-box:has(.rr-total-edit) input{padding-inline-end:48px}
 
-.rr-edit .rr-cur [aria-pressed=true][data-cur=IQD],
-.rr-edit .rr-cur.rr-switch [aria-pressed=true][data-delivery=off],
-.rr-edit .rr-cur.rr-switch [aria-pressed=true][data-rr-math=off]{background:var(--fill-strong);color:var(--ink)}
 html.dark .rr-edit .rr-cancel{background:var(--fill)}
 html.dark .rr-edit .rr-cancel:hover{background:var(--fill-strong)}
 
@@ -3816,36 +3823,36 @@ html.rtl #tfSmartEntry{text-align:right}
   #tfSmartMatches [role=option]:has(.tf-match-amounts){flex-wrap:wrap}
   .tf-match-amounts{max-width:100%;justify-content:flex-start;text-align:start}
 }
-.stk-value-card{margin-bottom:16px}
-.stk-value-total{display:block;font-size:clamp(1.65rem,4vw,2.75rem);font-variant-numeric:tabular-nums;line-height:1.2}
-.stk-qty{flex:none;display:grid;gap:2px;max-width:52%;text-align:end}
+.stk-qty{flex:none;display:grid;gap:2px;max-width:52%;text-align:end;justify-items:end}
 .stk-qty small{color:var(--ink-soft);font-size:.75rem;overflow-wrap:anywhere}
 .stk-qty bdi{display:inline-block}
-.rr-watch-popover{position:fixed;z-index:55;width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
-  overflow:auto;overscroll-behavior:contain;padding:7px;background:var(--surface);color:var(--ink);
-  border:1px solid var(--line);border-radius:15px;box-shadow:var(--float-shadow);animation:rrWatchIn 200ms var(--ease-out) both}
-.rr-watch-popover.expanded{width:min(620px,calc(100vw - 24px))}
-.rr-watch-popover.positioned{transition:left 280ms var(--ease-out),top 280ms var(--ease-out),width 310ms var(--ease-out)}
-.rr-watch-popover.dragging{transition:none;cursor:grabbing}
-@keyframes rrWatchIn{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
-.rr-watch-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline-start:5px;
-  cursor:grab;touch-action:none;user-select:none}
-.rr-watch-popover.dragging .rr-watch-heading,.rr-watch-popover.dragging .rr-watch-title{cursor:grabbing}
-.rr-watch-title{display:flex;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:inherit;cursor:pointer;font:inherit}
-.rr-watch-title strong{font-size:.875rem}
-.rr-watch-size-icon{width:10px;height:8px;border:1px solid currentColor;border-radius:2px;opacity:.60}
-.rr-watch-popover.expanded .rr-watch-size-icon{transform:scale(.72)}
-.rr-watch-heading .rr-ctl{padding:0;min-width:30px;min-height:30px;font-size:1.0625rem}
-.rr-watch-status{margin:6px 5px 3px;font-size:.75rem;line-height:1.35;color:var(--ink-soft)}
-.rr-watch-status[data-live]::before{content:'';display:inline-block;width:6px;height:6px;margin-inline-end:6px;
-  border-radius:50%;background:#34a86e;vertical-align:1px}
-.rr-watch-screen{position:relative;display:block;width:100%;margin-top:5px;padding:0;border:1px solid var(--line);
-  border-radius:10px;overflow:hidden;background:var(--surface-2);cursor:zoom-in;direction:ltr}
-.rr-watch-screen[hidden]{display:none}
-.rr-watch-popover.expanded .rr-watch-screen{cursor:zoom-out}
-.rr-watch-screen img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:fill;pointer-events:none}
+/* Watch Rico: a small floating player, like picture in picture. */
+.rr-watch{position:fixed;z-index:55;width:min(320px,calc(100vw - 24px));padding:6px;background:var(--menu);color:var(--ink);
+  -webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong);border-radius:18px;box-shadow:var(--float-shadow);
+  opacity:0;transform:translateY(8px) scale(.98);transition:opacity .2s var(--ease-out),transform .24s var(--ease-out),width .28s var(--ease-out)}
+.rr-watch.shown{opacity:1;transform:none}
+.rr-watch.expanded{width:min(640px,calc(100vw - 24px))}
+.rr-watch.dragging{transition:none;cursor:grabbing}
+.rr-watch-head{display:flex;align-items:center;gap:4px;padding:2px 2px 6px 8px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.rr-watch.dragging .rr-watch-head{cursor:grabbing}
+.rr-watch-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.rr-watch-name strong{font-size:.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr-watch-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink-faint);transition:background .2s}
+.rr-watch.live .rr-watch-dot{background:var(--ok)}
+.rr-watch-btn{flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fill);color:var(--ink-soft);cursor:pointer}
+.rr-watch-btn:hover{background:var(--fill-strong);color:var(--ink)}
+.rr-watch-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.rr-watch-screen{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/2;padding:0;border:0;border-radius:12px;
+  overflow:hidden;background:var(--surface-2);color:var(--ink-soft);cursor:zoom-in;direction:ltr;font:inherit}
+.rr-watch.expanded .rr-watch-screen{cursor:zoom-out}
+.rr-watch-screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;pointer-events:none}
+.rr-watch-screen img[hidden]{display:none}
+.rr-watch-status{max-width:26ch;padding:0 16px;font-size:.8125rem;line-height:1.4;text-align:center}
+.rr-watch-status[hidden]{display:none}
+html[dir=rtl] .rr-watch-status{direction:rtl}
 .rr-watch-screen i{position:absolute;width:9px;height:13px;pointer-events:none;filter:drop-shadow(0 1px 1px #0006);
   transition:top 130ms linear,left 130ms linear,transform 120ms ease-out}
+.rr-watch-screen i[hidden]{display:none}
 .rr-watch-screen i::before,.rr-watch-screen i::after{content:'';position:absolute;inset:0;
   clip-path:polygon(0 0,100% 62%,62% 66%,79% 92%,60% 100%,41% 72%,10% 96%);background:#fff}
 .rr-watch-screen i::after{inset:1px;background:#171717}
@@ -3853,5 +3860,5 @@ html.rtl #tfSmartEntry{text-align:right}
 .rr-watch-screen i[data-mode=type]{width:6px;height:10px;transform:translate(-50%,-50%)}
 .rr-watch-screen i[data-mode=type]::before,.rr-watch-screen i[data-mode=type]::after{
   clip-path:polygon(0 0,100% 0,100% 22%,64% 22%,64% 78%,100% 78%,100% 100%,0 100%,0 78%,36% 78%,36% 22%,0 22%)}
-@media(prefers-reduced-motion:reduce){.rr-watch-popover,.rr-watch-popover.positioned,.rr-watch-screen i{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-screen i{transition:none}}
 .tf-supplier-sheet .tf-supplier-active{background:var(--accent-soft);color:var(--ink)}

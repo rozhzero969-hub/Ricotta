@@ -2,8 +2,8 @@
    it. Hovering an item (a computer) shows when it was last bought and last moved; Details shows its
    usage (recipe) unit, buying format and counting format. Nothing can be changed here: items and units
    are edited in Ricotta Restaurant. Excel, PDF and Numbers (a CSV that Numbers and Excel open) download
-   the list. Depends on: state, t, esc, api, render, toast, canDo, openKitchenSheet, formatIraqDateTime,
-   timeAgo, brandedWorkbook, deliverExcel, deliverPdf, deliverFile, safeFileName, fileDay, fileStamp. */
+   the list (one Export button). Depends on: state, t, esc, api, render, toast, canDo, openKitchenSheet,
+   formatIraqDateTime, timeAgo, brandedWorkbook, deliverExcel, deliverPdf, deliverFile, safeFileName, fileDay, fileStamp. */
 const stk = {data:null, loading:false, failed:false, sort:'name', generation:0};
 function stockReset(){
   clearTimeout(stk.tipTimer);
@@ -68,42 +68,52 @@ function renderStock(){
     if(value === null) missing++;
     else { priced++; estimate += value; }
   }
-  const exp = canDo('exports') ? `<div class="stk-exports" role="group" aria-label="${esc(t('exportBtn'))}">
-      <button type="button" class="btn btn-ghost" data-stk-export="excel">${ICON_SHEET}<span>Excel</span></button>
-      <button type="button" class="btn btn-ghost" data-stk-export="pdf">${NAV_ICONS.record}<span>PDF</span></button>
-      <button type="button" class="btn btn-ghost" data-stk-export="numbers">${ICON_SHEET}<span>Numbers</span></button></div>` : '';
   // One line per item, like Ricotta Restaurant's Stock page: a dot (green: some left, red: none), the
-  // name and the amount with its usage unit. Clicking (or Enter on) a row opens its details.
+  // name, and the amount in its counting unit with the usage unit under it. A row opens its details.
   const rows = list.map(i=>{
     const none = i.main <= 0, a = stkAmount(i), value = stkValue(i);
     return `<div class="stk-row${none ? ' none' : ''}" data-search-row data-stk="${esc(i.name)}" role="button" tabindex="0" aria-label="${esc(i.name)}, ${esc(stkLine(i))}">
       <i class="stk-dot" aria-hidden="true"></i>
       <span class="stk-name" dir="auto">${esc(i.name)}</span>
-      <span class="stk-qty"><b class="stk-amt"><bdi dir="ltr">${esc(none ? t('stockEmpty') : a.main)}</bdi></b>
-      ${a.base ? `<small><bdi dir="ltr">${esc(a.base)}</bdi> · ${esc(t('stockEquivalent'))}</small>` : ''}
-      ${!none && value !== null ? `<small>${esc(t('stockValueShort'))} · <bdi>${esc(stkMoney(value))}</bdi></small>` : ''}</span></div>`;
+      <span class="stk-qty"><b class="stk-amt">${none ? esc(t('stockEmpty')) : stkAmountHtml(a.main)}</b>
+      ${a.base ? `<small>= ${stkAmountHtml(a.base)}</small>` : ''}
+      ${!none && value !== null ? `<small>${esc(t('stockValueShort'))} <bdi>${esc(stkMoney(value))}</bdi></small>` : ''}</span></div>`;
   }).join('');
-  return `<div class="hero-card stk-value-card"><div class="hero-copy">
-      <div class="hero-eyebrow">${esc(t('stockMain'))}</div>
-      <div class="hero-sub">${esc(t('stockValueEstimate'))}</div>
-      <strong class="stk-value-total"><bdi>${esc(priced ? stkMoney(estimate) : t('stockPriceMissing'))}</bdi></strong>
-      <div class="hero-sub">${esc(t('stockValueCoverage')(priced, missing))}</div>
-    </div></div><div class="stk-tools">${renderCatalogSearch()}
+  const old = stk.data.at && stockIsOld(new Date(stk.data.at).toISOString());
+  return `<section class="stk-summary">
+      <div class="stk-sum-head"><div class="stk-sum-name"><b>${esc(t('stockMain'))}</b>
+        <small class="stk-meta">${esc(t('stockMeta')('', all.length, empty, ''))} · ${esc(t('stockLastRead'))} ${esc(stkRead(stk.data.at))}</small></div>
+        ${stk.data.helper ? rrCheckBtn(stk.data.helper) : ''}</div>
+      <div class="stk-value-card"><span>${esc(t('stockValueEstimate'))}</span>
+        <strong class="stk-value-total${priced ? '' : ' none'}"><bdi>${esc(priced ? stkMoney(estimate) : t('stockPriceMissing'))}</bdi></strong>
+        <small>${esc(t('stockValueCoverage')(priced, missing))}</small></div>
+      ${stk.data.helper ? rrCheckNote(stk.data.helper) : ''}
+      ${!stk.data.at ? `<p class="rr-foot warn">${esc(t('rrNoCatalog'))}</p>` : old ? `<p class="rr-foot stock-old">${esc(t('stockOldNote')(timeAgo(new Date(stk.data.at).toISOString())))}</p>` : ''}
+    </section>
+    <div class="stk-tools">${renderCatalogSearch()}
       <div class="pill-seg stk-sort" role="radiogroup" aria-label="${esc(t('stockSort'))}">
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'name'}" data-stk-sort="name">${esc(t('stockSortName'))}</button>
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'low'}" data-stk-sort="low">${esc(t('stockSortLow'))}</button></div>
-      ${exp}</div>
-    <div class="stk-meta-row"><p class="stk-meta">${esc(t('stockMeta')(stk.data.zone ? t('stockMain') : '', all.length, empty, ''))}<br>${esc(t('stockLastRead'))} · ${esc(stkRead(stk.data.at))}</p>${stk.data.helper ? rrCheckBtn(stk.data.helper) : ''}</div>
-    ${stk.data.helper ? rrCheckNote(stk.data.helper) : ''}
-    ${!stk.data.at ? `<p class="rr-foot warn">${esc(t('rrNoCatalog'))}</p>` : ''}
-    ${stk.data.at && stockIsOld(new Date(stk.data.at).toISOString()) ? `<p class="rr-foot stock-old">${esc(t('stockOldNote')(timeAgo(new Date(stk.data.at).toISOString())))}</p>` : ''}
+      ${canDo('exports') ? `<button type="button" class="btn btn-ghost stk-export" data-stk-exports aria-haspopup="dialog">${ICON_DOWNLOAD}<span>${esc(t('exportBtn'))}</span></button>` : ''}</div>
     ${rows ? `<div class="stk-list">${rows}</div>` : emptyState(t('rrNoMatch'))}
     <p class="stk-note">${esc(t('stockReadOnly'))}</p>`;
+}
+/* "3.2 کیلۆ": the number and the unit in their own runs, so a right-to-left unit never swaps places. */
+function stkAmountHtml(text){
+  const at = String(text).indexOf(' ');
+  return at < 0 ? `<bdi>${esc(text)}</bdi>` : `<bdi dir="ltr">${esc(text.slice(0, at))}</bdi> <bdi>${esc(text.slice(at + 1))}</bdi>`;
+}
+/* Export: one button, then Excel, PDF or Numbers. */
+function stockExportSheet(trigger){
+  const kinds = [['excel', 'Excel', ICON_SHEET], ['pdf', 'PDF', NAV_ICONS.record], ['numbers', 'Numbers', ICON_SHEET]];
+  const sheet = openKitchenSheet('stk-export-sheet', `<div class="sel-title">${esc(t('exportBtn'))}</div>
+    <div class="stk-export-list">${kinds.map(([k, label, icon])=>`<button type="button" class="sheet-row" data-stk-export="${k}">${icon}<span>${label}</span></button>`).join('')}</div>`, t('exportBtn'), {returnFocus:trigger});
+  sheet.el.querySelectorAll('[data-stk-export]').forEach(b=>b.onclick = ()=>{ sheet.close(); withBusy(trigger, ()=>stockExport(b.dataset.stkExport)); });
 }
 function attachStockEvents(){
   // Check now, as on Receipts and Transfers: Rico reads Ricotta Restaurant at once, and this list
   // reloads by itself the moment the new lists arrive (see liveChanged in app.js).
-  document.querySelectorAll('.stk-meta-row [data-rr-check]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
+  document.querySelectorAll('.stk-summary [data-rr-check]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
     const res = await api('rico/check-now', {method:'POST', body:{}});
     const h = res.data?.helper || (res.ok ? res.data : null);
     if(h && stk.data){ stk.data.helper = h; if(typeof rr !== 'undefined' && rr.data) rr.data.helper = h; if(typeof tf !== 'undefined' && tf.data) tf.data.helper = h; }
@@ -117,7 +127,8 @@ function attachStockEvents(){
     row.onclick = ()=>stockDetails(row.dataset.stk);
     row.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); stockDetails(row.dataset.stk); } };
   });
-  document.querySelectorAll('[data-stk-export]').forEach(b=>b.onclick = ()=>withBusy(b, ()=>stockExport(b.dataset.stkExport)));
+  const exports = document.querySelector('[data-stk-exports]');
+  if(exports) exports.onclick = ()=>stockExportSheet(exports);
   // A computer: resting the pointer on an item shows its last purchase and last transfer.
   if(matchMedia('(hover: hover)').matches) document.querySelectorAll('.stk-row').forEach(row=>{
     row.onmouseenter = ()=>{ clearTimeout(stk.tipTimer); stk.tipTimer = setTimeout(()=>{ if(row.isConnected && row.matches(':hover')) stockTip(row); }, 1000); };
