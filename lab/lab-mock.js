@@ -179,12 +179,12 @@
   function labRecipes(){
     if(db.recipeBook2){
       // Categories from a prepared list (2026-11-17): a Lab saved before then gets them now.
-      if(!db.recipeBook2.categories){ db.recipeBook2 = null; return labRecipes(); }
+      if(!db.recipeBook2.categories || !db.recipeBook2.ingredients.some(i=>!i.stock_item)){ db.recipeBook2 = null; return labRecipes(); }
       return db.recipeBook2;
     }
     const ing = [['00000000-0000-4000-8000-00000000a001', 'Mozzarella', 'Mozzarella - پەنیری مۆزارێلا', 'g', 'Dairy'], ['00000000-0000-4000-8000-00000000a002', 'Ricotta', 'Ricotta Cheese - پەنیری ریکۆتا', 'piece', 'Dairy'],
       ['00000000-0000-4000-8000-00000000a003', 'Olive oil', 'Olive Oil - زەیتی زەیتوون', 'ml', 'Dry goods'], ['00000000-0000-4000-8000-00000000a004', 'Tomato', 'Tomato - تەماتە', 'g', 'Vegetables'],
-      ['00000000-0000-4000-8000-00000000a005', 'Banana', 'Banana - مۆز', 'g', 'Fruit'], ['00000000-0000-4000-8000-00000000a006', 'Lemon', 'Lemon - لیمۆ', 'g', 'Fruit']].map(([id, name, stock_item, unit, category])=>({id, name, stock_item, unit, category, version:1}));
+      ['00000000-0000-4000-8000-00000000a005', 'Banana', 'Banana - مۆز', 'g', 'Fruit'], ['00000000-0000-4000-8000-00000000a006', 'Lemon', 'Lemon - لیمۆ', 'g', 'Fruit'], ['00000000-0000-4000-8000-00000000a007', 'Water', null, 'ml', '']].map(([id, name, stock_item, unit, category])=>({id, name, stock_item, unit, category, version:1}));
     const at = new Date(Date.now() - 86400000).toISOString();
     // Recipe categories; Rico can add more.
     // Like the API (CATEGORY_COLUMNS): id, name and sort; categories no longer have colours.
@@ -196,7 +196,7 @@
     db.recipeBook2 = {categories, ingredients:ing, photos:{}, alerts:[{id:'00000000-0000-4000-8000-00000000b001', at, read:false, en:'Tomato is out in Main Storage. Margherita uses it.', ku:'تەماتە لە کۆگای سەرەکی نەماوە. مارگەریتا بەکاری دەهێنێت.', ar:'نفدت الطماطم في المخزن الرئيسي. مارغريتا تستخدمها.'}],
       recipes:[
         recipe('00000000-0000-4000-8000-00000000c001', 'Margherita', 'Pizza', 9000, [[0, 200, 'g'], [2, 20, 'ml'], [3, 150, 'g']], ['Spread the tomato on the dough.', 'Add the mozzarella and a little olive oil.', 'Bake for 8 minutes.']),
-        recipe('00000000-0000-4000-8000-00000000c002', 'Banana smoothie', 'Drinks', 3000, [[4, 250, 'g'], [5, 20, 'g']], ['Peel the banana.', 'Blend with ice and a squeeze of lemon.'], 'Serve cold in a tall glass.'),
+        recipe('00000000-0000-4000-8000-00000000c002', 'Banana smoothie', 'Drinks', 3000, [[4, 250, 'g'], [5, 20, 'g'], [6, 100, 'ml']], ['Peel the banana.', 'Blend with ice and a squeeze of lemon.'], 'Serve cold in a tall glass.'),
         recipe('00000000-0000-4000-8000-00000000c003', 'Ricotta toast', 'Breakfast', 4500, [[1, 1, 'piece'], [2, 10, 'ml']], ['Toast the bread.', 'Spread the ricotta and add a little olive oil.'])]};
     save();
     return db.recipeBook2;
@@ -573,8 +573,9 @@
       m = path.match(/^recipe-ingredients\/([^/]+)$/);
       if(m && method === 'PUT'){
         const i = R.ingredients.findIndex(x=>x.id === m[1]), old = R.ingredients[i];
-        if(!LAB_STOCK.some(x=>x.name === body.stock_item)) return fail('stock_item_unknown', 422);
-        const saved = {id:m[1], name:String(body.name || '').slice(0, 120), stock_item:body.stock_item, unit:body.unit, category:String(body.category || '').trim().slice(0, 60), version:(old?.version || 0) + 1};
+        const freeItem = body.stock_item === null || body.stock_item === '';
+        if(!freeItem && !LAB_STOCK.some(x=>x.name === body.stock_item)) return fail('stock_item_unknown', 422);
+        const saved = {id:m[1], name:String(body.name || '').slice(0, 120), stock_item:freeItem ? null : body.stock_item, unit:body.unit, category:String(body.category || '').trim().slice(0, 60), version:(old?.version || 0) + 1};
         if(i < 0) R.ingredients.push(saved); else R.ingredients[i] = saved; save();
         return json(saved);
       }

@@ -160,7 +160,9 @@
     const ing = line && ctx.ingredient(line.ingredient);
     const unitName = line ? ctx.unit(line.unit) || '' : '';
     const out = { ingredient: line ? line.ingredient : null, name: ing ? ing.name : '', stockItem: ing ? ing.stock_item : '', qty: line ? line.qty : null, unit: unitName };
-    if (!ing || !ing.stock_item) return { ...out, status: 'link' };
+    if (!ing) return { ...out, status: 'link' };
+    // A free item (no stock item, like water) costs nothing, and still needs an amount.
+    if (!ing.stock_item) return Number(line.qty) > 0 ? { ...out, status: 'ok', free: true, cost: 0, currency: 'IQD' } : { ...out, status: 'amount', free: true };
     const titem = ctx.titem(ing.stock_item);
     if (!titem) return { ...out, status: ctx.catalog ? 'gone' : 'price' };
     if (!(Number(line.qty) > 0)) return { ...out, status: 'amount', base: titem.base };

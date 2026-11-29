@@ -398,7 +398,8 @@ function recipeCostCard(c, live){
     ${c.margin !== null ? `<div class="rc-mrow rc-margin ${tone}"><span>${esc(rt('margin'))}</span><span class="rc-meter" role="img" aria-label="${esc(rt('marginIs')(c.margin + '%'))}"><i style="width:${pct}%"></i></span><b>${esc(recipeLtr(c.margin + '%'))}</b></div>` : ''}
     ${notes.length ? `<div class="rc-mnotes">${notes.map(n=>`<p>${esc(n)}</p>`).join('')}</div>` : ''}${why}</section>`;
 }
-const recipeLineCost = l=>l.status === 'ok' ? `<b>${esc(recipeExact(l.cost))}</b>` : `<em class="rc-why">${esc(recipeWhy(l))}</em>`;
+const recipeFreeTag = ()=>`<span class="st rc-free">${esc(rt('free'))}</span>`;
+const recipeLineCost = l=>l.status === 'ok' ? (l.free ? recipeFreeTag() : `<b>${esc(recipeExact(l.cost))}</b>`) : `<em class="rc-why">${esc(recipeWhy(l))}</em>`;
 function recipeLineHtml(l){
   const ing = recipeIngredient(l.ingredient), s = ing ? recipeStock(ing.stock_item) : null;
   const qty = Number(l.qty) > 0 ? esc(recipeLtr(`${recipeQty(l.qty)} ${l.unit}`)) : '', word = recipeStockWord(s?.state);
@@ -451,7 +452,7 @@ function recipeWhySheet(r){
     const sizes = ok ? recipeSizes(p) : [];
     const used = Number(l.qty) > 0 ? recipeLtr(recipeQty(l.qty) + ' ' + l.unit) : '';
     return `<div class="rc-why-card">
-      <div class="rc-why-top"><b dir="auto">${esc(l.name || rt('missing'))}</b>${l.status === 'ok' ? `<span class="rc-why-cost">${esc(recipeExact(l.cost))}</span>` : `<em class="rc-why">${esc(recipeWhy(l))}</em>`}</div>
+      <div class="rc-why-top"><b dir="auto">${esc(l.name || rt('missing'))}</b>${l.status === 'ok' ? (l.free ? recipeFreeTag() : `<span class="rc-why-cost">${esc(recipeExact(l.cost))}</span>`) : `<em class="rc-why">${esc(recipeWhy(l))}</em>`}</div>
       ${used ? `<p class="rc-why-math"><bdi dir="ltr">${esc(used)}</bdi>${ok && sizes.length ? ` × <bdi dir="ltr">${esc(sizes[sizes.length - 1])}</bdi>` : ''}</p>` : ''}
       ${ok ? `<p class="rc-why-paid">${esc(rt('paidLine')(recipeExact(p.cost), p.unit || p.base, recipeDay(p.day), p.supplier || ''))}${p.paid === 'USD' && p.rate ? ' ' + esc(rt('paidUsdAt')(recipeLtr(Number(p.rate).toLocaleString('en-US')))) : ''}</p>` : ''}</div>`;
   }).join('') || `<p class="rc-quiet">${esc(rt('noLines'))}</p>`;
@@ -573,7 +574,7 @@ function recipePickItem(onPick){
   const S = globalThis.RicottaSearch;
   const rows = q=>{ const list = q.trim() && S ? S.rank(all, q, i=>[i.name, i.stock_item]) : all;
     return list.map(i=>{ const p = recipeIngredientPrice(i);
-      return `<button type="button" class="rc-li rc-pick-row" data-rc-pick="${esc(i.id)}"><span class="rc-li-main"><span dir="auto">${esc(i.name)}</span>${foldText(recipeStockName(i.stock_item)) !== foldText(i.name) ? `<small dir="auto">${esc(recipeStockName(i.stock_item))}</small>` : ''}</span>${recipePriceEnd(p)}</button>`; }).join('')
+      return `<button type="button" class="rc-li rc-pick-row" data-rc-pick="${esc(i.id)}"><span class="rc-li-main"><span dir="auto">${esc(i.name)}</span>${i.stock_item && foldText(recipeStockName(i.stock_item)) !== foldText(i.name) ? `<small dir="auto">${esc(recipeStockName(i.stock_item))}</small>` : ''}</span>${recipePriceEnd(p)}</button>`; }).join('')
       || `<p class="rc-quiet">${esc(all.length ? rt('noMatch') : rt('allUsed'))}</p>`; };
   const {el, close} = openKitchenSheet('rc-pick-sheet', `<div class="rc-pick"><div class="sel-title">${esc(rt('addIngredient'))}</div>
     ${recipeSearchBox('rcPickSearch', '', rt('searchIngredients'))}<div class="rc-list rc-pick-list" id="rcPickList">${rows('')}</div>
@@ -592,6 +593,7 @@ const recipeUses = id=>recipeUsers(id).length;
 const recipeNameList = names=>{ const list = names.slice(0, 4).map(n=>recipeLtr(n)); const more = names.length - list.length;
   return (list.length === 1 ? list[0] : rt('and')(list.slice(0, -1).join(rt('comma')), list.at(-1))) + (more > 0 ? rt('andMore')(more) : ''); };
 function recipeIngredientPrice(i){
+  if(!i.stock_item) return {ok:true, free:true, text:rt('free')};
   const d = recipeBook.data, s = recipeStock(i.stock_item), p = recipeCtx().price(i.stock_item);
   if(!s && d.stock.length) return {ok:false, text:rt('whyGone')};
   if(p && !p.error && p.currency === 'IQD' && p.perBase > 0) return {ok:true, p, usd:p.paid === 'USD', text:recipePriceShort(p)};
@@ -600,6 +602,7 @@ function recipeIngredientPrice(i){
 /* The price on the right in plain gray (with a small "Paid in USD" under it when it was), or the app's
    small gray label when there is none yet. */
 function recipePriceEnd(price){
+  if(price.free) return `<span class="rc-price">${recipeFreeTag()}</span>`;
   if(price.ok) return `<span class="rc-price" dir="auto"><span>${esc(price.text)}</span>${price.usd ? `<small>${esc(rt('paidUsd'))}</small>` : ''}</span>`;
   return `<span class="rc-price"><span class="st st-off rc-st">${esc(rt('noPriceYet'))}</span></span>`;
 }
@@ -610,7 +613,7 @@ function recipeIngredientRow(i){
   const s = recipeStock(i.stock_item), price = recipeIngredientPrice(i), word = recipeStockWord(s?.state);
   const why = !price.ok && price.text !== rt('noPriceYet') ? price.text : '';
   return `<button type="button" class="rc-li rc-irow" data-rc-ingredient="${esc(i.id)}" aria-haspopup="menu">
-    <span class="rc-li-main"><span class="rc-irow-name" dir="auto">${esc(i.name)}</span><small class="rc-li-sub"><span>${esc(why || rt('usedIn')(recipeUses(i.id)))}</span>${word}</small>${recipePendingTag(i)}</span>
+    <span class="rc-li-main"><span class="rc-irow-name" dir="auto">${esc(i.name)}</span><small class="rc-li-sub"><span class="rc-kind${i.stock_item ? '' : ' free'}">${i.stock_item ? ICON_LINK : ''}${esc(i.stock_item ? rt('linkedShort') : rt('freeShort'))}</span><span>${esc(why || rt('usedIn')(recipeUses(i.id)))}</span>${word}</small>${recipePendingTag(i)}</span>
     ${recipePriceEnd(price)}<i class="sheet-chevron" aria-hidden="true"></i></button>`;
 }
 function recipeIngRows(){
@@ -640,7 +643,7 @@ function recipeIngredientsPage(){
 function recipeIngredientForm(id, onSaved){
   const d = recipeBook.data, old = recipeIngredient(id), stock = [...d.stock].sort((a, b)=>a.name.localeCompare(b.name));
   const users = old ? recipeUsers(old.id).map(r=>r.name) : [];
-  let chosen = old?.stock_item || '', picking = !old, query = '';
+  let chosen = old?.stock_item || '', picking = !old, query = '', free = !!old && !old.stock_item;
   showFormModal({title:esc(old ? rt('editIngredient') : rt('newIngredient')),
     bodyHtml:recipeField(rt('ingredientName'), `<input id="rcIngName" maxlength="120" value="${esc(old?.name || '')}" dir="auto" autocomplete="off" placeholder="${esc(rt('ingredientNameHint'))}">`)
       + `<div class="field rc-field rc-stock-field" id="rcIngStockBox"></div>`
@@ -656,9 +659,9 @@ function recipeIngredientForm(id, onSaved){
       }
       const name = document.getElementById('rcIngName').value.trim(), unit = document.getElementById('rcIngUnit').value;
       if(!name) return {error:rt('needName')};
-      if(!chosen) return {error:rt('needStock')};
+      if(!free && !chosen) return {error:rt('needStock')};
       if(!unit) return {error:rt('needUnit')};
-      const ingId = old?.id || crypto.randomUUID(), body = {name, stock_item:chosen, unit, category:old?.category || '', version:old?.version || 0};
+      const ingId = old?.id || crypto.randomUUID(), body = {name, stock_item:free ? null : chosen, unit, category:old?.category || '', version:old?.version || 0};
       const later = ()=>{
         const row = recipeIngredientKeep(ingId, body);
         if(!row) return {error:t('saveFailed')};
@@ -675,7 +678,7 @@ function recipeIngredientForm(id, onSaved){
       recipeBook.ctx = null;
       toast(old ? rt('ingredientSaved') : rt('ingredientAdded'));
       // A new stock item has no price in the list yet: the next load brings it.
-      if(!d.prices[chosen]) setTimeout(recipeLoad, 0);
+      if(!free && !d.prices[chosen]) setTimeout(recipeLoad, 0);
       if(onSaved) onSaved(r.data); else render();
     }});
   setTimeout(()=>{
@@ -687,14 +690,14 @@ function recipeIngredientForm(id, onSaved){
     // stock item's base unit when Manage has it (or the only unit it comes in).
     const fillUnits = ()=>{
       if(!unitEl) return;
-      const keep = unitEl.value, fit = recipeUnitsFor(chosen);
-      unitEl.innerHTML = recipeItemUnitOptions(keep && (unitTouched || fit.some(u=>u.id === keep)) ? keep : '', chosen);
-      const s = stock.find(x=>x.name === chosen);
+      const link = free ? '' : chosen, keep = unitEl.value, fit = recipeUnitsFor(link);
+      unitEl.innerHTML = recipeItemUnitOptions(keep && (unitTouched || fit.some(u=>u.id === keep)) ? keep : '', link);
+      const s = link && stock.find(x=>x.name === link);
       if(!unitTouched && s && S){ const m = S.unit(fit.map(u=>u.en), s.base); const u = m && fit.find(x=>x.en === m); if(u){ auto = true; unitEl.value = u.id; auto = false; } }
       if(!unitEl.value && fit.length === 1) unitEl.value = fit[0].id;
       auto = true; unitEl.dispatchEvent(new Event('change', {bubbles:true})); auto = false;
     };
-    const warnText = ()=>{ const name = nameEl.value.trim(); return name && chosen && L && !L.matches({name}, chosen) ? rt('nameWarn') : ''; };
+    const warnText = ()=>{ const name = nameEl.value.trim(); return !free && name && chosen && L && !L.matches({name}, chosen) ? rt('nameWarn') : ''; };
     const opt = s=>{ const p = recipeIngredientPrice({stock_item:s.name});
       return `<button type="button" class="stock-opt${s.name === chosen ? ' on' : ''}" role="option" aria-selected="${s.name === chosen}" data-rc-stock="${esc(s.name)}"><span dir="auto">${esc(s.name)}</span><small dir="auto">${esc(p.text)}</small></button>`; };
     // The list: with nothing typed, the best matches for the item's name, then all of them A to Z.
@@ -715,7 +718,12 @@ function recipeIngredientForm(id, onSaved){
     };
     const paint = ()=>{
       const p = chosen ? recipeIngredientPrice({stock_item:chosen}) : null, warn = warnText();
-      box.innerHTML = `<label for="${picking ? 'rcIngStockSearch' : 'rcIngStockChange'}">${esc(rt('stockItem'))}</label>
+      // Linked to a stock item (its cost comes from the last price paid) or free (no cost, like water).
+      const kind = `<div class="pill-seg rc-kind-seg" role="radiogroup" aria-label="${esc(rt('itemKind'))}">
+          <button type="button" class="pill-seg-btn" role="radio" aria-checked="${!free}" data-rc-kind="linked">${esc(rt('kindLinked'))}</button>
+          <button type="button" class="pill-seg-btn" role="radio" aria-checked="${free}" data-rc-kind="free">${esc(rt('kindFree'))}</button></div>`;
+      if(free){ box.innerHTML = `<span class="rc-label">${esc(rt('itemKind'))}</span>${kind}<p class="field-hint">${esc(rt('freeHint'))}</p>`; return; }
+      box.innerHTML = `<span class="rc-label">${esc(rt('itemKind'))}</span>${kind}<label for="${picking ? 'rcIngStockSearch' : 'rcIngStockChange'}">${esc(rt('stockItem'))}</label>
         ${chosen ? `<div class="stock-link-now"><span class="stock-link-name" dir="auto">${esc(chosen)}</span><small>${esc(rt('lastPrice'))}: <b>${esc(p.text)}</b>${p.usd ? ` <span class="rc-usd">${esc(rt('paidUsd'))}</span>` : ''}</small></div>` : ''}
         <p class="field-hint warn" id="rcIngWarn">${esc(warn)}</p>
         ${picking ? `<div class="stock-pick"><div class="search-wrap rc-stock-search">${ICON_SEARCH}<input id="rcIngStockSearch" class="search-input" type="search" role="combobox" aria-expanded="false" aria-controls="rcIngStockList" autocomplete="off" dir="auto" placeholder="${esc(rt('searchStock'))}" value="${esc(query)}"></div><div class="stock-pick-list rc-stock-drop" role="listbox" id="rcIngStockList" aria-label="${esc(rt('stockItem'))}" hidden></div></div>`
@@ -733,6 +741,8 @@ function recipeIngredientForm(id, onSaved){
       }
     };
     box.addEventListener('click', e=>{
+      const k = e.target.closest('[data-rc-kind]');
+      if(k){ const want = k.dataset.rcKind === 'free'; if(want !== free){ free = want; if(!free && !chosen) picking = true; paint(); fillUnits(); } return; }
       const b = e.target.closest('[data-rc-stock]');
       if(b){ chosen = b.dataset.rcStock; picking = false; query = ''; fillUnits(); paint(); haptic('light'); return; }
       if(e.target.closest('#rcIngStockChange')){ picking = true; paint(); box.querySelector('#rcIngStockSearch')?.focus(); }

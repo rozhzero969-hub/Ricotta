@@ -152,18 +152,20 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
   }
   const ing = path.match(/^recipe-ingredients\/([0-9a-f-]{36})$/i);
   if (ing && M === "PUT") {
-    const id = ing[1], name = str(b.name, 120), stock = str(b.stock_item, 200), unit = str(b.unit, 80);
+    // stock_item null (or "") is a free item, like water: no stock link and no cost.
+    const free = b.stock_item === null || b.stock_item === "";
+    const id = ing[1], name = str(b.name, 120), stock = free ? null : str(b.stock_item, 200), unit = str(b.unit, 80);
     const category = b.category === undefined || b.category === null ? "" : typeof b.category === "string" && b.category.trim().length <= 60 ? b.category.trim() : null;
-    if (!uuid(id) || !name || !stock || !unit || category === null || !Number.isInteger(b.version) || b.version < 0) return fail("invalid_input");
+    if (!uuid(id) || !name || (!free && !stock) || !unit || category === null || !Number.isInteger(b.version) || b.version < 0) return fail("invalid_input");
     const [cat, units] = await Promise.all([catalogOf(db), table("units").select("id").eq("id", unit).maybeSingle()]);
     if (units.error) return fail("load_failed", 503);
     // Units come only from Manage, Units: an unknown one is refused, never created here.
     if (!units.data) return fail("unknown_unit", 422);
-    if (!(cat.titems || []).some((x: any) => x.name === stock)) return fail("invalid_stock_link", 422);
+    if (stock && !(cat.titems || []).some((x: any) => x.name === stock)) return fail("invalid_stock_link", 422);
     const row = { name, stock_item: stock, unit, category, updated_at: new Date().toISOString() };
     const r = await (b.version === 0 ? table("recipe_ingredients").insert({ id, ...row }) : table("recipe_ingredients").update({ ...row, version: b.version + 1 }).eq("id", id).eq("version", b.version)).select();
     if (r.error || !r.data?.length) return fail("recipe_conflict", 409);
-    if (b.version === 0) await audit(c, "add", "ingredient", name, [{ k: "stock", to: stock }]);
+    if (b.version === 0) await audit(c, "add", "ingredient", name, [{ k: "stock", to: stock ?? "free" }]);
     return json(r.data[0]);
   }
   if (ing && M === "DELETE") {
@@ -176,7 +178,7 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
     const old = await table("recipe_ingredients").select("name,stock_item").eq("id", id).maybeSingle();
     const r = await table("recipe_ingredients").delete().eq("id", id);
     if (r.error) return fail("save_failed", 503);
-    if (old.data) await audit(c, "delete", "ingredient", old.data.name, [{ k: "stock", from: old.data.stock_item }]);
+    if (old.data) await audit(c, "delete", "ingredient", old.data.name, [{ k: "stock", from: old.data.stock_item ?? "free" }]);
     return json({ ok: true });
   }
   const match = path.match(/^recipes\/([0-9a-f-]+)(?:\/(photos)(?:\/([0-9a-f-]+))?)?$/i);
@@ -294,11 +296,13 @@ export async function ricoRecipes(db: any, a: any) {
   const ctx = book.ctx, recipes = book.recipes;
   const fold = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
   const q = fold(a?.recipe ?? a?.query ?? "");
-  const rules = "Costs, profit and suggested prices are rounded to the nearest 250 IQD; the margin comes from the rounded numbers. A recipe with any ingredient without a price has no cost, profit or margin: say which ingredient has no price yet instead of guessing.";
+  const rules = "Free items (no stock item, like water) cost nothing. Costs, profit and suggested prices are rounded to the nearest 250 IQD; the margin comes from the rounded numbers. A recipe with any ingredient without a price has no cost, profit or margin: say which ingredient has no price yet instead of guessing.";
   if (a?.action === "ingredients") {
     // Every item and ingredient: its stock item, last price paid (per kg, g, L, ml or piece) and the
     // recipes it is in. query narrows by name or stock item.
-    const list = book.ingredients.filter((i: any) => !q || fold(i.name + " " + i.stock_item).includes(q)).slice(0, 120).map((i: any) => {
+    const list = book.ingredients.filter((i: any) => !q || fold(i.name + " " + (i.stock_item ?? "")).includes(q)).slice(0, 120).map((i: any) => {
+      // A free item (like water) has no stock item and costs nothing.
+      if (!i.stock_item) return { name: i.name, stock_item: null, free: true, cost: "free, adds nothing to a recipe's cost", used_in: recipes.filter((r: any) => (r.data?.lines ?? []).some((l: any) => l?.ingredient === i.id)).map((r: any) => r.name) };
       const p = ctx.price(i.stock_item), ok = p && !p.error && p.currency === "IQD";
       return { name: i.name, stock_item: i.stock_item, last_price: ok ? { paid_iqd: p.cost, per: p.unit, day: p.day, supplier: p.supplier || null,
           price_per_unit: RC().unitPrices(p).map((u: any) => `${u.unit === "other" ? "1 " + u.name : unitWords[u.unit]} = ${Number(u.amount.toPrecision(6))} IQD`) } : null,

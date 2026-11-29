@@ -2182,22 +2182,21 @@ function openLangMenu(anchor){
   layer.innerHTML = `<div class="lang-scrim"></div>
     <div class="lang-menu" role="dialog" aria-label="${esc(t('language'))}" style="top:${r.bottom + 8}px;${side}">
       <div class="lang-title">${esc(t('language'))}</div>
-      ${LANGS.map(l=>`<button type="button" class="lang-row" data-pick="${l}" lang="${({en:'en',ku:'ckb',ar:'ar'})[l]}" dir="${l==='en'?'ltr':'rtl'}"><span>${LANG_NAMES[l]}</span><i class="lang-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>`).join('')}
-      <div class="lang-actions"><button type="button" class="btn btn-ghost" data-lang-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-lang-apply disabled>${esc(t('apply'))}</button></div>
+      ${LANGS.map(l=>`<button type="button" class="lang-row lang-${l==='en'?'ltr':'rtl'}" data-pick="${l}" lang="${({en:'en',ku:'ckb',ar:'ar'})[l]}"><span dir="${l==='en'?'ltr':'rtl'}">${LANG_NAMES[l]}</span><i class="lang-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>`).join('')}
     </div>`;
   document.body.appendChild(layer);
   // Opened near the bottom of the screen (the phone sign-in), the menu opens upwards.
   const menu = layer.querySelector('.lang-menu'), h = menu.offsetHeight;
   if(r.bottom + 8 + h > window.innerHeight - 8){ menu.style.top = Math.max(8, r.top - 8 - h)+'px'; menu.classList.add('up'); }
-  const paint = ()=>{
-    layer.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('sel', b.dataset.pick === pick));
-    layer.querySelector('[data-lang-apply]').disabled = pick === state.lang;
-  };
+  // One tap switches, as in an iPhone menu: the check moves, then the app changes language.
+  const paint = ()=>layer.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('sel', b.dataset.pick === pick));
   paint();
   layer.querySelector('.lang-scrim').onclick = closeLangMenu;
-  layer.querySelector('[data-lang-cancel]').onclick = closeLangMenu;
-  layer.querySelectorAll('[data-pick]').forEach(b=>b.onclick = ()=>{ pick = b.dataset.pick; paint(); });
-  layer.querySelector('[data-lang-apply]').onclick = ()=>{ closeLangMenu(); setLang(pick); };
+  layer.querySelectorAll('[data-pick]').forEach(b=>b.onclick = ()=>{
+    pick = b.dataset.pick; paint();
+    if(pick === state.lang){ closeLangMenu(); return; }
+    setTimeout(()=>{ closeLangMenu(); setLang(pick); }, 140);
+  });
   layer.querySelector(`[data-pick="${state.lang}"]`)?.focus({preventScroll:true});
 }
 function setLang(lang){

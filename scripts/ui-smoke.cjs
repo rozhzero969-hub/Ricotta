@@ -287,10 +287,10 @@ const server=http.createServer((req,res)=>{
     await page.locator('#langBtn').click();
     await page.locator('.lang-menu').waitFor();
     assert.equal(await page.locator('.lang-row').count(),3,'English, Kurdish and Arabic');
-    assert.equal(await page.locator('[data-lang-apply]').isDisabled(),true,'Apply waits for a new choice');
+    const starts = await page.locator('.lang-row span').evaluateAll(xs=>xs.map(x=>Math.round(x.getBoundingClientRect().left)));
+    assert.ok(Math.max(...starts) - Math.min(...starts) <= 2,'every language name starts at the same edge');
+    assert.equal(await page.locator('.lang-menu .btn').count(),0,'no Cancel or Apply: one tap switches');
     await page.locator('[data-pick="ar"]').click();
-    assert.equal(await page.evaluate(()=>state.lang),'en','picking alone changes nothing');
-    await page.locator('[data-lang-apply]').click();
     await page.waitForFunction(()=>state.lang==='ar'&&document.documentElement.dir==='rtl');
     assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).fontFamily.includes('Noto Kufi Arabic')),true,'Arabic uses Noto Kufi Arabic');
     await page.locator('[data-inc="i1"]').click();
@@ -847,6 +847,6 @@ const server=http.createServer((req,res)=>{
     assert.equal(await mp.locator('#app').evaluate(el=>el.inert),false,'sign-out cleanup releases the background');
     await reduced.ctx.close();
     assert.deepEqual(errors,[],'no browser errors');
-    console.log(JSON.stringify({result:'PASS',checks:`every text in 3 languages, ${3*viewportWidths.length*ALL_VIEWS.length} workspace layouts, ${3*viewportWidths.length} sign-in layouts, sidebar highlight and slide on every screen, language menu with Apply, Arabic font and 1 2 3 digits, Rozha vs Yunis screens and history delete, Yunis's roles from the server (tabs, More only past four screens), Admin tiles and PIN change, sign-in with Ricotta's map (keys on phones, typing on computers, map limits, theme colours, no Sign Out popup), welcome by name, fixed Manage navigation, Rico moods and inbox, page swipe, tap-to-type and hold-to-repeat quantities, press-and-hold menu, dark mode, undo, security policy, desktop install, phone typing and centred popups, Home Screen app frame, reduced motion`,artifacts},null,2));
+    console.log(JSON.stringify({result:'PASS',checks:`every text in 3 languages, ${3*viewportWidths.length*ALL_VIEWS.length} workspace layouts, ${3*viewportWidths.length} sign-in layouts, sidebar highlight and slide on every screen, one-tap language menu with names lined up, Arabic font and 1 2 3 digits, Rozha vs Yunis screens and history delete, Yunis's roles from the server (tabs, More only past four screens), Admin tiles and PIN change, sign-in with Ricotta's map (keys on phones, typing on computers, map limits, theme colours, no Sign Out popup), welcome by name, fixed Manage navigation, Rico moods and inbox, page swipe, tap-to-type and hold-to-repeat quantities, press-and-hold menu, dark mode, undo, security policy, desktop install, phone typing and centred popups, Home Screen app frame, reduced motion`,artifacts},null,2));
   }finally{await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});

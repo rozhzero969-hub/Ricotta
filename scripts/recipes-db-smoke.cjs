@@ -12,6 +12,10 @@ await assert.rejects(()=>db.exec("select app_internal_set_roles('ahmad','ahmad',
 await db.exec("insert into app_recipes(id,name,data,updated_by) values('00000000-0000-4000-8000-000000000002','Cake','{}','ahmad');");
 assert.equal((await q("update app_recipes set version=2 where id='00000000-0000-4000-8000-000000000002' and version=1 returning id")).length,1);assert.equal((await q("update app_recipes set version=2 where id='00000000-0000-4000-8000-000000000002' and version=1 returning id")).length,0);
 
+// A free item (like water) has no stock item; an empty stock item is still refused.
+await db.exec("insert into app_recipe_ingredients(id,name,stock_item,unit) values('00000000-0000-4000-8000-0000000000f1','Water',null,'ml')");
+await assert.rejects(db.exec("insert into app_recipe_ingredients(id,name,stock_item,unit) values('00000000-0000-4000-8000-0000000000f2','Ice','','ml')"));
+await db.exec("delete from app_recipe_ingredients where id='00000000-0000-4000-8000-0000000000f1'");
 await db.exec("insert into app_recipe_ingredients(id,name,stock_item,unit) values('00000000-0000-4000-8000-000000000003','Eggs','Eggs','pcs'); update app_recipes set data='{\"lines\":[{\"ingredient\":\"00000000-0000-4000-8000-000000000003\",\"qty\":1,\"unit\":\"pcs\"}]}' where id='00000000-0000-4000-8000-000000000002';");
 // Ingredients have a category (2026-11-16), empty unless Ahmad picks one, at most 60 letters.
 assert.equal((await q("select category from app_recipe_ingredients where id='00000000-0000-4000-8000-000000000003'"))[0].category,'');
