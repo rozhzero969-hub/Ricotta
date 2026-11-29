@@ -66,9 +66,7 @@ export function shapeRecipe(row: any) {
   return { ...rest, data: { ...(rest.data ?? {}), category: category_id ?? "" } };
 }
 export const CATEGORY_COLUMNS = "id,name,sort";
-/* The recipe columns the API reads. app_recipes.archived is being retired (2026-11-19, stage 1): the API
-   no longer reads or writes it, so the planned migration that drops it (supabase/pending) changes nothing
-   here. */
+/* The recipe columns the API reads. */
 export const RECIPE_COLUMNS = "id,name,data,version,updated_by,updated_at,category_id";
 export async function loadCategories(db: any) {
   const r = await db.from("app_recipe_categories").select(CATEGORY_COLUMNS).order("sort").order("name").limit(200);
