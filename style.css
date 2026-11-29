@@ -560,7 +560,6 @@ html.rtl .ctx-menu{transform-origin:top left}
 .field textarea{padding:12px 14px;min-height:88px;resize:vertical;line-height:1.5;font:inherit;font-size:1.0625rem}
 .field select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-inline-end:36px}
 html.rtl .field select{background-position:left 14px center}
-/* The 12-hour time picker (hour, minutes, AM/PM): three small boxes in a row, always read left to right like 3:30 PM. */
 .field-hint{font-size:.8125rem;font-weight:400;color:var(--ink-soft);margin:6px 4px 0;line-height:1.4}
 .field-hint:empty{display:none}
 .form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -834,7 +833,7 @@ html.rtl .install-prompt{right:auto;left:22px}
 .rico-head-actions{display:flex;gap:2px;flex-shrink:0}
 
 /* Messages Rico wrote first, tinted with his mood */
-.rico-inbox{display:grid;gap:8px;margin-bottom:16px}
+.rico-inbox{display:grid;gap:8px;margin:0 auto 16px;width:100%;max-width:820px}
 .rico-note{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--r-card)}
 /* Not read yet: a small dot before "Rico wrote", like an unread mail (no coloured outline round the card). */
 .rico-note.unread .rico-note-meta::before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:6px;border-radius:50%;background:var(--accent);vertical-align:1px}
@@ -913,6 +912,8 @@ html.rtl .rico-steps.done summary svg{transform:scaleX(-1)}
 .rico-quantity-change>span:first-child{color:var(--ink-soft);font-weight:400}
 .rico-quantity-change i{font-style:normal;font-weight:400;color:var(--ink-faint)}
 .rico-card-note{font-size:.8125rem;font-weight:500;color:var(--ink-soft);margin-top:8px;line-height:1.5}
+.rico-card-note b{font-size:.9375rem;font-weight:600;color:var(--ink)}
+.rico-card-note b+*,.rico-card-note:has(>b)+.rico-card-note{margin-top:2px}
 .rico-card-msg{font-size:.9375rem;font-weight:400;line-height:1.4;padding:8px 10px;border-radius:12px;background:var(--fill);margin-top:6px}
 .rico-fields{margin:0;display:grid;gap:6px}
 .rico-fields div{display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
@@ -1190,6 +1191,7 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 .streak-boom-sub{display:flex;align-items:center;gap:8px;font-size:.9375rem;font-weight:500;color:var(--t-sub)}
 .report-head{display:flex;align-items:center;gap:12px;padding:6px 2px 10px}
 .report-head{justify-content:space-between}
+.report-head .sel-title{padding:0 0 4px;text-align:start}
 .report-sub{font-size:.8125rem;color:var(--ink-soft);font-weight:400}
 
 /* ---------- Rico's monthly report card ---------- */
@@ -1967,10 +1969,10 @@ html.dark .rr-ctl-note.warn{color:#FCD34D}
   .rr-del{position:static;align-self:end;margin-bottom:6px}
   .rr-line-warn{margin-top:-2px}
 }
-/* Sections like Ricotta Restaurant's: a light header strip with an orange mark, fields in light boxes,
-   the selected currency filled green, and the total with Cancel and Receive at the bottom. */
-.rr-edit .rr-card{padding:0;border:1px solid var(--line-strong);box-shadow:0 1px 3px rgba(15,23,42,.06);overflow:visible}
-.rr-edit .rr-card-title{margin:0;padding:14px 20px;border-bottom:1px solid var(--line-strong);border-radius:var(--r-card) var(--r-card) 0 0;background:var(--rr-strip);display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:1rem;font-weight:600}
+/* Grouped cards like Settings: a plain title, fields in soft boxes, and the total with Cancel, Keep as
+   draft and Send at the bottom. */
+.rr-edit .rr-card{padding:0;overflow:visible}
+.rr-edit .rr-card-title{margin:0;padding:18px 20px 0;display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:1.0625rem;font-weight:600}
 .rr-edit .rr-card-title .rr-count{margin-inline-start:auto}
 .rr-edit .rr-card>.rr-grid{padding:20px 20px 4px;row-gap:18px}
 .rr-edit .rr-card>.rr-lines{padding:20px 20px 4px}
@@ -1979,13 +1981,16 @@ html.dark .rr-ctl-note.warn{color:#FCD34D}
 .rr-edit .rr-card>:last-child{margin-bottom:20px}
 .rr-edit .rr-field>label,.rr-edit .rr-field>.rr-label{font-size:.9375rem;font-weight:500;color:var(--ink)}
 .rr-edit .rr-line .rr-field>label,.rr-edit .rr-total>span{font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft)}
-.rr-edit .rr-input,.rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.rr-edit .rr-input,.rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line);border-radius:12px}
 .rr-edit .rr-input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;background:var(--surface)}
-.rr-edit .rr-line{border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.rr-edit .rr-line{border-radius:14px}
 .rr-edit .rr-del{color:#F87171}
-.rr-edit .rr-cur{border:1px solid var(--line-strong);border-radius:12px;padding:3px;background:var(--surface)}
-.rr-edit .rr-cur .pill-seg-btn{border-radius:9px}
-.rr-edit .rr-cur .pill-seg-btn[aria-pressed=true]{background:var(--accent-strong);color:#fff;box-shadow:none}
+/* Delivery fee and Calculate unit cost: switches, as in Settings. */
+.rr-toggles{grid-column:1/-1;display:grid;background:var(--rr-box);border:1px solid var(--line);border-radius:14px}
+.rr-toggle.check-row{margin:0;padding:12px 14px;gap:14px;font-size:.9688rem;font-weight:500}
+.rr-toggle+.rr-toggle{border-top:.5px solid var(--line)}
+.rr-toggle.is-off>span{opacity:.55}
+.rr-toggle input:disabled{opacity:.5;cursor:default}
 .rr-edit .rr-sum{background:none;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:18px 4px 4px;align-items:center}
 .rr-edit .rr-sum-total{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:6px}
 .rr-edit .rr-sum-total span{font-size:1rem;font-weight:500;color:var(--ink-soft)}
@@ -2004,8 +2009,8 @@ html.dark .rr-cancel{background:rgba(255,69,58,.2);color:#FF6961}
   .rr-sum .btn-primary{padding:0 12px;gap:6px;font-size:.9375rem}
   .rr-sum .btn-primary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-:root{--rr-strip:#F8FAFC;--rr-box:#F8FAFC}
-html.dark{--rr-strip:rgba(255,255,255,.04);--rr-box:rgba(255,255,255,.05)}
+:root{--rr-box:#F8FAFC}
+html.dark{--rr-box:rgba(255,255,255,.05)}
 .rr-add{height:42px;padding:0 16px;border:1px solid rgba(var(--accent-rgb),.55);border-radius:12px;background:rgba(var(--accent-rgb),.08);color:var(--tint);font:inherit;font-size:.9375rem;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .rr-add svg{width:16px;height:16px}
 .rr-keys{margin:6px 0 0;font-size:.75rem;color:var(--ink-faint)}
@@ -2080,7 +2085,7 @@ html.dark .rr-line-warn{color:#FDBA74}
 .tf-adds{display:flex;align-items:center;gap:8px;margin:14px 20px 0;flex-wrap:wrap}
 .tf-adds .rr-add{margin:0}
 .tf-addn{height:42px;min-width:52px;padding:0 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9375rem;font-weight:600}
-.tf-yest{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:inherit;text-align:start}
+.tf-yest{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px;border:1px solid transparent;border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:inherit;text-align:start}
 .tf-yest span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tf-yest b{font-weight:600}
 .tf-yest small{font-size:.8125rem;color:var(--ink-soft)}
@@ -2106,7 +2111,11 @@ html.dark .tf-yest.on i{background:#C98A2E}
 /* Receipts and Transfers open on their form: Rico's line on top, the lists under the form. */
 .rr-ricobar{padding:12px 16px}
 .rr-edit .rr-ricobar{padding:12px 16px;border:0;box-shadow:none}
-.rr-ricobar .rr-ov-rico{padding-top:0;border-top:0}
+.rr-ricobar .rr-ov-rico{padding-top:0;border-top:0;gap:8px}
+.rr-ricobar .rr-ov-rico>span{flex:1 1 12em}
+.rr-ricobar .rr-ctl{white-space:nowrap}
+/* A phone: Rico's status on its own line, his buttons under it. */
+@media (max-width:599px){.rr-ricobar .rr-ov-rico>span{flex-basis:calc(100% - 20px)}}
 .rr-ricobar .rr-ctl-note{margin:8px 0 0}
 .rr-below{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .rr-below>.section-title{margin:6px 16px 0}
@@ -2257,7 +2266,6 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 .quick-btn,.pdf-btn,.item-sort-trigger,.lang-actions .btn,.map-directions,.search-input{border-radius:12px}
 .chip{border-radius:10px}
 .rr-ricobar .rr-ctl-note:empty{display:none}
-.rr-ricobar{padding:10px 16px}
 
 /* Admin > Server: two bars, each with its size, how much room is left and one sentence. */
 .ad-srv-bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
@@ -2407,13 +2415,24 @@ html.rtl .rico-side-row input[type=checkbox]:checked::after{transform:translateX
 .news-entry ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:8px;font-size:.9375rem;line-height:1.45}
 
 /* Stock (read only): a calm list of Main Storage, amounts lined up on the right. */
-.stk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}
+.stk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0 10px}
 .stk-tools>.list-search{flex:1 1 260px;min-width:0;margin:0}
 .stk-tools>.list-search .search-wrap{width:100%}
-.stk-exports{display:flex;gap:6px}
-.stk-exports .btn{min-height:40px;padding:0 12px;font-size:.875rem}
-.stk-exports .btn svg{width:16px;height:16px}
-.stk-meta{margin:8px 4px 10px;font-size:.8125rem;color:var(--ink-soft)}
+.stk-export{min-height:40px;padding:0 14px;font-size:.9375rem}
+.stk-export svg{width:16px;height:16px}
+.stk-export-list{background:var(--surface-2);border-radius:14px;overflow:hidden;margin:8px 0 4px}
+/* The summary: Main Storage, how many items and when Rico read them, with Check now; then the value. */
+.stk-summary{background:var(--surface);border-radius:var(--r-card);padding:16px 18px}
+.stk-sum-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stk-sum-name{display:grid;gap:2px;min-width:0}
+.stk-sum-name b{font-size:1.0625rem;font-weight:600}
+.stk-meta{font-size:.8125rem;color:var(--ink-soft)}
+.stk-value-card{display:grid;gap:2px;margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
+.stk-value-card span,.stk-value-card small{font-size:.8125rem;color:var(--ink-soft)}
+.stk-value-total{font-size:1.75rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
+.stk-value-total.none{font-size:1.0625rem;font-weight:600;color:var(--ink-soft)}
+.stk-summary .rr-ctl-note,.stk-summary .rr-foot{margin:10px 0 0}
+.stk-sum-head .rr-ctl{flex:none;white-space:nowrap}
 .stk-list{background:var(--surface);border-radius:var(--r-card);overflow:hidden}
 .stk-note{margin:12px 4px;font-size:.8125rem;color:var(--ink-faint)}
 .stk-d{display:grid;background:var(--surface-2);border-radius:14px;margin:10px 0}
@@ -2421,7 +2440,7 @@ html.rtl .rico-side-row input[type=checkbox]:checked::after{transform:translateX
 .stk-d-row+.stk-d-row{border-top:.5px solid var(--line)}
 .stk-d-row span{color:var(--ink-soft);font-size:.875rem}.stk-d-row b{font-weight:500;text-align:end}
 .stk-sort{flex:none}
-@media (max-width:599px){.stk-tools>.list-search{flex:1 1 100%}.stk-exports{width:100%}.stk-exports .btn{flex:1}}
+@media (max-width:599px){.stk-tools>.list-search{flex:1 1 100%}.stk-export{margin-inline-start:auto}}
 
 /* Right to left: the ricotta mark stays clear of the sidebar's hide button. */
 html.rtl .nav-brand,[dir=rtl] .nav-brand{justify-content:flex-end}
@@ -2438,7 +2457,7 @@ html.rtl .nav-brand,[dir=rtl] .nav-brand{justify-content:flex-end}
 .rico-hello .rico-bot{--size:40px;margin-bottom:8px}
 .rico-hello h2{margin:0;font-size:1.625rem;font-weight:700;letter-spacing:-.02em}
 .rico-hello p{margin:0;font-size:1rem;color:var(--ink-soft)}
-.rico-intro .rico-inbox{margin:0}
+.rico-intro .rico-inbox{margin:0;max-width:none}
 .rico-data{width:100%;max-width:560px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line);overflow:hidden;margin-top:4px}
 .rico-data-head{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
 .rico-data-head .rico-card-icon svg{width:16px;height:16px;color:#fff}
@@ -2480,7 +2499,7 @@ html.dark .rico-pct.up{color:#FF6961}html.dark .rico-pct.down{color:#30D158}
   html.rico-mode .rico-head>.rico-bot,html.rico-mode .rico-head-text{display:none}
   html.rico-mode .rico-head-title{display:block;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:1.0625rem}
   html.rico-mode .rico-page.empty .rico-head{display:none}
-  html.rico-mode .rico-thread{max-width:760px}
+  html.rico-mode :is(.rico-thread,.rico-main>.rico-inbox){max-width:760px}
   html.rico-mode .rico-page.empty .rico-intro{padding-top:min(9vh,90px)}
   html.rico-mode .rico-hello .rico-bot{--size:48px}
   html.rico-mode .rico-hello h2{font-size:2rem}
@@ -2544,7 +2563,7 @@ html.dark .dev-vpn{color:#FF6961}
 .stk-tip{position:fixed;z-index:400;width:min(440px,calc(100vw - 24px));display:grid;gap:10px;padding:16px 18px;border-radius:16px;background:var(--menu);-webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong);box-shadow:var(--float-shadow);pointer-events:none;font-size:.9688rem;animation:fadeIn .15s ease-out}
 .stk-tip-name{font-size:1.0625rem;font-weight:600}
 .stk-tip div{display:flex;justify-content:space-between;gap:16px}.stk-tip span{color:var(--ink-soft);flex:none}.stk-tip div b{font-weight:600;text-align:end}
-@media (max-width:599px){.stk-row{flex-wrap:wrap;row-gap:2px}.stk-name{flex:1 1 calc(100% - 80px)}.stk-amt{margin-inline-start:21px;flex:1;text-align:start}}
+@media (max-width:599px){.stk-row{padding:10px 14px;gap:10px}.stk-name{font-size:.9688rem}.stk-amt{font-size:.9688rem}}
 /* Only the switch flips a setting: the row itself is not a button. */
 label.preference-row:has(input[type=checkbox]),label.rico-set-row{cursor:default}
 /* Settings: one calm column, like the iPhone's Settings. */
@@ -2754,8 +2773,6 @@ html.dark .rr-check.done{color:#30D158}
 .rr-spin{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
 @media (prefers-reduced-motion:reduce){.rr-spin{animation:none;border-right-color:currentColor;opacity:.5}}
 /* Stock: the read time with Check now beside it. */
-.stk-meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.stk-meta-row .stk-meta{margin:0}
 /* What a setting does: a small card beside the row (computer) or a sheet (phone), with a picture. */
 .help-pop{position:fixed;z-index:400;width:280px;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.18),inset 0 0 0 .5px var(--line-strong);pointer-events:none;animation:helpIn .16s var(--ease-out) both}
 html.dark .help-pop{box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 .5px rgba(255,255,255,.12)}
@@ -3116,11 +3133,14 @@ html.dark .rc-note{color:#FFB340}
 .rc-bar h2{flex:1;min-width:0;margin:0;font-size:1.25rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.rtl .rc-bar .queue-back svg{transform:scaleX(-1)}
 .rc-head{position:relative;margin:0 0 18px}
-.rc-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;height:120px;padding:12px;border-radius:var(--r-card);background:linear-gradient(135deg,var(--rb1,var(--fill)),var(--rb2,var(--surface)))}
-html.rtl .rc-banner{background:linear-gradient(225deg,var(--rb1,var(--fill)),var(--rb2,var(--surface)))}
-html.dark .rc-banner{background:linear-gradient(135deg,var(--rb1d,var(--fill)),var(--rb2d,var(--surface)))}
-html.dark.rtl .rc-banner{background:linear-gradient(225deg,var(--rb1d,var(--fill)),var(--rb2d,var(--surface)))}
-@media (min-width:640px){.rc-banner{height:150px;padding:14px 16px}}
+/* The top of a recipe: Back and Edit in a row, then its first photo, full width (tap to view). No photo, no empty banner. */
+.rc-banner{display:grid;gap:12px}
+.rc-banner-actions{display:flex;justify-content:space-between;align-items:center}
+.rc-banner .rc-pill-btn,html.dark .rc-banner .rc-pill-btn{background:var(--fill);color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (hover:hover){.rc-banner .rc-pill-btn:hover,html.dark .rc-banner .rc-pill-btn:hover{background:var(--fill-strong)}}
+.rc-hero-photo{display:block;width:100%;aspect-ratio:16/10;border:0;padding:0;border-radius:var(--r-card);overflow:hidden;background:var(--fill);cursor:zoom-in}
+.rc-hero-photo img{display:block;width:100%;height:100%;object-fit:cover}
+@media (min-width:640px){.rc-hero-photo{aspect-ratio:21/9}}
 .rc-pill-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);color:var(--ink);font:500 .9375rem var(--font);cursor:pointer}
 html.dark .rc-pill-btn{background:rgba(0,0,0,.32);color:#fff}
 #rcBack.rc-pill-btn{width:34px;padding:0}
@@ -3309,8 +3329,6 @@ html.dark .rc-act-delete{color:#FF6961}
 .mb-manage-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px}
 .mb-manage-foot span{font-size:.875rem;color:var(--ink-soft)}
 
-/* Rico's colour card for a recipe category */
-html.dark .rc-swatch.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--rc-inkd)}
 
 /* Ahmad's Settings */
 .settings-row.rc-access-row{min-height:58px;padding:9px 16px;gap:16px}
@@ -3331,28 +3349,6 @@ html.dark .settings-row>.rc-access-value.on{color:var(--ok)}
 
 
 /* Scheduled (Rico menu): the list of tasks Rico does at a time, and the form for a new one. */
-.sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.sched-head .sel-title{margin:0}
-.sched-new{min-height:38px;padding:0 16px;font-size:.9375rem}
-.sched-new[hidden]{display:none}
-.sched-list{margin-top:10px}
-.sched-list .mem-rule>span>b{font-weight:500;font-size:1rem}
-.sched-list .mem-routine.off>span{opacity:.5}
-.sched-form{display:flex;flex-direction:column;gap:14px;margin-top:6px}
-.sched-form[hidden]{display:none}
-.sched-form .field{margin:0}
-.sched-form-title{font-size:1.0625rem;margin:0;text-align:start}
-.sched-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.sched-days[hidden]{display:none}
-.sched-days label{position:relative}
-.sched-days input{position:absolute;opacity:0;pointer-events:none}
-.sched-days span{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;background:var(--fill);font-size:.75rem;font-weight:500;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;cursor:pointer}
-.sched-days input:checked+span{background:var(--accent-strong);color:#fff}
-.sched-days input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
-.sched-form .field[hidden]{display:none}
-.sched-error{font-size:.8125rem;color:var(--red)}
-.sched-error:empty{display:none}
-.sched-actions{justify-content:flex-end}
 
 /* How Expenses work: four short steps, each with a small moving picture in the app's own look. */
 .xt-step{display:grid;justify-items:center;gap:10px;text-align:center;padding:6px 4px 4px}
@@ -3504,6 +3500,14 @@ html.dark .stock-old{color:#FDBA74}
 }
 @media (max-width:959px){html.mac-shell:not(.mac-full-screen) .topbar{padding-left:92px}}
 @media (min-width:960px){html.mac-shell:not(.mac-full-screen) .login-map-top{padding-top:64px}}
+/* Watch Rico floats over the window like a Mac panel: frosted material, a hairline edge and a soft deep
+   shadow; the live picture sits in a rounded inset. Solid with Reduce Transparency. */
+html.mac-shell .rr-watch-popover{border-radius:14px;border-color:rgba(0,0,0,.1);
+  background:color-mix(in srgb,var(--surface) 80%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 22px 48px -14px rgba(0,0,0,.42),0 4px 12px -4px rgba(0,0,0,.18)}
+html.mac-shell.dark .rr-watch-popover{border-color:rgba(255,255,255,.1)}
+html.mac-shell .rr-watch-screen{border-radius:9px;overflow:hidden;background:#000}
+@media (prefers-reduced-transparency:reduce){html.mac-shell .rr-watch-popover{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* "Always see-through" (html.see-through): the Mac's blurred window background shows behind the page and
    the sidebar, a light tint over the page side. Cards, lists, sheets, menus and fields keep their solid
    surfaces, and buttons drawn straight on the page get a solid base, so text never sits on the wallpaper
@@ -3524,15 +3528,13 @@ html.mac-shell.see-through .topbar:not(.scrolled){background:transparent;-webkit
   html.mac-shell.see-through #app::before{content:'';grid-column:2;grid-row:1/-1;background:var(--page-tint);pointer-events:none}
   html.mac-shell.see-through .bottomnav,html.mac-shell.see-through.rico-mode #app>.rico-side{background:transparent}
 }
-/* Appearance choices keep their names visible and the active state marked without relying on color. */
 
 
 /* Transfer review and quick entry */
 .tf-modes{width:max-content;max-width:100%;margin-bottom:14px}
-.tf-modes [aria-pressed=true]{background:var(--accent-soft);color:var(--tint);box-shadow:inset 0 0 0 1px var(--tint)}
 .tf-batch,.tf-smart-body,.tf-smart-suggestions{display:grid;gap:10px}
 .tf-batch section{border:1px solid var(--line);border-radius:12px;padding:12px}
-.tf-batch-head,.tf-batch-actions,.rr-options{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.tf-batch-head,.tf-batch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .tf-batch-head{justify-content:space-between}
 .tf-batch-actions{margin:10px 0}
 .tf-batch-head select,.tf-smart-body select{min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--fill);padding-inline:8px;color:var(--ink);max-width:100%}
@@ -3546,21 +3548,14 @@ html.mac-shell.see-through .topbar:not(.scrolled){background:transparent;-webkit
 .rr-opt.tf-option-locked{background:color-mix(in srgb,#8067d6 13%,var(--surface));flex-wrap:wrap;color:#49368f;cursor:not-allowed}
 .rr-opt.tf-option-locked small{color:inherit;flex-basis:100%;white-space:normal}
 html.dark .rr-opt.tf-option-locked{color:#c9bcff}
-.rr-math-hint{margin:12px 16px 0;font-size:.875rem}
-.rr-options .rr-cur{flex:none}
+.rr-math-hint{margin:12px 20px 0;font-size:.875rem}
 
 #tfSmartChoices .rr-field{width:min(100%,280px)}
 
-/* Receipt entry keeps all the inputs in the same grid row. */
-.rr-options{align-items:flex-start}
-.rr-cur .pill-seg-btn:disabled{opacity:.48}
 .rr-cost-box{position:relative}
 .rr-total-edit{position:absolute;inset-inline-end:5px;top:5px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:var(--fill);color:var(--tint)}
 .rr-cost-box:has(.rr-total-edit) input{padding-inline-end:48px}
 
-.rr-edit .rr-cur [aria-pressed=true][data-cur=IQD],
-.rr-edit .rr-cur.rr-switch [aria-pressed=true][data-delivery=off],
-.rr-edit .rr-cur.rr-switch [aria-pressed=true][data-rr-math=off]{background:var(--fill-strong);color:var(--ink)}
 html.dark .rr-edit .rr-cancel{background:var(--fill)}
 html.dark .rr-edit .rr-cancel:hover{background:var(--fill-strong)}
 
@@ -3646,19 +3641,14 @@ html.mac-shell.see-through #app .send-btn{border:1.5px solid transparent;border-
 html.mac-shell.see-through #app .send-btn:disabled{background:linear-gradient(var(--g-pill),var(--g-pill)) padding-box,linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.2)) border-box;box-shadow:0 18px 40px -14px rgba(0,0,0,.45)}
 html.mac-shell.see-through #app .send-meta{color:rgba(255,255,255,.66)}
 /* Ricotta's own green card becomes green-tinted glass in dark mode; the themes keep their artwork. */
+html.mac-shell.see-through.dark:not(.theme-cosmetic,.theme-beauty) #app .hero-card{
   background:radial-gradient(120% 140% at 100% 0%,rgba(var(--accent-rgb),.2),transparent 60%),linear-gradient(rgba(var(--accent-rgb),.1),rgba(var(--accent-rgb),.04)),var(--g-panel);
   border:1px solid var(--g-panel-line);box-shadow:var(--g-shadow)}
 /* Food / Expenses: the chosen side is a lighter glass chip, as on a Mac segmented control. */
 html.mac-shell.see-through #app .kind-thumb{background:var(--g-seg);box-shadow:inset 0 0 0 1px var(--g-panel-line),0 1px 3px rgba(0,0,0,.12)}
 html.mac-shell.see-through #app .kind-pill.on{color:var(--ink)}
 
-.sched-form textarea{width:100%;min-height:62px;padding:10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--fill);color:var(--ink);font:inherit;resize:vertical}
-.sched-list[hidden]{display:none}
-.sched-list .mem-rule>span{min-width:0;overflow-wrap:anywhere}
-.sched-list .mem-rule .icon-btn{flex:none}
 
-.rc-banner:not(.has-photo){background:radial-gradient(ellipse at 92% 12%,var(--rb2,var(--surface)),transparent 42%),radial-gradient(ellipse at 8% 94%,var(--rb2,var(--surface)),transparent 48%),linear-gradient(142deg,var(--rb1,var(--fill)),var(--rb2,var(--surface)) 55%,var(--rb1,var(--fill)))}
-html.dark .rc-banner:not(.has-photo){background:radial-gradient(ellipse at 92% 12%,var(--rb1d,var(--fill)),transparent 45%),linear-gradient(142deg,var(--rb1d,var(--fill)),var(--rb2d,var(--surface)) 72%)}
 
 
 /* Only the signed Mac wrapper applies these brand palettes. */
@@ -3692,44 +3682,84 @@ html.mac-shell.see-through:not(.dark).theme-beauty{--g-window:#e3efe9d9;--g-pane
 html.mac-shell.dark.see-through.theme-cosmetic{--g-window:#242429bd;--g-panel:#2e2e35b0;--g-card:#33333ac9;--g-sticky:#28282df0}
 html.mac-shell.see-through #app .rr-edit .rr-sum{background:none;border:0;border-top:1px solid var(--line);box-shadow:none;border-radius:0}
 html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
-.mac-picker-trigger{appearance:none;-webkit-appearance:none;width:100%;display:flex;align-items:center;justify-content:space-between;text-align:start;background:none;color:var(--ink);font:inherit;padding:12px 8px;border:0;border-top:1px solid var(--line);border-radius:0 0 12px 12px;cursor:pointer}
-.mac-picker-trigger:hover{background:var(--fill)}
-.mac-picker-trigger img{border-radius:9px}
-.mac-picker-sheet .sel-panel{max-width:1020px;padding:22px 26px;max-height:calc(100dvh - 40px);overflow:auto}
-.mac-picker-content{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(250px,1fr);gap:24px}
-.mac-picker-content h3{font-size:1rem;margin:8px 0 12px}
-.mac-picks,.mac-icon-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.mac-choice{appearance:none;border:0;background:none;color:var(--ink);font:inherit;display:grid;justify-items:center;align-content:start;gap:6px;min-width:0;padding:10px 4px;border-radius:12px;text-align:center;cursor:pointer}
-.mac-choice:hover{background:var(--fill)}
-.mac-choice[aria-checked=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--tint)}
-.mac-choice span{font-size:.8rem;line-height:1.2;overflow-wrap:anywhere}
-.mac-choice img{border-radius:10px;object-fit:contain}
-.mac-icon-controls{padding-inline-start:16px;border-inline-start:1px solid var(--line)}
-.mac-icon-groups{display:grid;gap:10px;margin-bottom:12px}
-.mac-icon-group>b{display:block;font-size:.8rem;color:var(--ink-soft);margin-bottom:4px}
-.mac-preview-controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin:14px 0 8px;font-size:.85rem}
-.mac-preview-controls .pill-seg-btn{min-height:30px;padding-inline:12px;font-size:.8rem}
-.mac-preview-controls .pill-seg-btn.on{background:var(--surface);color:var(--ink);border-radius:8px}
-.mac-theme-preview{--bg:#edf2ef;--surface:#fff;--surface-2:#f4f7f5;--ink:#173a2c;--ink-soft:#466256;--fill:#204e3414;--bubble:#e5efe9;--hero:#194736;display:grid;gap:9px;padding:12px;border-radius:16px;background:var(--bg);color:var(--ink)}
-.mac-theme-preview[data-palette=ricotta][data-mode=dark]{--bg:#181a19;--surface:#242826;--surface-2:#2c3330;--ink:#f6f8f6;--ink-soft:#b8c8bf;--fill:#ffffff14;--bubble:#303b34;--hero:#194736;--tint:#70d5a1}
-.mac-theme-preview .demo-frame{min-width:0;margin:0;display:grid;gap:4px}
+/* Settings > Look > Theme and app icon (the Mac app only). The row opens one sheet, laid out like macOS
+   System Settings: themes as small windows in their own colours, a live preview of real components, and
+   the Dock icons on Apple's icon grid in three groups. The chosen one has a ring a little outside it. */
+.mac-picker-trigger{appearance:none;-webkit-appearance:none;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;background:none;color:var(--ink);font:inherit;padding:10px 0;border:0;border-top:1px solid var(--line);cursor:pointer}
+.mac-picker-trigger .set-head{gap:var(--settings-icon-gap,12px)}
+.mac-picker-trigger [data-mac-current=theme]{color:var(--ink-soft);font-weight:400}
+.mac-picker-trigger img{flex:none;width:40px;height:40px;margin-inline-end:-4px}
+.mac-picker-sheet .sel-panel{max-width:940px;padding:20px 24px;max-height:calc(100dvh - 40px);overflow:auto}
+.mac-picker-sheet .sel-title{margin-bottom:6px}
+.mac-picker-content{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px}
+.mac-picker-content h3{font-size:.8125rem;font-weight:600;letter-spacing:.01em;color:var(--ink-soft);margin:0}
+.mac-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin:6px 0 10px}
+.mac-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mac-icon-groups{display:grid;gap:14px}
+.mac-icon-group>b{display:block;font-size:.75rem;font-weight:600;color:var(--ink-soft);margin:0 0 2px 6px}
+.mac-icon-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.mac-choice{appearance:none;border:0;background:none;color:var(--ink);font:inherit;display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;padding:6px 2px 8px;border-radius:12px;text-align:center;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:transform 120ms var(--ease-out,ease-out)}
+.mac-choice:active{transform:scale(.97)}
+.mac-choice>span:last-child{font-size:.75rem;line-height:1.25;color:var(--ink-soft);overflow-wrap:anywhere}
+.mac-choice[aria-checked=true]>span:last-child{color:var(--ink);font-weight:600}
+.mac-choice:focus-visible{outline:none}
+.mac-choice img{display:block;width:64px;height:64px;border-radius:15px;-webkit-user-drag:none}
+.mac-icon-choice[aria-checked=true] img,.mac-icon-choice:focus-visible img{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--tint)}
+@media (hover:hover) and (pointer:fine){.mac-icon-choice:hover{background:var(--fill)}}
+.mac-reset{appearance:none;border:0;background:none;padding:4px 2px;font:inherit;font-size:.8125rem;color:var(--tint);cursor:pointer}
+.mac-reset:hover{text-decoration:underline}
+/* A theme as a window: the sidebar with three rows (the first one chosen), the page with the order card and
+   two rows, in that theme's colours for the Light or Dark preview. */
+.mac-thumb{--t-page:#F2F2F7;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(60,60,67,.14);--t-text:rgba(60,60,67,.22);--t-pick:rgba(52,194,122,.2);--t-hero:#14382C;--t-dot:#34C27A;--t-edge:transparent;
+  position:relative;display:grid;grid-template-columns:30% 1fr;width:100%;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--t-page);
+  box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.1);transition:box-shadow 160ms ease}
+.mac-thumb i{display:flex;flex-direction:column;gap:5px;padding:20px 8px 0;min-width:0}
+.mac-thumb-side{background:var(--t-side);border-inline-end:1px solid var(--t-line)}
+.mac-thumb-side::before{content:'';position:absolute;top:7px;inset-inline-start:7px;width:22px;height:6px;
+  background:radial-gradient(circle,#FF5F57 34%,transparent 38%) 0 50%/33% 100% no-repeat,radial-gradient(circle,#FEBC2E 34%,transparent 38%) 50% 50%/33% 100% no-repeat,radial-gradient(circle,#28C840 34%,transparent 38%) 100% 50%/33% 100% no-repeat}
+.mac-thumb-side b{display:block;height:7px;border-radius:2px;background:var(--t-text)}
+.mac-thumb-side b:first-child{background:var(--t-pick)}
+.mac-thumb-side b:nth-child(2){width:80%}.mac-thumb-side b:nth-child(3){width:64%}
+.mac-thumb-page b{display:block;flex:none;height:11px;border-radius:3px;background:var(--t-row);box-shadow:0 0 0 1px var(--t-line)}
+.mac-thumb-page b:first-child{position:relative;height:30px;border-radius:5px;background:var(--t-hero);box-shadow:inset 0 0 0 1px var(--t-edge)}
+.mac-thumb-page b:first-child::after{content:'';position:absolute;inset-inline-start:7px;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--t-dot)}
+[data-mode=dark] .mac-thumb{--t-page:#000;--t-side:#1C1C1E;--t-row:#1C1C1E;--t-line:rgba(255,255,255,.1);--t-text:rgba(235,235,245,.2);--t-pick:rgba(52,194,122,.3)}
+.mac-thumb[data-thumb=cosmetic]{--t-page:#E9E9ED;--t-side:#FDFDFE;--t-row:#FDFDFE;--t-pick:rgba(32,32,44,.12);--t-hero:linear-gradient(150deg,#595962,#19191E);--t-dot:#D8D8E0}
+[data-mode=dark] .mac-thumb[data-thumb=cosmetic]{--t-page:#19191D;--t-side:#27272D;--t-row:#27272D;--t-pick:rgba(255,255,255,.14);--t-hero:linear-gradient(150deg,#55555F,#202025)}
+.mac-thumb[data-thumb=beauty]{--t-page:#E4EEE9;--t-side:#F8FCF9;--t-row:#F8FCF9;--t-text:rgba(37,86,70,.2);--t-pick:rgba(212,174,72,.32);--t-hero:linear-gradient(145deg,#386658,#274C41);--t-dot:#E1BD5B;--t-edge:#D4AE48}
+[data-mode=dark] .mac-thumb[data-thumb=beauty]{--t-page:#18372F;--t-side:#23473D;--t-row:#23473D;--t-text:rgba(214,243,229,.16);--t-pick:rgba(245,217,123,.26);--t-hero:linear-gradient(145deg,#3C695C,#284E43);--t-edge:#F5D97B}
+.mac-theme-choice[aria-checked=true] .mac-thumb,.mac-theme-choice:focus-visible .mac-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--tint)}
+@media (hover:hover) and (pointer:fine){.mac-theme-choice:not([aria-checked=true]):hover .mac-thumb{box-shadow:0 0 0 1px var(--line-strong),0 4px 12px -4px rgba(0,0,0,.2)}}
+/* The live preview: real Order, Transfers and Rico components with sample data, in the chosen theme. The
+   Ricotta palette is the app's own look; the others are the html.theme-* palettes above. */
+.mac-preview-controls{margin-top:22px}
+.mac-preview-controls .pill-seg{flex:none}
+.mac-preview-controls .pill-seg-btn{min-height:28px;padding-inline:12px;font-size:.78rem}
+.mac-preview-controls .pill-seg-btn.on{background:var(--seg-on,var(--surface));color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.mac-theme-preview{--bg:#F2F2F7;--surface:#FFF;--surface-2:#F2F2F7;--ink:#000;--ink-soft:#6E6E73;--fill:rgba(118,118,128,.12);--fill-strong:rgba(118,118,128,.2);--bubble:#E9E9EB;
+  --line:rgba(60,60,67,.14);--line-strong:rgba(60,60,67,.24);--accent:#34C27A;--accent-rgb:52,194,122;--accent-strong:#1F7A4D;--accent-soft:rgba(52,194,122,.16);--tint:#1F7A4D;--hero:#14382C;
+  color-scheme:light;display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.mac-theme-preview[data-mode=dark]{--bg:#000;--surface:#1C1C1E;--surface-2:rgba(118,118,128,.18);--ink:#FFF;--ink-soft:#98989F;--fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);--bubble:#262628;
+  --line:rgba(255,255,255,.12);--line-strong:rgba(255,255,255,.18);--tint:#4CD38D;--accent-soft:rgba(52,194,122,.22);color-scheme:dark}
+.mac-theme-preview .demo-frame{min-width:0;margin:0;display:grid;gap:6px;background:none;border:0;border-radius:0;overflow:visible}
+.mac-theme-preview .demo-label{padding:0 4px;border:0;background:none;color:var(--ink-soft);font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .mac-theme-preview .demo-screen{padding:0;border:0;background:none}
-.mac-theme-preview .demo-label{padding-inline:5px;color:var(--ink-soft);font-size:.78rem}
-.mac-theme-preview .demo-screen :is(.supplier-group,.rr-done){margin:0;background:var(--surface);border:0}
-.mac-theme-preview .supplier-items-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr))}
+.mac-theme-preview .demo-screen :is(.supplier-group,.rr-done){margin:0;background:var(--surface);border:0;box-shadow:0 0 0 1px var(--line)}
+.mac-theme-preview .supplier-items-grid{display:grid;grid-template-columns:minmax(0,1fr)}
 .mac-theme-preview .rico-msg{margin-block:5px}
 .mac-theme-preview .rico-user .rico-bubble{background:var(--fill)}
-.mac-picker-sheet .form-actions{position:sticky;bottom:-22px;z-index:2;margin:14px -26px -22px;padding:12px 26px;justify-content:flex-end;border-top:1px solid var(--line);background:var(--surface)}
+.mac-theme-preview .rico-response-actions{display:none}
+.mac-icon-controls{padding-inline-start:24px;border-inline-start:1px solid var(--line)}
+.mac-picker-sheet .form-actions{position:sticky;bottom:-20px;z-index:2;margin:18px -24px -20px;padding:12px 24px;justify-content:flex-end;border-top:1px solid var(--line);background:var(--surface)}
+@media(min-width:721px){.mac-picker-sheet .sel-grab{display:none}}
 @media(max-width:720px){
-  .mac-picker-content{grid-template-columns:minmax(0,1fr);gap:12px}
+  .mac-picker-content{grid-template-columns:minmax(0,1fr);gap:16px}
   .mac-picker-sheet .sel-panel{padding:16px}
   .mac-picker-sheet .form-actions{bottom:-16px;margin-inline:-16px;margin-bottom:-16px;padding-inline:16px}
-  .mac-icon-controls{padding:0;border:0;border-top:1px solid var(--line)}
+  .mac-icon-controls{padding:12px 0 0;border:0;border-top:1px solid var(--line)}
 }
-.rc-banner-actions{display:flex;justify-content:space-between;align-items:center;width:100%}
-.rc-banner.has-photo{height:auto;padding:0;display:grid;justify-items:center;gap:8px;background:none}
-.rc-hero-photo{display:block;width:fit-content;max-width:100%;border:0;padding:0;border-radius:var(--r-card);overflow:hidden;background:none;cursor:zoom-in}
-.rc-hero-photo img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(240px,47vw,430px)}
+@media(prefers-reduced-motion:reduce){.mac-choice{transition:none}.mac-choice:active{transform:none}}
 #tfSmartMatches [role=option]{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
 .tf-smart-stock{color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .tf-smart-stock.short{color:var(--clay-ink)}
@@ -3748,24 +3778,15 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 @media(prefers-reduced-motion:reduce){.rico-chip,.rico-attach,.rico-send{transition:none}.rico-chip:active,.rico-attach:active,.rico-send:active{transform:none}}
 
 .rc-photo{cursor:zoom-in}
-.sched-sheet .sel-panel{max-width:520px}
-.sched-head{align-items:center;margin-bottom:4px}
-.sched-list .mem-rule{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;margin:8px 0}
-.sched-list .mem-rule .icon-btn{width:36px;height:36px;padding:8px;border-radius:9px}
-.sched-list .mem-rule .icon-btn:hover{background:var(--fill)}
-.sched-sheet .notif-sub{padding-inline:0;line-height:1.4}
-@media(max-width:370px){.sched-list .mem-rule{gap:4px;padding:8px}.sched-list .mem-rule>span{grid-column:1/-1}}
 
-.sched-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;background:var(--fill);color:var(--ink-soft);padding:9px 12px;border-radius:11px;font-size:.82rem;margin:8px 0}
-.sched-delivery .btn{min-height:36px;padding:6px 10px;font-size:.82rem}
 
 .rico-paints{position:absolute;pointer-events:none}
 
-.rico-response-actions{display:flex;margin-block:3px}
-.rico-response-actions button{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:none;color:var(--ink-soft);cursor:pointer}
-.rico-response-actions button:hover,.rico-response-actions button:focus-visible{background:var(--fill);color:var(--ink)}
-.mac-theme-preview .rico-response-actions{display:none}
-@media(min-width:721px){.mac-picker-sheet .sel-grab{display:none}}
+.rico-response-actions{display:flex;margin:-2px 0 6px;margin-inline-start:-6px}
+.rico-response-actions button{display:inline-grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--ink-soft);opacity:.7;cursor:pointer;transition:opacity .15s ease,background-color .15s ease}
+.rico-response-actions button:active{transform:scale(.94)}
+.rico-response-actions button:focus-visible{background:var(--fill);color:var(--ink);opacity:1}
+@media(hover:hover){.rico-response-actions button:hover{background:var(--fill);color:var(--ink);opacity:1}}
 
 /* Smart Transfer commands use the same indigo as reserved draft stock. */
 .tf-command-choice,.tf-command-help dt{color:#5856d6;font-weight:650}
@@ -3779,11 +3800,6 @@ html.dark #tfSmartMatches .tf-command-choice[aria-selected=true],html.dark #tfSm
 .tf-command-help dd{margin:0;color:var(--ink-soft)}
 .tf-command-results .sheet-row{justify-content:space-between;gap:10px}
 .tf-command-results small{color:var(--ink-soft);flex-shrink:0}
-.mac-picker-trigger{padding-inline:0}
-.mac-picker-trigger .set-head{gap:var(--settings-icon-gap,12px)}
-.mac-picker-trigger [data-mac-current=theme]{color:var(--ink-soft);font-weight:400}
-.mac-theme-preview .demo-label{border-bottom:0;border-radius:12px 12px 0 0}
-.mac-theme-preview .demo-frame{border-color:transparent}
 
 .tf-route-locked{min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px 3px 12px;border-radius:12px;background:var(--fill);border:1px solid var(--line)}
 .tf-route-locked .btn{min-height:34px;padding:0 10px;font-size:.82rem}
@@ -3816,36 +3832,36 @@ html.rtl #tfSmartEntry{text-align:right}
   #tfSmartMatches [role=option]:has(.tf-match-amounts){flex-wrap:wrap}
   .tf-match-amounts{max-width:100%;justify-content:flex-start;text-align:start}
 }
-.stk-value-card{margin-bottom:16px}
-.stk-value-total{display:block;font-size:clamp(1.65rem,4vw,2.75rem);font-variant-numeric:tabular-nums;line-height:1.2}
-.stk-qty{flex:none;display:grid;gap:2px;max-width:52%;text-align:end}
+.stk-qty{flex:none;display:grid;gap:2px;max-width:52%;text-align:end;justify-items:end}
 .stk-qty small{color:var(--ink-soft);font-size:.75rem;overflow-wrap:anywhere}
 .stk-qty bdi{display:inline-block}
-.rr-watch-popover{position:fixed;z-index:55;width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
-  overflow:auto;overscroll-behavior:contain;padding:7px;background:var(--surface);color:var(--ink);
-  border:1px solid var(--line);border-radius:15px;box-shadow:var(--float-shadow);animation:rrWatchIn 200ms var(--ease-out) both}
-.rr-watch-popover.expanded{width:min(620px,calc(100vw - 24px))}
-.rr-watch-popover.positioned{transition:left 280ms var(--ease-out),top 280ms var(--ease-out),width 310ms var(--ease-out)}
-.rr-watch-popover.dragging{transition:none;cursor:grabbing}
-@keyframes rrWatchIn{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
-.rr-watch-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline-start:5px;
-  cursor:grab;touch-action:none;user-select:none}
-.rr-watch-popover.dragging .rr-watch-heading,.rr-watch-popover.dragging .rr-watch-title{cursor:grabbing}
-.rr-watch-title{display:flex;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:inherit;cursor:pointer;font:inherit}
-.rr-watch-title strong{font-size:.875rem}
-.rr-watch-size-icon{width:10px;height:8px;border:1px solid currentColor;border-radius:2px;opacity:.60}
-.rr-watch-popover.expanded .rr-watch-size-icon{transform:scale(.72)}
-.rr-watch-heading .rr-ctl{padding:0;min-width:30px;min-height:30px;font-size:1.0625rem}
-.rr-watch-status{margin:6px 5px 3px;font-size:.75rem;line-height:1.35;color:var(--ink-soft)}
-.rr-watch-status[data-live]::before{content:'';display:inline-block;width:6px;height:6px;margin-inline-end:6px;
-  border-radius:50%;background:#34a86e;vertical-align:1px}
-.rr-watch-screen{position:relative;display:block;width:100%;margin-top:5px;padding:0;border:1px solid var(--line);
-  border-radius:10px;overflow:hidden;background:var(--surface-2);cursor:zoom-in;direction:ltr}
-.rr-watch-screen[hidden]{display:none}
-.rr-watch-popover.expanded .rr-watch-screen{cursor:zoom-out}
-.rr-watch-screen img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:fill;pointer-events:none}
+/* Watch Rico: a small floating player, like picture in picture. */
+.rr-watch{position:fixed;z-index:55;width:min(320px,calc(100vw - 24px));padding:6px;background:var(--menu);color:var(--ink);
+  -webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong);border-radius:18px;box-shadow:var(--float-shadow);
+  opacity:0;transform:translateY(8px) scale(.98);transition:opacity .2s var(--ease-out),transform .24s var(--ease-out),width .28s var(--ease-out)}
+.rr-watch.shown{opacity:1;transform:none}
+.rr-watch.expanded{width:min(640px,calc(100vw - 24px))}
+.rr-watch.dragging{transition:none;cursor:grabbing}
+.rr-watch-head{display:flex;align-items:center;gap:4px;padding:2px 2px 6px 8px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.rr-watch.dragging .rr-watch-head{cursor:grabbing}
+.rr-watch-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.rr-watch-name strong{font-size:.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rr-watch-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink-faint);transition:background .2s}
+.rr-watch.live .rr-watch-dot{background:var(--ok)}
+.rr-watch-btn{flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fill);color:var(--ink-soft);cursor:pointer}
+.rr-watch-btn:hover{background:var(--fill-strong);color:var(--ink)}
+.rr-watch-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.rr-watch-screen{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/2;padding:0;border:0;border-radius:12px;
+  overflow:hidden;background:var(--surface-2);color:var(--ink-soft);cursor:zoom-in;direction:ltr;font:inherit}
+.rr-watch.expanded .rr-watch-screen{cursor:zoom-out}
+.rr-watch-screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;pointer-events:none}
+.rr-watch-screen img[hidden]{display:none}
+.rr-watch-status{max-width:26ch;padding:0 16px;font-size:.8125rem;line-height:1.4;text-align:center}
+.rr-watch-status[hidden]{display:none}
+html[dir=rtl] .rr-watch-status{direction:rtl}
 .rr-watch-screen i{position:absolute;width:9px;height:13px;pointer-events:none;filter:drop-shadow(0 1px 1px #0006);
   transition:top 130ms linear,left 130ms linear,transform 120ms ease-out}
+.rr-watch-screen i[hidden]{display:none}
 .rr-watch-screen i::before,.rr-watch-screen i::after{content:'';position:absolute;inset:0;
   clip-path:polygon(0 0,100% 62%,62% 66%,79% 92%,60% 100%,41% 72%,10% 96%);background:#fff}
 .rr-watch-screen i::after{inset:1px;background:#171717}
@@ -3853,5 +3869,35 @@ html.rtl #tfSmartEntry{text-align:right}
 .rr-watch-screen i[data-mode=type]{width:6px;height:10px;transform:translate(-50%,-50%)}
 .rr-watch-screen i[data-mode=type]::before,.rr-watch-screen i[data-mode=type]::after{
   clip-path:polygon(0 0,100% 0,100% 22%,64% 22%,64% 78%,100% 78%,100% 100%,0 100%,0 78%,36% 78%,36% 22%,0 22%)}
-@media(prefers-reduced-motion:reduce){.rr-watch-popover,.rr-watch-popover.positioned,.rr-watch-screen i{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-screen i{transition:none}}
 .tf-supplier-sheet .tf-supplier-active{background:var(--accent-soft);color:var(--ink)}
+/* Rico > Scheduled: the saved tasks, each a quiet row with its switch, edit and delete. */
+.sched-sheet .sel-panel{max-width:520px}
+.sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.sched-head .sel-title{margin:0;padding:0;text-align:start;font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
+.sched-new{min-height:36px;padding:0 14px;font-size:.875rem}
+.sched-new[hidden],.sched-list[hidden],.sched-form[hidden],.sched-form .field[hidden],.sched-days[hidden]{display:none}
+.sched-sheet .notif-sub{padding-inline:0;line-height:1.45;text-align:start}
+.sched-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--fill);color:var(--ink-soft);font-size:.8125rem;line-height:1.4}
+.sched-delivery .btn{min-height:34px;padding:0 12px;font-size:.8125rem}
+.sched-list{margin-top:12px;display:grid;gap:8px}
+.sched-list .mem-rule{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;margin:0;padding:10px 8px 10px 14px;border:0;border-radius:14px;background:var(--fill)}
+.sched-list .mem-rule>span{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.sched-list .mem-rule>span>b{font-weight:600;font-size:.9375rem}
+.sched-list .mem-routine.off>span{opacity:.5}
+.sched-list .mem-rule .icon-btn{flex:none;width:36px;height:36px;padding:8px;border-radius:10px}
+@media(hover:hover){.sched-list .mem-rule .icon-btn:hover{background:var(--fill-strong)}}
+@media(max-width:370px){.sched-list .mem-rule{gap:4px}.sched-list .mem-rule>span{grid-column:1/-1}}
+.sched-form{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.sched-form .field{margin:0}
+.sched-form-title{font-size:1.0625rem;margin:0;text-align:start}
+.sched-form textarea{width:100%;min-height:62px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;resize:vertical}
+.sched-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.sched-days label{position:relative}
+.sched-days input{position:absolute;opacity:0;pointer-events:none}
+.sched-days span{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;background:var(--fill);font-size:.75rem;font-weight:500;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.sched-days input:checked+span{background:var(--accent-strong);color:#fff}
+.sched-days input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+.sched-error{font-size:.8125rem;color:var(--red)}
+.sched-error:empty{display:none}
+.sched-actions{justify-content:flex-end}

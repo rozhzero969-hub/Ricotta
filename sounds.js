@@ -58,9 +58,12 @@ function soundTone(f, dur, gain, at = 0, type = 'sine'){
      behind the page and the status bar text stays readable.
    - The Mac app only (MainWindowController.swift): "Always see-through" switched in Settings, and a press
      or double-click on an empty part of the top bar or sidebar, which moves or zooms the window, and the
-     Dock icon and colour theme chosen in Settings (icon:monogram, theme:pink). */
+     Dock icon and colour theme chosen in Settings (icon:ricotta-mark, theme:beauty). Rico's reminders and
+     the monthly report for the desktop widget go as small objects that the app checks field by field. */
 const MAC_THEMES = ['ricotta','cosmetic','beauty'];
-const MAC_ICON_GROUPS = [['ricotta'],['cosmetic-ink','cosmetic-pearl','cosmetic-signature'],['beauty-feather','beauty-gold','beauty-signature'],['ricotta-mark','ricotta-cheese','ricotta-word']];
+// The Dock icons in their groups (Ricotta, Shayda Cosmetic, Shayda Beauty), in the same order as the Mac
+// app's View > App Icon menu (Choices.swift). The first is the default.
+const MAC_ICON_GROUPS = [['ricotta','ricotta-mark','ricotta-cheese','ricotta-word'],['cosmetic-ink','cosmetic-pearl','cosmetic-signature'],['beauty-feather','beauty-gold','beauty-signature']];
 const MAC_ICONS = MAC_ICON_GROUPS.flat();
 const NATIVE_WORDS = ['selection','light','medium','success','warning','error','page-splash','page-dark','page-light','see-through-on','see-through-off','window-drag','window-zoom',
   ...MAC_ICONS.map(n=>'icon:' + n), ...MAC_THEMES.map(n=>'theme:' + n)];

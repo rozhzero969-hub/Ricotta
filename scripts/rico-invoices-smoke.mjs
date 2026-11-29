@@ -83,14 +83,15 @@ try {
   // The receipt worker can only clear its own form, and invoice lookup is evidence after Save.
   const workSource = src.slice(src.indexOf("async function work(r) {"), src.indexOf("/* Waits (keeping the filled-in form open)"));
   class Stop extends Error {}
-  async function runWorker(status, { ownsForm = false, fills = false, photoReady = true } = {}) {
+  async function runWorker(status, { ownsForm = false, fills = false, photoReady = true, inRestaurant = false, approval = null } = {}) {
     const events = [];
     const dependencies = {
       page: {}, log: () => {}, Stop, stop: message => { throw new Stop(message); }, catalogNow: { at: Date.now() }, R: { check: () => ({ errors: [] }) },
       fill: async (_r, takeForm) => { if (ownsForm || fills) takeForm(); if (fills) return []; throw new Stop("Rico could not fill this receipt."); },
-      save: async () => "Receipt sent", findInInvoices: async () => { throw new Error("Invoices did not load"); },
+      save: async () => { events.push("save"); return "Receipt sent"; }, findInInvoices: async () => { throw new Error("Invoices did not load"); },
       erbilDay: () => "2026-11-27", photo: async () => { events.push("photo"); return photoReady; },
-      api: async () => ({status:"filling"}), PRACTICE: false, waitForApproval: async () => null,
+      api: async () => ({status:"filling"}), PRACTICE: false, waitForApproval: async () => { events.push("wait"); return approval; },
+      checkNotInRestaurant: async () => { events.push("checked"); if (inRestaurant) throw new Stop("Ricotta Restaurant already has invoice #1 from Bread House Bakery. Nothing was saved."); return "Invoice list checked"; },
       discard: async () => { events.push("discard"); }, report: async (_id, result) => { events.push(result); },
     };
     const work = new Function(...Object.keys(dependencies),
@@ -99,16 +100,48 @@ try {
     return events;
   }
   let events = await runWorker("filling");
-  assert.deepEqual(events.map((e) => e.status), ["problem"], "a receipt opened by someone else is neither photographed nor discarded");
+  assert.deepEqual(events.filter((e) => typeof e === "object").map((e) => e.status), ["problem"], "a receipt opened by someone else is neither photographed nor discarded");
   events = await runWorker("filling", { ownsForm: true });
-  assert.deepEqual(events.slice(0, 2), ["photo", "discard"], "Rico still cleans up the form he filled");
+  assert.deepEqual(events.slice(0, 3), ["checked", "photo", "discard"], "Rico still cleans up the form he filled");
   events = await runWorker("filling", {fills:true});
-  assert.equal(events[0], "photo");
-  assert.equal(events[1].status, "review", "a filled receipt sends a photo before review");
+  assert.deepEqual(events.slice(0, 2), ["checked", "photo"], "Ricotta Restaurant's invoice list is checked before anything is filled in");
+  assert.equal(events[2].status, "review", "a filled receipt sends a photo before review");
+  assert.equal(events.includes("save"), false, "no Save without a person's approval");
   events = await runWorker("filling", {fills:true, photoReady:false});
   assert.equal(events.at(-1).status, "problem", "a failed upload cannot reuse the previous approval photo");
+  assert.equal(events.includes("save"), false);
+  // Already in Ricotta Restaurant: stop and report, nothing filled in, nothing discarded, never saved.
+  events = await runWorker("filling", {fills:true, inRestaurant:true});
+  assert.deepEqual(events.slice(0, 1), ["checked"]);
+  assert.equal(events.at(-1).status, "problem"); assert.match(events.at(-1).problem, /already has invoice/);
+  assert.equal(events.some((e) => e === "photo" || e === "discard" || e === "save"), false, "a receipt already in Ricotta Restaurant is never entered again");
+  // A receipt left at "approved" (no longer possible: claimed as "saving") is never saved by the worker.
   events = await runWorker("approved");
-  assert.equal(events[0].status, "saved", "a confirmed save stays saved if invoice lookup throws");
-  assert.equal(events[0].finance.checked, false);
-  console.log("Rico invoices PASS: late supplier tab, missing invoice, owned form cleanup, and saved receipt status when lookup fails");
+  assert.equal(events.includes("save"), false, "only a receipt marked saving after a person's approval is saved");
+  events = await runWorker("saving");
+  assert.equal(events[0], "save");
+  assert.equal(events[1].status, "saved", "a confirmed save stays saved if invoice lookup throws");
+  assert.equal(events[1].finance.checked, false);
+  // Rico's own checks (helper/safety.mjs).
+  const S = await import("../helper/safety.mjs");
+  const sent = "2026-11-29T08:00:00.000Z";
+  assert.equal(S.approvedByPerson({approvedBy:"rozha", approvedAt:"2026-11-29T08:01:00.000Z", sentAt:sent}), true);
+  assert.equal(S.approvedByPerson({approvedBy:"auto", approvedAt:"2026-11-29T08:01:00.000Z", sentAt:sent}), false, "never an automatic approval");
+  assert.equal(S.approvedByPerson({approvedBy:"yunis", approvedAt:"2026-11-29T07:59:00.000Z", sentAt:sent}), false, "an approval from an earlier send does not count");
+  const rec = {supplier:"Bread House Bakery", invoice:"3673", zone:"Main Storage", currency:"IQD", delivery:null, lines:[{item:"Bread", unit:"دانە", qty:2, cost:500}]};
+  assert.equal(S.sameReceipt(rec, {...rec, delivery:0}), true);
+  assert.equal(S.sameReceipt(rec, {...rec, lines:[{...rec.lines[0], qty:3}]}), false, "a changed amount is not the approved receipt");
+  assert.ok(S.invoiceInList([{invoice_number:"#03673", supplier_name:" Bread House Bakery "}], rec), "the invoice list match ignores # and leading zeros");
+  assert.equal(S.invoiceInList([{invoice_number:"36730", supplier_name:"Bread House Bakery"}], rec), null);
+  assert.equal(S.invoiceInList([{invoice_number:"3673", supplier_name:"Other"}], rec), null);
+  const tr = {from:"Main Storage", to:"Pizza", yesterday:false, forDay:"2026-11-29", lines:[{item:"Lemon", unit:"کیلۆ", qty:2}]};
+  assert.equal(S.sameTransfer(tr, {...tr}), true);
+  assert.equal(S.sameTransfer(tr, {...tr, to:"Kebab"}), false);
+  const need = new Map([["Lemon", 2000]]), at = "2026-11-29T09:00:00.000Z";
+  assert.equal(S.moveInRecord([{item:"Lemon", qty:2000, zone:"Main Storage", other:"Pizza", at}], tr, need, Date.parse(at) - 1000), true, "an earlier Move it that went through is found");
+  assert.equal(S.moveInRecord([{item:"Lemon", qty:2000, zone:"Main Storage", other:"Kebab", at}], tr, need, Date.parse(at) - 1000), false);
+  assert.equal(S.moveInRecord([{item:"Lemon", qty:2000, zone:"Main Storage", other:"Pizza", at}], tr, need, Date.parse(at) + 1000), false, "only since the earlier press");
+  assert.equal(S.safeToShow({origin:base, expected:base, path:"/inventory/new-receipt", hasPassword:false}), true);
+  assert.equal(S.safeToShow({origin:base, expected:base, path:"/login", hasPassword:true}), false, "a screenshot never shows the sign-in page");
+  console.log("Rico invoices PASS: late supplier tab, missing invoice, owned form cleanup, saved receipt status when lookup fails, invoice list checked first, no Save without approval, Rico safety checks");
 } finally { await browser.close(); server.close(); }

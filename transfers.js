@@ -1137,17 +1137,28 @@ async function tfPost(r, codes, ask = true){
   const gen = tf.gen;
   codes = [...new Set(codes)];
   const sendDay = tfToday();
-  let res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:codes}});
+  // What the screen said (Send, or Send and move): the server refuses if the setting changed since.
+  const auto = featureOn('tfAuto');
+  let res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:codes, auto}});
   if(gen !== tf.gen || res.stale) return null;
+  if(!res.ok && res.data?.error === 'approval_setting_changed') return tfSettingChanged(res);
   if(ask && !res.ok && res.data?.error === 'needs_confirmation'){
     const more = (res.data.warnings || []).filter(w=>!codes.includes(w.code));
     if(!more.length) return res;
     if(!await showConfirm(tfSummary(r, more.map(w=>tfWarnText(w, r))), {title:t('rrSureTitle'), okLabel:t('rrSendAnyway'), okClass:'btn-danger', wide:true})) return null;
     if(gen !== tf.gen) return null;
     if(tfToday() !== sendDay){ toast(t('tfBatchChanged'), 'warn'); return null; }
-    res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:[...codes, ...more.map(w=>w.code)]}});
+    res = await api(`transfers/${r.id}/send`, {method:'POST', body:{confirm:[...codes, ...more.map(w=>w.code)], auto}});
+    if(!res.ok && res.data?.error === 'approval_setting_changed') return tfSettingChanged(res);
   }
   return gen === tf.gen && !res.stale ? res : null;
+}
+/* "Move without asking again" was changed on another device: this one learns it, nothing is sent. */
+function tfSettingChanged(res){
+  if(typeof res.data?.auto === 'boolean') state.settings = {...state.settings, tfAuto:res.data.auto};
+  toast(t('tfAutoChanged'), 'warn', {ms:6000});
+  render();
+  return null;
 }
 
 /* ---------- A sent transfer ---------- */
@@ -1182,19 +1193,21 @@ function renderTransferView(){
     ...(r.sentAt ? [[t('rrSentAt'), rrWhen(r.sentAt)]] : []),
     ...(r.auto ? [[t('tfApproval'), t('tfApprovalAuto')(accountLabel(r.approvedBy) || '')]] : r.approvedAt ? [[t('rrApprovedAt'), rrWhen(r.approvedAt) + (accountLabel(r.approvedBy) ? ' · ' + accountLabel(r.approvedBy) : '')]] : []),
     ...(r.movedAt ? [[t('tfMovedAt'), rrWhen(r.movedAt)]] : [])];
+  // What needs you (approve, cancel, retry) sits right under the status, never at the end of the page.
+  const actions = `<div class="rr-view-actions">
+      ${r.status === 'review' ? `<button type="button" class="btn btn-ghost" id="tfCancel">${esc(t('tfCancelOne'))}</button><button type="button" class="btn btn-primary" id="tfApprove">${esc(t('tfApprove'))}</button>` : ''}
+      ${['queued','problem'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="tfCancel">${esc(t('tfCancelOne'))}</button>` : ''}
+      ${['problem','cancelled','moved'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="tfCopy">${esc(t('rrCopy'))}</button>` : ''}
+      ${r.status === 'problem' && !tfIsPractice(r) ? `<button type="button" class="btn btn-primary" id="tfRetry">${esc(t('rrRetry'))}</button>` : ''}
+    </div>`, actFirst = ['review', 'problem', 'queued'].includes(r.status);
   return `<div class="rr-page">${rrBackBar(t('tfTitleOne'))}
-    ${head}
+    ${head}${actFirst ? actions : ''}
     ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div>${tfPhotos(r)}` : ''}
     ${(r.warnings || []).filter(w=>w.code !== 'yesterday').length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.filter(w=>w.code !== 'yesterday').map(w=>`<p>${esc(tfWarnText(w, r))}</p>`).join('')}</div>` : ''}
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
     <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b])=>`<dt>${esc(a)}</dt><dd dir="auto">${esc(b || '')}</dd>`).join('')}</dl>${tfLinesList(r)}</div>
     ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${r.log.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span>${esc(e.text)}</span></p>`).join('')}</div>` : ''}
-    <div class="rr-view-actions">
-      ${r.status === 'review' ? `<button type="button" class="btn btn-ghost" id="tfCancel">${esc(t('tfCancelOne'))}</button><button type="button" class="btn btn-primary" id="tfApprove">${esc(t('tfApprove'))}</button>` : ''}
-      ${['queued','problem'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="tfCancel">${esc(t('tfCancelOne'))}</button>` : ''}
-      ${['problem','cancelled','moved'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="tfCopy">${esc(t('rrCopy'))}</button>` : ''}
-      ${r.status === 'problem' && !tfIsPractice(r) ? `<button type="button" class="btn btn-primary" id="tfRetry">${esc(t('rrRetry'))}</button>` : ''}
-    </div>
+    ${actFirst ? '' : actions}
   </div>`;
 }
 function attachTransferView(){
@@ -1207,8 +1220,8 @@ function attachTransferView(){
       ? await showConfirm(tfSummary(r, ws), {title:t('tfApproveTitle')(r.lines.length), okLabel:t('tfApprove'), okClass:'btn-primary', enter:true, wide:true})
       : await showConfirm(esc(t('tfCancelAsk')), {okLabel:t('tfCancelOne'), okClass:'btn-danger'});
     if(!ok) return;
-    const res = await api(`transfers/${r.id}/${action}`, {method:'POST', body:{}});
-    if(!res.ok){ toast(res.data?.error === 'too_late' ? t('tfTooLate') : t('saveFailed'), 'error'); tfLoad(true); return; }
+    const res = await api(`transfers/${r.id}/${action}`, {method:'POST', body:action === 'approve' ? {version:r.version} : {}});
+    if(!res.ok){ toast(res.data?.error === 'too_late' ? t('tfTooLate') : res.data?.error === 'changed_elsewhere' ? t('rrChangedReload') : t('saveFailed'), 'error'); tfLoad(true); return; }
     Object.assign(r, res.data); render();
   };
   const ap = document.getElementById('tfApprove'); if(ap) ap.onclick = ()=>act('approve');

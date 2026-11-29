@@ -28,6 +28,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     private var notificationInFlight = Set<String>()
     private var loadGeneration = 0
     private var downloadFiles: [ObjectIdentifier: URL] = [:]
+    private var lastWebProcessRestart: Date?
 
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
@@ -57,6 +58,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.setFrameAutosaveName("RicottaMainWindow")
         if !window.setFrameUsingName("RicottaMainWindow") { window.center() }
         buildContent()
+        // Rico's reminders show as banners while Ricotta is in front too, and clicking one opens Rico.
+        UNUserNotificationCenter.current().delegate = self
         if startupLocked {
             startLoading()
             DispatchQueue.main.async { [weak self] in self?.unlockSavedSession() }
@@ -152,6 +155,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         send(Preferences.seeThrough ? .seeThroughOn : .seeThroughOff)
     }
 
+    static var hasTouchID: Bool {
+        let context = LAContext()
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) && context.biometryType == .touchID
+    }
     /// Touch ID unlocks this copy of Ricotta. The server still verifies the saved session and may ask for a PIN.
     func toggleTouchID() {
         guard !startupLocked, biometricContext == nil else { return }
@@ -271,7 +278,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { failed(NSError(domain: "Ricotta", code: 1)) }
+    /// macOS can end the page's process (memory pressure while the window was closed for a long time, or a
+    /// WebKit crash). Ricotta loads again by itself once; only a second end within a minute shows the
+    /// "Can't Open Ricotta" screen, so a page that keeps failing never loops.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if let last = lastWebProcessRestart, Date().timeIntervalSince(last) < 60 {
+            failed(NSError(domain: "Ricotta", code: 1))
+            return
+        }
+        lastWebProcessRestart = Date()
+        loadHome()
+    }
 
     func openWidget(_ view: String) {
         guard ["order", "recipes", "assistant", "report"].contains(view) else { return }
@@ -279,7 +296,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         if isLoading { pendingWidget = view } else { dispatch("widget:" + view) }
     }
 
-    private func deliverReminder(id: String, body: String) {
+    /// Shows one of Rico's reminders once: the ids already shown are remembered (the last 128), so the
+    /// page asking again after a reload or on another poll never repeats a banner. `remember: false` is
+    /// for the one-off "reminders are on" banner, which may show every time they are turned on.
+    private func deliverReminder(id: String, body: String, remember: Bool = true) {
         guard !body.isEmpty, notificationInFlight.insert(id).inserted else { return }
         let key = "DeliveredRicoReminders"
         let seen = UserDefaults.standard.stringArray(forKey: key) ?? []
@@ -292,7 +312,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { [weak self] error in
             DispatchQueue.main.async {
                 self?.notificationInFlight.remove(id)
-                if error == nil {
+                if error == nil, remember {
                     let current = UserDefaults.standard.stringArray(forKey: key) ?? []
                     UserDefaults.standard.set(Array((current + [id]).suffix(128)), forKey: key)
                 }
@@ -303,6 +323,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
+    /// Clicking a Rico reminder brings the window back (also after it was closed) on Rico.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await MainActor.run {
+            NSApp.activate()
+            openWidget("assistant")
+        }
+    }
 
     // MARK: Words from the page
     /// The only words the page can send (sounds.js `NATIVE_WORDS`); anything else, or anything from
@@ -310,7 +337,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url.map(RicottaNavigation.isAppPage) == true else { return }
         if let event = message.body as? [String: Any], event["kind"] as? String == "rico-reminder",
-           let id = event["id"] as? String, UUID(uuidString: id) != nil, let body = event["body"] as? String {
+           let id = event["id"] as? String, RicottaNavigation.isReminderId(id), let body = event["body"] as? String {
             deliverReminder(id: id, body: body)
             return
         }
@@ -341,7 +368,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             center.delegate = self
             center.requestAuthorization(options: [.alert, .sound]) { [weak self] allowed, _ in
                 DispatchQueue.main.async {
-                    if allowed { self?.deliverReminder(id: "rico-notifications-test", body: String(localized: "Rico reminders are enabled.")) }
+                    if allowed { self?.deliverReminder(id: UUID().uuidString, body: String(localized: "Rico reminders are on."), remember: false) }
                     else {
                         let alert = NSAlert()
                         alert.messageText = String(localized: "Notifications are off")
@@ -357,7 +384,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
                 installFlags(webView.configuration.userContentController)
             }
             setLook(NSAppearance(named: word == "page-dark" ? .darkAqua : .aqua))
-            UNUserNotificationCenter.current().delegate = self
             if let view = pendingWidget { pendingWidget = nil; dispatch("widget:" + view) }
             if isFullScreen { send(.fullScreenOn) } // a page loaded in full screen starts without the mark
             reveal()
@@ -583,7 +609,7 @@ final class RicottaWebView: WKWebView {
 
 /// WKUserContentController keeps its message handlers alive; this one passes messages on without
 /// keeping the window alive with them.
-private final class WeakMessageHandler: NSObject, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
+private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
     private weak var target: WKScriptMessageHandler?
     init(_ target: WKScriptMessageHandler) { self.target = target }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -600,7 +626,14 @@ private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
         configuration.timeoutIntervalForRequest = 3
         configuration.timeoutIntervalForResource = 4
         configuration.httpShouldSetCookies = false
-        return URLSession(configuration: configuration, delegate: RedirectBlocker(), delegateQueue: .main)
+        configuration.httpMaximumConnectionsPerHost = 2
+        configuration.urlCache = nil
+        // Off the main thread: a frame is read and turned into text there, so scrolling and typing in the
+        // page never wait for it. The answer goes back to the page on the main thread.
+        let queue = OperationQueue()
+        queue.qualityOfService = .userInteractive
+        queue.maxConcurrentOperationCount = 1
+        return URLSession(configuration: configuration, delegate: RedirectBlocker(), delegateQueue: queue)
     }()
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
@@ -626,15 +659,19 @@ private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
 
         session.dataTask(with: request) { data, response, error in
             guard error == nil, let response = response as? HTTPURLResponse, let data, data.count <= 2_000_000 else {
-                replyHandler(nil, "Rico viewer is unavailable")
+                DispatchQueue.main.async { replyHandler(nil, "Rico viewer is unavailable") }
                 return
             }
             var result: [String: Any] = ["status": response.statusCode]
             if response.statusCode == 200, response.mimeType == "image/jpeg" {
                 result["image"] = data.base64EncodedString()
-                result["pointer"] = response.value(forHTTPHeaderField: "X-Rico-Pointer") ?? ""
+                // Only "x,y" or "x,y,mode" (numbers and a short word) reaches the page.
+                let pointer = response.value(forHTTPHeaderField: "X-Rico-Pointer") ?? ""
+                let valid = pointer.utf8.count <= 40 &&
+                    pointer.range(of: #"^[0-9.]{1,12},[0-9.]{1,12}(,[a-z]{1,10})?$"#, options: .regularExpression) != nil
+                result["pointer"] = valid ? pointer : ""
             }
-            replyHandler(result, nil)
+            DispatchQueue.main.async { replyHandler(result, nil) }
         }.resume()
     }
 

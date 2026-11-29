@@ -252,47 +252,43 @@ function rrCheckSummary(c, when){
   const names = (label, list)=> list?.length ? ` ${label}: ${list.slice(0, 5).join(sep)}${list.length > 5 ? '…' : ''}.` : '';
   return t('rrCheckFound')(when, parts.join(sep)) + names(t('rrCheckNewLabel'), it.addedNames) + names(t('rrCheckChangedLabel'), it.changedNames);
 }
+/* ---------- Watch Rico ----------
+   A small read-only picture of Rico's browser on the Mac, like a picture-in-picture video: it opens in
+   the bottom corner, can be dragged anywhere, made bigger or smaller, and stays open while you move
+   between screens. It only ever shows frames from the helper on this Mac (127.0.0.1), with a ticket
+   that lets it read the screen and nothing else; it can't press or type anything in Ricotta Restaurant. */
 const RR_WATCH_URL = 'http://127.0.0.1:17692';
+const RR_WATCH_GROW = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>`;
+const RR_WATCH_SHRINK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg>`;
 let rrCloseWatch = null;
-let rrWatchPosition = null;
+let rrWatchPosition = null;   // where it was dragged to (kept while the app is open)
 
-function rrWatchPopover(trigger, label){
+function rrWatchPlayer(label){
   const el = document.createElement('div');
-  el.className = 'rr-watch-popover rr-watch-floating';
+  el.className = 'rr-watch';
   el.id = 'rrWatchFloating';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', label);
-  el.innerHTML = `<header class="rr-watch-heading" data-watch-grip>
-    <button type="button" class="rr-watch-title" data-watch-size aria-expanded="false"><strong>${esc(label)}</strong><span class="rr-watch-size-icon" aria-hidden="true"></span></button>
-    <button type="button" class="rr-ctl" data-close-activity aria-label="${esc(t('rrClosePhoto'))}">×</button></header>
-    <button type="button" class="rr-watch-screen" data-watch-size aria-label="${esc(t('rrWatchExpand'))}" aria-expanded="false" hidden><img alt="${esc(t('rrWatchAlt'))}"><i hidden aria-hidden="true"></i></button>
-    <p class="rr-watch-status" data-watch-status role="status">${esc(t('rrWatchConnecting'))}</p>`;
+  el.innerHTML = `<header class="rr-watch-head" data-watch-grip>
+      <span class="rr-watch-name"><i class="rr-watch-dot" aria-hidden="true"></i><strong>${esc(label)}</strong></span>
+      <button type="button" class="rr-watch-btn" data-watch-size aria-expanded="false" aria-label="${esc(t('rrWatchExpand'))}">${RR_WATCH_GROW}</button>
+      <button type="button" class="rr-watch-btn" data-close-activity aria-label="${esc(t('rrClosePhoto'))}">${ICON_CLOSE_SM}</button></header>
+    <button type="button" class="rr-watch-screen" data-watch-size tabindex="-1" title="${esc(t('rrWatchReadOnly'))}"><img alt="${esc(t('rrWatchAlt'))}" hidden><i hidden aria-hidden="true"></i>
+      <span class="rr-watch-status" data-watch-status role="status">${esc(t('rrWatchConnecting'))}</span></button>`;
   document.body.appendChild(el);
 
-  const session = apiSession(), openingView = state.view, events = new AbortController(), signal = events.signal;
-  const grip = el.querySelector('[data-watch-grip]');
-  const sizes = [...el.querySelectorAll('[data-watch-size]')];
-  let anchor, drag, dragged = false, expanded = false, editing = null, workingPoint = null, pointerRelease = 0, positionFrame = 0, docked = false;
-  const gutter = 12, gap = 8;
+  const session = apiSession(), events = new AbortController(), signal = events.signal;
+  const grip = el.querySelector('[data-watch-grip]'), sizeBtn = el.querySelector('.rr-watch-btn[data-watch-size]');
+  let drag = null, dragged = false, expanded = false, frame = 0;
+  const gutter = 12;
   const clamp = (n, max)=>Math.max(gutter, Math.min(n, max));
-  const findAnchor = ()=>document.querySelector('#mainContent [data-rr-activity]') ||
-    document.querySelector('#mainContent .rr-ricobar [data-rico]') || (trigger?.isConnected ? trigger : null);
-  const markOpen = (button, open)=>{
-    if(!button?.matches('[data-rr-activity]')) return;
-    button.setAttribute('aria-expanded', String(open));
-    if(open) button.setAttribute('aria-controls', el.id);
-    else button.removeAttribute('aria-controls');
-  };
   const dismiss = (focus = false)=>{
     events.abort();
-    resizeObserver.disconnect();
-    renderObserver.disconnect();
-    cancelAnimationFrame(positionFrame);
-    clearTimeout(pointerRelease);
-    markOpen(anchor, false);
+    cancelAnimationFrame(frame);
+    document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'false'));
     el.remove();
     if(rrCloseWatch === close) rrCloseWatch = null;
-    if(focus) findAnchor()?.focus({preventScroll:true});
+    if(focus) document.querySelector('#mainContent [data-rr-activity]')?.focus({preventScroll:true});
   };
   const close = ()=>dismiss();
   const active = ()=>{
@@ -300,146 +296,65 @@ function rrWatchPopover(trigger, label){
     if(el.isConnected) close();
     return false;
   };
+  // Docked in the bottom corner (the end side), above the tab bar on a phone; or where it was dragged.
   const place = ()=>{
     if(!active()) return;
-    const next = findAnchor();
-    if(next !== anchor){ markOpen(anchor, false); anchor = next; markOpen(anchor, true); }
-    // An incoming page's Watch button may still be sliding into place. Dock this same player
-    // once when leaving its opening screen instead of chasing a moving anchor on every tab.
-    if(state.view !== openingView) docked = true;
-    const rect = docked ? null : anchor?.getBoundingClientRect(), viewportHeight = innerHeight;
-    const width = Math.min(expanded ? 620 : 280, innerWidth - 2 * gutter);
-    const height = el.offsetHeight;
-    const right = innerWidth - width - gutter, bottom = viewportHeight - height - gutter;
+    const width = el.offsetWidth, height = el.offsetHeight;
     const nav = document.querySelector('.bottom-stack')?.getBoundingClientRect().height || 0;
-    const rtl = isRtl(), dock = {x:rtl ? gutter : right, y:bottom - nav};
-    let home = {x:dock.x, y:dock.y};
-    if(rect && rect.bottom > 0 && rect.top < viewportHeight){
-      const below = viewportHeight - rect.bottom;
-      home = {
-        x:rtl ? rect.left : rect.right - width,
-        y:below >= height + gap || below >= rect.top ? rect.bottom + gap : rect.top - height - gap,
-      };
-    }
-    const preferred = drag ? drag.position : rrWatchPosition || home;
-    let x = clamp(preferred.x, right), y = clamp(preferred.y, bottom);
-    const field = editing?.isConnected && !editing.closest('.modal-overlay') ? editing.getBoundingClientRect() : null;
-    const overlaps = (left, top)=>
-      (field && left < field.right + gap && left + width > field.left - gap &&
-        top < field.bottom + gap && top + height > field.top - gap) ||
-      (workingPoint && workingPoint.x > left - 20 && workingPoint.x < left + width + 20 &&
-        workingPoint.y > top - 20 && workingPoint.y < top + height + 20);
-    // Make room for the active field or an in-progress pointer gesture. Hovering the player can
-    // still reach its controls, and a temporary move does not overwrite the dragged position.
-    if(!drag && overlaps(x, y)){
-      const alternatives = [
-        {x:gutter, y}, {x:right, y}, {x, y:gutter}, {x, y:clamp(dock.y, bottom)},
-      ].filter(point=>!overlaps(point.x, point.y));
-      alternatives.sort((a,b)=>Math.hypot(a.x-x, a.y-y) - Math.hypot(b.x-x, b.y-y));
-      if(alternatives.length) ({x,y} = alternatives[0]);
-    }
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
+    const right = innerWidth - width - gutter, bottom = innerHeight - height - gutter;
+    const home = {x:isRtl() ? gutter : right, y:bottom - nav};
+    const at = drag ? drag.position : rrWatchPosition || home;
+    el.style.left = clamp(at.x, right) + 'px';
+    el.style.top = clamp(at.y, bottom) + 'px';
   };
-  const schedule = ()=>{
-    if(positionFrame) return;
-    positionFrame = requestAnimationFrame(()=>{ positionFrame = 0; place(); });
-  };
-  const resizeObserver = new ResizeObserver(schedule);
-  resizeObserver.observe(el);
-  const renderObserver = new MutationObserver(()=>{
-    observePage();
-    schedule();
-  });
-  const observePage = ()=>{
-    renderObserver.disconnect();
-    renderObserver.observe(document.getElementById('app'), {childList:true});
-    const content = document.getElementById('mainContent');
-    if(content) renderObserver.observe(content, {childList:true});
-  };
-  observePage();
+  const schedule = ()=>{ if(!frame) frame = requestAnimationFrame(()=>{ frame = 0; place(); }); };
   addEventListener('resize', schedule, {signal});
-  addEventListener('scroll', schedule, {capture:true, signal});
-  const trackWork = event=>{
-    if(drag || !event.isPrimary || el.contains(event.target) || !event.target.closest?.('#mainContent') ||
-      event.target.closest?.('[data-rr-activity]')) return;
-    clearTimeout(pointerRelease);
-    workingPoint = {x:event.clientX, y:event.clientY};
-    schedule();
-  };
-  addEventListener('pointerdown', trackWork, {signal});
-  addEventListener('pointermove', event=>{ if(event.buttons === 1 && workingPoint) trackWork(event); }, {signal});
-  const endWork = ()=>{
-    if(!workingPoint) return;
-    clearTimeout(pointerRelease);
-    pointerRelease = setTimeout(()=>{ workingPoint = null; schedule(); }, 550);
-  };
-  addEventListener('pointerup', endWork, {signal});
-  addEventListener('pointercancel', endWork, {signal});
-  addEventListener('focusin', event=>{
-    if(el.contains(event.target)) return;
-    editing = event.target.matches?.('input:not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]') ? event.target : null;
-    schedule();
-  }, {signal});
-  addEventListener('focusout', event=>{
-    if(editing === event.target){ editing = null; schedule(); }
-  }, {signal});
   addEventListener('keydown', event=>{
     if(event.key !== 'Escape' || !el.contains(document.activeElement)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     dismiss(true);
   }, {capture:true, signal});
-
-  function toggleSize(){
+  const toggleSize = ()=>{
     expanded = !expanded;
     el.classList.toggle('expanded', expanded);
-    for(const button of sizes){
-      button.setAttribute('aria-expanded', String(expanded));
-      button.setAttribute('aria-label', t(expanded ? 'rrWatchShrink' : 'rrWatchExpand'));
-    }
+    sizeBtn.setAttribute('aria-expanded', String(expanded));
+    sizeBtn.setAttribute('aria-label', t(expanded ? 'rrWatchShrink' : 'rrWatchExpand'));
+    sizeBtn.innerHTML = expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW;
     place();
-  }
-  for(const button of sizes) button.onclick = event=>{
+  };
+  el.querySelectorAll('[data-watch-size]').forEach(b=>b.onclick = event=>{
     if(dragged && event.detail){ dragged = false; return; }
     toggleSize();
-  };
+  });
+  // Dragged by its top bar (a short move is still a tap on its buttons).
   grip.onpointerdown = event=>{
-    if(!event.isPrimary || event.button !== 0 || event.target.closest('[data-close-activity]')) return;
+    if(!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
     dragged = false;
     const rect = el.getBoundingClientRect();
-    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:rect.left, top:rect.top, position:{x:rect.left,y:rect.top}};
+    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:rect.left, top:rect.top, position:{x:rect.left, y:rect.top}};
   };
   addEventListener('pointermove', event=>{
     if(!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if(!dragged && Math.hypot(dx,dy) < 5) return;
-    if(!dragged){
-      dragged = true;
-      grip.setPointerCapture(event.pointerId);
-      el.classList.add('dragging');
-    }
+    if(!dragged && Math.hypot(dx, dy) < 5) return;
+    if(!dragged){ dragged = true; grip.setPointerCapture(event.pointerId); el.classList.add('dragging'); }
     drag.position = {x:drag.left + dx, y:drag.top + dy};
     schedule();
   }, {signal});
   const finishDrag = event=>{
     if(drag?.id !== event.pointerId) return;
-    if(dragged) rrWatchPosition = {
-      x:clamp(drag.position.x, innerWidth - el.offsetWidth - gutter),
-      y:clamp(drag.position.y, innerHeight - el.offsetHeight - gutter),
-    };
+    if(dragged) rrWatchPosition = {x:clamp(drag.position.x, innerWidth - el.offsetWidth - gutter), y:clamp(drag.position.y, innerHeight - el.offsetHeight - gutter)};
     drag = null;
     el.classList.remove('dragging');
     schedule();
   };
   addEventListener('pointerup', finishDrag, {signal});
   addEventListener('pointercancel', finishDrag, {signal});
-  grip.onlostpointercapture = finishDrag;
   el.querySelector('[data-close-activity]').onclick = ()=>dismiss(true);
   rrCloseWatch = close;
   place();
-  if(el.isConnected && document.activeElement === trigger) sizes[0].focus({preventScroll:true});
-  requestAnimationFrame(()=>el.classList.add('positioned'));
+  requestAnimationFrame(()=>el.classList.add('shown'));
   return {el, active, signal};
 }
 
@@ -449,25 +364,28 @@ function rrOpenActivity(trigger, {starting = false} = {}){
     rrCloseWatch();
     if(!starting) return;
   }
-  const {el, active, signal} = rrWatchPopover(trigger, t('rrActivityTitle'));
-  const panel = el.querySelector('.rr-watch-screen'), image = panel.querySelector('img'), cursor = panel.querySelector('i');
+  const {el, active, signal} = rrWatchPlayer(t('rrActivityTitle'));
+  document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'true'));
+  if(trigger === document.activeElement) el.querySelector('.rr-watch-btn')?.focus({preventScroll:true});
+  const image = el.querySelector('.rr-watch-screen img'), cursor = el.querySelector('.rr-watch-screen i');
   const status = el.querySelector('[data-watch-status]');
   let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0;
+  const say = text=>{ status.hidden = false; status.textContent = text; };
   const clear = ()=>{
     if(picture) URL.revokeObjectURL(picture);
     picture = '';
     image.removeAttribute('src');
-    panel.hidden = true;
+    image.hidden = true;
     cursor.hidden = true;
-    status.removeAttribute('data-live');
+    el.classList.remove('live');
   };
   const waiting = ()=>{
-    // Navigation and a momentarily busy browser can miss a frame. Keep the decoded preview
-    // briefly so the player stays the same size while Rico's next page paints.
+    // Navigation and a momentarily busy browser can miss a frame: the last picture stays briefly so the
+    // player doesn't flash while Rico's next page paints.
     if(performance.now() - lastFrameAt > 2500) clear();
     cursor.hidden = true;
-    status.removeAttribute('data-live');
-    status.textContent = t('rrWatchWaiting');
+    el.classList.remove('live');
+    say(t('rrWatchWaiting'));
   };
   signal.addEventListener('abort', clear, {once:true});
   const local = async (path, frameTicket = '')=>{
@@ -485,6 +403,7 @@ function rrOpenActivity(trigger, {starting = false} = {}){
     });
   };
   const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
+  const unavailable = ()=>{ clear(); say(t('rrWatchUnavailable')); };
   void (async ()=>{
     try{
       // The Mac launcher may need a few seconds to start Rico and his browser.
@@ -495,15 +414,13 @@ function rrOpenActivity(trigger, {starting = false} = {}){
         if(active()) ready = await local('/ready').then(res=>res.ok, ()=>false);
       }
       if(!active()) return;
-      if(!ready){ status.textContent = t('rrWatchUnavailable'); return; }
+      if(!ready) return unavailable();
       while(active()){
         if(document.hidden){ clear(); await delay(600); continue; }
         if(!ticket || Date.now() > expires - 5000){
           const res = await api('rico/watch', {method:'POST', body:{}, quiet:true});
           if(!active()) break;
-          if(!res.ok || typeof res.data?.ticket !== 'string' || !Number.isFinite(res.data.expires)){
-            clear(); status.textContent = t('rrWatchUnavailable'); break;
-          }
+          if(!res.ok || typeof res.data?.ticket !== 'string' || !Number.isFinite(res.data.expires)){ unavailable(); break; }
           ({ticket, expires} = res.data);
         }
         const requestedAt = performance.now();
@@ -511,17 +428,14 @@ function rrOpenActivity(trigger, {starting = false} = {}){
         try{
           const res = await local('/frame', ticket);
           if(!active() || document.hidden) continue;
-          if(res.status === 401){ clear(); status.textContent = t('rrWatchUnavailable'); break; }
-          if(res.status === 204){
-            waiting();
-            frameDelay = 300;
-          }else if(res.ok && res.headers.get('Content-Type') === 'image/jpeg'){
-            const frame = await res.blob();
+          if(res.status === 401){ unavailable(); break; }
+          if(res.status === 204){ waiting(); frameDelay = 300; }
+          else if(res.ok && res.headers.get('Content-Type') === 'image/jpeg'){
+            const blob = await res.blob();
             if(!active() || document.hidden) continue;
-            const next = URL.createObjectURL(frame), decoded = new Image();
+            const next = URL.createObjectURL(blob), decoded = new Image();
             decoded.src = next;
-            const valid = await decoded.decode().then(()=>true, ()=>false);
-            if(!valid || !active() || document.hidden){
+            if(!await decoded.decode().then(()=>true, ()=>false) || !active() || document.hidden){
               URL.revokeObjectURL(next);
               if(active() && !document.hidden) waiting();
               await delay(145);
@@ -530,28 +444,21 @@ function rrOpenActivity(trigger, {starting = false} = {}){
             const old = picture;
             picture = next;
             image.src = picture;
+            image.hidden = false;
             if(old) URL.revokeObjectURL(old);
             lastFrameAt = performance.now();
-            panel.hidden = false;
-            status.dataset.live = '';
-            status.textContent = t('rrWatchReadOnly');
-            const point = res.headers.get('X-Rico-Pointer');
-            const [x, y, mode] = point ? point.split(',') : [];
-            cursor.hidden = x == null || y == null || ![x,y].every(n=>Number(n) >= 0 && Number(n) <= 1);
+            el.classList.add('live');
+            status.hidden = true;
+            const [x, y, mode] = (res.headers.get('X-Rico-Pointer') || '').split(',');
+            cursor.hidden = !x || !y || ![x, y].every(n=>Number(n) >= 0 && Number(n) <= 1);
             if(!cursor.hidden){
               cursor.style.left = Number(x) * 100 + '%'; cursor.style.top = Number(y) * 100 + '%';
               cursor.dataset.mode = ['press','type'].includes(mode) ? mode : 'point';
             }
-          }else if(res.status === 429){
-            frameDelay = 255;
-          }else{
-            waiting();
-            frameDelay = 300;
-          }
-        }catch{
-          clear(); status.textContent = t('rrWatchUnavailable'); break;
-        }
-        await delay(panel.hidden ? 475 : Math.max(16, frameDelay - (performance.now() - requestedAt)));
+          }else if(res.status === 429) frameDelay = 255;
+          else { waiting(); frameDelay = 300; }
+        }catch{ unavailable(); break; }
+        await delay(image.hidden ? 475 : Math.max(16, frameDelay - (performance.now() - requestedAt)));
       }
     }finally{
       if(!active()) clear();
@@ -910,15 +817,11 @@ function renderReceiptEdit(){
         <div class="rr-field"><label for="rrSupplier">${esc(t('rrSupplier'))}</label>${rrCombo('rrSupplier', r.supplier, t('rrSearchSupplier'))}</div>
         <div class="rr-field"><label for="rrZone">${esc(t('rrZone'))}</label><select id="rrZone">${cat.zones.includes(r.zone) ? '' : `<option value="" selected hidden>${esc(t('rrErrZone'))}</option>`}${cat.zones.map(z=>opt(z, z, z === r.zone)).join('')}</select></div>
         <div class="rr-field"><label for="rrInvoice">${esc(t('rrInvoice'))}</label><input id="rrInvoice" class="rr-input rr-n" inputmode="numeric" autocomplete="off" maxlength="30" value="${esc(r.invoice || '')}" placeholder="${esc(t('rrInvoiceHint'))}"></div>
-        <div class="rr-options">
-          <div class="rr-field"><span class="rr-label">${esc(t('rrCurrency'))}</span><div class="pill-seg rr-cur" role="group" aria-label="${esc(t('rrCurrency'))}">
-            <button type="button" class="pill-seg-btn" aria-pressed="${!usd}" data-cur="IQD">IQD</button><button type="button" class="pill-seg-btn" aria-pressed="${usd}" data-cur="USD">USD $</button></div></div>
-          <div class="rr-field"><span class="rr-label">${esc(t('rrDelivery'))}</span><div class="pill-seg rr-cur rr-switch" role="group" aria-label="${esc(t('rrDelivery'))}">
-            <button type="button" class="pill-seg-btn" data-delivery="off" aria-pressed="${!deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOff'))}</button>
-            <button type="button" class="pill-seg-btn" data-delivery="on" aria-pressed="${deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOn'))}</button></div></div>
-          <div class="rr-field"><span class="rr-label">${esc(t('rrMath'))}</span><div class="pill-seg rr-cur rr-switch" role="group" aria-label="${esc(t('rrMath'))}">
-            <button type="button" class="pill-seg-btn" data-rr-math="off" aria-pressed="${!r.math}">${esc(t('rrSwitchOff'))}</button>
-            <button type="button" class="pill-seg-btn" data-rr-math="on" aria-pressed="${!!r.math}">${esc(t('rrSwitchOn'))}</button></div></div>
+        <div class="rr-field"><span class="rr-label">${esc(t('rrCurrency'))}</span><div class="pill-seg rr-cur" role="group" aria-label="${esc(t('rrCurrency'))}">
+          <button type="button" class="pill-seg-btn" aria-pressed="${!usd}" data-cur="IQD">IQD</button><button type="button" class="pill-seg-btn" aria-pressed="${usd}" data-cur="USD">USD $</button></div></div>
+        <div class="rr-toggles">
+          <label class="check-row preference-row rr-toggle${usd ? ' is-off' : ''}"><input type="checkbox" id="rrDeliverySwitch" ${deliveryOn ? 'checked' : ''} ${usd ? 'disabled' : ''}><span>${esc(t('rrDelivery'))}<small>${esc(t(usd ? 'rrDeliveryUsd' : 'rrDeliveryToggleHint'))}</small></span></label>
+          <label class="check-row preference-row rr-toggle"><input type="checkbox" id="rrMathSwitch" ${r.math ? 'checked' : ''}><span>${esc(t('rrMath'))}<small>${esc(t('rrMathToggleHint'))}</small></span></label>
         </div>
         ${usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="1500"></div>`
           : deliveryOn ? `<div class="rr-field"><label for="rrDelivery">${esc(t('rrDelivery'))}</label><input id="rrDelivery" class="rr-input rr-n" inputmode="numeric" autocomplete="off" value="${esc(rrBoxText(r, 'delivery', true))}" placeholder="${esc(t('rrNoDelivery'))}"></div>` : ''}
@@ -1035,22 +938,24 @@ function attachReceiptEdit(){
     r.delivery = null; delete r.deliveryText; r.deliveryOn = false;
     return true;
   };
-  document.querySelectorAll('[data-delivery]').forEach(b=>b.onclick = async ()=>{
-    const on = b.dataset.delivery === 'on';
+  const deliverySwitch = document.getElementById('rrDeliverySwitch');
+  if(deliverySwitch) deliverySwitch.onchange = async ()=>{
+    const on = deliverySwitch.checked;
     if(r.currency === 'USD' || on === (r.deliveryOn ?? r.delivery != null)) return;
-    if(!on && !await switchDeliveryOff()) return;
+    if(!on && !await switchDeliveryOff()){ deliverySwitch.checked = true; return; }
     r.deliveryOn = on;
     changed(true);
-    if(on) go('rrDelivery'); else document.querySelector('[data-delivery="off"]')?.focus({preventScroll:true});
-  });
-  document.querySelectorAll('[data-rr-math]').forEach(b=>b.onclick = ()=>{
-    const on = b.dataset.rrMath === 'on';
+    if(on) go('rrDelivery'); else document.getElementById('rrDeliverySwitch')?.focus({preventScroll:true});
+  };
+  const mathSwitch = document.getElementById('rrMathSwitch');
+  if(mathSwitch) mathSwitch.onchange = ()=>{
+    const on = mathSwitch.checked;
     if(on === !!r.math) return;
-    if(!on && r.lines.some(l=>l.mathText?.trim())){ toast(t('rrMathPending'), 'warn'); return; }
+    if(!on && r.lines.some(l=>l.mathText?.trim())){ mathSwitch.checked = true; toast(t('rrMathPending'), 'warn'); return; }
     r.math = on;
     rrKeep(); repaint();
-    document.querySelector(`[data-rr-math="${on ? 'on' : 'off'}"]`)?.focus({preventScroll:true});
-  });
+    document.getElementById('rrMathSwitch')?.focus({preventScroll:true});
+  };
   document.querySelectorAll('[data-cur]').forEach(b=>b.onclick = async ()=>{
     if(r.currency === b.dataset.cur) return;
     if(r.lines.some(l=>l.mathText?.trim())){ toast(t('rrMathPending'), 'warn'); return; }
@@ -1267,8 +1172,15 @@ function renderReceiptView(){
   const pics = list.map(p=>{ seen[p.kind] = (seen[p.kind] || 0) + 1; const label = t('rrPhoto_' + p.kind) + (of(p.kind) > 1 ? ' ' + t('rrPartOf')(seen[p.kind], of(p.kind)) : '');
     return `<button type="button" class="rr-photo" data-lb="${esc(r.id)}" data-lb-i="${list.indexOf(p)}"><img src="${esc(p.url)}" alt="${esc(label)}" loading="lazy"><span>${esc(label)}</span></button>`; }).join('');
   const t2 = globalThis.RicottaReceipts.totals(r);
+  // What needs you (approve, cancel, retry) sits right under the status, never at the end of the page.
+  const actions = `<div class="rr-view-actions">
+      ${r.status === 'review' ? `<button type="button" class="btn btn-ghost" id="rrCancel">${esc(t('rrCancelReceipt'))}</button><button type="button" class="btn btn-primary" id="rrApprove">${esc(t('rrApprove'))}</button>` : ''}
+      ${['queued','problem'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="rrCancel">${esc(t('rrCancelReceipt'))}</button>` : ''}
+      ${['problem','cancelled','saved'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="rrCopy">${esc(t('rrCopy'))}</button>` : ''}
+      ${['review','problem'].includes(r.status) && !rrIsPractice(r) ? `<button type="button" class="btn ${r.status === 'review' ? 'btn-ghost' : 'btn-primary'}" id="rrRetry">${esc(t('rrRetry'))}</button>` : ''}
+    </div>`, actFirst = ['review', 'problem', 'queued'].includes(r.status);
   return `<div class="rr-page">${rrBackBar(r.supplier || '')}
-    ${head}
+    ${head}${actFirst ? actions : ''}
     ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div><div class="rr-photos">${pics || loadingLines(1)}</div>` : ''}
     ${(r.warnings || []).length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.map(w=>`<p>${esc(rrWarnLine(w, r))}</p>`).join('')}</div>` : ''}
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
@@ -1284,12 +1196,7 @@ function renderReceiptView(){
       <ol class="rr-view-lines">${lines}</ol>
       <div class="rr-sum-line"><span>${esc(t('rrTotal'))}</span><b>${esc(rrMoney(t2.total, r.currency))}${r.currency === 'USD' ? ` <small>= IQD ${esc(rrNum(t2.iqd))}</small>` : ''}</b></div></div>
     ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${r.log.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span>${esc(e.text)}</span></p>`).join('')}</div>` : ''}
-    <div class="rr-view-actions">
-      ${r.status === 'review' ? `<button type="button" class="btn btn-ghost" id="rrCancel">${esc(t('rrCancelReceipt'))}</button><button type="button" class="btn btn-primary" id="rrApprove">${esc(t('rrApprove'))}</button>` : ''}
-      ${['queued','problem'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="rrCancel">${esc(t('rrCancelReceipt'))}</button>` : ''}
-      ${['problem','cancelled','saved'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="rrCopy">${esc(t('rrCopy'))}</button>` : ''}
-      ${['review','problem'].includes(r.status) && !rrIsPractice(r) ? `<button type="button" class="btn ${r.status === 'review' ? 'btn-ghost' : 'btn-primary'}" id="rrRetry">${esc(t('rrRetry'))}</button>` : ''}
-    </div>
+    ${actFirst ? '' : actions}
   </div>`;
 }
 function rrReceiptPhotos(r){

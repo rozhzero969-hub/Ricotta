@@ -7,9 +7,13 @@
 //  - Names, units and numbers are matched exactly as Ricotta Restaurant writes them. Anything not
 //    found, or anything that reads back different from what was typed, stops the receipt with the reason.
 //  - He reads every box back before saving, and checks Ricotta Restaurant's own totals against ours.
-//  - He only presses "Receive & send to finance" after the receipt is approved (by a person, or by
-//    "Rico saves by himself" in Settings). He never presses Add expense item, Return, Waste or anything
-//    that edits or deletes posted receipts, and only clears a draft linked to the same Orders receipt.
+//  - He only presses "Receive & send to finance" after a person approved his photo of the filled-in
+//    form, and only once per send. Before he presses it he checks Ricotta Restaurant's invoice list
+//    (and, after an earlier attempt, its stock record) so a receipt is never saved twice. He never
+//    presses Add expense item, Return, Waste or anything that edits or deletes posted receipts, and only
+//    clears a draft linked to the same Orders receipt.
+//  - Anything unexpected and he stops that job, leaves Ricotta Restaurant as it is where he can, and
+//    says what happened and why (in the app, and on Telegram).
 //  - Photos before and after saving, and of the receipt in Invoices, go to Ricotta Orders.
 //  - Signed out? He signs in again (with what helper/setup.mjs saved in the Keychain) and says so.
 import { chromium } from "playwright";
@@ -18,10 +22,11 @@ import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readSecret } from "./keychain.mjs";
 import { captureWatchFrame, setupWatchCursor, startWatchServer } from "./watch.mjs";
+import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt, sameTransfer } from "./safety.mjs";
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-11-28.3";
+const VERSION = "2026-11-29.1";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -506,25 +511,67 @@ async function discard() {
   await page.evaluate(key => localStorage.removeItem(key), receiptOwnerKey);
 }
 
+/* Ricotta Restaurant's invoice list of this month and the last (read only). Asked with and without its
+   "open" filter, so a receipt already paid is seen too. Fails only when neither answer came. */
+async function rrInvoiceRows() {
+  const today = erbilDay(), base = `/api/v1/purchasing/receipts/summary?date_from=${prevMonthOf(monthOf(today))}-01&date_to=${today}&limit=2000`;
+  const got = await Promise.allSettled([rrGet(base), rrGet(base + "&status=open")]);
+  const lists = got.filter((x) => x.status === "fulfilled" && Array.isArray(x.value?.rows)).map((x) => x.value.rows);
+  if (!lists.length) throw new Error("its invoice list did not load");
+  return lists.flat();
+}
+/* Never saved twice: the invoice must not be in Ricotta Restaurant yet, and after an earlier attempt
+   (Save pressed, then Rico stopped) its stock record must not show the same delivery since then. If
+   either can't be read, Rico stops rather than guess. */
+async function checkNotInRestaurant(r, when) {
+  const rows = await rrInvoiceRows().catch((e) => stop(`Rico couldn't read Ricotta Restaurant's invoice list ${when} (${e.message}), so he can't be sure invoice #${r.invoice} isn't there already. Nothing was saved.`));
+  const hit = invoiceInList(rows, r);
+  if (hit) stop(`Ricotta Restaurant already has invoice #${r.invoice} from ${r.supplier}${hit.entry_date ? ` (dated ${String(hit.entry_date).slice(0, 10)})` : ""}. Rico stopped ${when} so it isn't saved twice. Nothing was saved.`);
+  if (!r.priorPressedAt) return "Invoice list checked: this invoice isn't in Ricotta Restaurant yet";
+  const rec = await checkReceiptRecord(r, Date.parse(r.priorPressedAt), 1);
+  if (rec.unread) stop(`Save was pressed for this receipt before, and Rico couldn't read Ricotta Restaurant's stock record to see whether that went through. Nothing was saved. Check Invoices there.`);
+  if (rec.ok !== null) stop(`Save was pressed for this receipt before, and Ricotta Restaurant's stock record shows these items arriving in ${r.zone} since then. Rico stopped so it isn't saved twice. Check Invoices there.`);
+  return "Invoice list and stock record checked: the earlier attempt didn't save it";
+}
+/* The receipt as the app has it right now must be the approved one, exactly as Rico filled it in. */
+async function approvedNow(r, statuses) {
+  const now = await api(`helper/receipts/${r.id}`);
+  if (!statuses.includes(now.status)) stop(`The receipt is "${now.status}" in the app now, not approved. Nothing was saved.`);
+  if (!approvedByPerson(now)) stop("The app doesn't show a person's approval for this receipt. Nothing was saved.");
+  if (now.pressedAt) stop("Save was already pressed for this receipt. Rico won't press it again. Check Invoices in Ricotta Restaurant.");
+  if (!sameReceipt(now, r)) stop("The receipt changed in the app after Rico filled it in. Nothing was saved; send it again for a new photo.");
+  return now;
+}
 async function save(r, takeForm) {
+  r = { ...r, ...(await approvedNow(r, ["saving"])), status: "saving" };
   // Still the same receipt on the screen? (After a sign-out Ricotta Restaurant brings the draft back.)
   if (!/\/inventory\/new-receipt/.test(page.url()) || !(await page.getByRole("button", { name: "Supplier" }).innerText()).includes(r.supplier.trim().slice(0, 12))) {
     await go("/inventory/new-receipt", r.id);
     if (!(await page.getByText(/We kept your unsaved receipt/i).isVisible().catch(() => false))) stop("The filled-in receipt was gone from Ricotta Restaurant before saving. Nothing was saved; send it again.");
   }
-  // The last look before anything is saved: the whole form again, line by line.
+  // The last look before anything is saved: the whole form again, line by line, and Ricotta
+  // Restaurant's invoice list (someone may have entered it there meanwhile).
   requireRestaurantOrigin(page.url());
   await verifyForm(r, "just before saving");
   takeForm();
+  const dup = await checkNotInRestaurant(r, "just before saving");
+  requireRestaurantOrigin(page.url());
+  await verifyForm(r, "just before saving");
   // Recorded before pressing (if it can't be recorded, Rico doesn't press): the app then knows Save may
   // have happened, whatever comes after.
-  await report(r.id, { pressed: true, log: ["Whole form checked again just before saving: everything matches. Pressing Save."] });
+  await report(r.id, { pressed: true, log: [dup, "Whole form checked again just before saving: everything matches. Pressing Save."] });
   requireRestaurantOrigin(page.url());
   pressedSave = true;
   const pressedAt = Date.now();
   await page.getByRole("button", { name: /Receive & send to finance/ }).click();
   const banner = page.getByText(/Receipt sent/i).first();
-  await banner.waitFor({ timeout: 45_000 }).catch(() => stop("Ricotta Restaurant did not say the receipt was sent. Check Invoices before doing anything."));
+  if (!(await banner.waitFor({ timeout: 45_000 }).then(() => true, () => false))) {
+    // No "Receipt sent": whether it was saved is looked up, and said plainly. Never pressed again.
+    const hit = await rrInvoiceRows().then((rows) => invoiceInList(rows, r), () => undefined);
+    stop(hit ? `Ricotta Restaurant didn't say "Receipt sent", but invoice #${r.invoice} is now in its invoice list, so it was saved. Check it in Invoices; Rico won't save it again.`
+      : hit === null ? `Ricotta Restaurant didn't say the receipt was sent, and invoice #${r.invoice} isn't in its invoice list. It's probably not saved. Check Invoices before sending it again.`
+      : `Ricotta Restaurant didn't say the receipt was sent, and Rico couldn't read its invoice list. Check Invoices before doing anything.`);
+  }
   requireRestaurantOrigin(page.url());
   await page.evaluate(key => localStorage.removeItem(key), receiptOwnerKey).catch(() => {});
   const text = (await banner.locator("xpath=..").innerText()).replace(/\s+/g, " ");
@@ -618,7 +665,7 @@ async function checkMoveRecord(t, pressedAt) {
 }
 /* After Save: one receipt's lines arrive in the stock record together (one moment). That group must
    have exactly our items, amounts (in base units) and storage. */
-async function checkReceiptRecord(r, pressedAt) {
+async function checkReceiptRecord(r, pressedAt, tries = 5) {
   const items = new Map((catalogNow?.items ?? []).map((i) => [i.name, i]));
   const need = new Map();
   for (const l of r.lines) {
@@ -626,10 +673,12 @@ async function checkReceiptRecord(r, pressedAt) {
     if (!item || !opt) return { ok: null, note: `${l.item}'s unit couldn't be checked` };
     need.set(l.item, (need.get(l.item) ?? 0) + l.qty * opt.factor);
   }
-  for (let tries = 0; tries < 5; tries++) {
-    if (tries) await sleep(2500);
+  let read = false;
+  for (let n = 0; n < tries; n++) {
+    if (n) await sleep(2500);
     const rows = await movementsSince(pressedAt - 120_000, ["purchase_in"]).catch(() => null);
     if (!rows) continue;
+    read = true;
     const groups = new Map();
     for (const m of rows) groups.set(m.at, [...(groups.get(m.at) ?? []), m]);
     for (const g of groups.values()) {
@@ -642,7 +691,7 @@ async function checkReceiptRecord(r, pressedAt) {
       return off.length || zones.length ? { ok: false, note: [off.join("; "), zones.length ? `received into ${zones.join(", ")}, not ${r.zone}` : ""].filter(Boolean).join("; ") } : { ok: true, note: "" };
     }
   }
-  return { ok: null, note: "Rico couldn't find this receipt in Ricotta Restaurant's stock record" };
+  return { ok: null, unread: !read, note: read ? "Rico couldn't find this receipt in Ricotta Restaurant's stock record" : "Rico couldn't read Ricotta Restaurant's stock record" };
 }
 const treport = (id, body) => api(`helper/transfers/${id}/report`, { method: "POST", body });
 const erbilDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -767,10 +816,39 @@ async function verifyTransfer(t, items, when) {
 }
 /* After Move it: Ricotta Restaurant either refuses a line in red (and may have moved the others) or
    clears the form. Then the transfer is looked for in Recent transfers. */
+/* Each item's amount in base units (all its lines together), from the lists Rico last read. */
+function baseAmounts(t) {
+  const items = new Map((catalogNow?.titems ?? []).map((i) => [i.name, i])), need = new Map();
+  for (const l of t.lines) {
+    const opt = TR.unitOptions(items.get(l.item)).find((o) => o.name === l.unit);
+    if (!opt) return null;
+    need.set(l.item, (need.get(l.item) ?? 0) + l.qty * opt.factor);
+  }
+  return need;
+}
+/* Just before Move it: the transfer as the app has it now is the approved one, exactly as filled in,
+   and Move it was not pressed for it yet. After an earlier attempt (pressed, then Rico stopped) the
+   stock record must not show it moved since then. If that can't be read, Rico stops rather than guess. */
+async function readyToMove(t) {
+  const now = await api(`helper/transfers/${t.id}`);
+  if (now.status !== "moving") stop(`The transfer is "${now.status}" in the app now, not approved. Nothing was moved.`);
+  if (!approvedByPerson(now)) stop("The app doesn't show a person's approval for this transfer. Nothing was moved.");
+  if (now.pressedAt) stop("Move it was already pressed for this transfer. Rico won't press it again. Check Recent transfers in Ricotta Restaurant.");
+  if (!sameTransfer(now, t)) stop("The transfer changed in the app after Rico filled it in. Nothing was moved; send it again for a new photo.");
+  if (!now.priorPressedAt) return "Approval checked: this is the transfer that was approved";
+  const need = baseAmounts(t);
+  const rows = await movementsSince(Date.parse(now.priorPressedAt) - 120_000, ["transfer_out"]).catch(() => null);
+  if (!need || !rows) stop("Move it was pressed for this transfer before, and Rico couldn't read Ricotta Restaurant's stock record to see whether that went through. Nothing was moved. Check Recent transfers there.");
+  if (moveInRecord(rows, t, need, Date.parse(now.priorPressedAt) - 120_000)) stop(`Move it was pressed for this transfer before, and Ricotta Restaurant's stock record shows these items moved from ${t.from} to ${t.to} since then. Rico stopped so nothing moves twice. Check Recent transfers there.`);
+  return "Approval and stock record checked: the earlier attempt didn't move it";
+}
 async function pressMove(t) {
+  const ready = await readyToMove(t);
+  requireRestaurantOrigin(page.url());
+  await verifyTransfer(t, new Map((catalogNow?.titems ?? []).map((i) => [i.name, i])), "just before moving");
   // Recorded before pressing (if it can't be recorded, Rico doesn't press): the app then knows Move it
   // may have happened, whatever comes after.
-  await treport(t.id, { pressed: true, log: ["Pressing Move it"] });
+  await treport(t.id, { pressed: true, log: [ready, "Pressing Move it"] });
   requireRestaurantOrigin(page.url());
   pressedMove = true;
   const pressedAt = Date.now();
@@ -816,31 +894,32 @@ async function workTransfer(t) {
         return;
       }
       if ((await api(`helper/transfers/${t.id}`)).status === "cancelled") { await go("/inventory/transfer", t.id); await treport(t.id, { log: [...steps, "Cancelled in the app. Cleared in Ricotta Restaurant; nothing was moved."] }); return; }
-      // Sent to move without asking again: no second approval; moved now (checked once more first).
-      if (t.auto && t.approvedBy) {
-        await treport(t.id, { status: "moving", log: [...steps, "Photo taken. Sent to move without asking again: moving now."] });
-        t = { ...t, status: "moving", filled: true };
-      } else {
-      await treport(t.id, { status: "review", log: [...steps, "Photo taken. Waiting for approval."] });
-      for (;;) {
+      // Sent with "Move without asking again": no second approval, as long as the sender still has that
+      // setting on (the server checks it now; turned off since, it waits for approval instead).
+      let waiting = !(t.auto && approvedByPerson(t));
+      if (!waiting) {
+        const u = await treport(t.id, { status: "moving", log: [...steps, "Photo taken. Sent to move without asking again: checking once more, then moving."] });
+        if (u.status === "moving") t = { ...t, ...u, status: "moving", filled: true };
+        else if (u.status === "review") waiting = true;
+        else stop(`The transfer is "${u.status}" in the app now. Nothing was moved.`);
+      } else await treport(t.id, { status: "review", log: [...steps, "Photo taken. Waiting for a person to approve it."] });
+      if (waiting) for (;;) {
         await heartbeat(false);   // still here while waiting for approval (the app shows him on)
         const now = await api(`helper/transfers/${t.id}/wait`, { method: "POST", body: { wait: 50 } });
         if (now.status === "review") continue;
         if (now.status === "cancelled") { await go("/inventory/transfer", t.id); await treport(t.id, { status: "cancelled", log: ["Cleared in Ricotta Restaurant. Nothing was moved."] }); return; }
         if (now.status !== "approved") return;
-        await treport(t.id, { status: "moving", log: ["Approval received"] });
-        t = { ...now, status: "moving" };
+        if (!approvedByPerson(now)) stop("The approval doesn't name a person. Nothing was moved.");
+        if (!sameTransfer(now, t)) stop("The transfer changed in the app after Rico filled it in. Nothing was moved; send it again for a new photo.");
+        await treport(t.id, { status: "moving", log: [`Approved by ${now.approvedBy === "yunis" ? "Yunis" : "Rozh"}`] });
+        t = { ...now, status: "moving", rrYesterday: t.rrYesterday };
         break;
       }
-      }
     }
-    if (t.status === "moving" || t.status === "approved") {
+    if (t.status === "moving") {
       // Filled in again from the start (Ricotta Restaurant keeps no unfinished transfer), checked again
       // against the live stock, then moved.
       if (!t.filled) await fillTransfer(t, takeForm);   // still filled in when moved without a second approval
-      const items = new Map((catalogNow?.titems ?? []).map((i) => [i.name, i]));
-      await verifyTransfer(t, items, "just before moving");
-      await treport(t.id, { log: [t.filled ? "Checked against the live stock again just before moving: everything matches" : "Filled in again and checked against the live stock just before moving: everything matches"] });
       const r = await pressMove(t);
       await treport(t.id, { status: "moved", result: { checked: r.found, note: r.note || null }, log: [r.found ? `Moved. Checked in Ricotta Restaurant's stock record: all ${t.lines.length} items moved once, in exactly these amounts, ${t.from} to ${t.to}${t.yesterday ? ", dated yesterday" : ""}.` : `Moved, but ${r.note}. Check Recent transfers in Ricotta Restaurant.`] });
       log(`moved ${t.from} -> ${t.to}`);
@@ -849,7 +928,7 @@ async function workTransfer(t) {
   } catch (e) {
     const where = tfFillingAt ? ` on item ${tfFillingAt.n} (${tfFillingAt.item})` : "";
     const msg = e instanceof Stop ? e.message
-      : `Rico got stuck${where} and stopped. ${pressedMove ? "Move it was already pressed: check Recent transfers in Ricotta Restaurant before doing anything." : "Nothing was moved; use Copy to send it again."}`;
+      : `Rico got stuck${where} and stopped (${String(e.message).split("\n")[0].slice(0, 120)}). ${pressedMove ? "Move it was already pressed: check Recent transfers in Ricotta Restaurant before doing anything." : "Nothing was moved; use Retry to send it again."}`;
     log("STOPPED:", msg, e instanceof Stop ? "" : `(${String(e.message).split("\n")[0]})`);
     if (ownsForm) {
       await photo(page, t.id, "problem", "transfers").catch(() => {});
@@ -877,7 +956,10 @@ async function work(r) {
         const c = R.check(r, catalogNow, {}, {});
         if (c.errors.length) stop(`This receipt no longer matches Ricotta Restaurant's lists (${c.errors.map((e) => (e.line ? "item " + e.line + ": " : "") + e.code).join(", ")}). Something was renamed or removed there. Nothing was filled in; fix the receipt and send it again.`);
       }
-      const steps = await fill(r, takeForm);
+      // Already in Ricotta Restaurant (entered by hand, or an earlier attempt went through)? Then
+      // nothing is filled in at all.
+      const known = await checkNotInRestaurant(r, "before filling it in");
+      const steps = [known, ...(await fill(r, takeForm))];
       if (!await photo(page, r.id, "before")) stop("Rico could not send a fresh photo for approval. Retry to fill the receipt and take a new photo.");
       if (PRACTICE) {
         await discard();
@@ -890,11 +972,11 @@ async function work(r) {
         await report(r.id, { log: [...steps, "Cancelled in the app. Discarded in Ricotta Restaurant; nothing was saved."] });
         return;
       }
-      const now = await report(r.id, { status: "review", log: [...steps, "Photo taken. Waiting for approval."] });
-      r = now.status === "approved" ? now : await waitForApproval(r);
+      await report(r.id, { status: "review", log: [...steps, "Photo taken. Waiting for a person to approve it."] });
+      r = await waitForApproval(r);
       if (!r) return;
     }
-    if (r.status === "saving" || r.status === "approved") {
+    if (r.status === "saving") {
       const text = await save(r, takeForm);
       const found = await findInInvoices(r).catch((e) => {
         log("Could not check the saved receipt in Invoices:", String(e.message).split("\n")[0]);
@@ -910,7 +992,9 @@ async function work(r) {
       log(found.missing ? `saved invoice #${r.invoice} (not found in Invoices)` : `saved ${found.tab} invoice #${r.invoice}`);
     }
   } catch (e) {
-    const msg = e instanceof Stop ? e.message : `Rico ran into an error: ${e.message}`;
+    const msg = e instanceof Stop ? e.message : pressedSave
+      ? `Rico ran into an error after pressing Save (${String(e.message).split("\n")[0]}). Check Invoices in Ricotta Restaurant before doing anything.`
+      : `Rico ran into an error and stopped (${String(e.message).split("\n")[0]}). Nothing was saved.`;
     log("STOPPED:", msg);
     if (ownsForm) {
       await photo(page, r.id, "problem").catch(() => {});
@@ -926,7 +1010,12 @@ async function waitForApproval(r) {
     await heartbeat(false);   // still here while waiting for approval (the app shows him on)
     const now = await api(`helper/receipts/${r.id}/wait`, { method: "POST", body: { wait: 50 } });
     // Marked "saving" before anything is pressed: if the Mac stops now, it is never saved a second time.
-    if (now.status === "approved") { await report(r.id, { status: "saving", log: ["Approval received"] }); return { ...now, status: "saving" }; }
+    if (now.status === "approved") {
+      if (!approvedByPerson(now)) stop("The approval doesn't name a person. Nothing was saved.");
+      if (!sameReceipt(now, r)) stop("The receipt changed in the app after Rico filled it in. Nothing was saved; send it again for a new photo.");
+      await report(r.id, { status: "saving", log: [`Approved by ${now.approvedBy === "yunis" ? "Yunis" : "Rozh"}`] });
+      return { ...now, status: "saving" };
+    }
     if (now.status === "cancelled") {
       await discard().catch(() => {});
       await report(r.id, { status: "cancelled", log: ["Discarded in Ricotta Restaurant. Nothing was saved."] });
@@ -1028,6 +1117,8 @@ await restHome();
       const w = await api("helper/shot/wait", { method: "POST", body: { wait: 50 } });
       if (!w?.want) continue;
       requireRestaurantOrigin(page.url());
+      const where = await page.evaluate(() => ({ origin: location.origin, path: location.pathname, hasPassword: !!document.querySelector("input[type=password]") })).catch(() => null);
+      if (!where || !safeToShow({ ...where, expected: RR })) { log("screenshot skipped: Ricotta Restaurant's sign-in page is on the screen"); continue; }
       const img = (await page.screenshot({ type: "jpeg", quality: 70, scale: "css" })).toString("base64");
       const what = await page.title().catch(() => "");
       requireRestaurantOrigin(page.url());

@@ -82,7 +82,7 @@ const wait=async(fn,what,ms=8000)=>{const end=Date.now()+ms;for(;;){if(await fn(
 
   // 2. Grayed out with the reason: Check now (Stock), Rico, an Admin action.
   await go('stock');
-  const check=page.locator('.stk-meta-row [data-rr-check]');
+  const check=page.locator('.stk-summary [data-rr-check]');
   assert.equal(await check.count(),1,'Check now is on Stock');
   assert.ok(Number(await check.evaluate(el=>getComputedStyle(el).opacity))<.5,'Check now is grayed out');
   await page.evaluate(()=>{window.__checks=0;const f=window.fetch;window.fetch=(i,o={})=>{if(String(typeof i==='string'?i:i.url).includes('rico/check-now'))window.__checks++;return f(i,o);};});

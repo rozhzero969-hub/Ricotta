@@ -1,9 +1,9 @@
 // Receipts for Ricotta Restaurant, entered there by Rico on Rozh's Mac (helper/).
 //
 // The app writes a receipt here (a draft, then "send"); Rico on the Mac takes it, fills in Ricotta
-// Restaurant's New receipt page, photographs it and stops before saving. Someone approves the photo
-// (or, with "Rico saves by himself" on, it is approved at once when nothing about it is unusual), Rico
-// presses "Receive & send to finance", finds it in Invoices and reports the finance number back.
+// Restaurant's New receipt page, photographs it and stops before saving. A person (Rozh, or Yunis when
+// given Receipts) always approves the photo; there is no way around it (the database refuses it too).
+// Only then Rico presses "Receive & send to finance", once, finds it in Invoices and reports back.
 //
 // Routes, with a session (Receipts is Rozh's, and Yunis's when given in Admin > Access):
 //   GET    receipts                                  receipts of the last 60 days, the lists, Rico's state
@@ -96,6 +96,7 @@ export async function lastPrices(db: any) {
 function receiptRetry(r: any) {
   return r.sent_at && (r.log ?? []).find((entry: any) => entry.retry === true && Date.parse(entry.at) === Date.parse(r.sent_at));
 }
+const freshPhoto = (r: any) => receiptPhotos(r).some((p: any) => p.kind === "before" && !!p.at);
 function receiptPhotos(r: any) {
   return (r.photos ?? []).filter((photo: any) => !r.sent_at || !photo.at || Date.parse(photo.at) >= Date.parse(r.sent_at));
 }
@@ -104,7 +105,7 @@ export function view(r: any, withLog = true) {
     id: r.id, by: r.created_by, source: r.source, mode: r.mode ?? null, status: r.status, supplier: r.supplier, invoice: r.invoice, zone: r.zone,
     currency: r.currency, rate: r.rate == null ? null : Number(r.rate), delivery: r.delivery == null ? null : Number(r.delivery),
     lines: r.lines ?? [], total: r.total == null ? null : Number(r.total), warnings: r.warnings ?? [], problem: r.problem,
-    finance: r.finance, photos: receiptPhotos(r).map((p: any) => ({ kind: p.kind, at: p.at })),
+    finance: r.finance, photos: receiptPhotos(r).map((p: any) => ({ kind: p.kind, at: p.at })), priorPressedAt: r.prior_pressed_at ?? null,
     retry: !!receiptRetry(r), previousDraftPhoto: receiptRetry(r)?.previousDraftPhoto === true ||
       (!!r.sent_at && (r.photos ?? []).some((p: any) =>
         (p.kind === "before" || p.kind === "problem") && Date.parse(p.at) < Date.parse(r.sent_at))), log: withLog ? r.log ?? [] : undefined,
@@ -276,8 +277,11 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
       (p.kind === "before" || p.kind === "problem") && Date.parse(p.at) < Date.parse(sentAt)));
   }
   const event = logEntry(retrying ? `Retry requested by ${nameOf(who)}` : `Sent to Rico by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}`, who);
+  // Save may have been pressed before (this receipt, or another with the same invoice): Rico looks for
+  // that attempt in Ricotta Restaurant before he saves again.
+  const prior = [pressed, r.prior_pressed_at].filter(Boolean).sort().at(-1) ?? null;
   const { data: sent, error } = await rr(db, "receipts").update({
-    status: "queued", total: c.total, warnings, problem: null, pressed_at: null, approved_at: null, approved_by: null,
+    status: "queued", total: c.total, warnings, problem: null, pressed_at: null, prior_pressed_at: prior, approved_at: null, approved_by: null,
     sent_at: sentAt, version: r.version + 1, updated_at: sentAt,
     ...(source ? { source } : {}),
     log: [...(r.log ?? []), { ...event, at: sentAt, ...(retrying ? { retry: true, previousDraftPhoto } : {}) }],
@@ -289,9 +293,14 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
   if ((globalThis as any).EdgeRuntime?.waitUntil) (globalThis as any).EdgeRuntime.waitUntil(told); else await told;
   return { row: sent };
 }
+export const PEOPLE = ["rozha", "yunis"];
+/* A person approves the photo they saw: the version they saw must still be the one waiting, and there
+   must be a fresh photo of what Rico filled in for this send. */
 export async function approveReceipt(db: any, r: any, who: string, version?: unknown): Promise<Done> {
   if (r.status !== "review") return { error: "not_waiting" };
-  if ((version !== undefined || receiptRetry(r)) && version !== r.version) return { error: "changed_elsewhere" };
+  if (!PEOPLE.includes(who)) return { error: "forbidden", status: 403 };
+  if (version !== r.version) return { error: "changed_elsewhere" };
+  if (!freshPhoto(r)) return { error: "no_photo" };
   const { data, error } = await rr(db, "receipts").update({
     status: "approved", approved_by: who, approved_at: now(), version: r.version + 1, updated_at: now(),
     log: [...(r.log ?? []), logEntry(`Approved by ${nameOf(who)}`, who)],
@@ -601,16 +610,21 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       const log = [...(r.log ?? []), ...(Array.isArray(b.log) ? b.log : []).slice(0, 30).map((x: unknown) => logEntry(String(x)))].slice(-120);
       const to = typeof b.status === "string" ? b.status : null;
       const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1 };
-      // Rico says so just before pressing Save; if this isn't saved he doesn't press.
-      if (b.pressed === true) { if (!["approved", "saving"].includes(r.status)) return fail("bad_status", 409); patch.pressed_at = now(); }
+      // Rico says so just before pressing Save; if this isn't saved he doesn't press. Only once per send,
+      // and only for a receipt a person approved.
+      if (b.pressed === true) {
+        if (!["approved", "saving"].includes(r.status) || !PEOPLE.includes(r.approved_by) || !r.approved_at) return fail("bad_status", 409);
+        if (r.pressed_at) return fail("already_pressed", 409);
+        patch.pressed_at = now();
+      }
       if (to && to !== r.status) {
         if (!(HELPER_NEXT[r.status] ?? []).includes(to)) return fail("bad_status", 409);
-        if (to === "review" && receiptRetry(r) && !receiptPhotos(r).some((p: any) =>
-          p.kind === "before" && Date.parse(p.at) >= Date.parse(r.sent_at))) return fail("fresh_photo_required", 409);
+        // The photo a person approves is always of this send.
+        if (to === "review" && !freshPhoto(r)) return fail("fresh_photo_required", 409);
+        if (to === "saved" && !r.pressed_at) return fail("bad_status", 409);
         patch.status = to;
         if (to === "problem") patch.problem = t(b.problem || "Rico stopped. See his notes.", 500);
         if (to === "saved") { patch.saved_at = now(); patch.finance = b.finance && typeof b.finance === "object" ? { tab: t(b.finance.tab, 80), month: t(b.finance.month, 7), no: Number.isSafeInteger(b.finance.no) ? b.finance.no : null, checked: b.finance.checked !== false } : null; }
-        // A receipt Rico filled in always waits for a person to approve it (the database insists too).
       }
       if (["saved", "problem", "cancelled"].includes(String(patch.status ?? r.status))) await rr(db, "helper").update({ busy_with: null }).eq("id", true);
       const { data: u, error: e2 } = await rr(db, "receipts").update(patch).eq("id", id).eq("version", r.version).select("*").maybeSingle();

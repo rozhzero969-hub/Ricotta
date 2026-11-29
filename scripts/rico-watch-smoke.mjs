@@ -43,11 +43,18 @@ try {
   assert.equal(frame.headers.get('cache-control'), 'no-store');
   assert.match(frame.headers.get('x-rico-pointer'), /,type$/);
   assert.deepEqual([...new Uint8Array(await frame.arrayBuffer()).slice(0, 2)], [255, 216]);
+  // View only: nothing can be sent to Rico's browser, and nothing but the picture leaves the Mac.
+  assert.equal(frame.headers.get('set-cookie'), null);
+  for (const method of ['POST', 'PUT', 'DELETE']) assert.equal((await fetch(endpoint, { method, headers, body: '{}' })).status, 405, method + ' is refused');
+  for (const path of ['/click', '/type', '/goto', '/frame?x=1']) assert.equal((await fetch(endpoint.replace('/frame', path), { headers })).status, 404, path + ' does not exist');
+  assert.equal(await invoice.inputValue(), '1042', 'the viewer never changes the page');
+  const expired = (await issueWatchTicket(secret, Date.now() - 120_000)).ticket;
+  assert.equal((await fetch(endpoint, { headers: { ...headers, authorization: 'Bearer ' + expired } })).status, 401, 'an old ticket is refused');
   await page.goto(posOrigin + '/inventory/login');
   assert.equal(await capture(), null, 'the viewer never captures a password form');
   await page.goto(posOrigin + '/login');
   assert.equal(await capture(), null, 'only inventory pages are visible');
-  console.log('Watch Rico PASS: real browser frames, pointer and typing, private ticket, and no login frames');
+  console.log('Watch Rico PASS: real browser frames, pointer and typing, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
 } finally {
   watch?.close();
   pos.close();

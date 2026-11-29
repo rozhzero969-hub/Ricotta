@@ -126,41 +126,32 @@ async function run(){
     await page.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
     await page.locator('.rr-watch-screen i[data-mode=type]').waitFor();
-    const [watchButton, watchPopup] = await Promise.all([
-      page.locator('#mainContent [data-rr-activity]').boundingBox(),
-      page.locator('.rr-watch-popover').boundingBox(),
-    ]);
-    assert.ok(watchPopup.width <= 380 && watchPopup.y >= watchButton.y + watchButton.height,
-      'Watch Rico opens as a compact popup underneath its button');
+    // It opens docked in the bottom corner as a small player, never covering the button that opened it.
+    const watchPopup = await page.locator('.rr-watch').boundingBox();
+    assert.ok(watchPopup.width <= 330 && watchPopup.x + watchPopup.width >= 1320 - 14 && watchPopup.y + watchPopup.height >= 900 - 14,
+      'Watch Rico opens as a compact player in the bottom corner');
+    assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'true');
     assert.equal(await page.locator('.rr-watch-screen i').evaluate(e=>e.style.left),'25%');
-    const player = page.locator('.rr-watch-floating'), preview = player.locator('.rr-watch-screen');
+    assert.equal(await page.locator('.rr-watch button:not([data-watch-size]):not([data-close-activity])').count(),0,'the player has no control over Ricotta Restaurant');
+    const player = page.locator('#rrWatchFloating'), preview = player.locator('.rr-watch-screen');
     await preview.click();
     await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth >= 580);
-    await preview.click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 280);
-    const heading = await player.locator('.rr-watch-heading').boundingBox();
+    await player.locator('.rr-watch-btn[data-watch-size]').click();
+    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 330);
+    // Dragged by its top bar, it stays where it was put, also while a field is typed in.
+    const heading = await player.locator('.rr-watch-head').boundingBox();
     const mini = await player.boundingBox();
-    const fieldBox = await page.locator('#tfSmartEntry').boundingBox();
-    const field = {x:fieldBox.x, y:Math.min(fieldBox.y, 900 - mini.height - 12)};
-    const grip = {x:heading.x+heading.width/2, y:heading.y+heading.height/2};
+    const target = {x:400, y:300};
+    const grip = {x:heading.x+20, y:heading.y+heading.height/2};
     await page.mouse.move(grip.x,grip.y);
     await page.mouse.down();
-    await page.mouse.move(grip.x + field.x - mini.x, grip.y + field.y - mini.y, {steps:8});
+    await page.mouse.move(grip.x + target.x - mini.x, grip.y + target.y - mini.y, {steps:8});
     await page.mouse.up();
-    await page.waitForFunction(({x,y})=>{
-      const box = document.getElementById('rrWatchFloating').getBoundingClientRect();
-      return Math.abs(box.x-x) < 6 && Math.abs(box.y-y) < 6;
-    }, field);
+    const near = ({x,y})=>{ const box = document.getElementById('rrWatchFloating').getBoundingClientRect(); return Math.abs(box.x-x) < 6 && Math.abs(box.y-y) < 6; };
+    await page.waitForFunction(near, target);
     await page.locator('#tfSmartEntry').focus();
-    await page.waitForFunction(({x,y})=>{
-      const box = document.getElementById('rrWatchFloating').getBoundingClientRect();
-      return Math.abs(box.x-x) > 40 || Math.abs(box.y-y) > 40;
-    }, field);
-    await player.locator('.rr-watch-title').focus();
-    await page.waitForFunction(({x,y})=>{
-      const box = document.getElementById('rrWatchFloating').getBoundingClientRect();
-      return Math.abs(box.x-x) < 6 && Math.abs(box.y-y) < 6;
-    }, field);
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(near, target),true,'the player never jumps around on its own');
     await page.setViewportSize({width:390,height:720});
     await page.waitForFunction(()=>{
       const popup = document.getElementById('rrWatchFloating');
@@ -169,8 +160,9 @@ async function run(){
       return box.x >= 11 && box.right <= innerWidth - 11 && box.y >= 11 && box.bottom <= innerHeight - 11;
     });
     await page.setViewportSize({width:1320,height:900});
+    await player.locator('.rr-watch-btn[data-watch-size]').focus();
     await page.keyboard.press('Escape');
-    await page.locator('.rr-watch-popover').waitFor({state:'detached'});
+    await page.locator('.rr-watch').waitFor({state:'detached'});
     assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'false');
     const entry = page.locator('#tfSmartEntry');
     assert.equal(await entry.isDisabled(),false);
@@ -352,7 +344,7 @@ async function run(){
     await page.locator('.rr-watch-screen img').waitFor();
     assert.equal(await page.locator('.rr-watch-screen i').evaluate(e=>e.style.left),'60%','Mac viewer uses the native bridge');
     await page.keyboard.press('Escape');
-    await page.locator('.rr-watch-popover').waitFor({state:'detached'});
+    await page.locator('.rr-watch').waitFor({state:'detached'});
     const prepareStart = inline=>page.evaluate(inline=>{
       state.settings.ricoInlineWindow = inline;
       rr.data.helper = {online:false,launcher:{online:true}};
@@ -368,37 +360,38 @@ async function run(){
       goView('stock');
     });
     await page.locator('.stk-value-total').waitFor();
-    await page.locator('.rr-watch-floating [data-watch-status]').filter({hasText:/Waiting for Rico/}).waitFor();
-    assert.equal(await page.locator('.rr-watch-floating img').isVisible(),true,'a missed frame during navigation keeps the preview visible');
+    await page.locator('#rrWatchFloating [data-watch-status]').filter({hasText:/Waiting for Rico/}).waitFor();
+    assert.equal(await page.locator('#rrWatchFloating img').isVisible(),true,'a missed frame during navigation keeps the preview visible');
     assert.equal(await page.evaluate(()=>window.watchPlayerBeforeNavigation === document.getElementById('rrWatchFloating')),true,'navigation keeps the same player');
     await page.evaluate(()=>{ window.watchFramePaused = false; goView('receipts'); });
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('#rrItem0').focus();
-    assert.equal(await page.locator('.rr-watch-floating img').isVisible(),true,'typing and switching screens keeps the floating viewer open');
-    await page.locator('.rr-watch-floating [data-close-activity]').click();
-    await page.locator('.rr-watch-popover').waitFor({state:'detached'});
+    assert.equal(await page.locator('#rrWatchFloating img').isVisible(),true,'typing and switching screens keeps the floating viewer open');
+    await page.locator('#rrWatchFloating [data-close-activity]').click();
+    await page.locator('.rr-watch').waitFor({state:'detached'});
     await prepareStart(false);
     await page.locator('[data-rico=real]').click();
     await page.locator('[data-rico=stop]').waitFor();
-    assert.equal(await page.locator('.rr-watch-popover, [data-rr-activity]').count(),0);
+    assert.equal(await page.locator('.rr-watch, [data-rr-activity]').count(),0);
     const delivery = page.locator('#rrDelivery'), rate = page.locator('#rrRate');
     assert.equal(await delivery.count(),0);
     assert.equal(await rate.count(),0);
-    await page.locator('[data-delivery=on]').click();
+    await page.locator('#rrDeliverySwitch').click();
     await delivery.waitFor();
-    await page.locator('[data-delivery=off]').click();
+    assert.equal(await page.locator('#rrDeliverySwitch').isChecked(),true);
+    await page.locator('#rrDeliverySwitch').click();
     await delivery.waitFor({state:'detached'});
     await page.locator('[data-cur=USD]').click();
     await rate.waitFor();
     assert.equal(await delivery.count(),0);
+    assert.equal(await page.locator('#rrDeliverySwitch').isDisabled(),true,'no delivery fee on a dollar receipt');
     await page.locator('[data-cur=IQD]').click();
     await rate.waitFor({state:'detached'});
     assert.equal(await delivery.count(),0);
-    const mathOn = page.locator('.rr-options [data-rr-math=on]');
-    const mathOff = page.locator('.rr-options [data-rr-math=off]');
-    assert.equal(await mathOff.getAttribute('aria-pressed'),'true');
-    await mathOn.click();
-    assert.equal(await mathOn.getAttribute('aria-pressed'),'true');
+    const mathSwitch = page.locator('#rrMathSwitch');
+    assert.equal(await mathSwitch.isChecked(),false);
+    await mathSwitch.click();
+    assert.equal(await page.locator('#rrMathSwitch').isChecked(),true);
 
     await page.locator('#rrItem0').fill('Lettuce');
     await page.locator('#rrItem0').press('Enter');

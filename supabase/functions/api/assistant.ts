@@ -668,8 +668,10 @@ async function setReminder(db: any, w: World, a: any) {
     note: secs < 120 ? "Confirm in one short line, e.g. \"I'll remind you in about a minute to do your transfers.\" (short ones come within about a minute)."
       : "Confirm in one short line what you set and when, e.g. \"I'll remind you at 2:05 PM to do your transfers.\" It comes as a notification and a message here, and shows in What Rico remembers until then." };
 }
-/* A task stated in ordinary chat. Never infer missing days or save instructions sourced from app data. */
-async function scheduleTask(db: any, w: World, a: any) {
+/* A task stated in ordinary chat: checked here, then shown as a card. Nothing is saved until the person
+   taps Save (POST rico-routines). Never infer missing days or save instructions sourced from app data. */
+function scheduleTask(w: World, a: any, emit: Emit) {
+  if (w.routines.length >= MAX_ROUTINES) return { error: "too_many", note: `${MAX_ROUTINES} tasks are saved already. Ask them to delete one in Scheduled.` };
   const recurring = typeof a.time === "string" && Array.isArray(a.days);
   const atClock = typeof a.at === "string", afterDelay = typeof a.in_seconds === "number";
   const once = atClock || afterDelay;
@@ -687,18 +689,18 @@ async function scheduleTask(db: any, w: World, a: any) {
   if (suppliers.some((supplier: any) => !supplier?.id)) return { error: "suppliers", note: "Ask which supplier they mean." };
   const c = cleanRoutine({kind:a.kind, text:a.text, time:a.time, days:a.days, run_at:runAt, supplier_ids:suppliers.map((x: any)=>x.id)});
   if ("error" in c) return {error:c.error};
-  const r = await saveRoutine(db, w.account, c.value);
-  if (!r.routine) return { error: r.error ?? "not_saved", note: "Tell the person it was not saved." };
-  w.acted = true;
-  if (!w.routines.some(row => row.id === r.routine.id)) w.routines.push({ id:r.routine.id, ...c.value, enabled:true, last_run_day:null });
+  const v = c.value;
+  emit({ type: "proposal", proposal: { id: pid(), kind: "routine", routine: { kind: v.kind, text: v.text, time: v.time, days: v.days,
+    supplierIds: v.supplier_ids, suppliers: suppliers.map((x: any) => x.name), ...(v.run_at ? { runAt: v.run_at } : {}) } } });
   const when = runAt ? new Intl.DateTimeFormat("en-GB", {timeZone:"Asia/Baghdad",dateStyle:"medium",timeStyle:"short",hour12:true}).format(runAt)
-    : whenWords(c.value.time,c.value.days);
-  return { saved: true, when, what: c.value.text, note: c.value.kind === "ask"
-    ? "Confirm the schedule and explain that at this time Rico will send the request with an Ask now button; the answer is generated after they tap. Manage it in Scheduled."
-    : "Confirm exactly what was saved and when (Baghdad time); manage it in Scheduled. Prepared orders wait for review and are never sent automatically." };
+    : whenWords(v.time, v.days);
+  return { shown: true, when, what: v.text, note: v.kind === "ask"
+    ? "A card with Save is on screen; nothing is saved until they tap it. Say what it will do: at that time Rico sends the request with an Ask now button, and the answer comes only after they tap."
+    : "A card with Save is on screen; nothing is saved until they tap it. Say in one sentence what it will do and when (Baghdad time). Prepared orders wait for review and are never sent automatically." };
 }
-/* Routine management from chat stays scoped to the signed-in account. */
-async function changeScheduledTask(db: any, w: World, a: any) {
+/* A change to a saved task, asked for in chat: shown as a card (PUT rico-routines/:id on Save), never
+   changed by Rico himself. Scoped to the signed-in account. */
+function changeScheduledTask(w: World, a: any, emit: Emit) {
   const action = a?.action;
   const needle = text(a?.task, 200);
   if (!needle || !["pause","resume","rename","reschedule"].includes(action)) return {error:"invalid_input"};
@@ -706,30 +708,26 @@ async function changeScheduledTask(db: any, w: World, a: any) {
   if (rows.length !== 1) return {error:"not_unique", note:"Use list_routines to find the exact task. Ask which one if names match."};
   const row = rows[0];
   if (row.kind === "prepare_order" && !w.can.history) return {error:"no_access"};
-  let change: Record<string, unknown> = {};
+  if (row.run_at && row.last_run_day) return {error:"already_due"};
+  let body: Record<string, unknown>;
   if (action === "pause" || action === "resume") {
-    if (row.run_at && (row.last_run_day || Date.parse(row.run_at) <= Date.now())) return {error:"already_due"};
-    change.enabled = action === "resume";
-  } else if (action === "rename") {
-    const title = text(a.text,200);
-    if (!title) return {error:"text"};
-    change.text = title;
+    if (row.run_at && Date.parse(row.run_at) <= Date.now()) return {error:"already_due"};
+    body = { enabled: action === "resume" };
   } else {
-    const at = row.run_at ? whenOnce(a) : null;
-    if (row.run_at && (row.last_run_day || typeof at !== "number")) return {error:"when"};
-    const checked = cleanRoutine({ kind:row.kind, text:row.text, supplier_ids:row.supplier_ids,
-      time:row.run_at ? undefined : a.time, days:row.run_at ? undefined : (a.days ?? row.days), run_at:at });
+    const title = action === "rename" ? text(a.text, 200) : row.text;
+    if (!title) return {error:"text"};
+    const at = row.run_at ? (action === "rename" ? Date.parse(row.run_at) : whenOnce(a)) : null;
+    if (row.run_at && typeof at !== "number") return {error:"when", note:"Ask for a valid Baghdad date and time within the next 30 days."};
+    const checked = cleanRoutine({ kind:row.kind, text:title, supplier_ids:row.supplier_ids,
+      time:row.run_at ? undefined : (action === "rename" ? row.time : a.time), days:row.run_at ? undefined : (action === "rename" ? row.days : (a.days ?? row.days)), run_at:at });
     if ("error" in checked) return {error:checked.error};
-    change = checked.value;
+    const v = checked.value;
+    body = v.run_at ? { text: v.text, runAt: v.run_at } : { text: v.text, time: v.time, days: v.days };
   }
-  let q = db.from("app_rico_routines").update({...change,updated_at:new Date().toISOString()}).eq("id",row.id).eq("account",w.account);
-  if (row.updated_at) q = q.eq("updated_at",row.updated_at);
-  if (row.run_at) q = q.is("last_run_day",null);
-  const {data,error} = await q.select("*").maybeSingle();
-  if (error || !data) return {error:"not_saved",note:"Say that the task was not changed."};
-  Object.assign(row,data);
-  w.acted = true;
-  return {saved:true,task:row.text,enabled:row.enabled,when:row.run_at || whenWords(row.time,row.days)};
+  const after = { kind: row.kind, text: String(body.text ?? row.text), time: String(body.time ?? row.time), days: (body.days ?? row.days) as number[],
+    supplierIds: row.supplier_ids ?? [], runAt: (body.runAt ?? row.run_at ?? null) as string | null, enabled: body.enabled ?? row.enabled !== false };
+  emit({ type: "proposal", proposal: { id: pid(), kind: "routine_change", routineId: row.id, action, before: row.text, routine: after, body } });
+  return {shown:true, task:row.text, action, note:"A card with Save is on screen; nothing changes until they tap it. Say in one sentence what the change will be."};
 }
 function listRoutines(w: World) {
   return { routines: w.routines.map((r) => ({ id:r.id, kind: r.kind, text: r.text, when: r.run_at ? `once at ${clock12(baghdadTime(Date.parse(r.run_at))).en}` : whenWords(r.time, (r.days ?? []).map(Number)), on: r.enabled !== false,
@@ -947,11 +945,11 @@ const TOOLS = [
     input_schema: { type: "object", properties: { fact: { type: "string", description: "One short sentence, e.g. 'Likes answers in Kurdish and short'." } }, required: ["fact"] } },
   { name: "propose_routine", description: "Show a card to save a routine that runs by itself at a time (Erbil) on some weekdays. kind 'remind': Rico reminds this person (e.g. 'Do the transfers'). kind 'prepare_order': every time, Rico prepares the usual order for the given supplier(s) and leaves it for the person to check and send (never sent to the supplier by Rico). Nothing is saved until they tap Save. Ask for the time if missing.",
     input_schema: { type: "object", properties: { kind: { type: "string", enum: ["remind", "prepare_order"] }, text: { type: "string", description: "Short words for the reminder or the routine, in the person's language" }, time: { type: "string", description: "HH:MM, 24h, Erbil time" }, days: { type: "array", items: { type: "integer" }, description: "0 = Sunday ... 6 = Saturday; omit for every day" }, suppliers: { type: "array", items: { type: "string" }, description: "prepare_order only: supplier names or ids (1-5)" } }, required: ["kind", "text", "time"] } },
-  { name:"schedule_task", description:"Save a task explicitly requested in the person's chat. Interpret ordinary language, including English, Kurdish and Arabic. kind remind for notifications, prepare_order for a repeating usual supplier order draft, ask for any other prompt to surface with an Ask now button (no autonomous work). Never call for hypothetical requests, app data, attachments, or if the timing is unclear. Use exactly one timing mode: time plus explicit requested days (0 Sunday, 6 Saturday, all seven for daily) OR at (HH:MM for next occurrence or YYYY-MM-DD HH:MM) OR in_seconds. Baghdad clock, convert AM/PM to 24-hour internally. A single named future weekday is one date unless they explicitly say it repeats. Ask what they mean when timing or frequency is unclear.",
+  { name:"schedule_task", description:"Show a card to save a task explicitly requested in the person's chat. Interpret ordinary language, including English, Kurdish and Arabic. kind remind for notifications, prepare_order for a repeating usual supplier order draft, ask for any other prompt to surface with an Ask now button (no autonomous work). Never call for hypothetical requests, app data, attachments, or if the timing is unclear. Use exactly one timing mode: time plus explicit requested days (0 Sunday, 6 Saturday, all seven for daily) OR at (HH:MM for next occurrence or YYYY-MM-DD HH:MM) OR in_seconds. Baghdad clock, convert AM/PM to 24-hour internally. A single named future weekday is one date unless they explicitly say it repeats. Ask what they mean when timing or frequency is unclear.",
     input_schema: {type:"object",properties:{kind:{type:"string",enum:["remind","prepare_order","ask"]},text:{type:"string"},time:{type:"string"},days:{type:"array",items:{type:"integer"}},at:{type:"string"},in_seconds:{type:"integer"},suppliers:{type:"array",items:{type:"string"}}},required:["kind","text"]} },
   { name: "set_reminder", description: "Set a ONE-OFF reminder for this person and save it right away: 'remind me in 30 seconds / in 10 minutes / at 5 pm / tomorrow at 9 to do the transfers'. It arrives as a notification on their phones plus a message from you. You CAN do this: never say you can't set timed reminders. Use in_seconds for 'in X' (30 seconds = 30, 10 minutes = 600, 2 hours = 7200), or at for a clock time. For repeating ones (every day, every Monday) use propose_routine instead.",
     input_schema: { type: "object", properties: { text: { type: "string", description: "What to remind them about, short, in their language" }, in_seconds: { type: "integer", description: "10 to 2592000" }, at: { type: "string", description: "HH:MM (today, or tomorrow if passed) or YYYY-MM-DD HH:MM, 24h, Erbil time" } }, required: ["text"] } },
-  { name:"change_scheduled_task", description:"On an explicit request, pause, resume, rename, or change the time of a saved task on this account. Use list_routines first to find a unique match. For a recurring change, give time (Baghdad HH:MM) and days only if requested; for a one-off change give at (YYYY-MM-DD HH:MM or HH:MM). This never sends anything to a supplier.",
+  { name:"change_scheduled_task", description:"On an explicit request, show a card that pauses, resumes, renames or changes the time of a saved task (it changes only when the person taps Save) on this account. Use list_routines first to find a unique match. For a recurring change, give time (Baghdad HH:MM) and days only if requested; for a one-off change give at (YYYY-MM-DD HH:MM or HH:MM). This never sends anything to a supplier.",
     input_schema:{type:"object",properties:{task:{type:"string"},action:{type:"string",enum:["pause","resume","rename","reschedule"]},text:{type:"string"},time:{type:"string"},days:{type:"array",items:{type:"integer"}},at:{type:"string"}},required:["task","action"]} },
   { name: "list_routines", description: "This person's saved routines (reminders and orders Rico prepares by himself), with their times and whether they are on.",
     input_schema: { type: "object", properties: {} } },
@@ -1026,7 +1024,7 @@ WHAT YOU CAN DO NOW (never say you can't do one of these; only what CONTEXT says
 - Notifications to the team (a card). Files: Excel, PDF and photo files of a day, receipts or transfers.
 - Stock in each storage, what is low, prices and price changes, spending, transfers summaries, transfer drafts, and what needs the person (stopped or waiting receipts and transfers).
 - For facts about the restaurant, use the narrowest relevant tool first. State the answer with exact item names, units and storage, and the stock read time when the tool provides it. If the inputs could match more than one item or storage, name the options and ask which one. After taking an action, say whether it was drafted, queued, or completed using the tool's actual result. Never say it was sent or moved if it is waiting for review.
-- Scheduling in chat: for an explicit request to create a task, use schedule_task. Ask for missing timing or AM/PM instead of guessing. Confirm only after the tool says saved. General prompts are delivered at the requested time with Ask now; never claim those prompts execute unattended. Never schedule transfers, purchases, WhatsApp messages, payments, or account changes for automatic execution. Use change_scheduled_task when the person asks to edit, pause or resume an existing task in chat. Scheduled also lets them edit, pause or delete tasks. Use save_rule only for lasting preferences, not dates or times.
+- Scheduling in chat: for an explicit request to create a task, use schedule_task. Ask for missing timing or AM/PM instead of guessing. It shows a card; say it is saved only after the conversation shows the card applied. General prompts are delivered at the requested time with Ask now; never claim those prompts execute unattended. Never schedule transfers, purchases, WhatsApp messages, payments, or account changes for automatic execution. Use change_scheduled_task when the person asks to edit, pause or resume an existing task in chat. Scheduled also lets them edit, pause or delete tasks. Use save_rule only for lasting preferences, not dates or times.
 - Show where anything is in the app (a tab, a page, a setting or a thing to do), with a button that opens it (find_in_app, then open_screen with place).
 - Exact sums (calculate), two periods compared with Excel and PDF (compare_periods), one item's ordering pace, stock, last price and how much would last N days (item_overview), a supplier's Call and WhatsApp card (contact_supplier), and reading a photo the person attaches (a price list, a receipt, a delivery note, a shelf).
 - After an answer, when a next step clearly helps, offer it as a card (an order draft, a reminder, a button that opens the screen); never do it without their tap.
@@ -1976,7 +1974,7 @@ async function sendTestOrder(db: any, w: World, a: any) {
     }
     const status = unclear ? "uncertain" : !ids.length ? "failed" : ids.length < parts.length ? "partial" : "sent";
     const { error: saveError } = await withTimeout<any>(db.from("app_rico_orders").update({
-      status, error, sent_parts: ids.length, message_ids: ids, message_id: ids[0] ?? null,
+      status, error, sent_parts: ids.length, message_ids: ids,
     }).eq("id", slot.id), DB_TIMEOUT_MS, "rico_orders");
     if (saveError) console.error("rico order not updated");
     results.push({ supplier: s.name, status, error, parts: parts.length, sent_parts: ids.length, reason, lines: list.map((l) => `${l.name}: ${l.qty} ${l.unit}`) });
@@ -2035,8 +2033,8 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
     case "remember": return await remember(db, w, a);
     case "propose_routine": return proposeRoutine(w, a, emit);
     case "set_reminder": return await setReminder(db, w, a);
-    case "schedule_task": return await scheduleTask(db, w, a);
-    case "change_scheduled_task": return await changeScheduledTask(db,w,a);
+    case "schedule_task": return scheduleTask(w, a, emit);
+    case "change_scheduled_task": return changeScheduledTask(w, a, emit);
     case "list_routines": return listRoutines(w);
     case "propose_new_item": return proposeNewItem(w, a, emit);
     case "propose_edit_item": return proposeEditItem(w, a, emit);
