@@ -125,13 +125,14 @@ async function run(){
     await page.locator('[data-tf-mode=smart]').click();
     await page.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
-    await page.locator('.rr-watch-screen i[data-mode=type]').waitFor();
+    await page.locator('.rr-watch-cursor[data-mode=type]:not([hidden])').waitFor();
     // It opens docked in the bottom corner as a small player, never covering the button that opened it.
     const watchPopup = await page.locator('.rr-watch').boundingBox();
     assert.ok(watchPopup.width <= 330 && watchPopup.x + watchPopup.width >= 1320 - 14 && watchPopup.y + watchPopup.height >= 900 - 14,
       'Watch Rico opens as a compact player in the bottom corner');
     assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'true');
-    assert.equal(await page.locator('.rr-watch-screen i').evaluate(e=>e.style.left),'25%');
+    assert.equal(await page.locator('.rr-watch-cursor').getAttribute('data-x'),'0.25');
+    assert.deepEqual(await page.locator('.rr-watch, .rr-watch-head, .rr-watch-screen').evaluateAll(xs=>xs.map(x=>getComputedStyle(x).cursor)),['auto','default','default'],'the pointer stays a normal arrow over the player');
     assert.equal(await page.locator('.rr-watch button:not([data-watch-size]):not([data-close-activity])').count(),0,'the player has no control over Ricotta Restaurant');
     const player = page.locator('#rrWatchFloating'), preview = player.locator('.rr-watch-screen');
     await preview.click();
@@ -148,6 +149,12 @@ async function run(){
     await page.mouse.move(grip.x + target.x - mini.x, grip.y + target.y - mini.y, {steps:8});
     await page.mouse.up();
     const near = ({x,y})=>{ const box = document.getElementById('rrWatchFloating').getBoundingClientRect(); return Math.abs(box.x-x) < 6 && Math.abs(box.y-y) < 6; };
+    await page.waitForFunction(near, target);
+    await page.waitForTimeout(300);
+    await preview.click();
+    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth >= 580, null, {timeout:2000});
+    await preview.click();
+    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 330, null, {timeout:2000});
     await page.waitForFunction(near, target);
     await page.locator('#tfSmartEntry').focus();
     await page.waitForTimeout(100);
@@ -342,7 +349,14 @@ async function run(){
     }, sampleFrame.toString('base64'));
     await receipts.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
-    assert.equal(await page.locator('.rr-watch-screen i').evaluate(e=>e.style.left),'60%','Mac viewer uses the native bridge');
+    assert.equal(await page.locator('.rr-watch-cursor').getAttribute('data-x'),'0.6','Mac viewer uses the native bridge');
+    // When Rico stops, his window closes by itself.
+    await page.evaluate(()=>{ window.watchStopped = true; const post = window.webkit.messageHandlers.ricoWatch.postMessage;
+      window.webkit.messageHandlers.ricoWatch.postMessage = async m=>{ if(window.watchStopped) throw new Error('Rico stopped'); return post(m); }; });
+    await page.locator('.rr-watch').waitFor({state:'detached', timeout:3000});
+    await page.evaluate(()=>{ window.watchStopped = false; });
+    await receipts.locator('[data-rr-activity]').click();
+    await page.locator('.rr-watch-screen img').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.rr-watch').waitFor({state:'detached'});
     const prepareStart = inline=>page.evaluate(inline=>{
@@ -376,22 +390,24 @@ async function run(){
     const delivery = page.locator('#rrDelivery'), rate = page.locator('#rrRate');
     assert.equal(await delivery.count(),0);
     assert.equal(await rate.count(),0);
-    await page.locator('#rrDeliverySwitch').click();
+    await page.locator('[data-delivery=on]').click();
     await delivery.waitFor();
-    assert.equal(await page.locator('#rrDeliverySwitch').isChecked(),true);
-    await page.locator('#rrDeliverySwitch').click();
+    assert.equal(await page.locator('[data-delivery=on]').getAttribute('aria-pressed'),'true');
+    await page.locator('[data-delivery=off]').click();
     await delivery.waitFor({state:'detached'});
     await page.locator('[data-cur=USD]').click();
     await rate.waitFor();
     assert.equal(await delivery.count(),0);
-    assert.equal(await page.locator('#rrDeliverySwitch').isDisabled(),true,'no delivery fee on a dollar receipt');
+    assert.equal(await page.locator('[data-delivery=on]').isDisabled(),true,'no delivery fee on a dollar receipt');
     await page.locator('[data-cur=IQD]').click();
     await rate.waitFor({state:'detached'});
     assert.equal(await delivery.count(),0);
-    const mathSwitch = page.locator('#rrMathSwitch');
-    assert.equal(await mathSwitch.isChecked(),false);
-    await mathSwitch.click();
-    assert.equal(await page.locator('#rrMathSwitch').isChecked(),true);
+    assert.equal(await page.locator('#rrScan, .rr-scan').count(),0,'no From a photo option');
+    const mathOn = page.locator('.rr-options [data-rr-math=on]');
+    const mathOff = page.locator('.rr-options [data-rr-math=off]');
+    assert.equal(await mathOff.getAttribute('aria-pressed'),'true');
+    await mathOn.click();
+    assert.equal(await page.locator('.rr-options [data-rr-math=on]').getAttribute('aria-pressed'),'true');
 
     await page.locator('#rrItem0').fill('Lettuce');
     await page.locator('#rrItem0').press('Enter');

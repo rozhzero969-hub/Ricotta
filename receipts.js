@@ -214,6 +214,7 @@ function rrStockNote(at, learntAt){
 /* Rico's line with Start / Practice / Stop, at the top of both the Receipts and the Transfers tab. */
 function rrRicoBar(h, copyAt){
   if(!h) return '';
+  if(h.stopped && rrCloseWatch) queueMicrotask(()=>rrCloseWatch?.());
   const on = h.online && !h.stopped && !rrOffline();
   return `<section class="rr-card rr-ricobar"><div class="rr-ov-rico"><i class="rr-dot ${on ? 'ok' : ''}" aria-hidden="true"></i><span>${esc(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}</span>${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>`;
 }
@@ -260,6 +261,12 @@ function rrCheckSummary(c, when){
 const RR_WATCH_URL = 'http://127.0.0.1:17692';
 const RR_WATCH_GROW = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>`;
 const RR_WATCH_SHRINK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg>`;
+/* Rico's pointer, drawn like the Mac's own: the black arrow with a white edge, and the text beam while
+   he types. It is only a picture of where Rico is working; it does nothing. */
+const RR_WATCH_CURSOR = `<span class="rr-watch-cursor" data-mode="point" hidden aria-hidden="true">
+  <svg class="rr-cur-arrow" viewBox="0 0 18 26"><path d="M1.6 1.4v19.3l4.6-4.4 3.3 7.6 3.4-1.5-3.2-7.3h6.4z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <svg class="rr-cur-beam" viewBox="0 0 10 20"><path d="M1.8 1.6h1.6c.9 0 1.6.6 1.6 1.4 0-.8.7-1.4 1.6-1.4h1.6M5 3v14M1.8 18.4h1.6c.9 0 1.6-.6 1.6-1.4 0 .8.7 1.4 1.6 1.4h1.6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M1.8 1.6h1.6c.9 0 1.6.6 1.6 1.4 0-.8.7-1.4 1.6-1.4h1.6M5 3v14M1.8 18.4h1.6c.9 0 1.6-.6 1.6-1.4 0 .8.7 1.4 1.6 1.4h1.6" fill="none" stroke="#000" stroke-width="1.2" stroke-linecap="round"/></svg>
+</span>`;
 let rrCloseWatch = null;
 let rrWatchPosition = null;   // where it was dragged to (kept while the app is open)
 
@@ -273,7 +280,7 @@ function rrWatchPlayer(label){
       <span class="rr-watch-name"><i class="rr-watch-dot" aria-hidden="true"></i><strong>${esc(label)}</strong></span>
       <button type="button" class="rr-watch-btn" data-watch-size aria-expanded="false" aria-label="${esc(t('rrWatchExpand'))}">${RR_WATCH_GROW}</button>
       <button type="button" class="rr-watch-btn" data-close-activity aria-label="${esc(t('rrClosePhoto'))}">${ICON_CLOSE_SM}</button></header>
-    <button type="button" class="rr-watch-screen" data-watch-size tabindex="-1" title="${esc(t('rrWatchReadOnly'))}"><img alt="${esc(t('rrWatchAlt'))}" hidden><i hidden aria-hidden="true"></i>
+    <button type="button" class="rr-watch-screen" data-watch-size tabindex="-1" title="${esc(t('rrWatchReadOnly'))}"><img alt="${esc(t('rrWatchAlt'))}" hidden>${RR_WATCH_CURSOR}
       <span class="rr-watch-status" data-watch-status role="status">${esc(t('rrWatchConnecting'))}</span></button>`;
   document.body.appendChild(el);
 
@@ -323,8 +330,10 @@ function rrWatchPlayer(label){
     sizeBtn.innerHTML = expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW;
     place();
   };
+  // One click always resizes: only the click that ends a drag is ignored, never the next one.
+  let ignoreClickUntil = 0;
   el.querySelectorAll('[data-watch-size]').forEach(b=>b.onclick = event=>{
-    if(dragged && event.detail){ dragged = false; return; }
+    if(event.detail && performance.now() < ignoreClickUntil) return;
     toggleSize();
   });
   // Dragged by its top bar (a short move is still a tap on its buttons).
@@ -344,7 +353,11 @@ function rrWatchPlayer(label){
   }, {signal});
   const finishDrag = event=>{
     if(drag?.id !== event.pointerId) return;
-    if(dragged) rrWatchPosition = {x:clamp(drag.position.x, innerWidth - el.offsetWidth - gutter), y:clamp(drag.position.y, innerHeight - el.offsetHeight - gutter)};
+    if(dragged){
+      rrWatchPosition = {x:clamp(drag.position.x, innerWidth - el.offsetWidth - gutter), y:clamp(drag.position.y, innerHeight - el.offsetHeight - gutter)};
+      ignoreClickUntil = performance.now() + 250;
+    }
+    dragged = false;
     drag = null;
     el.classList.remove('dragging');
     schedule();
@@ -358,6 +371,41 @@ function rrWatchPlayer(label){
   return {el, active, signal};
 }
 
+/* Moves Rico's pointer smoothly to each new spot, the way a hand moves a mouse: quick at first, settling
+   gently. Positions are shares of the picture (0 to 1), so the pointer stays right at any player size. */
+function rrWatchCursor(node, signal){
+  let at = null, goal = null, frame = 0, last = 0, pressTimer = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const paint = ()=>{ node.style.setProperty('--x', at.x); node.style.setProperty('--y', at.y); };
+  const step = now=>{
+    frame = 0;
+    if(!goal || signal.aborted) return;
+    const dt = Math.min(64, now - (last || now)); last = now;
+    const k = 1 - Math.exp(-dt / 70);
+    at = {x:at.x + (goal.x - at.x) * k, y:at.y + (goal.y - at.y) * k};
+    if(Math.hypot(goal.x - at.x, goal.y - at.y) < 0.0006) at = {...goal};
+    paint();
+    if(at.x !== goal.x || at.y !== goal.y) frame = requestAnimationFrame(step);
+  };
+  signal.addEventListener('abort', ()=>{ cancelAnimationFrame(frame); clearTimeout(pressTimer); }, {once:true});
+  return {
+    to(x, y, mode){
+      const kind = mode === 'type' ? 'type' : 'point';
+      node.dataset.mode = kind;
+      node.dataset.x = x; node.dataset.y = y;
+      if(mode === 'press'){
+        node.classList.add('pressing');
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(()=>node.classList.remove('pressing'), 160);
+      }
+      goal = {x, y};
+      if(!at || node.hidden || still.matches){ at = {...goal}; paint(); }
+      node.hidden = false;
+      if(!frame && (at.x !== goal.x || at.y !== goal.y)){ last = 0; frame = requestAnimationFrame(step); }
+    },
+    hide(){ node.hidden = true; cancelAnimationFrame(frame); frame = 0; },
+  };
+}
 function rrOpenActivity(trigger, {starting = false} = {}){
   if(!isRozha() || !['receipts','transfers'].includes(state.view)) return;
   if(rrCloseWatch){
@@ -367,7 +415,7 @@ function rrOpenActivity(trigger, {starting = false} = {}){
   const {el, active, signal} = rrWatchPlayer(t('rrActivityTitle'));
   document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'true'));
   if(trigger === document.activeElement) el.querySelector('.rr-watch-btn')?.focus({preventScroll:true});
-  const image = el.querySelector('.rr-watch-screen img'), cursor = el.querySelector('.rr-watch-screen i');
+  const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
   const status = el.querySelector('[data-watch-status]');
   let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0;
   const say = text=>{ status.hidden = false; status.textContent = text; };
@@ -376,14 +424,14 @@ function rrOpenActivity(trigger, {starting = false} = {}){
     picture = '';
     image.removeAttribute('src');
     image.hidden = true;
-    cursor.hidden = true;
+    cursor.hide();
     el.classList.remove('live');
   };
   const waiting = ()=>{
     // Navigation and a momentarily busy browser can miss a frame: the last picture stays briefly so the
     // player doesn't flash while Rico's next page paints.
     if(performance.now() - lastFrameAt > 2500) clear();
-    cursor.hidden = true;
+    cursor.hide();
     el.classList.remove('live');
     say(t('rrWatchWaiting'));
   };
@@ -403,7 +451,9 @@ function rrOpenActivity(trigger, {starting = false} = {}){
     });
   };
   const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
-  const unavailable = ()=>{ clear(); say(t('rrWatchUnavailable')); };
+  // Once Rico was showing, losing him means he was stopped: the window closes by itself.
+  let seen = false;
+  const unavailable = ()=>{ if(seen){ rrCloseWatch?.(); return; } clear(); say(t('rrWatchUnavailable')); };
   void (async ()=>{
     try{
       // The Mac launcher may need a few seconds to start Rico and his browser.
@@ -447,14 +497,12 @@ function rrOpenActivity(trigger, {starting = false} = {}){
             image.hidden = false;
             if(old) URL.revokeObjectURL(old);
             lastFrameAt = performance.now();
+            seen = true;
             el.classList.add('live');
             status.hidden = true;
             const [x, y, mode] = (res.headers.get('X-Rico-Pointer') || '').split(',');
-            cursor.hidden = !x || !y || ![x, y].every(n=>Number(n) >= 0 && Number(n) <= 1);
-            if(!cursor.hidden){
-              cursor.style.left = Number(x) * 100 + '%'; cursor.style.top = Number(y) * 100 + '%';
-              cursor.dataset.mode = ['press','type'].includes(mode) ? mode : 'point';
-            }
+            if(x && y && [x, y].every(n=>Number(n) >= 0 && Number(n) <= 1)) cursor.to(Number(x), Number(y), mode);
+            else cursor.hide();
           }else if(res.status === 429) frameDelay = 255;
           else { waiting(); frameDelay = 300; }
         }catch{ unavailable(); break; }
@@ -497,6 +545,7 @@ function attachRicoBar(){
   document.querySelectorAll('[data-rico]').forEach(b=>b.onclick = async ()=>{
     b.disabled = true;
     const action = b.dataset.rico, view = state.view, session = apiSession();
+    if(action === 'stop') rrCloseWatch?.();
     const res = await api('receipts-settings/rico', {method:'POST', body:{action}});
     if(!apiSessionMatches(session)) return;
     const h = res.data?.helper || (res.ok ? res.data : null);
@@ -812,16 +861,20 @@ function renderReceiptEdit(){
       ${warn ? `<p class="rr-line-warn">${esc(warn)}</p>` : ''}</div>`;
   }).join('');
   return `<div class="rr-page rr-edit">${rrRicoBar(rr.data.helper, rr.copyAt)}
-    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span><button type="button" class="rr-scan" id="rrScan">${ICON_CAMERA || ''}<span>${esc(t('rrScan'))}</span></button></h2>
+    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
       <div class="rr-grid">
         <div class="rr-field"><label for="rrSupplier">${esc(t('rrSupplier'))}</label>${rrCombo('rrSupplier', r.supplier, t('rrSearchSupplier'))}</div>
         <div class="rr-field"><label for="rrZone">${esc(t('rrZone'))}</label><select id="rrZone">${cat.zones.includes(r.zone) ? '' : `<option value="" selected hidden>${esc(t('rrErrZone'))}</option>`}${cat.zones.map(z=>opt(z, z, z === r.zone)).join('')}</select></div>
         <div class="rr-field"><label for="rrInvoice">${esc(t('rrInvoice'))}</label><input id="rrInvoice" class="rr-input rr-n" inputmode="numeric" autocomplete="off" maxlength="30" value="${esc(r.invoice || '')}" placeholder="${esc(t('rrInvoiceHint'))}"></div>
-        <div class="rr-field"><span class="rr-label">${esc(t('rrCurrency'))}</span><div class="pill-seg rr-cur" role="group" aria-label="${esc(t('rrCurrency'))}">
-          <button type="button" class="pill-seg-btn" aria-pressed="${!usd}" data-cur="IQD">IQD</button><button type="button" class="pill-seg-btn" aria-pressed="${usd}" data-cur="USD">USD $</button></div></div>
-        <div class="rr-toggles">
-          <label class="check-row preference-row rr-toggle${usd ? ' is-off' : ''}"><input type="checkbox" id="rrDeliverySwitch" ${deliveryOn ? 'checked' : ''} ${usd ? 'disabled' : ''}><span>${esc(t('rrDelivery'))}<small>${esc(t(usd ? 'rrDeliveryUsd' : 'rrDeliveryToggleHint'))}</small></span></label>
-          <label class="check-row preference-row rr-toggle"><input type="checkbox" id="rrMathSwitch" ${r.math ? 'checked' : ''}><span>${esc(t('rrMath'))}<small>${esc(t('rrMathToggleHint'))}</small></span></label>
+        <div class="rr-options">
+          <div class="rr-field"><span class="rr-label">${esc(t('rrCurrency'))}</span><div class="pill-seg rr-cur" role="group" aria-label="${esc(t('rrCurrency'))}">
+            <button type="button" class="pill-seg-btn" aria-pressed="${!usd}" data-cur="IQD">IQD</button><button type="button" class="pill-seg-btn" aria-pressed="${usd}" data-cur="USD">USD $</button></div></div>
+          <div class="rr-field"><span class="rr-label">${esc(t('rrDelivery'))}</span><div class="pill-seg rr-cur rr-switch" role="group" aria-label="${esc(t('rrDelivery'))}">
+            <button type="button" class="pill-seg-btn" data-delivery="off" aria-pressed="${!deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOff'))}</button>
+            <button type="button" class="pill-seg-btn" data-delivery="on" aria-pressed="${deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOn'))}</button></div></div>
+          <div class="rr-field"><span class="rr-label">${esc(t('rrMath'))}</span><div class="pill-seg rr-cur rr-switch" role="group" aria-label="${esc(t('rrMath'))}">
+            <button type="button" class="pill-seg-btn" data-rr-math="off" aria-pressed="${!r.math}">${esc(t('rrSwitchOff'))}</button>
+            <button type="button" class="pill-seg-btn" data-rr-math="on" aria-pressed="${!!r.math}">${esc(t('rrSwitchOn'))}</button></div></div>
         </div>
         ${usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="1500"></div>`
           : deliveryOn ? `<div class="rr-field"><label for="rrDelivery">${esc(t('rrDelivery'))}</label><input id="rrDelivery" class="rr-input rr-n" inputmode="numeric" autocomplete="off" value="${esc(rrBoxText(r, 'delivery', true))}" placeholder="${esc(t('rrNoDelivery'))}"></div>` : ''}
@@ -938,24 +991,22 @@ function attachReceiptEdit(){
     r.delivery = null; delete r.deliveryText; r.deliveryOn = false;
     return true;
   };
-  const deliverySwitch = document.getElementById('rrDeliverySwitch');
-  if(deliverySwitch) deliverySwitch.onchange = async ()=>{
-    const on = deliverySwitch.checked;
+  document.querySelectorAll('[data-delivery]').forEach(b=>b.onclick = async ()=>{
+    const on = b.dataset.delivery === 'on';
     if(r.currency === 'USD' || on === (r.deliveryOn ?? r.delivery != null)) return;
-    if(!on && !await switchDeliveryOff()){ deliverySwitch.checked = true; return; }
+    if(!on && !await switchDeliveryOff()) return;
     r.deliveryOn = on;
     changed(true);
-    if(on) go('rrDelivery'); else document.getElementById('rrDeliverySwitch')?.focus({preventScroll:true});
-  };
-  const mathSwitch = document.getElementById('rrMathSwitch');
-  if(mathSwitch) mathSwitch.onchange = ()=>{
-    const on = mathSwitch.checked;
+    if(on) go('rrDelivery'); else document.querySelector('[data-delivery="off"]')?.focus({preventScroll:true});
+  });
+  document.querySelectorAll('[data-rr-math]').forEach(b=>b.onclick = ()=>{
+    const on = b.dataset.rrMath === 'on';
     if(on === !!r.math) return;
-    if(!on && r.lines.some(l=>l.mathText?.trim())){ mathSwitch.checked = true; toast(t('rrMathPending'), 'warn'); return; }
+    if(!on && r.lines.some(l=>l.mathText?.trim())){ toast(t('rrMathPending'), 'warn'); return; }
     r.math = on;
     rrKeep(); repaint();
-    document.getElementById('rrMathSwitch')?.focus({preventScroll:true});
-  };
+    document.querySelector(`[data-rr-math="${on ? 'on' : 'off'}"]`)?.focus({preventScroll:true});
+  });
   document.querySelectorAll('[data-cur]').forEach(b=>b.onclick = async ()=>{
     if(r.currency === b.dataset.cur) return;
     if(r.lines.some(l=>l.mathText?.trim())){ toast(t('rrMathPending'), 'warn'); return; }
@@ -1070,7 +1121,6 @@ function attachReceiptEdit(){
     rrNewDraft(r.zone ? {zone:r.zone} : null);
   };
   document.getElementById('rrSend').onclick = ()=>rrSend(r);
-  document.getElementById('rrScan')?.addEventListener('click', e=>rrScanPhoto(r, e.currentTarget));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
   document.getElementById('rrKeepDraft').onclick = ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rrNewDraft({zone:r.zone}); };
   // Cmd/Ctrl + Enter sends from anywhere on the page.
@@ -1244,31 +1294,6 @@ function attachReceiptView(){
   attachLightbox();
 }
 
-/* From a photo: a picture of the paper receipt is made smaller here, read on the server, and what was
-   read fills this form (only names from Ricotta Restaurant's lists). The person checks it and sends it. */
-function rrScanPhoto(r, btn){
-  const pick = document.createElement('input');
-  pick.type = 'file'; pick.accept = 'image/*'; pick.setAttribute('capture', 'environment');
-  pick.onchange = ()=>withBusy(btn, async ()=>{
-    const f = pick.files?.[0]; if(!f) return;
-    const img = await globalThis.createImageBitmap(f).catch(()=>null); if(!img){ toast(t('saveFailed'), 'error'); return; }
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const image = c.toDataURL('image/jpeg', .82).split(',')[1];
-    const res = await api('receipts/scan', {method:'POST', body:{image}, timeout:90000});
-    if(!res.ok){ toast(t('rrScanFailed'), 'error'); return; }
-    const d = res.data;
-    if(d.supplier) r.supplier = d.supplier;
-    if(d.invoice) r.invoice = d.invoice;
-    r.currency = d.currency || r.currency;
-    if(r.currency === 'USD') r.delivery = null; else r.rate = null;
-    if(d.delivery != null && r.currency === 'IQD') { r.delivery = Math.round(d.delivery); r.deliveryOn = true; }
-    if(d.lines?.length) r.lines = [...d.lines.map(l=>({item:l.item, unit:l.unit, qty:l.qty, cost:l.cost})), {item:'', unit:'', qty:null, cost:null}];
-    rrSaveSoon(r); render();
-    toast(t('rrScanned')(d.lines?.length || 0), 'warn', {ms:5000});
-  });
-  pick.click();
-}
 /* Retry: the same receipt to Rico again, after it is checked against the lists as they are now. If it
    had been approved, Rico may already have pressed Save, so Ricotta Restaurant is to be checked first. */
 async function rrRetry(r){
