@@ -1986,11 +1986,6 @@ html.dark .rr-ctl-note.warn{color:#FCD34D}
 .rr-edit .rr-line{border-radius:14px}
 .rr-edit .rr-del{color:#F87171}
 /* Delivery fee and Calculate unit cost: switches, as in Settings. */
-.rr-toggles{grid-column:1/-1;display:grid;background:var(--rr-box);border:1px solid var(--line);border-radius:14px}
-.rr-toggle.check-row{margin:0;padding:12px 14px;gap:14px;font-size:.9688rem;font-weight:500}
-.rr-toggle+.rr-toggle{border-top:.5px solid var(--line)}
-.rr-toggle.is-off>span{opacity:.55}
-.rr-toggle input:disabled{opacity:.5;cursor:default}
 .rr-edit .rr-sum{background:none;border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:18px 4px 4px;align-items:center}
 .rr-edit .rr-sum-total{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:6px}
 .rr-edit .rr-sum-total span{font-size:1rem;font-weight:500;color:var(--ink-soft)}
@@ -2254,8 +2249,6 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 .modal-wide .modal-actions .btn{white-space:nowrap;min-width:0}
 .btn .kbd{flex:none}
 
-.rr-scan{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;border-radius:10px;background:var(--fill);color:var(--tint);font:inherit;font-size:.8125rem;font-weight:600}
-.rr-scan svg{width:15px;height:15px}
 /* Calm, consistent look (no "AI made" feel): flat colours instead of gradients, and rounded-square
    action buttons everywhere (the tab bar and segmented switches keep their shape). */
 .grade-Ap,.grade-A{background:#1F8A52}.grade-B{background:#2873B8}.grade-C{background:#C27A12}.grade-D{background:#C2483F}
@@ -2421,18 +2414,6 @@ html.rtl .rico-side-row input[type=checkbox]:checked::after{transform:translateX
 .stk-export{min-height:40px;padding:0 14px;font-size:.9375rem}
 .stk-export svg{width:16px;height:16px}
 .stk-export-list{background:var(--surface-2);border-radius:14px;overflow:hidden;margin:8px 0 4px}
-/* The summary: Main Storage, how many items and when Rico read them, with Check now; then the value. */
-.stk-summary{background:var(--surface);border-radius:var(--r-card);padding:16px 18px}
-.stk-sum-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.stk-sum-name{display:grid;gap:2px;min-width:0}
-.stk-sum-name b{font-size:1.0625rem;font-weight:600}
-.stk-meta{font-size:.8125rem;color:var(--ink-soft)}
-.stk-value-card{display:grid;gap:2px;margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
-.stk-value-card span,.stk-value-card small{font-size:.8125rem;color:var(--ink-soft)}
-.stk-value-total{font-size:1.75rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
-.stk-value-total.none{font-size:1.0625rem;font-weight:600;color:var(--ink-soft)}
-.stk-summary .rr-ctl-note,.stk-summary .rr-foot{margin:10px 0 0}
-.stk-sum-head .rr-ctl{flex:none;white-space:nowrap}
 .stk-list{background:var(--surface);border-radius:var(--r-card);overflow:hidden}
 .stk-note{margin:12px 4px;font-size:.8125rem;color:var(--ink-faint)}
 .stk-d{display:grid;background:var(--surface-2);border-radius:14px;margin:10px 0}
@@ -3841,9 +3822,8 @@ html.rtl #tfSmartEntry{text-align:right}
   opacity:0;transform:translateY(8px) scale(.98);transition:opacity .2s var(--ease-out),transform .24s var(--ease-out),width .28s var(--ease-out)}
 .rr-watch.shown{opacity:1;transform:none}
 .rr-watch.expanded{width:min(640px,calc(100vw - 24px))}
-.rr-watch.dragging{transition:none;cursor:grabbing}
-.rr-watch-head{display:flex;align-items:center;gap:4px;padding:2px 2px 6px 8px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.rr-watch.dragging .rr-watch-head{cursor:grabbing}
+.rr-watch.dragging{transition:opacity .2s var(--ease-out),transform .24s var(--ease-out)}
+.rr-watch-head{display:flex;align-items:center;gap:4px;padding:2px 2px 6px 8px;cursor:default;touch-action:none;user-select:none;-webkit-user-select:none}
 .rr-watch-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
 .rr-watch-name strong{font-size:.875rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rr-watch-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink-faint);transition:background .2s}
@@ -3852,25 +3832,22 @@ html.rtl #tfSmartEntry{text-align:right}
 .rr-watch-btn:hover{background:var(--fill-strong);color:var(--ink)}
 .rr-watch-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rr-watch-screen{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/2;padding:0;border:0;border-radius:12px;
-  overflow:hidden;background:var(--surface-2);color:var(--ink-soft);cursor:zoom-in;direction:ltr;font:inherit}
-.rr-watch.expanded .rr-watch-screen{cursor:zoom-out}
+  overflow:hidden;background:var(--surface-2);color:var(--ink-soft);cursor:default;direction:ltr;font:inherit;container-type:inline-size}
 .rr-watch-screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;pointer-events:none}
 .rr-watch-screen img[hidden]{display:none}
 .rr-watch-status{max-width:26ch;padding:0 16px;font-size:.8125rem;line-height:1.4;text-align:center}
 .rr-watch-status[hidden]{display:none}
 html[dir=rtl] .rr-watch-status{direction:rtl}
-.rr-watch-screen i{position:absolute;width:9px;height:13px;pointer-events:none;filter:drop-shadow(0 1px 1px #0006);
-  transition:top 130ms linear,left 130ms linear,transform 120ms ease-out}
-.rr-watch-screen i[hidden]{display:none}
-.rr-watch-screen i::before,.rr-watch-screen i::after{content:'';position:absolute;inset:0;
-  clip-path:polygon(0 0,100% 62%,62% 66%,79% 92%,60% 100%,41% 72%,10% 96%);background:#fff}
-.rr-watch-screen i::after{inset:1px;background:#171717}
-.rr-watch-screen i[data-mode=press]{transform:scale(.89)}
-.rr-watch-screen i[data-mode=type]{width:6px;height:10px;transform:translate(-50%,-50%)}
-.rr-watch-screen i[data-mode=type]::before,.rr-watch-screen i[data-mode=type]::after{
-  clip-path:polygon(0 0,100% 0,100% 22%,64% 22%,64% 78%,100% 78%,100% 100%,0 100%,0 78%,36% 78%,36% 22%,0 22%)}
-@media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-screen i{transition:none}}
-.tf-supplier-sheet .tf-supplier-active{background:var(--accent-soft);color:var(--ink)}
+/* Rico's pointer: Mac-sized for the picture, never tiny or huge; it glides from spot to spot. */
+.rr-watch-cursor{position:absolute;left:0;top:0;pointer-events:none;z-index:1;width:clamp(10px,1.7cqw + 4px,15px);aspect-ratio:18/26;
+  transform:translate(calc(var(--x,0) * 100cqw - 9%),calc(var(--y,0) * 100cqw * 2 / 3 - 5%));filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.rr-watch-cursor[hidden]{display:none}
+.rr-watch-cursor svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:transform .12s var(--ease-out),opacity .12s}
+.rr-watch-cursor.pressing .rr-cur-arrow{transform:scale(.86)}
+.rr-watch-cursor .rr-cur-beam{opacity:0;transform:translate(-30%,-30%) scale(.85)}
+.rr-watch-cursor[data-mode=type] .rr-cur-beam{opacity:1}
+.rr-watch-cursor[data-mode=type] .rr-cur-arrow{opacity:0}
+@media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-cursor svg{transition:none}}
 /* Rico > Scheduled: the saved tasks, each a quiet row with its switch, edit and delete. */
 .sched-sheet .sel-panel{max-width:520px}
 .sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
@@ -3901,3 +3878,49 @@ html[dir=rtl] .rr-watch-status{direction:rtl}
 .sched-error{font-size:.8125rem;color:var(--red)}
 .sched-error:empty{display:none}
 .sched-actions{justify-content:flex-end}
+
+/* Smart Transfer's command lists: a small popover under the box, like a Mac menu with a search on top. */
+.tf-pop{position:fixed;z-index:1200;display:flex;flex-direction:column;overflow:hidden;padding:6px;border-radius:14px;background:var(--menu);
+  -webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong);border:.5px solid var(--line-strong);box-shadow:var(--float-shadow);
+  transform-origin:50% 0;animation:selPopIn .16s var(--ease-out)}
+.tf-pop.up{transform-origin:50% 100%;animation-name:selPopUp}
+.tf-pop.out{opacity:0;transform:scale(.98);transition:opacity .12s ease-in,transform .12s ease-in}
+.tf-pop-head{display:flex;align-items:center;gap:4px;min-height:30px;padding:2px 8px 4px}
+.tf-pop-title{flex:1;min-width:0;font-size:.8125rem;font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tf-pop-back{flex:none;display:grid;place-items:center;width:26px;height:26px;margin-inline-start:-6px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-soft);cursor:pointer}
+.tf-pop-back:hover{background:var(--fill)}
+.tf-pop-back svg{width:16px;height:16px}
+html[dir=rtl] .tf-pop-back svg{transform:scaleX(-1)}
+.tf-pop-search{position:relative;display:flex;align-items:center;margin:0 2px 6px}
+.tf-pop-search svg{position:absolute;inset-inline-start:10px;width:15px;height:15px;color:var(--ink-faint);pointer-events:none}
+.tf-pop-search input{width:100%;height:34px;padding:0 10px;padding-inline-start:32px;border:0;border-radius:9px;background:var(--fill);color:var(--ink);font:inherit;font-size:.9375rem;outline:none;-webkit-appearance:none;appearance:none}
+.tf-pop-search input:focus{box-shadow:0 0 0 2px var(--accent-soft)}
+.tf-pop-search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.tf-pop-note{margin:0 8px 6px;font-size:.75rem;color:var(--ink-soft)}
+.tf-pop-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.tf-pop-row{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:.9375rem;text-align:start;cursor:default}
+.tf-pop-row.kb{background:var(--fill-strong)}
+.tf-pop-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-pop-row small{flex:none;font-size:.75rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.tf-pop-row .sheet-chevron{flex:none}
+.tf-pop-empty{margin:8px 10px 10px;font-size:.875rem;color:var(--ink-soft)}
+@media(prefers-reduced-motion:reduce){.tf-pop{animation:none}.tf-pop.out{transition:none}}
+
+/* Stock: the Order tab's card, for Main Storage. */
+.stk-hero .hero-footer{margin-top:14px}
+.stk-hero .draft-state.warn::before{background:var(--warn,#ff9f0a)}
+.stk-hero .rr-ctl{background:rgba(255,255,255,.14);color:#fff;border-color:transparent}
+.stk-hero .rr-ctl:hover:not(:disabled){background:rgba(255,255,255,.22)}
+.stk-hero .rr-ctl:disabled{opacity:.6}
+.stk-hero + .rr-ctl-note,.stk-hero + .rr-foot{margin:-6px 4px 10px}
+/* One clear button in the search box (the browser's own is hidden), inside the box at its end. */
+.catalog-search input::-webkit-search-cancel-button,.catalog-search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.catalog-search{position:relative}
+.catalog-search .search-clear{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:0;min-height:0;width:22px;height:22px;padding:0;border-radius:50%;background:var(--ink-faint);color:var(--bg,#fff);font-size:1rem;line-height:1}
+.catalog-search .search-clear[hidden]{display:none}
+.catalog-search input{padding-inline-end:36px}
+/* Stock tools: the search, the order switch and Export on one line, centred on each other; the match
+   count sits on its own line under them. */
+.stk-tools>.list-search{display:contents}
+.stk-tools .catalog-search{flex:1 1 260px;min-width:0;margin:0}
+.stk-tools .search-count{order:9;flex-basis:100%;margin:-4px 6px 0}

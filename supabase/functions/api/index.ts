@@ -80,7 +80,6 @@ import { recipesRoute } from "./recipes.ts";
 import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
 import { stockView, transfersRoute } from "./transfers.ts";
-import { scanReceipt } from "./scan.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
 import { rrReaderRoute } from "./rr-reader-route.ts";
@@ -1022,7 +1021,7 @@ Deno.serve(async (req) => {
     if(path.startsWith("rico-chats") && M!=="GET"){keys.push(`account:${s.account}:chats`);limits.push(40);}
     if(path==="assistant/title"){keys.push(`account:${s.account}:title`);limits.push(30);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "receipts/scan" || path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     let m: RegExpMatchArray | null;
 
     if (path === "recipes" || path.startsWith("recipes/") || path === "recipe-ingredients" || path.startsWith("recipe-ingredients/")) {
@@ -1064,13 +1063,6 @@ Deno.serve(async (req) => {
       if (!rozha) return fail("forbidden", 403);
       if (M === "GET") return json(await telegramStatus(db));
       if (M === "POST") { const r = await telegramLink(db, s.account, `${SUPABASE_URL}/functions/v1/api`); return r.error ? fail(r.error, 503) : json(r); }
-    }
-    // A paper receipt's photo read into the form (the person checks and sends it as usual).
-    if (M === "POST" && path === "receipts/scan") {
-      if (!can(s, "receipts")) return fail("forbidden", 403);
-      const limited = await requestLimit(["scan:" + s.account], [30]); if (limited) return limited;
-      const r = await scanReceipt(db, b.image);
-      return (r as any).error ? fail((r as any).error, 422) : json(r);
     }
     // Check now: Rico reads Ricotta Restaurant's suppliers, zones, items and units straight away (the
     // same read he makes every 10 minutes). Only reads; one at a time.

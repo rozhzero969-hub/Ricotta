@@ -80,16 +80,18 @@ function renderStock(){
       ${!none && value !== null ? `<small>${esc(t('stockValueShort'))} <bdi>${esc(stkMoney(value))}</bdi></small>` : ''}</span></div>`;
   }).join('');
   const old = stk.data.at && stockIsOld(new Date(stk.data.at).toISOString());
-  return `<section class="stk-summary">
-      <div class="stk-sum-head"><div class="stk-sum-name"><b>${esc(t('stockMain'))}</b>
-        <small class="stk-meta">${esc(t('stockMeta')('', all.length, empty, ''))} · ${esc(t('stockLastRead'))} ${esc(stkRead(stk.data.at))}</small></div>
+  // The same card as Today's order on the Order tab: the storage, its value in big numbers, what is in
+  // it, and when the stock was read (with Check now) along the bottom.
+  const num = new Intl.NumberFormat(state.lang === 'ar' ? 'ar-IQ' : 'en-US', {maximumFractionDigits:0});
+  return `<section class="hero-card stk-hero">
+      <div class="hero-copy"><div class="hero-eyebrow">${esc(t('stockMain'))}</div>
+        <div class="hero-stat">${priced ? `<span class="hero-count"><bdi>${esc(num.format(estimate))}</bdi></span><span class="hero-word">${esc(t('stockHeroWord'))}</span>` : `<span class="hero-word">${esc(t('stockPriceMissing'))}</span>`}</div>
+        <div class="hero-sub">${esc(t('stockMeta')('', all.length, empty, ''))} · ${esc(t('stockValueCoverage')(priced, missing))}</div></div>
+      <div class="hero-footer"><span class="draft-state${!stk.data.at || old ? ' warn' : ''}">${esc(stk.data.at ? t('stockLastRead') + ' ' + stkRead(stk.data.at) : t('rrNoCatalog'))}</span>
         ${stk.data.helper ? rrCheckBtn(stk.data.helper) : ''}</div>
-      <div class="stk-value-card"><span>${esc(t('stockValueEstimate'))}</span>
-        <strong class="stk-value-total${priced ? '' : ' none'}"><bdi>${esc(priced ? stkMoney(estimate) : t('stockPriceMissing'))}</bdi></strong>
-        <small>${esc(t('stockValueCoverage')(priced, missing))}</small></div>
-      ${stk.data.helper ? rrCheckNote(stk.data.helper) : ''}
-      ${!stk.data.at ? `<p class="rr-foot warn">${esc(t('rrNoCatalog'))}</p>` : old ? `<p class="rr-foot stock-old">${esc(t('stockOldNote')(timeAgo(new Date(stk.data.at).toISOString())))}</p>` : ''}
     </section>
+    ${stk.data.helper ? rrCheckNote(stk.data.helper) : ''}
+    ${stk.data.at && old ? `<p class="rr-foot stock-old">${esc(t('stockOldNote')(timeAgo(new Date(stk.data.at).toISOString())))}</p>` : ''}
     <div class="stk-tools">${renderCatalogSearch()}
       <div class="pill-seg stk-sort" role="radiogroup" aria-label="${esc(t('stockSort'))}">
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'name'}" data-stk-sort="name">${esc(t('stockSortName'))}</button>
@@ -113,7 +115,7 @@ function stockExportSheet(trigger){
 function attachStockEvents(){
   // Check now, as on Receipts and Transfers: Rico reads Ricotta Restaurant at once, and this list
   // reloads by itself the moment the new lists arrive (see liveChanged in app.js).
-  document.querySelectorAll('.stk-summary [data-rr-check]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
+  document.querySelectorAll('.stk-hero [data-rr-check]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
     const res = await api('rico/check-now', {method:'POST', body:{}});
     const h = res.data?.helper || (res.ok ? res.data : null);
     if(h && stk.data){ stk.data.helper = h; if(typeof rr !== 'undefined' && rr.data) rr.data.helper = h; if(typeof tf !== 'undefined' && tf.data) tf.data.helper = h; }

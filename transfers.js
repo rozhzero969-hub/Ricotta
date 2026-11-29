@@ -405,75 +405,119 @@ function tfSmartSplitZones(command, r){
   const suggestions = zones.filter(zone=>norm(zone).includes(prefix) && (pieces.length === 1 || (first && zone !== first && (first === r.to || zone === r.to))));
   return {suggestions:pieces.length < 3 ? suggestions : [], first:pieces.length === 2 ? first : ''};
 }
-function tfSmartFind(r, related, pick, trigger, query, supplier){
-  const title = supplier?.name || t(related ? 'tfCommand_related' : 'tfCommand_find');
-  const catalog = tf.data.catalog;
-  const aliases = tfSmartAliases();
-  const norm = globalThis.RicottaSearch.normalize;
-  const to = related && query ? TF().zonesOf(catalog).find(zone=>norm(zone) === norm(query)) : r.to;
-  if(!to && related){ toast(t('tfPickTo'),'warn'); return; }
-  const bought = new Set(supplier?.items || []);
-  const items = (catalog.titems || []).filter(item=>
-    (!related || TF().usualFor(catalog, item.name, r.from, to).stat) &&
-    (!supplier || (bought.has(item.name) && tfLeftForOtherLines(item, r, -1) > 1e-9)));
-
-  const {el, close} = openKitchenSheet('tf-command-search', `<div class="sel-title">${esc(title)}</div>
-    <input type="search" class="rr-input" aria-label="${esc(t('rrSearchItem'))}" placeholder="${esc(t('rrSearchItem'))}">
-    <div class="tf-command-results"></div>`, title, {returnFocus:trigger});
-  const input = el.querySelector('input'), results = el.querySelector('.tf-command-results');
-  input.oninput = ()=>{
-    const matches = input.value.trim() ? globalThis.RicottaSearch.rank(items, input.value, item=>[item.name, ...(aliases.get(item.name) || [])]) : items;
-    results.innerHTML = (supplier ? matches : matches.slice(0, 60)).map((item,i)=>{
-      const available = TF().inCounting(item, tfLeftForOtherLines(item, r, -1), true);
-      return `<button type="button" class="sheet-row" data-tf-found="${i}"><bdi>${esc(item.name)}</bdi><small dir="auto">${esc(tfQty(available.qty) + ' ' + available.unit)}</small></button>`;
-    }).join('') || `<p>${esc(t(supplier ? 'tfSupplierNoStock' : 'rrNoMatch'))}</p>`;
-    results.onclick = event=>{
-      const button = event.target.closest('[data-tf-found]');
-      if(button){ close(); pick(matches[Number(button.dataset.tfFound)].name); }
-    };
-    input.onkeydown = event=>{
-      if(event.key === 'Enter' && !event.isComposing && matches.length === 1){ event.preventDefault(); close(); pick(matches[0].name); }
-    };
+/* The command lists (/find, /related, /supplier): a small popover under the Smart Transfer box, not a
+   sheet over the page. A plain search at its top ranks matches in any language as you type; arrows and
+   Enter pick, Esc or a click outside closes. /supplier lists suppliers first, then that supplier's items
+   in the same popover (Back returns to the suppliers). */
+function tfCommandPop(anchor){
+  document.querySelector('.tf-pop')?.dispatchEvent(new Event('tf-close'));
+  const pop = document.createElement('div');
+  pop.className = 'tf-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.innerHTML = `<div class="tf-pop-head"><button type="button" class="tf-pop-back" hidden aria-label="${esc(t('tfPopBack'))}">${ICON_BACK}</button><b class="tf-pop-title"></b></div>
+    <label class="tf-pop-search">${ICON_SEARCH}<input type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="tfPopList"></label>
+    <p class="tf-pop-note" hidden></p>
+    <div class="tf-pop-list" id="tfPopList" role="listbox"></div>`;
+  document.body.appendChild(pop);
+  const input = pop.querySelector('input'), list = pop.querySelector('.tf-pop-list'), back = pop.querySelector('.tf-pop-back');
+  let view = null, rows = [], at = 0, closed = false;
+  const place = ()=>{
+    if(closed) return;
+    const r = anchor.getBoundingClientRect(), vh = window.visualViewport?.height || innerHeight;
+    const w = Math.min(Math.max(r.width, 320), 460, innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    const roomBelow = vh - r.bottom - 12, roomAbove = r.top - 12, below = roomBelow >= 260 || roomBelow >= roomAbove;
+    pop.style.width = w + 'px'; pop.style.left = left + 'px';
+    pop.style.maxHeight = Math.max(200, Math.min(420, below ? roomBelow : roomAbove)) + 'px';
+    pop.classList.toggle('up', !below);
+    if(below){ pop.style.top = (r.bottom + 6) + 'px'; pop.style.bottom = ''; }
+    else { pop.style.bottom = (innerHeight - r.top + 6) + 'px'; pop.style.top = ''; }
   };
-  if(!related) input.value = query || '';
-  input.oninput(); input.focus();
-}
-function tfSmartSupplier(r, pick, trigger, query){
-  const title = t('tfCommand_supplier');
-  const {el, close} = openKitchenSheet('tf-command-search tf-supplier-sheet', `<div class="sel-title">${esc(title)}</div>
-    <input type="search" class="rr-input" aria-label="${esc(t('rrSearchSupplier'))}" placeholder="${esc(t('rrSearchSupplier'))}">
-    <p class="rr-ctl-note" data-tf-supplier-limited hidden>${esc(t('tfSupplierLimited'))}</p>
-    <div class="tf-command-results">${loadingLines(4)}</div>`, title, {returnFocus:trigger});
-  const input = el.querySelector('input'), results = el.querySelector('.tf-command-results'), search = globalThis.RicottaSearch;
-  let suppliers = [], matches = [], active = 0;
-  const choose = row=>{
-    if(!row || tfFind(tf.id) !== r) return;
-    close();
-    tfSmartFind(r, false, pick, trigger, '', row);
+  const mark = (scroll = true)=>{
+    list.querySelectorAll('[role=option]').forEach((b, i)=>{
+      const on = i === at;
+      b.classList.toggle('kb', on); b.setAttribute('aria-selected', String(on));
+      if(on){ input.setAttribute('aria-activedescendant', b.id); if(scroll) b.scrollIntoView({block:'nearest'}); }
+    });
   };
   const paint = ()=>{
-    const q = input.value.trim();
-    matches = q ? search.rank(suppliers, q, row=>row.name) : suppliers;
-    active = 0;
-    results.innerHTML = matches.map((row,i)=>`<button type="button" class="sheet-row" data-tf-supplier="${i}"><bdi>${esc(row.name)}</bdi></button>`).join('') || `<p>${esc(t('rrNoMatch'))}</p>`;
+    if(!view) return;
+    rows = view.rows(input.value);
+    at = 0;
+    list.innerHTML = view.loading ? loadingLines(3) : rows.map((row, i)=>`<button type="button" class="tf-pop-row" role="option" id="tfPopRow${i}" data-i="${i}"><bdi class="tf-pop-name">${esc(row.label)}</bdi>${row.sub ? `<small dir="auto">${esc(row.sub)}</small>` : ''}${row.more ? `<i class="sheet-chevron" aria-hidden="true"></i>` : ''}</button>`).join('')
+      || `<p class="tf-pop-empty">${esc(view.empty)}</p>`;
+    mark(false);
+    list.scrollTop = 0;
   };
-  results.onclick = e=>{ const button = e.target.closest('[data-tf-supplier]'); if(button) choose(matches[+button.dataset.tfSupplier]); };
-  input.oninput = ()=>{ if(suppliers.length) paint(); };
+  const close = (focus = true)=>{
+    if(closed) return;
+    closed = true;
+    removeEventListener('pointerdown', outside, true); removeEventListener('resize', place); window.visualViewport?.removeEventListener('resize', place);
+    pop.classList.add('out');
+    setTimeout(()=>pop.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 120);
+    if(focus) anchor.focus({preventScroll:true});
+  };
+  const outside = e=>{ if(!pop.contains(e.target) && e.target !== anchor) close(false); };
+  const show = next=>{
+    view = next;
+    pop.querySelector('.tf-pop-title').textContent = view.title;
+    input.placeholder = view.placeholder; input.setAttribute('aria-label', view.placeholder);
+    input.value = view.query || '';
+    back.hidden = !view.back;
+    const note = pop.querySelector('.tf-pop-note'); note.hidden = !view.note; note.textContent = view.note || '';
+    paint();
+    input.focus({preventScroll:true});
+  };
+  const choose = i=>{ const row = rows[i]; if(row) view.pick(row); };
+  input.oninput = paint;
   input.onkeydown = e=>{
-    if(e.isComposing || !matches.length) return;
-    if(e.key === 'Enter'){ e.preventDefault(); choose(matches[active]); }
-    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
-      e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
-      results.querySelector('.tf-supplier-active')?.classList.remove('tf-supplier-active');
-      const next = results.children[active];
-      next.classList.add('tf-supplier-active'); next.scrollIntoView({block:'nearest'});
-    }
+    if(e.isComposing) return;
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
+    else if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if(rows.length){ at = (at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; mark(); } }
+    else if(e.key === 'Enter'){ e.preventDefault(); choose(at); }
+    else if(e.key === 'Backspace' && !input.value && view?.back){ e.preventDefault(); view.back(); }
   };
-  input.value = query || '';
-  input.focus();
+  list.onclick = e=>{ const b = e.target.closest('[data-i]'); if(b) choose(+b.dataset.i); };
+  list.onpointermove = e=>{ const b = e.target.closest('[data-i]'); if(b && e.pointerType === 'mouse' && +b.dataset.i !== at){ at = +b.dataset.i; mark(false); } };
+  back.onclick = ()=>view?.back?.();
+  pop.addEventListener('tf-close', ()=>close(false));
+  addEventListener('pointerdown', outside, true); addEventListener('resize', place); window.visualViewport?.addEventListener('resize', place);
+  place();
+  return {show, close, repaint:paint, get open(){ return !closed; }};
+}
+/* An item list for the popover: matches ranked by name and the names Orders links to it, each with what is
+   left to move in its counting unit. */
+function tfItemView(r, items, {title, query, empty, pick, back}){
+  const aliases = tfSmartAliases(), S = globalThis.RicottaSearch;
+  return {title, query, back, empty, placeholder:t('rrSearchItem'), pick:row=>pick(row.item.name),
+    rows:q=>(q.trim() ? S.rank(items, q, item=>[item.name, ...(aliases.get(item.name) || [])]) : items).slice(0, 80).map(item=>{
+      const available = TF().inCounting(item, tfLeftForOtherLines(item, r, -1), true);
+      return {item, label:item.name, sub:tfQty(available.qty) + ' ' + available.unit};
+    })};
+}
+function tfSmartFind(r, related, pick, trigger, query){
+  const catalog = tf.data.catalog, norm = globalThis.RicottaSearch.normalize;
+  const to = related && query ? TF().zonesOf(catalog).find(zone=>norm(zone) === norm(query)) : r.to;
+  if(!to && related){ toast(t('tfPickTo'),'warn'); return; }
+  const items = (catalog.titems || []).filter(item=>!related || TF().usualFor(catalog, item.name, r.from, to).stat);
+  const pop = tfCommandPop(trigger);
+  pop.show(tfItemView(r, items, {title:t(related ? 'tfCommand_related' : 'tfCommand_find'), query:related ? '' : query || '', empty:t('rrNoMatch'),
+    pick:name=>{ pop.close(false); pick(name); }}));
+}
+function tfSmartSupplier(r, pick, trigger, query){
+  const search = globalThis.RicottaSearch, pop = tfCommandPop(trigger);
+  let suppliers = null, note = '';
+  const supplierView = (q = '')=>({title:t('tfCommand_supplier'), placeholder:t('rrSearchSupplier'), query:q, empty:t('rrNoMatch'), note, loading:!suppliers,
+    rows:q=>(suppliers || []).length ? (q.trim() ? search.rank(suppliers, q, row=>row.name) : suppliers).map(row=>({row, label:row.name, sub:t('tfSupplierCount')(row.count), more:true})) : [],
+    pick:({row})=>{
+      if(tfFind(tf.id) !== r) return pop.close(false);
+      const items = (tf.data.catalog.titems || []).filter(item=>row.items.has(item.name) && tfLeftForOtherLines(item, r, -1) > 1e-9);
+      pop.show(tfItemView(r, items, {title:row.name, empty:t('tfSupplierNoStock'), back:()=>pop.show(supplierView()),
+        pick:name=>{ pop.close(false); pick(name); }}));
+    }});
+  pop.show(supplierView(query || ''));
   void api('transfers/suppliers', {quiet:true}).then(res=>{
-    if(!el.isConnected || el.classList.contains('out') || res.stale || tfFind(tf.id) !== r) return;
+    if(!pop.open || res.stale || tfFind(tf.id) !== r) return;
     const known = new Map();
     const add = (name, names)=>{
       const key = search.normalize(name);
@@ -491,10 +535,14 @@ function tfSmartSupplier(r, pick, trigger, query){
       const links = [item.stockItem, ...(item.stockItems || [])].filter(Boolean);
       add(supplier, links.length ? links : stockNames.has(item.name) ? [item.name] : []);
     }
-    if(!res.ok && !known.size){ results.textContent = t('loadFailed'); return; }
-    el.querySelector('[data-tf-supplier-limited]').hidden = res.ok;
-    suppliers = [...known.values()].sort((a,b)=>a.name.localeCompare(b.name));
-    paint();
+    if(!res.ok && !known.size){ suppliers = []; pop.show({...supplierView(), loading:false, empty:t('loadFailed')}); return; }
+    note = res.ok ? '' : t('tfSupplierLimited');
+    // Only what can move from here counts: suppliers with nothing left in this storage go to the end.
+    const titems = tf.data.catalog.titems || [];
+    suppliers = [...known.values()].map(row=>({...row, count:titems.filter(item=>row.items.has(item.name) && tfLeftForOtherLines(item, r, -1) > 1e-9).length}))
+      .sort((a, b)=>(b.count > 0) - (a.count > 0) || a.name.localeCompare(b.name));
+    const typed = document.querySelector('.tf-pop input')?.value || query || '';
+    pop.show(supplierView(typed));
   });
 }
 function tfBindSmart(r, changed, go){
