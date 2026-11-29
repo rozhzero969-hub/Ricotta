@@ -1,20 +1,29 @@
 import AppKit
 
-/// The Dock icons (Assets.xcassets, AppIcon-<name>): one for each theme first (in AppTheme order), then the
-/// others. The first is the default; a saved name that no longer exists reads as it.
+/// The Dock icons (Assets.xcassets, AppIcon-<name>), in the order the menus and Settings show them: the
+/// default, then the Shayda Cosmetic, Shayda Beauty and Ricotta groups. A saved name that no longer exists
+/// reads as the default.
 enum AppIconChoice: String, CaseIterable {
     case ricotta
+    case ricotta_mark = "ricotta-mark"
+    case ricotta_cheese = "ricotta-cheese"
+    case ricotta_word = "ricotta-word"
     case cosmetic_ink = "cosmetic-ink"
     case cosmetic_pearl = "cosmetic-pearl"
     case cosmetic_signature = "cosmetic-signature"
     case beauty_feather = "beauty-feather"
     case beauty_gold = "beauty-gold"
     case beauty_signature = "beauty-signature"
-    case ricotta_mark = "ricotta-mark"
-    case ricotta_cheese = "ricotta-cheese"
-    case ricotta_word = "ricotta-word"
 
     var assetName: String { "AppIcon-\(rawValue)" }
+    /// The group the icon is listed under (the same groups as Ricotta's Settings).
+    var group: AppTheme {
+        switch self {
+        case .ricotta, .ricotta_mark, .ricotta_cheese, .ricotta_word: .ricotta
+        case .cosmetic_ink, .cosmetic_pearl, .cosmetic_signature: .cosmetic
+        case .beauty_feather, .beauty_gold, .beauty_signature: .beauty
+        }
+    }
     var title: String {
         switch self {
         case .ricotta: String(localized: "Default Ricotta")
@@ -30,19 +39,40 @@ enum AppIconChoice: String, CaseIterable {
         }
     }
 
-    /// The supplied square artwork sits in the same rounded footprint as the default Dock icon.
+    /// The supplied square artwork is placed on Apple's macOS icon grid, like the default icon: an 824 pt
+    /// rounded square on a 1024 pt canvas with a soft drop shadow, so every choice sits in the Dock at the
+    /// same size as the apps around it. Drawn once and kept.
     func dockImage() -> NSImage? {
+        if let cached = Self.cache[self] { return cached }
         guard let source = NSImage(named: assetName) else { return nil }
-        if self == .ricotta { return source }
-        return NSImage(size: NSSize(width: 512, height: 512), flipped: false) { rect in
-            let tile = rect.insetBy(dx: 26, dy: 26)
+        if self == .ricotta { Self.cache[self] = source; return source }
+        let image = NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { rect in
+            let tile = NSRect(x: 100, y: 112, width: 824, height: 824)
+            let shape = NSBezierPath(roundedRect: tile, xRadius: 185, yRadius: 185)
             NSGraphicsContext.saveGraphicsState()
-            NSBezierPath(roundedRect: tile, xRadius: 103, yRadius: 103).addClip()
-            source.draw(in: tile, from: .zero, operation: .sourceOver, fraction: 1)
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
+            shadow.shadowOffset = NSSize(width: 0, height: -10)
+            shadow.shadowBlurRadius = 20
+            shadow.set()
+            NSColor.black.setFill()
+            shape.fill()
             NSGraphicsContext.restoreGraphicsState()
+            NSGraphicsContext.saveGraphicsState()
+            shape.addClip()
+            source.draw(in: tile, from: .zero, operation: .copy, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
+            // A hairline of light along the edge, as on Apple's own icons.
+            NSColor.white.withAlphaComponent(0.12).setStroke()
+            let edge = NSBezierPath(roundedRect: tile.insetBy(dx: 1, dy: 1), xRadius: 184, yRadius: 184)
+            edge.lineWidth = 2
+            edge.stroke()
             return true
         }
+        Self.cache[self] = image
+        return image
     }
+    private static var cache: [AppIconChoice: NSImage] = [:]
 
     func preview(size: CGFloat) -> NSImage? {
         guard let icon = dockImage() else { return nil }

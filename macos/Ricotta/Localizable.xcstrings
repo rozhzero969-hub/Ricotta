@@ -1,902 +1,1094 @@
 {
   "sourceLanguage": "en",
-  "version": "1.0",
   "strings": {
     "About Ricotta": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "دەربارەی ریکۆتا"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "حول ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دەربارەی ریکۆتا"
           }
         }
       }
     },
     "Actual Size": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحجم الفعلي"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "قەبارەی ڕاستەقینە"
           }
-        },
+        }
+      }
+    },
+    "Allow Ricotta in System Settings → Notifications to receive Rico alerts.": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الحجم الفعلي"
+            "value": "اسمح لريكوتا في System Settings → Notifications لتلقي تنبيهات ريكو."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بۆ وەرگرتنی ئاگادارکردنەوەکانی ریکۆ، لە System Settings → Notifications ڕێگە بە ریکۆتا بدە."
           }
         }
       }
     },
     "Always See-Through": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هەمیشە شەفاف"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "شفاف دائمًا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هەمیشە شەفاف"
           }
         }
       }
     },
     "App Icon": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ئایکۆنی ئەپ"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "أيقونة التطبيق"
           }
-        }
-      }
-    },
-    "Aurora": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "شەفەقی جەمسەری"
+            "value": "ئایکۆنی ئەپ"
           }
-        },
+        }
+      }
+    },
+    "Beauty Signature": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الشفق القطبي"
+            "value": "توقيع بيوتي"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "واژۆی بیوتی"
           }
         }
       }
     },
     "Bring All to Front": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هێنانی هەموو بۆ پێشەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إحضار الكل إلى المقدمة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هێنانی هەموو بۆ پێشەوە"
           }
         }
       }
     },
     "Cancel": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پاشگەزبوونەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إلغاء"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پاشگەزبوونەوە"
           }
         }
       }
     },
     "Can’t Open Ricotta": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ریکۆتا نەکرایەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر فتح ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ریکۆتا نەکرایەوە"
           }
         }
       }
     },
     "Check your internet connection, then try again.": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هێڵی ئینتەرنێتەکەت بپشکنە، پاشان دووبارە هەوڵ بدەرەوە."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تحقّق من اتصالك بالإنترنت، ثم حاول مرة أخرى."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هێڵی ئینتەرنێتەکەت بپشکنە، پاشان دووبارە هەوڵ بدەرەوە."
           }
         }
       }
     },
     "Close Window": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "داخستنی پەنجەرە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إغلاق النافذة"
           }
-        }
-      }
-    },
-    "Copper Pot": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "مەنجەڵی مس"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قدر نحاسي"
+            "value": "داخستنی پەنجەرە"
           }
         }
       }
     },
     "Copy": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لەبەرگرتنەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "نسخ"
           }
-        }
-      }
-    },
-    "Cupid’s Blush": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "پەمەیی کیوپید"
+            "value": "لەبەرگرتنەوە"
           }
-        },
+        }
+      }
+    },
+    "Cosmetic Signature": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "وردي كيوبيد"
+            "value": "توقيع كوزمتك"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "واژۆی کۆسمەتیک"
           }
         }
       }
     },
     "Cut": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قص"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "بڕین"
           }
-        },
+        }
+      }
+    },
+    "Default Ricotta": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "قص"
+            "value": "ريكوتا الافتراضي"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ریکۆتای بنەڕەت"
           }
         }
       }
     },
     "Delete": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سڕینەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "حذف"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سڕینەوە"
           }
         }
       }
     },
     "Edit": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "دەستکاری"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تحرير"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دەستکاری"
           }
         }
       }
     },
     "Enter Full Screen": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پڕ بە شاشە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الدخول إلى ملء الشاشة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پڕ بە شاشە"
           }
         }
       }
     },
     "Export Couldn’t Finish": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هەناردەکردن تەواو نەبوو"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تعذّر إكمال التصدير"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هەناردەکردن تەواو نەبوو"
           }
         }
       }
     },
     "File": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فایل"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "ملف"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فایل"
           }
         }
       }
     },
     "Find": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "گەڕان"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "بحث"
           }
-        }
-      }
-    },
-    "Gemini": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "جێمینای"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جيميني"
+            "value": "گەڕان"
           }
         }
       }
     },
-    "Glass Leaf": {
+    "Gold Feather": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "گەڵای شووشە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ورقة زجاجية"
+            "value": "ريشة ذهبية"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پەڕی زێڕین"
           }
         }
       }
     },
-    "Gold Monogram": {
+    "Golden S": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مۆنۆگرامی زێڕین"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مونوغرام ذهبي"
+            "value": "حرف S الذهبي"
           }
-        }
-      }
-    },
-    "Google": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "گووگڵ"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جوجل"
+            "value": "S ی زێڕین"
           }
         }
       }
     },
     "Help": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "یارمەتی"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "مساعدة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "یارمەتی"
           }
         }
       }
     },
     "Hide Others": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "شاردنەوەی ئەوانی تر"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إخفاء الآخرين"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شاردنەوەی ئەوانی تر"
           }
         }
       }
     },
     "Hide Ricotta": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "شاردنەوەی ریکۆتا"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إخفاء ريكوتا"
           }
-        }
-      }
-    },
-    "Kitchen Stamp": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "مۆری چێشتخانە"
+            "value": "شاردنەوەی ریکۆتا"
           }
-        },
+        }
+      }
+    },
+    "Ink": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ختم المطبخ"
+            "value": "حبر"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مەرەکەب"
           }
         }
       }
     },
     "Minimize": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بچووککردنەوەی پەنجەرە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تصغير النافذة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بچووککردنەوەی پەنجەرە"
           }
         }
       }
     },
     "New Window": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نافذة جديدة"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "پەنجەرەی نوێ"
           }
-        },
+        }
+      }
+    },
+    "Notifications are off": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "نافذة جديدة"
+            "value": "الإشعارات متوقفة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ئاگادارکردنەوەکان کوژاونەتەوە"
           }
         }
       }
     },
     "OK": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "باشە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "حسنًا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باشە"
           }
         }
       }
     },
     "Open Ricotta in Browser": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "کردنەوەی ریکۆتا لە وێبگەڕ"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "فتح ريكوتا في المتصفح"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کردنەوەی ریکۆتا لە وێبگەڕ"
           }
         }
       }
     },
     "Open in Browser": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لە وێبگەڕ بیکەرەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "فتح في المتصفح"
           }
-        }
-      }
-    },
-    "Order Ticket": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "پسوولەی داواکاری"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تذكرة الطلب"
+            "value": "لە وێبگەڕ بیکەرەوە"
           }
         }
       }
     },
     "Paste": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لکاندن"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لصق"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لکاندن"
           }
         }
       }
     },
     "Paste and Match Style": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لصق ومطابقة النمط"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "لکاندن بە هەمان شێواز"
           }
-        },
+        }
+      }
+    },
+    "Pearl": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لصق ومطابقة النمط"
+            "value": "لؤلؤ"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرواری"
           }
         }
       }
     },
     "Please try the export again.": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تکایە دووبارە هەناردە بکەرەوە."
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "يرجى إعادة محاولة التصدير."
           }
-        }
-      }
-    },
-    "Pumpkin Moon": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "مانگی کەدوو"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قمر اليقطين"
+            "value": "تکایە دووبارە هەناردە بکەرەوە."
           }
         }
       }
     },
     "Quit Ricotta": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "داخستنی ریکۆتا"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إنهاء ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داخستنی ریکۆتا"
           }
         }
       }
     },
     "Redo": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "دووبارەکردنەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إعادة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دووبارەکردنەوە"
           }
         }
       }
     },
     "Reload Page": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة تحميل الصفحة"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "نوێکردنەوەی پەڕە"
           }
-        },
+        }
+      }
+    },
+    "Rico reminders are on.": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إعادة تحميل الصفحة"
+            "value": "تذكيرات ريكو مفعّلة."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بیرخستنەوەکانی ریکۆ کارادەکران."
           }
         }
       }
     },
     "Ricotta": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ريكوتا"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "ریکۆتا"
           }
-        },
+        }
+      }
+    },
+    "Ricotta Cheese": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ريكوتا"
+            "value": "جبن ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پەنیری ریکۆتا"
+          }
+        }
+      }
+    },
+    "Ricotta R": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرف R من ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "R ی ریکۆتا"
+          }
+        }
+      }
+    },
+    "Ricotta Wordmark": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شعار ريكوتا النصي"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ناوی ریکۆتا"
           }
         }
       }
     },
     "Select All": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هەڵبژاردنی هەموو"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تحديد الكل"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هەڵبژاردنی هەموو"
           }
         }
       }
     },
     "Services": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخدمات"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "خزمەتگوزارییەکان"
           }
-        },
+        }
+      }
+    },
+    "Set up Touch ID in System Settings, then try again from Ricotta’s menu.": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الخدمات"
+            "value": "اضبط Touch ID في System Settings، ثم حاول مرة أخرى من قائمة ريكوتا."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID لە System Settings ڕێکبخە، پاشان لە مێنیوی ریکۆتاوە دووبارە هەوڵ بدەرەوە."
           }
         }
       }
     },
     "Settings…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإعدادات…"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "ڕێکخستنەکان…"
           }
-        },
+        }
+      }
+    },
+    "Shayda Beauty": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الإعدادات…"
+            "value": "شيدا بيوتي"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شەیدا بیوتی"
+          }
+        }
+      }
+    },
+    "Shayda Cosmetic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شيدا كوزمتك"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شەیدا کۆسمەتیک"
           }
         }
       }
     },
     "Show All": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پیشاندانی هەموو"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إظهار الكل"
           }
-        }
-      }
-    },
-    "Silver Moon": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "مانگی زیوین"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "القمر الفضي"
+            "value": "پیشاندانی هەموو"
           }
         }
       }
     },
     "Theme": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السمة"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "ڕەنگی ئەپ"
           }
-        },
+        }
+      }
+    },
+    "Touch ID wasn’t enabled": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "السمة"
+            "value": "لم يتم تفعيل Touch ID"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID کارا نەکرا"
           }
         }
       }
     },
     "Try Again": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حاول مرة أخرى"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "دووبارە هەوڵ بدەرەوە"
           }
-        },
+        }
+      }
+    },
+    "Try Touch ID Again": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حاول مرة أخرى"
+            "value": "جرّب Touch ID مرة أخرى"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دووبارە Touch ID تاقی بکەرەوە"
+          }
+        }
+      }
+    },
+    "Try Touch ID again or sign in with your Ricotta PIN.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جرّب Touch ID مرة أخرى أو سجّل الدخول برمز PIN الخاص بريكوتا."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دووبارە Touch ID تاقی بکەرەوە یان بە PIN ی ریکۆتا بچۆ ژوورەوە."
+          }
+        }
+      }
+    },
+    "Turn on Touch ID for Ricotta.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فعّل Touch ID لريكوتا."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID بۆ ریکۆتا کارا بکە."
           }
         }
       }
     },
     "Undo": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تراجع"
+          }
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
             "value": "گەڕاندنەوە"
           }
-        },
+        }
+      }
+    },
+    "Unlock Ricotta": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تراجع"
+            "value": "فتح ريكوتا"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کردنەوەی ریکۆتا"
+          }
+        }
+      }
+    },
+    "Unlock with Touch ID": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الفتح باستخدام Touch ID"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "کردنەوە بە Touch ID"
+          }
+        }
+      }
+    },
+    "Unlock your saved Ricotta session.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح جلسة ريكوتا المحفوظة."
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "چوونەژوورەوە پاشەکەوتکراوەکەی ریکۆتا بکەرەوە."
+          }
+        }
+      }
+    },
+    "Use PIN": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدام رمز PIN"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بەکارهێنانی PIN"
           }
         }
       }
     },
     "View": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پیشاندان"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "عرض"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیشاندان"
           }
         }
       }
     },
     "Window": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پەنجەرە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "نافذة"
           }
-        }
-      }
-    },
-    "Winter Lights": {
-      "localizations": {
+        },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "چراکانی زستان"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أضواء الشتاء"
+            "value": "پەنجەرە"
           }
         }
       }
     },
     "Zoom": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "گەورەکردنی پەنجەرە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تكبير/تصغير"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گەورەکردنی پەنجەرە"
           }
         }
       }
     },
     "Zoom In": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "گەورەکردن"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تكبير"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "گەورەکردن"
           }
         }
       }
     },
     "Zoom Out": {
       "localizations": {
-        "ckb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بچووککردنەوە"
-          }
-        },
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تصغير"
           }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بچووککردنەوە"
+          }
         }
       }
     }
-  }
+  },
+  "version": "1.0"
 }
