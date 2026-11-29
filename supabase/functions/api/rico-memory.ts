@@ -31,6 +31,7 @@ export async function saveMemory(db: any, account: string, rule: string, source:
 /* ---------- Routines ----------
    Rico's propose_routine shows a card; nothing is saved until the person taps Save (POST rico-routines).
    send-push runs them (see ../_shared/routines.ts). */
+import { reminderWords } from "./routine-words.ts";
 export const toRoutine = (r: any) => ({ id: r.id, account: r.account, kind: r.kind, text: r.text, supplierIds: r.supplier_ids ?? [],
   time: r.time, days: (r.days ?? []).map(Number), enabled: r.enabled !== false, lastRunDay: r.last_run_day ?? null, runAt: r.run_at ?? null });
 export async function saveRoutine(db: any, account: string, v: any) {
@@ -53,6 +54,8 @@ export async function saveRoutine(db: any, account: string, v: any) {
     if (error) return { error: "failed" };
     if ((sups ?? []).length !== v.supplier_ids.length) return { error: "invalid_input" };
   }
-  const { data, error } = await db.from("app_rico_routines").insert({ account, ...v }).select("*").maybeSingle();
+  // Rico's own message for when it comes (in all three languages); without it, the plain words.
+  const message = v.kind === "prepare_order" ? null : await reminderWords(db, v.text, v.kind);
+  const { data, error } = await db.from("app_rico_routines").insert({ account, ...v, ...(message ? { message } : {}) }).select("*").maybeSingle();
   return error || !data ? { error: "failed" } : { routine: toRoutine(data) };
 }

@@ -74,7 +74,8 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   rico/check-now             (receipts or transfers)   Rico reads Ricotta Restaurant's lists now
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminAi, chatTitle, handleChat, orderSuggestion, whatsappReady } from "./assistant.ts";
-import { saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
+import { sameWords, saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
+import { reminderWords } from "./routine-words.ts";
 import { cleanRoutine } from "../_shared/routines.ts";
 import { recipesRoute } from "./recipes.ts";
 import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
@@ -1422,7 +1423,9 @@ Deno.serve(async (req) => {
       if (row.run_at && row.last_run_day) return fail("schedule_changed", 409);
       const c = cleanRoutine({ kind: row.kind, text: b.text, time: b.time, days: b.days, supplier_ids: row.supplier_ids, run_at: b.runAt });
       if ("error" in c) return fail("invalid_input");
-      let q = owned(app("rico_routines").update({ ...c.value, updated_at: nowIso() }).eq("id", m[1]).eq("updated_at", row.updated_at));
+      // New words: Rico writes the message again (the old one is dropped if he can't).
+      const message = row.kind === "prepare_order" || sameWords(row.text, c.value.text) ? row.message ?? null : await reminderWords(db, c.value.text, row.kind);
+      let q = owned(app("rico_routines").update({ ...c.value, message, updated_at: nowIso() }).eq("id", m[1]).eq("updated_at", row.updated_at));
       if (row.run_at) q = q.is("last_run_day", null);
       const { data, error } = await q.select("id");
       return error ? fail("save_failed", 500) : data?.length ? ok() : fail("schedule_changed", 409);

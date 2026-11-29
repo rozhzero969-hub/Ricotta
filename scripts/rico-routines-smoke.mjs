@@ -79,6 +79,20 @@ const again = await R.runRoutines(db, deps({ now: now(9 * 60 + 3) }));
 assert.deepEqual(again, { skipped: 'nothing due' }, 'a second tick the same day does nothing');
 assert.equal(pushes.length, 2);
 
+// Rico's own message (written when it was saved) is what comes, in each language; without it, the plain words.
+const msg = { en: 'Time to do the transfers, Yunis. The kitchen is waiting.', ku: 'کاتی گواستنەوەکانە، یونس.', ar: 'حان وقت التحويلات يا يونس.' };
+const db5 = fakeDb([{ ...base, id: 'r5', message: msg }]);
+const p5 = pushes.length;
+await R.runRoutines(db5, deps());
+assert.deepEqual(pushes.slice(p5)[0].words, msg, 'Rico\'s written message is sent');
+assert.equal(db5.writes.find((w) => w.rows?.[0]?.kind === 'routine').rows[0].body_ku, msg.ku);
+assert.match(pushes[0].words.en, /^Reminder: /, 'no message: the plain words');
+const { cleanWords } = await import('../supabase/functions/api/routine-words.ts');
+assert.deepEqual(cleanWords(msg), msg);
+assert.equal(cleanWords({ en: 'Hi', ku: 'Hi', ar: 'مرحبا' }), null, 'Kurdish must be in Kurdish');
+assert.equal(cleanWords({ en: 'x'.repeat(200), ku: 'ک', ar: 'ع' }), null, 'too long');
+assert.equal(cleanWords({ en: 'Send the order \u2014 now', ku: 'ک', ar: 'ع' }).en, 'Send the order , now'.replace(' ,', ','), 'no long dashes');
+
 // Roles: someone who lost Rico (or History, for prepared orders) gets nothing.
 const db2 = fakeDb([{ ...base, id: 'r3' }]);
 assert.deepEqual(await R.runRoutines(db2, deps({ canUse: () => false })), { skipped: 'nothing due' });
