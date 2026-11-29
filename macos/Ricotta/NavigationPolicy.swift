@@ -56,4 +56,10 @@ enum RicottaNavigation {
         ["about:blank", "about:srcdoc"].contains(url.absoluteString) ||
         (url.scheme == "https" && url.host == "challenges.cloudflare.com") || isAppPage(url)
     }
+    /// Ids of Rico's reminders as the page sends them: plain numbers (Rico's message ids) or letters, digits and
+    /// dashes (UUIDs), at most 64 characters. Anything else is ignored.
+    static func isReminderId(_ id: String) -> Bool {
+        (1...64).contains(id.utf8.count) && id.utf8.allSatisfy { ("0"..."9").contains(Character(UnicodeScalar($0))) ||
+            ("a"..."z").contains(Character(UnicodeScalar($0))) || ("A"..."Z").contains(Character(UnicodeScalar($0))) || $0 == UInt8(ascii: "-") }
+    }
 }
