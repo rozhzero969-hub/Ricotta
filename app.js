@@ -2024,7 +2024,6 @@ function setSeeThrough(on){
 let pendingMacWidget = null;
 let macIcon = MAC_ICONS.includes(window.RICOTTA_APP_ICON) ? window.RICOTTA_APP_ICON : MAC_ICONS[0];   // a removed icon reads as the default
 const macTheme = ()=>MAC_THEMES.find(n=>document.documentElement.classList.contains('theme-' + n)) || 'ricotta';
-const macThemeIcon = name=>({ricotta:'ricotta-mark',cosmetic:'cosmetic-ink',beauty:'beauty-feather'})[name];
 try{localStorage.removeItem('ricottaOrders:colorPalette');}catch{}
 function setMacTheme(name){
   if(!macShell() || !MAC_THEMES.includes(name)) return;
@@ -4635,26 +4634,29 @@ function renderSeeThroughRow(){
   return `<label class="check-row preference-row has-ico"><input type="checkbox" id="seeThroughSwitch" ${document.documentElement.classList.contains('see-through') ? 'checked' : ''}>${setIcon('seeThrough')}<span>${esc(t('seeThrough'))}<small>${esc(t('seeThroughHint'))}</small></span></label>
     <button type="button" class="mac-picker-trigger" data-mac-picker aria-haspopup="dialog">
       <span class="set-head">${setIcon('macTheme')}<span>${esc(t('macAppearance'))}<small data-mac-current="theme">${esc(t('macTheme_' + macTheme()))}</small></span></span>
-      <img data-mac-current="icon" src="mac-icons/${macIcon}.png" width="36" height="36" alt="">
+      <img data-mac-current="icon" src="mac-icons/${macIcon}.png" width="40" height="40" alt="" draggable="false">
     </button>`;
 }
 function openMacPicker(trigger){
   let theme = macTheme(), icon = macIcon;
-  const option = (kind, name, image, label, selected)=>`<button type="button" role="radio" class="mac-choice" data-mac-${kind}="${name}" tabindex="${selected ? 0 : -1}" aria-checked="${selected}"><img src="mac-icons/${image}.png" alt="" width="40" height="40"><span>${esc(label)}</span></button>`;
-  const groupLabels = ['macIconDefaultGroup','macTheme_cosmetic','macTheme_beauty','macTheme_ricotta'];
+  // Each theme is shown as a small Ricotta window in its colours (sidebar, the order card, two rows), the way
+  // System Settings shows Light and Dark; each icon as it sits in the Dock.
+  const thumb = name=>`<span class="mac-thumb" data-thumb="${name}" aria-hidden="true"><i class="mac-thumb-side"><b></b><b></b><b></b></i><i class="mac-thumb-page"><b></b><b></b><b></b></i></span>`;
+  const option = (kind, name, art, label, selected)=>`<button type="button" role="radio" class="mac-choice mac-${kind}-choice" data-mac-${kind}="${name}" tabindex="${selected ? 0 : -1}" aria-checked="${selected}">${art}<span>${esc(label)}</span></button>`;
+  const iconArt = name=>`<img src="mac-icons/${name}.png" alt="" width="64" height="64" draggable="false">`;
+  const groupLabels = ['macTheme_ricotta','macTheme_cosmetic','macTheme_beauty'];
   const title = t('macAppearance');
   const {el, close} = openKitchenSheet('mac-picker-sheet', `<div class="sel-title">${esc(title)}</div>
     <div class="mac-picker-content">
-      <section class="mac-theme-controls"><h3>${esc(t('macThemeLabel'))}</h3>
-        <div class="mac-picks" role="radiogroup" aria-label="${esc(t('macThemeLabel'))}">${MAC_THEMES.map(name=>option('theme',name,macThemeIcon(name),t('macTheme_' + name),theme === name)).join('')}</div>
-        <div class="mac-preview-controls"><b>${esc(t('macPreview'))}</b><div class="pill-seg" role="group" aria-label="${esc(t('darkLabel'))}">
+      <section class="mac-theme-controls"><div class="mac-sec-head"><h3>${esc(t('macThemeLabel'))}</h3></div>
+        <div class="mac-picks" role="radiogroup" aria-label="${esc(t('macThemeLabel'))}">${MAC_THEMES.map(name=>option('theme',name,thumb(name),t('macTheme_' + name),theme === name)).join('')}</div>
+        <div class="mac-sec-head mac-preview-controls"><h3>${esc(t('macPreview'))}</h3><div class="pill-seg" role="group" aria-label="${esc(t('darkLabel'))}">
           <button type="button" class="pill-seg-btn" data-preview-mode="light">${esc(t('darkOff'))}</button>
           <button type="button" class="pill-seg-btn" data-preview-mode="dark">${esc(t('darkOn'))}</button></div></div>
         <div class="mac-theme-preview" data-palette="${theme}" inert aria-hidden="true"></div>
       </section>
-      <section class="mac-icon-controls"><h3>${esc(t('macIconLabel'))}</h3>
-        <div class="mac-icon-groups" role="radiogroup" aria-label="${esc(t('macIconLabel'))}">${MAC_ICON_GROUPS.map((names,i)=>`<div class="mac-icon-group"><b>${esc(t(groupLabels[i]))}</b><div class="mac-icon-tiles">${names.map(name=>option('icon',name,name,t('macIcon_' + name),icon === name)).join('')}</div></div>`).join('')}</div>
-        <button type="button" class="btn btn-ghost" data-reset-icon>${esc(t('macResetIcon'))}</button>
+      <section class="mac-icon-controls"><div class="mac-sec-head"><h3>${esc(t('macIconLabel'))}</h3><button type="button" class="mac-reset" data-reset-icon>${esc(t('macResetIcon'))}</button></div>
+        <div class="mac-icon-groups" role="radiogroup" aria-label="${esc(t('macIconLabel'))}">${MAC_ICON_GROUPS.map((names,i)=>`<div class="mac-icon-group"><b>${esc(t(groupLabels[i]))}</b><div class="mac-icon-tiles">${names.map(name=>option('icon',name,iconArt(name),t('macIcon_' + name),icon === name)).join('')}</div></div>`).join('')}</div>
       </section>
     </div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-picker-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-picker-done>${esc(t('apply'))}</button></div>`, title, {returnFocus:trigger});
@@ -4664,6 +4666,7 @@ function openMacPicker(trigger){
   preview.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
   const paintMode = mode=>{
     preview.dataset.mode = mode;
+    el.querySelector('.mac-picker-content').dataset.mode = mode;
     el.querySelectorAll('[data-preview-mode]').forEach(button=>{
       const active = button.dataset.previewMode === mode;
       button.classList.toggle('on', active);
