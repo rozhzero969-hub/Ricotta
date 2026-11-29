@@ -4667,8 +4667,15 @@ function openMacPicker(trigger){
     </div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-picker-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-picker-done>${esc(t('apply'))}</button></div>`, title, {returnFocus:trigger});
   const preview = el.querySelector('.mac-theme-preview');
-  // Use the same Order, transfer and Rico components as Settings tutorials, with fixture data.
-  preview.innerHTML = ['showLastQty','tfAuto','soundRico'].map(settingPreview).join('');
+  // A small Ricotta window in the theme: the top bar with Rico, the order card, one item and the main
+  // button, made of the app's own pieces, so what is shown is what the theme looks like.
+  preview.innerHTML = `<div class="mac-pv-bar"><span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span><span class="mac-pv-rico">${ICON_SPARKLE}<span>Rico</span></span></div>
+    <div class="hero-card order-hero"><div class="hero-copy"><div class="hero-eyebrow">${esc(t('heroEyebrow'))}</div>
+      <div class="hero-stat"><span class="hero-count">3</span><span class="hero-word">${esc(t('heroStatWord')(3))}</span></div>
+      <div class="hero-sub">${esc(t('heroSub')(23, 5))}</div></div>
+      <div class="hero-footer"><span class="draft-state">${esc(t('heroNothingYet'))}</span></div></div>
+    ${settingPreview('showLastQty')}
+    <div class="mac-pv-actions"><span class="btn btn-ghost">${esc(t('cancel'))}</span><span class="btn btn-primary">${esc(t('rrSendNow'))}</span></div>`;
   preview.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
   const paintMode = mode=>{
     preview.dataset.mode = mode;

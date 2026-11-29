@@ -43,7 +43,8 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(await settingsRows(page),[true,1]);
   await page.locator('[data-mac-picker]').click();
   assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty']);
-  assert.equal(await page.locator('.mac-theme-preview .demo-frame').count(),3);
+  assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
+  assert.equal(await page.locator('.mac-theme-preview .rico-spark').count(),1,'and Rico in the theme');
   assert.equal(await page.locator('[data-mac-icon]').count(),10);
   await page.locator('[data-mac-theme=beauty]').click();
   await page.locator('[data-preview-mode=dark]').click();

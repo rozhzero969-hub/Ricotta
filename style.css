@@ -1,3 +1,26 @@
+.rico-spark .rico-gold,.rico-spark .rico-yy{display:none}
+/* Shayda Beauty: Rico in shining gold, with a soft glow and a glint of light on the big star. */
+:is(.theme-beauty,[data-palette=beauty]) .rico-spark .rico-gold{display:inline}
+:is(.theme-beauty,[data-palette=beauty]) .rico-spark .rico-basic{display:none}
+:is(.theme-beauty,[data-palette=beauty]) .rico-spark{filter:drop-shadow(0 0 1.5px #f6d56b88)}
+:is(.theme-beauty,[data-palette=beauty]) .rico-spark .rico-glint{fill:none;stroke:#fffbe6;stroke-width:.7;stroke-linecap:round;opacity:.9}
+/* Shayda Cosmetic: Rico as yin and yang; both stars stay clear, with a fine edge on any background. */
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-basic,:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-shine{display:none}
+/* A preview of one theme inside another (the theme picker) always shows its own Rico. */
+[data-palette=ricotta] .rico-spark .rico-basic{display:inline}
+[data-palette=ricotta] .rico-spark :is(.rico-gold,.rico-yy){display:none}
+[data-palette=beauty] .rico-spark .rico-gold{display:inline}
+[data-palette=beauty] .rico-spark :is(.rico-basic,.rico-yy,.rico-shine){display:none}
+[data-palette=cosmetic] .rico-spark .rico-yy{display:inline}
+[data-palette=cosmetic] .rico-spark :is(.rico-basic,.rico-gold,.rico-shine){display:none}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy{display:inline}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy-light{fill:var(--yy-b)}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy-dark{fill:var(--yy-a)}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy-dot-light{fill:var(--yy-b)}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy-dot-dark{fill:var(--yy-a)}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy-small{fill:var(--yy-a);stroke:var(--yy-b);stroke-width:.35}
+:is(.theme-cosmetic,[data-palette=cosmetic]) .rico-spark .rico-yy-edge{fill:none;stroke:var(--yy-a);stroke-width:.55;stroke-linejoin:round}
+.rico-spark .rico-shine{display:none}
 /* Ricotta Orders -- visual foundation, after Apple's iOS design:
    Apple's system font (SF Pro, SF Arabic) at Apple's text sizes, grouped white cards on a light gray
    page with no borders, hairline separators, translucent bars and sheets, and the Ricotta green as
@@ -3631,34 +3654,48 @@ html.mac-shell.see-through #app .kind-pill.on{color:var(--ink)}
 
 
 /* Only the signed Mac wrapper applies these brand palettes. */
+/* Shayda Cosmetic: black and white, like yin and yang. Light: black cards on white. Dark: white cards on black. */
 html.mac-shell.theme-cosmetic,.mac-theme-preview[data-palette=cosmetic]{
-  --bg:#e9e9ed;--surface:#fdfdfe;--surface-2:#eaeaec;--ink:#1e1e23;--ink-soft:#54545f;--tint:#313138;
-  --accent:#565662;--accent-rgb:86,86,98;--accent-strong:#34343d;--accent-soft:#20202c14;--fill:#20202c0c;
-  --bar:#eeeef1;--hero:linear-gradient(150deg,#595962,#29292f 60%,#19191e);--rico-main:#2c2c36;--rico-small:#fff;--rico-edge:#888893
+  --bg:#f4f4f4;--surface:#ffffff;--surface-2:#ececec;--ink:#0b0b0c;--ink-soft:#5c5c60;--ink-faint:#9a9a9e;--tint:#0b0b0c;
+  --accent:#111112;--accent-rgb:17,17,18;--accent-strong:#000;--accent-soft:#0000000f;--fill:#0000000b;--fill-strong:#00000014;--line:#0000001a;
+  --bar:#f7f7f7;--hero:linear-gradient(150deg,#2c2c2e,#0d0d0e 58%,#000);--hero-ink:#fff;
+  --t-eyebrow:#bdbdc0;--t-word:#e9e9ea;--t-sub:#c4c4c7;--t-foot:#cfcfd2;--on-dark:#fff;
+  --yy-a:#0b0b0c;--yy-b:#ffffff;--rico-edge:#0b0b0c;--deep:#0b0b0c
 }
 html.mac-shell.dark.theme-cosmetic,.mac-theme-preview[data-palette=cosmetic][data-mode=dark]{
-  --bg:#19191d;--surface:#27272d;--surface-2:#313138;--ink:#fafafa;--ink-soft:#c7c7d0;--tint:#f2f2f8;
-  --accent:#b5b5c4;--accent-rgb:181,181,196;--accent-strong:#696975;--accent-soft:#ffffff1c;--fill:#ffffff12;
-  --bar:#212126;--hero:linear-gradient(150deg,#55555f,#2e2e36 47%,#202025);--rico-main:#f5f5fd;--rico-small:#27272e;--rico-edge:#b5b5c4
+  --bg:#000;--surface:#141415;--surface-2:#1f1f21;--ink:#fafafa;--ink-soft:#b4b4b8;--ink-faint:#7a7a7e;--tint:#fafafa;
+  --accent:#f2f2f2;--accent-rgb:242,242,242;--accent-strong:#fff;--accent-soft:#ffffff17;--fill:#ffffff10;--fill-strong:#ffffff1c;--line:#ffffff1f;
+  --bar:#0a0a0b;--hero:linear-gradient(150deg,#ffffff,#ececee 55%,#d6d6d9);--hero-ink:#0b0b0c;
+  --t-eyebrow:#5c5c60;--t-word:#2a2a2c;--t-sub:#4a4a4e;--t-foot:#3a3a3e;--on-dark:#0b0b0c;
+  --yy-a:#fafafa;--yy-b:#0b0b0c;--rico-edge:#fafafa;--deep:#fafafa
 }
+/* Shayda Beauty: true gold. Light: white and gold. Dark: a soft dark green (never heavy) and gold. */
 html.mac-shell.theme-beauty,.mac-theme-preview[data-palette=beauty]{
-  --bg:#e4eee9;--surface:#f8fcf9;--surface-2:#ebf3ed;--ink:#172f29;--ink-soft:#425e53;--tint:#255646;
-  --accent:#386858;--accent-rgb:56,104,88;--accent-strong:#235444;--accent-soft:#2657471a;--fill:#183f3210;
-  --bar:#e5efe9;--hero:linear-gradient(145deg,#386658,#274c41 72%);--gold:#d4ae48;--rico-edge:#725818
+  --bg:#faf8f3;--surface:#ffffff;--surface-2:#f4efe2;--ink:#1f1a10;--ink-soft:#6c5f45;--ink-faint:#a3977c;--tint:#9b6f16;
+  --accent:#b8862b;--accent-rgb:184,134,43;--accent-strong:#8c6312;--accent-soft:#b8862b1f;--fill:#7a5a1410;--fill-strong:#7a5a141c;--line:#7a5a1421;
+  --bar:#f8f4ea;--hero:linear-gradient(135deg,#fff3c4 0%,#ecc75c 30%,#c8962f 52%,#f1d27a 74%,#b07f22 100%);--hero-ink:#2b1f08;
+  --t-eyebrow:#5e430d;--t-word:#3a2a09;--t-sub:#5a4416;--t-foot:#4d3a10;--on-dark:#3a2a09;--gold:#c9952f;--rico-edge:#8a5f12;--deep:#6e4b0c
 }
 html.mac-shell.dark.theme-beauty,.mac-theme-preview[data-palette=beauty][data-mode=dark]{
-  --bg:#18372f;--surface:#23473d;--surface-2:#2c5147;--ink:#f7fbf8;--ink-soft:#c5d9cf;--tint:#f3db91;
-  --accent:#e2c16a;--accent-rgb:226,193,106;--accent-strong:#376252;--accent-soft:#f4d58024;--fill:#d6f3e513;
-  --bar:#214239;--hero:linear-gradient(145deg,#3c695c,#284e43);--gold:#f5d97b;--rico-edge:#9e7731
+  --bg:#131a17;--surface:#1b2420;--surface-2:#232e29;--ink:#f6f1e2;--ink-soft:#c8bf9f;--ink-faint:#8f876c;--tint:#ecc96a;
+  --accent:#e2bb55;--accent-rgb:226,187,85;--accent-strong:#c9a03c;--accent-soft:#e2bb5524;--fill:#f3e6c012;--fill-strong:#f3e6c01e;--line:#f3e6c01f;
+  --bar:#161e1b;--hero:linear-gradient(145deg,#2a3833,#1a2421 70%);--hero-ink:#f6f1e2;
+  --t-eyebrow:#e9c86a;--t-word:#f3e6c0;--t-sub:#cfc4a2;--t-foot:#d8cba3;--on-dark:#e9c86a;--gold:#e9c86a;--rico-edge:#c8952f;--deep:#f3e6c0
 }
-html.mac-shell:is(.theme-cosmetic,.theme-beauty) .order-hero,.mac-theme-preview .order-hero{background:var(--hero);color:#fff}
-html.mac-shell.theme-beauty .order-hero{box-shadow:inset 0 0 0 1px var(--gold)}
-html.mac-shell.theme-beauty .navbtn svg:not(.rico-spark){color:#856319}
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .hero-card,.mac-theme-preview .order-hero{background:var(--hero);color:var(--hero-ink,#fff)}
+html.mac-shell.theme-beauty .hero-card{box-shadow:inset 0 0 0 1px #ffffff55,0 10px 30px -18px #8c631299}
+html.mac-shell.dark.theme-beauty .hero-card{box-shadow:inset 0 0 0 1px #e9c86a59}
+html.mac-shell.theme-cosmetic .hero-card .rr-ctl,html.mac-shell.theme-beauty .hero-card .rr-ctl{background:color-mix(in srgb,var(--hero-ink) 14%,transparent);color:var(--hero-ink)}
+/* Primary buttons: solid black or white (Cosmetic), polished gold (Beauty). */
+html.mac-shell.theme-cosmetic .btn-primary,html.mac-shell.see-through.theme-cosmetic #app .btn-primary:not(.danger){background:#0b0b0c;color:#fff}
+html.mac-shell.dark.theme-cosmetic .btn-primary,html.mac-shell.dark.see-through.theme-cosmetic #app .btn-primary:not(.danger){background:#fafafa;color:#0b0b0c}
+html.mac-shell.theme-beauty .btn-primary,html.mac-shell.see-through.theme-beauty #app .btn-primary:not(.danger){background:linear-gradient(135deg,#fbe9a6,#e2b64c 45%,#c28d27 70%,#eccb6a);color:#2b1f08;box-shadow:inset 0 1px 0 #fff8d9aa,0 1px 2px #8c631233}
+html.mac-shell.theme-beauty .navbtn svg:not(.rico-spark){color:#9b6f16}
 html.mac-shell.dark.theme-beauty .navbtn svg:not(.rico-spark){color:var(--gold)}
-html.mac-shell.theme-beauty .btn-primary,html.mac-shell.see-through.theme-beauty #app .btn-primary:not(.danger){background:linear-gradient(146deg,#f8e6aa,#e1bd5b 68%,#cc9c3d);color:#21392e}
-html.mac-shell.dark.see-through.theme-beauty{--g-window:#193b32c2;--g-panel:#295043bb;--g-card:#264a40c9;--g-sticky:#22483cec;--g-primary:#efce76;--g-on-primary:#19372f}
-html.mac-shell.see-through:not(.dark).theme-beauty{--g-window:#e3efe9d9;--g-panel:#f4fbf6c9;--g-card:#f9fdfaab;--g-primary:#265747;--g-on-primary:#fff}
-html.mac-shell.dark.see-through.theme-cosmetic{--g-window:#242429bd;--g-panel:#2e2e35b0;--g-card:#33333ac9;--g-sticky:#28282df0}
+html.mac-shell.dark.see-through.theme-beauty{--g-window:#131a17c4;--g-panel:#1d2723bb;--g-card:#212c27c9;--g-sticky:#18211dec;--g-primary:#e2bb55;--g-on-primary:#2b1f08}
+html.mac-shell.see-through:not(.dark).theme-beauty{--g-window:#fbf8f0d9;--g-panel:#ffffffc9;--g-card:#ffffffb3;--g-primary:#b8862b;--g-on-primary:#fff}
+html.mac-shell.dark.see-through.theme-cosmetic{--g-window:#000000bd;--g-panel:#151516b0;--g-card:#1c1c1ec9;--g-sticky:#0c0c0df0;--g-primary:#fafafa;--g-on-primary:#0b0b0c}
+html.mac-shell.see-through:not(.dark).theme-cosmetic{--g-window:#f6f6f6d9;--g-panel:#ffffffc9;--g-card:#ffffffb3;--g-primary:#0b0b0c;--g-on-primary:#fff}
 html.mac-shell.see-through #app .rr-edit .rr-sum{background:none;border:0;border-top:1px solid var(--line);box-shadow:none;border-radius:0}
 html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 /* Settings > Look > Theme and app icon (the Mac app only). The row opens one sheet, laid out like macOS
@@ -3704,10 +3741,10 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 .mac-thumb-page b:first-child{position:relative;height:30px;border-radius:5px;background:var(--t-hero);box-shadow:inset 0 0 0 1px var(--t-edge)}
 .mac-thumb-page b:first-child::after{content:'';position:absolute;inset-inline-start:7px;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--t-dot)}
 [data-mode=dark] .mac-thumb{--t-page:#000;--t-side:#1C1C1E;--t-row:#1C1C1E;--t-line:rgba(255,255,255,.1);--t-text:rgba(235,235,245,.2);--t-pick:rgba(52,194,122,.3)}
-.mac-thumb[data-thumb=cosmetic]{--t-page:#E9E9ED;--t-side:#FDFDFE;--t-row:#FDFDFE;--t-pick:rgba(32,32,44,.12);--t-hero:linear-gradient(150deg,#595962,#19191E);--t-dot:#D8D8E0}
-[data-mode=dark] .mac-thumb[data-thumb=cosmetic]{--t-page:#19191D;--t-side:#27272D;--t-row:#27272D;--t-pick:rgba(255,255,255,.14);--t-hero:linear-gradient(150deg,#55555F,#202025)}
-.mac-thumb[data-thumb=beauty]{--t-page:#E4EEE9;--t-side:#F8FCF9;--t-row:#F8FCF9;--t-text:rgba(37,86,70,.2);--t-pick:rgba(212,174,72,.32);--t-hero:linear-gradient(145deg,#386658,#274C41);--t-dot:#E1BD5B;--t-edge:#D4AE48}
-[data-mode=dark] .mac-thumb[data-thumb=beauty]{--t-page:#18372F;--t-side:#23473D;--t-row:#23473D;--t-text:rgba(214,243,229,.16);--t-pick:rgba(245,217,123,.26);--t-hero:linear-gradient(145deg,#3C695C,#284E43);--t-edge:#F5D97B}
+.mac-thumb[data-thumb=cosmetic]{--t-page:#F4F4F4;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(0,0,0,.1);--t-text:rgba(0,0,0,.18);--t-pick:rgba(0,0,0,.12);--t-hero:linear-gradient(150deg,#2C2C2E,#000);--t-dot:#FFFFFF}
+[data-mode=dark] .mac-thumb[data-thumb=cosmetic]{--t-page:#000;--t-side:#141415;--t-row:#141415;--t-line:rgba(255,255,255,.12);--t-text:rgba(255,255,255,.2);--t-pick:rgba(255,255,255,.16);--t-hero:linear-gradient(150deg,#FFFFFF,#D6D6D9);--t-dot:#0B0B0C}
+.mac-thumb[data-thumb=beauty]{--t-page:#FAF8F3;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(122,90,20,.14);--t-text:rgba(122,90,20,.2);--t-pick:rgba(201,149,47,.28);--t-hero:linear-gradient(135deg,#FFF3C4,#ECC75C 30%,#C8962F 52%,#F1D27A 74%,#B07F22);--t-dot:#3A2A09;--t-edge:rgba(255,255,255,.4)}
+[data-mode=dark] .mac-thumb[data-thumb=beauty]{--t-page:#131A17;--t-side:#1B2420;--t-row:#1B2420;--t-line:rgba(243,230,192,.12);--t-text:rgba(243,230,192,.18);--t-pick:rgba(226,187,85,.28);--t-hero:linear-gradient(145deg,#2A3833,#1A2421);--t-dot:#E9C86A;--t-edge:#E9C86A}
 .mac-theme-choice[aria-checked=true] .mac-thumb,.mac-theme-choice:focus-visible .mac-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--tint)}
 @media (hover:hover) and (pointer:fine){.mac-theme-choice:not([aria-checked=true]):hover .mac-thumb{box-shadow:0 0 0 1px var(--line-strong),0 4px 12px -4px rgba(0,0,0,.2)}}
 /* The live preview: real Order, Transfers and Rico components with sample data, in the chosen theme. The
@@ -3945,3 +3982,32 @@ html.dark .rc-kind.free{color:#8ec2ff}
 .mac-notif-row .btn{flex:none;min-height:34px;padding:0 14px;font-size:.9375rem}
 .mac-notif-state{flex:none;font-size:.9375rem;color:var(--ok-ink);font-weight:500}
 html.dark .mac-notif-state{color:var(--ok)}
+
+/* Text on the theme's own chips and switch thumbs: always readable (white on black, black on white, dark on gold). */
+html.mac-shell.dark.theme-cosmetic{--on-accent:#0b0b0c}
+html.mac-shell.dark.theme-beauty{--on-accent:#2b1f08}
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .tab-pill.active{color:var(--on-accent,#fff)}
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-pill.on{color:var(--hero-ink,#fff)}
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-badge{color:var(--on-accent,#fff)}
+
+/* The theme picker's preview: a small window in the chosen theme (bar with Rico, order card, a row, buttons). */
+.mac-theme-preview{display:grid;gap:12px;padding:14px;border-radius:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);overflow:hidden}
+.mac-pv-bar{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+.mac-pv-bar .brand{font-size:1.15rem}
+.mac-pv-rico{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--fill);font-weight:600;font-size:.875rem;color:var(--ink)}
+.mac-pv-rico .rico-spark{width:18px;height:18px}
+.mac-theme-preview .hero-card{margin:0}
+.mac-pv-actions{display:flex;justify-content:flex-end;gap:8px}
+.mac-pv-actions .btn{min-height:36px;padding:0 16px;font-size:.9375rem;pointer-events:none}
+.mac-theme-preview .order-hero .hero-copy{min-width:0}
+.mac-theme-preview .demo-label{display:none}
+.mac-theme-preview .supplier-items-grid>:nth-child(n+2){display:none}
+.mac-theme-preview .supplier-items-grid{grid-template-columns:1fr}
+/* Primary buttons inside a theme preview follow that theme, not the app's own. */
+.mac-theme-preview[data-palette=cosmetic] .btn-primary{background:#0b0b0c;color:#fff}
+.mac-theme-preview[data-palette=cosmetic][data-mode=dark] .btn-primary{background:#fafafa;color:#0b0b0c}
+.mac-theme-preview[data-palette=beauty] .btn-primary{background:linear-gradient(135deg,#fbe9a6,#e2b64c 45%,#c28d27 70%,#eccb6a);color:#2b1f08}
+.mac-theme-preview[data-palette=ricotta] .btn-primary{background:var(--accent-strong);color:#fff}
+.mac-theme-preview .order-hero{padding:14px 16px 12px;gap:8px}
+.mac-theme-preview .hero-count{font-size:1.75rem}
+.mac-theme-preview .hero-footer{padding-top:8px}

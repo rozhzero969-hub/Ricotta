@@ -12,13 +12,18 @@ const GLYPH_UPDATE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const GLYPH_REFRESH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>`;
 const ICON_MORE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>`;
 /* Rico's sparkle: a four-pointed star with a small one beside it (his pill in the top bar, his screen,
-   and "Read the list" on Transfers), in the current text colour. */
+   and "Read the list" on Transfers), in the current text colour. Shayda Beauty draws it in shining gold,
+   Shayda Cosmetic as yin and yang: the big star half black, half white around an S, with a dot of each. */
 function ricoSparkSvg(color){
   const large = 'M10.5 3.5c.8 5.2 2.8 7.2 8 8-5.2.8-7.2 2.8-8 8-.8-5.2-2.8-7.2-8-8 5.2-.8 7.2-2.8 8-8Z';
   const small = 'M19 1.8c.35 2.1 1.1 2.85 3.2 3.2-2.1.35-2.85 1.1-3.2 3.2-.35-2.1-1.1-2.85-3.2-3.2 2.1-.35 2.85-1.1 3.2-3.2Z';
   return `<svg class="rico-spark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="${color}">
     <path class="rico-basic rico-main" d="${large}"/><path class="rico-basic rico-small" d="${small}"/>
-    <path class="rico-shine" d="M6.8 11c1.6-.6 2.6-1.6 3.1-3.1"/><path class="rico-gold" fill="url(#rico-gold)" stroke="#816021" stroke-width=".6" d="${large}"/><path class="rico-gold" fill="url(#rico-gold)" stroke="#816021" stroke-width=".45" d="${small}"/></svg>`;
+    <path class="rico-shine" d="M6.8 11c1.6-.6 2.6-1.6 3.1-3.1"/><path class="rico-gold" fill="url(#rico-gold)" stroke="#8a5f12" stroke-width=".55" d="${large}"/><path class="rico-gold" fill="url(#rico-gold)" stroke="#8a5f12" stroke-width=".4" d="${small}"/>
+    <path class="rico-gold rico-glint" d="M10.5 6.2c.3 1.9 1 2.7 2.4 3.1"/>
+    <path class="rico-yy rico-yy-light" d="${large}"/><path class="rico-yy rico-yy-dark" clip-path="url(#rico-yy)" d="${large}"/>
+    <circle class="rico-yy rico-yy-dot-light" cx="10.5" cy="14" r=".72"/><circle class="rico-yy rico-yy-dot-dark" cx="10.5" cy="9" r=".72"/>
+    <path class="rico-yy rico-yy-small" d="${small}"/><path class="rico-yy rico-yy-edge" d="${large}"/></svg>`;
 
 }
 const ICON_SPARKLE = ricoSparkSvg('currentColor');
