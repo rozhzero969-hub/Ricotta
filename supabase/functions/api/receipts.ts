@@ -96,7 +96,7 @@ export async function lastPrices(db: any) {
 function receiptRetry(r: any) {
   return r.sent_at && (r.log ?? []).find((entry: any) => entry.retry === true && Date.parse(entry.at) === Date.parse(r.sent_at));
 }
-const freshPhoto = (r: any) => receiptPhotos(r).some((p: any) => p.kind === "before");
+const freshPhoto = (r: any) => receiptPhotos(r).some((p: any) => p.kind === "before" && !!p.at);
 function receiptPhotos(r: any) {
   return (r.photos ?? []).filter((photo: any) => !r.sent_at || !photo.at || Date.parse(photo.at) >= Date.parse(r.sent_at));
 }

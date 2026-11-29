@@ -97,10 +97,11 @@ export async function sendTransfer(db: any, r: any, who: string, confirm: unknow
   const auto = await movesWithoutAsking(db, who);
   if (typeof expectAuto === "boolean" && expectAuto !== auto) return { error: "approval_setting_changed", extra: { auto } };
   const prior = [r.pressed_at, r.prior_pressed_at].filter(Boolean).sort().at(-1) ?? null;
+  const at = now(); // one clock read, so the approval is never a moment older than the send
   const { data: sent, error } = await tt(db).update({
-    auto, approved_by: auto ? who : null, approved_at: auto ? now() : null,
-    status: "queued", warnings, problem: null, pressed_at: null, prior_pressed_at: prior, sent_at: now(), for_day: forDay,
-    version: r.version + 1, updated_at: now(), ...(source ? { source } : {}),
+    auto, approved_by: auto ? who : null, approved_at: auto ? at : null,
+    status: "queued", warnings, problem: null, pressed_at: null, prior_pressed_at: prior, sent_at: at, for_day: forDay,
+    version: r.version + 1, updated_at: at, ...(source ? { source } : {}),
     log: [...(r.log ?? []), logEntry(`Sent to Rico by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}${r.yesterday ? " (record for yesterday)" : ""}${auto ? ", to move without asking again" : ""}`, who)],
   }).eq("id", r.id).eq("version", r.version).select("*").maybeSingle();
   if (error || !sent) return { error: error ? "send_failed" : "changed_elsewhere", status: error ? 503 : 409 };

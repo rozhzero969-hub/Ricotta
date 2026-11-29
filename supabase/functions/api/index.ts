@@ -1357,6 +1357,8 @@ Deno.serve(async (req) => {
       if(key === "ricoInlineWindow" && !rozha) return fail("forbidden",403);
       if(s.account === "ahmad" && !can(s,"order") && ["showLastQty","compactRows","soundQty","soundSent","soundMilestone","soundUndo","milestones","pinnedSuppliers","swipe"].includes(key)) return fail("forbidden",403);
       if(s.account === "ahmad" && !can(s,"assistant") && ["ricoSheet","ricoStyle","ricoAutoStart","soundRico"].includes(key)) return fail("forbidden",403);
+      // Only Rozh and Yunis can approve a transfer, so only they can send one that moves without asking.
+      if(key === "tfAuto" && value === true && !["rozha","yunis"].includes(s.account)) return fail("forbidden",403);
       if(s.account === "ahmad" && !can(s,"transfers") && key === "tfAuto") return fail("forbidden",403);
       if(s.account === "ahmad" && !can(s,"manage") && key === "tables") return fail("forbidden",403);
       const ok_ = SETTING_KEYS.has(key) ? typeof value === "boolean"
