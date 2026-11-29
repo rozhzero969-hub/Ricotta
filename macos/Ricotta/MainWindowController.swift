@@ -337,7 +337,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url.map(RicottaNavigation.isAppPage) == true else { return }
         if let event = message.body as? [String: Any], event["kind"] as? String == "rico-reminder",
-           let id = event["id"] as? String, UUID(uuidString: id) != nil, let body = event["body"] as? String {
+           let id = event["id"] as? String, RicottaNavigation.isReminderId(id), let body = event["body"] as? String {
             deliverReminder(id: id, body: body)
             return
         }

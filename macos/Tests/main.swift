@@ -23,5 +23,11 @@ expect(RicottaNavigation.isAppOrigin(protocol: "https", host: "rozhzero969-hub.g
 expect(!RicottaNavigation.isAppOrigin(protocol: "https", host: "evil.example", port: 0), "other origins may not")
 expect(!RicottaNavigation.isAppOrigin(protocol: "http", host: "rozhzero969-hub.github.io", port: 0), "plain http may not")
 expect(!RicottaNavigation.isAppPage(URL(string: "http://127.0.0.1:8765/")!), "no local Lab without the debug override")
+for id in ["1", "4821", "77918325-8ee5-49e9-b91f-e4fbf4ed7540", "rico-abc-12", String(repeating: "9", count: 64)] {
+    expect(RicottaNavigation.isReminderId(id), "reminder id \(id)")
+}
+for id in ["", "12 3", "1;2", "a/b", "é1", "<b>", "1\n2", String(repeating: "9", count: 65)] {
+    expect(!RicottaNavigation.isReminderId(id), "reject reminder id \(id)")
+}
 checkChoices()
 print("PASS (Mac): Ricotta page boundaries, external schemes, export origins and Cloudflare frames")
