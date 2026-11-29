@@ -2044,6 +2044,8 @@ function focusAppSearch(){
   if(box){ box.focus(); box.select?.(); return; }
   if(typeof openSpotlight === 'function') openSpotlight();
 }
+/* Whether macOS lets the Mac app show alerts: null until the app has said (asked when Scheduled opens). */
+let macNotifications = null;
 window.addEventListener('ricotta-mac', e=>{
   if(!macShell()) return;
   const word = e.detail;
@@ -2056,6 +2058,10 @@ window.addEventListener('ricotta-mac', e=>{
     if(view === 'report' && state.account && canOpen('history')){ goView('history'); openReportSheet(); }
     else if(state.account && canOpen(view)) goView(view);
     else if(!state.account) pendingMacWidget = view;
+  }
+  else if(word === 'notifications-on' || word === 'notifications-off'){
+    macNotifications = word === 'notifications-on';
+    window.dispatchEvent(new CustomEvent('ricotta-mac-notifications'));
   }
   else if(word === 'settings' && state.account && canOpen('settings')) goView('settings');
   else if(word === 'find' && state.account) focusAppSearch();

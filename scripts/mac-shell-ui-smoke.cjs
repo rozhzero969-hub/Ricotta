@@ -85,6 +85,20 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   const id = '77918325-8ee5-49e9-b91f-e4fbf4ed7540';
   await page.evaluate(id=>ricoSetInbox([{id,kind:'routine',at:new Date().toISOString(),en:'Do your receipts',read:false}]),id);
   assert.deepEqual(await page.evaluate(()=>window.__posted.find(x=>x?.kind==='rico-reminder')),{kind:'rico-reminder',id,body:'Do your receipts'});
+  // Scheduled asks macOS whether alerts are on, and offers Turn on only when they are off.
+  await page.evaluate(()=>{goView('assistant');openRicoScheduled();});
+  const sched = page.locator('.sched-sheet:not(.out)');
+  await sched.waitFor();
+  assert.equal(await page.evaluate(()=>window.__posted.includes('notifications-status')),true,'asks macOS');
+  const macSay = w=>page.evaluate(w=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:w})),w);
+  await macSay('notifications-on');
+  assert.equal(await sched.locator('.sched-delivery').count(),0,'no Turn on when alerts are already on');
+  await macSay('notifications-off');
+  await sched.locator('[data-sched-notify]').click();
+  assert.equal(await page.evaluate(()=>window.__posted.includes('enable-rico-notifications')),true);
+  await macSay('notifications-on');
+  await sched.locator('.sched-delivery').waitFor({state:'detached'});
+  await page.keyboard.press('Escape'); await sched.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);await ctx.close();}
  // Desktop tooltip uses real Order controls, and all 22 scenes render without duplicate live IDs.
  {const {ctx,page,errors}=await open({});

@@ -10,6 +10,7 @@ enum PageCommand: String {
     case settings, find
     case seeThroughOn = "see-through-on", seeThroughOff = "see-through-off"
     case fullScreenOn = "full-screen-on", fullScreenOff = "full-screen-off"
+    case notificationsOn = "notifications-on", notificationsOff = "notifications-off"
 }
 
 /// The one window: the Mac's blurred window material (the desktop shows through it), Ricotta's page on
@@ -363,11 +364,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         }
         guard let word = message.body as? String else { return }
         switch word {
+        case "notifications-status":
+            // The page asks whether macOS lets Ricotta show alerts, so it never asks to turn them on again.
+            UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
+                let on = [.authorized, .provisional].contains(settings.authorizationStatus)
+                DispatchQueue.main.async { self?.send(on ? .notificationsOn : .notificationsOff) }
+            }
         case "enable-rico-notifications":
             let center = UNUserNotificationCenter.current()
             center.delegate = self
             center.requestAuthorization(options: [.alert, .sound]) { [weak self] allowed, _ in
                 DispatchQueue.main.async {
+                    self?.send(allowed ? .notificationsOn : .notificationsOff)
                     if allowed { self?.deliverReminder(id: UUID().uuidString, body: String(localized: "Rico reminders are on."), remember: false) }
                     else {
                         let alert = NSAlert()

@@ -88,13 +88,39 @@ function routineLabel(r){
   const what = r.kind === 'ask' ? t('schedKindAsk') : r.kind === 'prepare_order' ? t('routinePrepareFor')((r.supplierIds || []).map(id=>supplierName(id) || '').filter(Boolean).join(', ') || r.suppliers?.join(', ') || '') : t('routineRemind');
   return `${what} · ${days} ${formatStoredIraqTime(r.time)}`;
 }
+/* When a task runs next, as a time (Baghdad clock, +03:00 all year): its date for a one-off, the next of
+   its days at its time for a repeating one. null when paused or never. */
+function routineNextAt(r){
+  if(r.runAt) return Date.parse(r.runAt) || null;
+  if(!r.enabled || !r.days?.length || !/^\d{2}:\d{2}$/.test(r.time || '')) return null;
+  const now = erbilNow(), [h, m] = r.time.split(':').map(Number), at = h * 60 + m;
+  for(let i = 0; i < 8; i++){
+    const wd = (now.weekday + i) % 7;
+    if(!r.days.includes(wd) || (i === 0 && at <= now.minutes)) continue;
+    const day = new Date(Date.parse(now.date + 'T00:00:00+03:00') + i * 86400_000);
+    return day.getTime() + at * 60_000;
+  }
+  return null;
+}
+/* "Next: today 9:00 AM", "Next: tomorrow 7:00 AM", "Next: Thu 9:00 AM". */
+function routineNextLabel(r){
+  const at = routineNextAt(r);
+  if(!at || at < Date.now()) return '';
+  const day = erbilDate(new Date(at).toISOString()), today = erbilNow().date;
+  const tomorrow = erbilDate(new Date(Date.now() + 86400_000).toISOString());
+  const time = formatIraqDateTime(new Date(at).toISOString(), {hour:'numeric', minute:'2-digit'});
+  const when = day === today ? t('schedToday') : day === tomorrow ? t('schedTomorrow') : formatIraqDateTime(new Date(at).toISOString(), {weekday:'short'});
+  return t('schedNext')(when + ' ' + time);
+}
 /* Creating a schedule starts in chat. This sheet manages the saved tasks. */
 function openRicoScheduled(){
   const days = t('routineDays'), isMac = window.RICOTTA_MAC_SHELL === true;
+  // Only when alerts are really off: on the Mac, macOS is asked (the box appears only if it says no);
+  // in a browser, this phone's push subscription decides.
   const showWebPush = !isMac && !pushStatus.subscribed && pushStatus.supported && !(pushStatus.ios && !pushStatus.standalone);
-  const delivery = isMac || showWebPush
+  const delivery = (isMac && macNotifications === false) || showWebPush
     ? `<div class="sched-delivery"><span>${esc(t(isMac ? 'schedMacDelivery' : 'schedPushDelivery'))}</span><button type="button" class="btn btn-ghost" data-sched-notify>${esc(t('notifEnable'))}</button></div>`
-    : !pushStatus.subscribed ? `<p class="sched-delivery">${esc(t('schedInboxDelivery'))}</p>` : '';
+    : !isMac && !pushStatus.subscribed ? `<p class="sched-delivery">${esc(t('schedInboxDelivery'))}</p>` : '';
   const opener = document.activeElement;
   const {el, close} = openKitchenSheet('sched-sheet', `<div class="sched-head"><div class="sel-title">${esc(t('schedTitle'))}</div><button type="button" class="btn btn-primary sched-new" data-sched-new>${esc(t('schedNew'))}</button></div>
     <div class="notif-sub">${esc(t('schedChatHint'))}</div>${delivery}
@@ -126,12 +152,15 @@ function openRicoScheduled(){
     title.focus({preventScroll:true});
   };
   const paint = rows=>{
+    // The next one to run first; paused ones last.
+    rows = [...rows].sort((a, b)=>(routineNextAt(a) ?? Infinity) - (routineNextAt(b) ?? Infinity));
     loaded = rows;
     list.className = 'sched-list';
-    list.innerHTML = rows.length ? rows.map(r=>`<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span><b dir="auto">${esc(r.text)}</b><small>${esc(routineLabel(r))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small></span>
+    list.innerHTML = rows.length ? rows.map(r=>{ const next = routineNextLabel(r);
+      return `<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span><b dir="auto">${esc(r.text)}</b><small>${esc(routineLabel(r))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small>${next ? `<small class="sched-next">${esc(next)}</small>` : ''}</span>
       ${r.runAt ? '' : `<input type="checkbox" role="switch" class="mem-switch" data-sched-on="${esc(r.id)}" ${r.enabled ? 'checked' : ''} aria-label="${esc(r.text)}">`}
       <button type="button" class="icon-btn" data-sched-edit="${esc(r.id)}" aria-label="${esc(t('schedEdit'))}">${ICON_EDIT_ITEM}</button>
-      <button type="button" class="icon-btn danger" data-sched-del="${esc(r.id)}" aria-label="${esc(t('routineDelete'))}">${ICON_DELETE}</button></div>`).join('') : `<div class="empty-mini">${esc(t('schedNone'))}</div>`;
+      <button type="button" class="icon-btn danger" data-sched-del="${esc(r.id)}" aria-label="${esc(t('routineDelete'))}">${ICON_DELETE}</button></div>`; }).join('') : `<div class="empty-mini">${esc(t('schedNone'))}</div>`;
     list.querySelectorAll('[data-sched-on]').forEach(b=>b.onchange = async ()=>{
       const on = b.checked; b.disabled = true;
       const r = await api('rico-routines/' + b.dataset.schedOn, {method:'PUT', body:{enabled:on}});
@@ -148,6 +177,20 @@ function openRicoScheduled(){
     }));
   };
   const load = async ()=>{ const r = await apiCached('rico-routines'); if(el.isConnected){ if(r.ok) paint(r.data || []); else list.textContent = t('saveFailed'); } };
+  if(isMac){
+    // Ask macOS each time the sheet opens; show or hide the box when it answers (and after turning on).
+    const sync = ()=>{
+      if(!el.isConnected) return removeEventListener('ricotta-mac-notifications', sync);
+      const box = el.querySelector('.sched-delivery');
+      if(macNotifications === false && !box){
+        el.querySelector('.notif-sub').insertAdjacentHTML('afterend', `<div class="sched-delivery"><span>${esc(t('schedMacDelivery'))}</span><button type="button" class="btn btn-ghost" data-sched-notify>${esc(t('notifEnable'))}</button></div>`);
+        bindNotify();
+      } else if(macNotifications !== false && box) box.remove();
+    };
+    addEventListener('ricotta-mac-notifications', sync);
+    window.webkit?.messageHandlers?.ricotta?.postMessage('notifications-status');
+  }
+  const bindNotify = ()=>{
   const notifyBtn = el.querySelector('[data-sched-notify]');
   if(notifyBtn) notifyBtn.onclick = ()=>withBusy(notifyBtn,async ()=>{
     if(isMac){ window.webkit?.messageHandlers?.ricotta?.postMessage('enable-rico-notifications'); return; }
@@ -155,6 +198,8 @@ function openRicoScheduled(){
     if(result.ok){ notifyBtn.closest('.sched-delivery')?.remove(); toast(t('schedPushReady'), 'ok'); }
     else toast(t('schedInboxDelivery'), 'warn');
   });
+  };
+  bindNotify();
   newBtn.onclick = ()=>{
     close();
     if(state.view !== 'assistant') goView('assistant');

@@ -3935,3 +3935,7 @@ html.dark .st.rc-free{background:rgba(100,170,255,.16);color:#8ec2ff}
 html.dark .rc-kind.free{color:#8ec2ff}
 .rc-kind-seg{margin:6px 0 4px}
 .rc-stock-field>label{display:block;margin-top:12px}
+
+/* Scheduled: when each task runs next, under its rule. */
+.sched-next{display:block;margin-top:2px;color:var(--tint);font-weight:500}
+.mem-routine.off .sched-next{display:none}
