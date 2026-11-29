@@ -630,7 +630,7 @@ function applyData(d){
   applyFeatures();
   carryOverLocalSettings();
   ricoAutoStart();
-  setTimeout(()=>{ checkMilestones(); maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
+  setTimeout(()=>{ maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
   state.sharedDraft = d.draft || null;
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);

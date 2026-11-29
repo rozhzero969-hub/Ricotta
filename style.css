@@ -1788,9 +1788,6 @@ html.rtl .p-eyebrow{letter-spacing:0}
 .trend-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:.9375rem}
 .trend-row small{display:block;font-size:.75rem;color:var(--ink-soft)}
 .spark{flex:none;color:var(--tint)}
-.milestones{display:flex;flex-wrap:wrap;gap:6px}
-.milestone{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 10px;border-radius:15px;background:var(--surface-2);font-size:.8125rem;color:var(--ink-soft)}
-.milestone.got{background:var(--accent-soft);color:var(--tint);font-weight:600}
 .months-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .month-pdf{margin-top:10px}
 .compare-pick{display:flex;gap:8px;margin:10px 0}

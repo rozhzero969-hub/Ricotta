@@ -124,7 +124,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
    return {id, empty:!template.content.querySelector('.demo-screen')?.children.length,
     hasId:!!template.content.querySelector('.setting-demo [id]:not(linearGradient)'),text:template.content.textContent};
   }));
-  assert.equal(previews.length,22);
+  assert.equal(previews.length,21);
   previews.forEach(({id,empty,hasId,text})=>{
    assert.equal(empty,false,id);assert.equal(hasId,false,id);assert.doesNotMatch(text,/undefined|NaN/,id);
   });

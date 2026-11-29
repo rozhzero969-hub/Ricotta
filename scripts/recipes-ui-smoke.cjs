@@ -190,7 +190,7 @@ try{for(const width of [390,1440])for(const lang of ['en','ku','ar']){
  await shot('stock');
  // Settings: only what is his; Feature access as name, hint under it and the value on the right.
  await page.evaluate(()=>goView('settings'));await page.locator('.settings-page').waitFor();
- for(const id of ['soundSent','swipe','milestones','tables'])assert.equal(await page.locator(`[data-feature="${id}"]`).count(),0,id+' is hidden for Ahmad');
+ for(const id of ['soundSent','swipe','tables'])assert.equal(await page.locator(`[data-feature="${id}"]`).count(),0,id+' is hidden for Ahmad');
  assert.equal(await page.locator('[data-feature="recipeAlerts"]').count(),1,'recipe alerts switch');
  assert.equal(await page.locator('#tourBtn').count(),0,'no Order tour in Help');
  assert.equal(await page.locator('#rcTourBtn').count(),1,'the Recipes tour in Help');
