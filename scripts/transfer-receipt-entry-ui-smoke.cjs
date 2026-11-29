@@ -104,9 +104,9 @@ async function run(){
     await page.locator('#orderResults').waitFor();
     await page.locator('#splash').waitFor({state:'detached'});
     await page.evaluate(()=>goView('stock'));
-    await page.locator('.stk-value-total').waitFor();
-    assert.match(await page.locator('.stk-value-card').innerText(),/30,000/);
-    assert.match(await page.locator('.stk-value-card').innerText(),/1 without a usable price/);
+    await page.locator('.stk-hero .hero-count').waitFor();
+    assert.match(await page.locator('.stk-hero').innerText(),/30,000/);
+    assert.match(await page.locator('.stk-hero').innerText(),/1 without a usable price/);
     await page.locator('[data-stk="Paper Cups"]').click();
     assert.match(await page.locator('.stk-sheet').innerText(),/20,000/);
     assert.match(await page.locator('.stk-sheet').innerText(),/1,000/);
@@ -177,15 +177,24 @@ async function run(){
     assert.equal(await page.locator('#tfSmartDay, #tfSmartAdd').count(),0);
     await entry.fill('/supplier');
     await entry.press('Enter');
-    const suppliers = page.locator('.tf-supplier-sheet');
-    await suppliers.getByRole('button',{name:'Fruit supplier'}).waitFor();
-    assert.equal(await suppliers.getByRole('button',{name:'Packaging supplier'}).count(),1);
-    await suppliers.locator('input').fill('Fruit');
-    await suppliers.locator('input').press('Enter');
-    const supplierItems = page.locator('.tf-command-search:not(.tf-supplier-sheet):not(.out)');
-    await supplierItems.getByRole('button',{name:/Oranges/}).waitFor();
-    assert.equal(await supplierItems.getByRole('button',{name:/Paper Cups|Donuts/}).count(),0,'excludes other suppliers and reserved stock');
-    await supplierItems.getByRole('button',{name:/Oranges/}).click();
+    // A small list under the box (not a sheet over the page), with its own search.
+    const pop = page.locator('.tf-pop:not(.out)');
+    await pop.getByRole('option',{name:/Fruit supplier/}).waitFor();
+    const popBox = await pop.boundingBox(), entryBox = await entry.boundingBox();
+    const under = Math.abs(popBox.y - (entryBox.y + entryBox.height + 6)) < 3, over = Math.abs(popBox.y + popBox.height - (entryBox.y - 6)) < 3;
+    assert.ok(popBox.width <= 470 && (under || over), 'anchored right at the Smart Transfer box');
+    assert.equal(await pop.getByRole('option',{name:/Packaging supplier/}).count(),1);
+    await pop.locator('input').fill('frut');
+    assert.match(await pop.locator('[role=option][aria-selected=true]').innerText(),/Fruit supplier/,'smart search forgives a typo');
+    await pop.locator('input').press('Enter');
+    await pop.getByRole('option',{name:/Oranges/}).waitFor();
+    assert.equal(await pop.getByRole('option',{name:/Paper Cups|Donuts/}).count(),0,'excludes other suppliers and reserved stock');
+    await pop.locator('input').press('Backspace');
+    await pop.getByRole('option',{name:/Packaging supplier/}).waitFor();
+    await pop.locator('input').fill('Fruit');
+    await pop.locator('input').press('Enter');
+    await pop.getByRole('option',{name:/Oranges/}).click();
+    await page.locator('.tf-pop').waitFor({state:'detached'});
     assert.equal(await entry.inputValue(),'Oranges ');
     for(const [input, pattern, selected] of [
       ['apple 5 kilos', /Yellow Apple/, true],
@@ -373,7 +382,7 @@ async function run(){
       window.watchFramePaused = true;
       goView('stock');
     });
-    await page.locator('.stk-value-total').waitFor();
+    await page.locator('.stk-hero').waitFor();
     await page.locator('#rrWatchFloating [data-watch-status]').filter({hasText:/Waiting for Rico/}).waitFor();
     assert.equal(await page.locator('#rrWatchFloating img').isVisible(),true,'a missed frame during navigation keeps the preview visible');
     assert.equal(await page.evaluate(()=>window.watchPlayerBeforeNavigation === document.getElementById('rrWatchFloating')),true,'navigation keeps the same player');

@@ -3,6 +3,10 @@
    yet; opening the list marks it read on this device. Newest first. Depends on: t, esc, state, lget,
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
+  {id:'2026-11-30b', date:'2026-11-30', notes:{
+    en:['Watch Rico is now called Rico Live.','Smart Transfer: /supplier, /related and /find open a small list right at the box, with a quick search that forgives typos.','Stock: the top card looks like the Order card, and the search box has one clear button and lines up with the buttons next to it.'],
+    ku:['سەیرکردنی ریکۆ ئێستا ناوی ریکۆ ڕاستەوخۆیە.','گواستنەوەی زیرەک: /supplier و /related و /find لیستێکی بچووک لە تەنیشت خانەکە دەکەنەوە، لەگەڵ گەڕانێکی خێرا کە هەڵەی نووسین دەبەخشێت.','کۆگا: کارتی سەرەوە وەک کارتی داواکاری دەردەکەوێت، و خانەی گەڕان یەک دوگمەی سڕینەوەی هەیە و لەگەڵ دوگمەکانی تەنیشتی ڕێکە.'],
+    ar:['مشاهدة ريكو اسمها الآن ريكو مباشر.','التحويل الذكي: ‎/supplier و‎/related و‎/find تفتح قائمة صغيرة عند الخانة، مع بحث سريع يتسامح مع الأخطاء الإملائية.','المخزون: البطاقة العلوية تشبه بطاقة الطلب، وخانة البحث فيها زر مسح واحد ومحاذاة مع الأزرار بجانبها.']}},
   {id:'2026-11-30a', date:'2026-11-30', notes:{
     en:['Watch Rico: one click always makes the window bigger or smaller, the pointer stays a normal arrow over it, and it closes by itself when Rico stops.','Watch Rico shows a Mac-style pointer that glides to where Rico is working, and turns into a text cursor while he types.','Receipts: Delivery fee and Calculate unit cost are back to Off and On buttons, and From a photo is removed.'],
     ku:['سەیرکردنی ریکۆ: یەک کلیک هەمیشە پەنجەرەکە گەورە یان بچووک دەکات، نیشاندەری ماوس لەسەری وەک تیرێکی ئاسایی دەمێنێتەوە، و کاتێک ریکۆ دەوەستێت خۆی دادەخرێت.','سەیرکردنی ریکۆ نیشاندەرێکی وەک ماک پیشان دەدات کە بە نەرمی دەچێت بۆ ئەو شوێنەی ریکۆ کاری تێدا دەکات، و کاتێک دەنووسێت دەبێتە نیشاندەری نووسین.','وەسڵەکان: کرێی گەیاندن و ژماردنی نرخی یەکە دیسان دوگمەی ناچالاک و چالاکن، و لە وێنەوە لابرا.'],
