@@ -736,8 +736,7 @@ function renderRicoMessage(m, i){
   return `<div class="rico-msg bot${m.streaming?' streaming':''}" id="rico-m-${i}">
     ${ricoFace('', 'rico-sm')}
     <div class="rico-col">
-      ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${err}
-      ${body && !m.streaming && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}
+      ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${body && !m.streaming && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${err}
     </div>
   </div>`;
 }
@@ -925,8 +924,6 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="ltr">+${esc(num)}</div>${p.message ? `<div class="rico-card-msg" dir="auto">${esc(p.message)}</div><div class="rico-card-note">${esc(t('ricoContactTyped'))}</div>` : ''}`;
     return ricoCard(ICON_PHONE, p.name, body, `<div class="rico-card-actions"><a class="btn btn-primary" href="${esc(chat)}"${out}>${ICON_CHAT}<span>${esc(t('contactSupplier'))}</span></a><a class="btn btn-ghost" href="tel:+${esc(num)}">${ICON_PHONE}<span>${esc(t('callSupplier'))}</span></a></div>`, p);
   }
-  // A recipe category's colours (recipes.js draws it; a tap sets the colour).
-  if(p.kind === 'recipe_colors') return '';
   // A page of Ricotta Restaurant Rico was asked to open: a plain link (only to that site).
   if(p.kind === 'rr_link'){
     if(typeof p.url !== 'string' || !p.url.startsWith('https://pos.shaydattendance.com/')) return '';

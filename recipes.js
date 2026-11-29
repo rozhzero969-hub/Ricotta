@@ -3,7 +3,7 @@
    once, linked to a stock item in Ricotta Restaurant; Items shows its last price paid in plain sizes
    (2,250 IQD / kg), A to Z. A recipe is its name, a category from a prepared list (Cakes, Smoothies...:
    made or renamed by asking Rico, never typed here), its menu price, its items with amounts,
-   steps and notes. Recipes are listed by category, A to Z, each on its category's soft colour.
+   steps and notes. Recipes are listed by category, A to Z, each with its first photo.
    They look like the rest of the app: grouped white cards, hairline rows, the app's own buttons.
    Its cost works itself out from the last price paid for each stock item (_shared/recipe-cost.js, the
    same rules the API uses for the alerts), rounded to the nearest 250 IQD. A recipe with an item that has
@@ -11,6 +11,8 @@
    Hold a recipe or an item (right-click on a computer) for its menu: edit or delete. Photos: tap or hold
    one to view it. Photo options open on hold or right-click (the first photo is the cover).
    Saves carry a version, so one phone can't overwrite another one's edits. Nothing here changes stock. */
+// The banner's photo colours were kept on the device before photos filled the banner (until 2026-11-26).
+try{ localStorage.removeItem('ricottaOrders:rcTones'); }catch{ /* storage blocked */ }
 const recipeBook = {account:null, data:null, raw:null, loadedAt:0, ctx:null, stockBy:null, loading:false, error:false, page:'list', id:null,
   editing:null, dirty:false, saving:false, saveJob:null, prices:null, pricesBusy:false, pricesPoll:null, timer:null, query:'', ingQuery:'',
   group:'', photos:null, fresh:new Set(), gen:0};
@@ -153,7 +155,7 @@ function recipeState(c){
   return {tone:'', text:rt('stNoMenuPrice')};
 }
 function recipeLetter(name){ return ([...String(name || '').trim()][0] || '?').toLocaleUpperCase(); }
-/* ---------- Categories: a prepared list (Rico adds, renames and colours them; nobody types one here) ---------- */
+/* ---------- Categories: a prepared list (Rico adds and renames them; nobody types one here) ---------- */
 const recipeCats = ()=>[...(recipeBook.data?.categories || [])].sort((a, b)=>a.name.localeCompare(b.name, state.lang));
 const recipeCat = id=>id ? (recipeBook.data?.categories || []).find(c=>c.id === id) || null : null;
 function recipePic(r, cls){
@@ -429,9 +431,8 @@ function recipeDetailPage(r){
     <p class="rc-hint">${esc(rt('edited')(accountLabel(r.updated_by) || '', formatIraqDateTime(r.updated_at, {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'})))}</p></div>`;
 }
 
-/* ---------- The banner at the top of a recipe's page ----------
-   A soft blend of two pastels of one colour: the photo's own background colour when the recipe has a
-   photo (read from the photo’s edges once and cached locally), or a neutral surface. */
+/* ---------- The top of a recipe's page ----------
+   Back and Edit, then the recipe's first photo across the page (tap it to view the photos). */
 function recipeBanner(r){
   const url = recipeBook.data.covers?.[r.id];
   return `<div class="rc-banner${url ? ' has-photo' : ''}">
