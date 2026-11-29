@@ -11,6 +11,13 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  // Browsers can't reach the tables or the claim function; only the API (service role) can.
  for(const t of ['app_rr_receipts','app_rr_catalog','app_rr_helper']) assert.equal((await q(`select has_table_privilege('anon','${t}','select') as a`))[0].a,false,t);
  assert.equal((await q("select has_function_privilege('authenticated','app_internal_rr_claim(text)','execute') as a"))[0].a,false);
+ // The event trigger functions are not callable by the browser roles (2026-11-29 tidy).
+ for(const f of ['app_rr_helper_event()','app_rr_receipt_event()','app_rr_transfer_event()']) assert.equal((await q(`select has_function_privilege('anon','${f}','execute') as a`))[0].a,false,f);
+ // The nightly clean-up drops phone/account pairs whose phone is gone, and keeps the rest.
+ await db.exec("insert into app_devices(id,logged_in) values('kept-phone',true); insert into app_device_accounts(device_id,account) values('kept-phone','yunis'),('gone-phone','yunis')");
+ await db.exec("select app_internal_cleanup()");
+ assert.deepEqual((await q("select device_id from app_device_accounts where device_id in ('kept-phone','gone-phone')")).map(r=>r.device_id),['kept-phone']);
+ await db.exec("delete from app_device_accounts where device_id='kept-phone'; delete from app_devices where id='kept-phone'");
  // Yunis may be given Receipts.
  await db.exec("update app_accounts set roles=array['history','receipts'] where id='yunis'");
  const ins=(inv,status,ago='0')=>db.exec(`insert into app_rr_receipts(created_by,status,supplier,invoice,lines,sent_at,created_at,approved_by,approved_at) values('rozha','${status}','Jabal Amman','${inv}','[]',now()-interval '${ago} minutes',now()-interval '${ago} minutes',${status === 'approved' ? "'rozha',now()" : 'null,null'})`);
@@ -18,7 +25,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  // A person always approves: never Rico himself, never without a name; the switch can't be turned on.
  await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines) values('rozha','approved','Jabal Amman','70','[]')"),/person_approves/);
  await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines,approved_by,approved_at) values('rozha','saved','Jabal Amman','71','[]','auto',now())"),/person_approves/);
- await assert.rejects(db.exec("update app_rr_helper set auto_approve=true"),/never_auto/);
+ await assert.rejects(db.exec("update app_rr_helper set auto_approve=true"),/auto_approve/); // the old switch is gone (2026-11-29)
  // Approved ones first (they only need saving), then the oldest queued one; each is taken once.
  const take=async()=> (await q('select invoice,status from app_internal_rr_claim()'))[0];
  assert.deepEqual(await take(),{invoice:'3',status:'saving'});
