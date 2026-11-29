@@ -736,8 +736,7 @@ function renderRicoMessage(m, i){
   return `<div class="rico-msg bot${m.streaming?' streaming':''}" id="rico-m-${i}">
     ${ricoFace('', 'rico-sm')}
     <div class="rico-col">
-      ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${err}
-      ${body && !m.streaming && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}
+      ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${body && !m.streaming && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${err}
     </div>
   </div>`;
 }
@@ -925,8 +924,6 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="ltr">+${esc(num)}</div>${p.message ? `<div class="rico-card-msg" dir="auto">${esc(p.message)}</div><div class="rico-card-note">${esc(t('ricoContactTyped'))}</div>` : ''}`;
     return ricoCard(ICON_PHONE, p.name, body, `<div class="rico-card-actions"><a class="btn btn-primary" href="${esc(chat)}"${out}>${ICON_CHAT}<span>${esc(t('contactSupplier'))}</span></a><a class="btn btn-ghost" href="tel:+${esc(num)}">${ICON_PHONE}<span>${esc(t('callSupplier'))}</span></a></div>`, p);
   }
-  // A recipe category's colours (recipes.js draws it; a tap sets the colour).
-  if(p.kind === 'recipe_colors') return '';
   // A page of Ricotta Restaurant Rico was asked to open: a plain link (only to that site).
   if(p.kind === 'rr_link'){
     if(typeof p.url !== 'string' || !p.url.startsWith('https://pos.shaydattendance.com/')) return '';
@@ -938,6 +935,12 @@ function renderRicoProposalCard(p, mi){
     const r = p.routine;
     body = `<div class="rico-card-note" dir="auto"><b>${esc(r.text)}</b></div><div class="rico-card-note">${esc(routineLabel({...r, supplierIds:r.supplierIds || []}))}</div>`;
     return ricoCard(ICON_BELL, t('routineCard'), body, actions(t('routineSave')), p);
+  }
+  // A change to a saved task Rico was asked for: it changes only when the person taps Save.
+  if(p.kind === 'routine_change' && p.routine && p.routineId && p.body){
+    const r = p.routine, what = p.action === 'pause' ? t('schedPauseCard') : p.action === 'resume' ? t('schedResumeCard') : t('schedEdit');
+    body = `<div class="rico-card-note" dir="auto"><b>${esc(r.text)}</b></div>${p.action === 'rename' && p.before && p.before !== r.text ? `<div class="rico-card-note" dir="auto"><s>${esc(p.before)}</s></div>` : ''}<div class="rico-card-note">${esc(routineLabel({...r, supplierIds:r.supplierIds || []}))}</div>`;
+    return ricoCard(ICON_BELL, what, body, actions(t('routineSave')), p);
   }
   if(p.kind === 'open'){
     // A place in the app Rico found (find_in_app): opens exactly that tab, page or setting.
@@ -1251,7 +1254,7 @@ function ricoHistoryForServer(){
   return rico.messages.filter(m=>!m.streaming && !(m.role==='assistant' && !m.text && !(m.proposals||[]).length)).slice(-RICO_HISTORY_SENT).map(m=>{
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
-      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
+      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
       content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
@@ -1286,7 +1289,7 @@ async function ricoAsk(text, options = {}){
   const named = state.suppliers.filter(s=>String(text).toLocaleLowerCase().includes(s.name.toLocaleLowerCase())).map(s=>s.id);
   if(rico.viewing){ rico.viewing = null; rico.messages = []; rico.chatId = null; }
   const photo = options.photo && typeof options.photo.data === 'string' ? options.photo : null;
-  const scheduled = !options.quickAction && /\b(remind|schedul\w*|every|tomorrow|daily|weekly|am|pm)\b|بیرم بخەرەوە|خشتە|هەموو ڕۆژ|سبەی|ذكّر|ذكرني|جدول|كل يوم|غد[اً]?/iu.test(text);
+  const scheduled = !options.quickAction && /\b(remind|schedul\w*|every|tomorrow|daily|weekly)\b|\d\s*(?:am|pm)\b|بیرم بخەرەوە|خشتە|هەموو ڕۆژ|سبەی|ذكّر|ذكرني|جدول|كل يوم|غد[اً]?/iu.test(text);
   const prepareNow = options.quickAction === 'prepare_order' || (!scheduled && ricoOrderIntent(text));
   if(!photo && prepareNow && !scopeIds.length && !named.length){
     rico.messages.push({role:'user', text, ts:Date.now()});
@@ -1483,9 +1486,15 @@ async function ricoApply(mi, id, btn){
     }
     if(p.kind === 'routine' && p.routine){
       const r = p.routine;
-      const res = await api('rico-routines', {method:'POST', body:{kind:r.kind, text:r.text, time:r.time, days:r.days, supplierIds:r.supplierIds || []}});
+      const res = await api('rico-routines', {method:'POST', body:{kind:r.kind, text:r.text, time:r.time, days:r.days, supplierIds:r.supplierIds || [], ...(r.runAt ? {runAt:r.runAt} : {})}});
       if(!res.ok){ await showAlert(t(res.status === 409 ? 'routineTooMany' : 'saveFailed')); return false; }
       p.doneLabel = t('routineSaved');
+      return true;
+    }
+    if(p.kind === 'routine_change' && p.routineId && p.body){
+      const res = await api('rico-routines/' + encodeURIComponent(p.routineId), {method:'PUT', body:p.body});
+      if(!res.ok){ await showAlert(t(res.status === 409 ? 'schedChanged' : res.status === 404 ? 'schedGone' : 'saveFailed')); return false; }
+      p.doneLabel = t('schedSaved');
       return true;
     }
     if(p.kind === 'notify'){

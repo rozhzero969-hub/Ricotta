@@ -560,7 +560,6 @@ html.rtl .ctx-menu{transform-origin:top left}
 .field textarea{padding:12px 14px;min-height:88px;resize:vertical;line-height:1.5;font:inherit;font-size:1.0625rem}
 .field select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-inline-end:36px}
 html.rtl .field select{background-position:left 14px center}
-/* The 12-hour time picker (hour, minutes, AM/PM): three small boxes in a row, always read left to right like 3:30 PM. */
 .field-hint{font-size:.8125rem;font-weight:400;color:var(--ink-soft);margin:6px 4px 0;line-height:1.4}
 .field-hint:empty{display:none}
 .form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -834,7 +833,7 @@ html.rtl .install-prompt{right:auto;left:22px}
 .rico-head-actions{display:flex;gap:2px;flex-shrink:0}
 
 /* Messages Rico wrote first, tinted with his mood */
-.rico-inbox{display:grid;gap:8px;margin-bottom:16px}
+.rico-inbox{display:grid;gap:8px;margin:0 auto 16px;width:100%;max-width:820px}
 .rico-note{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--r-card)}
 /* Not read yet: a small dot before "Rico wrote", like an unread mail (no coloured outline round the card). */
 .rico-note.unread .rico-note-meta::before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:6px;border-radius:50%;background:var(--accent);vertical-align:1px}
@@ -913,6 +912,8 @@ html.rtl .rico-steps.done summary svg{transform:scaleX(-1)}
 .rico-quantity-change>span:first-child{color:var(--ink-soft);font-weight:400}
 .rico-quantity-change i{font-style:normal;font-weight:400;color:var(--ink-faint)}
 .rico-card-note{font-size:.8125rem;font-weight:500;color:var(--ink-soft);margin-top:8px;line-height:1.5}
+.rico-card-note b{font-size:.9375rem;font-weight:600;color:var(--ink)}
+.rico-card-note b+*,.rico-card-note:has(>b)+.rico-card-note{margin-top:2px}
 .rico-card-msg{font-size:.9375rem;font-weight:400;line-height:1.4;padding:8px 10px;border-radius:12px;background:var(--fill);margin-top:6px}
 .rico-fields{margin:0;display:grid;gap:6px}
 .rico-fields div{display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
@@ -1190,6 +1191,7 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 .streak-boom-sub{display:flex;align-items:center;gap:8px;font-size:.9375rem;font-weight:500;color:var(--t-sub)}
 .report-head{display:flex;align-items:center;gap:12px;padding:6px 2px 10px}
 .report-head{justify-content:space-between}
+.report-head .sel-title{padding:0 0 4px;text-align:start}
 .report-sub{font-size:.8125rem;color:var(--ink-soft);font-weight:400}
 
 /* ---------- Rico's monthly report card ---------- */
@@ -2455,7 +2457,7 @@ html.rtl .nav-brand,[dir=rtl] .nav-brand{justify-content:flex-end}
 .rico-hello .rico-bot{--size:40px;margin-bottom:8px}
 .rico-hello h2{margin:0;font-size:1.625rem;font-weight:700;letter-spacing:-.02em}
 .rico-hello p{margin:0;font-size:1rem;color:var(--ink-soft)}
-.rico-intro .rico-inbox{margin:0}
+.rico-intro .rico-inbox{margin:0;max-width:none}
 .rico-data{width:100%;max-width:560px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line);overflow:hidden;margin-top:4px}
 .rico-data-head{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
 .rico-data-head .rico-card-icon svg{width:16px;height:16px;color:#fff}
@@ -2497,7 +2499,7 @@ html.dark .rico-pct.up{color:#FF6961}html.dark .rico-pct.down{color:#30D158}
   html.rico-mode .rico-head>.rico-bot,html.rico-mode .rico-head-text{display:none}
   html.rico-mode .rico-head-title{display:block;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:1.0625rem}
   html.rico-mode .rico-page.empty .rico-head{display:none}
-  html.rico-mode .rico-thread{max-width:760px}
+  html.rico-mode :is(.rico-thread,.rico-main>.rico-inbox){max-width:760px}
   html.rico-mode .rico-page.empty .rico-intro{padding-top:min(9vh,90px)}
   html.rico-mode .rico-hello .rico-bot{--size:48px}
   html.rico-mode .rico-hello h2{font-size:2rem}
@@ -3131,11 +3133,14 @@ html.dark .rc-note{color:#FFB340}
 .rc-bar h2{flex:1;min-width:0;margin:0;font-size:1.25rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.rtl .rc-bar .queue-back svg{transform:scaleX(-1)}
 .rc-head{position:relative;margin:0 0 18px}
-.rc-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;height:120px;padding:12px;border-radius:var(--r-card);background:linear-gradient(135deg,var(--rb1,var(--fill)),var(--rb2,var(--surface)))}
-html.rtl .rc-banner{background:linear-gradient(225deg,var(--rb1,var(--fill)),var(--rb2,var(--surface)))}
-html.dark .rc-banner{background:linear-gradient(135deg,var(--rb1d,var(--fill)),var(--rb2d,var(--surface)))}
-html.dark.rtl .rc-banner{background:linear-gradient(225deg,var(--rb1d,var(--fill)),var(--rb2d,var(--surface)))}
-@media (min-width:640px){.rc-banner{height:150px;padding:14px 16px}}
+/* The top of a recipe: Back and Edit in a row, then its first photo, full width (tap to view). No photo, no empty banner. */
+.rc-banner{display:grid;gap:12px}
+.rc-banner-actions{display:flex;justify-content:space-between;align-items:center}
+.rc-banner .rc-pill-btn,html.dark .rc-banner .rc-pill-btn{background:var(--fill);color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (hover:hover){.rc-banner .rc-pill-btn:hover,html.dark .rc-banner .rc-pill-btn:hover{background:var(--fill-strong)}}
+.rc-hero-photo{display:block;width:100%;aspect-ratio:16/10;border:0;padding:0;border-radius:var(--r-card);overflow:hidden;background:var(--fill);cursor:zoom-in}
+.rc-hero-photo img{display:block;width:100%;height:100%;object-fit:cover}
+@media (min-width:640px){.rc-hero-photo{aspect-ratio:21/9}}
 .rc-pill-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);color:var(--ink);font:500 .9375rem var(--font);cursor:pointer}
 html.dark .rc-pill-btn{background:rgba(0,0,0,.32);color:#fff}
 #rcBack.rc-pill-btn{width:34px;padding:0}
@@ -3324,8 +3329,6 @@ html.dark .rc-act-delete{color:#FF6961}
 .mb-manage-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px}
 .mb-manage-foot span{font-size:.875rem;color:var(--ink-soft)}
 
-/* Rico's colour card for a recipe category */
-html.dark .rc-swatch.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--rc-inkd)}
 
 /* Ahmad's Settings */
 .settings-row.rc-access-row{min-height:58px;padding:9px 16px;gap:16px}
@@ -3346,28 +3349,6 @@ html.dark .settings-row>.rc-access-value.on{color:var(--ok)}
 
 
 /* Scheduled (Rico menu): the list of tasks Rico does at a time, and the form for a new one. */
-.sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.sched-head .sel-title{margin:0}
-.sched-new{min-height:38px;padding:0 16px;font-size:.9375rem}
-.sched-new[hidden]{display:none}
-.sched-list{margin-top:10px}
-.sched-list .mem-rule>span>b{font-weight:500;font-size:1rem}
-.sched-list .mem-routine.off>span{opacity:.5}
-.sched-form{display:flex;flex-direction:column;gap:14px;margin-top:6px}
-.sched-form[hidden]{display:none}
-.sched-form .field{margin:0}
-.sched-form-title{font-size:1.0625rem;margin:0;text-align:start}
-.sched-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.sched-days[hidden]{display:none}
-.sched-days label{position:relative}
-.sched-days input{position:absolute;opacity:0;pointer-events:none}
-.sched-days span{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;background:var(--fill);font-size:.75rem;font-weight:500;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;cursor:pointer}
-.sched-days input:checked+span{background:var(--accent-strong);color:#fff}
-.sched-days input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
-.sched-form .field[hidden]{display:none}
-.sched-error{font-size:.8125rem;color:var(--red)}
-.sched-error:empty{display:none}
-.sched-actions{justify-content:flex-end}
 
 /* How Expenses work: four short steps, each with a small moving picture in the app's own look. */
 .xt-step{display:grid;justify-items:center;gap:10px;text-align:center;padding:6px 4px 4px}
@@ -3659,13 +3640,7 @@ html.mac-shell.see-through #app .send-meta{color:rgba(255,255,255,.66)}
 html.mac-shell.see-through #app .kind-thumb{background:var(--g-seg);box-shadow:inset 0 0 0 1px var(--g-panel-line),0 1px 3px rgba(0,0,0,.12)}
 html.mac-shell.see-through #app .kind-pill.on{color:var(--ink)}
 
-.sched-form textarea{width:100%;min-height:62px;padding:10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--fill);color:var(--ink);font:inherit;resize:vertical}
-.sched-list[hidden]{display:none}
-.sched-list .mem-rule>span{min-width:0;overflow-wrap:anywhere}
-.sched-list .mem-rule .icon-btn{flex:none}
 
-.rc-banner:not(.has-photo){background:radial-gradient(ellipse at 92% 12%,var(--rb2,var(--surface)),transparent 42%),radial-gradient(ellipse at 8% 94%,var(--rb2,var(--surface)),transparent 48%),linear-gradient(142deg,var(--rb1,var(--fill)),var(--rb2,var(--surface)) 55%,var(--rb1,var(--fill)))}
-html.dark .rc-banner:not(.has-photo){background:radial-gradient(ellipse at 92% 12%,var(--rb1d,var(--fill)),transparent 45%),linear-gradient(142deg,var(--rb1d,var(--fill)),var(--rb2d,var(--surface)) 72%)}
 
 
 /* Only the signed Mac wrapper applies these brand palettes. */
@@ -3733,10 +3708,6 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
   .mac-picker-sheet .form-actions{bottom:-16px;margin-inline:-16px;margin-bottom:-16px;padding-inline:16px}
   .mac-icon-controls{padding:0;border:0;border-top:1px solid var(--line)}
 }
-.rc-banner-actions{display:flex;justify-content:space-between;align-items:center;width:100%}
-.rc-banner.has-photo{height:auto;padding:0;display:grid;justify-items:center;gap:8px;background:none}
-.rc-hero-photo{display:block;width:fit-content;max-width:100%;border:0;padding:0;border-radius:var(--r-card);overflow:hidden;background:none;cursor:zoom-in}
-.rc-hero-photo img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(240px,47vw,430px)}
 #tfSmartMatches [role=option]{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
 .tf-smart-stock{color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .tf-smart-stock.short{color:var(--clay-ink)}
@@ -3755,22 +3726,15 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 @media(prefers-reduced-motion:reduce){.rico-chip,.rico-attach,.rico-send{transition:none}.rico-chip:active,.rico-attach:active,.rico-send:active{transform:none}}
 
 .rc-photo{cursor:zoom-in}
-.sched-sheet .sel-panel{max-width:520px}
-.sched-head{align-items:center;margin-bottom:4px}
-.sched-list .mem-rule{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;margin:8px 0}
-.sched-list .mem-rule .icon-btn{width:36px;height:36px;padding:8px;border-radius:9px}
-.sched-list .mem-rule .icon-btn:hover{background:var(--fill)}
-.sched-sheet .notif-sub{padding-inline:0;line-height:1.4}
-@media(max-width:370px){.sched-list .mem-rule{gap:4px;padding:8px}.sched-list .mem-rule>span{grid-column:1/-1}}
 
-.sched-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between;background:var(--fill);color:var(--ink-soft);padding:9px 12px;border-radius:11px;font-size:.82rem;margin:8px 0}
-.sched-delivery .btn{min-height:36px;padding:6px 10px;font-size:.82rem}
 
 .rico-paints{position:absolute;pointer-events:none}
 
-.rico-response-actions{display:flex;margin-block:3px}
-.rico-response-actions button{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:none;color:var(--ink-soft);cursor:pointer}
-.rico-response-actions button:hover,.rico-response-actions button:focus-visible{background:var(--fill);color:var(--ink)}
+.rico-response-actions{display:flex;margin:-2px 0 6px;margin-inline-start:-6px}
+.rico-response-actions button{display:inline-grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--ink-soft);opacity:.7;cursor:pointer;transition:opacity .15s ease,background-color .15s ease}
+.rico-response-actions button:active{transform:scale(.94)}
+.rico-response-actions button:focus-visible{background:var(--fill);color:var(--ink);opacity:1}
+@media(hover:hover){.rico-response-actions button:hover{background:var(--fill);color:var(--ink);opacity:1}}
 .mac-theme-preview .rico-response-actions{display:none}
 @media(min-width:721px){.mac-picker-sheet .sel-grab{display:none}}
 
@@ -3862,3 +3826,33 @@ html[dir=rtl] .rr-watch-status{direction:rtl}
   clip-path:polygon(0 0,100% 0,100% 22%,64% 22%,64% 78%,100% 78%,100% 100%,0 100%,0 78%,36% 78%,36% 22%,0 22%)}
 @media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-screen i{transition:none}}
 .tf-supplier-sheet .tf-supplier-active{background:var(--accent-soft);color:var(--ink)}
+/* Rico > Scheduled: the saved tasks, each a quiet row with its switch, edit and delete. */
+.sched-sheet .sel-panel{max-width:520px}
+.sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.sched-head .sel-title{margin:0;padding:0;text-align:start;font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
+.sched-new{min-height:36px;padding:0 14px;font-size:.875rem}
+.sched-new[hidden],.sched-list[hidden],.sched-form[hidden],.sched-form .field[hidden],.sched-days[hidden]{display:none}
+.sched-sheet .notif-sub{padding-inline:0;line-height:1.45;text-align:start}
+.sched-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--fill);color:var(--ink-soft);font-size:.8125rem;line-height:1.4}
+.sched-delivery .btn{min-height:34px;padding:0 12px;font-size:.8125rem}
+.sched-list{margin-top:12px;display:grid;gap:8px}
+.sched-list .mem-rule{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;margin:0;padding:10px 8px 10px 14px;border:0;border-radius:14px;background:var(--fill)}
+.sched-list .mem-rule>span{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.sched-list .mem-rule>span>b{font-weight:600;font-size:.9375rem}
+.sched-list .mem-routine.off>span{opacity:.5}
+.sched-list .mem-rule .icon-btn{flex:none;width:36px;height:36px;padding:8px;border-radius:10px}
+@media(hover:hover){.sched-list .mem-rule .icon-btn:hover{background:var(--fill-strong)}}
+@media(max-width:370px){.sched-list .mem-rule{gap:4px}.sched-list .mem-rule>span{grid-column:1/-1}}
+.sched-form{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.sched-form .field{margin:0}
+.sched-form-title{font-size:1.0625rem;margin:0;text-align:start}
+.sched-form textarea{width:100%;min-height:62px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;resize:vertical}
+.sched-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.sched-days label{position:relative}
+.sched-days input{position:absolute;opacity:0;pointer-events:none}
+.sched-days span{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;background:var(--fill);font-size:.75rem;font-weight:500;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.sched-days input:checked+span{background:var(--accent-strong);color:#fff}
+.sched-days input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+.sched-error{font-size:.8125rem;color:var(--red)}
+.sched-error:empty{display:none}
+.sched-actions{justify-content:flex-end}

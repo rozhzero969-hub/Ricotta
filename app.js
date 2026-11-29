@@ -130,9 +130,10 @@ function formatStoredIraqTime(value){
   const match=String(value||'').match(/^(\d{1,2}):(\d{2})$/);
   if(!match) return value || '';
   const date=new Date(Date.UTC(2000,0,1,Number(match[1]),Number(match[2])));
+  // The time and its AM/PM never split across two lines.
   return dateFormatter({
     timeZone:'UTC', hour:'numeric', minute:'2-digit', hour12:true
-  }).format(date);
+  }).format(date).replace(/\s+(?=\S+$)/, '\u00a0');
 }
 /* A clock time to pick, the way Erbil reads it: hour 1 to 12, minutes, and AM or PM in the app's
    language (Rozh, 2026-11-22). The browser's own time box follows the device and shows 24 hours on

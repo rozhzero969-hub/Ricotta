@@ -187,8 +187,9 @@
       ['00000000-0000-4000-8000-00000000a005', 'Banana', 'Banana - مۆز', 'g', 'Fruit'], ['00000000-0000-4000-8000-00000000a006', 'Lemon', 'Lemon - لیمۆ', 'g', 'Fruit']].map(([id, name, stock_item, unit, category])=>({id, name, stock_item, unit, category, version:1}));
     const at = new Date(Date.now() - 86400000).toISOString();
     // Recipe categories; Rico can add more.
-    const categories = [['00000000-0000-4000-8000-00000000d001', 'Pizza', 'peach'], ['00000000-0000-4000-8000-00000000d002', 'Drinks', 'sky'], ['00000000-0000-4000-8000-00000000d003', 'Breakfast', 'butter']]
-      .map(([id, name, color], i)=>({id, name, color, sort:i + 1}));
+    // Like the API (CATEGORY_COLUMNS): id, name and sort; categories no longer have colours.
+    const categories = [['00000000-0000-4000-8000-00000000d001', 'Pizza'], ['00000000-0000-4000-8000-00000000d002', 'Drinks'], ['00000000-0000-4000-8000-00000000d003', 'Breakfast']]
+      .map(([id, name], i)=>({id, name, sort:i + 1}));
     const catId = n=>categories.find(c=>c.name === n)?.id || '';
     const recipe = (id, name, category, price, lines, steps, notes = '')=>({id, name, version:1, updated_by:'ahmad', updated_at:at,
       data:{category:catId(category), price, currency:'IQD', notes, lines:lines.map(([i, qty, unit])=>({ingredient:ing[i].id, qty, unit})), steps}});
@@ -349,15 +350,19 @@
     } else if(inMatch){
       const secs = Number(inMatch[1]) * (/^min/.test(inMatch[2]) ? 60 : 1), at = new Date(Date.now() + secs * 1000);
       db.routines ||= [];
-      db.routines.push({id:crypto.randomUUID(), account, kind:'remind', text:'Do the transfers', supplierIds:[], time:at.toTimeString().slice(0,5), days:[0,1,2,3,4,5,6], enabled:true, lastRunDay:null, runAt:at.toISOString()});
+      db.routines.push({id:crypto.randomUUID(), account, kind:'remind', text:'Do the transfers', supplierIds:[], time:new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Baghdad', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(at), days:[0,1,2,3,4,5,6], enabled:true, lastRunDay:null, runAt:at.toISOString()});
       save();
-      const when = secs < 120 ? 'in about a minute' : 'at ' + at.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', timeZone:'Asia/Baghdad'});
+      const when = secs < 120 ? 'in about a minute' : 'at ' + at.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', hour12:true, timeZone:'Asia/Baghdad'});
       say('calm', `I’ll remind you ${when} to do your transfers.`, `${when === 'in about a minute' ? 'نزیکەی یەک خولەکی تر' : when} بیرت دەخەمەوە گواستنەوەکان بکەیت.`, `سأذكّرك ${when} بالتحويلات.`);
     } else if(/remind me|بیرم بخەرەوە|ذكّرني|ذكرني/.test(q)){
-      say('calm', 'I can remind you every day at 9:00. Tap Save to keep it.', 'دەتوانم هەموو ڕۆژێک کاتژمێر 9:00 بیرت بخەمەوە. پاشەکەوتکردن دابگرە.', 'أستطيع تذكيرك كل يوم الساعة 9:00. اضغط حفظ.');
-      events.push({type:'proposal', proposal:{id:pid('r'), kind:'routine', routine:{kind:'remind', text:'Do the transfers', time:'09:00', days:[0,1,2,3,4,5,6], supplierIds:[], suppliers:[]}}});
+      // Like schedule_task: the time and words the person gave (9 AM and "Do the transfers" when none), as a card to save.
+      const clock = q.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i), what = (q.match(/remind me to (.+?)(?: every| at | tomorrow|$)/i) || [])[1];
+      const h = clock ? Number(clock[1]) % 12 + (/pm/i.test(clock[3]) ? 12 : 0) : 9, m = clock?.[2] || '00';
+      const time = String(h).padStart(2, '0') + ':' + m, shown = `${h % 12 || 12}:${m} ${h >= 12 ? 'PM' : 'AM'}`, text = what ? what[0].toUpperCase() + what.slice(1) : 'Do the transfers';
+      say('calm', `I can remind you every day at ${shown}. Tap Save to keep it.`, `دەتوانم هەموو ڕۆژێک کاتژمێر ${h % 12 || 12}:${m} ${h >= 12 ? 'د.ن' : 'پ.ن'} بیرت بخەمەوە. پاشەکەوتکردن دابگرە.`, `أستطيع تذكيرك كل يوم الساعة ${h % 12 || 12}:${m} ${h >= 12 ? 'م' : 'ص'}. اضغط حفظ.`);
+      events.push({type:'proposal', proposal:{id:pid('r'), kind:'routine', routine:{kind:'remind', text, time, days:[0,1,2,3,4,5,6], supplierIds:[], suppliers:[]}}});
     } else if(/every morning|by yourself|هەموو بەیانییەک|كل صباح/.test(q)){
-      say('calm', 'Every morning at 7:00 I will prepare the usual order for Erbil Veg Market and leave it for you to check and send. Nothing goes to the supplier until you send it.', 'هەموو بەیانییەک کاتژمێر 7:00 داواکارییە ئاساییەکەی Erbil Veg Market ئامادە دەکەم.', 'كل صباح الساعة 7:00 سأجهّز طلب Erbil Veg Market المعتاد.');
+      say('calm', 'Every morning at 7:00 AM I will prepare the usual order for Erbil Veg Market and leave it for you to check and send. Nothing goes to the supplier until you send it.', 'هەموو بەیانییەک کاتژمێر 7:00 داواکارییە ئاساییەکەی Erbil Veg Market ئامادە دەکەم.', 'كل صباح الساعة 7:00 سأجهّز طلب Erbil Veg Market المعتاد.');
       events.push({type:'proposal', proposal:{id:pid('r'), kind:'routine', routine:{kind:'prepare_order', text:'Veg order', time:'07:00', days:[0,1,2,3,4,5,6], supplierIds:['sup-veg'], suppliers:['Erbil Veg Market']}}});
     } else if(/stock of|cheese|پەنیر|جبن/.test(q)){
       say('calm', 'Here is the cheese in Main Storage.', 'ئەمە پەنیرەکانی کۆگای سەرەکییە.', 'هذه الأجبان في المخزن الرئيسي.');
@@ -784,8 +789,17 @@
     }
     if(path.startsWith('rico-routines/')){
       const id = path.split('/')[1], r = (db.routines || []).find(x=>x.id === id);
-      if(!r) return json({error:'not_found'}, 404);
-      if(method === 'PUT'){ r.enabled = !!body.enabled; save(); return json({ok:true}); }
+      if(!r || (account !== 'rozha' && r.account !== account)) return json({error:'not_found'}, 404);
+      if(method === 'PUT' && typeof body.enabled === 'boolean' && Object.keys(body).length === 1){ r.enabled = body.enabled; save(); return json({ok:true}); }
+      if(method === 'PUT'){
+        // An edit (Scheduled, or a change card from Rico): the text and the timing, like the API.
+        const text = String(body.text || '').trim().slice(0, 200), at = body.runAt ? Date.parse(body.runAt) : NaN;
+        if(!text || (r.runAt ? !Number.isFinite(at) || at <= Date.now() : !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time || '') || !Array.isArray(body.days) || !body.days.length)) return json({error:'invalid_input'}, 400);
+        r.text = text;
+        if(r.runAt){ r.runAt = new Date(at).toISOString(); r.time = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Baghdad', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(at); }
+        else { r.time = body.time; r.days = [...new Set(body.days.map(Number))].sort(); }
+        save(); return json({ok:true});
+      }
       if(method === 'DELETE'){ db.routines = db.routines.filter(x=>x.id !== id); save(); return json({ok:true}); }
     }
     if(path.startsWith('rico-rules/') && method === 'DELETE'){ db.rules = (db.rules || []).filter(r=>r.id !== path.split('/')[1]); return json({ok:true}); }

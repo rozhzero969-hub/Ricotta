@@ -102,7 +102,7 @@ function openRicoScheduled(){
     <form class="sched-form" hidden novalidate>
       <h3 class="sched-form-title">${esc(t('schedEdit'))}</h3>
       <div class="field"><label for="schedText">${esc(t('schedWhat'))}</label><textarea id="schedText" rows="2" maxlength="200" dir="auto"></textarea></div>
-      <div id="schedDateRow" class="field" hidden><label for="schedDate">${esc(t('schedWhen'))} (YYYY-MM-DD)</label><input id="schedDate" type="text" maxlength="10" dir="ltr"></div>
+      <div id="schedDateRow" class="field" hidden><label for="schedDate">${esc(t('schedDay'))}</label><input id="schedDate" type="date" dir="ltr"></div>
       <div id="schedRepeatRow" class="field"><span>${esc(t('schedRepeat'))}</span><div class="sched-days">${days.map((d,i)=>`<label><input type="checkbox" name="schedDay" value="${i}"><span>${esc(d)}</span></label>`).join('')}</div></div>
       <div class="field"><label for="schedClock">${esc(t('schedTime'))} · ${esc(t('schedBaghdad'))}</label><input id="schedClock" dir="ltr" placeholder="10:00 PM" autocomplete="off" maxlength="14"></div>
       <div class="sched-error" role="alert"></div>
@@ -117,6 +117,7 @@ function openRicoScheduled(){
     if(!row) return;
     title.value = row.text;
     date.value = row.runAt ? erbilDate(row.runAt) : '';
+    date.min = erbilNow().date; date.max = erbilDate(new Date(Date.now() + 30 * 86400_000).toISOString());
     const {h12, min, pm} = splitClock(row.time);
     clock.value = h12 + ':' + String(min).padStart(2,'0') + (pm ? ' PM' : ' AM');
     form.querySelector('#schedDateRow').hidden = !row.runAt;
