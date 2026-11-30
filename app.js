@@ -2452,6 +2452,8 @@ const supplierBuys = s=>s?.buys === 'expenses' || s?.buys === 'both' ? s.buys : 
 const supplierSells = (s, kind)=>{ const b = supplierBuys(s); return b === 'both' || b === (kind === 'expense' ? 'expenses' : 'food'); };
 const orderKind = ()=>state.orderKind === 'expense' ? 'expense' : 'food';
 const kindItems = (kind = orderKind())=>state.items.filter(i=>itemKind(i) === kind);
+/* What the Order screen lists: items turned off (Available to order) are left out of its counts and tabs too. */
+const orderableItems = (kind = orderKind())=>kindItems(kind).filter(i=>i.available !== false);
 const kindLabel = kind=>t(kind === 'expense' ? 'kindExpenses' : 'kindFood');
 const nameCollators = new Map();
 function nameCollator(){
@@ -2485,11 +2487,11 @@ function lastOrderMap(){
   return map;
 }
 function orderTabCounts(){
-  const items = kindItems();
+  const items = orderableItems();
   const shown = state.orderTab==='all' ? items : items.filter(i=>(i.supplierId||'__none')===state.orderTab);
   return [shown.length, state.orderTab==='all' ? new Set(items.map(i=>i.supplierId).filter(Boolean)).size : (shown.length ? 1 : 0)];
 }
-function renderOrderHero(itemCount=kindItems().length, supplierCount=new Set(kindItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense'} = {}){
+function renderOrderHero(itemCount=orderableItems().length, supplierCount=new Set(orderableItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense'} = {}){
   return `<div class="hero-card order-hero${exp ? ' hero-expenses' : ''}">
     <div class="hero-copy"><div class="hero-eyebrow">${t(exp ? 'heroEyebrowExpenses' : 'heroEyebrow')}</div>
     <div class="hero-stat" aria-live="polite" aria-label="${esc(t('heroStat')(selCount))}"><span class="hero-count">${selCount}</span><span class="hero-word">${t('heroStatWord')(selCount)}</span></div>
@@ -2502,7 +2504,7 @@ function renderOrderArrangeControl(){
     ? `<button class="item-sort-trigger" data-sort-supplier="${esc(state.orderTab)}">${t('sortSupplierItems')}</button>` : '';
 }
 function orderTabs(){
-  const tabs = [{id:'all', label:t('allSuppliers')}], items = kindItems();
+  const tabs = [{id:'all', label:t('allSuppliers')}], items = orderableItems();
   // Pinned suppliers come first (hold a supplier's tab to pin it), the rest by name. A supplier shows in
   // Food or Expenses only when it has items there.
   const pinned = pinnedSuppliers();
@@ -2578,7 +2580,7 @@ function renderOrder(){
     if(!state.items.length) return emptyState(t('noItemsYet'), canDo('catalog') ? 'item' : null);
     return renderKindSwitch() + emptyState(t('noItemsYet'), canDo('catalog') ? 'item' : null);
   }
-  const tabs = orderTabs();
+  const tabs = orderTabs(), orderable = orderableItems(kind);
   if(!tabs.some(tb=>tb.id===state.orderTab)) state.orderTab = 'all';
 
   const groupHtml = renderOrderResults();
@@ -2587,7 +2589,7 @@ function renderOrder(){
   const tabsHtml = `<div class="order-tabs-shell">
     <button class="tab-scroll tab-scroll-prev" id="orderTabsPrev" aria-label="${t('previousSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="order-tabs" id="orderTabs">${tabs.map(tb=>`
-      <button class="tab-pill ${state.orderTab===tb.id?'active':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?items.length:items.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
+      <button class="tab-pill ${state.orderTab===tb.id?'active':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?orderable.length:orderable.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
     `).join('')}</div>
     <button class="tab-scroll tab-scroll-next" id="orderTabsNext" aria-label="${t('nextSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>`;

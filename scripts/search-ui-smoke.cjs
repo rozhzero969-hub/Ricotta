@@ -289,6 +289,11 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>goView('units'));
   assert.equal(await page.locator('#navMoreBtn.active').count(),1,'More stays lit on Units');
   await page.evaluate(()=>goView('order'));
+  // Items turned off are left out of Order's counts and tabs too (no tab that opens on an empty list).
+  const offIds=await page.evaluate(()=>{ const sup=state.items.find(i=>i.available!==false && i.supplierId && itemKind(i)==='food').supplierId; const off=state.items.filter(i=>i.supplierId===sup); off.forEach(i=>i.available=false); render(); return {sup,ids:off.map(i=>i.id)}; });
+  assert.equal(await page.locator(`[data-ordertab="${offIds.sup}"]`).count(),0,'a supplier with only turned-off items has no tab');
+  assert.equal(await page.evaluate(()=>Number(document.querySelector('[data-ordertab="all"] .tab-count').textContent)),await page.evaluate(()=>document.querySelectorAll('#orderResults .item-row').length),'All counts the items it lists');
+  await page.evaluate(ids=>{ state.items.filter(i=>ids.includes(i.id)).forEach(i=>delete i.available); render(); },offIds.ids);
   // A shortcut change whose sheet was closed leaves the next key alone.
   await page.evaluate(()=>openShortcuts());await page.locator('.shortcuts-sheet [data-change]').first().click();
   await page.evaluate(()=>closeSelSheet());await page.locator('.shortcuts-sheet').waitFor({state:'detached'});
