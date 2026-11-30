@@ -3679,7 +3679,7 @@ html.mac-shell.see-through #app .kind-pill.on{color:var(--ink)}
 /* Only the signed Mac wrapper applies these brand palettes. */
 /* Shayda Cosmetic: black and white, like yin and yang. Light: black cards on white. Dark: white cards on black. */
 html.mac-shell.theme-cosmetic,.mac-theme-preview[data-palette=cosmetic]{
-  --bg:#f4f4f4;--surface:#ffffff;--surface-2:#ececec;--ink:#0b0b0c;--ink-soft:#5c5c60;--ink-faint:#9a9a9e;--tint:#0b0b0c;
+  --bg:#f4f4f4;--surface:#ffffff;--surface-2:#ececec;--ink:#0b0b0c;--ink-soft:#5c5c60;--ink-faint:#86868b;--tint:#0b0b0c;
   --accent:#111112;--accent-rgb:17,17,18;--accent-strong:#000;--accent-soft:#0000000f;--fill:#0000000b;--fill-strong:#00000014;--line:#0000001a;
   --bar:#f7f7f7;--hero:linear-gradient(150deg,#2c2c2e,#0d0d0e 58%,#000);--hero-ink:#fff;
   --t-eyebrow:#bdbdc0;--t-word:#e9e9ea;--t-sub:#c4c4c7;--t-foot:#cfcfd2;--on-dark:#fff;
@@ -3690,11 +3690,11 @@ html.mac-shell.dark.theme-cosmetic,.mac-theme-preview[data-palette=cosmetic][dat
   --accent:#f2f2f2;--accent-rgb:242,242,242;--accent-strong:#fff;--accent-soft:#ffffff17;--fill:#ffffff10;--fill-strong:#ffffff1c;--line:#ffffff1f;
   --bar:#0a0a0b;--hero:linear-gradient(150deg,#ffffff,#ececee 55%,#d6d6d9);--hero-ink:#0b0b0c;
   --t-eyebrow:#5c5c60;--t-word:#2a2a2c;--t-sub:#4a4a4e;--t-foot:#3a3a3e;--on-dark:#0b0b0c;
-  --yy-a:#fafafa;--yy-b:#0b0b0c;--rico-edge:#fafafa;--deep:#fafafa
+  --yy-a:#fafafa;--yy-b:#0b0b0c;--rico-edge:#fafafa;--deep:#fafafa;--rr-box:#ffffff0d;--line-strong:#ffffff2e
 }
 /* Shayda Beauty: true gold. Light: white and gold. Dark: a soft dark green (never heavy) and gold. */
 html.mac-shell.theme-beauty,.mac-theme-preview[data-palette=beauty]{
-  --bg:#faf8f3;--surface:#ffffff;--surface-2:#f4efe2;--ink:#1f1a10;--ink-soft:#6c5f45;--ink-faint:#a3977c;--tint:#9b6f16;
+  --bg:#faf8f3;--surface:#ffffff;--surface-2:#f4efe2;--ink:#1f1a10;--ink-soft:#6c5f45;--ink-faint:#8c8064;--tint:#9b6f16;
   --accent:#b8862b;--accent-rgb:184,134,43;--accent-strong:#8c6312;--accent-soft:#b8862b1f;--fill:#7a5a1410;--fill-strong:#7a5a141c;--line:#7a5a1421;
   --bar:#f8f4ea;--hero:linear-gradient(135deg,#fff3c4 0%,#ecc75c 30%,#c8962f 52%,#f1d27a 74%,#b07f22 100%);--hero-ink:#2b1f08;
   --t-eyebrow:#5e430d;--t-word:#3a2a09;--t-sub:#5a4416;--t-foot:#4d3a10;--on-dark:#3a2a09;--gold:#c9952f;--rico-edge:#8a5f12;--deep:#6e4b0c;--rr-box:#f6f0e2;--line-strong:#7a5a1433
@@ -3703,7 +3703,7 @@ html.mac-shell.dark.theme-beauty,.mac-theme-preview[data-palette=beauty][data-mo
   --bg:#131a17;--surface:#1b2420;--surface-2:#232e29;--ink:#f6f1e2;--ink-soft:#c8bf9f;--ink-faint:#8f876c;--tint:#ecc96a;
   --accent:#e2bb55;--accent-rgb:226,187,85;--accent-strong:#c9a03c;--accent-soft:#e2bb5524;--fill:#f3e6c012;--fill-strong:#f3e6c01e;--line:#f3e6c01f;
   --bar:#161e1b;--hero:linear-gradient(145deg,#2a3833,#1a2421 70%);--hero-ink:#f6f1e2;
-  --t-eyebrow:#e9c86a;--t-word:#f3e6c0;--t-sub:#cfc4a2;--t-foot:#d8cba3;--on-dark:#e9c86a;--gold:#e9c86a;--rico-edge:#c8952f;--deep:#f3e6c0
+  --t-eyebrow:#e9c86a;--t-word:#f3e6c0;--t-sub:#cfc4a2;--t-foot:#d8cba3;--on-dark:#e9c86a;--gold:#e9c86a;--rico-edge:#c8952f;--deep:#f3e6c0;--rr-box:#f3e6c00d;--line-strong:#f3e6c02e
 }
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .hero-card,.mac-theme-preview .order-hero{background:var(--hero);color:var(--hero-ink,#fff)}
 html.mac-shell.theme-beauty .hero-card{box-shadow:inset 0 0 0 1px #ffffff55,0 10px 30px -18px #8c631299}
@@ -3994,7 +3994,7 @@ html.dark .st.rc-free{background:rgba(100,170,255,.16);color:#8ec2ff}
 .rc-kind.free{color:#0a6fd6}
 html.dark .rc-kind.free{color:#8ec2ff}
 .rc-kind-seg{margin:6px 0 4px}
-.rc-stock-field>label{display:block;margin-top:12px}
+.rc-stock-field>label:not(.check-row){display:block;margin-top:14px}
 
 /* Scheduled: when each task runs next, under its rule. */
 .sched-next{display:block;margin-top:2px;color:var(--tint);font-weight:500}
@@ -4073,6 +4073,11 @@ html.mac-shell.see-through:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.search-input,.catalog-search input,.field input,.field textarea):focus{background:var(--surface);border-color:var(--accent)}
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is(.pill-seg,.rr-ctl,.btn-ghost,.quick-btn,.kind-switch,.tab-pill:not(.active),.heading-search,.streak-chip){background:var(--rr-box)}
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app .rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line-strong)}
+/* Buttons on the order and stock cards keep the card's own ink (the light-field rule above made Check now white on white).
+   .rr-ctl twice: as strong as that rule (its :is() counts .tab-pill:not(.active)), and later, so it wins. */
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) #app .hero-card .rr-ctl.rr-ctl{background:color-mix(in srgb,var(--hero-ink) 14%,transparent);color:var(--hero-ink)}
+/* Switches: a black knob on Cosmetic's white "on" track in dark, so on and off never look alike. */
+html.mac-shell.dark.theme-cosmetic .check-row input[type=checkbox]:checked::after,.mac-theme-preview[data-palette=cosmetic][data-mode=dark] .check-row input[type=checkbox]:checked::after{background:#0b0b0c;box-shadow:0 0 0 1px #ffffff33}
 
 /* The dollar rate. The pill sits with the other top-bar chips: grey like them, a small round ▲/▼ badge
    and the change in green or red. The sheet is a dark exchange board: $100 and $1, the week as a smooth

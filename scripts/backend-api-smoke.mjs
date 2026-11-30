@@ -1,7 +1,7 @@
 import { issueWatchTicket, verifyWatchTicket } from '../supabase/functions/_shared/rico-watch.js';
 import { helperRoute, receiptsRoute } from '../supabase/functions/api/receipts.ts';
 import { stockView, transfersRoute } from '../supabase/functions/api/transfers.ts';
-import { recipesRoute, ricoRecipes } from '../supabase/functions/api/recipes.ts';
+import { costWords, recipesRoute, ricoRecipes } from '../supabase/functions/api/recipes.ts';
 import { runRecipeCategoryTool } from '../supabase/functions/api/recipe-categories.ts';
 import {turnstileConfig,verifyTurnstile} from '../supabase/functions/_shared/turnstile.ts';
 // Node 24+: execute the API handler with an in-memory database and no network.
@@ -691,6 +691,9 @@ try {
   assert.equal(ricoRead.ingredients[0].line_cost_iqd,2120);assert.equal(ricoRead.ingredients[0].last_price.supplier,'Farm');assert.deepEqual(ricoRead.ingredients[0].last_price.price_per_unit,['1 piece = 1060 IQD']);
   tables.app_rr_invoices=[];
   const ricoMissing=await ricoRecipes(db,{action:'read',recipe:'Cake'});assert.equal(ricoMissing.cost_to_make_iqd,null);assert.equal(ricoMissing.profit_iqd,null);assert.match(ricoMissing.no_cost_because[0],/Eggs: no price yet/);
+  // Rico gives the real reason, not "no price yet", for a stock item gone from Ricotta Restaurant, a deleted item or a bought-in unit.
+  {const lines=[{name:'A',status:'gone'},{name:'B',status:'link'},{name:'C',status:'buyUnit'},{name:'D',status:'price'}];
+   assert.deepEqual(costWords({complete:false,lines,problems:lines}).no_cost_because.map(s=>s.replace(/^\w: /,'').slice(0,12)),['its stock it','the item was','the unit it ','no price yet']);}
   // Only what the simple form has is kept: old fields (servings, times, draft or ready) are dropped, never required.
   const keptRecipe=tables.app_recipes.find(r=>r.id===rid).data;assert.deepEqual(Object.keys(keptRecipe).sort(),['currency','lines','notes','price','steps'],'the category is a column now');
   assert.equal((await call('recipes/'+rid,{name:'Cake',version:2,data:{category:'',price:9000,lines:[{ingredient:iid,qty:null,unit:'pcs'}],steps:[''],notes:''}},'PUT')).status,200,'no Ready check: a line without its amount yet is fine');
