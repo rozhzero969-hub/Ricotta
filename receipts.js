@@ -798,26 +798,12 @@ function rrComboBind(input, names, onPick, extra, locked){
    allowed. Money boxes (unit cost, delivery) show commas while typing, 38,578.5, and the cursor stays
    where it was. */
 function rrOnlyNum(el, dec, commas = false){
-  const raw = String(el.value), at = el.selectionStart ?? raw.length;
-  // In a box without thousands commas (quantities, the rate) a comma, Arabic comma or Arabic thousands
-  // mark with one or two digits after it, at the end, is the decimal mark: 2,5 is two and a half, not 25.
-  // With three digits after it (1,480) it stays a thousands mark.
-  const decComma = x=> dec && !commas && !x.includes('.') ? x.replace(/^(\d+)[,٬،](\d{1,2})$/, '$1.$2') : x;
-  const clean = x=> decComma(x.replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0).replace(/٫/g, '.').trim()).replace(dec ? /[^\d.]/g : /\D/g, '');
-  let v = clean(raw);
-  if(dec){ const i = v.indexOf('.'); if(i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 3); }
-  const shown = commas ? rrCommas(v) : v;
-  if(shown !== raw){
-    // Keep the cursor after the same number of digits as before.
-    const keep = clean(raw.slice(0, at)).length;
-    el.value = shown;
-    let pos = 0, n = 0;
-    while(pos < shown.length && n < keep){ if(/[\d.]/.test(shown[pos])) n++; pos++; }
-    try{ if(document.activeElement === el) el.setSelectionRange(pos, pos); }catch(_){}
-  }
-  return v === '' ? null : Number(v);
+  // The typing rules are numbers.js's (numType): every box shows thousands commas now. In a quantity
+  // (commas false) a comma just typed is the decimal mark, 2,5 is two and a half, while 1,480 pasted
+  // stays one thousand four hundred and eighty; in money boxes a comma is always a thousands mark.
+  return numType(el, {dec, comma:dec && !commas ? 'qty' : 'group'});
 }
-const rrCommas = v=>{ const [a, b] = String(v).split('.'); return a.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (b !== undefined ? '.' + b : ''); };
+const rrCommas = numGroup;
 const rrShowNum = v=> v == null || v === '' ? '' : rrCommas(String(v));
 /* What a number box shows. While a box is being typed in, the form keeps the text as it was typed
    (key + 'Text', never sent): any redraw of the form (a new line appearing, the line's question, Rico's
@@ -825,7 +811,7 @@ const rrShowNum = v=> v == null || v === '' ? '' : rrCommas(String(v));
    and the dot vanished, and "1.50" lost its 0. The text is used only while it still reads as the number
    kept, so a number changed some other way (a photo read by Rico, another device) always shows. */
 const rrTextNum = s=> s === '' ? null : Number(String(s).replace(/,/g, ''));
-function rrBoxText(o, key, commas = false){
+function rrBoxText(o, key, commas = true){
   const v = o?.[key] ?? null, typed = o?.[key + 'Text'];
   if(typeof typed === 'string' && Object.is(rrTextNum(typed), v)) return typed;
   if(Number.isNaN(v)) return '';
@@ -1047,7 +1033,7 @@ function attachReceiptEdit(){
     if(r.currency !== 'USD'){ r.rate = null; delete r.rateText; }
     changed(true);
   });
-  const num = (id, key, dec)=>{ const el = document.getElementById(id); if(!el) return; el.oninput = ()=>{ r[key] = rrOnlyNum(el, dec, key === 'delivery'); rrKeepTyped(r, key, el); el.classList.toggle('bad', Number.isNaN(r[key])); changed(); }; el.addEventListener('blur', ()=>rrTidyTyped(r, key, el)); enter(el, ()=>go(firstItem())); };
+  const num = (id, key, dec)=>{ const el = document.getElementById(id); if(!el) return; el.oninput = ()=>{ r[key] = rrOnlyNum(el, dec, true); rrKeepTyped(r, key, el); el.classList.toggle('bad', Number.isNaN(r[key])); changed(); }; el.addEventListener('blur', ()=>rrTidyTyped(r, key, el)); enter(el, ()=>go(firstItem())); };
   num('rrRate', 'rate', true); num('rrDelivery', 'delivery', false);
   const names = cat.items.map(i=>i.name);
   document.querySelectorAll('[data-l-item]').forEach(inp=>{
@@ -1113,7 +1099,7 @@ function attachReceiptEdit(){
       const l = r.lines[i];
       if(!l || rrFind(rr.id) !== r) return;
       rrMathReset(l);
-      if(totalEntry){ l.mathText = el.value; l.cost = null; delete l.costText; }
+      if(totalEntry){ numType(el, {dec:true}); l.mathText = el.value; l.cost = null; delete l.costText; }
       else { l.cost = rrOnlyNum(el, true, true); rrKeepTyped(l, 'cost', el); }
       el.classList.toggle('bad', Number.isNaN(l.cost));
       changed();
@@ -1432,15 +1418,16 @@ function attachRicoReceiptSettings(){
 }
 async function rrEditLimits(put){
   const L = rr.data.helper.limits, STD = {bigTotal:1000000, priceJump:30, rateMin:1500, rateMax:1800};
-  const field = (id, label, v)=>`<label class="rs-field"><span>${esc(label)}</span><input class="rr-input" id="${id}" inputmode="numeric" value="${v}"></label>`;
-  const html = `<div class="rs-form">${field('rrLimBig', t('rrLimBig'), L.bigTotal)}${field('rrLimJump', t('rrLimJump'), L.priceJump)}${field('rrLimMin', t('rrLimRateMin'), L.rateMin)}${field('rrLimMax', t('rrLimRateMax'), L.rateMax)}
+  // Amounts show thousands commas (1,000,000); the percent box does not.
+  const field = (id, label, v, money = true)=>`<label class="rs-field"><span>${esc(label)}</span><input class="rr-input" id="${id}" inputmode="numeric" autocomplete="off"${money ? ' data-num="int"' : ''} value="${esc(money ? numShow(v) : String(v ?? ''))}"></label>`;
+  const html = `<div class="rs-form">${field('rrLimBig', t('rrLimBig'), L.bigTotal)}${field('rrLimJump', t('rrLimJump'), L.priceJump, false)}${field('rrLimMin', t('rrLimRateMin'), L.rateMin)}${field('rrLimMax', t('rrLimRateMax'), L.rateMax)}
     <button type="button" class="rs-std" id="rrLimStd">${esc(t('rsStandard'))}</button></div>`;
   const shown = showConfirm(html, {title:t('rsLimits'), okLabel:t('rrLimSave'), okClass:'btn-primary', cancelLabel:t('cancel'), wide:true});
   // The boxes are kept, so their values can be read after Save closes the box.
   let els = {};
   requestAnimationFrame(()=>{
     els = Object.fromEntries(['rrLimBig', 'rrLimJump', 'rrLimMin', 'rrLimMax'].map(id=>[id, document.getElementById(id)]));
-    document.getElementById('rrLimStd')?.addEventListener('click', ()=>{ els.rrLimBig.value = STD.bigTotal; els.rrLimJump.value = STD.priceJump; els.rrLimMin.value = STD.rateMin; els.rrLimMax.value = STD.rateMax; });
+    document.getElementById('rrLimStd')?.addEventListener('click', ()=>{ els.rrLimBig.value = numShow(STD.bigTotal); els.rrLimJump.value = STD.priceJump; els.rrLimMin.value = numShow(STD.rateMin); els.rrLimMax.value = numShow(STD.rateMax); });
     els.rrLimBig?.focus();
   });
   if(!await shown) return;
