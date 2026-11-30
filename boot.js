@@ -27,7 +27,7 @@ window.__splashStart = performance.now();
 /* Light or dark before the first screen shows: the phone's setting unless Settings chose one. */
 (function(){
   try{
-    var mode = JSON.parse(localStorage.getItem('ricottaOrders:darkMode') || 'null');
+    var mode = JSON.parse(localStorage.getItem('ricottaOrders:lookAtStart') || localStorage.getItem('ricottaOrders:darkMode') || 'null');
     if(mode === 'on' || (mode !== 'off' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
   }catch(e){}
   // The loading screen is the app's dark green in both looks, and so is the strip behind the time and

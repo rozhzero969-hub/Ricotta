@@ -1152,7 +1152,7 @@ function setMoreOpen(open){
 document.addEventListener('click',event=>{if(!event.target.closest('.bottomnav'))setMoreOpen(false);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')setMoreOpen(false);});
 function markActiveNav(){
-  document.getElementById('navMoreBtn')?.classList.toggle('active',moreViews().includes(state.view));
+  document.getElementById('navMoreBtn')?.classList.toggle('active',moreViews().includes(mainView(state.view)));
   const rico = document.getElementById('ricoTopBtn');
   if(rico){ rico.classList.toggle('active', state.view === 'assistant'); if(state.view === 'assistant') rico.setAttribute('aria-current','page'); else rico.removeAttribute('aria-current'); }
   document.querySelectorAll('.bottomnav [data-view]').forEach(b=>{
@@ -1171,7 +1171,7 @@ function placeNavIndicator(){
   const phone = isPhoneLayout();
   // On a computer the More button is hidden, so the lens goes to the screen's own row.
   const active = phone
-    ? (moreViews().includes(state.view)?nav.querySelector('#navMoreBtn'):nav.querySelector(`:scope > .navbtn[data-view="${mainView(state.view)}"]`))
+    ? (moreViews().includes(mainView(state.view))?nav.querySelector('#navMoreBtn'):nav.querySelector(`:scope > .navbtn[data-view="${mainView(state.view)}"]`))
     : nav.querySelector(`.navbtn[data-view="${mainView(state.view)}"]`);
   if(!active || !active.offsetWidth){ ind.style.opacity = '0'; return; }
   ind.style.opacity = '1';
@@ -2088,7 +2088,10 @@ function applyPrefs(){
   applyFeatures();
   const m = darkMode();
   document.documentElement.classList.toggle('dark', m === 'on' || (m === 'auto' && DARK_QUERY.matches));
+  // Kept on this device too, so the next start paints in the chosen look before the account's settings load (boot.js).
+  if(state.account && lookAtStart !== m){ lookAtStart = m; lset('lookAtStart', m); }
 }
+let lookAtStart = lget('lookAtStart');
 DARK_QUERY.addEventListener?.('change', ()=>{ if(darkMode() === 'auto'){ applyPrefs(); syncAppearance(); } });
 /* What each item was last ordered at (newest order that had it), for "Show last quantity". */
 let lastQtyCache = {key:'', map:{}};
@@ -3592,7 +3595,7 @@ function unitEn(unitId){
   return u ? u.en : '';
 }
 function recordFieldLabel(k){
-  return ({recipeGroup:t('recipe_category'), color:t('recipe_colorWord'), stock:t('recipe_stockItem'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
+  return ({recipeGroup:t('recipe_category'), lowAlert:t('lowAlertLabel'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
 }
 function recordValue(k, v){
   if(k==='aliases'){try{const aliases=JSON.parse(v);if(Array.isArray(aliases))return aliases.join(', ')||t('noValue');}catch(_){} }
@@ -3633,7 +3636,7 @@ function renderRecord(){
     const lines = (a.fields||[]).map(f=>{
       const label = esc(recordFieldLabel(f.k));
       if(a.action === 'edit'){
-        return `<div class="rec-line"><span class="rec-k">${label}</span> <span class="rec-old">${esc(recordValue(f.k, f.from))}</span> \u2192 <span class="rec-new">${esc(recordValue(f.k, f.to))}</span></div>`;
+        return `<div class="rec-line"><span class="rec-k">${label}</span> <span class="rec-old">${esc(recordValue(f.k, f.from))}</span> ${isRtl() ? '\u2190' : '\u2192'} <span class="rec-new">${esc(recordValue(f.k, f.to))}</span></div>`;
       }
       const v = a.action === 'delete' ? f.from : f.to;
       return `<div class="rec-line"><span class="rec-k">${label}</span> ${esc(recordValue(f.k, v))}</div>`;
