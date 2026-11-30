@@ -281,7 +281,7 @@ assert.equal(haikuEvents.filter(e => e.type === 'text').map(e => e.text).join(''
 const haikuCalls = requests.slice(beforeHaiku);
 assert.equal(haikuCalls.length, 2, 'Haiku did the tool round itself; no other AI was asked');
 assert.equal(haikuCalls[0].body.model, 'claude-haiku-5-5');
-assert.equal(haikuCalls[0].body.output_config.effort, 'low');
+assert.equal(haikuCalls[0].body.output_config.effort, 'medium', 'Haiku thinks a little before chaining tools');
 assert.equal('temperature' in haikuCalls[0].body, false);
 assert.deepEqual(haikuCalls[0].body.system[0].cache_control, { type: 'ephemeral' }, 'Rico\'s manual is cached');
 assert.match(haikuCalls[0].body.system[0].text, /You are Rico/);

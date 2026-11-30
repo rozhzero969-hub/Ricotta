@@ -1069,9 +1069,11 @@ function render(){
   attach();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
   updateRicoBadge();
-  placeNavIndicator();
-  enhanceSegments();
+  // What adds to the page comes before what measures it, so the new page is laid out once here, not
+  // again after each addition.
   enhanceSelects();
+  enhanceSegments();
+  placeNavIndicator();
   if(keepTop !== null){
     const box = scrollBox(); box.scrollTop = keepTop;
     requestAnimationFrame(()=>{ app.querySelector('.content')?.style.removeProperty('min-height'); box.scrollTop = keepTop; });
@@ -1152,7 +1154,7 @@ function setMoreOpen(open){
 document.addEventListener('click',event=>{if(!event.target.closest('.bottomnav'))setMoreOpen(false);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')setMoreOpen(false);});
 function markActiveNav(){
-  document.getElementById('navMoreBtn')?.classList.toggle('active',moreViews().includes(state.view));
+  document.getElementById('navMoreBtn')?.classList.toggle('active',moreViews().includes(mainView(state.view)));
   const rico = document.getElementById('ricoTopBtn');
   if(rico){ rico.classList.toggle('active', state.view === 'assistant'); if(state.view === 'assistant') rico.setAttribute('aria-current','page'); else rico.removeAttribute('aria-current'); }
   document.querySelectorAll('.bottomnav [data-view]').forEach(b=>{
@@ -1171,7 +1173,7 @@ function placeNavIndicator(){
   const phone = isPhoneLayout();
   // On a computer the More button is hidden, so the lens goes to the screen's own row.
   const active = phone
-    ? (moreViews().includes(state.view)?nav.querySelector('#navMoreBtn'):nav.querySelector(`:scope > .navbtn[data-view="${mainView(state.view)}"]`))
+    ? (moreViews().includes(mainView(state.view))?nav.querySelector('#navMoreBtn'):nav.querySelector(`:scope > .navbtn[data-view="${mainView(state.view)}"]`))
     : nav.querySelector(`.navbtn[data-view="${mainView(state.view)}"]`);
   if(!active || !active.offsetWidth){ ind.style.opacity = '0'; return; }
   ind.style.opacity = '1';
@@ -1295,15 +1297,24 @@ function segLensTo(seg, pos){
   const near = Math.round(p);
   b.forEach((x,k)=>{ const on = k===near; if(x.classList.contains('lens-over') !== on) x.classList.toggle('lens-over', on); });
 }
-function segPlace(seg){
-  if(seg.classList.contains('held')) return;       // while a finger is on it, the finger decides
+/* Measuring and moving are kept apart, so a page with several rows is laid out once for all of them
+   (measuring one row after moving another's lens made the browser lay the page out again each time). */
+function segMeasure(seg){
+  if(seg.classList.contains('held')) return null;  // while a finger is on it, the finger decides
   const lens = seg.querySelector('.seg-lens'), on = segPills(seg).find(segIsOn);
-  if(!lens) return;
-  if(!on || !on.offsetWidth){ lens.style.opacity = '0'; return; }
+  if(!lens) return null;
+  const w = on ? on.offsetWidth : 0;
+  return {seg, lens, w, x:w ? on.offsetLeft : 0};
+}
+function segApply(m){
+  if(!m) return;
+  const {seg, lens, w, x} = m;
+  if(!w){ lens.style.opacity = '0'; return; }
   lens.style.opacity = '1';
-  lens.style.setProperty('--lx', on.offsetLeft+'px'); lens.style.setProperty('--lw', on.offsetWidth+'px');
+  lens.style.setProperty('--lx', x+'px'); lens.style.setProperty('--lw', w+'px');
   if(!seg.classList.contains('seg-ready')) seg.classList.add('seg-ready');
 }
+function segPlace(seg){ segApply(segMeasure(seg)); }
 let segDrag = null;   // {id, x0, x, moved, index (which row), last (part index)}
 /* A row redrawn in the middle of a drag continues it: held, with the lens already under the finger. */
 function segAdopt(seg){
@@ -1315,15 +1326,19 @@ function segAdopt(seg){
   if(lens) requestAnimationFrame(()=>requestAnimationFrame(()=>{ lens.style.transition = ''; }));
 }
 function enhanceSegments(){
-  document.querySelectorAll(SEG_ROWS).forEach(seg=>{
-    if(seg.dataset.lens) return;
+  const fresh = [...document.querySelectorAll(SEG_ROWS)].filter(seg=>!seg.dataset.lens);
+  if(!fresh.length) return;
+  // All the lenses go in first, then every row is measured (one layout), then the lenses are placed.
+  for(const seg of fresh){
     seg.dataset.lens = '1'; seg.classList.add('seg');
     const lens = document.createElement('span'); lens.className = 'seg-lens'; lens.setAttribute('aria-hidden', 'true');
     seg.prepend(lens);
-    new MutationObserver(()=>segPlace(seg)).observe(seg, {subtree:true, attributes:true, attributeFilter:['class','aria-checked','aria-selected','aria-pressed']});
-    segPlace(seg);
-    if(segDrag && segDrag.moved && segs().indexOf(seg) === segDrag.index) segAdopt(seg);
-  });
+    // A part switching on moves the lens. The row's own classes (seg-ready, held) don't: placing the lens
+    // adds seg-ready, which used to place it (and lay the page out) a second time.
+    new MutationObserver(list=>{ if(list.some(m=>m.target !== seg)) segPlace(seg); }).observe(seg, {subtree:true, attributes:true, attributeFilter:['class','aria-checked','aria-selected','aria-pressed']});
+  }
+  fresh.map(segMeasure).forEach(segApply);
+  for(const seg of fresh) if(segDrag && segDrag.moved && segs().indexOf(seg) === segDrag.index) segAdopt(seg);
 }
 document.addEventListener('pointerdown', e=>{
   const seg = e.target.closest?.(SEG_ROWS);
@@ -1476,7 +1491,9 @@ function pageGhost(content){
   Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:content.style.transform || ''});
   layer.appendChild(copy);
   document.body.appendChild(layer);
-  copy.scrollTop = scrolled;
+  // Only a scrolled copy is scrolled: setting it (even to 0) made the browser lay the leaving page out at
+  // once, and then the new page a second time.
+  if(scrolled) copy.scrollTop = scrolled;
   return {layer, copy};
 }
 function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
@@ -2088,7 +2105,10 @@ function applyPrefs(){
   applyFeatures();
   const m = darkMode();
   document.documentElement.classList.toggle('dark', m === 'on' || (m === 'auto' && DARK_QUERY.matches));
+  // Kept on this device too, so the next start paints in the chosen look before the account's settings load (boot.js).
+  if(state.account && lookAtStart !== m){ lookAtStart = m; lset('lookAtStart', m); }
 }
+let lookAtStart = lget('lookAtStart');
 DARK_QUERY.addEventListener?.('change', ()=>{ if(darkMode() === 'auto'){ applyPrefs(); syncAppearance(); } });
 /* What each item was last ordered at (newest order that had it), for "Show last quantity". */
 let lastQtyCache = {key:'', map:{}};
@@ -2449,6 +2469,8 @@ const supplierBuys = s=>s?.buys === 'expenses' || s?.buys === 'both' ? s.buys : 
 const supplierSells = (s, kind)=>{ const b = supplierBuys(s); return b === 'both' || b === (kind === 'expense' ? 'expenses' : 'food'); };
 const orderKind = ()=>state.orderKind === 'expense' ? 'expense' : 'food';
 const kindItems = (kind = orderKind())=>state.items.filter(i=>itemKind(i) === kind);
+/* What the Order screen lists: items turned off (Available to order) are left out of its counts and tabs too. */
+const orderableItems = (kind = orderKind())=>kindItems(kind).filter(i=>i.available !== false);
 const kindLabel = kind=>t(kind === 'expense' ? 'kindExpenses' : 'kindFood');
 const nameCollators = new Map();
 function nameCollator(){
@@ -2482,11 +2504,11 @@ function lastOrderMap(){
   return map;
 }
 function orderTabCounts(){
-  const items = kindItems();
+  const items = orderableItems();
   const shown = state.orderTab==='all' ? items : items.filter(i=>(i.supplierId||'__none')===state.orderTab);
   return [shown.length, state.orderTab==='all' ? new Set(items.map(i=>i.supplierId).filter(Boolean)).size : (shown.length ? 1 : 0)];
 }
-function renderOrderHero(itemCount=kindItems().length, supplierCount=new Set(kindItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense'} = {}){
+function renderOrderHero(itemCount=orderableItems().length, supplierCount=new Set(orderableItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense'} = {}){
   return `<div class="hero-card order-hero${exp ? ' hero-expenses' : ''}">
     <div class="hero-copy"><div class="hero-eyebrow">${t(exp ? 'heroEyebrowExpenses' : 'heroEyebrow')}</div>
     <div class="hero-stat" aria-live="polite" aria-label="${esc(t('heroStat')(selCount))}"><span class="hero-count">${selCount}</span><span class="hero-word">${t('heroStatWord')(selCount)}</span></div>
@@ -2499,7 +2521,7 @@ function renderOrderArrangeControl(){
     ? `<button class="item-sort-trigger" data-sort-supplier="${esc(state.orderTab)}">${t('sortSupplierItems')}</button>` : '';
 }
 function orderTabs(){
-  const tabs = [{id:'all', label:t('allSuppliers')}], items = kindItems();
+  const tabs = [{id:'all', label:t('allSuppliers')}], items = orderableItems();
   // Pinned suppliers come first (hold a supplier's tab to pin it), the rest by name. A supplier shows in
   // Food or Expenses only when it has items there.
   const pinned = pinnedSuppliers();
@@ -2575,7 +2597,7 @@ function renderOrder(){
     if(!state.items.length) return emptyState(t('noItemsYet'), canDo('catalog') ? 'item' : null);
     return renderKindSwitch() + emptyState(t('noItemsYet'), canDo('catalog') ? 'item' : null);
   }
-  const tabs = orderTabs();
+  const tabs = orderTabs(), orderable = orderableItems(kind);
   if(!tabs.some(tb=>tb.id===state.orderTab)) state.orderTab = 'all';
 
   const groupHtml = renderOrderResults();
@@ -2584,7 +2606,7 @@ function renderOrder(){
   const tabsHtml = `<div class="order-tabs-shell">
     <button class="tab-scroll tab-scroll-prev" id="orderTabsPrev" aria-label="${t('previousSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="order-tabs" id="orderTabs">${tabs.map(tb=>`
-      <button class="tab-pill ${state.orderTab===tb.id?'active':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?items.length:items.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
+      <button class="tab-pill ${state.orderTab===tb.id?'active':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?orderable.length:orderable.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
     `).join('')}</div>
     <button class="tab-scroll tab-scroll-next" id="orderTabsNext" aria-label="${t('nextSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>`;
@@ -3592,7 +3614,7 @@ function unitEn(unitId){
   return u ? u.en : '';
 }
 function recordFieldLabel(k){
-  return ({recipeGroup:t('recipe_category'), color:t('recipe_colorWord'), stock:t('recipe_stockItem'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
+  return ({recipeGroup:t('recipe_category'), lowAlert:t('lowAlertLabel'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
 }
 function recordValue(k, v){
   if(k==='aliases'){try{const aliases=JSON.parse(v);if(Array.isArray(aliases))return aliases.join(', ')||t('noValue');}catch(_){} }
@@ -3633,7 +3655,7 @@ function renderRecord(){
     const lines = (a.fields||[]).map(f=>{
       const label = esc(recordFieldLabel(f.k));
       if(a.action === 'edit'){
-        return `<div class="rec-line"><span class="rec-k">${label}</span> <span class="rec-old">${esc(recordValue(f.k, f.from))}</span> \u2192 <span class="rec-new">${esc(recordValue(f.k, f.to))}</span></div>`;
+        return `<div class="rec-line"><span class="rec-k">${label}</span> <span class="rec-old">${esc(recordValue(f.k, f.from))}</span> ${isRtl() ? '\u2190' : '\u2192'} <span class="rec-new">${esc(recordValue(f.k, f.to))}</span></div>`;
       }
       const v = a.action === 'delete' ? f.from : f.to;
       return `<div class="rec-line"><span class="rec-k">${label}</span> ${esc(recordValue(f.k, v))}</div>`;
@@ -4346,7 +4368,7 @@ function mountLowAlert(box, itemId, {auto = false} = {}){
     const now = st?.count ? `${stockQty(st.count.qty)} ${unit}`.trim() : '';
     box.innerHTML = `<label>${esc(t('lowAlertLabel'))}</label>
       <label class="check-row low-alert-on"><input type="checkbox" data-low-on ${isOn ? 'checked' : ''}><span>${esc(t('lowAlertOn'))}</span></label>
-      ${isOn ? `<div class="low-alert-level"><label for="lowLevel${esc(i.id)}">${esc(t('lowAlertAt'))}</label><input id="lowLevel${esc(i.id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="4" value="${i.lowAlert ?? ''}" data-low-level><b dir="auto">${esc(unit)}</b></div>
+      ${isOn ? `<div class="low-alert-level"><label for="lowLevel${esc(i.id)}">${esc(t('lowAlertAt'))}</label><input id="lowLevel${esc(i.id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="4" value="${esc(numShow(i.lowAlert))}" data-num="amount" data-low-level><b dir="auto">${esc(unit)}</b></div>
       ${now ? `<div class="field-hint" dir="auto">${esc(t('lowAlertHint')(unit, now))}</div>` : ''}` : ''}`;
   };
   const save = async level=>{
@@ -4377,10 +4399,9 @@ function mountLowAlert(box, itemId, {auto = false} = {}){
      false when the level can't be read (the form then stays open). */
   const saveTyped = async ()=>{
     const input = box.isConnected && box.querySelector('[data-low-level]'); if(!input) return true;
-    // A text box now (no arrows), so read it as people type it: Kurdish or Arabic digits, and a comma or ٫
-    // as the decimal point (2,5 kilos), as a number box used to.
-    const typed = input.value.trim().replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0)
-      .replace(/[٫,]/g, '.').replace(/[\s\u200e\u200f\u061c]/g, '');
+    // A text box (no arrows), tidied as it is typed (numbers.js, data-num="amount"): Kurdish or Arabic
+    // digits and a typed comma or ٫ come in as 0-9 and the decimal point (2,5 kilos); commas left are thousands.
+    const typed = numLatin(input.value).replace(/[,\s]/g, '');
     const level = typed === '' ? null : /^\d*\.?\d+$/.test(typed) ? globalThis.RicottaStockLink.lowLevel(typed) : null;
     if(level === null){ toast(t('lowAlertInvalid'), 'error'); input.focus(); return false; }
     if(level === item()?.lowAlert) return true;

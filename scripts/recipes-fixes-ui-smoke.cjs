@@ -91,7 +91,7 @@ try{
  assert.equal(stored().data.price,4500,'٤٬٥٠٠ is 4500');
  await openEditor();
  assert.deepEqual(await page.locator('[data-rc-qty]').evaluateAll(x=>x.map(i=>i.value)),['0.125','0.125','0.125'],'and so after reopening');
- assert.equal(await page.locator('#rcPrice').inputValue(),'4500');
+ assert.equal(await page.locator('#rcPrice').inputValue(),'4,500','the price shows its thousands comma');
  await page.locator('#rcPrice').fill('4,500');
  await page.locator('[data-rc-qty="0"]').fill('2');await page.locator('[data-rc-qty="1"]').fill('100');await page.locator('[data-rc-qty="2"]').fill('50');
  await page.locator('#rcDone').click();await page.locator('#rcEdit').waitFor();

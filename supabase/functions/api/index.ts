@@ -33,6 +33,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   PUT    rico-chats/:id/title {title}                          rename a chat (own; Rozh any)
 //   PUT    rico-chats/:id/pin {pinned}                           pin a chat to the top (own; Rozh any)
 //   POST   assistant/title {question, answer, lang}              a short topic name for a new chat
+//   POST   assistant/image {url, exp, sig}                       a web photo Rico found, as {type, data} (signed links only)
 //   GET    rico-routines | POST rico-routines {kind,text,time,days,supplierIds,runAt}   Rico's routines (runAt: a one-off reminder)
 //   PUT    rico-routines/:id {enabled} or edited timing and text | DELETE rico-routines/:id                  switch one on or off, delete
 //   GET    activity                                             the Record
@@ -74,6 +75,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   rico/check-now             (receipts or transfers)   Rico reads Ricotta Restaurant's lists now
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminAi, chatTitle, handleChat, orderSuggestion, whatsappReady } from "./assistant.ts";
+import { imageProxy } from "./rico-web.ts";
 import { sameWords, saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
 import { reminderWords } from "./routine-words.ts";
 import { cleanRoutine } from "../_shared/routines.ts";
@@ -1023,6 +1025,7 @@ Deno.serve(async (req) => {
     if(path==="problems"){keys.push(`account:${s.account}:problems`);limits.push(20);}
     if(path.startsWith("rico-chats") && M!=="GET"){keys.push(`account:${s.account}:chats`);limits.push(40);}
     if(path==="assistant/title"){keys.push(`account:${s.account}:title`);limits.push(30);}
+    if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
     const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     let m: RegExpMatchArray | null;
@@ -1505,6 +1508,9 @@ Deno.serve(async (req) => {
     }
     if (/^rico-chats(?:\/[^/]+)?$/.test(path)) return await ricoChats(req, s.account, path.split("/")[1] ?? null, b);
     if (M === "POST" && path === "assistant/title") return json(await chatTitle(db, b));
+    // A photo Rico found on the web, read here for the app (its page only allows its own pictures). Only
+    // pictures this server signed in a chat, https, public addresses, real images, 3 MB (rico-web.ts).
+    if (M === "POST" && path === "assistant/image") { const r = await imageProxy(b); return json(r.body, r.status); }
 
     // Rico, the assistant
     if (M === "POST" && path === "assistant/chat") {

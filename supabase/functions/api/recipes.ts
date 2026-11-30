@@ -305,9 +305,17 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
    the Recipes tab. Only recipe data: no stock amounts, orders or invoices beyond the last price each
    ingredient's cost comes from. */
 const unitWords: Record<string, string> = { kg: "1 kg", g: "1 g", l: "1 L", ml: "1 ml", piece: "1 piece" };
-function costWords(c: any) {
+/* Why a line has no cost, in Rico's words (the same reasons the Recipes tab gives, recipeWhy). */
+const WHY: Record<string, string> = {
+  amount: "no amount written",
+  unit: "its unit can't be turned into the stock item's unit",
+  buyUnit: "the unit it was last bought in can't be turned into the stock item's unit",
+  gone: "its stock item is no longer in Ricotta Restaurant",
+  link: "the item was deleted from Items",
+};
+export function costWords(c: any) {
   return { cost_to_make_iqd: c.cost, menu_price_iqd: c.price, profit_iqd: c.profit, margin_percent: c.margin, suggested_price_iqd: c.suggested,
-    state: c.state, no_cost_because: c.complete ? null : c.lines.length ? c.problems.map((p: any) => `${p.name || "an ingredient"}: ${p.status === "amount" ? "no amount written" : p.status === "unit" ? "its unit can't be turned into the stock item's unit" : "no price yet (no purchase found)"}`) : ["no ingredients yet"] };
+    state: c.state, no_cost_because: c.complete ? null : c.lines.length ? c.problems.map((p: any) => `${p.name || "an ingredient"}: ${WHY[p.status] ?? "no price yet (no purchase found)"}`) : ["no ingredients yet"] };
 }
 export async function ricoRecipes(db: any, a: any) {
   let book;

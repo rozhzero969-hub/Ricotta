@@ -34,7 +34,7 @@ const stkPurchaseDay = p=>p?.day ? stkWhen(p.day + 'T12:00:00+03:00') : '';
 function stkMovedLine(m){ return m ? t('stockMovedLine')(stkWhen(m.at), m.to || '', stkNum(m.qty) + ' ' + (m.unit || '')) : t('stockNotIn60'); }
 const stkFormatters = new Map();
 function stkMoney(n){
-  const locale = state.lang === 'ar' ? 'ar-IQ' : 'en-IQ', digits = n > 0 && n < 1 ? 3 : 0;
+  const locale = state.lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-IQ', digits = n > 0 && n < 1 ? 3 : 0;
   const key = locale + digits;
   if(!stkFormatters.has(key)) stkFormatters.set(key, new Intl.NumberFormat(locale, {style:'currency', currency:'IQD', maximumFractionDigits:digits, minimumFractionDigits:0}));
   return stkFormatters.get(key).format(n);
@@ -82,7 +82,7 @@ function renderStock(){
   const old = stk.data.at && stockIsOld(new Date(stk.data.at).toISOString());
   // The same card as Today's order on the Order tab: the storage, its value in big numbers, what is in
   // it, and when the stock was read (with Check now) along the bottom.
-  const num = new Intl.NumberFormat(state.lang === 'ar' ? 'ar-IQ' : 'en-US', {maximumFractionDigits:0});
+  const num = new Intl.NumberFormat(state.lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-US', {maximumFractionDigits:0});   // Latin digits, like the rest of the app
   return `<section class="hero-card stk-hero">
       <div class="hero-copy"><div class="hero-eyebrow">${esc(t('stockMain'))}</div>
         <div class="hero-stat">${priced ? `<span class="hero-count"><bdi>${esc(num.format(estimate))}</bdi></span><span class="hero-word">${esc(t('stockHeroWord'))}</span>` : `<span class="hero-word">${esc(t('stockPriceMissing'))}</span>`}</div>
@@ -154,8 +154,10 @@ function stockDetails(name){
   const i = stk.data?.items.find(x=>x.name === name); if(!i) return;
   document.getElementById('stkTip')?.remove();
   const a = stkAmount(i);
-  const fmt = u=>u ? `\u20661 ${u.name} = ${stkNum(u.factor)} ${i.base}\u2069` : t('stockNotSet');
-  const row = (k, v)=>`<div class="stk-d-row"><span>${esc(k)}</span><b dir="auto">${esc(v)}</b></div>`;
+  // "1 کارتۆن = 12 دانە" reads left to right in every language: in Arabic and Kurdish the isolate marks were
+  // overridden by dir="auto" and it showed as "1 gram = 12 cartons".
+  const fmt = u=>u ? {html:`<bdi dir="ltr">1 <bdi>${esc(u.name)}</bdi> = ${esc(stkNum(u.factor))} <bdi>${esc(i.base)}</bdi></bdi>`} : t('stockNotSet');
+  const row = (k, v)=>`<div class="stk-d-row"><span>${esc(k)}</span>${v?.html ? `<b>${v.html}</b>` : `<b dir="auto">${esc(v)}</b>`}</div>`;
   openKitchenSheet('stk-sheet', `<div class="sel-title" dir="auto">${esc(i.name)}</div>
     <div class="stk-d">${row(t('stockInMain'), i.main <= 0 ? t('stockEmpty') : a.main)}${a.base ? row(t('stockInBase'), a.base) : ''}${row(t('stockLastRead'), stkRead(stk.data.at))}</div>
     <div class="stk-d">${row(t('stockUsage'), i.base || t('stockNotSet'))}${row(t('stockBuy'), fmt(i.buy))}${row(t('stockCount'), fmt(i.count))}</div>

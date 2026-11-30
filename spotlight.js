@@ -29,12 +29,15 @@ const SPOT_RECENT_MAX = 6;
 const spotNorm = v=>globalThis.RicottaSearch.normalize(v);
 let spotScope = 'all';
 
+/* English words that also find a screen (its id is one already). */
+const SPOT_SCREEN_WORDS = {assistant:'rico chat ai', recipeItems:'recipe items ingredients', receipts:'receipt invoice delivery', transfers:'transfer move storage', stock:'stock storage', minibar:'minibar', manage:'catalog items', record:'record changes log'};
 /* Things to do, in the person's language, each with English words too so English always finds them. */
 function spotCommands(){
   const go = v=>()=>goView(v);
   const list = [
-    ...['order','history','manage','suppliers','units','record','admin','settings','assistant'].filter(v=>canOpen(v))
-      .map(v=>({id:'go-' + v, icon:NAV_ICONS[v === 'suppliers' ? 'suppliers' : v === 'units' ? 'units' : v] || ICON_SPARKLE, label:viewLabel(v), sub:t('spotScreen'), words:[v, v === 'assistant' ? 'rico chat ai' : ''], run:go(v)})),
+    // Every screen this account can open (Recipes, Receipts, Transfers, Stock and the minibar too).
+    ...[...new Set([...navScreens(), 'suppliers', 'units', 'settings', 'assistant'])].filter(v=>canOpen(v))
+      .map(v=>({id:'go-' + v, icon:NAV_ICONS[v] || ICON_SPARKLE, label:viewLabel(v), sub:t('spotScreen'), words:[v, SPOT_SCREEN_WORDS[v] || ''], run:go(v)})),
     {id:'send', icon:ICON_CHAT, label:t('sendOrders'), sub:()=>t('itemCount')(cartCount()), words:['send whatsapp suppliers'], when:()=>canDo('send') && cartCount() > 0, run:()=>startSendQueue()},
     {id:'add-item', icon:ICON_PLUS, label:t('addItem'), words:['new item add'], when:()=>canDo('catalog'), run:()=>{ goView('manage'); openItemModal(null); }},
     {id:'add-supplier', icon:ICON_PLUS, label:t('addSupplier'), words:['new supplier add'], when:()=>canDo('catalog'), run:()=>{ goView('suppliers'); openSupplierModal(null); }},
@@ -45,7 +48,7 @@ function spotCommands(){
     {id:'same', icon:ICON_REPEAT, label:t('sameAsLastTime'), words:['same as last time repeat'], when:()=>canOpen('history') && state.history.length > 0 && canOpen('order'), run:()=>{ goView('order'); requestAnimationFrame(()=>document.getElementById('sameAsLast')?.click()); }},
     {id:'clear', icon:ICON_DELETE, label:t('clearOrder'), words:['clear order empty'], when:()=>cartCount() > 0, run:()=>{ goView('order'); requestAnimationFrame(()=>document.getElementById('clearOrderBtn')?.click()); }},
     {id:'new-chat', icon:ICON_SPARKLE, label:t('ricoNewChat'), words:['rico new chat'], when:()=>canOpen('assistant'), run:()=>{ goView('assistant'); ricoNewChat(); }},
-    ...[['on','darkOn','dark mode night'], ['off','darkOff','light mode day'], ['auto','darkAuto','automatic appearance system']].map(([v, k, w])=>({id:'dark-' + v, icon:NAV_ICONS.settings, label:`${t('darkLabel')}: ${t(k)}`, words:[w], run:()=>{ lset('darkMode', v === 'auto' ? null : v); applyPrefs(); syncAppearance(); render(); }})),
+    ...[['on','darkOn','dark mode night'], ['off','darkOff','light mode day'], ['auto','darkAuto','automatic appearance system']].map(([v, k, w])=>({id:'dark-' + v, icon:NAV_ICONS.settings, label:`${t('darkLabel')}: ${t(k)}`, words:[w], run:()=>{ setSetting('darkMode', v).then(()=>{ applyPrefs(); syncAppearance(); }); applyPrefs(); syncAppearance(); render(); }})),
     {id:'language', icon:ICON_GLOBE, label:t('language'), words:['language kurdish arabic english زمان لغة'], run:()=>openLangMenu(document.getElementById('accountBtn') || document.body)},
     {id:'report', icon:ICON_REPORT, label:t('reportProblem'), words:['report problem bug help'], run:()=>openReportProblem()},
     {id:'shortcuts', icon:ICON_KEYBOARD, label:t('keyboardShortcuts'), words:['keyboard shortcuts keys'], run:()=>openShortcuts()},
@@ -269,13 +272,12 @@ function spotStepHtml(item){
   const qty = state.cart[item.id] || 0;
   return `<div class="spot-step${qty ? ' has-qty' : ''}" role="group" aria-label="${esc(item.name)}">${qty ? `<button type="button" class="spot-mini" data-spot-dec="${esc(item.id)}" aria-label="${esc(t('decreaseQty')(item.name))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><b class="spot-qty" aria-live="polite">${esc(String(qty))}</b>` : ''}<button type="button" class="spot-mini spot-plus" data-spot-add="${esc(item.id)}" aria-label="${esc(t('increaseQty')(item.name))}">${ICON_PLUS}</button></div>`;
 }
-/* Like a tap on − or + on the Order screen: the tick, the haptic, Rico's nod for the first item. */
+/* Like a tap on − or + on the Order screen: the tick and the haptic. */
 function spotStep(id, delta){
   const before = state.cart[id] || 0, next = Math.max(0, Math.min(MAX_QTY, before + delta));
   if(next === before) return;
   playQtyTick(delta > 0);
   haptic('selection');
-  const first = next > 0 && !cartCount();
   state.cart[id] = next;
   refreshOrderView(id);
 }
@@ -476,6 +478,8 @@ function openShortcuts(){
     const act = b.dataset.change, caps = sheet.querySelector(`[data-keys="${act}"]`);
     caps.innerHTML = `<em>${esc(t('shortPress'))}</em>`; b.disabled = true;
     const grab = async e=>{
+      // The sheet was closed while it waited: the key belongs to the page again, and nothing changes.
+      if(!sheet.isConnected){ removeEventListener('keydown', grab, true); return; }
       if(['Alt', 'Meta', 'Control', 'Shift'].includes(e.key)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       removeEventListener('keydown', grab, true);

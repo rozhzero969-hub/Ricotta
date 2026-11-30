@@ -35,5 +35,13 @@ await saveFx(db, { rate_per_100: 145800 }, at(1));
 v = await fxView(db, T);
 assert.equal(v.day.change, -200, 'down 200 since yesterday');
 assert.equal(v.last.change, -700, 'down 700 since the last different rate');
-assert.equal((await fxView({ from: () => ({ select() { return this; }, eq() { return this; }, gte() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [] }); }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } }) }, T)).rate, null, 'nothing read yet');
+assert.equal((await fxView({ from: () => ({ select() { return this; }, eq() { return this; }, gte() { return this; }, lt() { return this; }, order() { return this; }, limit() { return Promise.resolve({ data: [] }); }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } }) }, T)).rate, null, 'nothing read yet');
+// A calm week, then a change today: the change shows (the rate from before the 8 days is read too), and
+// the week's line starts at the rate a week ago.
+tables.app_rr_fx = []; tables.app_rr_fx_rates = [];
+await saveFx(db, { rate_per_100: 145000 }, at(24 * 20));
+await saveFx(db, { rate_per_100: 146000 }, at(3));
+v = await fxView(db, T);
+assert.deepEqual(v.day, { from: 145000, change: 1000 }, 'up 1,000 today after a calm week');
+assert.equal(v.start, 145000, 'the week starts at the rate a week ago');
 console.log('Dollar rate PASS: bad reads refused, a change kept once, up and down since yesterday, since the last change, nothing read yet');

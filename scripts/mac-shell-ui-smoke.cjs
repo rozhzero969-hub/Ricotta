@@ -108,6 +108,24 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await macSay('notifications-off');
   await page.locator('#macNotifOn').waitFor();
   assert.deepEqual(errors,[]);await ctx.close();}
+ // Brand themes stay readable: dark fields are dark (not the light theme's box), Cosmetic's "on" switch has a
+ // black knob in dark, and a card button keeps the card's ink in light (Check now was white on white).
+ for(const theme of ['cosmetic','beauty']) for(const colorScheme of ['light','dark']){
+  const {ctx,page,errors}=await open({RICOTTA_NATIVE_SHELL:true,RICOTTA_MAC_SHELL:true,RICOTTA_THEME:theme},{colorScheme});
+  const look = await page.evaluate(()=>{
+   goView('settings');
+   const box = document.createElement('section'); box.className = 'hero-card'; box.innerHTML = '<button type="button" class="rr-ctl">Check now</button>';
+   document.getElementById('mainContent').appendChild(box);
+   const b = getComputedStyle(box.querySelector('.rr-ctl')), on = document.querySelector('.check-row input[type=checkbox]:checked');
+   return {dark:document.documentElement.classList.contains('dark'), box:getComputedStyle(document.documentElement).getPropertyValue('--rr-box').trim(),
+    btn:[b.color,b.backgroundColor], knob:on ? getComputedStyle(on,'::after').backgroundColor : null};
+  });
+  assert.equal(look.dark,colorScheme==='dark');
+  if(look.dark) assert.ok(!['#f2f2f2','#f6f0e2'].includes(look.box),theme+' dark fields use a dark box, not '+look.box);
+  else assert.notEqual(look.btn[1],'rgb(242, 242, 242)',theme+' card button is not a light field');
+  if(look.dark && theme==='cosmetic') assert.equal(look.knob,'rgb(11, 11, 12)','Cosmetic dark switch knob is black');
+  assert.deepEqual(errors,[]);await ctx.close();
+ }
  // Desktop tooltip uses real Order controls, and all 22 scenes render without duplicate live IDs.
  {const {ctx,page,errors}=await open({});
   await settingsRows(page);

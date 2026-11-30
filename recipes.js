@@ -501,7 +501,7 @@ function recipeEditLine(l, i, cost){
   const ing = recipeIngredient(l.ingredient), s = ing ? recipeStock(ing.stock_item) : null, name = ing?.name || rt('missing'), word = recipeStockWord(s?.state);
   return `<div class="rc-eline${recipeBook.fresh.has(i) ? ' rc-in' : ''}" data-rc-line="${i}">
     <span class="rc-eline-name" dir="auto">${esc(name)}${word ? ` <small>${word}</small>` : ''}</span>
-    <input class="rc-qty" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" dir="ltr" data-rc-qty="${i}" aria-label="${esc(rt('amountOf')(name))}" placeholder="${esc(rt('amount'))}" value="${l.qty ?? ''}">
+    <input class="rc-qty" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" dir="ltr" data-num="amount" data-rc-qty="${i}" aria-label="${esc(rt('amountOf')(name))}" placeholder="${esc(rt('amount'))}" value="${esc(numShow(l.qty))}">
     <span class="rc-unit"><select data-rc-unit="${i}" data-inline aria-label="${esc(rt('unit'))}">${recipeUnitOptions(l.unit, ing?.stock_item)}</select></span>
     <span class="rc-eline-cost" data-rc-linecost="${i}">${cost}</span>
     <button type="button" class="rc-x" data-rc-remove="${i}" aria-label="${esc(rt('removeLine'))}">${ICON_CLOSE_SM}</button></div>`;
@@ -524,7 +524,7 @@ function recipeEditorPage(){
     <section class="form-card rc-form">
       ${recipeField(rt('menuName'), `<input id="rcName" class="rc-name" maxlength="120" value="${esc(r.name)}" dir="auto" autocomplete="off" enterkeyhint="next" placeholder="${esc(rt('menuNameHint'))}">`)}
       ${recipeCategoryField(d.category)}
-      ${recipeField(rt('menuPriceIqd'), `<input id="rcPrice" type="text" inputmode="numeric" autocomplete="off" dir="ltr" value="${d.price ?? ''}" placeholder="${esc(rt('pricePlaceholder'))}">`)}
+      ${recipeField(rt('menuPriceIqd'), `<input id="rcPrice" type="text" inputmode="numeric" autocomplete="off" dir="ltr" data-num="int" value="${esc(numShow(d.price))}" placeholder="${esc(rt('pricePlaceholder'))}">`)}
     </section>
     <h3 class="section-title">${esc(rt('ingredients'))}</h3>
     <section class="rc-list rc-elines">${c.lines.map((l, i)=>recipeEditLine(d.lines[i], i, recipeLineCost(l))).join('') || `<p class="rc-quiet">${esc(recipeBook.data.ingredients.length ? rt('pickFirst') : rt('noIngredientsYet'))}</p>`}
@@ -1105,9 +1105,9 @@ function attachRecipeEvents(){
   const notes = document.querySelector('[data-rc-field="notes"]');
   if(notes) notes.oninput = ()=>{ d.notes = notes.value; recipeGrow(notes); recipeChange(); };
   const price = document.getElementById('rcPrice');
-  if(price) price.oninput = ()=>{ const v = recipeNumber(price.value); d.price = v ? Math.round(v) : null; recipeChange(); recipeRefreshLive(); };
+  if(price) price.oninput = ()=>{ const v = numRead(price.value); d.price = v ? Math.round(v) : null; recipeChange(); recipeRefreshLive(); };
   all('[data-rc-qty]', el=>el.oninput = ()=>{
-    const v = recipeAmount(el.value);
+    const v = numRead(el.value);   // tidied by numbers.js: Latin digits, the point, thousands commas
     d.lines[Number(el.dataset.rcQty)].qty = v ? Math.min(999999, Math.round(v * 1000) / 1000) : null;
     recipeChange(); recipeRefreshLive();
   });
@@ -1189,7 +1189,7 @@ function renderRecipeSettings(){
   const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card"><label class="check-row preference-row has-ico"><input type="checkbox" data-feature="recipeAlerts" ${featureOn('recipeAlerts') ? 'checked' : ''}>${setIcon('recipeAlerts')}<span>${esc(t('feat_recipeAlerts'))}<small>${esc(t('feat_recipeAlerts_hint'))}</small></span></label></div>`;
   return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${alerts}${renderFeatureSettings()}
     <div class="section-title">${esc(rt('access'))}</div><div class="form-card settings-rows">${access.map(row).join('')}</div><p class="rc-settings-foot">${esc(rt('lockedHint'))}</p>
-    ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(APP_VERSION))}</div></div>`;
+    ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 
 /* ---------- Offline (see offline.js) ----------

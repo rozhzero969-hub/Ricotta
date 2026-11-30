@@ -6,8 +6,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const src=fs.readFileSync('receipts.js','utf8');
 const code=src.slice(src.indexOf('function rrOnlyNum('),src.indexOf('const RR_MOD'));
 const queue=[],flush=()=>queue.splice(0).forEach(f=>f());
-const ctx={document:{activeElement:null},setTimeout:f=>queue.push(f)};
-vm.createContext(ctx);vm.runInContext(code,ctx);
+const ctx={document:{activeElement:null,addEventListener(){}},setTimeout:f=>queue.push(f)};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync('numbers.js','utf8')+'\n'+code,ctx);
 const {rrOnlyNum,rrBoxText,rrKeepTyped,rrTidyTyped}=ctx;
 // A box the person types into: value, cursor, and whether it is still on the page.
 const box=value=>({value,selectionStart:value.length,isConnected:true,setSelectionRange(){}});
