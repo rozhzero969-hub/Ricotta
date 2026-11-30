@@ -154,7 +154,7 @@ function recordSearchFields(a) {
   return [a.name,a.by,a.actor,a.action,a.type,({add:t('actionAdded'),edit:t('actionEdited'),delete:t('actionDeleted')})[a.action],({supplier:t('typeSupplier'),item:t('typeItem'),unit:t('typeUnit')})[a.type],formatIraqDateTime(a.ts,{year:'numeric',month:'short',day:'numeric'}),...(a.fields||[]).flatMap(f=>[recordFieldLabel(f.k),f.from,f.to]),...state.items.filter(i=>i.name===a.name).flatMap(i=>i.aliases||[])].join(' ');
 }
 function renderCatalogSearch() {
-  return `<div class="list-search"><div class="search-wrap catalog-search">${ICON_SEARCH}<input id="catalogSearch" type="search" aria-label="${esc(t('catalogSearch'))}" placeholder="${esc(t('catalogSearch'))}" value="${esc(state.catalogQuery||'')}"><button type="button" class="search-clear" id="catalogSearchClear" aria-label="${esc(t('clearSearch'))}">&times;</button></div><div id="catalogSearchCount" class="search-count" role="status" aria-live="polite"></div></div>`;
+  return `<div class="list-search"><div class="search-wrap catalog-search">${ICON_SEARCH}<input id="catalogSearch" type="search" aria-label="${esc(t('catalogSearch'))}" placeholder="${esc(t('catalogSearch'))}" value="${esc(state.catalogQuery||'')}"><button type="button" class="search-clear" id="catalogSearchClear" aria-label="${esc(t('clearSearch'))}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="var(--clear-x,#fff)" stroke-width="1.6" stroke-linecap="round"/></svg></button></div><div id="catalogSearchCount" class="search-count" role="status" aria-live="polite"></div></div>`;
 }
 function attachCatalogSearch() {
   const search=document.getElementById('catalogSearch');

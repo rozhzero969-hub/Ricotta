@@ -3951,9 +3951,12 @@ html[dir=rtl] .tf-pop-back svg{transform:scaleX(-1)}
 /* One clear button in the search box (the browser's own is hidden), inside the box at its end. */
 .catalog-search input::-webkit-search-cancel-button,.catalog-search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 .catalog-search{position:relative}
-.catalog-search .search-clear{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:0;min-height:0;width:22px;height:22px;padding:0;border-radius:50%;background:var(--ink-faint);color:var(--bg,#fff);font-size:1rem;line-height:1}
+.catalog-search .search-clear{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:0;min-height:0;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-faint);opacity:.75;cursor:default}
+.catalog-search .search-clear svg{display:block;width:16px;height:16px}
+.catalog-search .search-clear:hover{opacity:1}
+html.dark .catalog-search .search-clear{--clear-x:#1c1c1e}
 .catalog-search .search-clear[hidden]{display:none}
-.catalog-search input{padding-inline-end:36px}
+.catalog-search input{padding-inline-end:40px}
 /* Stock tools: the search, the order switch and Export on one line, centred on each other; the match
    count sits on its own line under them. */
 .stk-tools>.list-search{display:contents}
