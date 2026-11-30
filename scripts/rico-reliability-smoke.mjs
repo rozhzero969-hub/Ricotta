@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 globalThis.Deno = { env: { get: () => '' } };
 const { _internals } = await import('../supabase/functions/api/assistant.ts');
-const { streamAnthropic, streamGemini } = _internals;
+const { streamAnthropic, streamGemini, MAX_TURNS } = _internals;
 
 const sse = events => new Response(new ReadableStream({ start(c) { const e = new TextEncoder(); for (const x of events) c.enqueue(e.encode(`data: ${JSON.stringify(x)}\n\n`)); c.close(); } }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
 const toolRound = (n) => sse([
@@ -35,16 +35,16 @@ const run = async (replies) => {
   return { out, bodies, events };
 };
 
-// 1. Five rounds (four lookups, then the answer): the system prompt and every earlier message stay exactly
+// 1. MAX_TURNS rounds (lookups, then the answer): the system prompt and every earlier message stay exactly
 //    the same; the "answer now" line goes at the end of the newest message, in the last round.
 {
-  const { out, bodies, events } = await run([toolRound(1), toolRound(2), toolRound(3), toolRound(4), answer('Here it is.')]);
+  const { out, bodies, events } = await run([...Array(MAX_TURNS - 1)].map((_, i) => toolRound(i + 1)).concat(answer('Here it is.')));
   assert.equal(out, true);
-  assert.equal(bodies.length, 5);
+  assert.equal(bodies.length, MAX_TURNS);
   for (const b of bodies) assert.deepEqual(b.system, bodies[0].system, 'the system prompt never changes between rounds');
   for (let i = 1; i < bodies.length; i++) assert.deepEqual(bodies[i].messages.slice(0, bodies[i - 1].messages.length), bodies[i - 1].messages, 'earlier messages are only ever added to');
-  for (const b of bodies.slice(0, 4)) assert.doesNotMatch(JSON.stringify(b.messages.at(-1)), /answer now/, 'only the last round is told to answer');
-  const last = bodies[4].messages.at(-1);
+  for (const b of bodies.slice(0, MAX_TURNS - 1)) assert.doesNotMatch(JSON.stringify(b.messages.at(-1)), /answer now/, 'only the last round is told to answer');
+  const last = bodies[MAX_TURNS - 1].messages.at(-1);
   assert.equal(last.role, 'user');
   assert.equal(last.content[0].type, 'tool_result', 'tool results stay first');
   assert.match(last.content.at(-1).text, /answer now/);
