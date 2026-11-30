@@ -34,9 +34,11 @@ async function sha(v: string) {
 const webhookSecret = async () => (await sha("ricotta-telegram:" + TOKEN())).slice(0, 48);
 export const telegramReady = () => TOKEN().length > 20;
 
-async function tg(method: string, body: Record<string, unknown>) {
+async function tg(method: string, body: Record<string, unknown> | FormData) {
+  const form = body instanceof FormData;
   const res = await fetch(`https://api.telegram.org/bot${TOKEN()}/${method}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
+    method: "POST", ...(form ? { body } : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(form ? 30_000 : 12_000),
   });
   const data = await res.json().catch(() => null);
   if (!data?.ok) console.error("telegram", method, res.status, data?.description);
@@ -546,12 +548,34 @@ onShot(async (_d, chat, url, caption) => { if (telegramReady() && url) await tg(
 onLaunchEvent(async (d, text) => { if (!telegramReady()) return; const chat = await chatOf(d); if (chat) await say(chat, esc(text)); });
 
 /* ---------- Telling Rozh what happened ---------- */
-async function sendPhotos(chat: number, urls: string[], caption?: string) {
+/* Photos go as one album when Telegram takes them all. An album is all or nothing, so when Telegram refuses
+   one (Rico's long Invoices screenshot is too tall to be a Telegram photo), they go one by one instead,
+   and a photo Telegram still refuses is fetched here and sent as a file, so one bad photo never loses the
+   rest. */
+export async function sendPhotos(chat: number, urls: string[], caption?: string) {
   for (let i = 0; i < urls.length; i += 10) {
-    const group = urls.slice(i, i + 10).map((u, k) => ({ type: "photo", media: u, ...(i + k === 0 && caption ? { caption, parse_mode: "HTML" } : {}) }));
-    if (group.length === 1) await tg("sendPhoto", { chat_id: chat, photo: group[0].media, ...(caption && i === 0 ? { caption, parse_mode: "HTML" } : {}) });
-    else await tg("sendMediaGroup", { chat_id: chat, media: group });
+    const part = urls.slice(i, i + 10);
+    const cap: Record<string, string> = i === 0 && caption ? { caption, parse_mode: "HTML" } : {};
+    if (part.length > 1) {
+      const group = part.map((u, k) => ({ type: "photo", media: u, ...(k === 0 ? cap : {}) }));
+      if (await tg("sendMediaGroup", { chat_id: chat, media: group })) continue;
+    }
+    for (let k = 0; k < part.length; k++) {
+      try { await sendOnePhoto(chat, part[k], k === 0 ? cap : {}); } catch (e) { console.error("telegram photo", String(e)); }
+    }
   }
+}
+async function sendOnePhoto(chat: number, url: string, cap: Record<string, string>) {
+  if (await tg("sendPhoto", { chat_id: chat, photo: url, ...cap })) return true;
+  // Telegram takes a file by link only for GIF, PDF and ZIP, so the picture is fetched and uploaded.
+  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) { console.error("telegram photo fetch", res.status); return false; }
+  const name = (new URL(url).pathname.split("/").pop() || "").replace(/[^\w.-]/g, "") || "photo.jpg";
+  const form = new FormData();
+  form.set("chat_id", String(chat));
+  for (const [k, v] of Object.entries(cap)) form.set(k, v);
+  form.set("document", await res.blob(), name);
+  return !!(await tg("sendDocument", form));
 }
 async function receiptEvent(d: any, r: any, event: string) {
   if (!telegramReady()) return;
