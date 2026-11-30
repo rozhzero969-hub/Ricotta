@@ -24,6 +24,7 @@ import "../_shared/transfers.js";
 import "../_shared/stock-link.js";
 import "../_shared/recipe-cost.js";
 import { catalogOf } from "./receipts.ts";
+import { keptRead } from "./kept.ts";
 
 type Ctx = { db: any; json: (v: unknown, s?: number) => Response; fail: (v: string, s?: number) => Response; account: string; device?: string | null };
 const WHO: Record<string, string> = { rozha: "Rozh", yunis: "Yunis", ahmad: "Ahmad" };
@@ -76,13 +77,32 @@ export async function loadCategories(db: any) {
 
 /* Everything a recipe's cost needs, read once: the recipes, their categories, ingredients, units,
    Ricotta Restaurant's items, the invoices kept (the last 60 days) and the low stock levels. */
+/* The invoices for the last prices (about 500 KB with their lines). They change only when Cloud Rico
+   or Rico on the Mac saves or removes some (every 15 minutes at most), and every save sets read_at, so
+   the newest read_at and the count (a few bytes) say whether the copy this server keeps is still the
+   same (kept.ts). Same {data, error} answer as the database's. */
+function bookInvoices(db: any) {
+  return keptRead(db, "book_invoices", async () => {
+    const [last, n] = await Promise.all([
+      db.from("app_rr_invoices").select("read_at").order("read_at", { ascending: false }).limit(1),
+      db.from("app_rr_invoices").select("id", { count: "exact", head: true }),
+    ]);
+    if (last.error || n.error || typeof n.count !== "number") return null;
+    const at = last.data?.[0]?.read_at;
+    return `${at ? Date.parse(at) : 0}:${n.count}`;
+  }, async () => {
+    const r = await db.from("app_rr_invoices").select("entry_date,read_at,invoice_number,supplier_name,currency,rate,total,delivery_fee,lines").order("entry_date", { ascending: false }).limit(3000);
+    if (r.error) throw r.error;
+    return { data: r.data, error: null };
+  }).catch((error: unknown) => ({ data: null, error }));
+}
 export async function loadBook(db: any) {
   const [r, i, u, cat, inv, low, categories] = await Promise.all([
     db.from("app_recipes").select(RECIPE_COLUMNS).order("updated_at", { ascending: false }).limit(500),
     db.from("app_recipe_ingredients").select("*").order("name").limit(2000),
     db.from("app_units").select("id,en").order("id").limit(1000),
     catalogOf(db),
-    db.from("app_rr_invoices").select("entry_date,read_at,invoice_number,supplier_name,currency,rate,total,delivery_fee,lines").order("entry_date", { ascending: false }).limit(3000),
+    bookInvoices(db),
     db.from("app_items").select("stock_item,stock_items,low_alert").not("low_alert", "is", null).limit(5000),
     loadCategories(db),
   ]);

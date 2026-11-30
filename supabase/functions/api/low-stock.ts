@@ -1,3 +1,4 @@
+import { catalogResult } from "./catalog.ts";
 /* Low stock alerts. Each ordering item linked to a Ricotta Restaurant stock item can have a level
    (app_items.low_alert), counted in that stock item's counting format (_shared/stock-link.js counted()).
    Whenever Rico writes new lists (every 10 minutes, and Check now), and when a level or a link is saved,
@@ -44,7 +45,7 @@ export async function checkLowStock(db: any, opts: { ids?: string[] } = {}): Pro
     }
     const { data: rows, error } = await q.limit(5000);
     if (error || !rows?.length) return 0;
-    const { data: cat, error: catError } = await db.from("app_rr_catalog").select("data").eq("id", true).maybeSingle();
+    const { data: cat, error: catError } = await catalogResult(db);
     const titems = cat?.data?.titems;
     if (catError || !Array.isArray(titems) || !titems.length) return 0;
     const { alert, clear } = L.lowChanges(rows, titems);

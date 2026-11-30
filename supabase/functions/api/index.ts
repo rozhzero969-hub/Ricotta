@@ -80,6 +80,7 @@ import { cleanRoutine } from "../_shared/routines.ts";
 import { recipesRoute } from "./recipes.ts";
 import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
+import { catalogResult } from "./catalog.ts";
 import { stockView, transfersRoute } from "./transfers.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
@@ -354,7 +355,7 @@ async function orderLinesFor(orderRows: any[], includeItems = true): Promise<any
 
 /* Ricotta Restaurant's stock as Rico last read it (app_rr_catalog), or null when not read yet. */
 async function readStockCatalog() {
-  const { data, error } = await app("rr_catalog").select("data,updated_at").eq("id", true).maybeSingle();
+  const { data, error } = await catalogResult(db);
   if (error) throw error;
   return data ? { titems: (data.data?.titems ?? []) as any[], history: data.data?.history ?? null, at: data.updated_at ?? null } : null;
 }
@@ -769,7 +770,8 @@ async function heartbeat(s: Session, label: string | null, version: string | nul
 
 /* ---------- Live changes ----------
    An open app asks "anything new since n?". The answer comes as soon as a counter in app_signals moves
-   (looked at every second), or after `wait` seconds (at most 25) with nothing new, and the app asks
+   (looked at every 2 seconds: each look is a database read, and open apps wait all day), or after `wait`
+   seconds (at most 25) with nothing new, and the app asks
    again. Only the kinds of change and their counters are sent, never the data itself. */
 const SIGNAL_KINDS = ["data", "draft", "devices", "admin", "inbox", "receipts"];
 async function readSignals() {
@@ -784,7 +786,7 @@ async function waitForSignals(since: number, waitSeconds: number, stop: AbortSig
   for (;;) {
     const now = await readSignals();
     if (now.n !== since || Date.now() >= until || stop.aborted) return now;
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, Math.min(2000, Math.max(0, until - Date.now()))));
   }
 }
 

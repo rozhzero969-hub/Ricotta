@@ -11,6 +11,7 @@ import { RECIPE_CATEGORY_MANUAL, RECIPE_CATEGORY_TOOLS, RECIPE_CATEGORY_TOOL_NAM
 import { baghdadTime, clock12, cleanRoutine, MAX_ROUTINES, whenOnce, whenWords } from "../_shared/routines.ts";
 import { MEMORY_CAP, sameWords, saveMemory, saveRoutine } from "./rico-memory.ts";
 import { ABILITY_MANUAL, ABILITY_TOOL_NAMES, ABILITY_TOOLS, dataState, dataStateLine, runAbilityTool } from "./rico-abilities.ts";
+import { catalogResult } from "./catalog.ts";
 // Rico -- the Ricotta Orders AI assistant (server side).
 //
 // POST /api/assistant/chat streams one reply as NDJSON lines:
@@ -146,7 +147,7 @@ async function loadWorld(db: any, s: Session) {
     const linked = (items.data ?? []).filter((i: any) => i.stock_item);
     const stockOf = new Map<string, any>();
     if (linked.length) {
-      const { data: cat } = await withTimeout<any>(app("rr_catalog").select("data,updated_at").eq("id", true).maybeSingle(), DB_TIMEOUT_MS, "stock");
+      const { data: cat } = await withTimeout<any>(catalogResult(db), DB_TIMEOUT_MS, "stock");
       const byName = new Map(((cat?.data?.titems ?? []) as any[]).map((t: any) => [t.name, t]));
       const L = (globalThis as any).RicottaStockLink;
       for (const i of linked) {
