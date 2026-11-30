@@ -167,7 +167,7 @@ assert.equal((await _internals.runTool({}, { ...world(), web: false }, 'show_web
 
 /* ---------- the newer abilities ---------- */
 for (const tool of ['convert_currency', 'recipe_what_if', 'day_summary']) assert.ok(_internals.TOOLS.some((t) => t.name === tool && t.input_schema), tool + ' is one of Rico\'s tools');
-const fxDb = (rate) => ({ from(t) { const q = { select() { return q; }, eq() { return q; }, gte() { return q; }, order() { return q; }, limit() { return Promise.resolve({ data: [] }); },
+const fxDb = (rate) => ({ from(t) { const q = { select() { return q; }, eq() { return q; }, gte() { return q; }, lt() { return q; }, order() { return q; }, limit() { return Promise.resolve({ data: [] }); },
   maybeSingle() { return Promise.resolve({ data: t === 'app_rr_fx' && rate ? { rate_per_100: rate, read_at: '2026-11-30T09:00:00Z', changed_at: '2026-11-30T08:00:00Z' } : null, error: null }); } }; return q; } });
 let c = await more.convertCurrency(fxDb(146500), { from: 'USD', amounts: [100, 12.5] });
 assert.deepEqual(c.results, [{ usd: 100, iqd: 146500 }, { usd: 12.5, iqd: 18313 }]);
