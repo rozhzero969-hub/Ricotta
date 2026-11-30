@@ -1069,9 +1069,11 @@ function render(){
   attach();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
   updateRicoBadge();
-  placeNavIndicator();
-  enhanceSegments();
+  // What adds to the page comes before what measures it, so the new page is laid out once here, not
+  // again after each addition.
   enhanceSelects();
+  enhanceSegments();
+  placeNavIndicator();
   if(keepTop !== null){
     const box = scrollBox(); box.scrollTop = keepTop;
     requestAnimationFrame(()=>{ app.querySelector('.content')?.style.removeProperty('min-height'); box.scrollTop = keepTop; });
@@ -1295,15 +1297,24 @@ function segLensTo(seg, pos){
   const near = Math.round(p);
   b.forEach((x,k)=>{ const on = k===near; if(x.classList.contains('lens-over') !== on) x.classList.toggle('lens-over', on); });
 }
-function segPlace(seg){
-  if(seg.classList.contains('held')) return;       // while a finger is on it, the finger decides
+/* Measuring and moving are kept apart, so a page with several rows is laid out once for all of them
+   (measuring one row after moving another's lens made the browser lay the page out again each time). */
+function segMeasure(seg){
+  if(seg.classList.contains('held')) return null;  // while a finger is on it, the finger decides
   const lens = seg.querySelector('.seg-lens'), on = segPills(seg).find(segIsOn);
-  if(!lens) return;
-  if(!on || !on.offsetWidth){ lens.style.opacity = '0'; return; }
+  if(!lens) return null;
+  const w = on ? on.offsetWidth : 0;
+  return {seg, lens, w, x:w ? on.offsetLeft : 0};
+}
+function segApply(m){
+  if(!m) return;
+  const {seg, lens, w, x} = m;
+  if(!w){ lens.style.opacity = '0'; return; }
   lens.style.opacity = '1';
-  lens.style.setProperty('--lx', on.offsetLeft+'px'); lens.style.setProperty('--lw', on.offsetWidth+'px');
+  lens.style.setProperty('--lx', x+'px'); lens.style.setProperty('--lw', w+'px');
   if(!seg.classList.contains('seg-ready')) seg.classList.add('seg-ready');
 }
+function segPlace(seg){ segApply(segMeasure(seg)); }
 let segDrag = null;   // {id, x0, x, moved, index (which row), last (part index)}
 /* A row redrawn in the middle of a drag continues it: held, with the lens already under the finger. */
 function segAdopt(seg){
@@ -1315,15 +1326,19 @@ function segAdopt(seg){
   if(lens) requestAnimationFrame(()=>requestAnimationFrame(()=>{ lens.style.transition = ''; }));
 }
 function enhanceSegments(){
-  document.querySelectorAll(SEG_ROWS).forEach(seg=>{
-    if(seg.dataset.lens) return;
+  const fresh = [...document.querySelectorAll(SEG_ROWS)].filter(seg=>!seg.dataset.lens);
+  if(!fresh.length) return;
+  // All the lenses go in first, then every row is measured (one layout), then the lenses are placed.
+  for(const seg of fresh){
     seg.dataset.lens = '1'; seg.classList.add('seg');
     const lens = document.createElement('span'); lens.className = 'seg-lens'; lens.setAttribute('aria-hidden', 'true');
     seg.prepend(lens);
-    new MutationObserver(()=>segPlace(seg)).observe(seg, {subtree:true, attributes:true, attributeFilter:['class','aria-checked','aria-selected','aria-pressed']});
-    segPlace(seg);
-    if(segDrag && segDrag.moved && segs().indexOf(seg) === segDrag.index) segAdopt(seg);
-  });
+    // A part switching on moves the lens. The row's own classes (seg-ready, held) don't: placing the lens
+    // adds seg-ready, which used to place it (and lay the page out) a second time.
+    new MutationObserver(list=>{ if(list.some(m=>m.target !== seg)) segPlace(seg); }).observe(seg, {subtree:true, attributes:true, attributeFilter:['class','aria-checked','aria-selected','aria-pressed']});
+  }
+  fresh.map(segMeasure).forEach(segApply);
+  for(const seg of fresh) if(segDrag && segDrag.moved && segs().indexOf(seg) === segDrag.index) segAdopt(seg);
 }
 document.addEventListener('pointerdown', e=>{
   const seg = e.target.closest?.(SEG_ROWS);
@@ -1476,7 +1491,9 @@ function pageGhost(content){
   Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:content.style.transform || ''});
   layer.appendChild(copy);
   document.body.appendChild(layer);
-  copy.scrollTop = scrolled;
+  // Only a scrolled copy is scrolled: setting it (even to 0) made the browser lay the leaving page out at
+  // once, and then the new page a second time.
+  if(scrolled) copy.scrollTop = scrolled;
   return {layer, copy};
 }
 function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
