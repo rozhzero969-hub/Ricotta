@@ -87,16 +87,18 @@ function fxStart(){
   fxTimer = setInterval(()=>{ if(!document.hidden) fxLoad(); }, 120_000);
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && state.account) fxLoad(); });
-/* The rate at the end of each of the last 7 days (and now), from the changes kept on the server. */
+/* The rate at the end of each of the last 7 days (and now), from the changes kept on the server: before the
+   first change of the week, the rate a week ago (not the rate 24 hours ago, which drew the wrong line). */
 function fxDays(d){
   const pts = [...(d.week || [])].map(p=>({t:Date.parse(p.at), r:p.rate})).sort((a, b)=>a.t - b.t);
-  const at = t=>{ let r = d.day?.from ?? pts[0]?.r ?? d.rate; for(const p of pts) if(p.t <= t) r = p.r; return r; };
+  const at = t=>{ let r = d.start ?? pts[0]?.r ?? d.rate; for(const p of pts) if(p.t <= t) r = p.r; return r; };
   const out = [], now = Date.now();
   for(let i = 6; i >= 1; i--){ const t = now - i * 86_400_000; out.push({t, r:at(t)}); }
   out.push({t:now, r:d.rate});
   return out;
 }
-/* A smooth line through the days, with a soft fill under it and the weekdays below. */
+/* A smooth line through the days, with a soft fill under it and the weekdays below. The line runs left to
+   right in every language, so the weekdays do too (in Arabic and Kurdish Today sat under the oldest day). */
 function fxChart(d){
   const days = fxDays(d), ys = days.map(p=>p.r), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
   const W = 320, H = 110, pad = 10, X = i=>(i / (days.length - 1)) * W, Y = r=>H - pad - ((r - lo) / span) * (H - pad * 2 - 6);
@@ -114,7 +116,7 @@ function fxChart(d){
       <defs><linearGradient id="fxFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--fx-line)" stop-opacity=".28"/><stop offset="1" stop-color="var(--fx-line)" stop-opacity="0"/></linearGradient></defs>
       <path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#fxFill)"/><path d="${line}" fill="none" stroke="var(--fx-line)" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--fx-line)"/></svg>
-    <div class="fx-days">${labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div></div>`;
+    <div class="fx-days" dir="ltr">${labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div></div>`;
 }
 function fxSheetBody(){
   const d = fxData;
@@ -142,7 +144,8 @@ function fxSheetBody(){
 function fxBindConvert(root){
   const usd = root.querySelector('#fxUsd'), iqd = root.querySelector('#fxIqd');
   if(!usd || !iqd || !fxData?.perDollar) return;
-  const num = v=>Number(String(v).replace(/[^\d.]/g, ''));
+  // Arabic (٠-٩) and Kurdish (۰-۹) digits count too: dropped, 100 typed that way showed 0.
+  const num = v=>Number(String(v).replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0).replace(/٫/g, '.').replace(/[^\d.]/g, ''));
   usd.oninput = ()=>{ const n = num(usd.value); iqd.value = Number.isFinite(n) && usd.value.trim() ? fxNum(Math.round(n * fxData.perDollar)) : ''; };
   iqd.oninput = ()=>{ const n = num(iqd.value); usd.value = Number.isFinite(n) && iqd.value.trim() ? fxNum(Math.round(n / fxData.perDollar * 100) / 100) : ''; };
 }

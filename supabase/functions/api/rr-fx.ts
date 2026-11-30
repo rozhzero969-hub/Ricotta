@@ -27,21 +27,33 @@ export async function saveFx(db: any, j: any, at = nowIso()) {
 /* For the app: the rate now ($100 and $1), the change from the last different rate and from 24 hours ago,
    and the last 7 days (each change, for a small line). */
 export async function fxView(db: any, now = Date.now()) {
-  const [{ data: cur, error }, { data: hist }] = await Promise.all([
+  const since = new Date(now - 8 * DAY).toISOString();
+  const [{ data: cur, error }, { data: hist }, { data: older }] = await Promise.all([
     db.from("app_rr_fx").select("*").eq("id", true).maybeSingle(),
-    db.from("app_rr_fx_rates").select("at,rate_per_100").gte("at", new Date(now - 8 * DAY).toISOString()).order("at", { ascending: true }).limit(2000),
+    db.from("app_rr_fx_rates").select("at,rate_per_100").gte("at", since).order("at", { ascending: true }).limit(2000),
+    // The change before those days: the rate in effect when they began (a rate that stayed the same all
+    // week has no change in them at all).
+    db.from("app_rr_fx_rates").select("at,rate_per_100").lt("at", since).order("at", { ascending: false }).limit(1),
   ]);
   if (error) throw new Error("fx_unavailable");
   if (!cur?.rate_per_100) return { rate: null };
-  const rate = Number(cur.rate_per_100), points = (hist ?? []).map((h: any) => ({ at: h.at, rate: Number(h.rate_per_100) }));
+  const toPoint = (h: any) => ({ at: h.at, rate: Number(h.rate_per_100) });
+  const byTime = (a: any, b: any) => Date.parse(a.at) - Date.parse(b.at);
+  const rate = Number(cur.rate_per_100), points = (hist ?? []).map(toPoint).sort(byTime);
+  const base = (older ?? []).map(toPoint).sort(byTime).at(-1) ?? null;
+  const all = base ? [base, ...points] : points;
   // The rate 24 hours ago: the last change before then (the first one we know of, if none is that old).
-  const before = points.filter((p: any) => Date.parse(p.at) <= now - DAY).at(-1) ?? points[0] ?? null;
-  const prevDiff = [...points].reverse().find((p: any) => p.rate !== rate) ?? null;
+  // Without the change from before these 8 days, a rate that moved today after a calm week looked flat.
+  const before = all.filter((p: any) => Date.parse(p.at) <= now - DAY).at(-1) ?? all[0] ?? null;
+  // The rate a week ago, where the 7-day line starts.
+  const start = all.filter((p: any) => Date.parse(p.at) <= now - 7 * DAY).at(-1)?.rate ?? null;
+  const prevDiff = [...all].reverse().find((p: any) => p.rate !== rate) ?? null;
   return {
     rate, perDollar: rate / 100, mode: cur.mode ?? null, stale: !!cur.stale,
     readAt: cur.read_at, changedAt: cur.changed_at,
     day: before ? { from: before.rate, change: rate - before.rate } : null,
     last: prevDiff ? { from: prevDiff.rate, change: rate - prevDiff.rate, at: cur.changed_at } : null,
     week: points.filter((p: any) => Date.parse(p.at) >= now - 7 * DAY),
+    start,
   };
 }
