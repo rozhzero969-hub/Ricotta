@@ -4050,8 +4050,9 @@ html.mac-shell.see-through:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.search-input,.catalog-search input,.field input,.field textarea):focus{background:var(--surface);border-color:var(--accent)}
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is(.pill-seg,.rr-ctl,.btn-ghost,.quick-btn,.kind-switch,.tab-pill:not(.active),.heading-search,.streak-chip){background:var(--rr-box)}
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app .rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line-strong)}
-/* Buttons on the order and stock cards keep the card's own ink (the light-field rule above made Check now white on white). */
-html.mac-shell:is(.theme-cosmetic,.theme-beauty) #app .hero-card .rr-ctl{background:color-mix(in srgb,var(--hero-ink) 14%,transparent);color:var(--hero-ink)}
+/* Buttons on the order and stock cards keep the card's own ink (the light-field rule above made Check now white on white).
+   .rr-ctl twice: as strong as that rule (its :is() counts .tab-pill:not(.active)), and later, so it wins. */
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) #app .hero-card .rr-ctl.rr-ctl{background:color-mix(in srgb,var(--hero-ink) 14%,transparent);color:var(--hero-ink)}
 /* Switches: a black knob on Cosmetic's white "on" track in dark, so on and off never look alike. */
 html.mac-shell.dark.theme-cosmetic .check-row input[type=checkbox]:checked::after,.mac-theme-preview[data-palette=cosmetic][data-mode=dark] .check-row input[type=checkbox]:checked::after{background:#0b0b0c;box-shadow:0 0 0 1px #ffffff33}
 
