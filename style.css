@@ -3660,7 +3660,7 @@ html.mac-shell.theme-cosmetic,.mac-theme-preview[data-palette=cosmetic]{
   --accent:#111112;--accent-rgb:17,17,18;--accent-strong:#000;--accent-soft:#0000000f;--fill:#0000000b;--fill-strong:#00000014;--line:#0000001a;
   --bar:#f7f7f7;--hero:linear-gradient(150deg,#2c2c2e,#0d0d0e 58%,#000);--hero-ink:#fff;
   --t-eyebrow:#bdbdc0;--t-word:#e9e9ea;--t-sub:#c4c4c7;--t-foot:#cfcfd2;--on-dark:#fff;
-  --yy-a:#0b0b0c;--yy-b:#ffffff;--rico-edge:#0b0b0c;--deep:#0b0b0c
+  --yy-a:#0b0b0c;--yy-b:#ffffff;--rico-edge:#0b0b0c;--deep:#0b0b0c;--rr-box:#f2f2f2;--line-strong:#00000026
 }
 html.mac-shell.dark.theme-cosmetic,.mac-theme-preview[data-palette=cosmetic][data-mode=dark]{
   --bg:#000;--surface:#141415;--surface-2:#1f1f21;--ink:#fafafa;--ink-soft:#b4b4b8;--ink-faint:#7a7a7e;--tint:#fafafa;
@@ -3674,7 +3674,7 @@ html.mac-shell.theme-beauty,.mac-theme-preview[data-palette=beauty]{
   --bg:#faf8f3;--surface:#ffffff;--surface-2:#f4efe2;--ink:#1f1a10;--ink-soft:#6c5f45;--ink-faint:#a3977c;--tint:#9b6f16;
   --accent:#b8862b;--accent-rgb:184,134,43;--accent-strong:#8c6312;--accent-soft:#b8862b1f;--fill:#7a5a1410;--fill-strong:#7a5a141c;--line:#7a5a1421;
   --bar:#f8f4ea;--hero:linear-gradient(135deg,#fff3c4 0%,#ecc75c 30%,#c8962f 52%,#f1d27a 74%,#b07f22 100%);--hero-ink:#2b1f08;
-  --t-eyebrow:#5e430d;--t-word:#3a2a09;--t-sub:#5a4416;--t-foot:#4d3a10;--on-dark:#3a2a09;--gold:#c9952f;--rico-edge:#8a5f12;--deep:#6e4b0c
+  --t-eyebrow:#5e430d;--t-word:#3a2a09;--t-sub:#5a4416;--t-foot:#4d3a10;--on-dark:#3a2a09;--gold:#c9952f;--rico-edge:#8a5f12;--deep:#6e4b0c;--rr-box:#f6f0e2;--line-strong:#7a5a1433
 }
 html.mac-shell.dark.theme-beauty,.mac-theme-preview[data-palette=beauty][data-mode=dark]{
   --bg:#131a17;--surface:#1b2420;--surface-2:#232e29;--ink:#f6f1e2;--ink-soft:#c8bf9f;--ink-faint:#8f876c;--tint:#ecc96a;
@@ -4043,3 +4043,10 @@ html.mac-shell:is(.theme-cosmetic,.theme-beauty) .mb-pick.on .mb-tick,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .xt-btn,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .xt-chips span:first-child,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .sched-days input:checked+span{color:var(--on-accent,#fff)}
+
+/* Brand themes in light: every field stands out from its white card (a tinted fill and a clear edge). */
+html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.sel-btn,.search-input,.catalog-search input,.field input,.field textarea,.field select,.rc-field input,.rc-field textarea,.rc-field select,textarea.rico-input),
+html.mac-shell.see-through:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is(.rr-input,.sel-btn,.search-input,.catalog-search input){background:var(--rr-box);border:1px solid var(--line-strong)}
+html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.search-input,.catalog-search input,.field input,.field textarea):focus{background:var(--surface);border-color:var(--accent)}
+html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is(.pill-seg,.rr-ctl,.btn-ghost,.quick-btn,.kind-switch,.tab-pill:not(.active),.heading-search,.streak-chip){background:var(--rr-box)}
+html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app .rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line-strong)}
