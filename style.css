@@ -1891,6 +1891,8 @@ html.rtl .list-row .name,html.rtl .list-row .meta{text-align:right}
    details, then Items received, then the total), in this app's look. Items are numbered cards with room
    between them, so a long receipt stays easy to follow. ---------- */
 .rr-page{display:flex;flex-direction:column;gap:14px}
+/* Rico Live docked in the corner: room below the page so its last buttons can scroll out from under it. */
+.rr-page{padding-bottom:var(--rr-watch-room,0px)}
 .rr-page>.section-title{margin:10px 16px 0}
 .rr-rico{display:inline-grid;place-items:center;width:20px;height:20px;color:var(--accent)}
 .rr-rico svg{width:18px;height:18px}

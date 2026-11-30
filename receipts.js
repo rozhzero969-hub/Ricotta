@@ -292,6 +292,7 @@ function rrWatchPlayer(label){
   const dismiss = (focus = false)=>{
     events.abort();
     cancelAnimationFrame(frame);
+    document.documentElement.style.removeProperty('--rr-watch-room');
     document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'false'));
     el.remove();
     if(rrCloseWatch === close) rrCloseWatch = null;
@@ -313,6 +314,9 @@ function rrWatchPlayer(label){
     const at = drag ? drag.position : rrWatchPosition || home;
     el.style.left = clamp(at.x, right) + 'px';
     el.style.top = clamp(at.y, bottom) + 'px';
+    // Docked in its corner, the page gets room to scroll past it, so Send and Approve at the end of a
+    // page are never stuck under the window. Dragged elsewhere, no room is kept.
+    document.documentElement.style.setProperty('--rr-watch-room', !drag && !rrWatchPosition ? Math.max(0, innerHeight - el.offsetTop - nav) + 'px' : '0px');
   };
   const schedule = ()=>{ if(!frame) frame = requestAnimationFrame(()=>{ frame = 0; place(); }); };
   addEventListener('resize', schedule, {signal});
