@@ -29,12 +29,15 @@ const SPOT_RECENT_MAX = 6;
 const spotNorm = v=>globalThis.RicottaSearch.normalize(v);
 let spotScope = 'all';
 
+/* English words that also find a screen (its id is one already). */
+const SPOT_SCREEN_WORDS = {assistant:'rico chat ai', recipeItems:'recipe items ingredients', receipts:'receipt invoice delivery', transfers:'transfer move storage', stock:'stock storage', minibar:'minibar', manage:'catalog items', record:'record changes log'};
 /* Things to do, in the person's language, each with English words too so English always finds them. */
 function spotCommands(){
   const go = v=>()=>goView(v);
   const list = [
-    ...['order','history','manage','suppliers','units','record','admin','settings','assistant'].filter(v=>canOpen(v))
-      .map(v=>({id:'go-' + v, icon:NAV_ICONS[v === 'suppliers' ? 'suppliers' : v === 'units' ? 'units' : v] || ICON_SPARKLE, label:viewLabel(v), sub:t('spotScreen'), words:[v, v === 'assistant' ? 'rico chat ai' : ''], run:go(v)})),
+    // Every screen this account can open (Recipes, Receipts, Transfers, Stock and the minibar too).
+    ...[...new Set([...navScreens(), 'suppliers', 'units', 'settings', 'assistant'])].filter(v=>canOpen(v))
+      .map(v=>({id:'go-' + v, icon:NAV_ICONS[v] || ICON_SPARKLE, label:viewLabel(v), sub:t('spotScreen'), words:[v, SPOT_SCREEN_WORDS[v] || ''], run:go(v)})),
     {id:'send', icon:ICON_CHAT, label:t('sendOrders'), sub:()=>t('itemCount')(cartCount()), words:['send whatsapp suppliers'], when:()=>canDo('send') && cartCount() > 0, run:()=>startSendQueue()},
     {id:'add-item', icon:ICON_PLUS, label:t('addItem'), words:['new item add'], when:()=>canDo('catalog'), run:()=>{ goView('manage'); openItemModal(null); }},
     {id:'add-supplier', icon:ICON_PLUS, label:t('addSupplier'), words:['new supplier add'], when:()=>canDo('catalog'), run:()=>{ goView('suppliers'); openSupplierModal(null); }},

@@ -272,6 +272,29 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>document.getElementById('app').inert),true,'the page behind is inert');
   await page.keyboard.press('Escape');await page.locator('.spot-layer').waitFor({state:'detached'});
   assert.equal(await page.evaluate(()=>document.getElementById('app').inert),false,'and comes back when search closes');
+  // Audit 2026-11-30: search reaches every screen this account can open (Receipts, Stock, Recipes too).
+  await page.keyboard.press('Control+KeyK');await page.locator('#spotInput').waitFor();
+  for(const [q,label] of [['receipts','Receipts'],['stock','Stock'],['recipes','Recipes']]){
+    await page.locator('#spotInput').fill(q);
+    assert.ok((await page.locator('.spot-row b').allTextContents()).includes(label),'search finds the '+label+' screen');
+  }
+  // Its Dark mode action saves the account's setting (and the look for the next start), not an old local key.
+  await page.locator('#spotInput').fill('dark mode');
+  await page.locator('.spot-row',{hasText:'Light or Dark: Dark'}).click();
+  await page.waitForFunction(()=>state.settings.darkMode==='on' && document.documentElement.classList.contains('dark'));
+  assert.equal(await page.evaluate(()=>lget('lookAtStart')),'on','the look is kept for the next start');
+  await page.evaluate(()=>setSetting('darkMode','auto').then(()=>{applyPrefs();syncAppearance();}));
+  if(await page.locator('.spot-layer').count()){ await page.keyboard.press('Escape');await page.locator('.spot-layer').waitFor({state:'detached'}); }
+  // The phone tab bar keeps More lit on Manage's own sections (Units, Suppliers).
+  await page.evaluate(()=>goView('units'));
+  assert.equal(await page.locator('#navMoreBtn.active').count(),1,'More stays lit on Units');
+  await page.evaluate(()=>goView('order'));
+  // A shortcut change whose sheet was closed leaves the next key alone.
+  await page.evaluate(()=>openShortcuts());await page.locator('.shortcuts-sheet [data-change]').first().click();
+  await page.evaluate(()=>closeSelSheet());await page.locator('.shortcuts-sheet').waitFor({state:'detached'});
+  const keysBefore=await page.evaluate(()=>JSON.stringify(state.settings?.keys||{}));
+  await page.keyboard.press('Alt+KeyJ');
+  assert.equal(await page.evaluate(()=>JSON.stringify(state.settings?.keys||{})),keysBefore,'no shortcut is changed after its sheet closed');
   // F03 + F04: the session ran out while search was open. The next request signs out (no stuck screen), and the
   // old account's search results go with it at once.
   await page.keyboard.press('Control+KeyK');await page.locator('#spotInput').waitFor();
