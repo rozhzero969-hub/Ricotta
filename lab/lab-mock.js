@@ -926,6 +926,12 @@
     }
     if(method === 'PUT' && path === 'me/pins'){ db.pins[account] = (body.itemIds || []).slice(0, 60); save(); return ok(); }
     if(method === 'GET' && path === 'streak') return json(streakView());
+    // The dollar rate, as Cloud Rico reads it from Ricotta Restaurant: up 500 since yesterday, a few moves this week.
+    if(method === 'GET' && path === 'fx'){
+      const H = 3600000, now = Date.now(), week = [[160,145500],[118,146000],[70,145750],[30,146000],[3,146500]].map(([h, rate])=>({at:new Date(now - h * H).toISOString(), rate}));
+      return json({rate:146500, perDollar:1465, mode:'auto', stale:false, readAt:new Date(now - 2 * 60000).toISOString(), changedAt:week.at(-1).at,
+        day:{from:146000, change:500}, last:{from:146000, change:500, at:week.at(-1).at}, week});
+    }
     if(method === 'POST' && path === 'streak/recover'){ if(!streakRecover()) return fail('nothing_to_recover', 409); save(); return json({ok:true, streak:streakView()}); }
     // The month archive
     if(method === 'GET' && path === 'months') return json(LAB_MONTHS);

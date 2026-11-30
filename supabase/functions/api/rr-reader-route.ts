@@ -5,11 +5,13 @@
 //   GET  rico-prices             Recipes, Receipts or Transfers: when the last prices were read (rr-prices.ts)
 //   POST rico-prices             the same: read them now (Cloud Rico when set up, otherwise Rico on the Mac)
 //   GET  rr-invoices?month=YYYY-MM[&supplier=]   whoever makes receipts or transfers: that month's invoices
+//   GET  fx                      everyone signed in: Ricotta Restaurant's dollar rate, its change and last 7 days (rr-fx.ts)
 import { saveCatalog, catalogOf } from "./receipts.ts";
 import { readerTick, readerView, readMonthNow, erbilDay, readerConfig } from "./rr-reader.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { autoCheckNames } from "./stock-names.ts";
 import { pricesView, askPrices } from "./rr-prices.ts";
+import { fxView, saveFx } from "./rr-fx.ts";
 import "../_shared/recipe-cost.js";
 const RC = (globalThis as any).RicottaRecipeCost;
 
@@ -35,12 +37,15 @@ async function alertRozh(db: any, kind: string, w: { en: string; ku: string; ar:
     body: JSON.stringify({ type: "rr-reader", kind, bodyEn: w.en, bodyKu: w.ku, bodyAr: w.ar }),
   }).catch(() => console.error("rr_reader_push_failed"));
 }
-const tickDeps = (db: any, force: "all" | "invoices" | null = null) => ({ db, saveCatalog, catalogOf, force, alert: (kind: string, w: any) => alertRozh(db, kind, w) });
+const tickDeps = (db: any, force: "all" | "invoices" | null = null) => ({ db, saveCatalog, catalogOf, saveFx, force, alert: (kind: string, w: any) => alertRozh(db, kind, w) });
 
 const later = (p: Promise<unknown>) => { const w = (globalThis as any).EdgeRuntime?.waitUntil; if (w) w.call((globalThis as any).EdgeRuntime, p); else p.catch(() => {}); };
 
 export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: string, who: Who): Promise<Response | null> {
   const { db, json, fail } = ctx;
+  if (M === "GET" && path === "fx") {
+    try { return json(await fxView(db)); } catch { return fail("load_failed", 503); }
+  }
   if (M === "POST" && path === "rr-reader/tick") {
     const secret = env("CRON_SECRET");
     if (!secret || !(await sameSecret(req.headers.get("x-cron-secret") ?? "", secret))) return fail("forbidden", 403);

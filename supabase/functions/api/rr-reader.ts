@@ -254,6 +254,7 @@ export type TickDeps = {
   saveCatalog: (db: any, body: any) => Promise<any>; catalogOf: (db: any) => Promise<any>;
   alert: (kind: string, words: { en: string; ku: string; ar: string }) => Promise<unknown>;
   force?: "catalog" | "invoices" | "all" | null;
+  saveFx?: (db: any, body: any) => Promise<any>;
 };
 
 /* One run: does whatever is due, records it, and alerts when reading has failed for 15+ minutes. */
@@ -298,6 +299,11 @@ export async function readerTick(d: TickDeps) {
       if (st.prev_month_day !== today && hour >= 2) { await readInvoiceMonth(d.db, client.get, prevMonth(today), baseOf); patch.prev_month_day = today; }
       patch.invoices_ok_at = nowIso();
       done.push("invoices");
+    }
+    // The dollar rate Ricotta Restaurant shows ($100 = …), with the lists (every 5 minutes). A rate that
+    // can't be read never stops the rest.
+    if (d.saveFx && (done.includes("catalog") || d.force)) {
+      try { const fx = await client.get("/fx/usd-iqd"); if ((await d.saveFx(d.db, fx))?.saved) done.push("fx"); } catch { /* next time */ }
     }
     Object.assign(st, patch);
   } catch (e) {

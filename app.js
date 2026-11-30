@@ -2141,6 +2141,7 @@ function renderTopbar(){
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
+      ${renderFxChip()}
       ${state.account !== 'ahmad' || canOpen('order') || canOpen('history') ? renderStreakChip() : ''}
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<i class="rico-badge" hidden></i></button>` : ''}
@@ -2221,6 +2222,8 @@ function attachShellEvents(){
     ricoBtn.addEventListener('animationend', e=>{ if(e.target === ricoBtn) ricoBtn.classList.remove('reacting'); });
   }
   const streakChip=document.getElementById('streakChip');if(streakChip)streakChip.onclick = openStreakSheet;
+  const fxChip=document.getElementById('fxChip');if(fxChip)fxChip.onclick = openFxSheet;
+  if(!fxTimer && state.account) fxStart();
 }
 function attachNavEvents(){
   const nav = document.querySelector('.bottomnav');
