@@ -101,7 +101,7 @@ function playError(){
   if(!soundOn('error')) return;
   soundTone(220, .12, .2, 0, 'triangle'); soundTone(196, .16, .2, .13, 'triangle');
 }
-/* A kitchen milestone or a streak goal: C E G C E. */
+/* A streak goal: C E G C E. */
 function playMilestone(){
   if(!soundOn('milestone')) return;
   [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i)=>{ soundTone(f, .7, .13, i * .09); soundTone(f * 2.01, .42, .03, i * .09); });

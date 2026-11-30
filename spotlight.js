@@ -428,28 +428,42 @@ function openSpotlight(initial = ''){
 }
 
 /* ---------- Keyboard shortcuts ---------- */
+/* [keys, label, needs ⌘/Ctrl]. Keys are written the Mac way here; keyCaps shows them as each computer
+   names them (⌘ ⌥ ⇧ ↩ on a Mac, Ctrl Alt Shift Enter on Windows). */
 const SHORTCUTS = [
-  ['K', 'shortSearch', true], ['/', 'shortSearch'], ['1 – 6', 'shortTabs'], ['R', 'shortRico'], [',', 'shortSettings'],
-  ['N', 'shortNew'], ['S', 'shortSend'], ['[  ]', 'shortSupplierTabs'], ['T', 'shortTop'], ['?', 'shortHelp'], ['Esc', 'shortClose'],
+  ['K', 'shortSearch', true], ['/', 'shortSearch'], ['F', 'shortFind'], ['1 – 6', 'shortTabs'], ['R', 'shortRico'], [',', 'shortSettings'], [',', 'shortSettings', true],
+  ['N', 'shortNew'], ['S', 'shortSend'], ['[  ]', 'shortSupplierTabs'], ['C', 'shortCheckNow'], ['W', 'shortRicoLive'], ['E', 'shortExport'],
+  ['T', 'shortTop'], ['?', 'shortHelp'], ['Esc', 'shortClose'],
   ['Enter', 'shortRrSend', true], ['Enter', 'shortRrApprove'], ['Esc', 'shortRrBack'],
 ];
 /* The Receipts and Transfers line shortcuts, which can be changed (RR_KEYS in receipts.js). */
 const APP_KEY_LABELS = {sidebar:'shortSidebar'};
-const RR_KEY_LABELS = {unit_menu:'shortRrUnitMenu', next:'shortRrNext', add:'shortRrAdd', dup:'shortRrDup', del:'shortRrDel', unit:'shortRrUnit', up:'shortRrUp', down:'shortRrDown', yest:'shortRrYest'};
-function keyCaps(combo){
-  const name = c=> c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : {ArrowUp:'↑', ArrowDown:'↓', ArrowLeft:'←', ArrowRight:'→', Backspace:'⌫', Enter:'↵', Space:'Space', Slash:'/', Backslash:'\\', Period:'.', Comma:',', Minus:'-', Equal:'='}[c] || c;
-  return combo.split('+').map(p=>`<kbd>${esc(p === 'Mod' ? (isMac ? '⌘' : 'Ctrl') : p === 'Alt' ? (isMac ? '⌥' : 'Alt') : p === 'Shift' ? '⇧' : name(p))}</kbd>`).join('');
+const RR_KEY_LABELS = {unit_menu:'shortRrUnitMenu', next:'shortRrNext', add:'shortRrAdd', dup:'shortRrDup', del:'shortRrDel', unit:'shortRrUnit', up:'shortRrUp', down:'shortRrDown'};
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
+/* One key as this computer names it. */
+function keyName(p){
+  const mac = {Mod:'⌘', Alt:'⌥', Shift:'⇧', Enter:'↩', Backspace:'⌫', Esc:'esc', Tab:'⇥'};
+  const pc = {Mod:'Ctrl', Alt:'Alt', Shift:'Shift', Enter:'Enter', Backspace:'Backspace', Esc:'Esc', Tab:'Tab'};
+  if((isMac ? mac : pc)[p]) return (isMac ? mac : pc)[p];
+  if(p.startsWith('Key')) return p.slice(3);
+  if(p.startsWith('Digit')) return p.slice(5);
+  return {ArrowUp:'↑', ArrowDown:'↓', ArrowLeft:'←', ArrowRight:'→', Space:'Space', Slash:'/', Backslash:'\\', Period:'.', Comma:',', Minus:'-', Equal:'='}[p] || p;
 }
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+function keyCaps(combo){
+  if(typeof combo !== 'string' || !combo) return '';
+  return combo.split('+').map(p=>`<kbd>${esc(keyName(p))}</kbd>`).join(isMac ? '' : '<span class="kbd-plus">+</span>');
+}
 let shortSheet = null;
 function openShortcuts(){
-  const key = (k, mod)=>`${mod ? `<kbd>${isMac ? '⌘' : 'Ctrl'}</kbd>` : ''}${k.split(/\s+–\s+|\s{2,}/).map(x=>`<kbd>${esc(x)}</kbd>`).join(k.includes('–') ? '<span>–</span>' : '')}`;
+  const key = (k, mod)=>`${mod ? `<kbd>${esc(keyName('Mod'))}</kbd>${isMac ? '' : '<span class="kbd-plus">+</span>'}` : ''}${k.split(/\s+–\s+|\s{2,}/).map(x=>`<kbd>${esc(keyName(x))}</kbd>`).join(k.includes('–') ? '<span>–</span>' : '')}`;
+  // Only the changeable keys this app has (an old saved one that no longer exists is left out).
+  const has = a=>typeof rrKeyOf(a) === 'string';
   const html = `<div class="sel-title">${esc(t('keyboardShortcuts'))}</div>
     <p class="notif-sub">${esc(t('shortIntro'))}</p>
     <div class="short-list">${SHORTCUTS.map(([k, label, mod])=>`<div class="short-row"><span>${esc(t(label))}</span><span class="short-keys" dir="ltr">${key(k, mod)}</span></div>`).join('')}</div>
-    <div class="short-list">${Object.keys(APP_KEY_LABELS).map(a=>`<div class="short-row"><span>${esc(t(APP_KEY_LABELS[a]))}</span><span class="short-keys" dir="ltr" data-keys="${a}">${keyCaps(rrKeyOf(a))}</span><button type="button" class="short-change" data-change="${a}">${esc(t('shortChange'))}</button></div>`).join('')}</div>
+    <div class="short-list">${Object.keys(APP_KEY_LABELS).filter(has).map(a=>`<div class="short-row"><span>${esc(t(APP_KEY_LABELS[a]))}</span><span class="short-keys" dir="ltr" data-keys="${a}">${keyCaps(rrKeyOf(a))}</span><button type="button" class="short-change" data-change="${a}">${esc(t('shortChange'))}</button></div>`).join('')}</div>
     <div class="short-sub"><b>${esc(t('shortRrTitle'))}</b><button type="button" class="short-std" id="shortStd">${esc(t('rsStandard'))}</button></div>
-    <div class="short-list">${Object.keys(RR_KEY_LABELS).map(a=>`<div class="short-row"><span>${esc(t(RR_KEY_LABELS[a]))}</span><span class="short-keys" dir="ltr" data-keys="${a}">${keyCaps(rrKeyOf(a))}</span><button type="button" class="short-change" data-change="${a}">${esc(t('shortChange'))}</button></div>`).join('')}</div>
+    <div class="short-list">${Object.keys(RR_KEY_LABELS).filter(has).map(a=>`<div class="short-row"><span>${esc(t(RR_KEY_LABELS[a]))}</span><span class="short-keys" dir="ltr" data-keys="${a}">${keyCaps(rrKeyOf(a))}</span><button type="button" class="short-change" data-change="${a}">${esc(t('shortChange'))}</button></div>`).join('')}</div>
     <p class="notif-sub">${esc(t('shortChangeHint'))}</p>
     <div class="short-device"><b>${esc(t('shortOpenTitle'))}</b><p>${esc(t('shortOpenMac'))}</p><p>${esc(t('shortOpenIphone'))}</p></div>`;
   // Open already (a shortcut was just changed): the list is redrawn in place.
@@ -484,6 +498,8 @@ document.addEventListener('keydown', e=>{
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
   // Ctrl/Cmd + K opens search from anywhere, even while typing.
   if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k'){ e.preventDefault(); if(!spotClose) openSpotlight(); return; }
+  // ⌘, (Ctrl+, on Windows): Settings, as in every Mac app.
+  if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ','){ e.preventDefault(); if(canOpen('settings')) goView('settings'); return; }
   if(typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if(document.querySelector('#modalRoot .modal-overlay, .sel-sheet, .spot-layer, .ctx-layer, #langLayer, .pad-sheet')) return;
   const k = e.key;
@@ -494,6 +510,12 @@ document.addEventListener('keydown', e=>{
   if(k === 'r' && canOpen('assistant')) return act(()=>goView('assistant'));
   if(k === ',') return act(()=>goView('settings'));
   if(k === 't') return act(scrollToTop);
+  // F: this page's own search box (or search everything when the page has none).
+  if(k === 'f'){ const box = document.querySelector('#mainContent input[type=search]:not([disabled])'); return act(()=>box ? (box.focus(), box.select?.()) : openSpotlight()); }
+  // C: Check now (Receipts, Transfers, Stock). W: Rico Live. E: Export (Stock).
+  if(k === 'c'){ const b = document.querySelector('#mainContent [data-rr-check]:not([disabled])'); if(b) act(()=>b.click()); return; }
+  if(k === 'w'){ const b = document.querySelector('#mainContent [data-rr-activity]'); if(b) act(()=>b.click()); return; }
+  if(k === 'e'){ const b = document.querySelector('#mainContent [data-stk-exports], #mainContent [data-exports]'); if(b) act(()=>b.click()); return; }
   if(k === 's' && state.view === 'order' && canDo('send') && cartCount()) return act(()=>startSendQueue());
   if(k === 'n'){
     const fn = {manage:()=>canDo('catalog') && openItemModal(null), itemsAdmin:()=>canDo('catalog') && openItemModal(null), suppliers:()=>canDo('catalog') && openSupplierModal(null),

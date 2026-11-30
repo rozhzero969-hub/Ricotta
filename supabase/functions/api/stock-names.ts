@@ -57,6 +57,9 @@ export function nameProblems(raw: string): { problems: NameProblem[]; fixed: str
     fixed = fixed.split(" ").map((w) => LATIN.test(w) && ARABIC_SCRIPT.test(w)
       ? w.replace(/([A-Za-z0-9])(?=[\u0600-\u06FF])/g, "$1 ").replace(/([\u0600-\u06FF])(?=[A-Za-z])/g, "$1 ") : w).join(" ");
   }
+  // Kurdish or Arabic first and English second: Rozh writes the English first.
+  const swapped = fixed.match(/^([\u0600-\u06FF][^A-Za-z]*?)\s*[-\u2013\u2014]\s*([A-Za-z].*)$/s);
+  if (swapped && !LATIN.test(swapped[1])) { problems.push({ kind: "spacing", code: "order" }); fixed = `${swapped[2].trim()} - ${swapped[1].trim()}`; }
   const m = fixed.match(SPLIT);
   // English then Kurdish with no dash between them at all: the " - " is added.
   const noDash = !/[-\u2013\u2014]/.test(fixed) && fixed.match(/^([^\u0600-\u06FF]*[A-Za-z0-9).%])\s+([\u0600-\u06FF].*)$/s);
@@ -107,9 +110,10 @@ export function cleanFixes(reply: unknown, sent: Set<string>) {
 }
 
 const PROMPT = (names: string[]) => `These are inventory item names from a restaurant in Erbil, Iraq. Most are written "English - Kurdish (Sorani, Arabic script)"; a few are Arabic.
-Find only clear spelling mistakes in the English, Kurdish or Arabic words, and names missing their English or Kurdish part when you can translate them with confidence.
+Rozh's format is "English - Kurdish": the English name first (it is a must), then " - ", then the Kurdish (Sorani) name (Arabic is acceptable, Kurdish is better). No double spaces.
+Find clear spelling mistakes in the English, Kurdish or Arabic words. For a name with only one language, give the whole name in her format: add the English in front of an Arabic-only or Kurdish-only name, and add the Kurdish after an English-only name, when you are confident of the translation.
 Return JSON only: {"fixes":[{"name": "<the exact name as given>", "fixed": "<the whole corrected name>", "why": "<a few plain English words, e.g. Misspelled: mozarella>"}]}
-Rules: keep the "English - Kurdish" format; keep brand names, sizes, numbers and pack counts (like 20*225) exactly; never change a word that is already correct; no style or capital-letter changes; if unsure, leave the name out. An empty list is fine.
+Rules: the fixed name is always "English - Kurdish" (or "English - Arabic" when you keep an Arabic name); keep brand names, sizes, numbers and pack counts (like 20*225) exactly; never change a word that is already correct; no style or capital-letter changes; if unsure, leave the name out. An empty list is fine.
 NAMES:
 ${names.join("\n")}`;
 
@@ -230,16 +234,20 @@ async function tellRozh(db: any, w: { en: string; ku: string; ar: string }) {
     body: JSON.stringify({ type: "stock-names", bodyEn: w.en, bodyKu: w.ku, bodyAr: w.ar }),
   }).catch(() => console.error("stock_names_push_failed"));
 }
-export function alertWords(fresh: string[], total: number) {
+/* The alert says what is wrong and, when Rico has one, the name to use instead (Rozh's "English - Kurdish"). */
+export function alertWords(fresh: string[], total: number, fixes: Map<string, string | null> = new Map()) {
   const n = fresh.length, one = n === 1;
   const name = one ? `"${fresh[0].slice(0, 80)}"` : "";
+  const use = one && fixes.get(fresh[0]) ? `"${String(fixes.get(fresh[0])).slice(0, 100)}"` : "";
+  const pairs = !one ? fresh.filter((f) => fixes.get(f)).slice(0, 3).map((f) => `"${f.slice(0, 60)}" → "${String(fixes.get(f)).slice(0, 70)}"`) : [];
+  const list = pairs.length ? "\n" + pairs.join("\n") : "";
   return {
-    en: one ? `A name in Ricotta Restaurant has a mistake: ${name}. ${total} to fix in all. See Admin, Stock names.`
-      : `${n} names in Ricotta Restaurant have mistakes. ${total} to fix in all. See Admin, Stock names.`,
-    ku: one ? `ناوێکی ریکۆتا ڕێستۆرانت هەڵەی تێدایە: ${name}. بە گشتی ${total} بۆ ڕاستکردنەوە. بڕوانە ئەدمین، ناوی کاڵاکانی کۆگا.`
-      : `${n} ناوی ریکۆتا ڕێستۆرانت هەڵەیان تێدایە. بە گشتی ${total} بۆ ڕاستکردنەوە. بڕوانە ئەدمین، ناوی کاڵاکانی کۆگا.`,
-    ar: one ? `اسم في ريكوتا ريستورانت فيه خطأ: ${name}. ${total} للتصحيح في المجموع. راجع الإدارة، أسماء مواد المخزون.`
-      : `${n} أسماء في ريكوتا ريستورانت فيها أخطاء. ${total} للتصحيح في المجموع. راجع الإدارة، أسماء مواد المخزون.`,
+    en: one ? `A name in Ricotta Restaurant has a mistake: ${name}.${use ? ` You can use: ${use}.` : ""} ${total} to fix in all. See Admin, Stock names.`
+      : `${n} names in Ricotta Restaurant have mistakes. ${total} to fix in all.${pairs.length ? " Names you can use:" + list + "\n" : " "}See Admin, Stock names.`,
+    ku: one ? `ناوێکی ریکۆتا ڕێستۆرانت هەڵەی تێدایە: ${name}.${use ? ` دەتوانیت ئەم ناوە بەکاربهێنیت: ${use}.` : ""} بە گشتی ${total} بۆ ڕاستکردنەوە. بڕوانە ئەدمین، ناوی کاڵاکانی کۆگا.`
+      : `${n} ناوی ریکۆتا ڕێستۆرانت هەڵەیان تێدایە. بە گشتی ${total} بۆ ڕاستکردنەوە.${pairs.length ? " ناوی پێشنیارکراو:" + list + "\n" : " "}بڕوانە ئەدمین، ناوی کاڵاکانی کۆگا.`,
+    ar: one ? `اسم في ريكوتا ريستورانت فيه خطأ: ${name}.${use ? ` يمكنك استخدام: ${use}.` : ""} ${total} للتصحيح في المجموع. راجع الإدارة، أسماء مواد المخزون.`
+      : `${n} أسماء في ريكوتا ريستورانت فيها أخطاء. ${total} للتصحيح في المجموع.${pairs.length ? " أسماء مقترحة:" + list + "\n" : " "}راجع الإدارة، أسماء مواد المخزون.`,
   };
 }
 export async function autoCheckNames(db: any, deps: { ask?: typeof askAi; tell?: typeof tellRozh; keys?: () => Promise<any> } = {}) {
@@ -277,7 +285,7 @@ export async function autoCheckNames(db: any, deps: { ask?: typeof askAi; tell?:
       checked_names: checked, alerted: [...alerted].slice(-3000),
     });
     if (upError) return { did: false };
-    if (news.length) await (deps.tell ?? tellRozh)(db, alertWords(news, rows.length)).catch(() => {});
+    if (news.length) await (deps.tell ?? tellRozh)(db, alertWords(news, rows.length, new Map(rows.map((r) => [r.name, r.fixed])))).catch(() => {});
     return { did: true, fresh: fresh.length, news: news.length, left: rows.length };
   } catch (e) {
     console.error("stock_names_auto_failed", (e as Error)?.message);

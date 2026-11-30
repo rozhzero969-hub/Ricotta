@@ -242,7 +242,7 @@ function openReportSheet(){
       <div><b>${d.lines}</b><span>${esc(t('reportLines'))}</span></div>
       <div class="tier-${streakTier(s.count)}"><b>${renderStreakMark()}${s.count}</b><span>${esc(t('reportStreak'))}</span></div>
     </div>
-    ${monthChartHtml()}${trendsHtml()}${milestonesHtml()}
+    ${monthChartHtml()}${trendsHtml()}
     ${d.top.length ? `<div class="report-sec"><div class="report-sec-title">${esc(t('reportTop'))}</div>${d.top.map(x=>`<div class="report-bar"><span dir="auto">${esc(x.name)}</span><i style="--w:${Math.round(x.times/maxTop*100)}%"></i><b>${esc(t('reportTimes')(x.times))}</b></div>`).join('')}</div>` : ''}
     ${d.suppliers.length ? `<div class="report-sec"><div class="report-sec-title">${esc(t('reportSuppliers'))}</div><div class="report-chips">${d.suppliers.map(x=>`<span>${esc(x.name)} <b>${x.n}</b></span>`).join('')}</div></div>` : ''}
     <div class="report-sec report-two">

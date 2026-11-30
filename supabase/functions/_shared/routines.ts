@@ -12,6 +12,7 @@ export type Routine = {
   id: string; account: string; kind: RoutineKind; text: string; supplier_ids: string[];
   time: string; days: number[]; enabled: boolean; last_run_day: string | null;
   run_at?: string | null;   // a one-off reminder: when; removed once it has fired
+  message?: { en: string; ku: string; ar: string } | null;   // Rico's own words for when it comes
   created_at?: string; updated_at?: string;
 };
 export type Now = { date: string; minutes: number; weekday: number };
@@ -189,8 +190,10 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
       const ask = r.kind === "ask";
       // The person's own words kept as one piece, so an English question in a Kurdish line keeps its "?".
       const said = iso(r.text);
-      const words = ask ? { en: `Scheduled: ${said}`, ku: `خشتەکراو: ${said}`, ar: `مجدول: ${said}` }
-        : { en: `Reminder: ${said}`, ku: `بیرخستنەوە: ${said}`, ar: `تذكير: ${said}` };
+      // Rico's own message, written when the reminder was saved; otherwise the plain words.
+      const m = r.message as any, mine = m && typeof m.en === "string" && typeof m.ku === "string" && typeof m.ar === "string" ? { en: m.en, ku: m.ku, ar: m.ar } : null;
+      const words = mine ?? (ask ? { en: `Scheduled: ${said}`, ku: `خشتەکراو: ${said}`, ar: `مجدول: ${said}` }
+        : { en: `Reminder: ${said}`, ku: `بیرخستنەوە: ${said}`, ar: `تذكير: ${said}` });
       await inbox(db, r.account, ask ? "routine_ask" : "routine", words, key, ask ? { question: r.text } : null);
       let delivery: {sent?: number; failed?: number} | undefined;
       try { delivery = await deps.notify(r.account, words, `ricotta-${key}`) as typeof delivery; }

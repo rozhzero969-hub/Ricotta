@@ -630,7 +630,7 @@ function applyData(d){
   applyFeatures();
   carryOverLocalSettings();
   ricoAutoStart();
-  setTimeout(()=>{ checkMilestones(); maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
+  setTimeout(()=>{ maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
   state.sharedDraft = d.draft || null;
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
@@ -2044,6 +2044,8 @@ function focusAppSearch(){
   if(box){ box.focus(); box.select?.(); return; }
   if(typeof openSpotlight === 'function') openSpotlight();
 }
+/* Whether macOS lets the Mac app show alerts: null until the app has said (asked when Scheduled opens). */
+let macNotifications = null;
 window.addEventListener('ricotta-mac', e=>{
   if(!macShell()) return;
   const word = e.detail;
@@ -2056,6 +2058,10 @@ window.addEventListener('ricotta-mac', e=>{
     if(view === 'report' && state.account && canOpen('history')){ goView('history'); openReportSheet(); }
     else if(state.account && canOpen(view)) goView(view);
     else if(!state.account) pendingMacWidget = view;
+  }
+  else if(word === 'notifications-on' || word === 'notifications-off'){
+    macNotifications = word === 'notifications-on';
+    window.dispatchEvent(new CustomEvent('ricotta-mac-notifications'));
   }
   else if(word === 'settings' && state.account && canOpen('settings')) goView('settings');
   else if(word === 'find' && state.account) focusAppSearch();
@@ -2182,22 +2188,21 @@ function openLangMenu(anchor){
   layer.innerHTML = `<div class="lang-scrim"></div>
     <div class="lang-menu" role="dialog" aria-label="${esc(t('language'))}" style="top:${r.bottom + 8}px;${side}">
       <div class="lang-title">${esc(t('language'))}</div>
-      ${LANGS.map(l=>`<button type="button" class="lang-row" data-pick="${l}" lang="${({en:'en',ku:'ckb',ar:'ar'})[l]}" dir="${l==='en'?'ltr':'rtl'}"><span>${LANG_NAMES[l]}</span><i class="lang-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>`).join('')}
-      <div class="lang-actions"><button type="button" class="btn btn-ghost" data-lang-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-lang-apply disabled>${esc(t('apply'))}</button></div>
+      ${LANGS.map(l=>`<button type="button" class="lang-row lang-${l==='en'?'ltr':'rtl'}" data-pick="${l}" lang="${({en:'en',ku:'ckb',ar:'ar'})[l]}"><span dir="${l==='en'?'ltr':'rtl'}">${LANG_NAMES[l]}</span><i class="lang-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>`).join('')}
     </div>`;
   document.body.appendChild(layer);
   // Opened near the bottom of the screen (the phone sign-in), the menu opens upwards.
   const menu = layer.querySelector('.lang-menu'), h = menu.offsetHeight;
   if(r.bottom + 8 + h > window.innerHeight - 8){ menu.style.top = Math.max(8, r.top - 8 - h)+'px'; menu.classList.add('up'); }
-  const paint = ()=>{
-    layer.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('sel', b.dataset.pick === pick));
-    layer.querySelector('[data-lang-apply]').disabled = pick === state.lang;
-  };
+  // One tap switches, as in an iPhone menu: the check moves, then the app changes language.
+  const paint = ()=>layer.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('sel', b.dataset.pick === pick));
   paint();
   layer.querySelector('.lang-scrim').onclick = closeLangMenu;
-  layer.querySelector('[data-lang-cancel]').onclick = closeLangMenu;
-  layer.querySelectorAll('[data-pick]').forEach(b=>b.onclick = ()=>{ pick = b.dataset.pick; paint(); });
-  layer.querySelector('[data-lang-apply]').onclick = ()=>{ closeLangMenu(); setLang(pick); };
+  layer.querySelectorAll('[data-pick]').forEach(b=>b.onclick = ()=>{
+    pick = b.dataset.pick; paint();
+    if(pick === state.lang){ closeLangMenu(); return; }
+    setTimeout(()=>{ closeLangMenu(); setLang(pick); }, 140);
+  });
   layer.querySelector(`[data-pick="${state.lang}"]`)?.focus({preventScroll:true});
 }
 function setLang(lang){
@@ -4662,8 +4667,15 @@ function openMacPicker(trigger){
     </div>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-picker-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-picker-done>${esc(t('apply'))}</button></div>`, title, {returnFocus:trigger});
   const preview = el.querySelector('.mac-theme-preview');
-  // Use the same Order, transfer and Rico components as Settings tutorials, with fixture data.
-  preview.innerHTML = ['showLastQty','tfAuto','soundRico'].map(settingPreview).join('');
+  // A small Ricotta window in the theme: the top bar with Rico, the order card, one item and the main
+  // button, made of the app's own pieces, so what is shown is what the theme looks like.
+  preview.innerHTML = `<div class="mac-pv-bar"><span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span><span class="mac-pv-rico">${ICON_SPARKLE}<span>Rico</span></span></div>
+    <div class="hero-card order-hero"><div class="hero-copy"><div class="hero-eyebrow">${esc(t('heroEyebrow'))}</div>
+      <div class="hero-stat"><span class="hero-count">3</span><span class="hero-word">${esc(t('heroStatWord')(3))}</span></div>
+      <div class="hero-sub">${esc(t('heroSub')(23, 5))}</div></div>
+      <div class="hero-footer"><span class="draft-state">${esc(t('heroNothingYet'))}</span></div></div>
+    ${settingPreview('showLastQty')}
+    <div class="mac-pv-actions"><span class="btn btn-ghost">${esc(t('cancel'))}</span><span class="btn btn-primary">${esc(t('rrSendNow'))}</span></div>`;
   preview.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
   const paintMode = mode=>{
     preview.dataset.mode = mode;
@@ -4759,6 +4771,12 @@ function renderPrivacySettings(){
 const reminderTimeLabel = time=>formatStoredIraqTime(time || DEFAULT_REMINDER_TIME);
 /* Notifications are this phone's: one switch. On, it gets Rico's messages and the suppliers' reminders. */
 function renderNotifSettings(){
+  // The Mac app: alerts come from macOS (not the browser). Say whether they are on, and offer Turn on only when off.
+  if(macShell()){
+    if(macNotifications === null) setTimeout(()=>window.webkit?.messageHandlers?.ricotta?.postMessage('notifications-status'), 0);
+    const on = macNotifications === true;
+    return `<div class="section-title">${esc(t('settingsGroup_notif'))}</div><div class="form-card"><div class="check-row preference-row has-ico mac-notif-row">${setIcon('notif')}<span>${esc(t('macNotifTitle'))}<small>${esc(macNotifications === null ? t('macNotifChecking') : on ? t('macNotifOn') : t('macNotifOff'))}</small></span>${macNotifications === false ? `<button type="button" class="btn btn-ghost" id="macNotifOn">${esc(t('notifEnable'))}</button>` : on ? `<span class="mac-notif-state">${esc(t('switchOn'))}</span>` : ''}</div></div>`;
+  }
   const note = !pushConfigured() ? t('notifNotConfigured') : !pushStatus.supported ? t('notifUnsupported') : '';
   return `<div class="section-title">${esc(t('settingsGroup_notif'))}</div><div class="form-card">${note ? `<div class="notif-sub">${esc(note)}</div>` : `<label class="check-row preference-row has-ico"><input type="checkbox" id="pushSwitch" ${pushStatus.subscribed ? 'checked' : ''}>${setIcon('notif')}<span>${esc(t('notifSwitch'))}<small>${esc(state.account === 'ahmad' && !canOpen('order') ? t('notifSwitchHintRecipes') : t('notifSwitchHint'))}</small></span></label>`}</div>`;
 }
@@ -4783,7 +4801,11 @@ document.addEventListener('pointerdown', e=>{
   const done = ()=>{ box.classList.remove('pressing'); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t=>box.removeEventListener(t, done)); };
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t=>box.addEventListener(t, done));
 }, true);
+// When macOS answers (or alerts are turned on), Settings shows the new state where it is.
+window.addEventListener('ricotta-mac-notifications', ()=>{ if(state.view === 'settings' && document.querySelector('.mac-notif-row')) keepRowInPlace('.mac-notif-row', render); });
 function attachNotifEvents(){
+  const mac = document.getElementById('macNotifOn');
+  if(mac) mac.onclick = ()=>{ mac.disabled = true; window.webkit?.messageHandlers?.ricotta?.postMessage('enable-rico-notifications'); };
   const box = document.getElementById('pushSwitch');
   if(box) box.onchange = async ()=>{
     box.disabled = true;

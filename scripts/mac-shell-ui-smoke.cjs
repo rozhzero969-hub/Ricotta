@@ -43,7 +43,8 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(await settingsRows(page),[true,1]);
   await page.locator('[data-mac-picker]').click();
   assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty']);
-  assert.equal(await page.locator('.mac-theme-preview .demo-frame').count(),3);
+  assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
+  assert.equal(await page.locator('.mac-theme-preview .rico-spark').count(),1,'and Rico in the theme');
   assert.equal(await page.locator('[data-mac-icon]').count(),10);
   await page.locator('[data-mac-theme=beauty]').click();
   await page.locator('[data-preview-mode=dark]').click();
@@ -85,6 +86,27 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   const id = '77918325-8ee5-49e9-b91f-e4fbf4ed7540';
   await page.evaluate(id=>ricoSetInbox([{id,kind:'routine',at:new Date().toISOString(),en:'Do your receipts',read:false}]),id);
   assert.deepEqual(await page.evaluate(()=>window.__posted.find(x=>x?.kind==='rico-reminder')),{kind:'rico-reminder',id,body:'Do your receipts'});
+  // Scheduled asks macOS whether alerts are on, and offers Turn on only when they are off.
+  await page.evaluate(()=>{goView('assistant');openRicoScheduled();});
+  const sched = page.locator('.sched-sheet:not(.out)');
+  await sched.waitFor();
+  assert.equal(await page.evaluate(()=>window.__posted.includes('notifications-status')),true,'asks macOS');
+  const macSay = w=>page.evaluate(w=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:w})),w);
+  await macSay('notifications-on');
+  assert.equal(await sched.locator('.sched-delivery').count(),0,'no Turn on when alerts are already on');
+  await macSay('notifications-off');
+  await sched.locator('[data-sched-notify]').click();
+  assert.equal(await page.evaluate(()=>window.__posted.includes('enable-rico-notifications')),true);
+  await macSay('notifications-on');
+  await sched.locator('.sched-delivery').waitFor({state:'detached'});
+  await page.keyboard.press('Escape'); await sched.waitFor({state:'detached'});
+  // Settings: the Mac app says whether macOS shows its alerts (never the browser message).
+  await page.evaluate(()=>goView('settings'));
+  await page.locator('.mac-notif-row').waitFor();
+  assert.equal(await page.locator('.mac-notif-state').count(),1,'On is shown when macOS allows alerts');
+  assert.doesNotMatch(await page.locator('#mainContent').innerText(),/This browser can/);
+  await macSay('notifications-off');
+  await page.locator('#macNotifOn').waitFor();
   assert.deepEqual(errors,[]);await ctx.close();}
  // Desktop tooltip uses real Order controls, and all 22 scenes render without duplicate live IDs.
  {const {ctx,page,errors}=await open({});
@@ -103,7 +125,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
    return {id, empty:!template.content.querySelector('.demo-screen')?.children.length,
     hasId:!!template.content.querySelector('.setting-demo [id]:not(linearGradient)'),text:template.content.textContent};
   }));
-  assert.equal(previews.length,22);
+  assert.equal(previews.length,21);
   previews.forEach(({id,empty,hasId,text})=>{
    assert.equal(empty,false,id);assert.equal(hasId,false,id);assert.doesNotMatch(text,/undefined|NaN/,id);
   });

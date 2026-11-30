@@ -365,6 +365,33 @@ function rrWatchPlayer(label){
   addEventListener('pointerup', finishDrag, {signal});
   addEventListener('pointercancel', finishDrag, {signal});
   el.querySelector('[data-close-activity]').onclick = ()=>dismiss(true);
+  // Right-click (or the keyboard's menu key): bigger or smaller, Check now, Stop Rico, close.
+  el.addEventListener('contextmenu', e=>{
+    e.preventDefault();
+    closeContextMenu();
+    const check = document.querySelector('#mainContent [data-rr-check]:not([disabled])'), stop = document.querySelector('#mainContent [data-rico="stop"]:not([disabled])');
+    const items = [['size', t(expanded ? 'rrWatchShrink' : 'rrWatchExpand'), expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW],
+      ...(check ? [['check', t('rrCheckNow'), ICON_REFRESH]] : []), ...(stop ? [['stop', t('rrStopRicoNow'), ICON_STOP, 'danger']] : []),
+      ['close', t('rrWatchHide'), ICON_CLOSE_SM]];
+    const W = 230, H = items.length * 44 + 12, at = e.clientX || e.clientY ? e : el.getBoundingClientRect();
+    const left = Math.max(12, Math.min(at.clientX ?? at.left, innerWidth - W - 12)), top = Math.max(12, Math.min(at.clientY ?? at.top, innerHeight - H - 12));
+    const layer = document.createElement('div');
+    layer.id = 'ctxLayer'; layer.className = 'ctx-layer';
+    layer.innerHTML = `<div class="ctx-scrim"></div><div class="ctx-menu small" role="menu" style="top:${top}px;left:${left}px;width:${W}px">${items.map(([k, label, icon, cls])=>`<button type="button" role="menuitem"${cls ? ` class="${cls}"` : ''} data-ctx="${k}"><span>${esc(label)}</span>${icon}</button>`).join('')}</div>`;
+    document.body.appendChild(layer);
+    layer.querySelector('.ctx-scrim').onclick = closeContextMenu;
+    layer.querySelector('.ctx-scrim').oncontextmenu = ev=>{ ev.preventDefault(); closeContextMenu(); };
+    layer.addEventListener('keydown', ev=>{ if(ev.key === 'Escape') closeContextMenu(); });
+    layer.querySelector('[data-ctx]')?.focus({preventScroll:true});
+    layer.querySelectorAll('[data-ctx]').forEach(b=>b.onclick = ()=>{
+      closeContextMenu();
+      const k = b.dataset.ctx;
+      if(k === 'size') toggleSize();
+      else if(k === 'check') check?.click();
+      else if(k === 'stop') stop?.click();
+      else dismiss(true);
+    });
+  }, {signal});
   rrCloseWatch = close;
   place();
   requestAnimationFrame(()=>el.classList.add('shown'));

@@ -1,4 +1,4 @@
-/* The big update: charts, trends, month comparison, the year in the kitchen and milestones. */
+/* The big update: charts, trends, month comparison and the year in the kitchen. */
 
 /* Orders per day this month, as simple bars. */
 function monthChartHtml(){
@@ -71,32 +71,6 @@ function openYearReview(){
     <div class="report-stats"><div><b>${y.orders}</b><span>${esc(t('reportOrders'))}</span></div><div><b>${y.streak}</b><span>${esc(t('yearStreak'))}</span></div>${y.best ? `<div><b>${y.best.orders || 0}</b><span>${esc(t('yearBest')(monthLabel(y.best.month)))}</span></div>` : ''}</div>
     ${y.top.length ? `<div class="report-sec"><div class="report-sec-title">${esc(t('reportTop'))}</div><ol class="year-top">${y.top.map(([n])=>`<li dir="auto">${esc(n)}</li>`).join('')}</ol></div>` : ''}
     <p class="notif-sub">${esc(t('yearHint'))}</p>`, t('yearTitle')(y.year));
-}
-
-/* ---------- Kitchen milestones ---------- */
-const MILESTONES = [
-  {id:'streak7', test:s=>s.streak >= 7}, {id:'streak30', test:s=>s.streak >= 30}, {id:'streak100', test:s=>s.streak >= 100},
-  {id:'orders100', test:s=>s.orders >= 100}, {id:'orders500', test:s=>s.orders >= 500}, {id:'orders1000', test:s=>s.orders >= 1000},
-];
-function milestoneStats(){
-  const y = (state.months || []).reduce((n, m)=>n + (Number(m.orders) || 0), 0) + thisMonthOrders().length;
-  return {orders:y, streak:Math.max(state.streak?.best || 0, state.streak?.count || 0)};
-}
-function milestonesHtml(){
-  if(!featureOn('milestones')) return '';
-  const s = milestoneStats();
-  return `<div class="report-sec"><div class="report-sec-title">${esc(t('milestonesTitle'))}</div><div class="milestones">${MILESTONES.map(m=>{ const got = m.test(s); return `<div class="milestone${got ? ' got' : ''}">${got ? ICON_CHECK : ''}<span>${esc(t('ms_' + m.id))}</span></div>`; }).join('')}</div></div>`;
-}
-/* Says so once when a new one is reached. */
-function checkMilestones(){
-  if(!featureOn('milestones') || !state.account) return;
-  const key = 'milestones:' + state.account, seen = lget(key), s = milestoneStats();
-  const got = MILESTONES.filter(m=>m.test(s)).map(m=>m.id);
-  if(!Array.isArray(seen)){ lset(key, got); return; }   // what was already reached isn't news
-  const fresh = got.filter(id=>!seen.includes(id));
-  if(!fresh.length) return;
-  lset(key, got);
-  toast(t('milestoneNew')(t('ms_' + fresh[fresh.length - 1])), 'ok');
 }
 
 /* ---------- A short tour, once for someone new ---------- */

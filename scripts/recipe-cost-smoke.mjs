@@ -18,6 +18,7 @@ const titems = [
 ];
 const ingredients = [
   { id: 'i-milk', name: 'Milk', stock_item: 'Milk - شیر', unit: 'ml' },
+  { id: 'i-water', name: 'Water', stock_item: null, unit: 'ml' },
   { id: 'i-banana', name: 'Banana', stock_item: 'Banana - مۆز', unit: 'g' },
   { id: 'i-eggs', name: 'Eggs', stock_item: 'Eggs - هێلکە', unit: 'pc' },
   { id: 'i-vanilla', name: 'Vanilla', stock_item: 'Vanilla - ڤانیلا', unit: 'g' },
@@ -178,6 +179,16 @@ assert.equal(C.recipeCost(recipe([{ ingredient: 'i-milk', qty: 5, unit: 'ml' }])
 // A unit saved by name before units came from Manage, Units still works.
 assert.equal(C.recipeCost(recipe([{ ingredient: 'i-milk', qty: 1, unit: 'لیتر' }]), ctx).total, 10);
 
+// A free item (no stock item, like water) costs nothing and never blocks the recipe's cost.
+const withWater = C.recipeCost(recipe([{ ingredient: 'i-milk', qty: 500, unit: 'ml' }, { ingredient: 'i-water', qty: 200, unit: 'ml' }]), ctx);
+const milkOnly = C.recipeCost(recipe([{ ingredient: 'i-milk', qty: 500, unit: 'ml' }]), ctx);
+assert.equal(withWater.complete, milkOnly.complete);
+assert.equal(withWater.total, milkOnly.total);
+assert.equal(withWater.lines[1].free, true);
+assert.equal(withWater.lines[1].cost, 0);
+const onlyWater = C.recipeCost(recipe([{ ingredient: 'i-water', qty: 1, unit: 'ml' }], { price: 1000 }), ctx);
+assert.equal(onlyWater.complete, true); assert.equal(onlyWater.total, 0);
+assert.equal(C.recipeCost(recipe([{ ingredient: 'i-water', qty: 0, unit: 'ml' }]), ctx).lines[0].status, 'amount');
 // Stock for the alerts: empty in Main Storage, low (a linked ordering item at its level), ok.
 assert.equal(C.stockState(titems[1], new Set()), 'empty');
 assert.equal(C.stockState(titems[0], new Set(['Milk - شیر'])), 'low');

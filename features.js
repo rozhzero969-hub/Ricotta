@@ -19,7 +19,6 @@ const SETTINGS = [
   {id:'simpleView', group:'look', on:false},
   {id:'tables', group:'look', on:false},
   {id:'kitchenMode', group:'look', on:false},
-  {id:'milestones', group:'look', on:true},
 ];
 const CHOICES = {darkMode:['auto', 'on', 'off'], ricoStyle:['normal', 'short', 'warm']};
 const SETTING_GROUPS = ['order', 'sound', 'look'];
@@ -58,7 +57,6 @@ const SETTING_ICONS = {
   darkMode:['#007AFF', SF('<circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4Z" fill="#fff" stroke="none"/>')],
   tables:['#32ADE6', SF('<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="2.4"/><path d="M3.6 9.8h16.8M3.6 14.6h16.8M9.4 9.8v9.4M14.6 9.8v9.4"/>')],
   kitchenMode:['#5E5CE6', SF('<path d="M3.4 18.6 8.3 5.6h1.4l4.9 13M5.3 14h7.4"/><path d="M15.6 18.6l2.5-6.5h.8l2.5 6.5M16.6 16.2h3.8" stroke-width="1.7"/>')],
-  milestones:['#FFB800', SF('<circle cx="12" cy="9.2" r="5.6"/><path d="M8.6 13.6 7.4 21l4.6-2.4 4.6 2.4-1.2-7.4"/>', true)],
   report:['#FF3B30', SF('<path d="M5.4 21V4.4"/><path d="M5.4 4.6h11.4l-2.4 4 2.4 4H5.4" fill="#fff"/>')],
   recipeAlerts:['#FF9500', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
   rcTour:['#FF9500', SF('<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17Z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>')],
@@ -169,7 +167,7 @@ function wipeBanner(){
 const SETTING_PREVIEW_IDS = new Set([
   'notif', 'recipeAlerts', 'swipe', 'showLastQty', 'compactRows', 'soundQty', 'soundSent',
   'soundRico', 'soundError', 'soundMilestone', 'soundUndo', 'darkMode', 'simpleView', 'tables',
-  'kitchenMode', 'milestones', 'ricoAutoStart', 'tfAuto', 'rrStop', 'ricoAutoOrder', 'ricoSheet', 'ai'
+  'kitchenMode', 'ricoAutoStart', 'tfAuto', 'rrStop', 'ricoAutoOrder', 'ricoSheet', 'ai'
 ]);
 function settingPreview(id){
   const words = t('settingPreview');
@@ -205,8 +203,6 @@ function settingPreview(id){
       return frame(viewLabel('order'), orders(row(0)) + toastDemo(t('orderUndone')));
     case 'soundMilestone':
       return frame(t('streakTitle'), streakMilestoneCard(30), 'demo-milestone');
-    case 'milestones':
-      return frame(t('streakTitle'), renderStreakChip({count:30, lit:true}) + streakMilestoneCard(30), 'demo-milestone');
     case 'darkMode':
       return frame(t('darkLabel'), `<div class="demo-compare demo-modes">
         <div class="demo-light"><small>${esc(t('darkOff'))}</small>${orders(row(0, 2))}</div>

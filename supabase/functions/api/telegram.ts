@@ -14,6 +14,7 @@ import { timingSafeEqual } from "node:crypto";
 import "../_shared/search.js";
 import "../_shared/receipts.js";
 import { approveTransfer, cancelTransfer, erbilDay, onTransferEvent, sendTransfer, transferPhotoLinks } from "./transfers.ts";
+import { COMMANDS, LANG_NAMES, LANGS, tr, type Lang } from "./telegram-words.ts";
 import { approveReceipt, cancelReceipt, catalogOf, helperRow, helperView, onLaunchEvent, onReceiptEvent, onShot, photoLinks, requestShot, ricoCommand, ricoEvents, sendReceipt } from "./receipts.ts";
 
 const R = (globalThis as any).RicottaReceipts;
@@ -41,13 +42,20 @@ async function tg(method: string, body: Record<string, unknown>) {
   if (!data?.ok) console.error("telegram", method, res.status, data?.description);
   return data?.result ?? null;
 }
+/* Each chat's language (English, Kurdish or Arabic, chosen with /language), kept in its state. */
+const chatLang = new Map<number, Lang>();
+const langOf = (chat: number): Lang => chatLang.get(chat) ?? "en";
 async function chatOf(d: any, account = "rozha") {
   const { data } = await db(d, "links").select("chat_id").eq("account", account).maybeSingle();
-  return data?.chat_id ?? null;
+  const chat = data?.chat_id ?? null;
+  if (chat && !chatLang.has(chat)) await stateOf(d, chat);
+  return chat;
 }
 async function stateOf(d: any, chat: number) {
   const { data } = await db(d, "state").select("data").eq("chat_id", chat).maybeSingle();
-  return data?.data ?? {};
+  const st = data?.data ?? {};
+  chatLang.set(chat, LANGS.includes(st.lang) ? st.lang : "en");
+  return st;
 }
 /* A Telegram draft is saved as new, or over the same draft only while it is still that person's draft: an
    old "Send" button pressed after the receipt or transfer was already sent elsewhere never turns it back
@@ -62,8 +70,22 @@ async function saveTgDraft(d: any, table: string, row: any, who: string): Promis
   return upd ?? "gone";
 }
 const saveState = (d: any, chat: number, data: any) => db(d, "state").upsert({ chat_id: chat, data, updated_at: new Date().toISOString() });
-const say = (chat: number, text: string, buttons?: { text: string; data: string }[][]) =>
-  tg("sendMessage", { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) } } : {}) });
+/* Every message and button goes out in the chat's language (telegram-words.ts). */
+const say = (chat: number, text: string, buttons?: { text: string; data: string }[][]) => {
+  const lang = langOf(chat);
+  return tg("sendMessage", { chat_id: chat, text: tr(lang, text), parse_mode: "HTML", disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: tr(lang, b.text), callback_data: b.data }))) } } : {}) });
+};
+/* /language: English, Kurdish or Arabic. The bot's words and its command list change with it. */
+async function askLanguage(chat: number) {
+  await say(chat, "Which language should I use?", [LANGS.map((l) => ({ text: (langOf(chat) === l ? "✓ " : "") + LANG_NAMES[l], data: "lang:" + l }))]);
+}
+async function setLanguage(d: any, chat: number, lang: Lang) {
+  const st = await stateOf(d, chat);
+  st.lang = lang; chatLang.set(chat, lang);
+  await saveState(d, chat, st);
+  await tg("setMyCommands", { commands: COMMANDS[lang], scope: { type: "chat", chat_id: chat } });
+  await say(chat, lang === "ku" ? "Done. I'll talk to you in Kurdish." : lang === "ar" ? "Done. I'll talk to you in Arabic." : "Done. I'll talk to you in English.", MENU);
+}
 const MENU = [[{ text: "New receipt", data: "n" }, { text: "New transfer", data: "nt" }], [{ text: "Rico on the Mac", data: "rico" }, { text: "What is Rico doing?", data: "rw" }]];
 
 /* ---------- Settings > Connect Telegram ---------- */
@@ -124,6 +146,7 @@ export async function telegramWebhook(d: any, update: any) {
   const chat = Number(msg?.chat?.id ?? cb?.message?.chat?.id);
   if (!Number.isSafeInteger(chat)) return true;
   const { data: link } = await db(d, "links").select("account").eq("chat_id", chat).maybeSingle();
+  if (link && !chatLang.has(chat)) await stateOf(d, chat);
   const text = String(msg?.text ?? "").trim();
   // Linking: /start <one-time code from Settings>.
   const start = text.match(/^\/start(?:\s+([A-Za-z0-9]{16,40}))?$/);
@@ -138,7 +161,10 @@ export async function telegramWebhook(d: any, update: any) {
   }
   if (!link) { if (msg) await say(chat, "This bot is private."); return true; }
   const who = link.account;
+  const pickLang = String(cb?.data ?? "").match(/^lang:(en|ku|ar)$/);
+  if (pickLang) { await tg("answerCallbackQuery", { callback_query_id: cb.id }); await setLanguage(d, chat, pickLang[1] as Lang); return true; }
   if (cb) { await onButton(d, chat, who, cb); return true; }
+  if (/^\/(language|languages|lang)$/.test(text)) return (await askLanguage(chat), true);
   if (/^\/new$/.test(text)) return (await startDraft(d, chat), true);
   if (/^\/start$/.test(text)) return (await help(chat), true);
   if (/^\/(rico_on|on)$/.test(text)) return (await typed(d, chat, who, "rico on"), true);
@@ -180,11 +206,7 @@ function intentOf(text: string) {
 async function typed(d: any, chat: number, who: string, text: string) {
   if (!commandsSet) {
     commandsSet = true;
-    await tg("setMyCommands", { commands: [
-      { command: "new", description: "New receipt" }, { command: "transfer", description: "New transfer between storages" }, { command: "rico", description: "Start or stop Rico on the Mac" },
-      { command: "status", description: "What Rico is doing" }, { command: "shot", description: "Live screenshot of Rico's screen" },
-      { command: "receipts", description: "Receipts waiting and saved today" }, { command: "cancel", description: "Stop the receipt being made" },
-      { command: "help", description: "What you can type" }] });
+    await tg("setMyCommands", { commands: COMMANDS.en });
   }
   const st = await stateOf(d, chat);
   if (st.draft || st.tdraft) {
@@ -224,6 +246,7 @@ async function help(chat: number) {
     "• <b>screenshot</b>: a live picture of Rico's screen",
     "• <b>receipts</b>: what is waiting for you and what was saved today",
     "• <b>cancel</b>: stop the receipt you are making",
+    "• <b>/language</b>: English, Kurdish or Arabic",
   ].join("\n"), MENU);
 }
 /* What is waiting for approval (with the buttons), what is in line, and what was saved today. */
@@ -519,7 +542,7 @@ async function ricoShot(d: any, chat: number) {
   const res = await requestShot(d, chat);
   await say(chat, res.error ? "Rico is off, so there is nothing to see. Start him first." : "Taking a screenshot of Rico's screen...");
 }
-onShot(async (_d, chat, url, caption) => { if (telegramReady() && url) await tg("sendPhoto", { chat_id: chat, photo: url, caption: caption || "Rico's screen right now" }); });
+onShot(async (_d, chat, url, caption) => { if (telegramReady() && url) await tg("sendPhoto", { chat_id: chat, photo: url, caption: tr(langOf(chat), caption || "Rico's screen right now") }); });
 onLaunchEvent(async (d, text) => { if (!telegramReady()) return; const chat = await chatOf(d); if (chat) await say(chat, esc(text)); });
 
 /* ---------- Telling Rozh what happened ---------- */
