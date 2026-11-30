@@ -48,8 +48,11 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(await box.locator('[data-low-save]').count(),0,'no separate Save button');
  assert.equal(await box.locator('[data-low-level]').getAttribute('type'),'text','no up and down arrows');
  assert.match(await box.innerText(),/At or below[\s\S]*کارتۆن[\s\S]*Counted in کارتۆن[\s\S]*Now: 10 کارتۆن/,'counted in its counting format');
- await box.locator('[data-low-level]').fill('-2');await box.locator('[data-low-level]').press('Enter');
- assert.equal(puts.length,0,'a level below 0 is not sent');
+ await box.locator('[data-low-level]').fill('-2');
+ assert.equal(await box.locator('[data-low-level]').inputValue(),'2','a minus sign cannot be typed (numbers.js)');
+ await box.locator('[data-low-level]').fill('abc');await box.locator('[data-low-level]').press('Enter');
+ assert.equal(await box.locator('[data-low-level]').inputValue(),'','letters cannot be typed');
+ assert.equal(puts.length,0,'an empty level is not sent');
  await box.locator('[data-low-level]').fill('12');await box.locator('[data-low-level]').press('Enter');
  await page.waitForFunction(()=>state.items.find(i=>i.id==='cups').lowAlert===12);
  assert.deepEqual(puts.at(-1),{id:'cups',level:12});

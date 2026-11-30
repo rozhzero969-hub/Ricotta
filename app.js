@@ -4346,7 +4346,7 @@ function mountLowAlert(box, itemId, {auto = false} = {}){
     const now = st?.count ? `${stockQty(st.count.qty)} ${unit}`.trim() : '';
     box.innerHTML = `<label>${esc(t('lowAlertLabel'))}</label>
       <label class="check-row low-alert-on"><input type="checkbox" data-low-on ${isOn ? 'checked' : ''}><span>${esc(t('lowAlertOn'))}</span></label>
-      ${isOn ? `<div class="low-alert-level"><label for="lowLevel${esc(i.id)}">${esc(t('lowAlertAt'))}</label><input id="lowLevel${esc(i.id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="4" value="${i.lowAlert ?? ''}" data-low-level><b dir="auto">${esc(unit)}</b></div>
+      ${isOn ? `<div class="low-alert-level"><label for="lowLevel${esc(i.id)}">${esc(t('lowAlertAt'))}</label><input id="lowLevel${esc(i.id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="4" value="${esc(numShow(i.lowAlert))}" data-num="amount" data-low-level><b dir="auto">${esc(unit)}</b></div>
       ${now ? `<div class="field-hint" dir="auto">${esc(t('lowAlertHint')(unit, now))}</div>` : ''}` : ''}`;
   };
   const save = async level=>{
@@ -4377,10 +4377,9 @@ function mountLowAlert(box, itemId, {auto = false} = {}){
      false when the level can't be read (the form then stays open). */
   const saveTyped = async ()=>{
     const input = box.isConnected && box.querySelector('[data-low-level]'); if(!input) return true;
-    // A text box now (no arrows), so read it as people type it: Kurdish or Arabic digits, and a comma or ٫
-    // as the decimal point (2,5 kilos), as a number box used to.
-    const typed = input.value.trim().replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0)
-      .replace(/[٫,]/g, '.').replace(/[\s\u200e\u200f\u061c]/g, '');
+    // A text box (no arrows), tidied as it is typed (numbers.js, data-num="amount"): Kurdish or Arabic
+    // digits and a typed comma or ٫ come in as 0-9 and the decimal point (2,5 kilos); commas left are thousands.
+    const typed = numLatin(input.value).replace(/[,\s]/g, '');
     const level = typed === '' ? null : /^\d*\.?\d+$/.test(typed) ? globalThis.RicottaStockLink.lowLevel(typed) : null;
     if(level === null){ toast(t('lowAlertInvalid'), 'error'); input.focus(); return false; }
     if(level === item()?.lowAlert) return true;

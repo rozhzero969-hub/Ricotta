@@ -133,8 +133,8 @@ function fxSheetBody(){
       ${row(t('fxWeekLow'), esc(fxNum(Math.min(...ys))))}
     </div>
     <div class="fx-convert"><span>${esc(t('fxConvert'))}</span>
-      <div class="fx-conv-row" dir="ltr"><label class="fx-in"><em>$</em><input id="fxUsd" inputmode="decimal" autocomplete="off" value="100" aria-label="${esc(t('fxUsdLabel'))}"></label><span class="fx-eq">=</span>
-        <label class="fx-in"><input id="fxIqd" inputmode="numeric" autocomplete="off" value="${esc(fxNum(d.rate))}" aria-label="${esc(t('fxIqdLabel'))}"><em>IQD</em></label></div></div>
+      <div class="fx-conv-row" dir="ltr"><label class="fx-in"><em>$</em><input id="fxUsd" inputmode="decimal" autocomplete="off" data-num="money" data-num-places="2" value="100" aria-label="${esc(t('fxUsdLabel'))}"></label><span class="fx-eq">=</span>
+        <label class="fx-in"><input id="fxIqd" inputmode="numeric" autocomplete="off" data-num="int" value="${esc(fxNum(d.rate))}" aria-label="${esc(t('fxIqdLabel'))}"><em>IQD</em></label></div></div>
     ${d.mode === 'manual' && !d.stale ? `<p class="fx-src">${esc(t('fxManual'))}</p>` : ''}${d.stale ? `<p class="fx-src warn">${esc(t('fxStale'))}</p>` : ''}
     <p class="fx-src">${esc(t('fxFrom')(read))}</p>`;
 }
@@ -142,7 +142,7 @@ function fxSheetBody(){
 function fxBindConvert(root){
   const usd = root.querySelector('#fxUsd'), iqd = root.querySelector('#fxIqd');
   if(!usd || !iqd || !fxData?.perDollar) return;
-  const num = v=>Number(String(v).replace(/[^\d.]/g, ''));
+  const num = v=>numRead(v) ?? NaN;   // commas, Arabic and Kurdish digits read as typed (numbers.js)
   usd.oninput = ()=>{ const n = num(usd.value); iqd.value = Number.isFinite(n) && usd.value.trim() ? fxNum(Math.round(n * fxData.perDollar)) : ''; };
   iqd.oninput = ()=>{ const n = num(iqd.value); usd.value = Number.isFinite(n) && iqd.value.trim() ? fxNum(Math.round(n / fxData.perDollar * 100) / 100) : ''; };
 }
