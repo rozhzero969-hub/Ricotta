@@ -30,11 +30,16 @@ const PHOTO_KINDS = ["before", "after", "problem"];
 export const erbilDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const dayBefore = (day: string) => { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
+/* The photos of this send only: after a Retry, a photo Rico took for an earlier send is never shown
+   (or sent on Telegram) as the one to approve, like receipts (receipts.ts). */
+export function transferPhotos(r: any) {
+  return (r.photos ?? []).filter((p: any) => !r.sent_at || !p.at || Date.parse(p.at) >= Date.parse(r.sent_at));
+}
 export function tview(r: any, withLog = true) {
   return {
     id: r.id, by: r.created_by, source: r.source, mode: r.mode ?? null, status: r.status, from: r.from_zone, to: r.to_zone,
     yesterday: !!r.yesterday, forDay: r.for_day, lines: r.lines ?? [], warnings: r.warnings ?? [], problem: r.problem, result: r.result,
-    photos: (r.photos ?? []).map((p: any) => ({ kind: p.kind, at: p.at })), log: withLog ? r.log ?? [] : undefined,
+    photos: transferPhotos(r).map((p: any) => ({ kind: p.kind, at: p.at })), log: withLog ? r.log ?? [] : undefined,
     approvedBy: r.approved_by, approvedAt: r.approved_at, sentAt: r.sent_at, movedAt: r.moved_at, pressedAt: r.pressed_at ?? null,
     priorPressedAt: r.prior_pressed_at ?? null, auto: !!r.auto, version: r.version,
     createdAt: r.created_at, updatedAt: r.updated_at,
@@ -139,7 +144,7 @@ export async function cancelTransfer(db: any, r: any, who: string): Promise<Done
 }
 export async function transferPhotoLinks(db: any, r: any, kinds?: string[]) {
   const out = [];
-  for (const p of r.photos ?? []) {
+  for (const p of transferPhotos(r)) {
     if (kinds && !kinds.includes(p.kind)) continue;
     const { data: s } = await db.storage.from(BUCKET).createSignedUrl(p.path, 3600);
     if (s?.signedUrl) out.push({ kind: p.kind, at: p.at, url: s.signedUrl });
@@ -255,8 +260,11 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
     if (!r) return fail("not_found", 404);
     if (M === "DELETE" && !action) {
       if (r.status !== "draft" || r.created_by !== ctx.account) return fail("not_a_draft", 409);
-      await tt(db).delete().eq("id", id);
-      return json({ ok: true });
+      // Only while it is still this person's draft: one sent in the meantime (on Telegram, or another
+      // device) is never deleted from under Rico.
+      const { data: gone, error: e2 } = await tt(db).delete().eq("id", id).eq("status", "draft").eq("created_by", ctx.account).select("id");
+      if (e2) return fail("delete_failed", 503);
+      return gone?.length ? json({ ok: true }) : fail("not_a_draft", 409);
     }
     if (M === "GET" && action === "photos") return json({ photos: await transferPhotoLinks(db, r) });
     if (M !== "POST" || !action || action === "photos") return fail("not_found", 404);

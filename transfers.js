@@ -1213,7 +1213,8 @@ function tfSettingChanged(res){
 async function tfLoadPhotos(r){
   rr.photos[r.id] = {count:r.photos.length, list:rr.photos[r.id]?.list || []};
   const res = await api(`transfers/${r.id}/photos`, {quiet:true});
-  if(res.ok && Array.isArray(res.data?.photos)){ rr.photos[r.id].list = res.data.photos; if(state.view === 'transfers' && tf.page === 'view' && tf.id === r.id) render(); else tfPaintPhotos(r); }
+  // Only this send's photos (a server from before 2026-11-30 also sends older ones, from before a Retry).
+  if(res.ok && Array.isArray(res.data?.photos)){ rr.photos[r.id].list = res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt)); if(state.view === 'transfers' && tf.page === 'view' && tf.id === r.id) render(); else tfPaintPhotos(r); }
 }
 function tfPhotos(r){
   if(!r.photos.length) return '';
@@ -1254,7 +1255,7 @@ function renderTransferView(){
     ${(r.warnings || []).filter(w=>w.code !== 'yesterday').length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.filter(w=>w.code !== 'yesterday').map(w=>`<p>${esc(tfWarnText(w, r))}</p>`).join('')}</div>` : ''}
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
     <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b])=>`<dt>${esc(a)}</dt><dd dir="auto">${esc(b || '')}</dd>`).join('')}</dl>${tfLinesList(r)}</div>
-    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${r.log.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span>${esc(e.text)}</span></p>`).join('')}</div>` : ''}
+    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${r.log.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span dir="auto">${esc(e.text)}</span></p>`).join('')}</div>` : ''}
     ${actFirst ? '' : actions}
   </div>`;
 }

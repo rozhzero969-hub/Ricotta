@@ -1891,6 +1891,8 @@ html.rtl .list-row .name,html.rtl .list-row .meta{text-align:right}
    details, then Items received, then the total), in this app's look. Items are numbered cards with room
    between them, so a long receipt stays easy to follow. ---------- */
 .rr-page{display:flex;flex-direction:column;gap:14px}
+/* Rico Live docked in the corner: room below the page so its last buttons can scroll out from under it. */
+.rr-page{padding-bottom:var(--rr-watch-room,0px)}
 .rr-page>.section-title{margin:10px 16px 0}
 .rr-rico{display:inline-grid;place-items:center;width:20px;height:20px;color:var(--accent)}
 .rr-rico svg{width:18px;height:18px}
@@ -2092,6 +2094,9 @@ html.dark .rr-line-warn{color:#FDBA74}
 .tf-zones{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:12px;padding:20px 20px 4px}
 .tf-arrow{height:46px;display:grid;place-items:center;color:var(--ink-soft);font-size:1.125rem}
 @media (max-width:560px){.tf-zones{grid-template-columns:minmax(0,1fr)}.tf-arrow{height:auto;transform:rotate(90deg)}}
+/* Right to left, From is on the right: the arrow points left, to To (on a phone it still points down). */
+html[dir=rtl] .tf-arrow,html[dir=rtl] .cf-route span{transform:scaleX(-1)}
+@media (max-width:560px){html[dir=rtl] .tf-arrow{transform:rotate(90deg)}}
 .tf-edit .rr-card>.tf-zones{padding:20px 20px 4px}
 .tf-empty{margin:20px;padding:22px;border:1px dashed var(--line-strong);border-radius:12px;text-align:center;color:var(--ink-soft);font-size:.9375rem}
 .tf-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
