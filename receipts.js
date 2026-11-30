@@ -903,7 +903,7 @@ function renderReceiptEdit(){
             <button type="button" class="pill-seg-btn" data-rr-math="off" aria-pressed="${!r.math}">${esc(t('rrSwitchOff'))}</button>
             <button type="button" class="pill-seg-btn" data-rr-math="on" aria-pressed="${!!r.math}">${esc(t('rrSwitchOn'))}</button></div></div>
         </div>
-        ${usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="1500"></div>`
+        ${usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="${esc(typeof fxData !== 'undefined' && fxData?.perDollar ? String(Math.round(fxData.perDollar * 1000) / 1000) : '1500')}">${typeof fxData !== 'undefined' && fxData?.perDollar ? `<small class="field-hint">${esc(t('fxUseRate')('$1 = ' + fxNum(fxData.perDollar)))}</small>` : ''}</div>`
           : deliveryOn ? `<div class="rr-field"><label for="rrDelivery">${esc(t('rrDelivery'))}</label><input id="rrDelivery" class="rr-input rr-n" inputmode="numeric" autocomplete="off" value="${esc(rrBoxText(r, 'delivery', true))}" placeholder="${esc(t('rrNoDelivery'))}"></div>` : ''}
       </div></section>
     <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrItems'))}</span><span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>

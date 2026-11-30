@@ -41,6 +41,116 @@ function paintStreakChip(pop){
     chip.querySelector('b')?.animate?.([{transform:'translateY(60%)', opacity:0}, {transform:'none', opacity:1}], {duration:360, delay:120, easing:'cubic-bezier(.32,.72,0,1)', fill:'backwards'});
   }
 }
+/* ---------- The dollar rate ----------
+   The rate Ricotta Restaurant uses ($100 = …), read by Cloud Rico every 5 minutes. A small pill in the top
+   bar for everyone: green with ▲ when the dollar went up since yesterday, red with ▼ when it went down,
+   plain when it didn't move. Tap it for $1, the change, the last 7 days and when it was read. */
+let fxData = null, fxTimer = 0, fxBusy = false;
+const fxNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:2});
+const fxDir = d=>!d || !d.change ? 'flat' : d.change > 0 ? 'up' : 'down';
+const fxArrow = dir=>dir === 'up' ? '▲' : dir === 'down' ? '▼' : '';
+function renderFxChip(){
+  const d = fxData;
+  if(!d?.rate) return `<button type="button" class="chip fx-chip flat" id="fxChip" hidden aria-label="${esc(t('fxTitle'))}"></button>`;
+  const dir = fxDir(d.day), ch = d.day?.change || 0;
+  const sign = dir === 'up' ? '+' : dir === 'down' ? '−' : '';
+  return `<button type="button" class="chip fx-chip ${dir}${d.stale ? ' stale' : ''}" id="fxChip" dir="ltr" aria-label="${esc(t('fxChipLabel')(fxNum(d.rate), dir === 'flat' ? '' : sign + fxNum(Math.abs(ch))))}">
+    <span class="fx-badge" aria-hidden="true">${dir === 'flat' ? '–' : fxArrow(dir)}</span><span class="fx-cur">$100 USD</span><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta">${sign}${esc(fxNum(Math.abs(ch)))}</span>` : ''}</button>`;
+}
+function paintFxChip(changed){
+  const old = document.getElementById('fxChip');
+  if(!old) return;
+  old.outerHTML = renderFxChip();
+  const chip = document.getElementById('fxChip');
+  chip.onclick = openFxSheet;
+  // A new rate: the number rolls in and the pill glows once in its colour.
+  if(changed && !reducedMotion()){
+    chip.querySelector('.fx-val')?.animate?.([{transform:'translateY(55%)', opacity:0}, {transform:'none', opacity:1}], {duration:380, easing:'cubic-bezier(.32,.72,0,1)'});
+    chip.classList.add('fx-flash'); setTimeout(()=>chip.classList.remove('fx-flash'), 1400);
+  }
+  // An open sheet takes the new numbers, unless the converter is being typed in.
+  const sheet = document.querySelector('.fx-sheet:not(.out) .fx-body');
+  if(sheet && !sheet.contains(document.activeElement)){ sheet.innerHTML = fxSheetBody(); fxBindConvert(sheet); }
+}
+async function fxLoad(){
+  if(fxBusy || !state.account) return;
+  fxBusy = true;
+  try{
+    const r = await api('fx', {quiet:true});
+    if(r.ok && r.data){ const was = fxData?.rate; fxData = r.data; paintFxChip(was != null && was !== r.data.rate); }
+  } finally { fxBusy = false; }
+}
+/* Read when the app opens, every 2 minutes while it is on screen, and when it comes back. */
+function fxStart(){
+  clearInterval(fxTimer);
+  fxLoad();
+  fxTimer = setInterval(()=>{ if(!document.hidden) fxLoad(); }, 120_000);
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && state.account) fxLoad(); });
+/* The rate at the end of each of the last 7 days (and now), from the changes kept on the server. */
+function fxDays(d){
+  const pts = [...(d.week || [])].map(p=>({t:Date.parse(p.at), r:p.rate})).sort((a, b)=>a.t - b.t);
+  const at = t=>{ let r = d.day?.from ?? pts[0]?.r ?? d.rate; for(const p of pts) if(p.t <= t) r = p.r; return r; };
+  const out = [], now = Date.now();
+  for(let i = 6; i >= 1; i--){ const t = now - i * 86_400_000; out.push({t, r:at(t)}); }
+  out.push({t:now, r:d.rate});
+  return out;
+}
+/* A smooth line through the days, with a soft fill under it and the weekdays below. */
+function fxChart(d){
+  const days = fxDays(d), ys = days.map(p=>p.r), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const W = 320, H = 110, pad = 10, X = i=>(i / (days.length - 1)) * W, Y = r=>H - pad - ((r - lo) / span) * (H - pad * 2 - 6);
+  const P = days.map((p, i)=>[X(i), Y(p.r)]);
+  let line = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for(let i = 0; i < P.length - 1; i++){
+    const [x0, y0] = P[Math.max(0, i - 1)], [x1, y1] = P[i], [x2, y2] = P[i + 1], [x3, y3] = P[Math.min(P.length - 1, i + 2)];
+    const c1 = [x1 + (x2 - x0) / 6, y1 + (y2 - y0) / 6], c2 = [x2 - (x3 - x1) / 6, y2 - (y3 - y1) / 6];
+    line += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+  const dir = fxDir(d.day), last = P.at(-1);
+  const wd = new Intl.DateTimeFormat(state.lang === 'ar' ? 'ar-IQ' : state.lang === 'ku' ? 'ckb' : 'en-US', {weekday:'short', timeZone:'Asia/Baghdad'});
+  const labels = days.map((p, i)=>i === days.length - 1 ? t('fxToday') : wd.format(new Date(p.t)));
+  return `<div class="fx-chart ${dir}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="fxFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--fx-line)" stop-opacity=".28"/><stop offset="1" stop-color="var(--fx-line)" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#fxFill)"/><path d="${line}" fill="none" stroke="var(--fx-line)" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--fx-line)"/></svg>
+    <div class="fx-days">${labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div></div>`;
+}
+function fxSheetBody(){
+  const d = fxData;
+  if(!d?.rate) return `<p class="fx-src">${esc(t('fxNone'))}</p>`;
+  const dir = fxDir(d.day), ch = d.day?.change || 0, days = fxDays(d), ys = [...days.map(p=>p.r), d.rate];
+  const read = d.readAt ? formatIraqDateTime(d.readAt, {hour:'numeric', minute:'2-digit'}) : '';
+  const yest = d.day?.from ?? null;
+  const row = (k, v, cls = '')=>`<div class="fx-row"><span>${esc(k)}</span><b class="${cls}" dir="ltr">${v}</b></div>`;
+  return `<div class="fx-head"><span>${esc(t('fxTitle'))}</span><span class="fx-live${d.stale ? ' old' : ''}"><i></i>${esc(d.stale ? t('fxOld') : t('fxLive'))}</span></div>
+    <div class="fx-tiles"><div class="fx-tile"><span>$100 USD</span><b dir="ltr">${esc(fxNum(d.rate))}</b></div><div class="fx-tile"><span>$1 USD</span><b dir="ltr">${esc(fxNum(d.perDollar))}</b></div></div>
+    ${fxChart(d)}
+    <div class="fx-rows">
+      ${row(t('fxToday'), dir === 'flat' ? esc(t('fxNoMove')) : `${fxArrow(dir)} ${esc(fxNum(Math.abs(ch)))}`, dir)}
+      ${yest != null ? row(t('fxYesterday'), esc(fxNum(yest))) : ''}
+      ${row(t('fxWeekHigh'), esc(fxNum(Math.max(...ys))))}
+      ${row(t('fxWeekLow'), esc(fxNum(Math.min(...ys))))}
+    </div>
+    <div class="fx-convert"><span>${esc(t('fxConvert'))}</span>
+      <div class="fx-conv-row" dir="ltr"><label class="fx-in"><em>$</em><input id="fxUsd" inputmode="decimal" autocomplete="off" value="100" aria-label="${esc(t('fxUsdLabel'))}"></label><span class="fx-eq">=</span>
+        <label class="fx-in"><input id="fxIqd" inputmode="numeric" autocomplete="off" value="${esc(fxNum(d.rate))}" aria-label="${esc(t('fxIqdLabel'))}"><em>IQD</em></label></div></div>
+    ${d.mode === 'manual' && !d.stale ? `<p class="fx-src">${esc(t('fxManual'))}</p>` : ''}${d.stale ? `<p class="fx-src warn">${esc(t('fxStale'))}</p>` : ''}
+    <p class="fx-src">${esc(t('fxFrom')(read))}</p>`;
+}
+/* The converter works both ways: type dollars and see dinar, or the other way round. */
+function fxBindConvert(root){
+  const usd = root.querySelector('#fxUsd'), iqd = root.querySelector('#fxIqd');
+  if(!usd || !iqd || !fxData?.perDollar) return;
+  const num = v=>Number(String(v).replace(/[^\d.]/g, ''));
+  usd.oninput = ()=>{ const n = num(usd.value); iqd.value = Number.isFinite(n) && usd.value.trim() ? fxNum(Math.round(n * fxData.perDollar)) : ''; };
+  iqd.oninput = ()=>{ const n = num(iqd.value); usd.value = Number.isFinite(n) && iqd.value.trim() ? fxNum(Math.round(n / fxData.perDollar * 100) / 100) : ''; };
+}
+function openFxSheet(){
+  const {el} = openKitchenSheet('fx-sheet', `<div class="fx-body">${fxSheetBody()}</div>`, t('fxTitle'), {returnFocus:document.getElementById('fxChip')});
+  fxBindConvert(el);
+  fxLoad();
+}
 function nextGoal(n){ return STREAK_GOALS.find(g=>g > n) || (Math.floor(n / 100) + 1) * 100; }
 /* A bottom sheet in the app's own style. Returns {el, close}. */
 function openKitchenSheet(cls, html, label, {returnFocus} = {}){
