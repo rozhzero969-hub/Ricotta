@@ -555,7 +555,7 @@ onLaunchEvent(async (d, text) => { if (!telegramReady()) return; const chat = aw
 export async function sendPhotos(chat: number, urls: string[], caption?: string) {
   for (let i = 0; i < urls.length; i += 10) {
     const part = urls.slice(i, i + 10);
-    const cap = i === 0 && caption ? { caption, parse_mode: "HTML" } : {};
+    const cap: Record<string, string> = i === 0 && caption ? { caption, parse_mode: "HTML" } : {};
     if (part.length > 1) {
       const group = part.map((u, k) => ({ type: "photo", media: u, ...(k === 0 ? cap : {}) }));
       if (await tg("sendMediaGroup", { chat_id: chat, media: group })) continue;
