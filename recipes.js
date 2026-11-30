@@ -1189,7 +1189,7 @@ function renderRecipeSettings(){
   const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card"><label class="check-row preference-row has-ico"><input type="checkbox" data-feature="recipeAlerts" ${featureOn('recipeAlerts') ? 'checked' : ''}>${setIcon('recipeAlerts')}<span>${esc(t('feat_recipeAlerts'))}<small>${esc(t('feat_recipeAlerts_hint'))}</small></span></label></div>`;
   return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${alerts}${renderFeatureSettings()}
     <div class="section-title">${esc(rt('access'))}</div><div class="form-card settings-rows">${access.map(row).join('')}</div><p class="rc-settings-foot">${esc(rt('lockedHint'))}</p>
-    ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(APP_VERSION))}</div></div>`;
+    ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 
 /* ---------- Offline (see offline.js) ----------
