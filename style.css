@@ -4011,3 +4011,7 @@ html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-badge{color:var(--on-acce
 .mac-theme-preview .order-hero{padding:14px 16px 12px;gap:8px}
 .mac-theme-preview .hero-count{font-size:1.75rem}
 .mac-theme-preview .hero-footer{padding-top:8px}
+
+/* Receipts: Currency, Delivery fee and Calculate unit cost side by side, each with its Off/On. */
+.rr-options{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 16px}
+.rr-options .rr-cur{flex:none}
