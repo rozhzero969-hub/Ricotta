@@ -3981,9 +3981,10 @@ html.dark .rc-kind.free{color:#8ec2ff}
 .kbd-plus{margin:0 2px;color:var(--ink-faint);font-size:.75rem}
 
 /* Mac app: whether macOS shows Ricotta's alerts, with Turn on only when they are off. */
-.mac-notif-row{cursor:default}
+.mac-notif-row{cursor:default;align-items:center}
+.mac-notif-row>span:not(.mac-notif-state){flex:1;min-width:0}
 .mac-notif-row .btn{flex:none;min-height:34px;padding:0 14px;font-size:.9375rem}
-.mac-notif-state{flex:none;font-size:.9375rem;color:var(--ok-ink);font-weight:500}
+.preference-row.has-ico>.mac-notif-state,.mac-notif-state{flex:0 0 auto;width:auto;display:inline-flex;flex-direction:row;align-items:center;gap:5px;margin-inline-start:12px;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ok) 16%,transparent);font-size:.8125rem;color:var(--ok-ink);font-weight:600}
 html.dark .mac-notif-state{color:var(--ok)}
 
 /* Text on the theme's own chips and switch thumbs: always readable (white on black, black on white, dark on gold). */
