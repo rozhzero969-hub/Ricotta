@@ -16,6 +16,7 @@
 //   POST rico-prices    read them now (Cloud Rico when set up, otherwise Rico on the Mac)
 import { planInvoiceMonth, saveInvoices, baseOfFrom, readerConfig } from "./rr-reader.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
+import { catalogResult } from "./catalog.ts";
 
 const helper = (db: any) => db.from("app_rr_helper");
 const now = () => new Date().toISOString();
@@ -74,7 +75,7 @@ export async function takePrices(db: any) {
   return !!took?.length;
 }
 async function baseOf(db: any) {
-  const { data } = await db.from("app_rr_catalog").select("data").eq("id", true).maybeSingle();
+  const { data } = await catalogResult(db);
   return baseOfFrom(data?.data ?? {});
 }
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; };

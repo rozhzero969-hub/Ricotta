@@ -37,6 +37,9 @@ import { claimTransfer, transferHelperRoute, tview } from "./transfers.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { checkLowStock } from "./low-stock.ts";
 import { pricesHelperRoute, takePrices } from "./rr-prices.ts";
+import { keep } from "./kept.ts";
+import { CATALOG, catalogRow, catalogStamp } from "./catalog.ts";
+export { catalogResult } from "./catalog.ts";
 const R = (globalThis as any).RicottaReceipts;
 
 type Ctx = {
@@ -52,13 +55,16 @@ const LAUNCHER_FRESH = 45_000;   // the launcher waits up to 20 s on the server,
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Up to 50 s on the server (fewer requests and server logs; an answer still comes the moment there is one).
 export const waitFor = (v: unknown) => Math.max(0, Math.min(50, Number(v) || 0)) * 1000;
-/* Asks again every ~0.7 s until there is an answer or the time is up. */
+/* Asks again every 2 s until there is an answer or the time is up. Each ask is a database read that
+   counts against the project's allowance, and Rico's waits run all day: every 0.7 s was about 70,000
+   reads a day; every 2 s is about a third of that, and an answer still comes within 2 s. */
+export const POLL_MS = 2000;
 export async function poll<T>(ms: number, fn: () => Promise<T | null>): Promise<T | null> {
   const until = Date.now() + ms;
   for (;;) {
     const v = await fn();
     if (v || Date.now() >= until) return v;
-    await pause(700);
+    await pause(Math.min(POLL_MS, Math.max(0, until - Date.now())));
   }
 }
 
@@ -81,8 +87,7 @@ export async function helperRow(db: any) {
 }
 export const limitsOf = (h: any) => ({ bigTotal: Number(h.big_total) || 1000000, priceJump: Number(h.price_jump) || 30, rateMin: Number(h.rate_min) || 1500, rateMax: Number(h.rate_max) || 1800 });
 export async function catalogOf(db: any) {
-  const { data, error } = await rr(db, "catalog").select("data,updated_at").eq("id", true).maybeSingle();
-  if (error) throw error;
+  const data = await catalogRow(db);
   return data ? { ...data.data, at: data.updated_at } : { suppliers: [], zones: [], items: [], at: null };
 }
 /* The last price paid per item, unit and currency, from saved receipts (newest first). */
@@ -434,8 +439,11 @@ export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok
   const data = { suppliers: strings(b.suppliers, 500), zones: strings(b.zones, 50), items, titems, history, stockAt: titems.length ? now() : null };
   if (!data.suppliers.length || !data.zones.length || !items.length) return { error: "invalid_catalog" };
   const before = b.sync === true ? await catalogOf(db) : null;
-  const { error } = await rr(db, "catalog").upsert({ id: true, data, updated_at: now() });
+  const savedAt = now();
+  const { error } = await rr(db, "catalog").upsert({ id: true, data, updated_at: savedAt });
   if (error) return { error: "save_failed" };
+  // Just written: the alerts and reads that follow use this copy without reading 200 KB back.
+  keep(db, CATALOG, catalogStamp(savedAt)!, { data, updated_at: savedAt });
   // New stock: items that dropped to their low stock level alert Rozh and Yunis (once per drop).
   // Done after the answer, so Rico never waits for it.
   // The recipes using that stock may change too (recipe-alerts.ts: Ahmad hears once per change).
@@ -564,8 +572,12 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     // Receipts first, then transfers; waits up to {wait} s for either.
     const got = await poll(waitFor(b.wait), async () => {
       // Check now comes first: it takes a few seconds, and the receipts are checked against the lists.
-      if (b.sync === true && (await takeSync(db))) return { checkNow: true };
-      if (b.prices === true && (await takePrices(db))) return { pricesNow: true };
+      // One small read says whether either was asked; only then is it taken (once).
+      if (b.sync === true || b.prices === true) {
+        const { data: asked } = await rr(db, "helper").select("sync_state,prices_state").eq("id", true).maybeSingle();
+        if (b.sync === true && asked?.sync_state === "asked" && (await takeSync(db))) return { checkNow: true };
+        if (b.prices === true && asked?.prices_state === "asked" && (await takePrices(db))) return { pricesNow: true };
+      }
       const { data, error } = await db.rpc("app_internal_rr_claim", { p_mode: mode });
       if (error) throw error;
       const r = (Array.isArray(data) ? data[0] : data) ?? null;

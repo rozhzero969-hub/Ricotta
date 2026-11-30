@@ -1,3 +1,4 @@
+import { catalogResult } from "./catalog.ts";
 // Ahmad's Stock tab (the minibar): how much of each item Rozh picked for him is in Main Storage, so he
 // knows what he can take before he goes down. Rozh picks the items from the ordering items (Order), and
 // only she can change the list; Ahmad sees it, A to Z, with a search box and nothing else.
@@ -52,14 +53,14 @@ export async function minibarStock(db: any, opts: { hints?: boolean } = {}) {
   const ids = await minibarIds(db);
   let hints: unknown = undefined;
   if (opts.hints) {
-    const [cat, ing] = await Promise.all([db.from("app_rr_catalog").select("data").eq("id", true).maybeSingle(), db.from("app_recipe_ingredients").select("stock_item").limit(2000)]);
+    const [cat, ing] = await Promise.all([catalogResult(db), db.from("app_recipe_ingredients").select("stock_item").limit(2000)]);
     hints = minibarHints(cat.data?.data?.history, ing.error ? [] : ing.data ?? []);
   }
   if (!ids.length) return { items: [], at: null, picked: 0, ...(hints ? { hints } : {}) };
   const since = new Date(Date.now() - L.USE_DAYS * 86400_000).toISOString();
   const [items, cat, moves] = await Promise.all([
     db.from("app_items").select("id,name,stock_item,stock_items").in("id", ids),
-    db.from("app_rr_catalog").select("data,updated_at").eq("id", true).maybeSingle(),
+    catalogResult(db),
     db.from("app_rr_transfers").select("from_zone,lines,mode").eq("status", "moved").eq("from_zone", L.MAIN).gte("moved_at", since).order("moved_at", { ascending: false }).limit(1500),
   ]);
   if (items.error || cat.error) throw new Error("load_failed");
