@@ -296,6 +296,22 @@
           : 'لیستی نرخی Zakho Dairyیە. سێ شت دیارن:\n- مۆزارێلا کیلۆی 13,500 دینار (دوایین جار 13,200 بوو، واتە 2% زیاتر)\n- شیر لیتری 1,500 دینار (وەک جاری پێشوو)\n- لەبنە سندوقی 4,000 دینار (پێشتر نەکڕدراوە)\n\nدەتەوێت ئەوانی تریش لەگەڵ دوایین نرخەکان بەراورد بکەم؟',
         isAhmad ? 'إنها وصفة مكتوبة باليد: كوبان من الحليب، موزة، ملعقتان من العسل وثلج. أستطيع التحقق من سعر كل منها في موادك إن أردت.'
           : 'إنها قائمة أسعار من Zakho Dairy. ثلاثة أمور واضحة:\n- موزاريلا 13,500 دينار للكيلو (آخر مرة 13,200، أي أكثر بـ2%)\n- حليب 1,500 دينار للتر (كالمرة السابقة)\n- لبنة 4,000 دينار للصندوق (لم تُشترَ من قبل)\n\nهل أقارن الباقي بآخر الأسعار؟');
+    } else if(/online|internet|\bweb\b|search the|look up|google|photo of|picture of|ئینتەرنێت|ئۆنلاین|الإنترنت|ابحث/.test(q)){
+      // Rico on the web (rico-web.ts): a short answer, a row of preview photos and the cited sources.
+      // The Lab's pictures are drawn here; the real server reads each page's own preview picture.
+      events.push({type:'status', tool:'web_search'});
+      say('calm', 'Online, fresh mozzarella in Erbil is listed at about **12,000 to 14,000 IQD a kilo** this week, and a few shops sell 2 kg blocks for less. You last paid 13,200 IQD a kilo to Zakho Dairy, so you are in the middle of the range. Want me to compare it with your other cheese prices?',
+        'لە ئینتەرنێت، مۆزارێلای تازە لە هەولێر ئەم هەفتەیە نزیکەی **12,000 تا 14,000 دینار بۆ کیلۆیەک** نرخی دانراوە، و هەندێک دووکان بلۆکی 2 کیلۆیی هەرزانتر دەفرۆشن. دوایین جار کیلۆیەکت بە 13,200 دینار لە Zakho Dairy کڕی، واتە لە ناوەڕاستی نرخەکانیت. دەتەوێت لەگەڵ نرخی پەنیرەکانی ترت بەراوردی بکەم؟',
+        'على الإنترنت، تُعرض الموزاريلا الطازجة في أربيل هذا الأسبوع بنحو **12,000 إلى 14,000 دينار للكيلو**، وبعض المحلات تبيع قوالب 2 كغ بسعر أقل. آخر مرة دفعت 13,200 دينار للكيلو لـ Zakho Dairy، أي أنك في منتصف النطاق. هل أقارنها بأسعار الأجبان الأخرى؟');
+      const sig = n=>String(n).repeat(64).slice(0, 64);
+      events.push({type:'proposal', proposal:{id:pid('w'), kind:'web_photos', photos:[
+        {url:'https://lab.example/mozzarella.jpg', exp:4102444800, sig:sig('a'), page:'https://www.example-market.iq/cheese/mozzarella', site:'example-market.iq', title:'Fresh mozzarella'},
+        {url:'https://lab.example/block.jpg', exp:4102444800, sig:sig('b'), page:'https://shop.example.com/mozzarella-2kg', site:'shop.example.com', title:'Mozzarella block 2 kg'},
+        {url:'https://lab.example/none.jpg', exp:4102444800, sig:sig('c'), page:'https://news.example.org/erbil-food-prices', site:'news.example.org', title:'Erbil food prices'}]}});
+      events.push({type:'proposal', proposal:{id:pid('s'), kind:'web_sources', sources:[
+        {url:'https://www.example-market.iq/cheese/mozzarella', title:'Mozzarella prices', site:'example-market.iq'},
+        {url:'https://shop.example.com/mozzarella-2kg', title:'Mozzarella block 2 kg', site:'shop.example.com'},
+        {url:'https://news.example.org/erbil-food-prices', title:'Erbil food prices this week', site:'news.example.org'}]}});
     } else if(/compare|vs |versus|than last|بەراورد|مقارنة|قارن/.test(q)){
       if(isAhmad) say('calm', 'Comparing orders and spending is for the ordering accounts. I can help with your recipes and their costs.', 'بەراوردی داواکاری و خەرجی بۆ هەژمارەکانی داواکارییە. دەتوانم یارمەتیت بدەم لە ڕەچەتەکانت و تێچوونیان.', 'مقارنة الطلبات والمصروف لحسابات الطلب. أستطيع مساعدتك في وصفاتك وتكلفتها.');
       else {
@@ -1104,6 +1120,18 @@
       if(method === 'DELETE'){ const whose = query.get('account') || account; db.chats = db.chats.filter(c=>id ? c.id !== id : whose !== 'all' && c.account !== whose); save(); return ok(); }
     }
     if(method === 'POST' && path === 'assistant/chat') return ricoReply(account, body);
+    // A web photo (rico-web.ts imageProxy): the Lab draws one instead of reading the web; "none" has no picture.
+    if(method === 'POST' && path === 'assistant/image'){
+      if(!/^[0-9a-f]{64}$/.test(String(body?.sig || ''))) return fail('not_allowed', 403);
+      if(/none/.test(String(body.url))) return fail('not_an_image', 415);
+      const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+      const g = c.getContext('2d'), block = /block/.test(String(body.url));
+      g.fillStyle = block ? '#E9DFC8' : '#DCE8D2'; g.fillRect(0, 0, 256, 192);
+      g.fillStyle = '#FBF8F1'; g.beginPath();
+      if(block) g.rect(58, 58, 140, 86); else { g.arc(100, 100, 44, 0, Math.PI * 2); g.arc(160, 92, 36, 0, Math.PI * 2); }
+      g.fill();
+      return json({type:'image/jpeg', data:c.toDataURL('image/jpeg', .8).split(',')[1]});
+    }
     if(method === 'POST' && path === 'assistant/transcribe') return fail('transcribe_unavailable', 503);
     if(method === 'GET' && path === 'assistant/suggestion'){
       const pick = ids => ids.map(([id, qty])=>{ const it = db.items.find(x=>x.id===id); return it && {itemId:it.id, name:it.name, unitId:it.unit, qty}; }).filter(Boolean);

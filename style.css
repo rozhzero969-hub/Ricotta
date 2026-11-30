@@ -2490,6 +2490,24 @@ html.dark .rico-pct.up{color:#FF6961}html.dark .rico-pct.down{color:#30D158}
 .rico-photo img{box-shadow:inset 0 0 0 .5px var(--line),0 0 0 .5px var(--line)}
 .rico-data-title .rico-cmp-range{display:block;margin-top:2px;font-weight:400;font-size:.8125rem;color:var(--ink-soft)}
 .rico-data-sub{padding:12px 14px 6px;border-top:.5px solid var(--line);font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+/* Rico on the web: source chips (the site and its initial; they open in a new tab) and a small row of
+   preview photos from the pages he found. */
+.rico-sources{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:560px;margin-top:6px}
+.rico-sources-label{font-size:.8125rem;font-weight:600;color:var(--ink-soft);margin-inline-end:2px}
+.rico-source{display:inline-flex;align-items:center;gap:6px;max-width:220px;min-height:30px;padding:0 10px 0 4px;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line);color:var(--ink);font-size:.8125rem;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.rico-source:active{opacity:.6}
+.rico-source-ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:var(--surface-2);color:var(--ink-soft);font-size:.6875rem;font-weight:700}
+.rico-source-site{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rico-web-photos{display:flex;gap:8px;max-width:560px;margin-top:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rico-web-photos::-webkit-scrollbar{display:none}
+.rico-web-photo{flex:0 0 auto;width:128px;display:flex;flex-direction:column;gap:4px;color:var(--ink-soft);text-decoration:none;font-size:.75rem}
+.rico-web-photo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rico-web-photo-pic{display:grid;place-items:center;width:128px;height:96px;border-radius:12px;overflow:hidden;background:var(--surface-2);box-shadow:inset 0 0 0 .5px var(--line)}
+.rico-web-photo-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.rico-web-photo-pic.loading{animation:ricoPhotoPulse 1.2s ease-in-out infinite alternate}
+.rico-web-photo-none{padding:8px;text-align:center;font-size:.75rem;color:var(--ink-soft)}
+@keyframes ricoPhotoPulse{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.rico-web-photo-pic.loading{animation:none}}
 .rico-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .rico-dot.red{background:var(--red)}.rico-dot.amber{background:#FF9F0A}.rico-dot.gray{background:var(--ink-faint)}
 

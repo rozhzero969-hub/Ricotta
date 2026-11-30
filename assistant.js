@@ -915,6 +915,8 @@ function renderRicoProposalCard(p, mi){
     return ricoCard(NAV_ICONS.transfers, viewLabel('transfers'), body, `<div class="rico-card-actions"><button class="btn btn-primary" data-rico-transfer="${esc(p.transferId)}">${esc(t('ricoOpenScreen')(viewLabel('transfers')))}</button></div>`, p);
   }
   if(['stock_list','needs_list','price_list','spend','invoice_report','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
+  if(p.kind === 'web_sources') return renderRicoSources(p);
+  if(p.kind === 'web_photos') return renderRicoWebPhotos(p);
   // A supplier's Call and WhatsApp (contact_supplier). A message is only typed into WhatsApp; the person sends it there.
   if(p.kind === 'contact'){
     if(!canOpen('suppliers') && !canDo('send')) return '';
@@ -956,6 +958,64 @@ function renderRicoProposalCard(p, mi){
   }
   return '';
 }
+/* ---------- Rico on the web ----------
+   Sources: the pages the web search really returned and Rico cited, as small chips that open in a new
+   tab (the site's initial, never its icon: the page only loads pictures from itself). Photos: each page's
+   preview picture, fetched through the server (POST assistant/image, signed links only) and shown as a
+   blob: picture, since the app's Content-Security-Policy blocks pictures from other sites. */
+const ricoWebLink = u=>{ try{ const x = new URL(String(u || '')); return /^https?:$/.test(x.protocol) ? x.href : ''; }catch(_){ return ''; } };
+const ricoWebSite = u=>{ try{ return new URL(u).hostname.replace(/^www\./, ''); }catch(_){ return ''; } };
+function renderRicoSources(p){
+  const list = (Array.isArray(p.sources) ? p.sources : []).map(s=>({...s, href:ricoWebLink(s?.url)})).filter(s=>s.href).slice(0, 6);
+  if(!list.length) return '';
+  return `<div class="rico-sources" data-card="${esc(p.id)}"><span class="rico-sources-label">${esc(t('ricoSources'))}</span>${list.map(s=>{
+    const site = String(s.site || ricoWebSite(s.href)).slice(0, 60), title = String(s.title || site).slice(0, 160);
+    return `<a class="rico-source" href="${esc(s.href)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}"><span class="rico-source-ic" aria-hidden="true">${esc((site.replace(/^[^a-z0-9؀-ۿ]+/i, '')[0] || '?').toUpperCase())}</span><span class="rico-source-site" dir="ltr">${esc(site)}</span></a>`;
+  }).join('')}</div>`;
+}
+const ricoWebImages = new Map();   // picture link -> blob: URL (or '' when it could not be shown), for this visit
+const ricoWebPending = new Map();  // picture link -> the request still on its way
+function renderRicoWebPhotos(p){
+  const photos = (Array.isArray(p.photos) ? p.photos : []).filter(x=>x && ricoWebLink(x.url) && /^[0-9a-f]{64}$/.test(String(x.sig || ''))).slice(0, 4);
+  if(!photos.length) return '';
+  return `<div class="rico-web-photos" data-card="${esc(p.id)}">${photos.map(x=>{
+    const page = ricoWebLink(x.page), src = ricoWebImages.get(x.url), site = String(x.site || ricoWebSite(page)).slice(0, 60);
+    const img = src === '' ? `<span class="rico-web-photo-none">${esc(t('ricoPhotoUnavailable'))}</span>`
+      : `<img alt="${esc(String(x.title || site).slice(0, 120))}" ${src ? `src="${esc(src)}"` : `data-rico-web-img="${esc(JSON.stringify({url:x.url, exp:x.exp, sig:x.sig}))}"`} loading="lazy" decoding="async">`;
+    const inner = `<span class="rico-web-photo-pic${src ? '' : ' loading'}">${img}</span><small dir="ltr">${esc(site)}</small>`;
+    return page ? `<a class="rico-web-photo" href="${esc(page)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<span class="rico-web-photo">${inner}</span>`;
+  }).join('')}</div>`;
+}
+async function ricoLoadWebPhotos(root){
+  await Promise.all([...root.querySelectorAll('img[data-rico-web-img]')].map(async img=>{
+    let want; try{ want = JSON.parse(img.dataset.ricoWebImg); }catch(_){ return; }
+    img.removeAttribute('data-rico-web-img');
+    const box = img.closest('.rico-web-photo-pic');
+    const show = src=>{
+      if(!img.isConnected) return;
+      if(src){ img.src = src; box?.classList.remove('loading'); }
+      else if(box){ box.classList.remove('loading'); box.innerHTML = `<span class="rico-web-photo-none">${esc(t('ricoPhotoUnavailable'))}</span>`; }
+    };
+    if(ricoWebImages.has(want.url)){ show(ricoWebImages.get(want.url)); return; }
+    // One request per picture, even when the message is painted again while it loads.
+    if(!ricoWebPending.has(want.url)) ricoWebPending.set(want.url, (async()=>{
+      const res = await api('assistant/image', {method:'POST', body:want});
+      let src = '';
+      if(res.ok && typeof res.data?.data === 'string' && /^image\/(jpeg|png|webp|gif|avif)$/.test(String(res.data.type))){
+        try{
+          const bin = atob(res.data.data), bytes = new Uint8Array(bin.length);
+          for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          src = URL.createObjectURL(new Blob([bytes], {type:res.data.type}));
+        }catch(_){ src = ''; }
+      }
+      ricoWebImages.set(want.url, src);
+      ricoWebPending.delete(want.url);
+      return src;
+    })());
+    show(await ricoWebPending.get(want.url));
+  }));
+}
+
 /* Cards with numbers Rico read (low stock, what needs you, price changes, spending): a short list
    with one or two buttons, so nothing has to be copied out of his text. Only shown, never applied. */
 const ricoNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:3});
@@ -1157,6 +1217,7 @@ function attachAssistantEvents(){
   ricoMarkInboxRead();
 }
 function attachRicoThreadEvents(root){
+  ricoLoadWebPhotos(root);
   root.querySelectorAll('[data-rico-copy]').forEach(button=>button.onclick = async()=>{
     const reply = rico.messages[Number(button.dataset.ricoCopy)];
     if(reply?.role !== 'assistant' || !reply.text || reply.streaming) return;

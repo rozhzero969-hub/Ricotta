@@ -171,6 +171,7 @@ const T = {
     rrWatchHide:'Close Rico Live',
     fxTitle:'Dollar rate', fxChipLabel:(r,c)=>'Dollar rate: $100 = '+r+' IQD'+(c?', '+c+' since yesterday':''), fxFrom:w=>'From Ricotta Restaurant'+(w?', read at '+w:'')+'. Checked every 5 minutes.', fxStale:'Ricotta Restaurant says this rate may be out of date.', fxManual:'This rate was set by hand in Ricotta Restaurant.', fxNone:'The dollar rate hasn’t been read yet. It comes from Ricotta Restaurant every 5 minutes.', fxUseRate:r=>'Today’s rate: '+r,
     fxLive:'Live', fxOld:'Not current', fxToday:'Today', fxYesterday:'Yesterday', fxWeekHigh:'Week high', fxWeekLow:'Week low', fxNoMove:'No change', fxConvert:'Quick convert', fxUsdLabel:'US dollars', fxIqdLabel:'Iraqi dinar',
+    ricoSources:'Sources', ricoPhotoUnavailable:'No preview',
     ricoBack:'Back to the app', ricoSearchChats:'Search chats', ricoIntroSub:'Ask about stock, prices, orders or transfers.', ricoIntroSubRecipes:'Ask about your recipes, prices or what is in Main Storage.',
     ricoCardLow:z=>'Low in '+z, ricoDaysLeft:n=>n<1?'Less than a day left':'About '+Math.round(n)+' days left', ricoEmptyNow:'Empty',
     ricoMoreRows:n=>'And '+n+' more', ricoMoveLow:'Prepare a transfer', ricoMoveLowAsk:z=>'Prepare a transfer for what is low in '+z,
@@ -333,7 +334,7 @@ const T = {
 
     ricoGreeting:(part,name)=>'Good '+part+(name?', '+name:'')+'.',
 
-    ricoStatus:{calculate:'Working it out…', compare_periods:'Comparing the two periods…', item_overview:'Looking at this item…', contact_supplier:'Getting the number…', find_in_app:'Looking through the app…', invoice_report:'Reading the invoices…', price_lookup:'Looking up last prices…', thinking:'Thinking…', find_items:'Looking through your items…', list_suppliers:'Checking your suppliers…', order_history:'Reading order history…',
+    ricoStatus:{web_search:'Searching the web…', web_fetch:'Reading the page…', show_web_photos:'Getting photos…', convert_currency:'Checking the dollar rate…', recipe_what_if:'Working out the new costs…', day_summary:'Looking over the day…', calculate:'Working it out…', compare_periods:'Comparing the two periods…', item_overview:'Looking at this item…', contact_supplier:'Getting the number…', find_in_app:'Looking through the app…', invoice_report:'Reading the invoices…', price_lookup:'Looking up last prices…', thinking:'Thinking…', find_items:'Looking through your items…', list_suppliers:'Checking your suppliers…', order_history:'Reading order history…',
       ordering_patterns:'Working out your busy days…', suggest_order:'Preparing a suggestion…', recent_changes:'Checking recent changes…',
       propose_order_draft:'Getting the order ready…', propose_new_item:'Preparing the new item…', propose_edit_item:'Preparing the change…',
       propose_new_supplier:'Preparing the new supplier…', propose_notification:'Writing the notification…', open_screen:'One moment…', send_test_order:'Sending on WhatsApp…',
@@ -569,6 +570,7 @@ const T = {
     rrWatchHide:'داخستنی ریکۆ ڕاستەوخۆ',
     fxTitle:'نرخی دۆلار', fxChipLabel:(r,c)=>'نرخی دۆلار: $100 = '+r+' دینار'+(c?'، '+c+' لە دوێنێوە':''), fxFrom:w=>'لە ریکۆتا ڕێستۆرانتەوە'+(w?'، خوێندرایەوە لە '+w:'')+'. هەر 5 خولەک دەپشکنرێت.', fxStale:'ریکۆتا ڕێستۆرانت دەڵێت لەوانەیە ئەم نرخە کۆن بێت.', fxManual:'ئەم نرخە بە دەست لە ریکۆتا ڕێستۆرانت دانراوە.', fxNone:'نرخی دۆلار هێشتا نەخوێندراوەتەوە. هەر 5 خولەک لە ریکۆتا ڕێستۆرانتەوە دێت.', fxUseRate:r=>'نرخی ئەمڕۆ: '+r,
     fxLive:'ڕاستەوخۆ', fxOld:'نوێ نییە', fxToday:'ئەمڕۆ', fxYesterday:'دوێنێ', fxWeekHigh:'بەرزترینی هەفتە', fxWeekLow:'نزمترینی هەفتە', fxNoMove:'نەگۆڕاوە', fxConvert:'گۆڕینی خێرا', fxUsdLabel:'دۆلاری ئەمریکی', fxIqdLabel:'دیناری عێراقی',
+    ricoSources:'سەرچاوەکان', ricoPhotoUnavailable:'وێنە نییە',
     ricoBack:'گەڕانەوە بۆ ئەپ',
     ricoSearchChats:'گەڕان لە گفتوگۆکان',
     ricoIntroSub:'پرسیار بکە دەربارەی کۆگا، نرخ، داواکاری یان گواستنەوە.',
@@ -1232,7 +1234,7 @@ const T = {
 
     ricoGreeting:(part,name)=>({morning:'بەیانیت باش',afternoon:'ڕۆژت باش',evening:'ئێوارەت باش'})[part]+(name?'، '+name:'')+'.',
 
-    ricoStatus:{calculate:'حیساب دەکات…', compare_periods:'دوو ماوەکە بەراورد دەکات…', item_overview:'سەیری ئەم کاڵایە دەکات…', contact_supplier:'ژمارەکە دەهێنێت…', find_in_app:'لە ئەپەکەدا دەگەڕێت…', invoice_report:'پسوولەکان دەخوێنێتەوە…', price_lookup:'دوایین نرخەکان دەدۆزێتەوە…', thinking:'بیر دەکاتەوە…', find_items:'سەیری کاڵاکانت دەکات…', list_suppliers:'دابینکەرەکانت دەپشکنێت…', order_history:'مێژووی داواکارییەکان دەخوێنێتەوە…',
+    ricoStatus:{web_search:'لە ئینتەرنێت دەگەڕێت…', web_fetch:'پەڕەکە دەخوێنێتەوە…', show_web_photos:'وێنەکان دەهێنێت…', convert_currency:'نرخی دۆلار دەپشکنێت…', recipe_what_if:'تێچووە نوێیەکان هەژمار دەکات…', day_summary:'سەیری ڕۆژەکە دەکات…', calculate:'حیساب دەکات…', compare_periods:'دوو ماوەکە بەراورد دەکات…', item_overview:'سەیری ئەم کاڵایە دەکات…', contact_supplier:'ژمارەکە دەهێنێت…', find_in_app:'لە ئەپەکەدا دەگەڕێت…', invoice_report:'پسوولەکان دەخوێنێتەوە…', price_lookup:'دوایین نرخەکان دەدۆزێتەوە…', thinking:'بیر دەکاتەوە…', find_items:'سەیری کاڵاکانت دەکات…', list_suppliers:'دابینکەرەکانت دەپشکنێت…', order_history:'مێژووی داواکارییەکان دەخوێنێتەوە…',
       ordering_patterns:'ڕۆژە قەرەباڵغەکانت هەژمار دەکات…', suggest_order:'پێشنیارێک ئامادە دەکات…', recent_changes:'دوایین گۆڕانکارییەکان دەپشکنێت…',
       propose_order_draft:'داواکارییەکە ئامادە دەکات…', propose_new_item:'کاڵا نوێیەکە ئامادە دەکات…', propose_edit_item:'گۆڕانکارییەکە ئامادە دەکات…',
       propose_new_supplier:'دابینکەرە نوێیەکە ئامادە دەکات…', propose_notification:'ئاگادارکردنەوەکە دەنووسێت…', open_screen:'تۆزێک چاوەڕێ بکە…', send_test_order:'لە واتسئاپ دەینێرێت…',
@@ -1468,6 +1470,7 @@ const T = {
     rrWatchHide:'إغلاق ريكو مباشر',
     fxTitle:'سعر الدولار', fxChipLabel:(r,c)=>'سعر الدولار: $100 = '+r+' دينار'+(c?'، '+c+' منذ أمس':''), fxFrom:w=>'من ريكوتا ريستورانت'+(w?'، قُرئ الساعة '+w:'')+'. يُفحص كل 5 دقائق.', fxStale:'يقول ريكوتا ريستورانت إن هذا السعر قد يكون قديمًا.', fxManual:'هذا السعر أُدخل يدويًا في ريكوتا ريستورانت.', fxNone:'لم يُقرأ سعر الدولار بعد. يأتي من ريكوتا ريستورانت كل 5 دقائق.', fxUseRate:r=>'سعر اليوم: '+r,
     fxLive:'مباشر', fxOld:'غير محدّث', fxToday:'اليوم', fxYesterday:'أمس', fxWeekHigh:'أعلى الأسبوع', fxWeekLow:'أدنى الأسبوع', fxNoMove:'لا تغيير', fxConvert:'تحويل سريع', fxUsdLabel:'دولار أمريكي', fxIqdLabel:'دينار عراقي',
+    ricoSources:'المصادر', ricoPhotoUnavailable:'لا توجد معاينة',
     ricoBack:'العودة إلى التطبيق', ricoSearchChats:'ابحث في المحادثات', ricoIntroSub:'اسأل عن المخزون أو الأسعار أو الطلبات أو التحويلات.', ricoIntroSubRecipes:'اسأل عن وصفاتك أو الأسعار أو ما في المخزن الرئيسي.',
     ricoCardLow:z=>'ناقص في '+z, ricoDaysLeft:n=>n<1?'أقل من يوم':'نحو '+Math.round(n)+' أيام', ricoEmptyNow:'فارغ',
     ricoMoreRows:n=>'و'+n+' أخرى', ricoMoveLow:'جهّز تحويلًا', ricoMoveLowAsk:z=>'جهّز تحويلًا لما ينقص في '+z,
@@ -1630,7 +1633,7 @@ const T = {
 
     ricoGreeting:(part,name)=>({morning:'صباح الخير',afternoon:'نهارك سعيد',evening:'مساء الخير'})[part]+(name?' يا '+name:'')+'.',
 
-    ricoStatus:{calculate:'يحسب…', compare_periods:'يقارن الفترتين…', item_overview:'يراجع هذه المادة…', contact_supplier:'يجلب الرقم…', find_in_app:'يبحث في التطبيق…', invoice_report:'يقرأ الفواتير…', price_lookup:'يبحث عن آخر الأسعار…', thinking:'يفكّر…', find_items:'يبحث في موادك…', list_suppliers:'يتحقق من مورّديك…', order_history:'يقرأ سجل الطلبات…',
+    ricoStatus:{web_search:'يبحث في الإنترنت…', web_fetch:'يقرأ الصفحة…', show_web_photos:'يجلب الصور…', convert_currency:'يتحقق من سعر الدولار…', recipe_what_if:'يحسب التكاليف الجديدة…', day_summary:'يراجع اليوم…', calculate:'يحسب…', compare_periods:'يقارن الفترتين…', item_overview:'يراجع هذه المادة…', contact_supplier:'يجلب الرقم…', find_in_app:'يبحث في التطبيق…', invoice_report:'يقرأ الفواتير…', price_lookup:'يبحث عن آخر الأسعار…', thinking:'يفكّر…', find_items:'يبحث في موادك…', list_suppliers:'يتحقق من مورّديك…', order_history:'يقرأ سجل الطلبات…',
       ordering_patterns:'يحسب أيام الازدحام…', suggest_order:'يجهّز اقتراحًا…', recent_changes:'يتحقق من آخر التغييرات…',
       propose_order_draft:'يجهّز الطلب…', propose_new_item:'يجهّز المادة الجديدة…', propose_edit_item:'يجهّز التعديل…',
       propose_new_supplier:'يجهّز المورّد الجديد…', propose_notification:'يكتب الإشعار…', open_screen:'لحظة…', send_test_order:'يرسل عبر واتساب…',
