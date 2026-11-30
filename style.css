@@ -153,13 +153,13 @@ body.page-swiping *{transition:none!important}
   padding:calc(6px + var(--safe-top)) 16px 6px;background:var(--bar);-webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong);
   box-shadow:0 .5px 0 transparent;transition:box-shadow .25s ease}
 .topbar.scrolled{box-shadow:0 .5px 0 var(--line-strong)}
-.brand-slot{position:relative;flex:1 1 auto;min-width:0;overflow:hidden;display:flex;align-items:center;height:40px}
+.brand-slot{position:relative;flex:1 0 auto;overflow:hidden;display:flex;align-items:center;height:40px}
 .brand{display:flex;align-items:flex-end;font-family:'Manrope',var(--font);font-weight:800;font-size:1.5rem;letter-spacing:-.055em;line-height:1;color:var(--deep);direction:ltr;white-space:nowrap;transition:opacity .2s ease,transform .3s var(--ease-out)}
 .brand .dot{width:.24em;height:.24em;border-radius:50%;background:var(--accent);margin:0 0 .1em .07em;flex-shrink:0}
 .topbar-title{position:absolute;left:50%;top:calc(50% + var(--safe-top)/2);max-width:50%;overflow:hidden;text-overflow:ellipsis;font-size:1.0625rem;font-weight:600;white-space:nowrap;opacity:0;transform:translate(-50%,-30%);pointer-events:none;transition:opacity .2s ease,transform .3s var(--ease-out)}
 .topbar.titled .brand{opacity:0;transform:translateY(-40%)}
 .topbar.titled .topbar-title{opacity:1;transform:translate(-50%,-50%)}
-.topbar-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.topbar-actions{display:flex;gap:8px;align-items:center;flex:0 1 auto;min-width:0}
 .chip{height:34px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;font-size:.8125rem;font-weight:600;white-space:nowrap;
   background:var(--fill);color:var(--ink);border:0}
 .chip svg{width:14px;height:14px;flex:none}
@@ -4054,18 +4054,24 @@ html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app .rr-edit .rr-fi
 /* The dollar rate. The pill sits with the other top-bar chips: grey like them, a small round ▲/▼ badge
    and the change in green or red. The sheet is a dark exchange board: $100 and $1, the week as a smooth
    line, today, yesterday, the week's high and low, and a two-way converter. */
-.fx-chip{--fx:#8e8e93;gap:7px;padding:0 12px 0 6px;background:var(--fill);color:var(--ink);font-variant-numeric:tabular-nums}
+.fx-chip{--fx:#8e8e93;gap:6px;padding:0 11px 0 6px;min-width:0;flex:0 1 auto;overflow:hidden;background:var(--fill);color:var(--ink);font-variant-numeric:tabular-nums}
 .fx-chip.up{--fx:#34c759}.fx-chip.down{--fx:#ff3b30}
-.fx-badge{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fx);color:#fff;font-size:10px;font-weight:800;line-height:1}
+.fx-badge{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fx);color:#fff;font-size:10px;font-weight:800;line-height:1}
 .fx-cur{font-size:.6875rem;font-weight:600;color:var(--ink-soft);letter-spacing:.01em}
-.fx-val{font-family:var(--font-round);font-size:.875rem;font-weight:700;display:inline-block}
+.fx-sep{margin:0 -2px;font-size:.75rem;font-weight:700;color:var(--ink-soft);opacity:.7}
+.fx-val{font-family:var(--font-round);font-size:.8125rem;font-weight:700;display:inline-block}
 .fx-delta{font-size:.75rem;font-weight:700;color:var(--fx-ink,var(--fx))}
 .fx-chip.up{--fx-ink:#1f9d55}.fx-chip.down{--fx-ink:#d93a30}
 html.dark .fx-chip.up{--fx-ink:#4cd98a}html.dark .fx-chip.down{--fx-ink:#ff6b61}
 .fx-chip.stale .fx-val{opacity:.6}
 .fx-chip.fx-flash .fx-badge{animation:fxPulse 1.2s var(--ease-out)}
 @keyframes fxPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--fx) 55%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
-@media(max-width:430px){.fx-cur,.fx-delta{display:none}.fx-chip{gap:6px;padding:0 10px 0 5px}.fx-val{font-size:.8125rem}}
+/* Phones: the ricotta mark always fits whole (the brand slot never shrinks; the pill does). The change
+   stays in the sheet (the badge still shows ▲ or ▼). Big phones keep "$100 · 166,000"; at 430 px and
+   narrower the pill is just the badge and the rate, so Rico and the account button still fit. */
+@media(max-width:480px){.fx-delta{display:none}.fx-chip{gap:5px;padding:0 10px 0 5px}.fx-badge{width:20px;height:20px}}
+@media(max-width:430px){.fx-cur,.fx-sep{display:none}}
+@media(max-width:370px){.fx-chip{padding:0 8px 0 4px}}
 /* The sheet: a dark board in every theme. */
 .fx-sheet .sel-panel{background:#111113;color:#fff}
 .fx-sheet .sel-grab{background:#3a3a3c}
