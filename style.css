@@ -4018,3 +4018,27 @@ html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-badge{color:var(--on-acce
 /* Receipts: Currency, Delivery fee and Calculate unit cost side by side, each with its Off/On. */
 .rr-options{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 16px}
 .rr-options .rr-cur{flex:none}
+
+/* Brand themes: text on the theme's main colour stays readable (dark on white or gold, never white on white). */
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-badge,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .tab-pill.active,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .day-chip.on,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .queue-badge,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .wa-btn,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .item-sort-rank,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rico-msg.me .rico-bubble,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rico-step-ic.ok,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rico-card-icon,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rico-send,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .pick.on,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .pad-done,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .spot-scope[aria-selected="true"],
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .spot-set .spot-ic,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .spot-ask .spot-ic,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .btn.is-done,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rr-row-send,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rd-new,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .mb-pick.on .mb-tick,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .xt-btn,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .xt-chips span:first-child,
+html.mac-shell:is(.theme-cosmetic,.theme-beauty) .sched-days input:checked+span{color:var(--on-accent,#fff)}
