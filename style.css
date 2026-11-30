@@ -751,6 +751,7 @@ html.rtl .hist-day{letter-spacing:0}
 .rec-line{font-size:.8125rem;color:var(--ink);line-height:1.6;font-weight:400}
 .rec-k{font-weight:600;color:var(--ink-soft)}
 .rec-k::after{content:':'}
+.rec-old,.rec-new{unicode-bidi:isolate}
 .rec-old{color:var(--clay-ink);text-decoration:line-through}
 .rec-new{color:var(--tint);font-weight:600}
 .rec-meta{font-size:.8125rem;color:var(--ink-soft);font-weight:400;margin-top:10px;padding-top:10px;border-top:.5px solid var(--line-strong)}
