@@ -494,6 +494,13 @@ try {
     assert.equal((await treport({pressed:true})).status,409,'Move it is pressed once');
     assert.equal((await treport({status:'moved',result:{checked:true,extra:'x'}})).status,200);
     assert.deepEqual(row.result,{checked:true,note:null});
+    // After a Retry, only the photo of this send is shown to approve: an older one never is.
+    Object.assign(row,{status:'review',created_at:new Date().toISOString(),sent_at:'2026-11-30T10:00:00.000Z',photos:[{kind:'before',path:'old.jpg',at:'2026-11-30T09:00:00.000Z'},{kind:'before',path:'new.jpg',at:'2026-11-30T10:01:00.000Z'}]});
+    const listed=await (await transfersRoute(tctx,'GET','transfers',{})).json();
+    assert.deepEqual(listed.transfers.find(x=>x.id===tid).photos.map(p=>p.at),['2026-11-30T10:01:00.000Z'],'a photo from an earlier send is not shown');
+    // A transfer sent in the meantime is never deleted as a draft.
+    const del=await transfersRoute(tctx,'DELETE',`transfers/${tid}`,{});
+    assert.equal(del.status,409); assert.ok(tables.app_rr_transfers.some(x=>x.id===tid),'a sent transfer stays');
   }
   reset();
   const secret = 'local-test-screen-capability-secret';

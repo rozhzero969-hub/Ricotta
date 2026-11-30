@@ -509,7 +509,7 @@ async function ricoPanel(d: any, chat: number) {
     [{ text: "What is Rico doing?", data: "rw" }, { text: "Live screenshot", data: "rs" }]]);
 }
 const STEP: Record<string, string> = { queued: "sent to Rico", filling: "filling in", review: "photo ready to check", approved: "approved", saving: "saving",
-  saved: "saved", problem: "stopped", cancelled: "cancelled" };
+  saved: "saved", problem: "stopped", cancelled: "cancelled", moving: "moving", moved: "moved" };
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit" });
 function eventLine(e: any) {
   const who = e.by === "rozha" ? "Rozh" : e.by === "yunis" ? "Yunis" : e.by === "telegram" ? "Telegram" : e.by === "auto" ? "himself" : null;
@@ -732,7 +732,7 @@ async function tButton(d: any, chat: number, who: string, data: string, cb: any)
     const row = { id: dr.id || crypto.randomUUID(), created_by: who, source: "telegram", status: "draft", from_zone: dr.from, to_zone: dr.to, yesterday: !!dr.yesterday, lines: dr.lines };
     dr.id = row.id;
     const saved = await saveTgDraft(d, "app_rr_transfers", row, who);
-    if (saved === "gone") { delete st.draft; await saveState(d, chat, st); await say(chat, "This transfer was already sent, so it can't be sent again from here.", MENU); return; }
+    if (saved === "gone") { delete st.tdraft; await saveState(d, chat, st); await say(chat, "This transfer was already sent, so it can't be sent again from here.", MENU); return; }
     if (!saved) { await say(chat, "That didn't save. Try again in a moment."); return; }
     // Record for yesterday was confirmed when it was turned on; anything else is confirmed here.
     const confirm = data === "tsendok" ? (dr.confirm ?? []) : dr.yesterday ? ["yesterday"] : [];
@@ -750,7 +750,9 @@ async function tButton(d: any, chat: number, who: string, data: string, cb: any)
       return;
     }
     delete st.tdraft; await saveState(d, chat, st);
-    await say(chat, `Sent to Rico: <b>${esc(dr.from)} → ${esc(dr.to)}</b>, ${dr.lines.length} item(s)${dr.yesterday ? ", for yesterday" : ""}. I'll send you the photo to check.`, MENU);
+    // "Move without asking again" on: sending was the approval, so no photo comes to approve.
+    const what = `<b>${esc(dr.from)} → ${esc(dr.to)}</b>, ${dr.lines.length} item(s)${dr.yesterday ? ", for yesterday" : ""}`;
+    await say(chat, res.row?.auto ? `Sent to Rico: ${what}. Move without asking again is on, so Rico moves it as soon as it is filled in and checked.` : `Sent to Rico: ${what}. I'll send you the photo to check.`, MENU);
   }
 }
 const tWarn = (w: any) => w.code === "pressed" ? "Rico already pressed Move it for this transfer. Check Recent transfers in Ricotta Restaurant first: send it only if it did not move."
