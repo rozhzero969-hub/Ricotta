@@ -19,11 +19,13 @@ const SIGN_DAYS = 30;                   // a picture link in a saved chat keeps 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 
 /* The server tools. Haiku 5.5 takes the basic versions (the dynamic-filtering _20260209 versions are for
-   the larger models). Erbil as the approximate location makes prices, weather and news local. */
+   the larger models). Erbil as the approximate location makes prices, weather and news local.
+   No country code: the search refuses "IQ" ("Country code IQ is not supported", 2026-12-01), and one
+   refusal turns web search off until the next deploy. City, region and time zone still point it at Erbil. */
 export function webServerTools() {
   return [
     { type: "web_search_20250305", name: "web_search", max_uses: WEB_SEARCH_MAX_USES,
-      user_location: { type: "approximate", city: "Erbil", region: "Kurdistan Region", country: "IQ", timezone: "Asia/Baghdad" } },
+      user_location: { type: "approximate", city: "Erbil", region: "Kurdistan Region", timezone: "Asia/Baghdad" } },
     { type: "web_fetch_20250910", name: "web_fetch", max_uses: WEB_FETCH_MAX_USES, max_content_tokens: 6000 },
   ];
 }

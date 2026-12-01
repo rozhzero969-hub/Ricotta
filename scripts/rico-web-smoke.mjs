@@ -122,6 +122,9 @@ const run = async (replies, w = world()) => {
   assert.equal(out, true);
   const tools = bodies[0].tools;
   assert.ok(tools.some((t) => t.type === 'web_search_20250305' && t.name === 'web_search' && t.max_uses === 3 && t.user_location?.city === 'Erbil'), 'Haiku gets web search, capped, set to Erbil');
+  const loc = tools.find((t) => t.name === 'web_search').user_location;
+  assert.ok(!('country' in loc), 'no country code: the search refuses IQ and would switch web search off');
+  assert.equal(loc.timezone, 'Asia/Baghdad');
   assert.ok(tools.some((t) => t.type === 'web_fetch_20250910' && t.name === 'web_fetch'));
   assert.ok(tools.some((t) => t.name === 'show_web_photos' && t.input_schema));
   assert.deepEqual(bodies[0].system[0].cache_control, { type: 'ephemeral' }, 'the manual is still cached');
