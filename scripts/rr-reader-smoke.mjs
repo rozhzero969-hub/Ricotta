@@ -69,9 +69,11 @@ function fakeRR({ expireOnce = false, pinOk = true, down = false } = {}) {
     if (path === '/purchasing/suppliers') return res(200, { suppliers: [{ name: 'Dairy Co', is_active: true }, { name: 'Gone Co', is_active: false }] });
     if (path === '/inventory/zones') return res(200, { zones: [{ name: 'Main Storage' }, { name: 'Pizza' }, { name: 'Breakfast' }] });
     if (path.startsWith('/inventory/movements')) return res(200, { rows: [], movements: [] });
+    // Rows in the month asked for, so the tick's "this month" read works whatever today's date is.
+    const mon = path.match(/date_from=(\d{4}-\d{2})/)?.[1] ?? '2026-11';
     if (path.startsWith('/purchasing/receipts/summary')) return res(200, { rows: [
-      { id: 'r1', entry_date: '2026-11-03', invoice_number: '2601', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '120000', delivery_fee: 0, currency_code: 'IQD', line_count: 1, paid: true },
-      { id: 'r2', entry_date: '2026-11-09', invoice_number: '2602', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '26000', delivery_fee: 5000, currency_code: 'IQD', line_count: 2, paid: false }] });
+      { id: 'r1', entry_date: mon + '-03', invoice_number: '2601', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '120000', delivery_fee: 0, currency_code: 'IQD', line_count: 1, paid: true },
+      { id: 'r2', entry_date: mon + '-09', invoice_number: '2602', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '26000', delivery_fee: 5000, currency_code: 'IQD', line_count: 2, paid: false }] });
     const m = path.match(/^\/purchasing\/receipts\/(r\d)\/lines$/);
     if (m) return res(200, m[1] === 'r1'
       ? [{ inventory_item_id: 'i1', item_name: 'Mozzarella - پەنیری مۆزارێلا', unit_label: 'کارتۆن', quantity: 1, unit_cost: 120000, line_total: 120000 }]
