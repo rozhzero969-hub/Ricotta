@@ -15,7 +15,8 @@
   "type": "module",
   "pnpm": {
     "overrides": {
-      "minimatch": "11.0.3"
+      "minimatch": "11.0.3",
+      "cross-spawn": "7.1.2"
     }
   }
 }
