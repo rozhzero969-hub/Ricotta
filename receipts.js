@@ -430,6 +430,7 @@ function rrWatchCursor(node, signal){
   return {
     to(x, y, mode){
       node.dataset.mode = mode === 'type' ? 'type' : 'point';
+      node.dataset.x = x; node.dataset.y = y;   // where it is headed (the drawn spot moves there)
       const same = goal && Math.abs(goal.x - x) < 0.0005 && Math.abs(goal.y - y) < 0.0005;
       if(same){ if(mode === 'press' && !frame) press(); else if(mode === 'press') pressAt = true; node.hidden = false; return; }
       goal = {x, y};
