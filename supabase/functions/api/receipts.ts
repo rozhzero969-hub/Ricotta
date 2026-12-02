@@ -33,6 +33,7 @@
 //   POST   helper/receipts/:id/report {status, log, problem, finance, totals}
 //   POST   helper/receipts/:id/photo  {kind, image (base64 JPEG)}
 import { claimResearch, researchHelperRoute } from "./rico-research.ts";
+import { frameHelperRoute } from "./rico-frames.ts";
 import "../_shared/receipts.js";
 import { claimTransfer, transferHelperRoute, tview } from "./transfers.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
@@ -602,6 +603,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
 
   if (path.startsWith("helper/invoices/")) return (await pricesHelperRoute(db, M, path, b, json, fail)) ?? fail("not_found", 404);
   if (path.startsWith("helper/research/")) return (await researchHelperRoute(ctx, M, path, b)) ?? fail("not_found", 404);
+  if (path.startsWith("helper/watch/")) return (await frameHelperRoute(ctx, M, path, b)) ?? fail("not_found", 404);
   if (path.startsWith("helper/transfers/")) return (await transferHelperRoute(ctx, M, path, b)) ?? fail("not_found", 404);
   if ((m = path.match(/^helper\/receipts\/([0-9a-f-]{36})\/wait$/)) && M === "POST") {
     const id = m[1];

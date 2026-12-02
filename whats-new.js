@@ -4,8 +4,8 @@
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
   {id:'2026-12-02d', date:'2026-12-02', notes:{
-    en:['Invoice research: Rico starts Rico on the Mac by himself, the live window waits for him, and the answer shows only after he has gone through every receipt.'],
-    ku:['گەڕان لە پسوولەکان: ریکۆ خۆی ریکۆ لەسەر ماک دەست پێدەکات، پەنجەرە ڕاستەوخۆکە چاوەڕێی دەکات، و وەڵامەکە تەنها دوای ئەوە دەردەکەوێت کە هەموو پسوولەکانی پشکنی.'],
+    en:['Invoice research: Rico starts Rico on the Mac by himself, the live window waits for him, and the answer shows only after he has gone through every receipt.','Watch Rico from any device: on your PC or phone the live window shows Rico on the Mac too, through the server, only while you watch.'],
+    ku:['گەڕان لە پسوولەکان: ریکۆ خۆی ریکۆ لەسەر ماک دەست پێدەکات، پەنجەرە ڕاستەوخۆکە چاوەڕێی دەکات، و وەڵامەکە تەنها دوای ئەوە دەردەکەوێت کە هەموو پسوولەکانی پشکنی.','سەیری ریکۆ بکە لە هەر ئامێرێکەوە: لەسەر کۆمپیوتەر یان مۆبایل پەنجەرە ڕاستەوخۆکە ریکۆ لەسەر ماک پیشان دەدات، لە ڕێگەی سێرڤەرەوە، تەنها کاتێک سەیر دەکەیت.'],
     ar:['البحث في الفواتير: يشغّل ريكو ريكو على Mac بنفسه، وتنتظره النافذة المباشرة، ولا تظهر الإجابة إلا بعد أن يفحص كل الإيصالات.']}},
   {id:'2026-12-02c', date:'2026-12-02', notes:{
     en:['Ask Rico about invoices receipt by receipt, like November\u2019s Corner Cake receipts and how many Sebastian cheesecakes were on each. He can start Rico on the Mac and go through them while you watch inside the chat, then gives every receipt with its date, number and total, with Excel and PDF.','Every Excel file has a new look: the ricotta logo, centred text, borders on every cell, and bold rows for each supplier or receipt, in your language.'],

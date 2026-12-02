@@ -88,6 +88,7 @@ import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
 import { rrReaderRoute } from "./rr-reader-route.ts";
 import { researchRoute } from "./rico-research.ts";
+import { remoteWatch } from "./rico-frames.ts";
 import { dailySummary, telegramLink, telegramStatus, telegramWebhook, telegramWebhookAllowed } from "./telegram.ts";
 import { BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson } from "../_shared/security.ts";
 import "../_shared/overview.js";
@@ -1008,7 +1009,7 @@ Deno.serve(async (req) => {
     if (path.startsWith("helper/")) {
       if (!(await helperAllowed(req))) return fail("unauthorized", 401);
       const limited = await requestLimit(["helper"], [900]); if (limited) return limited;
-      const hb = M === "GET" ? {} : await readBody(req, path.endsWith("/photo") || path === "helper/shot" ? 4_400_000 : MAX_BODY_BYTES);
+      const hb = M === "GET" ? {} : await readBody(req, path.endsWith("/photo") || path === "helper/shot" ? 4_400_000 : path === "helper/watch/frame" ? 700_000 : MAX_BODY_BYTES);
       // Rico's evening check on Telegram (once a day; he asks after 22:00 Erbil).
       if (M === "POST" && path === "helper/daily-summary") return json(await dailySummary(db));
       const res = await helperRoute({ db, json, fail, account: null, rozha: false }, M, path, hb);
@@ -1061,6 +1062,12 @@ Deno.serve(async (req) => {
     if (path.startsWith("rico-research/")) return (await researchRoute({ db, json, fail }, M, path, s.account)) ?? fail("not_found", 404);
     if (path === "rr-invoices" || path === "rico-prices" || path === "fx" || path.startsWith("admin/rr-reader")) {
       return (await rrReaderRoute({ db, json, fail }, req, M, path, { account: s.account, rozha, can: (role: string) => can(s, role) })) ?? fail("not_found", 404);
+    }
+    // Watching Rico from a device that isn't his Mac: his screen comes through the server (rico-frames.ts).
+    if (M === "POST" && path === "rico/watch/remote") {
+      if (!rozha) return fail("forbidden", 403);
+      const limited = await requestLimit([`account:${s.account}:remote_watch`], [900]); if (limited) return limited;
+      return await remoteWatch({ db, json, fail }, await readBody(req, 2_000));
     }
     if (M === "POST" && path === "rico/watch") {
       if (!rozha) return fail("forbidden", 403);

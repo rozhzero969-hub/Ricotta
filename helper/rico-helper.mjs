@@ -21,7 +21,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readSecret } from "./keychain.mjs";
-import { captureWatchFrame, humanizePointer, setupWatchCursor, startWatchServer } from "./watch.mjs";
+import { captureWatchFrame, humanizePointer, markWatched, pointerHeader, setupWatchCursor, startWatchServer } from "./watch.mjs";
 import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt, sameTransfer } from "./safety.mjs";
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
@@ -1145,6 +1145,24 @@ const watch = inline ? startWatchServer({
   secret: TOKEN, capture: () => captureWatchFrame(page, RR, () => signedIn),
   onError: () => log("Local Ricotta viewer could not start"),
 }) : null;
+/* Watching from another device (her PC or phone): while someone watches, about 3 pictures a second go
+   through the server (smaller ones than on the Mac); nothing is sent when nobody watches. Never a sign-in
+   or password screen (captureWatchFrame refuses those). */
+if (inline) (async function remoteFrames() {
+  for (;;) {
+    const w = await api("helper/watch/wait", { method: "POST", body: { wait: 25 }, timeout: 40_000, retries: 0 }).catch(() => null);
+    if (!w) { await sleep(5000); continue; }
+    if (!w.wanted) continue;
+    for (;;) {
+      const started = Date.now();
+      markWatched();
+      const frame = await captureWatchFrame(page, RR, () => signedIn, 48).catch(() => null);
+      const r = await api("helper/watch/frame", { method: "POST", body: frame ? { image: frame.image.toString("base64"), pointer: pointerHeader(frame.pointer) } : { image: "" }, timeout: 8000, retries: 0 }).catch(() => null);
+      if (!r?.wanted) break;
+      await sleep(Math.max(60, 330 - (Date.now() - started)));
+    }
+  }
+})();
 // Stopped (Stop Rico, Ctrl+C or closing Terminal): his browser windows close with him.
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { try { watch?.close(); await browser?.close(); await joiner?.close(); } finally { process.exit(0); } });
 log(`Rico ${VERSION}${PRACTICE ? " (practice: nothing is saved)" : ""}`);
