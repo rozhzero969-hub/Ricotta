@@ -26,7 +26,7 @@ import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt,
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-02.3";
+const VERSION = "2026-12-02.4";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
