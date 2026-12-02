@@ -19,7 +19,7 @@ export async function setupWatchCursor(page, origin) {
       const field = event.target;
       if(!event.isTrusted || !field.matches?.('input:not([type=password]):not([type=checkbox]), textarea, [contenteditable=true]')) return;
       const rect = field.getBoundingClientRect();
-      if(rect.width && rect.height) mark(rect.left + Math.min(18, rect.width / 2), rect.top + rect.height / 2, 'type');
+      if(rect.width && rect.height) mark(rect.left + rect.width / 2, rect.top + rect.height / 2, 'type');
     };
     addEventListener('focusin', typing);
     addEventListener('input', typing);
@@ -60,41 +60,27 @@ export const isWatched = () => performance.now() - lastWatched < 3000;
 /* Someone is watching from another device (the frames go through the server): Rico's hand glides too. */
 export const markWatched = () => { lastWatched = performance.now(); };
 
-/* Rico's hand: before a click or typing, the mouse glides to the spot the way a person moves it (quick
-   start, gentle stop, a slight curve), so the pointer in the live window travels instead of jumping.
-   Only while someone is watching; otherwise Rico goes straight there at full speed. */
+/* Rico's pointer, at full speed. Clicks already move his mouse to the middle of what he clicks; before he
+   types into a box (which moves no mouse) the pointer is put on that box in one step, so the live window
+   knows where he is. Nothing waits for it: the smooth, hand-like movement is drawn in the window itself
+   (rrWatchCursor in receipts.js), never by slowing Rico down. Only while someone is watching. */
 export function humanizePointer(page) {
-  let at = { x: 720, y: 480 };
-  const glide = async (locator) => {
+  const place = async (locator) => {
     if (!isWatched()) return;
-    const box = await locator.boundingBox({ timeout: 800 }).catch(() => null);
-    if (!box || !box.width || !box.height) return;
-    const to = { x: box.x + Math.min(box.width / 2, 22 + Math.random() * 10), y: box.y + box.height / 2 + (Math.random() - 0.5) * Math.min(6, box.height / 3) };
-    const dist = Math.hypot(to.x - at.x, to.y - at.y);
-    if (dist < 3) return;
-    const ms = Math.min(620, 170 + dist * 0.45), steps = Math.max(8, Math.round(ms / 16));
-    // A small bend to the side, as a wrist makes.
-    const bend = (Math.random() - 0.5) * Math.min(80, dist * 0.18), nx = -(to.y - at.y) / dist, ny = (to.x - at.x) / dist;
-    const from = { ...at };
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps, e = 1 - Math.pow(1 - t, 3), arc = Math.sin(Math.PI * t) * bend;
-      await page.mouse.move(from.x + (to.x - from.x) * e + nx * arc, from.y + (to.y - from.y) * e + ny * arc);
-      await new Promise((r) => setTimeout(r, ms / steps));
-    }
-    at = to;
+    const box = await locator.boundingBox({ timeout: 300 }).catch(() => null);
+    if (box && box.width && box.height) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   };
   const proto = Object.getPrototypeOf(page.locator('body'));
-  for (const name of ['click', 'dblclick', 'fill', 'check', 'uncheck', 'selectOption', 'pressSequentially', 'hover']) {
+  for (const name of ['fill', 'selectOption', 'pressSequentially']) {
     const original = proto[name];
     if (typeof original !== 'function' || original.__ricoHand) continue;
     const wrapped = async function (...args) {
-      if (this.page?.() === page) await glide(this).catch(() => {});
+      if (this.page?.() === page) await place(this).catch(() => {});
       return original.apply(this, args);
     };
     wrapped.__ricoHand = true;
     proto[name] = wrapped;
   }
-  page.on('framenavigated', (f) => { if (f === page.mainFrame()) at = { x: 720, y: 480 }; });
 }
 
 export function startWatchServer({ secret, capture, port = WATCH_PORT, origin = ORDERS_ORIGIN, onError = () => {} }) {

@@ -3,6 +3,10 @@
    yet; opening the list marks it read on this device. Newest first. Depends on: t, esc, state, lget,
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
+  {id:'2026-12-02f', date:'2026-12-02', notes:{
+    en:['Rico is fast again while you watch him. In Rico Live his pointer moves like a hand, presses right on the button he clicks, and is a little smaller.'],
+    ku:['ریکۆ دیسان خێرایە کاتێک سەیری دەکەیت. لە ریکۆ ڕاستەوخۆدا نیشاندەرەکەی وەک دەست دەجوڵێت، ڕێک لەسەر ئەو دوگمەیەی کلیکی لێدەکات دادەگرێت، و کەمێک بچووکترە.'],
+    ar:['ريكو سريع من جديد وأنت تشاهده. في ريكو مباشر يتحرك مؤشره مثل اليد، ويضغط على الزر الذي ينقره تمامًا، وهو أصغر قليلًا.']}},
   {id:'2026-12-02e', date:'2026-12-02', notes:{
     en:['Excel files open with a dark green band at the top: a bigger white Ricotta Restaurant, the title and what the file holds.'],
     ku:['فایلەکانی Excel بە شریتێکی سەوزی تاریک لە سەرەوە دەکرێنەوە: ریکۆتا ڕێستۆرانتێکی گەورەتری سپی، ناونیشان و ئەوەی فایلەکە تێیدایە.'],
