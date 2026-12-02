@@ -58,7 +58,7 @@ const XL_COL = n=>{ let s = ''; n++; while(n){ const m = (n - 1) % 26; s = Strin
    7/8 whole numbers 1,234 (white/banded) · 9 totals label · 10 totals whole number · 11 header, right
    12/13 decimals 1,234.5 (white/banded) · 14 totals decimal · 15 the "Prepared" line, small caps
    16 a group heading row (a supplier or a receipt), bold across the whole table.
-   17/18/19 the top band in Ricotta's dark green: plain, the title (white, bold), the line under it (soft).
+   17/18/19 the top band in Ricotta's dark green: plain, the title (white, bold), the line under it (soft); centred.
    Every table cell is centred and has a thin border on all four sides (2026-12-02, her rules for every Excel). */
 const XL_STYLES = XML_HEAD + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
   + '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0##"/></numFmts>'
@@ -103,8 +103,8 @@ const XL_STYLES = XML_HEAD + '<styleSheet xmlns="http://schemas.openxmlformats.o
   + '<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
   + '<xf numFmtId="0" fontId="6" fillId="5" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
   + '<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/>'
-  + '<xf numFmtId="0" fontId="8" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>'
-  + '<xf numFmtId="0" fontId="9" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" indent="1"/></xf></cellXfs>'
+  + '<xf numFmtId="0" fontId="8" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="9" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf></cellXfs>'
   + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>';
 /* One sheet, laid out like a company report: the mark and "Ricotta Restaurant", the title, a line about
    the file (ruled under), then the table from row 6: a dark header (frozen, with filters, repeated on
@@ -171,27 +171,36 @@ function xlLogo(){
   if(xlLogoBytes !== undefined) return xlLogoBytes;
   xlLogoBytes = null;
   try{
-    const word = 'Ricotta Restaurant', H = 96, probe = document.createElement('canvas').getContext('2d');
+    const word = 'Ricotta Restaurant', probe = document.createElement('canvas').getContext('2d');
     const font = `800 72px Manrope, ${PDF_FONT}`;
     probe.font = font; if('letterSpacing' in probe) probe.letterSpacing = '-2px';
     // The room around the words is part of the picture, so it sits right in any app (Excel, Numbers, Files).
-    const padX = 28, padY = 22, tw = Math.ceil(probe.measureText(word).width), W = padX + tw + 34, HH = H + padY;
+    // The same room on every side (the words' tops and bottoms measured), so the logo sits in the middle.
+    const m = probe.measureText(word), tw = Math.ceil(m.width), up = Math.ceil(m.actualBoundingBoxAscent || 54), down = Math.ceil(m.actualBoundingBoxDescent || 2);
+    const pad = 16, W = pad + tw + 28 + pad, HH = pad + up + down + pad;
     const c = document.createElement('canvas'); c.width = W; c.height = HH;
     const g = c.getContext('2d');
     g.font = font; if('letterSpacing' in g) g.letterSpacing = '-2px';
     g.textBaseline = 'alphabetic'; g.fillStyle = '#FFFFFF';
-    g.fillText(word, padX, padY + 72);
-    g.fillStyle = '#34C27A'; g.beginPath(); g.arc(padX + tw + 14, padY + 64, 9, 0, Math.PI * 2); g.fill();
+    g.fillText(word, pad, pad + up);
+    g.fillStyle = '#34C27A'; g.beginPath(); g.arc(pad + tw + 14, pad + up - 9, 9, 0, Math.PI * 2); g.fill();
     const b64 = c.toDataURL('image/png').split(',')[1];
     if(b64){ xlLogoBytes = Uint8Array.from(atob(b64), ch=>ch.charCodeAt(0)); xlLogoSize = {w:Math.round(W / 2), h:Math.round(HH / 2)}; }
   }catch(_){ xlLogoBytes = null; }
   return xlLogoBytes;
 }
-/* The drawing that puts the logo in the band's first row (EMU: 9525 to a pixel). */
-const xlDrawing = ()=>{
-  const cx = xlLogoSize.w * 9525, cy = xlLogoSize.h * 9525;
+/* The drawing that puts the logo in the middle of the band's first row, across the table's width and up
+   and down (EMU: 9525 to a pixel; a column of width n is n * 7 + 5 pixels; row 1 is 48 pt, 64 px). */
+const XL_BAND_PX = 64;
+const xlDrawing = (columns = [])=>{
+  const scale = Math.min(1, (XL_BAND_PX - 6) / xlLogoSize.h), w = Math.round(xlLogoSize.w * scale), h = Math.round(xlLogoSize.h * scale);
+  const widths = columns.map(c=>Math.round((c.width || 16) * 7 + 5)), total = widths.reduce((a, b)=>a + b, 0);
+  let x = Math.max(0, Math.round((total - w) / 2)), col = 0;
+  while(col < widths.length - 1 && x >= widths[col]){ x -= widths[col]; col++; }
+  const y = Math.max(0, Math.round((XL_BAND_PX - h) / 2));
+  const cx = w * 9525, cy = h * 9525;
   return XML_HEAD + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-    + `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/>`
+    + `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${x * 9525}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${y * 9525}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/>`
     + '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Ricotta Restaurant" descr="Ricotta Restaurant"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
     + '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
     + `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
@@ -222,7 +231,7 @@ function brandedWorkbook({title, subtitle, sheets, at = new Date()}){
       ['xl/media/image1.png', logo],
       ...sheets.flatMap((_, i)=>[
         [`xl/worksheets/_rels/sheet${i + 1}.xml.rels`, XML_HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`],
-        [`xl/drawings/drawing${i + 1}.xml`, xlDrawing()],
+        [`xl/drawings/drawing${i + 1}.xml`, xlDrawing(sheets[i].columns)],
         [`xl/drawings/_rels/drawing${i + 1}.xml.rels`, XML_HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>'],
       ]),
     ] : []),
