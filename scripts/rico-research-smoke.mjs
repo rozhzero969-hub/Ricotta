@@ -118,10 +118,24 @@ assert.equal(seen.body.status, 'done'); assert.equal(seen.body.progress.found['S
 // A progress after the end is told to stop.
 assert.equal((await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 2 })).body.stop, true);
 
+// 5b. By default Rico answers at once while the Mac works (no waiting in the chat).
+db.tables.app_rr_helper[0] = { id: true, last_seen: fresh, signed_in: true, launcher_seen: fresh };
+const t0 = Date.now(); const quick = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], month: '2026-11' }, () => {}, { read });
+assert.ok(Date.now() - t0 < 2000, 'answers at once'); assert.equal(quick.mac, 'checking');
+db.tables.app_rico_research.at(-1).status = 'cancelled';
+// A refused start is never taken as started.
+const refused = fakeDb({ app_rr_invoices: structuredClone(invoices), app_rr_helper: [{ id: true, launcher_seen: fresh }], app_rico_research: [] });
+const upd = refused.from; refused.from = (t) => { const q = upd(t); if (t === 'app_rr_helper') { const u = q.update; q.update = (p) => { u(p); return { eq: () => Promise.resolve({ error: { message: 'check constraint' } }) }; }; } return q; };
+const r2 = await invoiceResearch(refused, w('rozha'), { suppliers: ['Corner Cake'], month: '2026-11' }, () => {}, { read });
+assert.equal(refused.tables.app_rico_research[0].status, 'done', 'a refused start: the server answer stands');
+assert.equal(r2.total_IQD, 1080000);
+
 // 6. Stop from the card, and a Mac that never answers: the server's answer stands.
 db.tables.app_rr_helper[0] = { id: true, last_seen: fresh, signed_in: true, launcher_seen: fresh };
 const slow = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], month: '2026-11' }, () => {}, { read, wait: 30 });
-assert.equal(slow.mac, 'still_checking'); assert.equal(slow.receipts, 3);
+assert.equal(slow.mac, 'checking'); assert.equal(slow.receipts_to_check, 3);
+assert.equal(slow.total_IQD, undefined, 'no numbers before Rico on the Mac has checked them');
+assert.match(slow.note, /Do NOT give any numbers/);
 const last = db.tables.app_rico_research.at(-1);
 const stopped = await researchRoute(ctx, 'POST', `rico-research/${last.id}/stop`, 'rozha');
 assert.equal(stopped.body.status, 'cancelled');

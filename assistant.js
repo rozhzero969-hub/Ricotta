@@ -1024,9 +1024,21 @@ const ricoNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits
    the Mac, again about every second and a half. The live picture comes from Rico on this Mac, like Rico
    Live (rrWatchStream in receipts.js), but this window is fixed inside the chat: it can't be dragged. */
 const ricoResearch = new Map(), ricoResearchRuns = new Map();
+/* What the chat history tells Rico about a research card: the question and, once checked, the answer. */
+function ricoResearchNote(p){
+  const v = ricoResearch.get(p.research || p.id), res = v?.status === 'done' ? v.result : null;
+  const asked = `invoice research ${p.from} to ${p.to}${(p.suppliers || []).length ? ' (' + p.suppliers.join(', ') + ')' : ''}${(p.items || []).length ? ' for ' + p.items.join(', ') : ''}`;
+  if(!res?.totals) return `${asked}, with PDF and Excel${v && ['queued', 'running'].includes(v.status) ? ' (Rico on the Mac still checking)' : ''}`;
+  const items = (res.items || []).slice(0, 5).map(i=>`${i.qty} ${i.unit} ${i.item}`).join(', ');
+  return `${asked}: checked ${res.totals.receipts} receipts, ${res.totals.IQD} IQD${res.totals.USD ? ' + ' + res.totals.USD + ' USD' : ''}${items ? '; ' + items : ''}; with PDF and Excel`;
+}
 const ricoResearchRange = (from, to)=>!from ? '' : from === to ? invDay(from) : t('invRangeVal')(invDay(from), invDay(to));
 const rsMoney = (n, cur)=>`${ricoNum(n)} ${cur}`;
-function ricoResearchBody(res, p = {}){
+/* The answer is shown only once it is checked: while Rico on the Mac is going through the receipts the
+   card says the answer comes when he is done (never numbers he hasn't checked yet). */
+const ricoResearchWaiting = (v, p = {})=>v ? v.live && ['queued', 'running'].includes(v.status) : !!p.live;
+function ricoResearchBody(res, p = {}, v = null){
+  if(ricoResearchWaiting(v, p)) return `<div class="rs-soon">${esc(t('rsAnswerSoon'))}</div>`;
   if(!res || !Array.isArray(res.receipts)){
     const money = [p.IQD ? rsMoney(p.IQD, 'IQD') : '', p.USD ? rsMoney(p.USD, 'USD') : ''].filter(Boolean).join(' · ');
     return p.receipts ? `<div class="rico-data-total"><b dir="ltr">${esc(money || '0 IQD')}</b><small>${esc(t('ricoReceiptsN')(p.receipts))}</small></div>` : '';
@@ -1040,7 +1052,10 @@ function ricoResearchBody(res, p = {}){
     const lines = asked ? r.lines.map(l=>`<bdi dir="ltr">${esc(ricoNum(l.qty))} ${esc(l.unit || '')}</bdi> <bdi>${esc(l.item)}</bdi>`).join(' · ') : esc(t('rsLines')(r.line_count || r.lines.length));
     return `<div class="rico-data-row rs-receipt"><span class="rico-data-name" dir="auto"><span><bdi>${esc(r.supplier)}</bdi> <span class="rs-inv" dir="ltr">#${esc(r.invoice)}</span></span><small>${esc(invDay(r.date))} · ${lines}${r.paid ? '' : ' · ' + esc(t('invUnpaid'))}</small></span><b dir="ltr">${esc(rsMoney(r.total, r.currency))}</b></div>`;
   }).join('');
-  return `<div class="rico-data-total"><b dir="ltr">${esc(money)}</b><small>${esc(t('ricoReceiptsN')(tot.receipts || 0))}</small></div>${items ? `<div class="rico-data-sub">${esc(t('rsItems'))}</div>${items}` : ''}<div class="rico-data-sub">${esc(t('invReceipts'))}</div>${rows}${left > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(left))}</div>` : ''}`;
+  // When Rico went through them on the Mac: one plain sentence with the answer, before the numbers.
+  const who = (res.suppliers || []).map(x=>x.name.split(' · ')[0]).slice(0, 3).join(', ');
+  const said = v?.live && v.status === 'done' ? `<p class="rs-summary" dir="auto">${esc(t('rsSummary')(tot.receipts || 0, who, (res.items || []).slice(0, 3).map(i=>`${ricoNum(i.qty)} ${i.unit || ''} ${i.item}`.replace(/\s+/g, ' ')), money))}</p>` : '';
+  return `${said}<div class="rico-data-total"><b dir="ltr">${esc(money)}</b><small>${esc(t('ricoReceiptsN')(tot.receipts || 0))}</small></div>${items ? `<div class="rico-data-sub">${esc(t('rsItems'))}</div>${items}` : ''}<div class="rico-data-sub">${esc(t('invReceipts'))}</div>${rows}${left > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(left))}</div>` : ''}`;
 }
 /* The live part of a card: the window, then what Rico has checked so far. */
 function ricoResearchLive(card, v){
@@ -1053,8 +1068,9 @@ function ricoResearchLive(card, v){
   if(running && p.current?.supplier) lines.push(`<span class="rs-step now">${esc(t('rsNow')(p.current.supplier, p.current.invoice))}</span>`);
   (p.suppliers_done || []).slice(-6).forEach(sname=>lines.push(`<span class="rs-step ok">${esc(t('rsSupplierDone')(sname))}</span>`));
   Object.entries(p.found || {}).slice(0, 6).forEach(([item, qty])=>lines.push(`<span class="rs-step ok">${esc(t('rsFound')('\u2068' + ricoNum(qty), item + '\u2069'))}</span>`));
-  if(v.status === 'done' && v.live) lines.push(`<span class="rs-step ok">${esc(t('rsDoneMac'))}</span>`);
-  if(v.status === 'failed' && v.live) lines.push(`<span class="rs-step warn">${esc(p.mac_off ? t('rsMacOff') : t('rsMacFailed'))}</span>`);
+  if(v.status === 'done' && v.live && !p.mac_off) lines.push(`<span class="rs-step ok">${esc(t('rsDoneMac'))}</span>`);
+  if(p.mac_off) lines.push(`<span class="rs-step warn">${esc(t('rsMacOff'))}</span>`);
+  else if(v.status === 'failed' && v.live) lines.push(`<span class="rs-step warn">${esc(t('rsMacFailed'))}</span>`);
   if(v.status === 'cancelled') lines.push(`<span class="rs-step warn">${esc(t('rsStopped'))}</span>`);
   const stats = `<div class="rs-steps" role="status">${lines.join('')}</div>${running ? `<button type="button" class="btn btn-ghost rs-stop" data-rs-stop="${esc(v.id)}">${esc(t('rsStop'))}</button>` : ''}`;
   box.hidden = !v.live && !lines.length;
@@ -1069,7 +1085,8 @@ function ricoResearchLive(card, v){
     const run = new AbortController(), session = apiSession();
     ricoResearchRuns.get(v.id)?.watch?.abort();
     (ricoResearchRuns.get(v.id) || ricoResearchRuns.set(v.id, {}).get(v.id)).watch = run;
-    rrWatchStream(w, {active:()=>w.isConnected && !run.signal.aborted && apiSessionMatches(session), signal:run.signal, starting:true});
+    // Rico on the Mac may take a minute or two to start: the window keeps waiting for him meanwhile.
+    rrWatchStream(w, {active:()=>w.isConnected && !run.signal.aborted && apiSessionMatches(session), signal:run.signal, starting:true, waitMs:240000});
   } else if(!running && watch){
     ricoResearchRuns.get(v.id)?.watch?.abort();
     watch.remove();
@@ -1089,7 +1106,8 @@ function ricoResearchShow(v){
   document.querySelectorAll(`[data-rs-card="${CSS.escape(v.id)}"]`).forEach(card=>{
     ricoResearchLive(card, v);
     const body = card.querySelector('[data-rs-body]');
-    if(body && v.result?.receipts) body.innerHTML = ricoResearchBody(v.result);
+    const foot = card.querySelector('[data-rs-foot]'); if(foot) foot.hidden = ricoResearchWaiting(v);
+    if(body){ const html = ricoResearchBody(v.result, {}, v); if(body.dataset.rsHtml !== html){ body.dataset.rsHtml = html; body.innerHTML = html; } }
   });
 }
 function ricoResearchAttach(root){
@@ -1168,8 +1186,8 @@ function renderRicoData(p){
     const foot = `<button type="button" class="btn btn-ghost" data-rs-file="excel" data-rs="${esc(p.research || p.id)}">${esc(t('invExcel'))}</button><button type="button" class="btn btn-primary" data-rs-file="pdf" data-rs="${esc(p.research || p.id)}">${esc(t('invPdf'))}</button>`;
     return `<div class="rico-data rs-card" data-card="${esc(p.id)}" data-rs-card="${esc(p.research || p.id)}"><div class="rico-data-head"><span class="rico-card-icon">${RICO_TILE_ICONS.reports}</span><span class="rico-data-title" dir="auto">${esc(t('rsTitle'))}</span>${sub ? `<small dir="auto">${esc(sub)}</small>` : ''}</div>
       <div class="rs-live" data-rs-live hidden></div>
-      <div class="rico-data-rows" data-rs-body>${ricoResearchBody(ricoResearch.get(p.research || p.id)?.result, p)}</div>
-      <div class="rico-data-foot">${foot}</div></div>`;
+      <div class="rico-data-rows" data-rs-body>${ricoResearchBody(ricoResearch.get(p.research || p.id)?.result, p, ricoResearch.get(p.research || p.id) || null)}</div>
+      <div class="rico-data-foot" data-rs-foot${ricoResearchWaiting(ricoResearch.get(p.research || p.id) || null, p) ? ' hidden' : ''}>${foot}</div></div>`;
   }
   // Two periods side by side (compare_periods): the totals, then what changed most, with Excel and PDF.
   if(p.kind === 'compare'){
@@ -1429,7 +1447,7 @@ function ricoHistoryForServer(){
   return rico.messages.filter(m=>!m.streaming && !(m.role==='assistant' && !m.text && !(m.proposals||[]).length)).slice(-RICO_HISTORY_SENT).map(m=>{
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
-      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:`invoice research ${p.from} to ${p.to}${(p.suppliers || []).length ? ' (' + p.suppliers.join(', ') + ')' : ''}${(p.items || []).length ? ' for ' + p.items.join(', ') : ''}: ${p.receipts} receipts, with PDF and Excel`, price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
+      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
       content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;

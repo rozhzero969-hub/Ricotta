@@ -26,7 +26,7 @@ export async function setupWatchCursor(page, origin) {
   }, origin);
 }
 
-export async function captureWatchFrame(page, origin, isSignedIn) {
+export async function captureWatchFrame(page, origin, isSignedIn, quality = 63) {
   const safePage = () => page.evaluate(expected => {
     if(location.origin !== expected || !/^\/inventory(?:\/|$)/.test(location.pathname) ||
       document.readyState === 'loading' || document.querySelector('input[type=password]')) return null;
@@ -37,7 +37,7 @@ export async function captureWatchFrame(page, origin, isSignedIn) {
   if (!isSignedIn()) return null;
   const before = await safePage();
   if (!before) return null;
-  const image = await page.screenshot({ type: 'jpeg', quality: 63, scale: 'css', timeout: 1000 });
+  const image = await page.screenshot({ type: 'jpeg', quality, scale: 'css', timeout: 1000 });
   const after = await safePage();
   if (!isSignedIn() || before.identity !== after?.identity) return null;
   const raw = after.pointer;
@@ -57,6 +57,8 @@ export function pointerHeader(pointer) {
 /* Someone has the live window open: a frame was asked for in the last 3 seconds. */
 let lastWatched = -Infinity;
 export const isWatched = () => performance.now() - lastWatched < 3000;
+/* Someone is watching from another device (the frames go through the server): Rico's hand glides too. */
+export const markWatched = () => { lastWatched = performance.now(); };
 
 /* Rico's hand: before a click or typing, the mouse glides to the spot the way a person moves it (quick
    start, gentle stop, a slight curve), so the pointer in the live window travels instead of jumping.

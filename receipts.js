@@ -454,7 +454,7 @@ function rrOpenActivity(trigger, {starting = false} = {}){
 /* The live picture of Rico's browser on the Mac, inside a window el (with .rr-watch-screen img, the cursor
    and [data-watch-status]): frames about 7 a second, the pointer, waiting and unavailable states. Used by
    the floating Rico Live window and by the window inside Rico's chat. onLost: Rico stopped after showing. */
-function rrWatchStream(el, {active, signal, starting = false, onLost = null}){
+function rrWatchStream(el, {active, signal, starting = false, onLost = null, waitMs = 20000}){
   const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
   const status = el.querySelector('[data-watch-status]');
   let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0;
@@ -476,7 +476,21 @@ function rrWatchStream(el, {active, signal, starting = false, onLost = null}){
     say(t('rrWatchWaiting'));
   };
   signal.addEventListener('abort', clear, {once:true});
-  const local = async (path, frameTicket = '')=>{
+  const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
+  // On the Mac that runs Rico his screen comes straight from him; on any other device (a PC, a phone) it
+  // comes through the server (rico/watch/remote), a little slower but the same picture and pointer.
+  let mode = null, remoteSeq = -1;
+  const remote = async path=>{
+    if(path === '/frame') await delay(180);
+    const r = await api('rico/watch/remote', {method:'POST', body:{since:path === '/ready' ? null : remoteSeq}, quiet:true, timeout:6000});
+    if(!r.ok) return new Response(null, {status:r.status === 403 ? 401 : 503});
+    if(path === '/ready') return new Response(null, {status:r.data?.online ? 204 : 503});
+    if(!r.data?.online) return new Response(null, {status:204});
+    if(!r.data.image) return new Response(null, {status:429});
+    remoteSeq = r.data.seq;
+    return new Response(Uint8Array.from(atob(r.data.image), byte=>byte.charCodeAt(0)), {status:200, headers:{'Content-Type':'image/jpeg', 'X-Rico-Pointer':r.data.pointer || ''}});
+  };
+  const direct = async (path, frameTicket = '')=>{
     const bridge = window.webkit?.messageHandlers?.ricoWatch;
     if(bridge){
       const frame = await bridge.postMessage({path, ticket:frameTicket});
@@ -487,17 +501,28 @@ function rrWatchStream(el, {active, signal, starting = false, onLost = null}){
     return fetch(RR_WATCH_URL + path, {
       headers:frameTicket ? {Authorization:'Bearer ' + frameTicket} : undefined,
       cache:'no-store', credentials:'omit', redirect:'error', targetAddressSpace:'loopback',
-      signal:AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+      signal:AbortSignal.any([signal, AbortSignal.timeout(path === '/ready' && !mode ? 900 : 3000)]),
     });
   };
-  const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
+  // Which way: tried each time until a picture comes, then kept (the Mac's own way first).
+  const local = async (path, frameTicket = '')=>{
+    if(mode === 'remote') return remote(path);
+    if(mode === 'direct') return direct(path, frameTicket);
+    if(path === '/ready'){
+      if(await direct('/ready').then(res=>res.ok, ()=>false)){ mode = 'direct'; return new Response(null, {status:204}); }
+      const res = await remote('/ready');
+      if(res.ok) mode = 'remote';
+      return res;
+    }
+    return direct(path, frameTicket);
+  };
   // Once Rico was showing, losing him means he was stopped: the window closes by itself.
   let seen = false;
   const unavailable = ()=>{ if(seen && onLost){ onLost(); return; } clear(); say(t(seen ? 'rrWatchEnded' : 'rrWatchUnavailable')); };
   void (async ()=>{
     try{
       // The Mac launcher may need a few seconds to start Rico and his browser.
-      const deadline = performance.now() + (starting ? 20000 : 0);
+      const deadline = performance.now() + (starting ? waitMs : 0);
       let ready = await local('/ready').then(res=>res.ok, ()=>false);
       while(!ready && active() && performance.now() < deadline){
         await delay(800);

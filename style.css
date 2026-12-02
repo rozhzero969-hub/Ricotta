@@ -4197,3 +4197,6 @@ html.still .rs-step.now::before{animation-play-state:paused}
 .rs-receipt .rico-data-name > span{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
 .rs-inv{color:var(--ink-soft);font-size:.8125rem;font-variant-numeric:tabular-nums}
 .rs-spent{display:block;color:var(--ink-soft);font-size:.75rem;font-weight:500;text-align:end}
+.rs-soon{padding:12px 14px 14px;color:var(--ink-soft);font-size:.875rem;line-height:1.45}
+.rs-summary{margin:0;padding:12px 14px 4px;font-size:.9688rem;line-height:1.5;color:var(--ink)}
+.rico-data-foot[hidden]{display:none}

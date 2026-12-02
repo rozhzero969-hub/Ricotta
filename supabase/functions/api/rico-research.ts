@@ -23,7 +23,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const money = (n: number, cur: string) => (cur === "USD" ? r2(n) : Math.round(n));
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const PLAN_MAX = 80;           // receipts Rico goes through on the Mac at most (the rest come from the server)
-export const WAIT_MS = 75_000;        // how long Rico waits for the Mac before answering from what he has
+// Rico answers at once ("going through them now, watch below") and the card shows the answer when the
+// Mac is done; he never gives numbers before Rico on the Mac has checked them.
+export const WAIT_MS = 0;
 const QUEUED_STALE = 4 * 60_000, RUNNING_STALE = 2 * 60_000;
 
 /* The days asked for: {from, to} (YYYY-MM-DD), a month, or one day; this month by default. At most 12 months. */
@@ -140,7 +142,7 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
   if (error || !job) throw error ?? new Error("save_failed");
   if (mac.start) {
     const started = await ricoCommand(db, "real", "rico");
-    if (started.error) await db.from("app_rico_research").update({ status: "done", finished_at: now(), progress: { mac_off: true } }).eq("id", job.id);
+    if (started.error) await db.from("app_rico_research").update({ status: "done", plan: [], finished_at: now(), progress: { mac_off: true } }).eq("id", job.id);
   }
   emit({ type: "proposal", proposal: { id: job.id, kind: "invoice_research", research: job.id, live: mac.can, from, to, suppliers: q.suppliers, items: q.items,
     receipts: res.totals.receipts, IQD: res.totals.IQD, USD: res.totals.USD } });
@@ -150,11 +152,11 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
     const { data } = await db.from("app_rico_research").select("status,result").eq("id", job.id).maybeSingle();
     return data && ["done", "failed", "cancelled"].includes(data.status) ? data : null;
   });
-  const final = done?.status === "done" && done.result?.receipts ? done.result : res;
-  return { ...forRico(final), mac: done ? (done.status === "done" ? "checked_on_mac" : done.status) : "still_checking",
-    note: done?.status === "done"
-      ? "Rico went through these in Ricotta Restaurant on the Mac (she watched in the card). Answer in a few lines with the real numbers. The card has Download PDF and Excel."
-      : "Rico is still going through them on the Mac (the card shows it live and fills in when done). Answer now from these numbers, and say the card will finish the check. Never list more than 10 receipts in text." };
+  if (done?.status === "done" && done.result?.receipts) return { ...forRico(done.result), mac: "checked_on_mac",
+    note: "Rico went through these in Ricotta Restaurant on the Mac (she watched in the card). Answer in a few lines with the real numbers. The card has Download PDF and Excel." };
+  // Not done yet: no numbers now. The card shows Rico on the Mac live, then the answer with a summary.
+  return { mac: mac.start ? "starting" : "checking", receipts_to_check: plan.length, from, to,
+    note: `${mac.start ? "Rico on the Mac is starting now (about a minute), then he" : "Rico on the Mac"} goes through ${plan.length} receipt(s) in Ricotta Restaurant one by one; she can watch in the card below, and the card shows the answer with Excel and PDF when he is done. Say that in one or two short lines, in her language. Do NOT give any numbers, totals or counts of items yet: they are not checked.` };
 }
 
 export const RESEARCH_TOOLS = [
