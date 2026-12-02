@@ -3925,11 +3925,11 @@ html.rtl #tfSmartEntry{text-align:right}
 .rr-watch-status[hidden]{display:none}
 html[dir=rtl] .rr-watch-status{direction:rtl}
 /* Rico's pointer: Mac-sized for the picture, never tiny or huge; it glides from spot to spot. */
-.rr-watch-cursor{position:absolute;left:0;top:0;pointer-events:none;z-index:1;width:clamp(10px,1.7cqw + 4px,15px);aspect-ratio:18/26;
+.rr-watch-cursor{position:absolute;left:0;top:0;pointer-events:none;z-index:1;width:clamp(8px,1.25cqw + 3px,12px);aspect-ratio:18/26;
   transform:translate(calc(var(--x,0) * 100cqw - 9%),calc(var(--y,0) * 100cqw * 2 / 3 - 5%));filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
 .rr-watch-cursor[hidden]{display:none}
 .rr-watch-cursor svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:transform .12s var(--ease-out),opacity .12s}
-.rr-watch-cursor.pressing .rr-cur-arrow{transform:scale(.86)}
+.rr-watch-cursor.pressing .rr-cur-arrow{transform:scale(.8)}
 .rr-watch-cursor .rr-cur-beam{opacity:0;transform:translate(-30%,-30%) scale(.85)}
 .rr-watch-cursor[data-mode=type] .rr-cur-beam{opacity:1}
 .rr-watch-cursor[data-mode=type] .rr-cur-arrow{opacity:0}

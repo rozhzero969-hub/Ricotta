@@ -405,37 +405,44 @@ function rrWatchPlayer(label){
   return {el, active, signal};
 }
 
-/* Moves Rico's pointer smoothly to each new spot, the way a hand moves a mouse: quick at first, settling
-   gently. Positions are shares of the picture (0 to 1), so the pointer stays right at any player size. */
+/* Draws Rico's pointer moving the way a hand moves a mouse: a quick start and a gentle stop (minimum-jerk
+   timing), a slight curve, and the time a move takes grows with the distance (about 0.15 s for a short hop,
+   up to 0.4 s across the screen), counted on Rico's real screen (1440 px wide), not the small window. A
+   press shows when the pointer arrives on the button. Positions are shares of the picture (0 to 1), so it
+   stays right at any window size. Only drawing: Rico himself never waits for it. */
 function rrWatchCursor(node, signal){
-  let at = null, goal = null, frame = 0, last = 0, pressTimer = 0;
+  let at = null, from = null, goal = null, t0 = 0, dur = 0, bend = 0, frame = 0, pressTimer = 0, pressAt = false;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const paint = ()=>{ node.style.setProperty('--x', at.x); node.style.setProperty('--y', at.y); };
+  const press = ()=>{ node.classList.add('pressing'); clearTimeout(pressTimer); pressTimer = setTimeout(()=>node.classList.remove('pressing'), 150); };
   const step = now=>{
     frame = 0;
     if(!goal || signal.aborted) return;
-    const dt = Math.min(64, now - (last || now)); last = now;
-    const k = 1 - Math.exp(-dt / 70);
-    at = {x:at.x + (goal.x - at.x) * k, y:at.y + (goal.y - at.y) * k};
-    if(Math.hypot(goal.x - at.x, goal.y - at.y) < 0.0006) at = {...goal};
+    const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+    const e = t * t * t * (10 - 15 * t + 6 * t * t);                      // minimum-jerk: how a hand moves
+    const dx = goal.x - from.x, dy = goal.y - from.y, arc = Math.sin(Math.PI * t) * bend;
+    at = {x:from.x + dx * e - dy * arc, y:from.y + dy * e + dx * arc * 1.5};
     paint();
-    if(at.x !== goal.x || at.y !== goal.y) frame = requestAnimationFrame(step);
+    if(t < 1) frame = requestAnimationFrame(step);
+    else { at = {...goal}; paint(); if(pressAt){ pressAt = false; press(); } }
   };
   signal.addEventListener('abort', ()=>{ cancelAnimationFrame(frame); clearTimeout(pressTimer); }, {once:true});
   return {
     to(x, y, mode){
-      const kind = mode === 'type' ? 'type' : 'point';
-      node.dataset.mode = kind;
-      node.dataset.x = x; node.dataset.y = y;
-      if(mode === 'press'){
-        node.classList.add('pressing');
-        clearTimeout(pressTimer);
-        pressTimer = setTimeout(()=>node.classList.remove('pressing'), 160);
-      }
+      node.dataset.mode = mode === 'type' ? 'type' : 'point';
+      const same = goal && Math.abs(goal.x - x) < 0.0005 && Math.abs(goal.y - y) < 0.0005;
+      if(same){ if(mode === 'press' && !frame) press(); else if(mode === 'press') pressAt = true; node.hidden = false; return; }
       goal = {x, y};
-      if(!at || node.hidden || still.matches){ at = {...goal}; paint(); }
+      if(!at || node.hidden || still.matches){ at = {...goal}; paint(); node.hidden = false; if(mode === 'press') press(); return; }
+      from = {...at};
+      // Distance on Rico's real screen (1440 x 960): a hand takes longer for a longer move.
+      const px = Math.hypot((x - from.x) * 1440, (y - from.y) * 960);
+      dur = px < 2 ? 0 : Math.min(400, 130 + px * 0.2);
+      bend = px < 40 ? 0 : (x > from.x ? 1 : -1) * Math.min(0.06, 18 / Math.max(px, 1));
+      pressAt = mode === 'press';
+      t0 = performance.now();
       node.hidden = false;
-      if(!frame && (at.x !== goal.x || at.y !== goal.y)){ last = 0; frame = requestAnimationFrame(step); }
+      if(!frame) frame = requestAnimationFrame(step);
     },
     hide(){ node.hidden = true; cancelAnimationFrame(frame); frame = 0; },
   };
