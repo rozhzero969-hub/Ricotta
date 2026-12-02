@@ -914,7 +914,7 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="auto">${esc(p.from)} → ${esc(p.to)}</div>${(p.lines||[]).map(l=>`<div class="rico-card-line"><span dir="auto">${esc(l.item)}</span><b dir="auto">${esc(l.qty)} ${esc(l.unit)}</b></div>`).join('')}${(p.warnings||[]).map(x=>`<div class="rico-card-note" dir="auto">${esc(x)}</div>`).join('')}`;
     return ricoCard(NAV_ICONS.transfers, viewLabel('transfers'), body, `<div class="rico-card-actions"><button class="btn btn-primary" data-rico-transfer="${esc(p.transferId)}">${esc(t('ricoOpenScreen')(viewLabel('transfers')))}</button></div>`, p);
   }
-  if(['stock_list','needs_list','price_list','spend','invoice_report','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
+  if(['stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
   if(p.kind === 'web_sources') return renderRicoSources(p);
   if(p.kind === 'web_photos') return renderRicoWebPhotos(p);
   // A supplier's Call and WhatsApp (contact_supplier). A message is only typed into WhatsApp; the person sends it there.
@@ -1019,6 +1019,108 @@ async function ricoLoadWebPhotos(root){
 /* Cards with numbers Rico read (low stock, what needs you, price changes, spending): a short list
    with one or two buttons, so nothing has to be copied out of his text. Only shown, never applied. */
 const ricoNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:3});
+/* ---------- Invoice research cards ----------
+   Each card reads its research (GET rico-research/<id>) and, while Rico is going through the receipts on
+   the Mac, again about every second and a half. The live picture comes from Rico on this Mac, like Rico
+   Live (rrWatchStream in receipts.js), but this window is fixed inside the chat: it can't be dragged. */
+const ricoResearch = new Map(), ricoResearchRuns = new Map();
+const ricoResearchRange = (from, to)=>!from ? '' : from === to ? invDay(from) : t('invRangeVal')(invDay(from), invDay(to));
+const rsMoney = (n, cur)=>`${ricoNum(n)} ${cur}`;
+function ricoResearchBody(res, p = {}){
+  if(!res || !Array.isArray(res.receipts)){
+    const money = [p.IQD ? rsMoney(p.IQD, 'IQD') : '', p.USD ? rsMoney(p.USD, 'USD') : ''].filter(Boolean).join(' · ');
+    return p.receipts ? `<div class="rico-data-total"><b dir="ltr">${esc(money || '0 IQD')}</b><small>${esc(t('ricoReceiptsN')(p.receipts))}</small></div>` : '';
+  }
+  const tot = res.totals || {}, money = [tot.IQD ? rsMoney(tot.IQD, 'IQD') : '', tot.USD ? rsMoney(tot.USD, 'USD') : ''].filter(Boolean).join(' · ') || '0 IQD';
+  const asked = (res.items_asked || []).length > 0;
+  const items = asked ? (res.items || []).slice(0, 6).map(i=>`<div class="rico-data-row rs-item"><span class="rico-data-name" dir="auto">${esc(i.item)}<small>${esc(t('ricoReceiptsN')(i.receipts))}${i.low && i.high && i.low !== i.high ? ' · ' + esc(t('invRangeVal')(ricoNum(i.low), ricoNum(i.high))) : ''}</small></span><b dir="ltr">${esc(ricoNum(i.qty))} <small class="inv-per"><bdi>${esc(i.unit)}</bdi></small><small class="rs-spent">${esc(rsMoney(i.spent, i.currency))}</small></b></div>`).join('') : '';
+  const shown = res.receipts.slice(0, 12), left = res.receipts.length - shown.length;
+  const rows = shown.map(r=>{
+    // Each part kept whole (<bdi>), so "12 piece Sebastian Cheese Cake" reads right in Kurdish and Arabic too.
+    const lines = asked ? r.lines.map(l=>`<bdi dir="ltr">${esc(ricoNum(l.qty))} ${esc(l.unit || '')}</bdi> <bdi>${esc(l.item)}</bdi>`).join(' · ') : esc(t('rsLines')(r.line_count || r.lines.length));
+    return `<div class="rico-data-row rs-receipt"><span class="rico-data-name" dir="auto"><span><bdi>${esc(r.supplier)}</bdi> <span class="rs-inv" dir="ltr">#${esc(r.invoice)}</span></span><small>${esc(invDay(r.date))} · ${lines}${r.paid ? '' : ' · ' + esc(t('invUnpaid'))}</small></span><b dir="ltr">${esc(rsMoney(r.total, r.currency))}</b></div>`;
+  }).join('');
+  return `<div class="rico-data-total"><b dir="ltr">${esc(money)}</b><small>${esc(t('ricoReceiptsN')(tot.receipts || 0))}</small></div>${items ? `<div class="rico-data-sub">${esc(t('rsItems'))}</div>${items}` : ''}<div class="rico-data-sub">${esc(t('invReceipts'))}</div>${rows}${left > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(left))}</div>` : ''}`;
+}
+/* The live part of a card: the window, then what Rico has checked so far. */
+function ricoResearchLive(card, v){
+  const box = card.querySelector('[data-rs-live]');
+  if(!box) return;
+  const p = v.progress || {}, running = ['queued', 'running'].includes(v.status);
+  const lines = [];
+  if(running && (v.status === 'queued' || p.starting)) lines.push(`<span class="rs-step now">${esc(p.starting ? t('rsStarting') : t('rsWaiting'))}</span>`);
+  if(p.total) lines.push(`<span class="rs-step${running ? ' now' : ''}"><b dir="ltr">${esc(String(p.checked || 0))} / ${esc(String(p.total))}</b> ${esc(t('rsChecked'))}</span>`);
+  if(running && p.current?.supplier) lines.push(`<span class="rs-step now">${esc(t('rsNow')(p.current.supplier, p.current.invoice))}</span>`);
+  (p.suppliers_done || []).slice(-6).forEach(sname=>lines.push(`<span class="rs-step ok">${esc(t('rsSupplierDone')(sname))}</span>`));
+  Object.entries(p.found || {}).slice(0, 6).forEach(([item, qty])=>lines.push(`<span class="rs-step ok">${esc(t('rsFound')('\u2068' + ricoNum(qty), item + '\u2069'))}</span>`));
+  if(v.status === 'done' && v.live) lines.push(`<span class="rs-step ok">${esc(t('rsDoneMac'))}</span>`);
+  if(v.status === 'failed' && v.live) lines.push(`<span class="rs-step warn">${esc(p.mac_off ? t('rsMacOff') : t('rsMacFailed'))}</span>`);
+  if(v.status === 'cancelled') lines.push(`<span class="rs-step warn">${esc(t('rsStopped'))}</span>`);
+  const stats = `<div class="rs-steps" role="status">${lines.join('')}</div>${running ? `<button type="button" class="btn btn-ghost rs-stop" data-rs-stop="${esc(v.id)}">${esc(t('rsStop'))}</button>` : ''}`;
+  box.hidden = !v.live && !lines.length;
+  const watch = box.querySelector('.rr-watch-inline');
+  // The window: only while Rico is on it, and only on Rozh's devices (her Mac shows her browser).
+  if(running && isRozha() && !watch){
+    const w = document.createElement('div');
+    w.className = 'rr-watch rr-watch-inline shown';
+    w.innerHTML = `<span class="rr-watch-control" role="note">${RR_WATCH_WARN}<span>${esc(t('rrWatchControl'))}</span></span><header class="rr-watch-head"><span class="rr-watch-name"><i class="rr-watch-dot" aria-hidden="true"></i><strong>${esc(t('rrActivityTitle'))}</strong></span></header>
+      <div class="rr-watch-screen"><img alt="${esc(t('rrWatchAlt'))}" hidden>${RR_WATCH_CURSOR}<span class="rr-watch-status" data-watch-status role="status">${esc(t('rrWatchConnecting'))}</span></div>`;
+    box.prepend(w);
+    const run = new AbortController(), session = apiSession();
+    ricoResearchRuns.get(v.id)?.watch?.abort();
+    (ricoResearchRuns.get(v.id) || ricoResearchRuns.set(v.id, {}).get(v.id)).watch = run;
+    rrWatchStream(w, {active:()=>w.isConnected && !run.signal.aborted && apiSessionMatches(session), signal:run.signal, starting:true});
+  } else if(!running && watch){
+    ricoResearchRuns.get(v.id)?.watch?.abort();
+    watch.remove();
+  }
+  let info = box.querySelector('.rs-info');
+  if(!info){ info = document.createElement('div'); info.className = 'rs-info'; box.append(info); }
+  info.innerHTML = stats;
+  info.querySelector('[data-rs-stop]')?.addEventListener('click', e=>withBusy(e.currentTarget, async ()=>{
+    const r = await api(`rico-research/${v.id}/stop`, {method:'POST', body:{}});
+    if(r.ok) ricoResearchShow(r.data);
+  }));
+}
+/* Puts a research's newest state on every card that shows it. */
+function ricoResearchShow(v){
+  if(!v?.id) return;
+  ricoResearch.set(v.id, v);
+  document.querySelectorAll(`[data-rs-card="${CSS.escape(v.id)}"]`).forEach(card=>{
+    ricoResearchLive(card, v);
+    const body = card.querySelector('[data-rs-body]');
+    if(body && v.result?.receipts) body.innerHTML = ricoResearchBody(v.result);
+  });
+}
+function ricoResearchAttach(root){
+  root.querySelectorAll('[data-rs-card]').forEach(card=>{
+    const id = card.dataset.rsCard, known = ricoResearch.get(id);
+    if(known) ricoResearchLive(card, known);
+    const run = ricoResearchRuns.get(id) || ricoResearchRuns.set(id, {}).get(id);
+    if(run.polling) return;
+    if(known && !['queued', 'running'].includes(known.status)) return;
+    run.polling = true;
+    const session = apiSession();
+    void (async ()=>{
+      try{
+        for(let i = 0; i < 400; i++){
+          if(!apiSessionMatches(session) || !document.querySelector(`[data-rs-card="${CSS.escape(id)}"]`)) break;
+          if(document.hidden){ await new Promise(r=>setTimeout(r, 1500)); continue; }
+          const r = await api(`rico-research/${id}`, {quiet:true});
+          if(r.ok) ricoResearchShow(r.data);
+          if(!r.ok || !['queued', 'running'].includes(r.data?.status)) break;
+          await new Promise(res=>setTimeout(res, 1400));
+        }
+      } finally { run.polling = false; }
+    })();
+  });
+  root.querySelectorAll('[data-rs-file]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
+    let v = ricoResearch.get(b.dataset.rs);
+    if(!v?.result?.receipts){ const r = await api(`rico-research/${b.dataset.rs}`); if(r.ok){ v = r.data; ricoResearch.set(v.id, v); } }
+    if(!v?.result?.receipts){ toast(t('loadFailed'), 'error'); return false; }
+    return exportResearch(v.result, b.dataset.rsFile);
+  }));
+}
 function renderRicoData(p){
   const rows = Array.isArray(p.rows) ? p.rows : [];
   const more = p.more > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(p.more))}</div>` : '';
@@ -1057,6 +1159,17 @@ function renderRicoData(p){
     const body = total + (p.suppliers || []).map(r=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(r.name)}<small>${esc(t('ricoReceiptsN')(r.receipts || 0))}</small></span><b dir="ltr">${esc(money(r))}</b></div>`).join('');
     const foot = `<button type="button" class="btn btn-ghost" data-inv-file="excel" data-inv-card="${esc(p.id)}">${esc(t('invExcel'))}</button><button type="button" class="btn btn-primary" data-inv-file="pdf" data-inv-card="${esc(p.id)}">${esc(t('invPdf'))}</button>`;
     return card(RICO_TILE_ICONS.reports, p.supplier ? t('invCardSupplier')(p.supplier, invMonthName(p.month)) : t('invCardTitle')(invMonthName(p.month)), '', body, foot);
+  }
+  // Invoice research (rico-research.ts): the live window while Rico goes through the receipts on the Mac,
+  // what he has checked so far, then every receipt, with Excel and PDF. Filled by ricoResearchAttach.
+  if(p.kind === 'invoice_research'){
+    if(!canOpen('receipts') && !canOpen('transfers')) return '';
+    const sub = [ricoResearchRange(p.from, p.to), (p.suppliers || []).join(', ')].filter(Boolean).join(' · ');
+    const foot = `<button type="button" class="btn btn-ghost" data-rs-file="excel" data-rs="${esc(p.research || p.id)}">${esc(t('invExcel'))}</button><button type="button" class="btn btn-primary" data-rs-file="pdf" data-rs="${esc(p.research || p.id)}">${esc(t('invPdf'))}</button>`;
+    return `<div class="rico-data rs-card" data-card="${esc(p.id)}" data-rs-card="${esc(p.research || p.id)}"><div class="rico-data-head"><span class="rico-card-icon">${RICO_TILE_ICONS.reports}</span><span class="rico-data-title" dir="auto">${esc(t('rsTitle'))}</span>${sub ? `<small dir="auto">${esc(sub)}</small>` : ''}</div>
+      <div class="rs-live" data-rs-live hidden></div>
+      <div class="rico-data-rows" data-rs-body>${ricoResearchBody(ricoResearch.get(p.research || p.id)?.result, p)}</div>
+      <div class="rico-data-foot">${foot}</div></div>`;
   }
   // Two periods side by side (compare_periods): the totals, then what changed most, with Excel and PDF.
   if(p.kind === 'compare'){
@@ -1270,6 +1383,7 @@ function attachRicoThreadEvents(root){
   });
   // A row of "Needs you": opens that receipt or transfer (each screen reads its list as it opens).
   // Invoice files (a month's report, or the last prices): made here, then handed over.
+  ricoResearchAttach(root);
   root.querySelectorAll('[data-inv-file]').forEach(b=>b.onclick=()=>{
     const p = rico.messages.flatMap(m=>m.proposals || []).find(x=>x.id === b.dataset.invCard);
     if(!p) return;
@@ -1315,8 +1429,8 @@ function ricoHistoryForServer(){
   return rico.messages.filter(m=>!m.streaming && !(m.role==='assistant' && !m.text && !(m.proposals||[]).length)).slice(-RICO_HISTORY_SENT).map(m=>{
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
-      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
-      content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
+      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:`invoice research ${p.from} to ${p.to}${(p.suppliers || []).length ? ' (' + p.suppliers.join(', ') + ')' : ''}${(p.items || []).length ? ' for ' + p.items.join(', ') : ''}: ${p.receipts} receipts, with PDF and Excel`, price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
+      content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
     return {role:m.role, content: content.trim() || '…'};

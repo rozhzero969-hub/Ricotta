@@ -1070,6 +1070,65 @@ async function readPrices({ auto }) {
   }
 }
 
+/* ---------- Invoice research (asked in a Rico chat, rico-research.ts) ----------
+   Goes through the receipts the server listed, one by one, on Ricotta Restaurant's Invoices page (the
+   supplier's tab, then the receipt's row) while Rozh watches in the chat, reads each one's lines again,
+   saves them like the other invoice reads, and says how far he is: receipts checked, suppliers done,
+   how many of the asked items he found. Read only: nothing is changed in Ricotta Restaurant. */
+async function research(job) {
+  const plan = Array.isArray(job.plan) ? job.plan : [], items = (job.items ?? []).map((x) => String(x).toLowerCase());
+  log(`research: going through ${plan.length} receipt(s)`);
+  const send = (what, body) => api(`helper/research/${job.id}/${what}`, { method: "POST", body }).catch((e) => { log("research report:", e.message); return null; });
+  const found = {};
+  let checked = 0, last = null;
+  try {
+    // Each month's list once: the summary rows the save needs.
+    const rowsBy = new Map();
+    for (const month of [...new Set(plan.map((r) => String(r.date).slice(0, 7)))]) {
+      const [y, m] = month.split("-").map(Number);
+      const to = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+      const j = await rrGet(`/api/v1/purchasing/receipts/summary?status=open&date_from=${month}-01&date_to=${to}&limit=2000`);
+      for (const row of Array.isArray(j?.rows) ? j.rows : []) rowsBy.set(String(row.id), row);
+    }
+    await go("/inventory/invoices", null).catch((e) => log("research invoices page:", e.message));
+    await page.getByRole("button", { name: exact("Purchases") }).first().waitFor({ timeout: 15_000 }).catch(() => {});
+    for (const r of plan) {
+      const doneSupplier = last && r.supplier !== last ? last : null;
+      last = r.supplier;
+      const said = await send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, ...(doneSupplier ? { supplier_done: doneSupplier } : {}) });
+      if (said?.stop) { log("research stopped:", said.status); return; }
+      // On the screen: the supplier's tab, then the receipt's row (when this month's list shows it).
+      await page.keyboard.press("Escape").catch(() => {});
+      const tab = page.getByRole("button", { name: exact(r.supplier) }).first();
+      if (await tab.count().catch(() => 0)) await tab.click({ timeout: 4000 }).catch(() => {});
+      const row = page.locator("tr, [role=row], li").filter({ hasText: new RegExp(`#${String(r.invoice).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9])`) }).first();
+      if (await row.count().catch(() => 0)) { await row.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {}); await row.click({ timeout: 4000 }).catch(() => {}); await sleep(650); }
+      // The lines, read again from Ricotta Restaurant.
+      const lines = await rrGet(`/api/v1/purchasing/receipts/${encodeURIComponent(r.id)}/lines`).catch(() => null);
+      const got = Array.isArray(lines) ? lines : lines?.lines ?? [];
+      const raw = rowsBy.get(String(r.id));
+      if (raw) await api("helper/invoices/save", { method: "POST", body: { invoices: [{ row: raw, lines: got }] } }).catch((e) => log("research save:", e.message));
+      const add = {};
+      for (const l of got) {
+        const name = String(l?.item_name ?? "");
+        if (items.length && !items.some((i) => name.toLowerCase().includes(i))) continue;
+        if (!items.length) continue;
+        add[name] = (add[name] ?? 0) + (Number(l?.quantity) || 0);
+        found[name] = (found[name] ?? 0) + (Number(l?.quantity) || 0);
+      }
+      checked++;
+      const next = await send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, found: add });
+      if (next?.stop) { log("research stopped:", next.status); return; }
+    }
+    await page.keyboard.press("Escape").catch(() => {});
+    await send("done", { ok: true, checked, ...(last ? { supplier_done: last } : {}) });
+    log(`research: ${checked} receipt(s) checked`);
+  } catch (e) {
+    log("research failed:", e.message);
+    await send("done", { ok: false, error: String(e.message).split("\n")[0] });
+  }
+}
+
 /* ---------- Main loop ---------- */
 async function heartbeat(idle) {
   try { return await api("helper/heartbeat", { method: "POST", body: { version: VERSION, signedIn, idle, mode: PRACTICE ? "practice" : "real", sync: true, prices: true } }); } catch (e) { log("heartbeat:", e.message); return null; }
@@ -1134,11 +1193,12 @@ for (;;) {
   if (h?.pricesNow) { await readPrices({ auto: false }); await restHome(); continue; }
   if (h && !h.stopped) {
     // Waits up to 20 s on the server for a receipt (or a Check now), so it starts within a second or two.
-    const { receipt, transfer, checkNow: check, pricesNow } = await api("helper/claim", { method: "POST", body: { wait: 50, mode: PRACTICE ? "practice" : "real", transfers: true, sync: true, prices: true } }).catch((e) => { log("claim:", e.message); return {}; });
+    const { receipt, transfer, research: job, checkNow: check, pricesNow } = await api("helper/claim", { method: "POST", body: { wait: 50, mode: PRACTICE ? "practice" : "real", transfers: true, sync: true, prices: true, research: true } }).catch((e) => { log("claim:", e.message); return {}; });
     if (check) { await checkNow(); continue; }
     if (pricesNow) { await readPrices({ auto: false }); await restHome(); continue; }
     if (receipt) { await work(receipt); await restHome(); continue; }
     if (transfer) { await workTransfer(transfer); await restHome(); continue; }
+    if (job) { await research(job); await restHome(); continue; }
     waited = true;
   }
   // Every 5 minutes (new stock, items, suppliers and unit changes show up soon); after a failed read, again a minute later.

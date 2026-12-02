@@ -87,6 +87,7 @@ import { stockView, transfersRoute } from "./transfers.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
 import { rrReaderRoute } from "./rr-reader-route.ts";
+import { researchRoute } from "./rico-research.ts";
 import { dailySummary, telegramLink, telegramStatus, telegramWebhook, telegramWebhookAllowed } from "./telegram.ts";
 import { BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson } from "../_shared/security.ts";
 import "../_shared/overview.js";
@@ -1056,6 +1057,8 @@ Deno.serve(async (req) => {
     if (s.account === "ahmad" && !can(s,"order") && !can(s,"history") && path.startsWith("streak")) return fail("forbidden",403);
     if (s.account === "ahmad" && !can(s,"order") && !can(s,"manage") && /^(items|suppliers|units)(\/|$)/.test(path)) return fail("forbidden",403);
     if (M === "GET" && path === "bootstrap") return json(await bootstrap(s));
+    // Rico's invoice research card: how far Rico on the Mac is, and the answer (rico-research.ts).
+    if (path.startsWith("rico-research/")) return (await researchRoute({ db, json, fail }, M, path, s.account)) ?? fail("not_found", 404);
     if (path === "rr-invoices" || path === "rico-prices" || path === "fx" || path.startsWith("admin/rr-reader")) {
       return (await rrReaderRoute({ db, json, fail }, req, M, path, { account: s.account, rozha, can: (role: string) => can(s, role) })) ?? fail("not_found", 404);
     }
