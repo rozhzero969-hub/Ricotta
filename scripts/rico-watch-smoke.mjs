@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
-import { captureWatchFrame, setupWatchCursor, startWatchServer } from '../helper/watch.mjs';
+import { captureWatchFrame, humanizePointer, isWatched, pointerHeader, setupWatchCursor, startWatchServer } from '../helper/watch.mjs';
 import { issueWatchTicket } from '../supabase/functions/_shared/rico-watch.js';
 
 const browser = await chromium.launch();
@@ -50,11 +50,29 @@ try {
   assert.equal(await invoice.inputValue(), '1042', 'the viewer never changes the page');
   const expired = (await issueWatchTicket(secret, Date.now() - 120_000)).ticket;
   assert.equal((await fetch(endpoint, { headers: { ...headers, authorization: 'Bearer ' + expired } })).status, 401, 'an old ticket is refused');
+  // The pointer reaches the Mac app: it lets through only numbers of up to 12 characters (the installed
+  // app's own rule), and the raw shares were 18, so every position was dropped and no pointer showed.
+  const MAC_RULE = /^[0-9.]{1,12},[0-9.]{1,12}(,[a-z]{1,10})?$/;
+  assert.match(frame.headers.get('x-rico-pointer'), MAC_RULE, 'the pointer passes the Mac app\'s check');
+  assert.equal(pointerHeader([0.4513888888888889, 0.123456789, 'point']), '0.4514,0.1235,point');
+  // While watched, Rico's mouse glides to a field before it is filled: many positions on the way, not a jump.
+  humanizePointer(page);
+  assert.equal(isWatched(), true, 'a frame was just asked for');
+  await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div style="height:600px"></div><input aria-label="Supplier" style="position:absolute;left:900px;top:520px;width:220px">'); window.__path = []; addEventListener('pointermove', (e) => window.__path.push([e.clientX, e.clientY])); });
+  await page.getByRole('textbox', { name: 'Supplier' }).fill('Corner Cake');
+  const path = await page.evaluate(() => window.__path);
+  assert.ok(path.length >= 8, 'the mouse travelled in ' + path.length + ' steps');
+  const end = path.at(-1);
+  assert.ok(end[0] > 900 && end[0] < 1120 && end[1] > 515 && end[1] < 545, 'it ends on the field');
+  const steps = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+  assert.ok(Math.max(...steps) < 140, 'no single jump across the page');
+  const shown = await fetch(endpoint, { headers });
+  assert.match(shown.headers.get('x-rico-pointer'), MAC_RULE);
   await page.goto(posOrigin + '/inventory/login');
   assert.equal(await capture(), null, 'the viewer never captures a password form');
   await page.goto(posOrigin + '/login');
   assert.equal(await capture(), null, 'only inventory pages are visible');
-  console.log('Watch Rico PASS: real browser frames, pointer and typing, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
+  console.log('Watch Rico PASS: real browser frames, pointer and typing, pointer short enough for the Mac app, the mouse glides while watched, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
 } finally {
   watch?.close();
   pos.close();

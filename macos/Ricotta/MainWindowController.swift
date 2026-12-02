@@ -676,7 +676,7 @@ private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
                 // Only "x,y" or "x,y,mode" (numbers and a short word) reaches the page.
                 let pointer = response.value(forHTTPHeaderField: "X-Rico-Pointer") ?? ""
                 let valid = pointer.utf8.count <= 40 &&
-                    pointer.range(of: #"^[0-9.]{1,12},[0-9.]{1,12}(,[a-z]{1,10})?$"#, options: .regularExpression) != nil
+                    pointer.range(of: #"^[0-9.]{1,20},[0-9.]{1,20}(,[a-z]{1,10})?$"#, options: .regularExpression) != nil
                 result["pointer"] = valid ? pointer : ""
             }
             DispatchQueue.main.async { replyHandler(result, nil) }

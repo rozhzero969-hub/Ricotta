@@ -21,12 +21,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readSecret } from "./keychain.mjs";
-import { captureWatchFrame, setupWatchCursor, startWatchServer } from "./watch.mjs";
+import { captureWatchFrame, humanizePointer, setupWatchCursor, startWatchServer } from "./watch.mjs";
 import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt, sameTransfer } from "./safety.mjs";
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-11-29.1";
+const VERSION = "2026-12-02.1";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -157,7 +157,7 @@ async function openBrowser(inline) {
     ? { headless: true, viewport: { width: 1440, height: 960 } }
     : { headless: false, viewport: null, args: ["--start-fullscreen", "--start-maximized"] });
   page = browser.pages()[0] ?? await browser.newPage();
-  if(inline) await setupWatchCursor(page, RR);
+  if(inline){ await setupWatchCursor(page, RR); humanizePointer(page); }
 }
 /* Signed out (the session ran out)? Sign in again with what setup saved, and say so. */
 async function ensureSignedIn(id) {
