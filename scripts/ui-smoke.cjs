@@ -273,12 +273,10 @@ const server=http.createServer((req,res)=>{
     await page.locator('#itemSearch').fill('no such item');assert.equal(await page.locator('#orderResults .item-row').count(),0);
     await page.locator('#itemSearch').fill('');
     assert.equal(await page.locator('.order-options, #orderNoteBtn, [data-scale-order], #voiceOrderBtn').count(),0,'no fold, order note, double/halve or Say your order');
-    assert.equal(await page.locator('#sameAsLast').isVisible() && await page.locator('#clearOrderBtn').isVisible(),true,'Same as last time and Clear order are shown directly');
+    assert.equal(await page.locator('#sameAsLast').count(),0,'Same as last time is removed');
     await page.locator('#clearOrderBtn').click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('ricottaOrders:pendingCart:rozha')),null);
-    await page.locator('#sameAsLast').click();assert.equal(await page.locator('[data-qty="i1"]').inputValue(),'2');
-    await page.locator('.toast-undo').click();assert.equal(await page.evaluate(()=>state.cart.i1||0),0,'Same as last time can be undone');
-    await page.locator('#sameAsLast').click();assert.equal(await page.locator('[data-qty="i1"]').inputValue(),'2');
+    await page.locator('[data-qty="i1"]').fill('2');assert.equal(await page.locator('[data-qty="i1"]').inputValue(),'2');
 
     // The account button opens the account sheet; its Language row opens the language menu, where nothing changes until Apply.
     await page.locator('#accountBtn').click();
