@@ -1,0 +1,132 @@
+// Rico's invoice research (supabase/functions/api/rico-research.ts): the days asked for, supplier and item
+// matching in any spelling, every receipt with its lines and totals, Rico on the Mac only for Rozh (started
+// for it when off, stopped again after), progress and the final answer, a stuck Mac never hides the answer.
+// Runs the real code on a small in-memory database.
+import assert from 'node:assert/strict';
+import '../supabase/functions/_shared/search.js';
+import '../supabase/functions/_shared/transfers.js';
+import '../supabase/functions/_shared/recipe-cost.js';
+import { rangeOf, researchResult, macPlan, invoiceResearch, researchHelperRoute, researchRoute, claimResearch } from '../supabase/functions/api/rico-research.ts';
+
+globalThis.Deno ??= { env: { get: () => undefined } };
+function fakeDb(tables) {
+  const from = (name) => {
+    const list = tables[name] ??= [];
+    let op = 'select', patch = null, order = null, lim = null, single = false;
+    const f = [];
+    const rows = () => list.filter((r) => f.every((x) => x(r)));
+    const run = () => {
+      if (op === 'insert') { const row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...patch }; list.push(row); return { data: single ? { id: row.id } : [row], error: null }; }
+      if (op === 'update') { const hit = rows(); hit.forEach((r) => Object.assign(r, patch)); return { data: hit.map((r) => ({ id: r.id })), error: null }; }
+      if (op === 'upsert') { const at = list.findIndex((r) => r.id === patch.id); if (at >= 0) Object.assign(list[at], patch); else list.push({ ...patch }); return { data: null, error: null }; }
+      if (op === 'delete') { const keep = list.filter((r) => !f.every((x) => x(r))); list.length = 0; list.push(...keep); return { data: null, error: null }; }
+      let out = rows().map((r) => structuredClone(r));
+      if (order) out.sort((a, b) => String(a[order]).localeCompare(String(b[order])));
+      if (lim) out = out.slice(0, lim);
+      return { data: out, error: null };
+    };
+    const q = {
+      select() { return q; }, insert(p) { op = 'insert'; patch = p; return q; }, update(p) { op = 'update'; patch = p; return q; },
+      upsert(p) { op = 'upsert'; patch = p; return q; }, delete() { op = 'delete'; return q; },
+      eq(k, v) { f.push((r) => r[k] === v); return q; }, in(k, v) { f.push((r) => v.includes(r[k])); return q; },
+      gte(k, v) { f.push((r) => String(r[k]) >= v); return q; }, lte(k, v) { f.push((r) => String(r[k]) <= v); return q; }, lt(k, v) { f.push((r) => String(r[k]) < v); return q; },
+      order(k) { order = k; return q; }, limit(n) { lim = n; return q; },
+      single() { single = true; const r = run(); return Promise.resolve({ data: Array.isArray(r.data) ? r.data[0] : r.data, error: null }); },
+      maybeSingle() { const r = run(); return Promise.resolve({ data: r.data?.[0] ?? null, error: null }); },
+      then(res, rej) { return Promise.resolve(run()).then(res, rej); },
+    };
+    return q;
+  };
+  return { from, tables, rpc: async () => ({ data: null, error: null }) };
+}
+const inv = (id, day, supplier, no, total, lines, extra = {}) => ({ id, entry_date: day, invoice_number: no, supplier_name: supplier, currency: 'IQD', rate: null, total, delivery_fee: 0, paid: true, lines, read_at: '2026-12-01T00:00:00Z', ...extra });
+const L = (item, qty, cost, unit = 'piece') => ({ item, qty, unit, unit_cost: cost, line_total: qty * cost });
+const invoices = [
+  inv('a', '2026-11-03', 'Corner Cake', '1042', 540000, [L('Sebastian Cheese Cake', 12, 30000), L('Brownies', 10, 18000)]),
+  inv('b', '2026-11-17', 'Corner Cake', '1077', 450000, [L('Sebastian Cheese Cake', 15, 30000)]),
+  inv('c', '2026-11-20', 'Corner Cake', '1081', 90000, [L('Brownies', 5, 18000)]),
+  inv('d', '2026-11-05', 'Magical Dessert Company', '77', 300000, [L('ئایسکرێمی ڤانیلا', 10, 30000)]),
+  inv('e', '2026-10-30', 'Corner Cake', '1001', 60000, [L('Sebastian Cheese Cake', 2, 30000)]),
+];
+
+// 1. The days.
+assert.deepEqual(rangeOf({ month: '2026-11' }, '2026-12-02'), { from: '2026-11-01', to: '2026-11-30', months: ['2026-11'] });
+assert.deepEqual(rangeOf({ day: '2026-11-17' }, '2026-12-02'), { from: '2026-11-17', to: '2026-11-17', months: ['2026-11'] });
+assert.deepEqual(rangeOf({ date_from: '2026-10-25', date_to: '2026-11-05' }, '2026-12-02').months, ['2026-10', '2026-11']);
+assert.deepEqual(rangeOf({}, '2026-12-02'), { from: '2026-12-01', to: '2026-12-02', months: ['2026-12'] }, 'this month by default');
+assert.equal(rangeOf({ date_from: '2026-12-01', date_to: '2027-01-30' }, '2026-12-02').to, '2026-12-02', 'never past today');
+
+// 2. Her example: November, Corner Cake, Sebastian cheesecakes on each receipt (typo in the supplier).
+const res = researchResult(invoices, { suppliers: ['corner cak'], items: ['sebastian'], from: '2026-11-01', to: '2026-11-30' });
+assert.deepEqual(res.receipts.map((r) => r.invoice), ['1042', '1077'], 'only receipts with the item, oldest first, October left out');
+assert.deepEqual(res.receipts[0].lines, [{ item: 'Sebastian Cheese Cake', qty: 12, unit: 'piece', unit_cost: 30000, line_total: 360000 }]);
+assert.equal(res.receipts[0].total, 540000, 'the whole receipt total stays');
+assert.deepEqual(res.items[0], { item: 'Sebastian Cheese Cake', unit: 'piece', currency: 'IQD', qty: 27, spent: 810000, receipts: 2, low: 30000, high: 30000 });
+assert.deepEqual(res.totals, { receipts: 2, IQD: 990000, USD: 0 });
+// All of a supplier's receipts (no items): every line.
+assert.equal(researchResult(invoices, { suppliers: ['Corner Cake'], items: [], from: '2026-11-01', to: '2026-11-30' }).receipts.length, 3);
+// Several suppliers, Kurdish item names.
+const two = researchResult(invoices, { suppliers: ['Corner Cake', 'magical dessert'], items: ['ڤانیلا'], from: '2026-11-01', to: '2026-11-30' });
+assert.deepEqual(two.receipts.map((r) => r.supplier), ['Magical Dessert Company']);
+// One invoice number.
+assert.equal(researchResult(invoices, { suppliers: [], items: [], invoices: ['#1081'], from: '2026-11-01', to: '2026-11-30' }).receipts[0].id, 'c');
+
+// 3. The Mac: only for Rozh; on and signed in -> go; off but the launcher is on -> start it.
+const fresh = new Date().toISOString();
+assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fresh }, 'yunis'), { can: false, start: false }, 'never on someone else\'s request');
+assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fresh }, 'rozha'), { can: true, start: false });
+assert.deepEqual(macPlan({ last_seen: null, launcher_seen: fresh }, 'rozha'), { can: true, start: true });
+assert.deepEqual(macPlan({ last_seen: null, launcher_seen: null }, 'rozha'), { can: false, start: false });
+assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fresh, stopped: true }, 'rozha'), { can: false, start: false }, 'Stop Rico is respected');
+
+// 4. The tool with the Mac off and no launcher: answered at once from the server, a card with the totals.
+const read = async () => ({});
+let db = fakeDb({ app_rr_invoices: structuredClone(invoices), app_rr_helper: [{ id: true }], app_rico_research: [] });
+let events = [];
+const w = (account) => ({ account, can: { receipts: true, transfers: true } });
+let out = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], items: ['Sebastian'], month: '2026-11' }, (e) => events.push(e), { read });
+assert.equal(out.receipts, 2); assert.equal(out.total_IQD, 990000);
+assert.equal(out.each_receipt[1].lines[0].qty, 15, 'Rico reads each receipt\'s amount');
+assert.equal(events[0].proposal.kind, 'invoice_research'); assert.equal(events[0].proposal.live, false);
+assert.equal(db.tables.app_rico_research[0].status, 'done');
+assert.equal((await invoiceResearch(db, { account: 'ahmad', can: { recipes: true } }, {}, () => {}, { read })).error, 'no_access');
+const none = await invoiceResearch(db, w('rozha'), { suppliers: ['Nobody'], month: '2026-11' }, () => {}, { read });
+assert.equal(none.receipts, 0); assert.match(none.note, /never guess/);
+
+// 5. The Mac off but the launcher on: Rico is started for it, takes the job, reports, and is stopped after.
+db = fakeDb({ app_rr_invoices: structuredClone(invoices), app_rr_helper: [{ id: true, launcher_seen: fresh }], app_rr_receipts: [], app_rr_transfers: [], app_rico_research: [] });
+events = [];
+const asked = invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], items: ['Sebastian'], month: '2026-11' }, (e) => events.push(e), { read, wait: 4000 });
+await new Promise((r) => setTimeout(r, 50));
+assert.equal(db.tables.app_rr_helper[0].command, 'real', 'Rico on the Mac is started');
+const job = await claimResearch(db);
+assert.equal(job.plan.length, 2); assert.deepEqual(job.items, ['Sebastian']);
+assert.equal(await claimResearch(db), null, 'taken once');
+const ctx = { db, json: (v, s = 200) => ({ status: s, body: v, ok: s < 300 }), fail: (c, s = 400) => ({ status: s, body: { error: c }, ok: false }) };
+await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 1, current: { supplier: 'Corner Cake', invoice: '1042' }, found: { 'Sebastian Cheese Cake': 12 } });
+let seen = await researchRoute(ctx, 'GET', `rico-research/${job.id}`, 'rozha');
+assert.equal(seen.body.status, 'running'); assert.equal(seen.body.progress.checked, 1); assert.equal(seen.body.progress.found['Sebastian Cheese Cake'], 12);
+assert.equal((await researchRoute(ctx, 'GET', `rico-research/${job.id}`, 'yunis')).status, 404, 'only its owner or Rozh');
+await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 2, found: { 'Sebastian Cheese Cake': 15 }, supplier_done: 'Corner Cake' });
+const fin = await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/done`, { ok: true });
+assert.equal(fin.body.stopped, true, 'started for this, stopped after');
+assert.equal(db.tables.app_rr_helper[0].command, 'stop');
+out = await asked;
+assert.equal(out.mac, 'checked_on_mac'); assert.equal(out.receipts, 2);
+seen = await researchRoute(ctx, 'GET', `rico-research/${job.id}`, 'rozha');
+assert.equal(seen.body.status, 'done'); assert.equal(seen.body.progress.found['Sebastian Cheese Cake'], 27); assert.deepEqual(seen.body.progress.suppliers_done, ['Corner Cake']);
+// A progress after the end is told to stop.
+assert.equal((await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 2 })).body.stop, true);
+
+// 6. Stop from the card, and a Mac that never answers: the server's answer stands.
+db.tables.app_rr_helper[0] = { id: true, last_seen: fresh, signed_in: true, launcher_seen: fresh };
+const slow = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], month: '2026-11' }, () => {}, { read, wait: 30 });
+assert.equal(slow.mac, 'still_checking'); assert.equal(slow.receipts, 3);
+const last = db.tables.app_rico_research.at(-1);
+const stopped = await researchRoute(ctx, 'POST', `rico-research/${last.id}/stop`, 'rozha');
+assert.equal(stopped.body.status, 'cancelled');
+last.status = 'queued'; last.updated_at = new Date(Date.now() - 10 * 60_000).toISOString();
+assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha')).body.status, 'failed', 'a Mac that never took it');
+assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha')).body.result.receipts.length, 3, 'the answer is still there');
+
+console.log('Rico research PASS: months, days and ranges, any-spelling suppliers and items (Kurdish too), each receipt with its lines and totals, Mac only for Rozh and never when stopped, started for it and stopped after, progress and found items, a stuck or stopped Mac keeps the server answer');

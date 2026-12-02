@@ -4174,3 +4174,26 @@ html.dark .fx-chip.up{--fx-ink:#4cd98a}html.dark .fx-chip.down{--fx-ink:#ff6b61}
 .fx-src{margin:2px 0 0;font-size:.8125rem;color:#8e8e93;text-align:center}
 .fx-src.warn{color:#ff9f0a}
 @media(prefers-reduced-motion:reduce){.fx-live i{animation:none}.fx-chip.fx-flash .fx-badge{animation:none}}
+/* Invoice research card (Rico chat): the live window sits inside the card, fixed in place (it can't be
+   dragged), with what Rico has checked so far under it. */
+.rs-live{padding:4px 12px 10px;display:grid;gap:10px}
+.rs-live[hidden]{display:none}
+.rr-watch.rr-watch-inline{position:relative;inset:auto;z-index:auto;width:100%;margin-top:16px;opacity:1;transform:none;box-shadow:0 0 0 1px var(--line);transition:none;background:var(--surface-2)}
+.rr-watch.rr-watch-inline.live{box-shadow:0 0 0 2px #ffc21a}
+.rr-watch-inline .rr-watch-head{padding:2px 8px 6px}
+.rs-info{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.rs-steps{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px}
+.rs-step{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--fill);font-size:.8125rem;color:var(--ink-soft);line-height:1.25}
+.rs-step b{color:var(--ink);font-variant-numeric:tabular-nums}
+.rs-step.now{color:var(--ink)}
+.rs-step.now::before{content:"";width:6px;height:6px;border-radius:50%;background:#ffc21a;animation:rsBlink 1.2s ease-in-out infinite}
+.rs-step.ok{color:var(--ok-ink,var(--ink))}
+.rs-step.ok::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.rs-step.warn{color:var(--clay-ink,var(--ink));background:color-mix(in srgb,#ffc21a 16%,transparent)}
+@keyframes rsBlink{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.rs-step.now::before{animation:none}}
+html.still .rs-step.now::before{animation-play-state:paused}
+.rs-stop{min-height:32px;padding:0 14px;font-size:.8125rem}
+.rs-receipt .rico-data-name > span{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.rs-inv{color:var(--ink-soft);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.rs-spent{display:block;color:var(--ink-soft);font-size:.75rem;font-weight:500;text-align:end}

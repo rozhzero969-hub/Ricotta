@@ -32,6 +32,7 @@
 //   GET    receipts-activity                         (session) what Rico did, newest first (the Record tab)
 //   POST   helper/receipts/:id/report {status, log, problem, finance, totals}
 //   POST   helper/receipts/:id/photo  {kind, image (base64 JPEG)}
+import { claimResearch, researchHelperRoute } from "./rico-research.ts";
 import "../_shared/receipts.js";
 import { claimTransfer, transferHelperRoute, tview } from "./transfers.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
@@ -578,6 +579,8 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
         if (b.sync === true && asked?.sync_state === "asked" && (await takeSync(db))) return { checkNow: true };
         if (b.prices === true && asked?.prices_state === "asked" && (await takePrices(db))) return { pricesNow: true };
       }
+      // Invoice research Rico asked for in a chat (rico-research.ts): only for a Rico that knows it.
+      if (b.research === true) { const job = await claimResearch(db); if (job) return { research: job }; }
       const { data, error } = await db.rpc("app_internal_rr_claim", { p_mode: mode });
       if (error) throw error;
       const r = (Array.isArray(data) ? data[0] : data) ?? null;
@@ -586,10 +589,11 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       const tr = await claimTransfer(db, mode);
       return tr ? { transfer: tview(tr) } : null;
     });
-    return json({ receipt: null, transfer: null, ...(got ?? {}), helper: helperView(await helperRow(db)) });
+    return json({ receipt: null, transfer: null, research: null, ...(got ?? {}), helper: helperView(await helperRow(db)) });
   }
 
   if (path.startsWith("helper/invoices/")) return (await pricesHelperRoute(db, M, path, b, json, fail)) ?? fail("not_found", 404);
+  if (path.startsWith("helper/research/")) return (await researchHelperRoute(ctx, M, path, b)) ?? fail("not_found", 404);
   if (path.startsWith("helper/transfers/")) return (await transferHelperRoute(ctx, M, path, b)) ?? fail("not_found", 404);
   if ((m = path.match(/^helper\/receipts\/([0-9a-f-]{36})\/wait$/)) && M === "POST") {
     const id = m[1];

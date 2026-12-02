@@ -578,8 +578,12 @@ async function exportInvoices(month, supplier, format){
   const subtitle = t('invFileSub')(rows.length, fileStamp(at));
   const file = `${t('invFileName')} ${month}${supplier ? ' ' + supplier : ''}`;
   if(format === 'excel'){
+    // Each receipt starts with a bold row (date, supplier, invoice number and total), its lines under it.
     const lineRows = [];
-    byDate.forEach(x=>(x.lines || []).forEach(l=>lineRows.push([x.entry_date, x.invoice_number, x.supplier_name, l.item, Number(l.qty) || 0, l.unit || '', Number(l.unit_cost) || 0, Number(l.line_total) || 0, x.currency, x.paid ? t('invPaid') : t('invUnpaid')])));
+    byDate.forEach(x=>{
+      lineRows.push({group:`${invDay(x.entry_date)} · ${x.supplier_name} · #${x.invoice_number} · ${invMoney(x.total, x.currency)}${x.paid ? '' : ' · ' + t('invUnpaid')}`});
+      (x.lines || []).forEach(l=>lineRows.push([x.entry_date, x.invoice_number, x.supplier_name, l.item, Number(l.qty) || 0, l.unit || '', Number(l.unit_cost) || 0, Number(l.line_total) || 0, x.currency, x.paid ? t('invPaid') : t('invUnpaid')]));
+    });
     return deliverExcel(brandedWorkbook({title, subtitle, at, sheets:[
       {name:t('invSheetSuppliers'), columns:[{label:t('supplier'), width:30}, {label:t('invReceipts'), width:10, type:'number'}, {label:'IQD', width:16, type:'number'}, {label:'USD', width:12, type:'number'}, {label:t('invDelivery'), width:12, type:'number'}],
         rows:suppliers.map(s=>[s.name, s.n, Math.round(s.IQD), Math.round(s.USD * 100) / 100, Math.round(s.delivery)]), totals:[t('invTotal'), rows.length, Math.round(tot.IQD), Math.round(tot.USD * 100) / 100, '']},
@@ -603,6 +607,38 @@ async function exportInvoices(month, supplier, format){
       {heading:t('invSheetLines'), columns:[{label:t('fileItem'), w:40, bold:true}, {label:t('fileQty'), w:16, align:'end'}, {label:t('invUnitPrice'), w:20, align:'end'}, {label:t('invLineTotal'), w:24, align:'end'}],
         rows:byDate.flatMap(x=>[{group:`${invDay(x.entry_date)} · ${x.supplier_name} · #${x.invoice_number} · ${invMoney(x.total, x.currency)}${x.paid ? '' : ' · ' + t('invUnpaid')}`},
           ...(x.lines || []).map(l=>[l.item, `${invNum(l.qty)} ${l.unit || ''}`, invNum(l.unit_cost), invNum(l.line_total)])])},
+    ]}, file);
+}
+/* Rico's invoice research (rico-research.ts) as Excel or PDF: the receipts (each one bold, its lines
+   under it), the items asked about added up, and the suppliers. */
+async function exportResearch(res, format){
+  const at = new Date(), receipts = res.receipts || [], asked = (res.items_asked || []).length > 0;
+  const range = ricoResearchRange(res.from, res.to), who = (res.suppliers_asked || []).join(', ');
+  const title = who ? t('rsFileTitleFor')(who) : t('rsTitle');
+  const subtitle = [range, (res.items_asked || []).join(', '), t('ricoReceiptsN')(receipts.length), fileStamp(at)].filter(Boolean).join(' · ');
+  const file = `${t('rsTitle')} ${res.from || ''}${res.to && res.to !== res.from ? ' ' + res.to : ''}${who ? ' ' + who : ''}`;
+  const tot = res.totals || {};
+  const head = r=>`${invDay(r.date)} · ${r.supplier} · #${r.invoice} · ${invMoney(r.total, r.currency)}${r.paid ? '' : ' · ' + t('invUnpaid')}`;
+  if(format === 'excel'){
+    const lineRows = receipts.flatMap(r=>[{group:head(r)}, ...r.lines.map(l=>[r.date, r.invoice, r.supplier, l.item, Number(l.qty) || 0, l.unit || '', Number(l.unit_cost) || 0, Number(l.line_total) || 0, r.currency])]);
+    const sheets = [
+      {name:t('invReceipts'), title, columns:[{label:t('fileDate'), width:12}, {label:t('invInvoice'), width:12}, {label:t('supplier'), width:24}, {label:t('fileItem'), width:32}, {label:t('fileQty'), width:9, type:'number'}, {label:t('unit'), width:10}, {label:t('invUnitPrice'), width:13, type:'number'}, {label:t('invLineTotal'), width:14, type:'number'}, {label:t('invCurrency'), width:8}], rows:lineRows},
+      ...(asked ? [{name:t('rsItems'), title:t('rsItems'), columns:[{label:t('fileItem'), width:32}, {label:t('fileQty'), width:10, type:'number'}, {label:t('unit'), width:10}, {label:t('invReceipts'), width:10, type:'number'}, {label:t('invLow'), width:12, type:'number'}, {label:t('invHigh'), width:12, type:'number'}, {label:t('invTotal'), width:14, type:'number'}, {label:t('invCurrency'), width:8}],
+        rows:(res.items || []).map(i=>[i.item, i.qty, i.unit || '', i.receipts, i.low || 0, i.high || 0, i.spent, i.currency])}] : []),
+      {name:t('invSheetSuppliers'), title:t('invSheetSuppliers'), columns:[{label:t('supplier'), width:30}, {label:t('invReceipts'), width:10, type:'number'}, {label:'IQD', width:16, type:'number'}, {label:'USD', width:12, type:'number'}],
+        rows:(res.suppliers || []).map(x=>[x.name, x.receipts, x.IQD, x.USD]), totals:[t('invTotal'), tot.receipts || 0, tot.IQD || 0, tot.USD || 0]},
+    ];
+    return deliverExcel(brandedWorkbook({title, subtitle, at, sheets}), file);
+  }
+  return deliverPdf({title, subtitle, stamp:fileStamp(at),
+    info:[[t('invReceipts'), String(receipts.length)], ['IQD', invNum(tot.IQD || 0)], ...(tot.USD ? [['USD', invNum(tot.USD)]] : []), ...(range ? [[t('invRange'), range]] : [])],
+    sections:[
+      ...(asked && (res.items || []).length ? [{heading:t('rsItems'), columns:[{label:t('fileItem'), w:40, bold:true}, {label:t('fileQty'), w:18, align:'end'}, {label:t('invReceipts'), w:14, align:'end'}, {label:t('invTotal'), w:28, align:'end'}],
+        rows:res.items.map(i=>[i.item, `${invNum(i.qty)} ${i.unit || ''}`, String(i.receipts), invMoney(i.spent, i.currency)])}] : []),
+      {heading:t('invReceipts'), columns:[{label:t('fileItem'), w:40, bold:true}, {label:t('fileQty'), w:16, align:'end'}, {label:t('invUnitPrice'), w:20, align:'end'}, {label:t('invLineTotal'), w:24, align:'end'}],
+        rows:receipts.flatMap(r=>[{group:head(r)}, ...r.lines.map(l=>[l.item, `${invNum(l.qty)} ${l.unit || ''}`, invNum(l.unit_cost), invNum(l.line_total)])])},
+      {heading:t('invSheetSuppliers'), columns:[{label:t('supplier'), w:44, bold:true}, {label:t('invReceipts'), w:14, align:'end'}, {label:'IQD', w:24, align:'end'}, {label:'USD', w:18, align:'end'}],
+        rows:(res.suppliers || []).map(x=>[x.name, String(x.receipts), invNum(x.IQD), x.USD ? invNum(x.USD) : '·']), totals:[t('invTotal'), String(tot.receipts || 0), invNum(tot.IQD || 0), tot.USD ? invNum(tot.USD) : '·']},
     ]}, file);
 }
 /* Rico's last prices (price_lookup card) as Excel or PDF. */

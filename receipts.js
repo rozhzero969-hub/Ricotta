@@ -449,6 +449,12 @@ function rrOpenActivity(trigger, {starting = false} = {}){
   const {el, active, signal} = rrWatchPlayer(t('rrActivityTitle'));
   document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'true'));
   if(trigger === document.activeElement) el.querySelector('.rr-watch-btn')?.focus({preventScroll:true});
+  rrWatchStream(el, {active, signal, starting, onLost:()=>rrCloseWatch?.()});
+}
+/* The live picture of Rico's browser on the Mac, inside a window el (with .rr-watch-screen img, the cursor
+   and [data-watch-status]): frames about 7 a second, the pointer, waiting and unavailable states. Used by
+   the floating Rico Live window and by the window inside Rico's chat. onLost: Rico stopped after showing. */
+function rrWatchStream(el, {active, signal, starting = false, onLost = null}){
   const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
   const status = el.querySelector('[data-watch-status]');
   let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0;
@@ -487,7 +493,7 @@ function rrOpenActivity(trigger, {starting = false} = {}){
   const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
   // Once Rico was showing, losing him means he was stopped: the window closes by itself.
   let seen = false;
-  const unavailable = ()=>{ if(seen){ rrCloseWatch?.(); return; } clear(); say(t('rrWatchUnavailable')); };
+  const unavailable = ()=>{ if(seen && onLost){ onLost(); return; } clear(); say(t(seen ? 'rrWatchEnded' : 'rrWatchUnavailable')); };
   void (async ()=>{
     try{
       // The Mac launcher may need a few seconds to start Rico and his browser.
