@@ -3933,7 +3933,20 @@ html[dir=rtl] .rr-watch-status{direction:rtl}
 .rr-watch-cursor .rr-cur-beam{opacity:0;transform:translate(-30%,-30%) scale(.85)}
 .rr-watch-cursor[data-mode=type] .rr-cur-beam{opacity:1}
 .rr-watch-cursor[data-mode=type] .rr-cur-arrow{opacity:0}
-@media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-cursor svg{transition:none}}
+/* "Rico is controlling Ricotta Restaurant's system": an amber pill on the window's top edge, with a thin
+   amber outline round the window, while Rico's screen is live. It glows slowly (box-shadow on one small pill). */
+.rr-watch-control{position:absolute;top:-13px;left:50%;z-index:2;display:flex;align-items:center;gap:5px;max-width:calc(100% - 12px);
+  padding:5px 11px 5px 8px;border-radius:999px;background:#ffc21a;color:#2b1d00;font-size:.6875rem;font-weight:700;letter-spacing:-.005em;line-height:1.2;white-space:nowrap;
+  box-shadow:0 6px 16px -6px #b07a0099,0 0 0 3px var(--menu-solid,var(--surface));opacity:0;transform:translate(-50%,4px) scale(.96);pointer-events:none;
+  transition:opacity .25s var(--ease-out),transform .3s var(--ease-out)}
+.rr-watch-control > span{overflow:hidden;text-overflow:ellipsis}
+.rr-warn-ico{flex:none;width:13px;height:13px}
+.rr-watch.live .rr-watch-head{padding-top:14px}
+.rr-watch.live .rr-watch-control{opacity:1;transform:translate(-50%,0);animation:rrControlGlow 2.4s ease-in-out infinite}
+.rr-watch.live{box-shadow:0 0 0 2px #ffc21a,var(--float-shadow)}
+@keyframes rrControlGlow{0%,100%{box-shadow:0 6px 16px -6px #b07a0099,0 0 0 3px var(--menu-solid,var(--surface))}50%{box-shadow:0 6px 22px -4px #ffc21acc,0 0 0 3px var(--menu-solid,var(--surface))}}
+html.still .rr-watch-control{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-cursor svg,.rr-watch-control{transition:none;animation:none}}
 /* Rico > Scheduled: the saved tasks, each a quiet row with its switch, edit and delete. */
 .sched-sheet .sel-panel{max-width:520px}
 .sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}

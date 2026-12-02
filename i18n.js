@@ -2508,7 +2508,7 @@ Object.assign(T.ar, {
 Object.assign(T.en, {
   tfCommand_supplier:'Find in-stock items by supplier', tfSupplierLimited:'Purchase history is unavailable. Showing suppliers and their linked items from Orders.', tfSupplierNoStock:'No items from this supplier are available here.',
   rrWatchSetting:'Show Rico inside Orders', rrWatchSettingHint:'Turn off to open Rico’s separate browser window. Applies the next time Rico starts.',
-  rrActivityTitle:'Rico Live',
+  rrActivityTitle:'Rico Live', rrWatchControl:'Rico is controlling Ricotta Restaurant’s system',
   rrWatchExpand:'Make Rico Live bigger', rrWatchShrink:'Make Rico Live smaller',
   rrWatchConnecting:'Connecting to Rico on this Mac…', rrWatchUnavailable:'Live view is unavailable. Open Orders on the Mac running Rico and allow local network access if asked.',
   rrWatchWaiting:'Waiting for Rico to open Ricotta Restaurant’s inventory.', rrWatchReadOnly:'Live from Ricotta Restaurant · View only', rrWatchAlt:'Live view of Rico’s Ricotta Restaurant page',
@@ -2520,7 +2520,7 @@ Object.assign(T.en, {
 Object.assign(T.ku, {
   tfCommand_supplier:'کاڵای بەردەست بەپێی دابینکەر', tfSupplierLimited:'مێژووی کڕین بەردەست نییە. دابینکەر و کاڵای بەستراو لە داواکارییەکان پیشان دەدرێن.', tfSupplierNoStock:'هیچ کاڵایەکی ئەم دابینکەرە لێرە بەردەست نییە.',
   rrWatchSetting:'ریکۆ لەناو داواکارییەکان پیشان بدە', rrWatchSettingHint:'بیکوژێنەوە بۆ پەنجەرەی جیاواز. جارێکی تر کە ریکۆ دەست پێ دەکات جێبەجێ دەبێت.',
-  rrActivityTitle:'ریکۆ ڕاستەوخۆ',
+  rrActivityTitle:'ریکۆ ڕاستەوخۆ', rrWatchControl:'ریکۆ سیستەمی ریکۆتا ڕێستۆرانت کۆنترۆڵ دەکات',
   rrWatchExpand:'گەورەکردنی بینینی ریکۆ', rrWatchShrink:'بچووککردنەوەی بینینی ریکۆ',
   rrWatchConnecting:'پەیوەندی بە ریکۆ لەسەر ئەم ماکە…', rrWatchUnavailable:'پیشاندانی ڕاستەوخۆ بەردەست نییە. لەسەر ئەو ماکەی ریکۆ کاری تێدا دەکات ئەپەکە بکەرەوە و ئەگەر داوا کرا مۆڵەتی تۆڕی ناوخۆ بدە.',
   rrWatchWaiting:'چاوەڕوانی کردنەوەی کۆگا لەلایەن ریکۆوە.', rrWatchReadOnly:'ڕاستەوخۆ لە ریکۆتا · تەنها بینین', rrWatchAlt:'بینینی ڕاستەوخۆی پەڕەی ریکۆ',
@@ -2532,7 +2532,7 @@ Object.assign(T.ku, {
 Object.assign(T.ar, {
   tfCommand_supplier:'البحث عن الأصناف المتوفرة حسب المورد', tfSupplierLimited:'سجل المشتريات غير متاح. يتم عرض الموردين والأصناف المرتبطة في الطلبات.', tfSupplierNoStock:'لا تتوفر أصناف من هذا المورد هنا.',
   rrWatchSetting:'عرض ريكو داخل الطلبات', rrWatchSettingHint:'أوقف الخيار لفتح نافذة متصفح منفصلة. يسري عند تشغيل ريكو مجددًا.',
-  rrActivityTitle:'ريكو مباشر',
+  rrActivityTitle:'ريكو مباشر', rrWatchControl:'ريكو يتحكم بنظام ريكوتا ريستورانت',
   rrWatchExpand:'تكبير عرض ريكو', rrWatchShrink:'تصغير عرض ريكو',
   rrWatchConnecting:'جارٍ الاتصال بريكو على هذا الماك…', rrWatchUnavailable:'العرض المباشر غير متاح. افتح الطلبات على الماك الذي يعمل عليه ريكو واسمح بالوصول إلى الشبكة المحلية إذا طُلب منك ذلك.',
   rrWatchWaiting:'في انتظار فتح ريكو لمخزون مطعم ريكوتا.', rrWatchReadOnly:'بث مباشر من مطعم ريكوتا · للعرض فقط', rrWatchAlt:'عرض مباشر لصفحة مطعم ريكوتا التي يستخدمها ريكو',
