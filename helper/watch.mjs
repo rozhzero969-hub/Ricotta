@@ -47,6 +47,54 @@ export async function captureWatchFrame(page, origin, isSignedIn) {
   return { image, pointer };
 }
 
+/* "x,y,mode" with short numbers. The Mac app only lets through numbers of up to 12 characters, and a raw
+   share like 0.4513888888888889 is 18: every position was dropped there and the pointer never showed. */
+export function pointerHeader(pointer) {
+  if (!Array.isArray(pointer) || pointer.length < 2) return '';
+  const [x, y, mode] = pointer;
+  return [Number(x).toFixed(4), Number(y).toFixed(4), ...(mode ? [mode] : [])].join(',');
+}
+/* Someone has the live window open: a frame was asked for in the last 3 seconds. */
+let lastWatched = -Infinity;
+export const isWatched = () => performance.now() - lastWatched < 3000;
+
+/* Rico's hand: before a click or typing, the mouse glides to the spot the way a person moves it (quick
+   start, gentle stop, a slight curve), so the pointer in the live window travels instead of jumping.
+   Only while someone is watching; otherwise Rico goes straight there at full speed. */
+export function humanizePointer(page) {
+  let at = { x: 720, y: 480 };
+  const glide = async (locator) => {
+    if (!isWatched()) return;
+    const box = await locator.boundingBox({ timeout: 800 }).catch(() => null);
+    if (!box || !box.width || !box.height) return;
+    const to = { x: box.x + Math.min(box.width / 2, 22 + Math.random() * 10), y: box.y + box.height / 2 + (Math.random() - 0.5) * Math.min(6, box.height / 3) };
+    const dist = Math.hypot(to.x - at.x, to.y - at.y);
+    if (dist < 3) return;
+    const ms = Math.min(620, 170 + dist * 0.45), steps = Math.max(8, Math.round(ms / 16));
+    // A small bend to the side, as a wrist makes.
+    const bend = (Math.random() - 0.5) * Math.min(80, dist * 0.18), nx = -(to.y - at.y) / dist, ny = (to.x - at.x) / dist;
+    const from = { ...at };
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps, e = 1 - Math.pow(1 - t, 3), arc = Math.sin(Math.PI * t) * bend;
+      await page.mouse.move(from.x + (to.x - from.x) * e + nx * arc, from.y + (to.y - from.y) * e + ny * arc);
+      await new Promise((r) => setTimeout(r, ms / steps));
+    }
+    at = to;
+  };
+  const proto = Object.getPrototypeOf(page.locator('body'));
+  for (const name of ['click', 'dblclick', 'fill', 'check', 'uncheck', 'selectOption', 'pressSequentially', 'hover']) {
+    const original = proto[name];
+    if (typeof original !== 'function' || original.__ricoHand) continue;
+    const wrapped = async function (...args) {
+      if (this.page?.() === page) await glide(this).catch(() => {});
+      return original.apply(this, args);
+    };
+    wrapped.__ricoHand = true;
+    proto[name] = wrapped;
+  }
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) at = { x: 720, y: 480 }; });
+}
+
 export function startWatchServer({ secret, capture, port = WATCH_PORT, origin = ORDERS_ORIGIN, onError = () => {} }) {
   let capturing = false, lastCapture = -Infinity;
   const server = createServer({ maxHeaderSize: 4096, requestTimeout: 4000 }, async (req, res) => {
@@ -78,7 +126,8 @@ export function startWatchServer({ secret, capture, port = WATCH_PORT, origin = 
       let frame;
       try { frame = await capture(); } finally { capturing = false; }
       if (!frame) { send(204); return; }
-      send(200, frame.image, { 'Content-Type': 'image/jpeg', 'X-Rico-Pointer': frame.pointer?.join(',') || '' });
+      lastWatched = performance.now();
+      send(200, frame.image, { 'Content-Type': 'image/jpeg', 'X-Rico-Pointer': pointerHeader(frame.pointer) });
     } catch {
       send(503);
     }

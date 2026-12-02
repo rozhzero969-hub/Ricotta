@@ -267,6 +267,8 @@ const RR_WATCH_CURSOR = `<span class="rr-watch-cursor" data-mode="point" hidden 
   <svg class="rr-cur-arrow" viewBox="0 0 18 26"><path d="M1.6 1.4v19.3l4.6-4.4 3.3 7.6 3.4-1.5-3.2-7.3h6.4z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
   <svg class="rr-cur-beam" viewBox="0 0 10 20"><path d="M1.8 1.6h1.6c.9 0 1.6.6 1.6 1.4 0-.8.7-1.4 1.6-1.4h1.6M5 3v14M1.8 18.4h1.6c.9 0 1.6-.6 1.6-1.4 0 .8.7 1.4 1.6 1.4h1.6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M1.8 1.6h1.6c.9 0 1.6.6 1.6 1.4 0-.8.7-1.4 1.6-1.4h1.6M5 3v14M1.8 18.4h1.6c.9 0 1.6-.6 1.6-1.4 0 .8.7 1.4 1.6 1.4h1.6" fill="none" stroke="#000" stroke-width="1.2" stroke-linecap="round"/></svg>
 </span>`;
+/* The warning sign on the control pill: a yellow triangle with a black edge and mark. */
+const RR_WATCH_WARN = `<svg class="rr-warn-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.6 20.6c-.5.9.1 2 1.2 2h18.4c1.1 0 1.7-1.1 1.2-2L12 2.8Z" fill="#1b1b1b"/><path d="M12 5.6 4 19.8h16L12 5.6Z" fill="#ffc21a"/><rect x="11" y="9.6" width="2" height="5.8" rx="1" fill="#1b1b1b"/><circle cx="12" cy="17.6" r="1.15" fill="#1b1b1b"/></svg>`;
 let rrCloseWatch = null;
 let rrWatchPosition = null;   // where it was dragged to (kept while the app is open)
 
@@ -276,7 +278,8 @@ function rrWatchPlayer(label){
   el.id = 'rrWatchFloating';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', label);
-  el.innerHTML = `<header class="rr-watch-head" data-watch-grip>
+  // Option C (2026-12-02): an amber pill on the window's top edge while Rico is driving Ricotta Restaurant.
+  el.innerHTML = `<span class="rr-watch-control" role="note">${RR_WATCH_WARN}<span>${esc(t('rrWatchControl'))}</span></span><header class="rr-watch-head" data-watch-grip>
       <span class="rr-watch-name"><i class="rr-watch-dot" aria-hidden="true"></i><strong>${esc(label)}</strong></span>
       <button type="button" class="rr-watch-btn" data-watch-size aria-expanded="false" aria-label="${esc(t('rrWatchExpand'))}">${RR_WATCH_GROW}</button>
       <button type="button" class="rr-watch-btn" data-close-activity aria-label="${esc(t('rrClosePhoto'))}">${ICON_CLOSE_SM}</button></header>

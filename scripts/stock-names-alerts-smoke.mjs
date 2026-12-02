@@ -28,7 +28,9 @@ function fakeDb(tables) {
   return { from, tables };
 }
 globalThis.Deno ??= { env: { get: () => undefined } };   // stockNames reads the AI keys (none here)
-const items = (names) => ({ id: true, data: { titems: names.map((name) => ({ name })), items: [] }, updated_at: new Date().toISOString() });
+// Each list gets its own time (a kept copy of the lists is reused while the time is the same, as in the app).
+let listAt = Date.parse('2026-12-01T08:00:00Z');
+const items = (names) => ({ id: true, data: { titems: names.map((name) => ({ name })), items: [] }, updated_at: new Date(listAt += 60_000).toISOString() });
 const db = fakeDb({ app_rr_catalog: [items(['Milk - شیر', 'Mozarella - پەنیری مۆزارێلا', 'Lemon -لیمۆ'])], app_stock_names: [], app_secrets: [], app_ai_switches: [] });
 const sent = [], told = [];
 const deps = {

@@ -44,7 +44,12 @@ const later = (p: Promise<unknown>) => { const w = (globalThis as any).EdgeRunti
 export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: string, who: Who): Promise<Response | null> {
   const { db, json, fail } = ctx;
   if (M === "GET" && path === "fx") {
-    try { return json(await fxView(db)); } catch { return fail("load_failed", 503); }
+    // With the rate: when the stock was last read. The app reloads the stock only when it changes, so this
+    // is how it knows an unchanged list is still fresh ("Stock read 2 min ago", not 45).
+    try {
+      const [fx, cat] = await Promise.all([fxView(db), db.from("app_rr_catalog").select("updated_at").eq("id", true).maybeSingle().then((x: any) => x, () => ({ data: null }))]);
+      return json({ ...fx, stockAt: cat?.data?.updated_at ?? null });
+    } catch { return fail("load_failed", 503); }
   }
   if (M === "POST" && path === "rr-reader/tick") {
     const secret = env("CRON_SECRET");

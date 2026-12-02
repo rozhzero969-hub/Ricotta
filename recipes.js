@@ -11,6 +11,60 @@
    Hold a recipe or an item (right-click on a computer) for its menu: edit or delete. Photos: tap or hold
    one to view it. Photo options open on hold or right-click (the first photo is the cover).
    Saves carry a version, so one phone can't overwrite another one's edits. Nothing here changes stock. */
+
+/* Recipe photos stay on this device. The server hands out photo links that expire after 15 minutes, so
+   the browser could never keep them and every visit downloaded every photo again. Each photo's file name
+   never changes (a new upload is a new name), so it is downloaded once, kept in this device's storage
+   (IndexedDB, works in the Mac app and offline too) and shown from there from then on. */
+const recipePhotoCache = {mem:new Map(), pending:new Set(), db:null, ready:null};
+function rpKey(url){
+  try{ const p = new URL(url).pathname; const at = p.indexOf('/storage/v1/object/sign/recipe-photos/'); return at < 0 ? null : p.slice(at + 38); }catch(_){ return null; }
+}
+function rpDb(){
+  return recipePhotoCache.db ||= new Promise(done=>{
+    try{ const q = indexedDB.open('ricotta-photos', 1); q.onupgradeneeded = ()=>q.result.createObjectStore('p'); q.onsuccess = ()=>done(q.result); q.onerror = q.onblocked = ()=>done(null); }
+    catch(_){ done(null); }
+  });
+}
+/* Everything kept, read once before the first draw so photos never start from the network. */
+function rpLoadAll(){
+  return recipePhotoCache.ready ||= (async()=>{
+    const db = await rpDb();
+    if(!db) return;
+    await new Promise(done=>{
+      try{
+        const req = db.transaction('p').objectStore('p').openCursor();
+        req.onsuccess = ()=>{ const c = req.result; if(!c) return done(); if(c.value instanceof Blob && !recipePhotoCache.mem.has(c.key)) recipePhotoCache.mem.set(c.key, URL.createObjectURL(c.value)); c.continue(); };
+        req.onerror = ()=>done();
+      }catch(_){ done(); }
+    });
+  })();
+}
+async function rpFetch(url, key){
+  if(recipePhotoCache.pending.has(key)) return;
+  recipePhotoCache.pending.add(key);
+  try{
+    const r = await fetch(url);
+    if(!r.ok) return;
+    const blob = await r.blob();
+    if(!/^image\//.test(blob.type)) return;
+    if(!recipePhotoCache.mem.has(key)) recipePhotoCache.mem.set(key, URL.createObjectURL(blob));
+    const db = await rpDb();
+    if(db) try{ db.transaction('p', 'readwrite').objectStore('p').put(blob, key); }catch(_){}
+  }catch(_){}
+  finally{ recipePhotoCache.pending.delete(key); }
+}
+/* The kept copy when there is one; otherwise the link, and the photo is saved for next time. */
+function photoSrc(url){
+  const key = url && rpKey(url);
+  if(!key) return url || '';
+  const kept = recipePhotoCache.mem.get(key);
+  if(kept) return kept;
+  rpFetch(url, key);
+  return url;
+}
+/* Every recipe's cover is saved as soon as the list arrives, not only the ones scrolled to. */
+function rpWarm(urls){ for(const u of urls){ const key = u && rpKey(u); if(key && !recipePhotoCache.mem.has(key)) rpFetch(u, key); } }
 // The banner's photo colours were kept on the device before photos filled the banner (until 2026-11-26).
 try{ localStorage.removeItem('ricottaOrders:rcTones'); }catch{ /* storage blocked */ }
 const recipeBook = {account:null, data:null, raw:null, loadedAt:0, ctx:null, stockBy:null, loading:false, error:false, page:'list', id:null,
@@ -36,15 +90,16 @@ async function recipeLoad(){
   if(recipeBook.loading) return;
   recipeBook.loading = true;
   // With no connection, the copy this phone kept (offline.js), with its changes not sent yet laid over it.
-  const session = recipeSession(), r = await apiCached('recipes');
+  const session = recipeSession(), [r] = await Promise.all([apiCached('recipes'), rpLoadAll()]);
   if(recipeStale(session)) return;
   recipeBook.loading = false;
   recipeBook.error = !r.ok && !recipeBook.data;
   recipeBook.loadedAt = Date.now();
   if(r.ok) offlineRead('recipes', r.cachedAt || Date.now(), !!r.cachedAt);
   // A quiet reload that brings nothing new leaves the page alone (a hold or a scroll is not interrupted).
-  const raw = r.ok ? JSON.stringify(r.data) + '|' + recipeQueuedMark() : null, same = r.ok && !!recipeBook.data && raw === recipeBook.raw;
-  if(r.ok && !same){ recipeBook.raw = raw; recipeBook.data = {...r.data, categories:Array.isArray(r.data.categories) ? r.data.categories : []}; recipeOverlay(recipeBook.data); recipeBook.ctx = null; recipeBook.stockBy = null; }
+  // Photo links get a new token on every read: that alone is not a change.
+  const raw = r.ok ? JSON.stringify(r.data).replace(/\?token=[^"]*/g, '') + '|' + recipeQueuedMark() : null, same = r.ok && !!recipeBook.data && raw === recipeBook.raw;
+  if(r.ok && !same){ recipeBook.raw = raw; recipeBook.data = {...r.data, categories:Array.isArray(r.data.categories) ? r.data.categories : []}; recipeOverlay(recipeBook.data); recipeBook.ctx = null; recipeBook.stockBy = null; rpWarm(Object.values(recipeBook.data.covers || {})); }
   if(same) return;
   if(r.ok && !recipeBook.prices) recipePricesLoad();
   // While a recipe is being written the page is not drawn again (that would take the cursor away):
@@ -160,7 +215,7 @@ const recipeCats = ()=>[...(recipeBook.data?.categories || [])].sort((a, b)=>a.n
 const recipeCat = id=>id ? (recipeBook.data?.categories || []).find(c=>c.id === id) || null : null;
 function recipePic(r, cls){
   const url = recipeBook.data.covers?.[r.id], letter = recipeLetter(r.name);
-  return `<span class="rc-pic ${cls}${url ? ' has-image' : ''}" aria-hidden="true">${url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" draggable="false" data-letter="${esc(letter)}">` : `<b>${esc(letter)}</b>`}</span>`;
+  return `<span class="rc-pic ${cls}${url ? ' has-image' : ''}" aria-hidden="true">${url ? `<img src="${esc(photoSrc(url))}" alt="" loading="lazy" decoding="async" draggable="false" data-letter="${esc(letter)}">` : `<b>${esc(letter)}</b>`}</span>`;
 }
 /* Out or low in Main Storage, as the app's small status label (the same as on Receipts and Admin). */
 const recipeStockWord = st=>st === 'empty' ? `<span class="st st-bad rc-st">${esc(rt('out'))}</span>` : st === 'low' ? `<span class="st st-wait rc-st">${esc(rt('low'))}</span>` : '';
@@ -409,7 +464,7 @@ function recipeLineHtml(l){
 function recipePhotosHtml(r, photos){
   if(!photos?.list) return `<p class="rc-quiet">${esc(photos?.failed ? t('loadFailed') : t('loading'))}</p>`;
   if(!photos.list.length) return `<button type="button" class="rc-photo-add-big" data-rc-photo-add>${ICON_CAMERA}<span>${esc(rt('addPhotoBig'))}</span></button>`;
-  return `<div class="rc-photos" id="rcPhotos">${photos.list.map((p, i)=>`<button type="button" class="rc-photo" data-rc-photo="${esc(p.id)}" aria-haspopup="menu" aria-label="${esc(rt('photoN')(i + 1))}"><img src="${esc(p.url || '')}" loading="lazy" alt="" draggable="false">${i === 0 ? `<span class="rc-cover">${esc(rt('cover'))}</span>` : ''}</button>`).join('')}
+  return `<div class="rc-photos" id="rcPhotos">${photos.list.map((p, i)=>`<button type="button" class="rc-photo" data-rc-photo="${esc(p.id)}" aria-haspopup="menu" aria-label="${esc(rt('photoN')(i + 1))}"><img src="${esc(photoSrc(p.url))}" loading="lazy" alt="" draggable="false">${i === 0 ? `<span class="rc-cover">${esc(rt('cover'))}</span>` : ''}</button>`).join('')}
     ${photos.list.length < 8 ? `<button type="button" class="rc-photo rc-photo-plus" data-rc-photo-add aria-label="${esc(rt('addPhoto'))}">${ICON_PLUS}</button>` : ''}</div>`;
 }
 function recipeDetailPage(r){
@@ -439,7 +494,7 @@ function recipeBanner(r){
   return `<div class="rc-banner${url ? ' has-photo' : ''}">
     <div class="rc-banner-actions"><button type="button" class="rc-pill-btn" id="rcBack" aria-label="${esc(rt('backToRecipes'))}">${ICON_BACK}</button>
     <button type="button" class="rc-pill-btn" id="rcEdit">${ICON_EDIT}<span>${esc(rt('edit'))}</span></button></div>
-    ${url ? `<button type="button" id="rcHeroPhoto" class="rc-hero-photo" aria-label="${esc(rt('viewPhoto'))}"><img src="${esc(url)}" alt="" draggable="false" decoding="async"></button>` : ''}</div>`;
+    ${url ? `<button type="button" id="rcHeroPhoto" class="rc-hero-photo" aria-label="${esc(rt('viewPhoto'))}"><img src="${esc(photoSrc(url))}" alt="" draggable="false" decoding="async"></button>` : ''}</div>`;
 }
 
 /* ---------- How it adds up (Where do these numbers come from?) ----------
@@ -863,6 +918,7 @@ async function recipePhotos(){
   const r = await api('recipes/' + id + '/photos');
   if(recipeStale(session) || recipeBook.id !== id) return;
   recipeBook.photos = {id, list:r.ok ? r.data : null, failed:!r.ok, loading:false};
+  if(r.ok && Array.isArray(r.data)) rpWarm(r.data.map(p=>p.url));
   if(state.view === 'recipes' && recipeBook.page === 'detail' && !recipeBook.editing) recipePhotosRedraw();
 }
 function recipePhotosRedraw(){
@@ -903,7 +959,7 @@ function recipePhotoView(start){
   layer.className = 'rc-viewer';
   layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-modal', 'true'); layer.setAttribute('aria-label', rt('photos'));
   const paint = ()=>{ layer.innerHTML = `<button type="button" class="rc-viewer-close" aria-label="${esc(t('rrClosePhoto'))}">${ICON_CLOSE_SM}</button>
-    <img src="${esc(list[i].url || '')}" alt="">${list.length > 1 ? `<button type="button" class="rc-viewer-nav prev" aria-label="${esc(rt('prevPhoto'))}">${ICON_BACK}</button><button type="button" class="rc-viewer-nav next" aria-label="${esc(rt('nextPhoto'))}">${ICON_BACK}</button><span class="rc-viewer-count">${i + 1} / ${list.length}</span>` : ''}`;
+    <img src="${esc(photoSrc(list[i].url))}" alt="">${list.length > 1 ? `<button type="button" class="rc-viewer-nav prev" aria-label="${esc(rt('prevPhoto'))}">${ICON_BACK}</button><button type="button" class="rc-viewer-nav next" aria-label="${esc(rt('nextPhoto'))}">${ICON_BACK}</button><span class="rc-viewer-count">${i + 1} / ${list.length}</span>` : ''}`;
     layer.querySelector('.rc-viewer-close').onclick = close;
     layer.querySelector('.prev')?.addEventListener('click', e=>{ e.stopPropagation(); go(-1); });
     layer.querySelector('.next')?.addEventListener('click', e=>{ e.stopPropagation(); go(1); });
