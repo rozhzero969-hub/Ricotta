@@ -3,6 +3,10 @@
    yet; opening the list marks it read on this device. Newest first. Depends on: t, esc, state, lget,
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
+  {id:'2026-12-02b', date:'2026-12-02', notes:{
+    en:['The dollar rate compares with the rate before it: back up from 165,000 to 166,000 shows a green ▲ +1,000.','Recipe photos download once and stay on this device, so they open instantly, even offline.'],
+    ku:['نرخی دۆلار لەگەڵ نرخی پێشووی بەراورد دەکرێت: گەڕانەوە لە 165,000 بۆ 166,000 ▲ +1,000ی سەوز پیشان دەدات.','وێنەی ڕێسیپییەکان یەک جار دادەبەزن و لەسەر ئەم ئامێرە دەمێننەوە، بۆیە یەکسەر دەکرێنەوە، تەنانەت بێ ئینتەرنێتیش.'],
+    ar:['يُقارن سعر الدولار بالسعر الذي قبله: العودة من 165,000 إلى 166,000 تظهر ▲ +1,000 باللون الأخضر.','صور الوصفات تُحمَّل مرة واحدة وتبقى على هذا الجهاز، فتفتح فورًا حتى بدون إنترنت.']}},
   {id:'2026-12-02a', date:'2026-12-02', notes:{
     en:['Same as last time is removed from Order.','Mac app: the send button\u2019s arrow is gold in Shayda Beauty and black on white in Shayda Cosmetic, in light and dark.'],
     ku:['وەک جاری پێشوو لە داواکاری لابرا.','ئەپی ماک: تیری دوگمەی ناردن لە شەیدا بیوتی زێڕینە و لە شەیدا کۆسمەتیک ڕەش لەسەر سپییە، لە دۆخی ڕووناک و تاریکدا.'],

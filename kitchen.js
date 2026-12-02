@@ -52,7 +52,9 @@ const fxArrow = dir=>dir === 'up' ? '▲' : dir === 'down' ? '▼' : '';
 function renderFxChip(){
   const d = fxData;
   if(!d?.rate) return `<button type="button" class="chip fx-chip flat" id="fxChip" hidden aria-label="${esc(t('fxTitle'))}"></button>`;
-  const dir = fxDir(d.day), ch = d.day?.change || 0;
+  // The pill compares with the rate before this one, not with 24 hours ago: 166,000 to 165,000 and back to
+  // 166,000 shows a green +1,000, never a grey "no change".
+  const ref = d.last ?? d.day, dir = fxDir(ref), ch = ref?.change || 0;
   const sign = dir === 'up' ? '+' : dir === 'down' ? '−' : '';
   return `<button type="button" class="chip fx-chip ${dir}${d.stale ? ' stale' : ''}" id="fxChip" dir="ltr" aria-label="${esc(t('fxChipLabel')(fxNum(d.rate), dir === 'flat' ? '' : sign + fxNum(Math.abs(ch))))}">
     <span class="fx-badge" aria-hidden="true">${dir === 'flat' ? '–' : fxArrow(dir)}</span><span class="fx-cur">$100</span><span class="fx-sep" aria-hidden="true">=</span><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta">${sign}${esc(fxNum(Math.abs(ch)))}</span>` : ''}</button>`;
@@ -107,7 +109,7 @@ function fxChart(d){
     const c1 = [x1 + (x2 - x0) / 6, y1 + (y2 - y0) / 6], c2 = [x2 - (x3 - x1) / 6, y2 - (y3 - y1) / 6];
     line += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
   }
-  const dir = fxDir(d.day), last = P.at(-1);
+  const dir = fxDir(d.last ?? d.day), last = P.at(-1);
   const wd = new Intl.DateTimeFormat(state.lang === 'ar' ? 'ar-IQ' : state.lang === 'ku' ? 'ckb' : 'en-US', {weekday:'short', timeZone:'Asia/Baghdad'});
   const labels = days.map((p, i)=>i === days.length - 1 ? t('fxToday') : wd.format(new Date(p.t)));
   return `<div class="fx-chart ${dir}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
