@@ -26,7 +26,7 @@ import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt,
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-02.2";
+const VERSION = "2026-12-02.3";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -1076,12 +1076,27 @@ async function readPrices({ auto }) {
    saves them like the other invoice reads, and says how far he is: receipts checked, suppliers done,
    how many of the asked items he found. Read only: nothing is changed in Ricotta Restaurant. */
 async function research(job) {
+  // Started just for this, Rico's browser is still blank: he opens Ricotta Restaurant and signs in first
+  // (his reads use that sign-in). If it isn't ready the first time, once more before giving up.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const r = await researchOnce(job, attempt);
+    if (r !== "retry") return;
+    log("research: Ricotta Restaurant wasn't ready, trying again");
+    rrTok = null;
+    await sleep(1500);
+  }
+}
+async function researchOnce(job, attempt) {
   const plan = Array.isArray(job.plan) ? job.plan : [], items = (job.items ?? []).map((x) => String(x).toLowerCase());
   log(`research: going through ${plan.length} receipt(s)`);
   const send = (what, body) => api(`helper/research/${job.id}/${what}`, { method: "POST", body }).catch((e) => { log("research report:", e.message); return null; });
   const found = {};
   let checked = 0, last = null;
   try {
+    // Ricotta Restaurant's Invoices page first: this opens the site and signs Rico in.
+    await go("/inventory/invoices", null);
+    await rrToken(true);
+    await page.getByRole("button", { name: exact("Purchases") }).first().waitFor({ timeout: 15_000 }).catch(() => {});
     // Each month's list once: the summary rows the save needs.
     const rowsBy = new Map();
     for (const month of [...new Set(plan.map((r) => String(r.date).slice(0, 7)))]) {
@@ -1090,8 +1105,6 @@ async function research(job) {
       const j = await rrGet(`/api/v1/purchasing/receipts/summary?status=open&date_from=${month}-01&date_to=${to}&limit=2000`);
       for (const row of Array.isArray(j?.rows) ? j.rows : []) rowsBy.set(String(row.id), row);
     }
-    await go("/inventory/invoices", null).catch((e) => log("research invoices page:", e.message));
-    await page.getByRole("button", { name: exact("Purchases") }).first().waitFor({ timeout: 15_000 }).catch(() => {});
     for (const r of plan) {
       const doneSupplier = last && r.supplier !== last ? last : null;
       last = r.supplier;
@@ -1128,6 +1141,8 @@ async function research(job) {
     await send("done", { ok: true, checked, ...(last ? { supplier_done: last } : {}) });
     log(`research: ${checked} receipt(s) checked`);
   } catch (e) {
+    // Nothing checked yet on the first try (the site or the sign-in wasn't ready): one more go.
+    if (attempt === 1 && checked === 0 && !(e instanceof Stop)) { log("research:", e.message); return "retry"; }
     log("research failed:", e.message);
     await send("done", { ok: false, error: String(e.message).split("\n")[0] });
   }
