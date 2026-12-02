@@ -3941,7 +3941,7 @@ html[dir=rtl] .rr-watch-status{direction:rtl}
   transition:opacity .25s var(--ease-out),transform .3s var(--ease-out)}
 .rr-watch-control > span{overflow:hidden;text-overflow:ellipsis}
 .rr-warn-ico{flex:none;width:13px;height:13px}
-.rr-watch.live .rr-watch-head{padding-top:14px}
+.rr-watch.live .rr-watch-head{padding-top:18px}
 .rr-watch.live .rr-watch-control{opacity:1;transform:translate(-50%,0);animation:rrControlGlow 2.4s ease-in-out infinite}
 .rr-watch.live{box-shadow:0 0 0 2px #ffc21a,var(--float-shadow)}
 @keyframes rrControlGlow{0%,100%{box-shadow:0 6px 16px -6px #b07a0099,0 0 0 3px var(--menu-solid,var(--surface))}50%{box-shadow:0 6px 22px -4px #ffc21acc,0 0 0 3px var(--menu-solid,var(--surface))}}
