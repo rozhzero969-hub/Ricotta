@@ -454,7 +454,7 @@ function rrOpenActivity(trigger, {starting = false} = {}){
 /* The live picture of Rico's browser on the Mac, inside a window el (with .rr-watch-screen img, the cursor
    and [data-watch-status]): frames about 7 a second, the pointer, waiting and unavailable states. Used by
    the floating Rico Live window and by the window inside Rico's chat. onLost: Rico stopped after showing. */
-function rrWatchStream(el, {active, signal, starting = false, onLost = null}){
+function rrWatchStream(el, {active, signal, starting = false, onLost = null, waitMs = 20000}){
   const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
   const status = el.querySelector('[data-watch-status]');
   let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0;
@@ -497,7 +497,7 @@ function rrWatchStream(el, {active, signal, starting = false, onLost = null}){
   void (async ()=>{
     try{
       // The Mac launcher may need a few seconds to start Rico and his browser.
-      const deadline = performance.now() + (starting ? 20000 : 0);
+      const deadline = performance.now() + (starting ? waitMs : 0);
       let ready = await local('/ready').then(res=>res.ok, ()=>false);
       while(!ready && active() && performance.now() < deadline){
         await delay(800);

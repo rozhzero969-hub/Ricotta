@@ -247,7 +247,9 @@ export async function ricoCommand(db: any, action: string, by: string) {
   const h = await helperRow(db);
   const ls = h.launcher_seen ? Date.parse(h.launcher_seen) : 0;
   if (!ls || Date.now() - ls > LAUNCHER_FRESH) return { error: "launcher_off", helper: helperView(h) };
-  await rr(db, "helper").update({ command: action, command_by: by, command_at: now(), launch_result: null }).eq("id", true);
+  // A refused write is said, never taken as started (a rule once refused Rico's own start silently).
+  const { error } = await rr(db, "helper").update({ command: action, command_by: by, command_at: now(), launch_result: null }).eq("id", true);
+  if (error) { console.error("rico command", action, by, error.message); return { error: "save_failed", helper: helperView(h) }; }
   return { helper: helperView(await helperRow(db)) };
 }
 async function tell(db: any, r: any, event: string) { try { await notify(db, r, event); } catch (e) { console.error("telegram notify", event, e); } }
@@ -492,7 +494,12 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     if (b.running === false && h.mode) { patch.mode = null; patch.last_seen = null; patch.signed_in = false; }
     if (typeof b.result === "string" && b.result) { patch.launch_result = t(b.result, 400); patch.launch_at = now(); }
     await rr(db, "helper").update(patch).eq("id", true);
-    if (patch.launch_result) { try { await launchNotify(db, String(patch.launch_result)); } catch (e) { console.error("launch notify", e); } }
+    // Telegram hears about starts and stops a person asked for; Rico starting and stopping himself for an
+    // invoice research in a chat is not news (she is watching it in the chat).
+    if (patch.launch_result) {
+      const { data: last } = await db.from("app_rr_events").select("actor").eq("kind", "command").order("at", { ascending: false }).limit(1).then((x: any) => x, () => ({ data: null }));
+      if (last?.[0]?.actor !== "rico") { try { await launchNotify(db, String(patch.launch_result)); } catch (e) { console.error("launch notify", e); } }
+    }
     if (b.take === false) return json({ command: null });
     // The command is taken once: only the request that clears it gets it.
     const command = await poll(waitFor(b.wait), async () => {
@@ -581,6 +588,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       }
       // Invoice research Rico asked for in a chat (rico-research.ts): only for a Rico that knows it.
       if (b.research === true) { const job = await claimResearch(db); if (job) return { research: job }; }
+      if (b.only === "research") return null;
       const { data, error } = await db.rpc("app_internal_rr_claim", { p_mode: mode });
       if (error) throw error;
       const r = (Array.isArray(data) ? data[0] : data) ?? null;

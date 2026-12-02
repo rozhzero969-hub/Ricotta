@@ -26,7 +26,7 @@ import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt,
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-02.1";
+const VERSION = "2026-12-02.2";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -1095,19 +1095,21 @@ async function research(job) {
     for (const r of plan) {
       const doneSupplier = last && r.supplier !== last ? last : null;
       last = r.supplier;
-      const said = await send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, ...(doneSupplier ? { supplier_done: doneSupplier } : {}) });
-      if (said?.stop) { log("research stopped:", said.status); return; }
+      // "Now: <supplier> #<invoice>" goes out while he moves; it doesn't hold him up.
+      const said = send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, ...(doneSupplier ? { supplier_done: doneSupplier } : {}) });
       // On the screen: the supplier's tab, then the receipt's row (when this month's list shows it).
       await page.keyboard.press("Escape").catch(() => {});
       const tab = page.getByRole("button", { name: exact(r.supplier) }).first();
       if (await tab.count().catch(() => 0)) await tab.click({ timeout: 4000 }).catch(() => {});
       const row = page.locator("tr, [role=row], li").filter({ hasText: new RegExp(`#${String(r.invoice).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9])`) }).first();
-      if (await row.count().catch(() => 0)) { await row.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {}); await row.click({ timeout: 4000 }).catch(() => {}); await sleep(650); }
-      // The lines, read again from Ricotta Restaurant.
-      const lines = await rrGet(`/api/v1/purchasing/receipts/${encodeURIComponent(r.id)}/lines`).catch(() => null);
+      // The lines are read while the row opens on the screen.
+      const reading = rrGet(`/api/v1/purchasing/receipts/${encodeURIComponent(r.id)}/lines`).catch(() => null);
+      if (await row.count().catch(() => 0)) { await row.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {}); await row.click({ timeout: 4000 }).catch(() => {}); await sleep(450); }
+      const lines = await reading;
+      if ((await said)?.stop) { log("research stopped"); return; }
       const got = Array.isArray(lines) ? lines : lines?.lines ?? [];
       const raw = rowsBy.get(String(r.id));
-      if (raw) await api("helper/invoices/save", { method: "POST", body: { invoices: [{ row: raw, lines: got }] } }).catch((e) => log("research save:", e.message));
+      const saving = raw ? api("helper/invoices/save", { method: "POST", body: { invoices: [{ row: raw, lines: got }] } }).catch((e) => log("research save:", e.message)) : null;
       const add = {};
       for (const l of got) {
         const name = String(l?.item_name ?? "");
@@ -1117,6 +1119,8 @@ async function research(job) {
         found[name] = (found[name] ?? 0) + (Number(l?.quantity) || 0);
       }
       checked++;
+      // The save lands before the count moves on, so the answer at the end reads what he just saw.
+      await saving;
       const next = await send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, found: add });
       if (next?.stop) { log("research stopped:", next.status); return; }
     }
@@ -1165,6 +1169,12 @@ async function checkNow() {
 async function restHome() {
   if (new URL(page.url()).pathname === "/inventory") return;
   await go("/inventory").catch((e) => log("home:", e.message));
+}
+// Started for an invoice research in a Rico chat: that comes first, before the lists (the server keeps
+// the lists fresh by itself), so she sees Rico at work within seconds of asking.
+{
+  const first = await api("helper/claim", { method: "POST", body: { wait: 0, only: "research", research: true } }).catch(() => ({}));
+  if (first?.research) await research(first.research);
 }
 await readCatalog().then(() => { lastCatalog = Date.now(); }, (e) => log("Could not read the lists yet:", e.message));
 await restHome();
