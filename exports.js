@@ -58,17 +58,20 @@ const XL_COL = n=>{ let s = ''; n++; while(n){ const m = (n - 1) % 26; s = Strin
    7/8 whole numbers 1,234 (white/banded) · 9 totals label · 10 totals whole number · 11 header, right
    12/13 decimals 1,234.5 (white/banded) · 14 totals decimal · 15 the "Prepared" line, small caps
    16 a group heading row (a supplier or a receipt), bold across the whole table.
+   17/18/19 the top band in Ricotta's dark green: plain, the title (white, bold), the line under it (soft).
    Every table cell is centred and has a thin border on all four sides (2026-12-02, her rules for every Excel). */
 const XL_STYLES = XML_HEAD + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
   + '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0##"/></numFmts>'
-  + '<fonts count="8"><font><sz val="11"/><color rgb="FF1C1C1E"/><name val="Calibri"/><family val="2"/></font>'
+  + '<fonts count="10"><font><sz val="11"/><color rgb="FF1C1C1E"/><name val="Calibri"/><family val="2"/></font>'
   + '<font><b/><sz val="22"/><color rgb="FF14382C"/><name val="Calibri"/><family val="2"/></font>'
   + '<font><b/><sz val="15"/><color rgb="FF1C1C1E"/><name val="Calibri"/><family val="2"/></font>'
   + '<font><sz val="10"/><color rgb="FF6E6E73"/><name val="Calibri"/><family val="2"/></font>'
   + '<font><b/><sz val="10.5"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'
   + '<font><sz val="11"/><color rgb="FF1C1C1E"/><name val="Calibri"/><family val="2"/></font>'
   + '<font><b/><sz val="11"/><color rgb="FF14382C"/><name val="Calibri"/><family val="2"/></font>'
-  + '<font><b/><sz val="8.5"/><color rgb="FF1F7A4D"/><name val="Calibri"/><family val="2"/></font></fonts>'
+  + '<font><b/><sz val="8.5"/><color rgb="FF1F7A4D"/><name val="Calibri"/><family val="2"/></font>'
+  + '<font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'
+  + '<font><sz val="10"/><color rgb="FFC9DDD1"/><name val="Calibri"/><family val="2"/></font></fonts>'
   + '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
   + '<fill><patternFill patternType="solid"><fgColor rgb="FF14382C"/><bgColor indexed="64"/></patternFill></fill>'
   + '<fill><patternFill patternType="solid"><fgColor rgb="FFF4F8F5"/><bgColor indexed="64"/></patternFill></fill>'
@@ -82,7 +85,7 @@ const XL_STYLES = XML_HEAD + '<styleSheet xmlns="http://schemas.openxmlformats.o
   + '<border><left style="thin"><color rgb="FF0E2A20"/></left><right style="thin"><color rgb="FF0E2A20"/></right><top style="thin"><color rgb="FF0E2A20"/></top><bottom style="thin"><color rgb="FF0E2A20"/></bottom><diagonal/></border>'
   + '<border><left style="thin"><color rgb="FF14382C"/></left><right style="thin"><color rgb="FF14382C"/></right><top style="thin"><color rgb="FF14382C"/></top><bottom style="double"><color rgb="FF14382C"/></bottom><diagonal/></border></borders>'
   + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-  + '<cellXfs count="17"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  + '<cellXfs count="20"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
   + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
   + '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
   + '<xf numFmtId="0" fontId="3" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1"/>'
@@ -98,7 +101,10 @@ const XL_STYLES = XML_HEAD + '<styleSheet xmlns="http://schemas.openxmlformats.o
   + '<xf numFmtId="164" fontId="5" fillId="3" borderId="4" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
   + '<xf numFmtId="164" fontId="6" fillId="5" borderId="6" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
   + '<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-  + '<xf numFmtId="0" fontId="6" fillId="5" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs>'
+  + '<xf numFmtId="0" fontId="6" fillId="5" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  + '<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/>'
+  + '<xf numFmtId="0" fontId="8" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>'
+  + '<xf numFmtId="0" fontId="9" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" indent="1"/></xf></cellXfs>'
   + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0"/></styleSheet>';
 /* One sheet, laid out like a company report: the mark and "Ricotta Restaurant", the title, a line about
    the file (ruled under), then the table from row 6: a dark header (frozen, with filters, repeated on
@@ -114,17 +120,19 @@ function brandedSheetXml(sheet, {title, subtitle, rtl, stamp, logo}){
   // Whole numbers as 1,234; anything with a fraction as 1,234.5 (up to three places).
   const nstyle = (v, whole, dec)=> typeof v === 'number' && !Number.isInteger(v) ? dec : whole;
   const rows = [
-    // The ricotta logo is a picture over A1 (logo below); the word stays as text when there is no picture.
-    `<row r="1" ht="34" customHeight="1">${cell(0, 1, logo ? '' : 'ricotta.', 1)}</row>`,
-    `<row r="2" ht="15" customHeight="1">${cell(0, 2, t('fileCompany'), 15)}</row>`,
-    `<row r="3" ht="24" customHeight="1">${cell(0, 3, title, 2)}</row>`,
-    `<row r="4" ht="20" customHeight="1">${cols.map((_, c)=>cell(c, 4, c === 0 ? subtitle : '', 3)).join('')}</row>`,
+    // The top band, in Ricotta's dark green across the whole table: the "Ricotta Restaurant" logo (a
+    // picture over A1, see xlLogo; the words stay as text when there is no picture), the title, the line
+    // about the file, and a little room under it.
+    `<row r="1" ht="48" customHeight="1">${cols.map((_, c)=>cell(c, 1, c === 0 && !logo ? 'Ricotta Restaurant' : '', c === 0 && !logo ? 18 : 17)).join('')}</row>`,
+    `<row r="2" ht="26" customHeight="1">${cols.map((_, c)=>cell(c, 2, c === 0 ? title : '', c === 0 ? 18 : 17)).join('')}</row>`,
+    `<row r="3" ht="20" customHeight="1">${cols.map((_, c)=>cell(c, 3, c === 0 ? subtitle : '', c === 0 ? 19 : 17)).join('')}</row>`,
+    `<row r="4" ht="8" customHeight="1">${cols.map((_, c)=>cell(c, 4, '', 17)).join('')}</row>`,
     `<row r="5" ht="10" customHeight="1"></row>`,
     `<row r="6" ht="28" customHeight="1">${cols.map((col, c)=>cell(c, 6, col.label, num(c) ? 11 : 4)).join('')}</row>`,
   ];
   // A {group:'Corner Cake'} row is a bold heading across the whole table (merged); the bands restart under it.
   // The company line, title and the line under it run across the whole table width (never cut off).
-  const merges = cols.length > 1 ? [`A2:${last}2`, `A3:${last}3`, `A4:${last}4`] : [];
+  const merges = cols.length > 1 ? [`A1:${last}1`, `A2:${last}2`, `A3:${last}3`, `A4:${last}4`] : [];
   let n = 0;
   sheet.rows.forEach((line, i)=>{
     const r = i + 7;
@@ -150,34 +158,44 @@ function brandedSheetXml(sheet, {title, subtitle, rtl, stamp, logo}){
     + '<pageMargins left="0.45" right="0.45" top="0.7" bottom="0.7" header="0.3" footer="0.3"/>'
     + `<pageSetup paperSize="9" orientation="${cols.length > 6 ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`
     + `<headerFooter><oddHeader>${xmlText('&L&"-,Bold"&10Ricotta Restaurant&C&10' + title + '&R&9' + (stamp || ''))}</oddHeader><oddFooter>${xmlText('&L&8' + t('fileInternal') + '&C&8' + subtitle + '&R&8' + t('pdfPage')('&P', '&N'))}</oddFooter></headerFooter>`
+    // Invoice numbers and dates are text on purpose: no green "number stored as text" corners.
+    + `<ignoredErrors><ignoredError sqref="A1:${last}${Math.max(lastRow, 6)}" numberStoredAsText="1"/></ignoredErrors>`
     + (logo ? '<drawing r:id="rId1"/>' : '')
     + '</worksheet>';
 }
-/* The ricotta logo as a small PNG for the top of every sheet: the word in Manrope, deep green, with the
-   bright green dot, drawn once on a canvas (the same mark as the app's top bar). null where it can't be drawn. */
-let xlLogoBytes;
+/* The logo at the top of every sheet: "Ricotta Restaurant" in white Manrope with the bright green dot, on
+   the dark green band, drawn once on a canvas at twice the size it shows (sharp on any screen). null where
+   it can't be drawn. xlLogoSize: how big it shows, in pixels. */
+let xlLogoBytes, xlLogoSize = {w:300, h:42};
 function xlLogo(){
   if(xlLogoBytes !== undefined) return xlLogoBytes;
   xlLogoBytes = null;
   try{
-    const W = 300, H = 84, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const word = 'Ricotta Restaurant', H = 96, probe = document.createElement('canvas').getContext('2d');
+    const font = `800 72px Manrope, ${PDF_FONT}`;
+    probe.font = font; if('letterSpacing' in probe) probe.letterSpacing = '-2px';
+    // The room around the words is part of the picture, so it sits right in any app (Excel, Numbers, Files).
+    const padX = 28, padY = 22, tw = Math.ceil(probe.measureText(word).width), W = padX + tw + 34, HH = H + padY;
+    const c = document.createElement('canvas'); c.width = W; c.height = HH;
     const g = c.getContext('2d');
-    g.font = `800 64px Manrope, ${PDF_FONT}`; g.textBaseline = 'alphabetic'; g.fillStyle = '#14382C';
-    if('letterSpacing' in g) g.letterSpacing = '-3px';
-    g.fillText('ricotta', 4, 64);
-    const w = g.measureText('ricotta').width;
-    g.fillStyle = '#34C27A'; g.beginPath(); g.arc(Math.min(W - 12, w + 4 + 4 + 8), 56, 8, 0, Math.PI * 2); g.fill();
+    g.font = font; if('letterSpacing' in g) g.letterSpacing = '-2px';
+    g.textBaseline = 'alphabetic'; g.fillStyle = '#FFFFFF';
+    g.fillText(word, padX, padY + 72);
+    g.fillStyle = '#34C27A'; g.beginPath(); g.arc(padX + tw + 14, padY + 64, 9, 0, Math.PI * 2); g.fill();
     const b64 = c.toDataURL('image/png').split(',')[1];
-    if(b64) xlLogoBytes = Uint8Array.from(atob(b64), ch=>ch.charCodeAt(0));
+    if(b64){ xlLogoBytes = Uint8Array.from(atob(b64), ch=>ch.charCodeAt(0)); xlLogoSize = {w:Math.round(W / 2), h:Math.round(HH / 2)}; }
   }catch(_){ xlLogoBytes = null; }
   return xlLogoBytes;
 }
-/* The drawing that puts the logo over cell A1 (150 x 42 px). */
-const XL_DRAWING = XML_HEAD + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-  + '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="1428750" cy="400050"/>'
-  + '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="ricotta" descr="ricotta"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
-  + '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
-  + '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1428750" cy="400050"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+/* The drawing that puts the logo in the band's first row (EMU: 9525 to a pixel). */
+const xlDrawing = ()=>{
+  const cx = xlLogoSize.w * 9525, cy = xlLogoSize.h * 9525;
+  return XML_HEAD + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/>`
+    + '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Ricotta Restaurant" descr="Ricotta Restaurant"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+    + '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+    + `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`;
+};
 /* A workbook from sheets [{name, columns:[{label, width, type}], rows, totals}]. */
 function brandedWorkbook({title, subtitle, sheets, at = new Date()}){
   const rtl = isRtl(), stamp = fileStamp(at), logo = xlLogo();
@@ -204,7 +222,7 @@ function brandedWorkbook({title, subtitle, sheets, at = new Date()}){
       ['xl/media/image1.png', logo],
       ...sheets.flatMap((_, i)=>[
         [`xl/worksheets/_rels/sheet${i + 1}.xml.rels`, XML_HEAD + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`],
-        [`xl/drawings/drawing${i + 1}.xml`, XL_DRAWING],
+        [`xl/drawings/drawing${i + 1}.xml`, xlDrawing()],
         [`xl/drawings/_rels/drawing${i + 1}.xml.rels`, XML_HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>'],
       ]),
     ] : []),
