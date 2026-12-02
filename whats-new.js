@@ -3,6 +3,10 @@
    yet; opening the list marks it read on this device. Newest first. Depends on: t, esc, state, lget,
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
+  {id:'2026-12-02e', date:'2026-12-02', notes:{
+    en:['Excel files open with a dark green band at the top: a bigger white Ricotta Restaurant, the title and what the file holds.'],
+    ku:['فایلەکانی Excel بە شریتێکی سەوزی تاریک لە سەرەوە دەکرێنەوە: ریکۆتا ڕێستۆرانتێکی گەورەتری سپی، ناونیشان و ئەوەی فایلەکە تێیدایە.'],
+    ar:['تفتح ملفات Excel بشريط أخضر داكن في الأعلى: ريكوتا ريستورانت أكبر باللون الأبيض، والعنوان وما يحتويه الملف.']}},
   {id:'2026-12-02d', date:'2026-12-02', notes:{
     en:['Invoice research: Rico starts Rico on the Mac by himself, the live window waits for him, and the answer shows only after he has gone through every receipt.','Watch Rico from any device: on your PC or phone the live window shows Rico on the Mac too, through the server, only while you watch.'],
     ku:['گەڕان لە پسوولەکان: ریکۆ خۆی ریکۆ لەسەر ماک دەست پێدەکات، پەنجەرە ڕاستەوخۆکە چاوەڕێی دەکات، و وەڵامەکە تەنها دوای ئەوە دەردەکەوێت کە هەموو پسوولەکانی پشکنی.','سەیری ریکۆ بکە لە هەر ئامێرێکەوە: لەسەر کۆمپیوتەر یان مۆبایل پەنجەرە ڕاستەوخۆکە ریکۆ لەسەر ماک پیشان دەدات، لە ڕێگەی سێرڤەرەوە، تەنها کاتێک سەیر دەکەیت.'],
