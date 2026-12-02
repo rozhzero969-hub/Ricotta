@@ -4,8 +4,8 @@
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
   {id:'2026-12-02b', date:'2026-12-02', notes:{
-    en:['The dollar rate compares with the rate before it: back up from 165,000 to 166,000 shows a green ▲ +1,000.','Recipe photos download once and stay on this device, so they open instantly, even offline.'],
-    ku:['نرخی دۆلار لەگەڵ نرخی پێشووی بەراورد دەکرێت: گەڕانەوە لە 165,000 بۆ 166,000 ▲ +1,000ی سەوز پیشان دەدات.','وێنەی ڕێسیپییەکان یەک جار دادەبەزن و لەسەر ئەم ئامێرە دەمێننەوە، بۆیە یەکسەر دەکرێنەوە، تەنانەت بێ ئینتەرنێتیش.'],
+    en:['The dollar rate compares with the rate before it: back up from 165,000 to 166,000 shows a green ▲ +1,000.','Recipe photos download once and stay on this device, so they open instantly, even offline.','The streak has a new look: the fire is inside a ring that fills toward the next goal, with a colour for every stage.','Rico Live shows Rico\u2019s pointer moving to each box as he works, on the Mac app too.'],
+    ku:['نرخی دۆلار لەگەڵ نرخی پێشووی بەراورد دەکرێت: گەڕانەوە لە 165,000 بۆ 166,000 ▲ +1,000ی سەوز پیشان دەدات.','وێنەی ڕێسیپییەکان یەک جار دادەبەزن و لەسەر ئەم ئامێرە دەمێننەوە، بۆیە یەکسەر دەکرێنەوە، تەنانەت بێ ئینتەرنێتیش.','زنجیرەی ڕۆژان شێوەیەکی نوێی هەیە: ئاگرەکە لەناو بازنەیەکدایە کە بەرەو ئامانجی داهاتوو پڕ دەبێتەوە، بە ڕەنگێک بۆ هەر قۆناغێک.','ریکۆ ڕاستەوخۆ نیشاندەری ماوسی ریکۆ پیشان دەدات کە بۆ هەر خانەیەک دەچێت لە کاتی کارکردندا، لە ئەپی ماکیشدا.'],
     ar:['يُقارن سعر الدولار بالسعر الذي قبله: العودة من 165,000 إلى 166,000 تظهر ▲ +1,000 باللون الأخضر.','صور الوصفات تُحمَّل مرة واحدة وتبقى على هذا الجهاز، فتفتح فورًا حتى بدون إنترنت.']}},
   {id:'2026-12-02a', date:'2026-12-02', notes:{
     en:['Same as last time is removed from Order.','Mac app: the send button\u2019s arrow is gold in Shayda Beauty and black on white in Shayda Cosmetic, in light and dark.'],

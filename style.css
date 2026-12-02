@@ -1171,18 +1171,36 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 .dark-row small{font-size:.8125rem;font-weight:400;color:var(--ink-soft);margin-top:2px}
 
 /* ---------- The streak fire (top bar) ---------- */
-.streak-chip{--f1:#AEAEB2;--f2:#C7C7CC;--f3:#E5E5EA;padding:0 10px 0 8px;gap:4px;color:var(--ink-soft)}
-.streak-chip .flame{width:15px;height:19px}
+.streak-chip{--f1:#AEAEB2;--f2:#C7C7CC;--f3:#E5E5EA;padding:0 11px 0 3px;gap:5px;color:var(--ink-soft)}
+/* The fire inside a ring that fills toward the next goal (Option B, 2026-12-02). */
+.streak-ring{position:relative;width:28px;height:28px;display:grid;place-items:center;flex-shrink:0}
+.streak-ring-svg{position:absolute;inset:0;overflow:visible}
+.streak-chip .streak-ring > .streak-ring-svg{width:28px;height:28px;position:absolute;inset:0;margin:auto}
+.streak-chip .streak-ring > .flame{position:relative;margin-top:-1px}
+.ring-track{stroke:currentColor;opacity:.14}
+.streak-chip .streak-ring > .flame{width:12px;height:15px}
 .streak-chip b{font-family:var(--font-round);font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
 .streak-chip.lit{color:var(--ink)}
-.lit.tier-ember,.streak-hero.lit.tier-ember,.report-stats .tier-ember,.streak-boom.tier-ember{--f1:#FF7A1A;--f2:#FFB347;--f3:#FFE29A}
-.lit.tier-flame,.report-stats .tier-flame,.streak-boom.tier-flame{--f1:#F2380F;--f2:#FF8A3C;--f3:#FFD36B}
-.lit.tier-blaze,.report-stats .tier-blaze,.streak-boom.tier-blaze{--f1:#D62F7A;--f2:#FF5E7E;--f3:#FFC2D6}
-.lit.tier-violet,.report-stats .tier-violet,.streak-boom.tier-violet{--f1:#6A3DF0;--f2:#B65CFF;--f3:#F0D2FF}
-.lit.tier-blue,.report-stats .tier-blue,.streak-boom.tier-blue{--f1:#1F6FF0;--f2:#45B8FF;--f3:#D8F3FF}
-.lit.tier-gold,.report-stats .tier-gold,.streak-boom.tier-gold{--f1:#D99A00;--f2:#FFD34D;--f3:#FFF6C8}
-.streak-chip.lit .flame,.streak-hero.lit .flame,.streak-boom .flame{animation:flameFlicker 1.6s ease-in-out infinite;transform-origin:50% 100%}
-@keyframes flameFlicker{0%,100%{transform:scale(1,1)}30%{transform:scale(.96,1.06) rotate(-2deg)}60%{transform:scale(1.03,.97) rotate(2deg)}}
+.lit.tier-ember,.streak-hero.lit.tier-ember,.report-stats .tier-ember,.streak-boom.tier-ember{--f1:#E8560C;--f2:#FF9A2E;--f3:#FFE08A}
+.lit.tier-flame,.report-stats .tier-flame,.streak-boom.tier-flame{--f1:#E0300B;--f2:#FF7424;--f3:#FFD25E}
+.lit.tier-blaze,.report-stats .tier-blaze,.streak-boom.tier-blaze{--f1:#D41E5E;--f2:#FF5470;--f3:#FFC0A8}
+.lit.tier-violet,.report-stats .tier-violet,.streak-boom.tier-violet{--f1:#5B2EE6;--f2:#A35BFF;--f3:#F1CFFF}
+.lit.tier-blue,.report-stats .tier-blue,.streak-boom.tier-blue{--f1:#1458E0;--f2:#36AEFF;--f3:#D2F4FF}
+.lit.tier-gold,.report-stats .tier-gold,.streak-boom.tier-gold{--f1:#C07E00;--f2:#FFC82E;--f3:#FFF4BE}
+/* Each tongue sways on its own clock from its base: the core quickest, the outer slowest. */
+.flame :is(.fl-out,.fl-mid,.fl-core){transform-box:fill-box;transform-origin:50% 100%}
+:is(.streak-chip.lit,.streak-hero.lit,.streak-boom,.report-stats) .flame .fl-out{animation:flOut 2.4s ease-in-out infinite}
+:is(.streak-chip.lit,.streak-hero.lit,.streak-boom,.report-stats) .flame .fl-mid{animation:flMid 1.7s ease-in-out infinite}
+:is(.streak-chip.lit,.streak-hero.lit,.streak-boom,.report-stats) .flame .fl-core{animation:flCore 1.15s ease-in-out infinite}
+@keyframes flOut{0%,100%{transform:scale(1,1) skewX(0)}35%{transform:scale(.97,1.05) skewX(-3deg)}70%{transform:scale(1.02,.97) skewX(2.5deg)}}
+@keyframes flMid{0%,100%{transform:scale(1,1) skewX(0)}40%{transform:scale(1.03,.94) skewX(4deg)}75%{transform:scale(.96,1.07) skewX(-3deg)}}
+@keyframes flCore{0%,100%{transform:scale(1,1)}50%{transform:scale(.92,1.1) translateY(-2%)}}
+/* Not lit yet today: grey and still. */
+:is(.streak-chip,.streak-hero):not(.lit) .flame .fl-core{opacity:.55}
+/* The ring fills in once when it appears. */
+.ring-fill{animation:ringFill .9s var(--ease-out) both}
+@keyframes ringFill{from{stroke-dasharray:0 100}}
+@media (prefers-reduced-motion:reduce){.flame *,.ring-fill{animation:none!important}}
 .boom-dot{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;background:var(--accent);pointer-events:none}
 .streak-chip.ignite{animation:igniteChip 500ms var(--ease-out)}
 @keyframes igniteChip{0%{transform:scale(.85)}100%{transform:none}}
@@ -1192,7 +1210,9 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 /* ---------- Bottom sheets for the streak and the report card ---------- */
 .kitchen-sheet .sel-panel{max-height:86vh;overflow-y:auto;padding-inline:16px}
 .streak-hero{display:flex;flex-direction:column;align-items:center;padding:10px 0 6px;--f1:#AEAEB2;--f2:#C7C7CC;--f3:#E5E5EA}
-.streak-big .flame{width:84px;height:106px;filter:drop-shadow(0 12px 22px rgba(var(--shade-rgb),.2))}
+.streak-big{position:relative;width:156px;height:156px;display:grid;place-items:center}
+.streak-big .streak-ring-svg{position:absolute;inset:0}
+.streak-big .flame{width:58px;height:73px;filter:drop-shadow(0 8px 14px rgba(var(--shade-rgb),.18))}
 .streak-num{font-family:var(--font-round);font-size:3.375rem;font-weight:700;line-height:1;margin-top:6px}
 .streak-unit{font-size:.9375rem;font-weight:500;color:var(--ink-soft)}
 .streak-status{margin-top:8px;font-size:.9375rem;font-weight:600;text-align:center}
@@ -1378,7 +1398,7 @@ html.rtl .nav-more{transform-origin:bottom left}
 
 /* Endless decorations (the streak flame, the Transfers tape, Rico's face) pause while
    the app is out of sight or the battery is low and not charging (app.js syncMotion). */
-html.still .flame,html.still .rico-bot,html.still .rico-bot *{animation-play-state:paused!important}
+html.still .flame,html.still .flame *,html.still .rico-bot,html.still .rico-bot *{animation-play-state:paused!important}
 
 /* ---------- The account sheet and Settings' rows ----------
    Grouped rows like the iPhone's own account page: an icon, a label, a value and a chevron. */
