@@ -100,7 +100,18 @@ async function fxLoad(){
   fxBusy = true;
   try{
     const r = await api('fx', {quiet:true});
-    if(r.ok && r.data){ const was = fxData?.rate; fxData = r.data; paintFxChip(was != null && was !== r.data.rate); }
+    if(r.ok && r.data){
+      const was = fxData?.rate; fxData = r.data; paintFxChip(was != null && was !== r.data.rate);
+      // The stock's last read time comes along: a label that said "read 45 min ago" because nothing
+      // changed is put right (the screens that show it are drawn again only when it matters).
+      if(typeof r.data.stockAt === 'string' && r.data.stockAt !== state.stockCheckedAt){
+        state.stockCheckedAt = r.data.stockAt;
+        if(document.querySelector('.stock-old')){
+          if(state.view === 'order') refreshOrderView();
+          else if(state.view === 'stock') render();
+        }
+      }
+    }
   } finally { fxBusy = false; }
 }
 /* Read when the app opens, every 2 minutes while it is on screen, and when it comes back. */

@@ -40,6 +40,8 @@ function stkMoney(n){
   return stkFormatters.get(key).format(n);
 }
 const stkValue = i=>Number.isFinite(i.price?.perBase * i.main) && i.price.perBase > 0 ? i.price.perBase * Math.max(i.main, 0) : null;
+/* The stock list's read time, or a later read that found nothing changed (stockSeenAt in app.js). */
+const stkAt = ()=>stk.data?.at ? stockSeenAt(stk.data.at) : null;
 const stkRead = at=>at ? formatIraqDateTime(at, {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : t('stockNotSet');
 function stkPriceRows(i, row){
   const p = i.price;
@@ -79,7 +81,7 @@ function renderStock(){
       ${a.base ? `<small>= ${stkAmountHtml(a.base)}</small>` : ''}
       ${!none && value !== null ? `<small>${esc(t('stockValueShort'))} <bdi>${esc(stkMoney(value))}</bdi></small>` : ''}</span></div>`;
   }).join('');
-  const old = stk.data.at && stockIsOld(new Date(stk.data.at).toISOString());
+  const old = stkAt() && stockIsOld(new Date(stkAt()).toISOString());
   // The same card as Today's order on the Order tab: the storage, its value in big numbers, what is in
   // it, and when the stock was read (with Check now) along the bottom.
   const num = new Intl.NumberFormat(state.lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-US', {maximumFractionDigits:0});   // Latin digits, like the rest of the app
@@ -87,11 +89,11 @@ function renderStock(){
       <div class="hero-copy"><div class="hero-eyebrow">${esc(t('stockMain'))}</div>
         <div class="hero-stat">${priced ? `<span class="hero-count"><bdi>${esc(num.format(estimate))}</bdi></span><span class="hero-word">${esc(t('stockHeroWord'))}</span>` : `<span class="hero-word">${esc(t('stockPriceMissing'))}</span>`}</div>
         <div class="hero-sub">${esc(t('stockMeta')('', all.length, empty, ''))} · ${esc(t('stockValueCoverage')(priced, missing))}</div></div>
-      <div class="hero-footer"><span class="draft-state${!stk.data.at || old ? ' warn' : ''}">${esc(stk.data.at ? t('stockLastRead') + ' ' + stkRead(stk.data.at) : t('rrNoCatalog'))}</span>
+      <div class="hero-footer"><span class="draft-state${!stkAt() || old ? ' warn' : ''}">${esc(stkAt() ? t('stockLastRead') + ' ' + stkRead(stkAt()) : t('rrNoCatalog'))}</span>
         ${stk.data.helper ? rrCheckBtn(stk.data.helper) : ''}</div>
     </section>
     ${stk.data.helper ? rrCheckNote(stk.data.helper) : ''}
-    ${stk.data.at && old ? `<p class="rr-foot stock-old">${esc(t('stockOldNote')(timeAgo(new Date(stk.data.at).toISOString())))}</p>` : ''}
+    ${stkAt() && old ? `<p class="rr-foot stock-old">${esc(t('stockOldNote')(timeAgo(new Date(stkAt()).toISOString())))}</p>` : ''}
     <div class="stk-tools">${renderCatalogSearch()}
       <div class="pill-seg stk-sort" role="radiogroup" aria-label="${esc(t('stockSort'))}">
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'name'}" data-stk-sort="name">${esc(t('stockSortName'))}</button>
@@ -159,7 +161,7 @@ function stockDetails(name){
   const fmt = u=>u ? {html:`<bdi dir="ltr">1 <bdi>${esc(u.name)}</bdi> = ${esc(stkNum(u.factor))} <bdi>${esc(i.base)}</bdi></bdi>`} : t('stockNotSet');
   const row = (k, v)=>`<div class="stk-d-row"><span>${esc(k)}</span>${v?.html ? `<b>${v.html}</b>` : `<b dir="auto">${esc(v)}</b>`}</div>`;
   openKitchenSheet('stk-sheet', `<div class="sel-title" dir="auto">${esc(i.name)}</div>
-    <div class="stk-d">${row(t('stockInMain'), i.main <= 0 ? t('stockEmpty') : a.main)}${a.base ? row(t('stockInBase'), a.base) : ''}${row(t('stockLastRead'), stkRead(stk.data.at))}</div>
+    <div class="stk-d">${row(t('stockInMain'), i.main <= 0 ? t('stockEmpty') : a.main)}${a.base ? row(t('stockInBase'), a.base) : ''}${row(t('stockLastRead'), stkRead(stkAt()))}</div>
     <div class="stk-d">${row(t('stockUsage'), i.base || t('stockNotSet'))}${row(t('stockBuy'), fmt(i.buy))}${row(t('stockCount'), fmt(i.count))}</div>
     <div class="stk-d">${stkPriceRows(i, row)}</div>
     <div class="stk-d">${i.price?.day ? '' : row(t('stockLastBought'), stkBoughtLine(i.lastBought))}${row(t('stockLastMoved'), stkMovedLine(i.lastMoved))}</div>

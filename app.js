@@ -2696,10 +2696,18 @@ function itemLowAlert(i){
   return n !== null && n !== undefined && !!st && !st.missing && !!st.count && Number(st.count.qty) <= Number(n) + 1e-9;
 }
 // Stock read more than 30 minutes ago: the numbers may be behind what is really on the shelf.
+/* When the stock was really last read: the list's own time, or a later read that found nothing changed
+   (state.stockCheckedAt, which comes with the dollar rate every 2 minutes). */
+function stockSeenAt(at){
+  const own = at ? new Date(at).getTime() : NaN, seen = state.stockCheckedAt ? Date.parse(state.stockCheckedAt) : NaN;
+  const best = Math.max(Number.isFinite(own) ? own : -Infinity, Number.isFinite(seen) ? seen : -Infinity);
+  return Number.isFinite(best) ? new Date(best).toISOString() : (at ? String(at) : null);
+}
 function stockIsOld(at){ const ms = at ? Date.parse(at) : NaN; return Number.isFinite(ms) && Date.now() - ms > 30 * 60 * 1000; }
 function itemStockLine(i){
-  const st = i.stockItem && i.stock;
-  if(!st || st.missing) return '';
+  const raw = i.stockItem && i.stock;
+  if(!raw || raw.missing) return '';
+  const st = {...raw, at:raw.at ? stockSeenAt(raw.at) : raw.at};
   // The colour says the state at a glance: red empty, amber low (at or below its alert level, or under
   // 3 days at the usual pace), green in stock. The words say the same for anyone who can't tell the
   // colours apart ("None", "Low").
