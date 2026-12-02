@@ -2496,13 +2496,6 @@ function sentToSupplierToday(supplierId){
   const today = erbilDate(new Date().toISOString());
   return state.history.some(rec=> erbilDate(rec.date)===today && rec.entries.some(e=>e.supplierId===supplierId));
 }
-function lastOrderMap(){
-  if(!state.history.length) return null;
-  const last = state.history[state.history.length-1];
-  const map = {};
-  last.entries.forEach(e=>e.items.forEach(it=>{ map[it.itemId] = it.qty; }));
-  return map;
-}
 function orderTabCounts(){
   const items = orderableItems();
   const shown = state.orderTab==='all' ? items : items.filter(i=>(i.supplierId||'__none')===state.orderTab);
@@ -2611,14 +2604,12 @@ function renderOrder(){
     <button class="tab-scroll tab-scroll-next" id="orderTabsNext" aria-label="${t('nextSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>`;
 
-  const lastMap = lastOrderMap();
   return `
     ${renderKindSwitch()}
     <div id="sharedDraftStatus">${draftStatusHtml()}</div>
     ${renderOrderHero(selectedCount, selectedSupplierCount)}
     <div id="ricoSuggest">${renderRicoSuggestion()}</div>
     <div class="order-quick-actions">
-      ${lastMap ? `<button class="quick-btn" id="sameAsLast">${ICON_REPEAT}<span>${t('sameAsLastTime')}</span></button>` : ''}
       ${renderRicoOrderButton()}
       ${weekdayOrder().length ? `<button class="quick-btn" id="dayOrderBtn">${ICON_CALENDAR}<span>${esc(t('dayOrderBtn')(formatIraqDateTime(new Date(), {weekday:'long'})))}</span></button>` : ''}
       <button class="quick-btn clear-order-btn" id="clearOrderBtn" ${cartCount()===0?'hidden':''}>${ICON_DELETE}<span>${t('clearOrder')}</span></button>
@@ -2918,16 +2909,6 @@ function attachOrderEvents(){
     if(active) centerTab(active, false);
   }
   attachOrderResultEvents(document.getElementById('orderArrangeRow'));
-  const same = document.getElementById('sameAsLast');
-  // Replaces the current order with the last one sent; Undo brings back what was there.
-  if(same) same.onclick = ()=>{
-    const m = lastOrderMap();
-    if(!m) return;
-    const before = {...state.cart};
-    state.cart = Object.fromEntries(Object.entries(m).filter(([id,qty])=>state.items.some(i=>i.id===id && i.available!==false) && qty>0));
-    refreshOrderView();
-    toast(t('sameAsLastFilled'), 'ok', {undo:()=>{ state.cart = before; refreshOrderView(); }});
-  };
   const clear=document.getElementById('clearOrderBtn');
   if(clear) clear.onclick=()=>{
     const before={...state.cart};
