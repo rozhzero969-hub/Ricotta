@@ -47,7 +47,7 @@ function streakRing(n, size, stroke){
 function streakNow(){ return state.streak || {count:0, best:0, lit:false, alive:false, recoverable:0}; }
 function renderStreakChip(s = streakNow()){
   const n = s.count;
-  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="streak-ring">${streakRing(n, 28, 2.6)}${renderStreakMark()}</span><b>${n}</b></button>`;
+  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="streak-coin">${renderStreakMark()}</span><b>${n}</b></button>`;
 }
 function paintStreakChip(pop){
   const old = document.getElementById('streakChip');
