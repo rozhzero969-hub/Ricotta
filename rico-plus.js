@@ -113,7 +113,17 @@ function routineNextLabel(r){
   return t('schedNext')(when + ' ' + time);
 }
 /* Creating a schedule starts in chat. This sheet manages the saved tasks. */
+const ricoScheduleWhatsAppWords = () => ({
+  en:{on:'Send a copy to my WhatsApp', off:'Stop WhatsApp copies', active:'Sends only to your WhatsApp', confirm:'Send a copy of this scheduled order to your WhatsApp only? Rico will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.', paused:'Turn this schedule on before enabling WhatsApp copies.'},
+  ku:{on:'کۆپییەک بنێرە بۆ واتسئاپم', off:'کۆپییەکانی واتسئاپ بوەستێنە', active:'تەنها بۆ واتسئاپی تۆ دەنێردرێت', confirm:'کۆپییەکی ئەم داواکارییە خشتەکراوە تەنها بۆ واتسئاپی تۆ بنێردرێت؟ ریکۆ پەیوەندی بە دابینکەرانەوە ناکات.', notReady:'پێداچوونەوەی واتسئاپ ئامادە نەکراوە.', paused:'پێش چالاککردنی کۆپیی واتسئاپ خشتەکە چالاک بکە.'},
+  ar:{on:'إرسال نسخة إلى واتساب الخاص بي', off:'إيقاف نسخ واتساب', active:'يُرسل إلى واتساب الخاص بك فقط', confirm:'إرسال نسخة من هذا الطلب المجدول إلى واتساب الخاص بك فقط؟ لن يتواصل ريكو مع الموردين.', notReady:'مراجعة الطلبات عبر واتساب غير مفعّلة.', paused:'فعّل الجدول أولاً قبل تفعيل نسخ واتساب.'},
+})[state.lang] || {
+  on:'Send a copy to my WhatsApp', off:'Stop WhatsApp copies', active:'Sends only to your WhatsApp',
+  confirm:'Send a copy to your WhatsApp only? Rico will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.',
+  paused:'Turn this schedule on before enabling WhatsApp copies.',
+};
 function openRicoScheduled(){
+  const wa = ricoScheduleWhatsAppWords();
   const days = t('routineDays'), isMac = window.RICOTTA_MAC_SHELL === true;
   // Only when alerts are really off: on the Mac, macOS is asked (the box appears only if it says no);
   // in a browser, this phone's push subscription decides.
@@ -157,7 +167,10 @@ function openRicoScheduled(){
     loaded = rows;
     list.className = 'sched-list';
     list.innerHTML = rows.length ? rows.map(r=>{ const next = routineNextLabel(r);
-      return `<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span><b dir="auto">${esc(r.text)}</b><small>${esc(routineLabel(r))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small>${next ? `<small class="sched-next">${esc(next)}</small>` : ''}</span>
+      const showWhatsApp = state.account === 'rozha' && r.account === 'rozha' && r.kind === 'prepare_order' &&
+        !r.runAt && (r.whatsappReview === true || r.whatsappReviewReady === true);
+      return `<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span><b dir="auto">${esc(r.text)}</b><small>${esc(routineLabel(r))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small>${next ? `<small class="sched-next">${esc(next)}</small>` : ''}${showWhatsApp && r.whatsappReview ? `<small>${esc(wa.active)}</small>` : ''}</span>
+      ${showWhatsApp ? `<button type="button" class="btn btn-ghost" data-sched-whatsapp="${esc(r.id)}">${esc(r.whatsappReview ? wa.off : wa.on)}</button>` : ''}
       ${r.runAt ? '' : `<input type="checkbox" role="switch" class="mem-switch" data-sched-on="${esc(r.id)}" ${r.enabled ? 'checked' : ''} aria-label="${esc(r.text)}">`}
       <button type="button" class="icon-btn" data-sched-edit="${esc(r.id)}" aria-label="${esc(t('schedEdit'))}">${ICON_EDIT_ITEM}</button>
       <button type="button" class="icon-btn danger" data-sched-del="${esc(r.id)}" aria-label="${esc(t('routineDelete'))}">${ICON_DELETE}</button></div>`; }).join('') : `<div class="empty-mini">${esc(t('schedNone'))}</div>`;
@@ -166,9 +179,22 @@ function openRicoScheduled(){
       const r = await api('rico-routines/' + b.dataset.schedOn, {method:'PUT', body:{enabled:on}});
       b.disabled = false;
       if(!r.ok){ b.checked = !on; toast(t('saveFailed'), 'warn'); return; }
-      b.closest('.mem-routine')?.classList.toggle('off', !on);
       haptic('selection');
+      load();
     });
+    list.querySelectorAll('[data-sched-whatsapp]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
+      const row = loaded.find(x=>x.id === b.dataset.schedWhatsapp);
+      if(!row || state.account !== 'rozha') return;
+      const enabled = !row.whatsappReview;
+      if(enabled && !row.enabled){ toast(wa.paused, 'warn'); return; }
+      if(enabled && !await showConfirm(esc(wa.confirm), {okLabel:wa.on})) return;
+      if(!el.isConnected || state.account !== 'rozha') return;
+      const r = await api('rico-routines/' + encodeURIComponent(row.id) + '/whatsapp-review', {method:'PUT', body:{enabled}});
+      if(!el.isConnected) return;
+      if(!r.ok){ toast(r.status === 404 ? wa.notReady : t('saveFailed'), 'warn'); return; }
+      toast(t('schedSaved'), 'ok');
+      load();
+    }));
     list.querySelectorAll('[data-sched-edit]').forEach(b=>b.onclick = ()=>showEdit(loaded.find(x=>x.id === b.dataset.schedEdit)));
     list.querySelectorAll('[data-sched-del]').forEach(b=>b.onclick = async ()=>withBusy(b, async ()=>{
       if(!await showConfirm(esc(t('schedDeleteAsk')), {okLabel:t('delete'), okClass:'btn-danger'})) return;

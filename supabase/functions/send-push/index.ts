@@ -31,7 +31,8 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders } from "../_shared/security.ts";
-import { clock12, type PastOrder, type RoutineKind, runRoutines } from "../_shared/routines.ts";
+import { clock12, type PastOrder, type RoutineKind, type ScheduledWhatsAppReview, runRoutines } from "../_shared/routines.ts";
+import { sendOrderReview, whatsAppReviewReady } from "../_shared/whatsapp-review.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC_KEY");
@@ -315,6 +316,35 @@ async function overdueTick() {
    Who may still use one: Rico on for that account (as ricoAccounts), and History too for a prepared
    order (it is worked out from past orders). A saved list without the role stops the routine quietly. */
 const STANDARD_ROLES = ["history", "assistant"];
+async function scheduledWhatsAppReview(review: ScheduledWhatsAppReview): Promise<{ status: string; error?: string }> {
+  if (!whatsAppReviewReady() || Date.now() >= review.deadlineMs) return { status: "skipped" };
+  // Read the current catalog, not any contact details. Abort the whole review if an item moved,
+  // disappeared, changed availability, or no longer has a known unit after the draft was made.
+  const items = must(await sb.from("app_items").select("id,name,unit_id,available,note")
+    .eq("supplier_id", review.supplierId).in("id", review.lines.map(l => l.itemId)), "review items") as any[];
+  if (items.length !== review.lines.length || items.some(item => item.available === false || !item.unit_id)) return { status: "skipped" };
+  const units = must(await sb.from("app_units").select("id,en,ku,ar").in("id", [...new Set(items.map(i => String(i.unit_id)))]), "review units") as any[];
+  const byItem = new Map(items.map(i => [String(i.id), i])), byUnit = new Map(units.map(u => [String(u.id), String(u.en || u.ku || u.ar || "")]));
+  const lines = review.lines.map(l => {
+    const item = byItem.get(l.itemId);
+    const note = typeof item?.note === "string" ? item.note.trim() : "";
+    return { ...l, name: String(item?.name ?? ""), unit: byUnit.get(String(item?.unit_id)) ?? "", ...(note ? { note } : {}) };
+  });
+  if (lines.some(l => !l.name || !l.unit)) return { status: "skipped" };
+
+  // Recheck the actual saved opt-in as late as possible: a pause, edit, or deleted routine wins
+  // over work that was already claimed but hasn't yet started its WhatsApp send.
+  const { data, error } = await sb.from("app_rico_routines").select("id")
+    .eq("id", review.routineId).eq("account", "rozha").eq("kind", "prepare_order")
+    .eq("enabled", true).eq("whatsapp_review", true).eq("last_run_day", review.day)
+    .eq("updated_at", review.updatedAt).maybeSingle();
+  if (error || !data || Date.now() >= review.deadlineMs) return { status: "skipped" };
+  const result = await sendOrderReview({
+    db: sb, supplierId: review.supplierId, supplierName: review.supplierName, lines,
+    key: `schedule:${review.routineId}:${review.day}:${review.supplierId}`,
+  });
+  return { status: result.status, ...(result.error ? { error: String(result.error) } : {}) };
+}
 async function routineTick() {
   const rows = must(await sb.from("app_accounts").select("id,roles"), "accounts") as any[];
   const has = (account: string, role: string) => {
@@ -324,6 +354,7 @@ async function routineTick() {
   };
   return await runRoutines(sb, {
     now: erbilNow(),
+    ...(whatsAppReviewReady() ? { whatsappReview: scheduledWhatsAppReview } : {}),
     canUse: (account: string, kind: RoutineKind) => ACCOUNTS.includes(account) && has(account, "assistant") && (kind !== "prepare_order" || has(account, "history")),
     history: async () => {
       const since = new Date(Date.now() - 60 * 86400_000).toISOString();

@@ -79,7 +79,7 @@ const db = {
     return q;
   },
 };
-let handler;
+let handler, whatsappReady = false, whatsappFixture = async () => { assert.fail('unexpected WhatsApp review'); };
 const environment = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'test', CRON_SECRET: 'test-cron-secret' };
 const deno = { env: { get: key => environment[key] }, serve(fn) { handler = fn; } };
 const source = (await readFile(new URL('../supabase/functions/send-push/index.ts', import.meta.url), 'utf8')).replace(/^import .*;\n/gm, '');
@@ -97,8 +97,8 @@ const fetchStub = async (url, init = {}) => {
   weatherCalls.push(String(url));
   return new Response(JSON.stringify(weather), { status: 200, headers: { 'content-type': 'application/json' } });
 };
-const { loadSubs, claimAlert, ricoSays, saysOnce, overdueTick, linesFor } = new Function('createClient', 'Deno', 'webpush', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'fetch', 'runRoutines', stripTypeScriptTypes(source) + '\nreturn { loadSubs, claimAlert, ricoSays, saysOnce, overdueTick, linesFor };')(
-  () => db, deno, { setVapidDetails() {}, sendNotification() { assert.fail('push must stay disabled without VAPID'); } }, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, fetchStub, runRoutines,
+const { loadSubs, claimAlert, ricoSays, saysOnce, overdueTick, linesFor, routineTick, erbilNow } = new Function('createClient', 'Deno', 'webpush', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'fetch', 'runRoutines', 'sendOrderReview', 'whatsAppReviewReady', stripTypeScriptTypes(source) + '\nreturn { loadSubs, claimAlert, ricoSays, saysOnce, overdueTick, linesFor, routineTick, erbilNow };')(
+  () => db, deno, { setVapidDetails() {}, sendNotification() { assert.fail('push must stay disabled without VAPID'); } }, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, fetchStub, runRoutines, (...args) => whatsappFixture(...args), () => whatsappReady,
 );
 reset();
 assert.deepEqual(await Promise.all([claimAlert('fixture-alert','cheer',null),claimAlert('fixture-alert','cheer',null)]),[true,false],'one alert claim wins concurrent retries');
@@ -168,3 +168,35 @@ reset();
 assert.equal((await linesFor(['order'], 'order_id,supplier_id')).length, 1001, 'every line, not the first 1000');
 
 console.log('Backend push smoke: PASS (failed reads never become alerts, undelivered alerts retry, every order line is read)');
+
+reset();
+const clock = erbilNow();
+const time = String(Math.floor(clock.minutes/60)).padStart(2,'0') + ':' + String(clock.minutes%60).padStart(2,'0');
+function reviewData(suffix, paused = false){
+  tables.app_items = [{id:'tomato',name:'Tomatoes',unit_id:'kg',available:true,supplier_id:'supplier',note:'firm only'}];
+  tables.app_units = [{id:'kg',en:'kg'}];
+  tables.app_suppliers = [{id:'supplier',name:'Fixture supplier',phone:'do-not-forward'}];
+  tables.app_order_lines = [{id:1,order_id:'order',item_id:'tomato',supplier_id:'supplier',qty:12}];
+  tables.app_rico_routines = [{id:suffix, account:'rozha', kind:'prepare_order', time, days:[clock.weekday], enabled:!paused,
+    whatsapp_review:true, last_run_day:null, supplier_ids:['supplier'], updated_at:new Date(Date.now()-3600000).toISOString()}];
+}
+reviewData('off');
+await routineTick();
+assert.ok(tables.app_rico_inbox.some(n=>n.kind==='routine_order'),'when globally off, ordinary drafts are still saved');
+whatsappReady = true;
+let reviewCount = 0;
+whatsappFixture = async args => {
+  reviewCount++;
+  assert.deepEqual(Object.keys(args).sort(), ['db','key','lines','supplierId','supplierName'],'do not pass supplier contacts to the transport');
+  assert.equal(args.key,'schedule:ok:'+clock.date+':supplier');
+  assert.deepEqual(args.lines,[{itemId:'tomato',name:'Tomatoes',unit:'kg',qty:12,note:'firm only'}]);
+  return {status:'sent'};
+};
+reviewData('ok');
+const reviewOutcome = await routineTick();
+assert.equal(reviewCount,1);
+assert.ok(reviewOutcome.some(row=>row.whatsappReview==='sent'));
+reviewData('paused',true);
+await routineTick();
+assert.equal(reviewCount,1,'disabled schedule never reaches the review transport');
+console.log('Cron schedule smoke PASS: feature switch, current catalog, stable key, no supplier contact, and disabled schedules.');
