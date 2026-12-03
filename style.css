@@ -4588,3 +4588,12 @@ html.mac-shell.dark.see-through.theme-glass{--g-window:#0e0c1cc4;--g-panel:#1a17
 .mac-thumb[data-thumb=glass]{--t-page:#EFEDFB;--t-side:#F8F7FE;--t-row:#FFFFFF;--t-line:rgba(75,63,178,.12);--t-text:rgba(75,63,178,.2);--t-pick:rgba(108,92,231,.24);--t-hero:linear-gradient(135deg,#8F7BFF,#6C5CE7 45%,#4F8DFF);--t-dot:#9FE0FF}
 [data-mode=dark] .mac-thumb[data-thumb=glass]{--t-page:#0E0C1C;--t-side:#1A1730;--t-row:#1A1730;--t-line:rgba(255,255,255,.1);--t-text:rgba(255,255,255,.18);--t-pick:rgba(143,123,255,.3);--t-hero:linear-gradient(135deg,#3B2F99,#24205E 55%,#1B2F6B);--t-dot:#8FDCFF}
 .mac-theme-preview[data-palette=glass] .order-hero{background:var(--hero);color:#fff}
+/* Ricotta Assistant's small glass orb wherever he appears (tabs, search, Admin, Receipts, What's New, theme preview). */
+span.rico-bot.rico-orb.rico-ic-orb{--size:18px;flex:none;vertical-align:middle;transform:none}
+span.rico-bot.rico-orb.rico-ic-orb svg{position:absolute;inset:0;width:100%;height:100%;transform:none}
+.navbtn .rico-ic-orb{--size:24px}
+@media (min-width:960px){.navbtn span.rico-ic-orb{--size:20px}}
+.mac-pv-nav .rico-ic-orb,.spot-ic .rico-ic-orb,.rr-rico .rico-ic-orb{--size:20px}
+.rr-state .rr-rico .rico-ic-orb{--size:26px}
+.set-ico .rico-ic-orb,.ad-tile .rico-ic-orb{--size:26px}
+.spot-ic:has(>.rico-ic-orb),.set-ico:has(>.rico-ic-orb),.ad-tile:has(>.rico-ic-orb){background:none!important;box-shadow:none}

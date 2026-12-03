@@ -44,7 +44,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await page.locator('[data-mac-picker]').click();
   assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty','glass']);
   assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
-  assert.equal(await page.locator('.mac-theme-preview .rico-spark').count(),1,'and Ricotta Assistant in the theme');
+  assert.equal(await page.locator('.mac-theme-preview .rico-ic-orb').count(),1,'and Ricotta Assistant in the theme');
   assert.equal(await page.locator('[data-mac-icon]').count(),9);
   assert.equal(await page.locator('[data-mac-icon=ricotta-mark]').count(),0,'Ricotta R is gone');
   await page.locator('[data-mac-theme=beauty]').click();

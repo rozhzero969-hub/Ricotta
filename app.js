@@ -3517,7 +3517,7 @@ function renderOrderHistory(){
   const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
   const tools = wipeBanner() + renderReportCard() + `<div class="hist-tools">
     <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
-    ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_SPARKLE}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
+    ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
   </div>`;
   if(!entries.length) return tools + emptyState(t('noHistory'), 'order');
   let lastDay = '';
@@ -4708,7 +4708,7 @@ function openMacPicker(trigger){
   preview.innerHTML = `<aside class="mac-pv-side"><span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span>
       ${nav.map((v, i)=>`<span class="mac-pv-nav${i === 0 ? ' on' : ''}">${NAV_ICONS[v]}<span>${esc(viewLabel(v))}</span></span>`).join('')}</aside>
     <div class="mac-pv-main">
-      <div class="mac-pv-bar"><b class="mac-pv-h">${esc(viewLabel('order'))}</b><span class="mac-pv-pill">$100 = 166,000</span><span class="mac-pv-pill lit tier-blaze">${renderStreakMark()} 54</span><span class="mac-pv-rico">${ICON_SPARKLE}<span>Ricotta Assistant</span></span></div>
+      <div class="mac-pv-bar"><b class="mac-pv-h">${esc(viewLabel('order'))}</b><span class="mac-pv-pill">$100 = 166,000</span><span class="mac-pv-pill lit tier-blaze">${renderStreakMark()} 54</span><span class="mac-pv-rico">${ICON_ORB}<span>Ricotta Assistant</span></span></div>
       <div class="hero-card order-hero"><div class="hero-copy"><div class="hero-eyebrow">${esc(t('heroEyebrow'))}</div>
         <div class="hero-stat"><span class="hero-count">3</span><span class="hero-word">${esc(t('heroStatWord')(3))}</span></div>
         <div class="hero-sub">${esc(t('heroSub')(23, 5))}</div></div>

@@ -230,7 +230,7 @@ function adminNeeds(){
 /* A coloured square like the iPhone's Settings icons, with the page's symbol in white. */
 const AD_COLOURS = {devices:'#007AFF', access:'#5856D6', time:'#FF9500', rico:'#1F7A4D', cloud:'#32ADE6', names:'#AF52DE', problems:'#FF3B30', security:'#34C759', health:'#30B0C7', catalog:'#FF9F0A', restore:'#8E8E93',
   lock:'#FF3B30', receipt:'#FF9500', transfer:'#30B0C7', history:'#34C759', receipts:'#FF9500', transfers:'#30B0C7'};
-const adSquare = key=>`<i class="set-ico adh-sq" style="background:${AD_COLOURS[key] || '#8E8E93'}" aria-hidden="true">${ADMIN_ICONS[key] || (key === 'rico' ? ICON_SPARKLE : NAV_ICONS[key] || ADMIN_ICONS.problems)}</i>`;
+const adSquare = key=>`<i class="set-ico adh-sq" style="background:${AD_COLOURS[key] || '#8E8E93'}" aria-hidden="true">${ADMIN_ICONS[key] || (key === 'rico' ? ICON_ORB : NAV_ICONS[key] || ADMIN_ICONS.problems)}</i>`;
 /* A row of the list: opens its page. value: only when it says something useful; alert: it needs a look. */
 function adRow(page, sub, value = '', alert = false){
   return `<button type="button" class="adh-row" data-admin-open="${page}">${adSquare(page)}<span class="adh-main"><b>${esc(t('adminPage_' + page))}</b><small>${esc(sub)}</small></span>${value ? `<span class="adh-val${alert ? ' alert' : ''}">${esc(value)}</span>` : ''}<i class="sheet-chevron" aria-hidden="true"></i></button>`;
@@ -553,7 +553,7 @@ const ACCESS_PEOPLE = ['rozha', 'yunis', 'ahmad'];
 function adminRoleName(account, roles = adminValue('roles')){
   return (account !== 'rozha' && roles?.roleNames?.[account]) || t('adRoleDefault_' + account);
 }
-const ACCESS_SCREENS = [['history', NAV_ICONS.history], ['manage', NAV_ICONS.manage], ['receipts', NAV_ICONS.receipts], ['transfers', NAV_ICONS.transfers], ['record', NAV_ICONS.record], ['assistant', ICON_SPARKLE]];
+const ACCESS_SCREENS = [['history', NAV_ICONS.history], ['manage', NAV_ICONS.manage], ['receipts', NAV_ICONS.receipts], ['transfers', NAV_ICONS.transfers], ['record', NAV_ICONS.record], ['assistant', ICON_ORB]];
 const ACCESS_ACTIONS = ['catalog', 'send', 'exports', 'notify'];
 function renderAdminAccess(){
   const r = adminValue('roles');
@@ -838,7 +838,7 @@ function renderAdminRico(){
       </details>
     </section>` : (adminData.failed.rico ? `<div class="ad-empty"><p>${esc(t('loadFailed'))}</p></div>` : loadingLines())}
     <section class="ad-card ad-rico-about">
-      <div class="ad-card-head">${adminTile(ICON_SPARKLE, 'green')}<div class="ad-card-title"><b>${esc(t('ricoName'))}</b></div></div>
+      <div class="ad-card-head">${adminTile(ICON_ORB, 'green')}<div class="ad-card-title"><b>${esc(t('ricoName'))}</b></div></div>
       <p>${esc(t('ricoAbout'))}</p>
       <p class="ad-small-print">${esc(t('ricoAboutPrivacy'))}</p>
     </section>`;

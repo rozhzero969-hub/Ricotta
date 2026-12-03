@@ -27,6 +27,9 @@ function ricoSparkSvg(color){
 
 }
 const ICON_SPARKLE = ricoSparkSvg('currentColor');
+/* Ricotta Assistant's glass orb (the same look as his screen), small, for every place that stands for him. */
+const ORB_GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="orb-shine" cx="15.5" cy="12" rx="9" ry="5.2" transform="rotate(-28 15.5 12)"/><circle class="orb-ring" cx="20" cy="20" r="19.2"/><path class="orb-rim" d="M8.6 33.1A17.6 17.6 0 0 0 36.6 25.3"/><circle class="orb-glint" cx="27.5" cy="10.5" r="1.4"/></svg>`;
+const ICON_ORB = `<span class="rico-bot rico-plain rico-orb rico-ic-orb" aria-hidden="true"><i class="orb-swirl"></i>${ORB_GLASS}</span>`;
 /* Back to the top (the round button beside the tab bar) and a check mark (success, chosen options). */
 const ICON_TO_TOP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/></svg>`;
 const ICON_LINK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4.5 4.5 0 0 0 6.4.4l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4-.4l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>`;

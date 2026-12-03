@@ -17,7 +17,7 @@ const rrNum = (n, d = 0)=> Number(n || 0).toLocaleString('en-US', {maximumFracti
 const rrMoney = (n, cur)=> cur === 'USD' ? '$' + rrNum(n, 3) : 'IQD ' + rrNum(n, 3);
 /* A unit as Ricotta Restaurant shows it: the size written "(×1000)" (the value stays "(1000×)"). */
 const rrUnitShow = label=> String(label || '').replace(/\(\s*([\d.,]+)\s*×\s*\)/, '(×$1)');
-const rrRico = ()=> `<span class="rr-rico" aria-hidden="true">${ICON_SPARKLE}</span>`;
+const rrRico = ()=> `<span class="rr-rico" aria-hidden="true">${ICON_ORB}</span>`;
 function rrFind(id){ return rr.data?.receipts.find(r=>r.id === id) || null; }
 function rrLimits(){ return rr.data?.helper?.limits || {}; }
 
