@@ -1,3 +1,4 @@
+import { sendOrderReview, whatsAppReviewReady } from "../supabase/functions/_shared/whatsapp-review.ts";
 import { issueWatchTicket, verifyWatchTicket } from '../supabase/functions/_shared/rico-watch.js';
 import { helperRoute, receiptsRoute } from '../supabase/functions/api/receipts.ts';
 import { stockView, transfersRoute } from '../supabase/functions/api/transfers.ts';
@@ -59,6 +60,11 @@ const db = {
     if (name === 'app_internal_check_account_pin') return { data: args.p_pin === '482916', error: null };
     if (name === 'app_internal_set_pin') return { data: pinResult, error: null };
     if (['app_internal_logout','app_internal_catalog_change','app_internal_device_command','app_internal_delete_order'].includes(name)) return {data:null,error:null};
+    if (name === 'app_internal_rico_send_reserve') {
+      const row = {id:tables.app_rico_orders.length+1,idem_key:args.p_key,reason:args.p_reason,status:'pending'};
+      tables.app_rico_orders.push(row);
+      return {data:{id:row.id},error:null};
+    }
     if (name === 'app_internal_save_order') return { data: saved, error: null };
     if (name === 'app_internal_streak_hit') return { data: { count: 1, best: 1, changed: true, milestone: false }, error: null };
     throw new Error(`Unexpected RPC ${name}`);
@@ -108,7 +114,7 @@ const environment = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERV
 const deno = { env: { get: key => environment[key] }, serve(fn) { handler = fn; } };
 globalThis.Deno = deno;
 const source = (await readFile(new URL('../supabase/functions/api/index.ts', import.meta.url), 'utf8')).replace(/^import .*;\n/gm, '');
-const { groupHistory } = new Function('issueWatchTicket', 'stockView', 'transfersRoute', 'recipesRoute', 'createClient', 'Deno', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'acceptsJson', 'monthKey', 'monthStart', 'turnstileConfig', 'verifyTurnstile', 'sameWords', 'reminderWords', 'saveMemory', 'saveRoutine', 'toRoutine', 'cleanRoutine', 'cleanTimeZone', 'clientIp', 'placeOf', 'checkLowStock', 'relinkedLowStock', 'rrReaderRoute', 'telegramWebhookAllowed', 'telegramWebhook', stripTypeScriptTypes(source) + '\nreturn { groupHistory };')( issueWatchTicket, stockView, transfersRoute, recipesRoute, () => db, deno, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson, monthKey, monthStart,turnstileConfig,verifyTurnstile, sameWords, async () => null, saveMemory, saveRoutine, toRoutine, cleanRoutine, cleanTimeZone, clientIp, placeOf, checkLowStock, relinkedLowStock, async () => null, telegramWebhookAllowed, telegramWebhook );
+const { groupHistory } = new Function('issueWatchTicket', 'stockView', 'transfersRoute', 'recipesRoute', 'createClient', 'Deno', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'acceptsJson', 'monthKey', 'monthStart', 'turnstileConfig', 'verifyTurnstile', 'sameWords', 'reminderWords', 'saveMemory', 'saveRoutine', 'toRoutine', 'cleanRoutine', 'cleanTimeZone', 'clientIp', 'placeOf', 'checkLowStock', 'relinkedLowStock', 'rrReaderRoute', 'telegramWebhookAllowed', 'telegramWebhook', 'sendOrderReview', 'whatsAppReviewReady', stripTypeScriptTypes(source) + '\nreturn { groupHistory };')( issueWatchTicket, stockView, transfersRoute, recipesRoute, () => db, deno, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson, monthKey, monthStart,turnstileConfig,verifyTurnstile, sameWords, async () => null, saveMemory, saveRoutine, toRoutine, cleanRoutine, cleanTimeZone, clientIp, placeOf, checkLowStock, relinkedLowStock, async () => null, telegramWebhookAllowed, telegramWebhook, sendOrderReview, whatsAppReviewReady );
 const call = (path, body, method = 'POST', auth = true) => handler(new Request(`https://example.supabase.co/functions/v1/api/${path}`, {
   method, headers: { 'content-type': 'application/json', ...(auth ? { 'x-session-token': token, 'x-device-id': 'device-1' } : {}) },
   ...(method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
@@ -116,6 +122,63 @@ const call = (path, body, method = 'POST', auth = true) => handler(new Request(`
 const mute = console.error;
 console.error = () => {};
 try {
+  reset();
+  {
+    const originalFetch = globalThis.fetch;
+    let providerCalls = 0, outcome = "ok";
+    globalThis.fetch = async (url, opts) => {
+      providerCalls++;
+      assert.match(String(url), /graph\.facebook\.com/);
+      const data = JSON.parse(opts.body);
+      assert.equal(data.to, "12025550100", "the server-owned review number, never the supplier phone");
+      assert.equal(data.text.body, "Ricotta order for Bakery:\n• Tomato: 2 kg (firm only)");
+      if(outcome === "network") throw new Error("cloud transport lost reply");
+      return Response.json({messages:[{id:"wamid.fixture"}]});
+    };
+    try {
+      const req = {cart:{tomato:2},revision:3,language:"en"};
+      assert.equal((await call('rico/orders/review-send',req)).status,404);
+      Object.assign(environment,{WHATSAPP_OWNER_REVIEW_ENABLED:"true",WHATSAPP_TOKEN:"fixture-"+"a".repeat(28),WHATSAPP_PHONE_ID:"1234567",WHATSAPP_TEST_TO:"+1 202 555 0100"});
+      tables.app_order_drafts = [{account:"rozha",cart:{tomato:2},revision:3}];
+      tables.app_items = [{id:"tomato",name:"Tomato",supplier_id:"supplier",unit_id:"kg",available:true,kind:"food",note:"firm only"}];
+      tables.app_suppliers = [{id:"supplier",name:"Bakery",phone:"+12025550199"}];
+      tables.app_units = [{id:"kg",en:"kg"}];
+      tables.app_rico_orders = [];
+      assert.equal((await call('rico/orders/review-send',req,'POST',false)).status,401);
+      tables.app_sessions[0].account="yunis";tables.app_devices[0].account="yunis";
+      assert.equal((await call('rico/orders/review-send',req)).status,403);
+      tables.app_sessions[0].account="rozha";tables.app_devices[0].account="rozha";
+      assert.equal((await call('rico/orders/review-send',{...req,to:"+12025550199"})).status,422);
+      assert.equal((await call('rico/orders/review-send',{...req,revision:2})).status,409);
+      assert.equal((await call('rico/orders/review-send',{...req,cart:{tomato:5}})).status,409);
+      assert.equal(providerCalls,0);
+      const sent = await call('rico/orders/review-send',req);
+      assert.equal(sent.status,200);
+      assert.deepEqual((await sent.json()).results,[{supplier:"Bakery",status:"sent"}]);
+      assert.equal((await (await call('rico/orders/review-send',req)).json()).results[0].status,'duplicate');
+      assert.equal(providerCalls,1);
+      assert.deepEqual(tables.app_order_drafts[0].cart,{tomato:2});
+      assert.equal(calls.some(x=>x.name==='app_internal_save_order'),false,'owner review is not a supplier send or order history');
+      outcome="network";
+      tables.app_order_drafts[0].revision=4;
+      assert.equal((await (await call('rico/orders/review-send',{...req,revision:4})).json()).results[0].status,'uncertain');
+      assert.equal((await (await call('rico/orders/review-send',{...req,revision:4})).json()).results[0].status,'duplicate');
+      assert.equal(providerCalls,2,'no automatic replay after a lost provider reply');
+      const routineId="507358ef-7913-4082-a0cf-79012f4cc0da";
+      tables.app_rico_routines=[{id:routineId,account:"rozha",kind:"prepare_order",run_at:null,enabled:true,whatsapp_review:false,updated_at:"2026-12-01T06:00:00.000Z"}];
+      assert.equal((await call('rico-routines/'+routineId+'/whatsapp-review',{enabled:true},'PUT')).status,200);
+      assert.equal(tables.app_rico_routines[0].whatsapp_review,true);
+      assert.equal(providerCalls,2,'opting in does not itself send an order');
+      assert.equal((await call('rico-routines/'+routineId,{enabled:false},'PUT')).status,200);
+      assert.equal(tables.app_rico_routines[0].whatsapp_review,false,'pausing clears the separate WhatsApp opt-in');
+      assert.equal((await call('rico-routines/'+routineId+'/whatsapp-review',{enabled:true},'PUT')).status,409);
+      assert.equal(providerCalls,2);
+
+    } finally {
+      globalThis.fetch=originalFetch;
+      for(const key of ['WHATSAPP_OWNER_REVIEW_ENABLED','WHATSAPP_TOKEN','WHATSAPP_PHONE_ID','WHATSAPP_TEST_TO']) delete environment[key];
+    }
+  }
   reset();
   assert.equal((await call('admin/diagnostics',null,'GET',false)).status,401);
   tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';

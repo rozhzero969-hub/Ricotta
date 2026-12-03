@@ -343,6 +343,14 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await assert.rejects(q(`select app_internal_rico_send_reserve('rozha','short','s','S','[]','',null,1,20)`),/Invalid send/);
  await assert.rejects(db.exec(`insert into app_rico_orders(account,supplier_name,lines,status) values('rozha','B','[{"q":1}]','queued');`),/status_check/);
  await db.exec("delete from app_rico_orders;");
+ // Owner review keeps its dedupe guard beyond the legacy 15-minute test-send window.
+ await db.exec(`insert into app_rico_orders(account,supplier_name,lines,reason,status,idem_key,created_at)
+   values ('rozha','Bakery','[{"qty":1}]','WhatsApp owner review','uncertain',repeat('e',64),now()-interval '20 minutes');`);
+ await assert.rejects(db.exec(`insert into app_rico_orders(account,supplier_name,lines,reason,status,idem_key)
+   values ('rozha','Bakery','[{"qty":1}]','WhatsApp owner review','pending',repeat('e',64));`),/owner_review_idem_idx/);
+ await db.exec("delete from app_rico_orders;");
+ await assert.rejects(db.exec(`insert into app_rico_routines(account,kind,text,time,days,supplier_ids,whatsapp_review)
+   values('yunis','prepare_order','fixture','08:00',array[1],array['sup-1'],true);`),/owner_whatsapp_review_check/);
  // F20: Admin's AI totals come from each reply's tries; a voice message read by Gemini counts as Gemini.
  await db.exec(`insert into app_assistant_usage(device_id,account,model,kind,input_tokens,output_tokens,attempts) values
   ('r-phone','rozha','gemini-3.5-flash','chat',150,12,'[{"provider":"anthropic","model":"claude-haiku-5-5","input":100,"output":0,"answered":false,"outcome":"busy"},{"provider":"gemini","model":"gemini-3.5-flash","input":50,"output":12,"answered":true,"outcome":"working"}]'),

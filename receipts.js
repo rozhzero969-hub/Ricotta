@@ -939,7 +939,9 @@ function rrComboBind(input, names, onPick, extra, locked){
   pop.addEventListener('pointermove', e=>{
     if(e.pointerType !== 'mouse') return;
     const o = e.target.closest('[data-i]');
-    if(o && +o.dataset.i !== hi && !blocked(shown[+o.dataset.i])){ hi = +o.dataset.i; mark(false); }
+    if(!o) return;
+    const next = blocked(shown[+o.dataset.i]) ? -1 : +o.dataset.i;
+    if(next !== hi){ hi = next; mark(false); }
   });
   const open = q=>{
     const choices = typeof names === 'function' ? names(q) : names;
@@ -949,7 +951,11 @@ function rrComboBind(input, names, onPick, extra, locked){
     pop.hidden = false; input.setAttribute('aria-expanded', 'true'); paint();
   };
   const close = ()=>{ pop.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
-  const pick = n=>{ if(blocked(n)) return; picked = n; input.value = n; close(); onPick(n, false); };
+  const pick = n=>{
+    // Leaving a stocked neighbor selected when a locked row was clicked could let Enter pick it.
+    if(blocked(n)){ hi = -1; mark(false); return; }
+    picked = n; input.value = n; close(); onPick(n, false);
+  };
   // A click (or Tab) on a box shows the whole list, the chosen one marked; nothing is selected. The first
   // letter typed starts a new search in place of the chosen name; Delete clears it.
   input.addEventListener('focus', ()=>{ open(''); });

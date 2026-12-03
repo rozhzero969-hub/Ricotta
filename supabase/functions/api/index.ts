@@ -81,6 +81,7 @@ import { imageProxy } from "./rico-web.ts";
 import { sameWords, saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
 import { reminderWords } from "./routine-words.ts";
 import { cleanRoutine } from "../_shared/routines.ts";
+import { sendOrderReview, whatsAppReviewReady, type ReviewOrderLine } from "../_shared/whatsapp-review.ts";
 import { recipesRoute } from "./recipes.ts";
 import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
@@ -477,6 +478,56 @@ async function readDraft(account: Account) {
   if (error) throw error;
   return { cart: data?.cart ?? {}, revision: data?.revision ?? 0, conflicts: [] };
 }
+// Only explicit owner commands in the first-party composer use this route. Never entered from
+// the model, an old chat, or an inbox question. Validate the exact synchronized cart before sending.
+async function reviewDraftOrder(s: Session, b: any) {
+  if (!isRozha(s) || !can(s, "assistant") || !can(s, "send")) return fail("forbidden", 403);
+  if (!whatsAppReviewReady()) return fail("review_not_enabled", 404);
+  if (!b || Object.keys(b).some((k) => !["cart", "revision", "language"].includes(k)) ||
+      !Number.isSafeInteger(b.revision) || b.revision < 0 || !b.cart || typeof b.cart !== "object" || Array.isArray(b.cart)) {
+    return fail("invalid_order", 422);
+  }
+  const cart: Record<string, unknown> = b.cart;
+  const ids = Object.keys(cart);
+  if (!ids.length || ids.length > 100 || ids.some((id) => !id || id.length > 120 ||
+      typeof cart[id] !== "number" || !validQuantity(cart[id] as number))) return fail("invalid_order", 422);
+  const matches = (d: Awaited<ReturnType<typeof readDraft>>) => d.revision === b.revision &&
+    Object.keys(d.cart).length === ids.length && ids.every((id) => Object.hasOwn(d.cart, id) && d.cart[id] === cart[id]);
+  if (!matches(await readDraft(s.account))) return fail("draft_changed", 409);
+  const { data: items, error: itemError } = await app("items").select("id,name,supplier_id,unit_id,available,kind,note").in("id", ids);
+  if (itemError) return fail("catalog_unavailable", 503);
+  if (!items || items.length !== ids.length || items.some((i: any) => !i.supplier_id || !i.unit_id || i.available === false || i.kind === "expenses")) {
+    return fail("invalid_catalog", 422);
+  }
+  const suppliers = [...new Set(items.map((i: any) => i.supplier_id))];
+  if (suppliers.length > 5) return fail("invalid_order", 422);
+  const units = [...new Set(items.map((i: any) => i.unit_id))];
+  const [a, u] = await Promise.all([
+    app("suppliers").select("id,name").in("id", suppliers),
+    app("units").select("id,en,ku,ar").in("id", units),
+  ]);
+  if (a.error || u.error) return fail("catalog_unavailable", 503);
+  if (a.data.length !== suppliers.length || u.data.length !== units.length) return fail("invalid_catalog", 422);
+  const language = b.language === "ku" || b.language === "ar" ? b.language : "en";
+  const unitLabel = new Map<string, string>(u.data.map((x: any) => [x.id, String(x[language] || x.en || "")]));
+  const groups = a.data.map((supplier: any) => ({ supplier, lines: items.filter((i: any) => i.supplier_id === supplier.id)
+    .map((i: any): ReviewOrderLine => ({itemId:i.id, name:i.name, unit:unitLabel.get(i.unit_id) ?? "", qty:cart[i.id] as number, note:typeof i.note === "string" ? i.note : undefined})) }));
+  if (groups.some(({ supplier, lines }: any) => !supplier.name?.trim() || lines.some((l: ReviewOrderLine) => !l.name?.trim() || !l.unit))) {
+    return fail("invalid_catalog", 422);
+  }
+  // Re-read after the catalog lookup; do not clear the cart or mark anything as a supplier order.
+  if (!matches(await readDraft(s.account))) return fail("draft_changed", 409);
+  const results = [];
+  for (const { supplier, lines } of groups) {
+    if (!matches(await readDraft(s.account))) {
+      results.push({ supplier: supplier.name, status: "failed", error: "draft_changed" });
+      continue;
+    }
+    results.push(await sendOrderReview({ db, supplierId:supplier.id, supplierName:supplier.name, lines, key:`manual:${b.revision}`, language }));
+  }
+  return json({ results });
+}
+
 /* The archive: one summary per finished month, newest first. */
 async function listMonths(limit = 24) {
   const { data, error } = await app("month_summaries").select("month,data").order("month", { ascending: false }).limit(limit);
@@ -1133,6 +1184,11 @@ Deno.serve(async (req) => {
       if (!can(s, "transfers")) return fail("forbidden", 403);
       return (await transfersRoute({ db, json, fail, account: s.account, rozha }, M, path, b)) ?? fail("not_found", 404);
     }
+    if (M === "POST" && path === "rico/orders/review-send") {
+      if (!isRozha(s)) return fail("forbidden", 403);
+      const limited = await requestLimit([`account:${s.account}:owner_order_review`], [12]);
+      return limited ?? await reviewDraftOrder(s, b);
+    }
     if (M === "GET" && path === "draft") return json(await readDraft(s.account));
     if (M === "PUT" && path === "draft") {
       const changes = b.changes;
@@ -1459,10 +1515,14 @@ Deno.serve(async (req) => {
     // manages their own; Rozh sees and can change all.
     if (path.startsWith("rico-routines") && !can(s, "assistant")) return fail("forbidden", 403);
     if (path === "rico-routines" && M === "GET") {
-      let q = app("rico_routines").select("id,account,kind,text,supplier_ids,time,days,enabled,last_run_day,run_at,created_at").order("created_at");
+      let q = app("rico_routines").select("*").order("created_at");
       if (!isRozha(s)) q = q.eq("account", s.account);
       const { data, error } = await q;
-      return error ? fail("load_failed", 500) : json((data ?? []).map(toRoutine));
+      return error ? fail("load_failed", 500) : json((data ?? []).map((row: any) => ({
+        ...toRoutine(row),
+        ...(isRozha(s) && row.account === "rozha" && row.kind === "prepare_order" && typeof row.whatsapp_review === "boolean"
+          ? { whatsappReviewReady: whatsAppReviewReady() } : {}),
+      })));
     }
     if (path === "rico-routines" && M === "POST") {
       const c = cleanRoutine({ kind: b.kind, text: b.text, time: b.time, days: b.days, supplier_ids: b.supplierIds, run_at: b.runAt });
@@ -1471,6 +1531,20 @@ Deno.serve(async (req) => {
       const r = await saveRoutine(db, s.account, c.value);
       return r.error === "too_many" ? fail("too_many", 409) : r.error === "invalid_input" ? fail("invalid_input") : r.error ? fail("save_failed", 500) : json({ routine: r.routine });
     }
+    if ((m = path.match(/^rico-routines\/([0-9a-f-]{36})\/whatsapp-review$/)) && M === "PUT") {
+      if (!isRozha(s) || !can(s,"send")) return fail("forbidden", 403);
+      if (!b || typeof b.enabled !== "boolean" || Object.keys(b).length !== 1) return fail("invalid_input");
+      if (b.enabled && !whatsAppReviewReady()) return fail("review_not_enabled", 404);
+      const { data: row, error: readError } = await app("rico_routines").select("*").eq("id", m[1]).eq("account", s.account).maybeSingle();
+      if (readError) return fail("load_failed", 503);
+      if (!row || row.kind !== "prepare_order" || row.run_at) return fail("not_found", 404);
+      if (typeof row.whatsapp_review !== "boolean") return fail("review_not_enabled", 404);
+      if (b.enabled && row.enabled !== true) return fail("schedule_changed", 409);
+      if (row.whatsapp_review === b.enabled) return ok();
+      const { data, error } = await app("rico_routines").update({ whatsapp_review: b.enabled, updated_at: nowIso() })
+        .eq("id", row.id).eq("account",s.account).eq("updated_at",row.updated_at).select("id");
+      return error ? fail("save_failed", 503) : data?.length ? ok() : fail("schedule_changed",409);
+    }
     if ((m = path.match(/^rico-routines\/([0-9a-f-]{36})$/)) && (M === "PUT" || M === "DELETE")) {
       const owned = (q: any) => isRozha(s) ? q : q.eq("account", s.account);
       if (M === "DELETE") {
@@ -1478,7 +1552,11 @@ Deno.serve(async (req) => {
         return error ? fail("save_failed", 500) : data?.length ? ok() : fail("not_found", 404);
       }
       if (typeof b.enabled === "boolean" && Object.keys(b).length === 1) {
-        const { data, error } = await owned(app("rico_routines").update({ enabled: b.enabled, updated_at: nowIso() }).eq("id", m[1])).select("id");
+        const { data: routine, error: loadError } = await owned(app("rico_routines").select("*").eq("id", m[1])).maybeSingle();
+        if (loadError) return fail("load_failed",503);
+        if (!routine) return fail("not_found",404);
+        const changes = { enabled:b.enabled, updated_at:nowIso(), ...(routine.whatsapp_review === true ? {whatsapp_review:false} : {}) };
+        const { data, error } = await owned(app("rico_routines").update(changes).eq("id", m[1]).eq("updated_at",routine.updated_at)).select("id");
         return error ? fail("save_failed", 500) : data?.length ? ok() : fail("not_found", 404);
       }
       if (typeof b.text !== "string" || Object.keys(b).some(k => !["text", "time", "days", "runAt"].includes(k))) return fail("invalid_input");
@@ -1492,7 +1570,7 @@ Deno.serve(async (req) => {
       if ("error" in c) return fail("invalid_input");
       // New words: Rico writes the message again (the old one is dropped if he can't).
       const message = row.kind === "prepare_order" || sameWords(row.text, c.value.text) ? row.message ?? null : await reminderWords(db, c.value.text, row.kind);
-      let q = owned(app("rico_routines").update({ ...c.value, message, updated_at: nowIso() }).eq("id", m[1]).eq("updated_at", row.updated_at));
+      let q = owned(app("rico_routines").update({ ...c.value, message, updated_at: nowIso(), ...(row.whatsapp_review === true ? {whatsapp_review:false} : {}) }).eq("id", m[1]).eq("updated_at", row.updated_at));
       if (row.run_at) q = q.is("last_run_day", null);
       const { data, error } = await q.select("id");
       return error ? fail("save_failed", 500) : data?.length ? ok() : fail("schedule_changed", 409);

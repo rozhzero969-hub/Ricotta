@@ -132,9 +132,21 @@ async function run(){
     assert.equal(await emptyManual.getAttribute('aria-disabled'),'true');
     assert.match(await emptyManual.innerText(),/Out of stock/);
     assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'a locked top result is not highlighted');
+    const stockedNeighbor = page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture barley flakes',{exact:true})});
+    await stockedNeighbor.hover();
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),await stockedNeighbor.getAttribute('id'),'a stocked row is highlighted on hover');
+    await emptyManual.hover();
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'hovering measured zero clears a previously highlighted stocked neighbor');
+    // Also check a click with no new mouse hover, as on touch. The option stays visible but the input
+    // loses the previous keyboard highlight, so the next Enter cannot pick a different item.
+    await manualItem.press('ArrowDown');
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),await stockedNeighbor.getAttribute('id'));
+    await emptyManual.dispatchEvent('click');
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'a disabled click clears a stale keyboard highlight too');
     await emptyManual.click({force:true});
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'mouse cannot add the locked item or its stocked neighbor');
     await manualItem.press('Enter');
-    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'neither mouse nor keyboard can add measured zero stock');
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'Enter does not add measured zero stock or an old highlight');
     await manualItem.press('ArrowDown');
     const chosenManual = await manualItem.getAttribute('aria-activedescendant');
     assert.notEqual(chosenManual,null,'the keyboard can still choose the available match');

@@ -143,3 +143,37 @@ assert.ok(retryRow.last_run_day);
 const retryTags = retryDB.writes.filter(x=>x.table==='app_rico_inbox').map(x=>x.rows[0].dedupe_key);
 assert.equal(new Set(retryTags).size,1,'retry updates the same inbox delivery, never a second reminder');
 console.log('Rico routines PASS: ask kind writes routine_ask with its question, one-off reminders (in seconds, at a time, tomorrow) fire once and go, checked input, due within 3 hours once a day, roles, usual order from real orders, only the person\'s own inbox and push, never sent to a supplier');
+
+const reviewAt = Date.parse('2026-11-14T06:02:00Z');
+const reviewRow = {...rows[1], last_run_day:null, updated_at:'2026-11-14T05:59:30Z', whatsapp_review:true};
+const deliveries = [];
+const opted = fakeDb([{...reviewRow}]);
+const reviewDeps = deps({
+  nowMs:reviewAt,
+  whatsappReview:async review=>{
+    assert.ok(opted.writes.some(w=>w.rows?.[0]?.kind === 'routine_order'), 'the in-app draft is saved first');
+    deliveries.push(review);
+    return {status:'failed',error:'window_closed'};
+  }
+});
+await Promise.all([R.runRoutines(opted,reviewDeps),R.runRoutines(opted,reviewDeps)]);
+assert.equal(deliveries.length,1,'concurrent cron runs have a single winner');
+assert.deepEqual(deliveries[0].lines,[{itemId:'basil',qty:3},{itemId:'tom',qty:12}]);
+assert.equal(deliveries[0].day,'2026-11-14');
+assert.match(opted.writes.flatMap(w=>w.rows ?? []).find(w=>w.dedupe_key.endsWith('|whatsapp-status')).body_en, /test number/);
+assert.deepEqual(await R.runRoutines(opted,reviewDeps),{skipped:'nothing due'},'closed WhatsApp window cannot cause an automatic retry');
+
+for (const [label,row,ch] of [
+  ['existing unmarked routine', {...reviewRow,whatsapp_review:undefined}, {}],
+  ['opted out', {...reviewRow,whatsapp_review:false}, {}],
+  ['non-owner even with a bad DB record', {...reviewRow,account:'yunis'}, {}],
+  ['newly enabled after the schedule time', {...reviewRow,updated_at:'2026-11-14T06:00:45Z'}, {}],
+  ['at the five-minute boundary', {...reviewRow}, {now:now(9*60+5),nowMs:reviewAt+3*60000}],
+  ['global switch off', {...reviewRow}, {whatsappReview:undefined}],
+]){
+  const fixture=fakeDb([row]);
+  await R.runRoutines(fixture,{...reviewDeps,...ch});
+  assert.ok(fixture.writes.some(w=>w.rows?.[0]?.kind === 'routine_order'),label+': normal draft still created');
+}
+assert.equal(deliveries.length,1,'only explicit timely opt-in reaches the callback');
+console.log('Rico review schedules PASS: owner opt-in, late/edited skip, concurrent claim, retained draft, and private status');
