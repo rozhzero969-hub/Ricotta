@@ -22,11 +22,12 @@ import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readSecret } from "./keychain.mjs";
 import { captureWatchFrame, humanizePointer, markWatched, pointerHeader, setupWatchCursor, startWatchServer } from "./watch.mjs";
+import { openResearchReceipt, paintResearchReceipt, researchChunks, researchDay, researchLines, researchSummary, setResearchDate, verifiedResearchRow } from "./research-view.mjs";
 import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt, sameTransfer } from "./safety.mjs";
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-02.4";
+const VERSION = "2026-12-03.1";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -1071,13 +1072,10 @@ async function readPrices({ auto }) {
 }
 
 /* ---------- Invoice research (asked in a Rico chat, rico-research.ts) ----------
-   Goes through the receipts the server listed, one by one, on Ricotta Restaurant's Invoices page (the
-   supplier's tab, then the receipt's row) while Rozh watches in the chat, reads each one's lines again,
-   saves them like the other invoice reads, and says how far he is: receipts checked, suppliers done,
-   how many of the asked items he found. Read only: nothing is changed in Ricotta Restaurant. */
+   Open Ricotta Restaurant first, then read the selected ranges and receipts with its signed-in
+   read-only endpoints. Native date/receipt clicks are only used when they can be verified. The viewer
+   shows a labeled read-only preview of those same receipts if the native list can't open a row. */
 async function research(job) {
-  // Started just for this, Rico's browser is still blank: he opens Ricotta Restaurant and signs in first
-  // (his reads use that sign-in). If it isn't ready the first time, once more before giving up.
   for (let attempt = 1; attempt <= 2; attempt++) {
     const r = await researchOnce(job, attempt);
     if (r !== "retry") return;
@@ -1087,64 +1085,92 @@ async function research(job) {
   }
 }
 async function researchOnce(job, attempt) {
-  const plan = Array.isArray(job.plan) ? job.plan : [], items = (job.items ?? []).map((x) => String(x).toLowerCase());
+  const plan = Array.isArray(job.plan) ? job.plan : [], items = (job.items ?? []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
   log(`research: going through ${plan.length} receipt(s)`);
-  const send = (what, body) => api(`helper/research/${job.id}/${what}`, { method: "POST", body }).catch((e) => { log("research report:", e.message); return null; });
-  const found = {};
-  let checked = 0, last = null;
+  const send = (what, body) => api(`helper/research/${job.id}/${what}`, { method: "POST", body, timeout: 8000, retries: 0 })
+    .catch((e) => { log("research report:", e.message); return null; });
+  let checked = 0, last = null, native = null;
   try {
-    // Ricotta Restaurant's Invoices page first: this opens the site and signs Rico in.
+    const chunks = researchChunks(plan, job), seenIds = new Set(), rowsByMonth = new Map();
     await go("/inventory/invoices", null);
     await rrToken(true);
-    await page.getByRole("button", { name: exact("Purchases") }).first().waitFor({ timeout: 15_000 }).catch(() => {});
-    // Each month's list once: the summary rows the save needs.
-    const rowsBy = new Map();
-    for (const month of [...new Set(plan.map((r) => String(r.date).slice(0, 7)))]) {
-      const [y, m] = month.split("-").map(Number);
-      const to = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
-      const j = await rrGet(`/api/v1/purchasing/receipts/summary?status=open&date_from=${month}-01&date_to=${to}&limit=2000`);
-      for (const row of Array.isArray(j?.rows) ? j.rows : []) rowsBy.set(String(row.id), row);
-    }
+    await page.getByRole("button", { name: exact("Purchases") }).first().waitFor({ timeout: 5000 }).catch(() => {});
+    let monthOnScreen = null, supplierOnScreen = null;
     for (const r of plan) {
+      const date = researchDay(r.date), month = date.slice(0, 7), range = chunks.get(month);
+      const id = String(r.id);
+      if (seenIds.has(id)) throw new Error("The same invoice appeared twice in the research plan.");
+      seenIds.add(id);
       const doneSupplier = last && r.supplier !== last ? last : null;
       last = r.supplier;
-      // "Now: <supplier> #<invoice>" goes out while he moves; it doesn't hold him up.
-      const said = send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, ...(doneSupplier ? { supplier_done: doneSupplier } : {}) });
-      // On the screen: the supplier's tab, then the receipt's row (when this month's list shows it).
-      await page.keyboard.press("Escape").catch(() => {});
-      const tab = page.getByRole("button", { name: exact(r.supplier) }).first();
-      if (await tab.count().catch(() => 0)) await tab.click({ timeout: 4000 }).catch(() => {});
-      const row = page.locator("tr, [role=row], li").filter({ hasText: new RegExp(`#${String(r.invoice).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![0-9])`) }).first();
-      // The lines are read while the row opens on the screen.
-      const reading = rrGet(`/api/v1/purchasing/receipts/${encodeURIComponent(r.id)}/lines`).catch(() => null);
-      if (await row.count().catch(() => 0)) { await row.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {}); await row.click({ timeout: 4000 }).catch(() => {}); await sleep(450); }
-      const lines = await reading;
-      if ((await said)?.stop) { log("research stopped"); return; }
-      const got = Array.isArray(lines) ? lines : lines?.lines ?? [];
-      const raw = rowsBy.get(String(r.id));
-      const saving = raw ? api("helper/invoices/save", { method: "POST", body: { invoices: [{ row: raw, lines: got }] } }).catch((e) => log("research save:", e.message)) : null;
-      const add = {};
-      for (const l of got) {
-        const name = String(l?.item_name ?? "");
-        if (items.length && !items.some((i) => name.toLowerCase().includes(i))) continue;
-        if (!items.length) continue;
-        add[name] = (add[name] ?? 0) + (Number(l?.quantity) || 0);
-        found[name] = (found[name] ?? 0) + (Number(l?.quantity) || 0);
+      const current = { supplier: r.supplier, invoice: r.invoice, date }, visual = { ...current, number: checked + 1, total: plan.length };
+      const progress = await send("progress", { checked, current, ...(doneSupplier ? { supplier_done: doneSupplier } : {}) });
+      if (progress?.stop) { log("research stopped"); return; }
+      if (!progress) throw new Error("Ricotta Orders couldn't confirm that the invoice research is still running.");
+      await native?.close().catch(() => {});
+      native = null;
+      await paintResearchReceipt(page, RR, visual);
+      if (month !== monthOnScreen) { monthOnScreen = month; supplierOnScreen = null; }
+      if (!rowsByMonth.has(month)) {
+        const found = await rrGet(researchSummary(range));
+        if (!Array.isArray(found?.rows)) throw new Error("Ricotta Restaurant didn't return a valid invoice list for the requested dates.");
+        rowsByMonth.set(month, new Map(found.rows.map(row => [String(row.id), row])));
       }
+      const raw = rowsByMonth.get(month).get(id);
+      if (!verifiedResearchRow(raw, r)) throw new Error(`Invoice #${r.invoice} on ${date} could not be verified in Ricotta Restaurant for the requested dates.`);
+
+      const changedTab = supplierOnScreen !== r.supplier;
+      let ownTab = false;
+      if (changedTab) {
+        const tab = page.getByRole("button", { name: exact(r.supplier) });
+        if (await tab.count().catch(() => 0) === 1) { ownTab = await tab.click({ timeout: 1300 }).then(() => true, () => false); }
+        if (!ownTab) {
+          // Suppliers without their own tab appear under Purchases.
+          const purchases = page.getByRole("button", { name: exact("Purchases") });
+          if (await purchases.count().catch(() => 0) === 1) await purchases.click({ timeout: 1300 }).catch(() => {});
+        }
+        supplierOnScreen = r.supplier;
+      }
+      // Switching tabs may reload the list with its own default filters; prove identity before any click.
+      const monthCommitted = await setResearchDate(page, RR, range).catch(() => false);
+      native = await openResearchReceipt(page, RR, r, { waitMs: changedTab && monthCommitted ? 2600 : 0 }).catch(() => null);
+      if (!native && ownTab) {
+        const purchases = page.getByRole("button", { name: exact("Purchases") });
+        if (await purchases.count().catch(() => 0) === 1) {
+          await purchases.click({ timeout: 1300 }).catch(() => {});
+          const ready = await setResearchDate(page, RR, range).catch(() => false);
+          native = await openResearchReceipt(page, RR, r, { waitMs: ready ? 2200 : 0 }).catch(() => null);
+        }
+      }
+      const got = researchLines(await rrGet(`/api/v1/purchasing/receipts/${encodeURIComponent(id)}/lines`), raw);
+      const matching = items.length ? got.filter(l => items.some(i => String(l.item_name).toLowerCase().includes(i))) : got;
+      const add = Object.create(null);
+      if (items.length) for (const l of matching) {
+        const name = String(l.item_name);
+        add[name] = (add[name] ?? 0) + Number(l.quantity);
+      }
+      await paintResearchReceipt(page, RR, { ...visual, native: !!native, lines: matching.map(l => ({
+        item: String(l.item_name).slice(0, 150), qty: Number(l.quantity), unit: String(l.unit_label ?? "").slice(0, 40),
+      })) });
+
+      // Don't call a receipt checked until the validated lines arrived and the copy used by the answer was saved.
+      const saved = await api("helper/invoices/save", { method: "POST", body: { invoices: [{ row: raw, lines: got }] } });
+      if (saved?.saved !== 1) throw new Error("Ricotta Orders did not confirm saving the verified invoice lines.");
       checked++;
-      // The save lands before the count moves on, so the answer at the end reads what he just saw.
-      await saving;
-      const next = await send("progress", { checked, current: { supplier: r.supplier, invoice: r.invoice }, found: add });
+      const next = await send("progress", { checked, current, found: add });
       if (next?.stop) { log("research stopped:", next.status); return; }
+      if (!next) throw new Error("Ricotta Orders couldn't confirm the receipt research progress.");
+      await sleep(650); // give both local and remote viewers time to show this verified receipt
     }
-    await page.keyboard.press("Escape").catch(() => {});
     await send("done", { ok: true, checked, ...(last ? { supplier_done: last } : {}) });
     log(`research: ${checked} receipt(s) checked`);
   } catch (e) {
-    // Nothing checked yet on the first try (the site or the sign-in wasn't ready): one more go.
     if (attempt === 1 && checked === 0 && !(e instanceof Stop)) { log("research:", e.message); return "retry"; }
     log("research failed:", e.message);
-    await send("done", { ok: false, error: String(e.message).split("\n")[0] });
+    await send("done", { ok: false, checked, error: String(e.message).split("\n")[0] });
+  } finally {
+    await native?.close().catch(() => {});
+    await paintResearchReceipt(page, RR).catch(() => {});
   }
 }
 

@@ -47,7 +47,10 @@ const db = fakeDb({
 });
 
 // 1. The month's list: every new receipt is asked for, the cancelled one is removed.
-let r = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1000), rr('b', '2026-11-10', 2000), rr('old', '2026-10-30', 9)] });
+const wrongPeriod = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1000), rr('b', '2026-11-10', 2000), rr('old', '2026-10-30', 9)] });
+assert.equal(wrongPeriod.status,400);
+assert.ok(db.tables.app_rr_invoices.some((x)=>x.id==='gone'),'a mixed-date POS response cannot erase kept invoices');
+let r = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1000), rr('b', '2026-11-10', 2000)] });
 assert.equal(r.status, 200);
 assert.deepEqual(r.body.need.sort(), ['a', 'b']);
 assert.equal(r.body.removed, 1);

@@ -9,6 +9,7 @@ import "../_shared/search.js";
 import "../_shared/recipe-cost.js";
 import { catalogOf } from "./receipts.ts";
 import { readMonthNow, erbilDay, prevMonth } from "./rr-reader.ts";
+import { explicitResearchDates, researchRange } from "./rico-research-dates.ts";
 
 type Emit = (event: Record<string, unknown>) => void;
 const search = (globalThis as any).RicottaSearch;
@@ -30,21 +31,24 @@ const monthEnd = (month: string) => { const [y, m] = month.split("-").map(Number
 export async function invoicesFor(db: any, months: string[], read = readMonthNow) {
   const out: any[] = [];
   let notSetUp = false;
+  const unavailableMonths: string[] = [];
   for (const month of months) {
-    const q = () => db.from("app_rr_invoices").select("id,entry_date,invoice_number,supplier_name,currency,rate,total,delivery_fee,paid,lines,read_at")
+    const q = () => db.from("app_rr_invoices").select("id,entry_date,invoice_number,supplier_name,currency,rate,total,delivery_fee,paid,line_count,lines,read_at")
       .gte("entry_date", `${month}-01`).lte("entry_date", monthEnd(month)).limit(3000);
     let { data, error } = await q();
     if (error) throw error;
     if (!(data ?? []).length && month <= erbilDay().slice(0, 7)) {
-      const r: any = await read(db, month, { catalogOf });
-      if (r?.error === "not_set_up") notSetUp = true;
-      else ({ data, error } = await q());
+      const r: any = await Promise.resolve().then(() => read(db, month, { catalogOf })).catch(() => ({ error: "failed" }));
+      if (r?.error) {
+        notSetUp ||= r.error === "not_set_up";
+        unavailableMonths.push(month);
+      } else ({ data, error } = await q());
       if (error) throw error;
     }
     out.push(...(data ?? []));
   }
   // Every amount in IQD (a USD receipt is kept in IQD by Ricotta Restaurant; marked paid_in USD).
-  return { rows: RC ? RC.invoicesInIqd(out) : out, notSetUp };
+  return { rows: RC ? RC.invoicesInIqd(out) : out, notSetUp, unavailableMonths };
 }
 
 /* ---------- invoice_report ---------- */
@@ -64,9 +68,16 @@ export function reportTotals(rows: any[]) {
 }
 export async function invoiceReport(db: any, w: any, a: any, emit: Emit, read = readMonthNow) {
   if (!w.can.receipts && !w.can.transfers) return NO_ACCESS;
-  const month = monthOf(a?.month);
-  const { rows: all, notSetUp } = await invoicesFor(db, [month], read);
+  const today = erbilDay(), explicit = explicitResearchDates(w.latestReceiptRequest, a, today);
+  if (explicit && !explicit.month && explicit.period !== "last_month" && explicit.period !== "this_month") {
+    return { error: "use_invoice_research", note: "For the requested exact date, range or year, use invoice_research with the original period. Do not run a monthly report instead." };
+  }
+  let month;
+  try { month = researchRange(explicit ?? { month: a?.month }, today).months[0]; }
+  catch { return { error: "invalid_period", note: "Use a valid calendar month no later than this one, in Erbil time. Do not substitute this month." }; }
+  const { rows: all, notSetUp, unavailableMonths } = await invoicesFor(db, [month], read);
   if (notSetUp) return { error: "not_set_up", note: "The server can't read Ricotta Restaurant yet: Rozh needs to add the Ricotta Restaurant PIN in Supabase secrets (RR_PIN, RR_BRANCH). Say so in one line." };
+  if (unavailableMonths.length) return { error: "period_unavailable", month, note: "Could not verify this month's receipts in Ricotta Restaurant. Do not say there were none." };
   const want = String(a?.supplier ?? "").trim();
   const rows = want ? all.filter((r: any) => search.normalize(r.supplier_name).includes(search.normalize(want)) || Number.isFinite(search.score(want, [r.supplier_name], true))) : all;
   if (!rows.length) return { month, receipts: 0, note: want ? `No invoices from "${want}" in ${month}. Say so.` : `No invoices in ${month}. Say so.` };

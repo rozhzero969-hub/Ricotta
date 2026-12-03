@@ -135,3 +135,9 @@ For repeatable local phone measurements, run `node scripts/performance-browser.c
 Ahmad starts with Recipes only. Rozh always has Recipes, and may grant it to Yunis in Admin > Access. Rozh and anyone with Recipes access can edit the shared book and its separate ingredient list. Every ingredient must link to a restaurant stock item and one of its units; recipes never change stock quantities. Recipes have ordered ingredients and steps, yield and batch scaling, preparation times, notes, drafts, private photos (8 per recipe, compressed on the device), and a cooking view with optional screen wake lock. Concurrent edits use versions and refuse stale writes.
 
 After applying `20261116111626_ahmad_recipes.sql` and deploying both functions, open Admin > Ahmad > PIN to set his first PIN using Rozh's current PIN. No usable initial PIN is shipped or logged. Admin > Access selects Yunis or Ahmad; their permanent tab is Order or Recipes respectively. Ahmad's unrelated settings stay visibly locked, with matching server checks. The private `recipe-photos` storage bucket has no browser access policies; the API returns 15-minute signed image links. Recipes and photos are not included in the old daily business snapshot restore.
+
+## What’s New
+
+When a release changes what people can do or see, add a dated entry to `whats-new.js` in
+English, Sorani Kurdish, and Arabic in the same PR. Describe what users can do differently,
+not CI or implementation details. Do not announce behavior that is disabled or not shipping.
