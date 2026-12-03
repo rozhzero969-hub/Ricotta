@@ -433,7 +433,7 @@ function openSpotlight(initial = ''){
    names them (⌘ ⌥ ⇧ ↩ on a Mac, Ctrl Alt Shift Enter on Windows). */
 const SHORTCUTS = [
   ['K', 'shortSearch', true], ['/', 'shortSearch'], ['F', 'shortFind'], ['1 – 6', 'shortTabs'], ['R', 'shortRico'], [',', 'shortSettings'], [',', 'shortSettings', true],
-  ['N', 'shortNew'], ['S', 'shortSend'], ['[  ]', 'shortSupplierTabs'], ['C', 'shortCheckNow'], ['W', 'shortRicoLive'], ['E', 'shortExport'],
+  ['N', 'shortNew'], ['S', 'shortSend'], ['[  ]', 'shortSupplierTabs'], ['C', 'shortCheckNow'], ['G', 'shortRicoLive'], ['L', 'shortLang'], ['E', 'shortExport'],
   ['T', 'shortTop'], ['?', 'shortHelp'], ['Esc', 'shortClose'],
   ['Enter', 'shortRrSend', true], ['Enter', 'shortRrApprove'], ['Esc', 'shortRrBack'],
 ];
@@ -517,7 +517,17 @@ document.addEventListener('keydown', e=>{
   if(k === 'f'){ const box = document.querySelector('#mainContent input[type=search]:not([disabled])'); return act(()=>box ? (box.focus(), box.select?.()) : openSpotlight()); }
   // C: Check now (Receipts, Transfers, Stock). W: Rico Live. E: Export (Stock).
   if(k === 'c'){ const b = document.querySelector('#mainContent [data-rr-check]:not([disabled])'); if(b) act(()=>b.click()); return; }
-  if(k === 'w'){ const b = document.querySelector('#mainContent [data-rr-activity]'); if(b) act(()=>b.click()); return; }
+  // G (or W): Rico Live hides, and the same key shows it again; in a Rico chat it folds the live window
+  // away and back. L: the next language (English, Kurdish, Arabic).
+  if(k === 'g' || k === 'w'){
+    const open = document.getElementById('rrWatchFloating'), btn = document.querySelector('#mainContent [data-rr-activity]');
+    const inline = [...document.querySelectorAll('#mainContent .rr-watch-inline')].pop();
+    if(open && rrCloseWatch) return act(()=>rrCloseWatch());
+    if(btn) return act(()=>btn.click());
+    if(inline) return act(()=>inline.classList.toggle('folded'));
+    return;
+  }
+  if(k === 'l') return act(()=>setLang(LANGS[(LANGS.indexOf(state.lang) + 1) % LANGS.length]));
   if(k === 'e'){ const b = document.querySelector('#mainContent [data-stk-exports], #mainContent [data-exports]'); if(b) act(()=>b.click()); return; }
   if(k === 's' && state.view === 'order' && canDo('send') && cartCount()) return act(()=>startSendQueue());
   if(k === 'n'){

@@ -4330,3 +4330,134 @@ html.still .news-flap b.turn{animation:none}
 .news-admin-go{justify-self:start;min-width:200px}
 .news-admin form{display:grid}
 .news-admin-more{margin-block-start:0;padding-block-start:0;border-block-start:0}
+/* Admin, Who can open what: the person switch, then (with room) a card for the chosen person. */
+.ad-who{display:flex;align-items:center;gap:14px;margin:18px 0 14px;padding:16px 18px;border-radius:var(--r-card);background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+.ad-who-face{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--tint);font:700 1.25rem var(--font-round)}
+.ad-who-main{flex:1;min-width:0;display:grid;gap:3px}
+.ad-who-main b{font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
+.ad-who-role{color:var(--ink-soft);font-size:.9375rem}
+.ad-who-role small{font-size:inherit}
+.ad-who-role small::after{content:":"}
+.ad-who-rename{flex:none;min-height:38px;padding:0 16px}
+@media(max-width:420px){.ad-who{flex-wrap:wrap}.ad-who-rename{width:100%}}
+/* Rico's message box while typing: the same neon edge as Send today's orders (a ring in the theme's colour
+   running into light blue, and a soft glow), so it follows each theme. Only while the box has focus. */
+.rico-composer::after{content:"";position:absolute;inset:-1.5px;border-radius:inherit;padding:1.5px;pointer-events:none;opacity:0;transition:opacity .2s ease;
+  background:linear-gradient(115deg,rgba(var(--accent-rgb),.95),rgba(150,205,255,.85) 55%,rgba(var(--accent-rgb),.9));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.rico-composer:focus-within::after{opacity:1}
+.rico-composer:focus-within{box-shadow:0 0 0 4px rgba(var(--accent-rgb),.12),0 0 26px rgba(var(--accent-rgb),.32),0 18px 40px -18px rgba(0,0,0,.35)}
+@media(prefers-reduced-motion:reduce){.rico-composer::after{transition:none}}
+/* Rico's first screen: the greeting in full ink; his message, its "See all" and the suggestions all one
+   width, lined up on the same edges. */
+.rico-hello h2{color:var(--ink)}
+@media(min-width:960px){
+  html.rico-mode .rico-intro>.rico-inbox,html.rico-mode .rico-intro>.rico-chips{width:min(100%,680px);max-width:680px;margin-inline:auto}
+  html.rico-mode .rico-intro>.rico-inbox .rico-inbox-more{padding-inline:4px}
+  html.rico-mode .rico-intro{gap:22px}
+}
+/* G in a Rico chat folds the live window away (the progress under it stays); G again brings it back. */
+.rr-watch-inline.folded .rr-watch-screen{display:none}
+/* Rico Live attached (Smart Transfer, Receipts): part of the page, not a window floating over it. It sits
+   under the page's own dropdowns (a storage or zone list opens over it), takes the page's card colours,
+   no glass or big shadow; the yellow edge stays thin while Rico is driving. */
+#rrWatchFloating.docked{z-index:0;isolation:isolate;background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:inset 0 0 0 .5px var(--line);border-radius:18px;opacity:1;transform:none}
+#rrWatchFloating.docked.live{box-shadow:0 0 0 1.5px #ffc21a,0 8px 22px -16px #b07a0066}
+#rrWatchFloating.docked .rr-watch-head{cursor:default}
+.rr-rico-dock{display:grid;justify-items:center;margin-block:2px 16px}
+.rr-rico-dock[hidden]{display:none}
+.rr-rico-dock #rrWatchFloating{width:min(100%,440px)}
+/* Full screen: Rico Live in the middle over the page dimmed and blurred, not a plain white screen; it opens
+   and closes softly (the window itself glides there, see flip in receipts.js). */
+.rr-watch-full{background:transparent;padding:clamp(16px,4vw,48px)}
+.rr-watch-full::backdrop{background:rgba(9,16,13,.58);-webkit-backdrop-filter:blur(10px) saturate(120%);backdrop-filter:blur(10px) saturate(120%);animation:rrFullFade .3s ease both}
+.rr-watch-full #rrWatchFloating{width:min(100%,1100px,max(170px,calc((100dvh - 120px) * 1.5)));background:var(--surface);border-radius:22px;
+  box-shadow:0 30px 80px -30px #000c,0 0 0 1px #ffffff14}
+.rr-watch-full #rrWatchFloating.live{box-shadow:0 0 0 2px #ffc21a,0 30px 80px -30px #000c}
+@keyframes rrFullFade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.rr-watch-full::backdrop{animation:none}}
+/* The report card, full screen: the page's own background, a top bar with Close, the period picker (this
+   month, past months, all time), the grade with its title, the numbers, then panels in two columns on a
+   computer and one on a phone. It rises in softly. */
+.report-full{position:fixed;inset:0;z-index:420;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(14px);
+  transition:opacity .24s ease,transform .32s var(--ease-out);padding:calc(14px + var(--safe-top,0px)) max(16px,env(safe-area-inset-right)) calc(32px + var(--safe-bottom,0px)) max(16px,env(safe-area-inset-left))}
+.report-full.in{opacity:1;transform:none}
+.report-full.out{opacity:0;transform:translateY(10px)}
+html.mac-shell .report-full{padding-top:calc(46px + var(--safe-top,0px))}
+.report-full-in{width:min(100%,1000px);margin-inline:auto;display:grid;gap:18px}
+.report-full-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.report-full-title{margin:0;font-size:clamp(1.6rem,3.4vw,2.3rem);font-weight:800;letter-spacing:-.03em}
+.report-full-close{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.report-full-close:hover{background:var(--fill-strong)}
+.report-periods{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
+.report-periods::-webkit-scrollbar{display:none}
+.report-periods button{flex:none;min-height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);font:600 .9rem var(--font);cursor:pointer}
+.report-periods button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.report-hero{display:flex;align-items:center;gap:18px;padding:22px;border-radius:24px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+.report-hero h2{margin:0;font-size:clamp(1.2rem,2.6vw,1.6rem);letter-spacing:-.02em}
+.report-hero p{margin:4px 0 0;color:var(--ink-soft)}
+.report-hero .report-grade.big{width:84px;height:84px;font-size:2.2rem;border-radius:22px;flex:none}
+.report-full .report-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.report-full .report-stats>div{padding:16px 10px;border-radius:18px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+.report-full .report-stats b{font-size:clamp(1.4rem,3vw,2rem)}
+.report-wd{font-size:clamp(1rem,2.2vw,1.3rem)!important}
+.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.report-panel{padding:18px;border-radius:20px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line);min-width:0}
+.report-panel:has(.chart-bars){grid-column:1 / -1}
+.report-panel.fun-fact{margin:0}
+.report-who i.a{background:var(--ink-faint)}
+.report-full .report-save{margin:0;padding:18px;border-radius:20px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+@media(max-width:700px){.report-grid{grid-template-columns:minmax(0,1fr)}.report-full .report-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.report-hero{padding:16px}.report-hero .report-grade.big{width:64px;height:64px;font-size:1.7rem}}
+@media(prefers-reduced-motion:reduce){.report-full{transition:none}}
+.report-full:focus{outline:none}
+/* Theme and app icon, full screen (2026-12-03). Top bar: the title, Cancel and Apply. Then three columns on
+   a computer (themes, the preview, the icons); stacked on narrow windows and phones. */
+.mac-picker-full .sel-panel{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;
+  padding:0 clamp(16px,3vw,40px) 32px;overflow:auto;background:var(--bg);animation:macFullIn .32s var(--ease-out) both}
+@keyframes macFullIn{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){.mac-picker-full .sel-panel{animation:none}}
+.mac-picker-full .sel-grab,.mac-picker-full .sel-panel>.sel-title{display:none}
+.mac-full-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(16px + var(--safe-top,0px)) 0 14px;background:var(--bg)}
+html.mac-shell .mac-full-top{padding-top:calc(40px + var(--safe-top,0px))}
+.mac-full-title{margin:0;font-size:clamp(1.4rem,2.6vw,2rem);font-weight:800;letter-spacing:-.025em}
+.mac-full-acts{display:flex;gap:8px}
+.mac-full-acts .btn{min-height:40px;padding:0 18px}
+.mac-picker-full .mac-picker-content{grid-template-columns:minmax(200px,240px) minmax(0,1fr) minmax(240px,300px);gap:28px;align-items:start}
+.mac-picker-full .mac-picker-content h3{margin-bottom:12px}
+.mac-picker-full .mac-picks{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.mac-picker-full .mac-theme-choice .mac-thumb{width:100%;height:auto;aspect-ratio:16/10}
+.mac-picker-full .mac-theme-choice>span:last-child{font-size:.875rem}
+.mac-picker-full .mac-icon-controls{padding-inline-start:0;border:0}
+.mac-picker-full .mac-icon-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mac-preview-col{display:grid;gap:8px;min-width:0}
+.mac-picker-full .mac-preview-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mac-picker-full .mac-preview-controls h3{margin:0}
+.mac-preview-only{display:flex;align-items:center;gap:8px}
+.mac-preview-tag{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--fill);color:var(--ink-soft);font-size:.75rem;font-weight:600}
+.mac-preview-note{margin:0;font-size:.8125rem;color:var(--ink-soft);line-height:1.45}
+/* The preview is a small app window: its sidebar with the tabs, then the page. */
+.mac-pv-window{grid-template-columns:150px minmax(0,1fr)!important;gap:0!important;padding:0!important;border-radius:16px!important;overflow:hidden;
+  box-shadow:0 0 0 1px var(--line),0 24px 50px -30px #0008!important;min-height:420px}
+.mac-pv-side{display:grid;align-content:start;gap:2px;padding:16px 10px;background:var(--surface);border-inline-end:1px solid var(--line)}
+.mac-pv-side .brand{font-size:1.15rem;margin:0 6px 12px}
+.mac-pv-nav{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;font-size:.8125rem;color:var(--ink)}
+.mac-pv-nav svg{width:16px;height:16px;color:var(--tint)}
+.mac-pv-nav.on{background:var(--accent-soft);font-weight:600}
+.mac-pv-main{display:grid;gap:12px;align-content:start;padding:14px 16px 16px;min-width:0}
+.mac-pv-window .mac-pv-bar{display:flex;align-items:center;gap:8px}
+.mac-pv-h{flex:1;font-size:1.05rem}
+.mac-pv-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:var(--fill);font-size:.72rem;font-weight:600;white-space:nowrap}
+.mac-pv-pill .flame{width:10px;height:13px}
+.mac-pv-send{min-height:52px!important;cursor:default}
+.mac-pv-send .send-text{display:grid;flex:1;text-align:start}
+.mac-pv-send .send-label{font-size:.95rem}
+.mac-pv-send .send-meta{font-size:.72rem;font-weight:500;opacity:.75}
+.mac-pv-send .send-go{width:36px;height:36px}
+@media(max-width:1100px){
+  .mac-picker-full .mac-picker-content{grid-template-columns:minmax(0,1fr)}
+  .mac-picker-full .mac-picks{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mac-picker-full .mac-icon-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:600px){.mac-pv-window{grid-template-columns:minmax(0,1fr)!important}.mac-pv-side{display:none}.mac-full-acts .btn{padding:0 12px}}

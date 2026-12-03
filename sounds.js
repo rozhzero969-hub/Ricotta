@@ -63,7 +63,8 @@ function soundTone(f, dur, gain, at = 0, type = 'sine'){
 const MAC_THEMES = ['ricotta','cosmetic','beauty'];
 // The Dock icons in their groups (Ricotta, Shayda Cosmetic, Shayda Beauty), in the same order as the Mac
 // app's View > App Icon menu (Choices.swift). The first is the default.
-const MAC_ICON_GROUPS = [['ricotta','ricotta-mark','ricotta-cheese','ricotta-word'],['cosmetic-ink','cosmetic-pearl','cosmetic-signature'],['beauty-feather','beauty-gold','beauty-signature']];
+// Ricotta R (ricotta-mark) was removed on 2026-12-03; a Mac still set to it switches to the default.
+const MAC_ICON_GROUPS = [['ricotta','ricotta-cheese','ricotta-word'],['cosmetic-ink','cosmetic-pearl','cosmetic-signature'],['beauty-feather','beauty-gold','beauty-signature']];
 const MAC_ICONS = MAC_ICON_GROUPS.flat();
 const NATIVE_WORDS = ['selection','light','medium','success','warning','error','page-splash','page-dark','page-light','see-through-on','see-through-off','window-drag','window-zoom',
   ...MAC_ICONS.map(n=>'icon:' + n), ...MAC_THEMES.map(n=>'theme:' + n)];

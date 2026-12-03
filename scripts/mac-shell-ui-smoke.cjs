@@ -45,7 +45,8 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty']);
   assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
   assert.equal(await page.locator('.mac-theme-preview .rico-spark').count(),1,'and Rico in the theme');
-  assert.equal(await page.locator('[data-mac-icon]').count(),10);
+  assert.equal(await page.locator('[data-mac-icon]').count(),9);
+  assert.equal(await page.locator('[data-mac-icon=ricotta-mark]').count(),0,'Ricotta R is gone');
   await page.locator('[data-mac-theme=beauty]').click();
   await page.locator('[data-preview-mode=dark]').click();
   assert.deepEqual(await cls(),['mac-shell','see-through','theme-cosmetic']);
@@ -79,7 +80,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.equal(report.daily[report.elapsed - 1],1);
   assert.equal(report.streak,12);
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:'widget:report'})));
-  await page.locator('.report-sheet').waitFor();
+  await page.locator('#reportFull').waitFor();
   await page.keyboard.press('Escape');
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:'widget:assistant'})));
   assert.equal(await page.evaluate(()=>state.view),'assistant','widget opens Rico');
@@ -191,5 +192,5 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(errors,[]);
   await ctx.close();
  }
- console.log('Mac shell and Settings UI PASS: three Mac themes, ten Mac icons, native reminder handoff, widget link, scheduled task edit, desktop and touch tutorials, reduced motion, native messages');
+ console.log('Mac shell and Settings UI PASS: three Mac themes, nine Mac icons, native reminder handoff, widget link, scheduled task edit, desktop and touch tutorials, reduced motion, native messages');
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});

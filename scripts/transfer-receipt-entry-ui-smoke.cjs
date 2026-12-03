@@ -229,9 +229,16 @@ async function run(){
     await page.evaluate(()=>goView('stock'));
     await page.locator('.stk-hero').waitFor();
     assert.equal(await player.evaluate(el=>el === window.testWatchInstance && !el.hidden),true,'the explicitly detached player follows navigation');
+    // Off Receipts and Transfers it can't be attached (no Attach in its menu).
     await player.locator('[data-watch-menu]').click();
-    await menu.locator('[data-ctx=dock]').click();
+    await menu.locator('[data-ctx=close]').waitFor();
+    assert.equal(await menu.locator('[data-ctx=dock]').count(),0,'no Attach outside Receipts and Transfers');
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>goView('transfers'));
     await page.locator('#tfSmartEntry').waitFor();
+    await player.locator('[data-watch-menu]').click();
+    assert.match(await menu.locator('[data-ctx=dock]').textContent(),/Attach to Smart Transfer/);
+    await menu.locator('[data-ctx=dock]').click();
     await dock.locator('#rrWatchFloating').waitFor();
     assert.equal(await player.evaluate(el=>el === window.testWatchInstance),true,'reattaching moves the same stream back to Smart Transfer');
     await page.evaluate(()=>goView('stock'));
@@ -494,6 +501,12 @@ async function run(){
     await prepareStart(undefined);
     await page.locator('[data-rico=real]').click();
     await page.locator('.rr-watch-screen img').waitFor();
+    // Started on Receipts, it opens attached there; Detach names Receipts.
+    assert.equal(await page.locator('#mainContent [data-rr-rico-dock] #rrWatchFloating').count(),1,'started on Receipts, attached to Receipts');
+    await page.locator('#rrWatchFloating [data-watch-menu]').click();
+    assert.match(await page.locator('#ctxLayer [data-ctx=dock]').textContent(),/Detach from Receipts/);
+    await page.locator('#ctxLayer [data-ctx=dock]').click();
+    await page.waitForFunction(()=>document.getElementById('rrWatchFloating')?.classList.contains('floating'));
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.evaluate(()=>{
       window.watchPlayerBeforeNavigation = document.getElementById('rrWatchFloating');

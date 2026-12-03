@@ -102,6 +102,8 @@ async function fxLoad(){
     const r = await api('fx', {quiet:true});
     if(r.ok && r.data){
       const was = fxData?.rate; fxData = r.data; paintFxChip(was != null && was !== r.data.rate);
+      // Kept on this device, so the pill shows the last known rate with no connection.
+      try{ lset('fxLast', r.data); }catch(_){}
       // The stock's last read time comes along: a label that said "read 45 min ago" because nothing
       // changed is put right (the screens that show it are drawn again only when it matters).
       if(typeof r.data.stockAt === 'string' && r.data.stockAt !== state.stockCheckedAt){
@@ -117,6 +119,8 @@ async function fxLoad(){
 /* Read when the app opens, every 2 minutes while it is on screen, and when it comes back. */
 function fxStart(){
   clearInterval(fxTimer);
+  // Offline or before the first read: the last rate this device saw (marked as old in the sheet).
+  if(!fxData){ const kept = lget('fxLast'); if(kept?.rate){ fxData = {...kept, stale:kept.stale || !navigator.onLine}; paintFxChip(false); } }
   fxLoad();
   fxTimer = setInterval(()=>{ if(!document.hidden) fxLoad(); }, 120_000);
 }
@@ -372,32 +376,91 @@ function renderReportCard(){
     ${ricoFace('happy', 'rico-sm')}
   </button>`;
 }
+/* The report card, full screen (2026-12-03): this month, any past month (from the month archive) or all
+   time, picked at the top. This month has the day by day chart and what changed most; every period has the
+   grade, the numbers, what was ordered most, the suppliers, who sent and the busiest day. */
+const gradeOf = (days, elapsed, orders)=>!orders ? '·' : days / Math.max(1, elapsed) >= .95 ? 'A+' : days / elapsed >= .85 ? 'A' : days / elapsed >= .7 ? 'B' : days / elapsed >= .5 ? 'C' : 'D';
+const daysInMonth = key=>new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).getUTCDate();
+function reportPeriod(key){
+  const months = state.months || [];
+  const fromSummary = m=>{
+    const d = m.data || m, wd = Array.isArray(d.byWeekday) ? d.byWeekday : [];
+    const busiest = wd.length && Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1;
+    return {orders:d.orders || 0, days:d.activeDays || 0, lines:d.lines || 0, byWeekday:wd, busiest,
+      top:(d.topItems || []).map(x=>({name:x.name, times:x.times})), suppliers:(d.suppliers || []).map(x=>({name:x.name === '-' ? t('noSupplier') : x.name, n:x.orders})), who:d.byPerson || {}};
+  };
+  if(key === 'now'){
+    const d = reportData();
+    return {...d, key, title:t('reportTitle')(monthName()), hint:t('reportGradeHint')(d.days, d.elapsed), grade:d.grade, live:true};
+  }
+  if(key === 'all'){
+    // Every finished month in the archive, plus this month so far.
+    const now = reportData(), list = months.map(fromSummary);
+    const sum = (f)=>list.reduce((a, m)=>a + f(m), 0);
+    const add = (map, name, n)=>map.set(name, (map.get(name) || 0) + n);
+    const top = new Map(), sup = new Map(), who = {}, wd = Array(7).fill(0);
+    list.forEach(m=>{ m.top.forEach(x=>add(top, x.name, x.times)); m.suppliers.forEach(x=>add(sup, x.name, x.n)); Object.entries(m.who).forEach(([k, n])=>{ who[k] = (who[k] || 0) + n; }); m.byWeekday.forEach((n, i)=>{ wd[i] += n; }); });
+    now.top.forEach(x=>add(top, x.name, x.times)); now.suppliers.forEach(x=>add(sup, x.name, x.n)); Object.entries(now.who).forEach(([k, n])=>{ who[k] = (who[k] || 0) + n; });
+    thisMonthOrders().forEach(h=>{ wd[new Date(erbilDate(h.date) + 'T12:00:00Z').getUTCDay()]++; });
+    const elapsed = sum(m=>m.elapsed || 0) + months.reduce((a, m)=>a + daysInMonth(m.month), 0) + now.elapsed;
+    const days = sum(m=>m.days) + now.days, orders = sum(m=>m.orders) + now.orders, monthsCount = months.length + 1;
+    return {key, title:t('reportAllTitle'), hint:t('reportAllHint')(days, monthsCount), orders, days, lines:sum(m=>m.lines) + now.lines, grade:gradeOf(days, elapsed, orders),
+      top:[...top].sort((a, b)=>b[1] - a[1]).slice(0, 8).map(([name, times])=>({name, times})),
+      suppliers:[...sup].sort((a, b)=>b[1] - a[1]).slice(0, 6).map(([name, n])=>({name, n})), who, busiest:Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1};
+  }
+  const m = months.find(x=>x.month === key);
+  if(!m) return reportPeriod('now');
+  const d = fromSummary(m), elapsed = daysInMonth(key);
+  return {...d, key, title:t('reportTitle')(monthLabel(key)), hint:t('reportGradeHint')(d.days, elapsed), grade:gradeOf(d.days, elapsed, d.orders), past:m};
+}
+let reportKey = 'now';
 function openReportSheet(){
-  const d = reportData(), s = streakNow();
-  const maxTop = d.top[0]?.times || 1, total = Math.max(1, d.who.rozha + d.who.yunis);
-  const fact = funFact();
-  const {el} = openKitchenSheet('report-sheet', `
-    <div class="report-head"><div><div class="sel-title">${esc(t('reportTitle')(monthName()))}</div><div class="report-sub">${esc(t('reportGradeHint')(d.days, d.elapsed))}</div></div><span class="report-grade big grade-${esc(d.grade.replace('+','p'))}" aria-label="${esc(t('reportGrade'))} ${esc(d.grade)}">${esc(d.grade)}</span></div>
-    <div class="report-stats">
-      <div><b>${d.orders}</b><span>${esc(t('reportOrders'))}</span></div>
-      <div><b>${d.days}</b><span>${esc(t('reportDays'))}</span></div>
-      <div><b>${d.lines}</b><span>${esc(t('reportLines'))}</span></div>
-      <div class="tier-${streakTier(s.count)}"><b>${renderStreakMark()}${s.count}</b><span>${esc(t('reportStreak'))}</span></div>
-    </div>
-    ${monthChartHtml()}${trendsHtml()}
-    ${d.top.length ? `<div class="report-sec"><div class="report-sec-title">${esc(t('reportTop'))}</div>${d.top.map(x=>`<div class="report-bar"><span dir="auto">${esc(x.name)}</span><i style="--w:${Math.round(x.times/maxTop*100)}%"></i><b>${esc(t('reportTimes')(x.times))}</b></div>`).join('')}</div>` : ''}
-    ${d.suppliers.length ? `<div class="report-sec"><div class="report-sec-title">${esc(t('reportSuppliers'))}</div><div class="report-chips">${d.suppliers.map(x=>`<span>${esc(x.name)} <b>${x.n}</b></span>`).join('')}</div></div>` : ''}
-    <div class="report-sec report-two">
-      ${d.busiest >= 0 ? `<div><div class="report-sec-title">${esc(t('reportBusiest'))}</div><b class="report-day">${esc(weekdayName(d.busiest))}</b></div>` : ''}
-      <div><div class="report-sec-title">${esc(t('reportWho'))}</div><div class="report-who"><i class="r" style="--w:${Math.round(d.who.rozha/total*100)}%"></i><i class="y" style="--w:${Math.round(d.who.yunis/total*100)}%"></i></div><div class="report-who-names"><span>${esc(accountLabel('rozha'))} ${d.who.rozha}</span><span>${esc(accountLabel('yunis'))} ${d.who.yunis}</span></div></div>
-    </div>
-    ${fact ? `<div class="fun-fact">${ricoFace('excited', 'rico-sm')}<div><b>${esc(t('funFactTitle'))}</b><span dir="auto">${esc(fact)}</span></div></div>` : ''}
-    ${canDo('exports') ? `<div class="report-save"><b>${esc(t('reportSave'))}</b><p>${esc(t('reportSaveHint'))}</p>
-      <div class="form-actions"><button type="button" class="btn btn-primary" data-report-file="excel">${ICON_SHEET} ${esc(t('reportExcel'))}</button><button type="button" class="btn btn-ghost" data-report-file="pdf">${NAV_ICONS.record} ${esc(t('reportPrint'))}</button></div></div>` : ''}`, t('reportOpen'));
-  el.querySelectorAll('[data-report-file]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
-    try{ await exportMonth(b.dataset.reportFile); }
-    catch(e){ console.error('Month file failed', e); await showAlert(esc(t('exportFailed'))); }
-  }));
+  document.getElementById('reportFull')?.remove();
+  const layer = document.createElement('div');
+  layer.id = 'reportFull'; layer.className = 'report-full'; layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-modal', 'true');
+  document.body.appendChild(layer);
+  const back = document.activeElement;
+  const close = ()=>{ layer.classList.add('out'); setTimeout(()=>layer.remove(), 220); document.removeEventListener('keydown', onKey, true); back?.focus?.({preventScroll:true}); };
+  const onKey = e=>{ if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  const periods = [['now', t('reportThisMonth')], ...(state.months || []).map(m=>[m.month, monthLabel(m.month)]), ...((state.months || []).length ? [['all', t('reportAllTime')]] : [])];
+  if(!periods.some(([k])=>k === reportKey)) reportKey = 'now';
+  const paint = ()=>{
+    const d = reportPeriod(reportKey), s = streakNow();
+    const maxTop = d.top[0]?.times || 1, people = Object.entries(d.who || {}).filter(([k])=>accountLabel(k)), total = Math.max(1, people.reduce((a, [, n])=>a + n, 0));
+    const fact = d.live ? funFact() : '';
+    layer.innerHTML = `<div class="report-full-in">
+      <header class="report-full-top"><h1 class="report-full-title">${esc(t('reportOpen'))}</h1><button type="button" class="report-full-close" data-report-close aria-label="${esc(t('rrClosePhoto'))}">${ICON_CLOSE_SM}</button></header>
+      <div class="report-periods" role="tablist">${periods.map(([k, label])=>`<button type="button" role="tab" aria-selected="${k === reportKey}" data-report-period="${esc(k)}">${esc(label)}</button>`).join('')}</div>
+      <section class="report-hero"><span class="report-grade big grade-${esc(d.grade.replace('+','p'))}" aria-label="${esc(t('reportGrade'))} ${esc(d.grade)}">${esc(d.grade)}</span>
+        <div><h2>${esc(d.title)}</h2><p>${esc(d.hint)}</p></div></section>
+      <div class="report-stats">
+        <div><b>${d.orders.toLocaleString('en-US')}</b><span>${esc(t('reportOrders'))}</span></div>
+        <div><b>${d.days}</b><span>${esc(t('reportDays'))}</span></div>
+        <div><b>${d.lines.toLocaleString('en-US')}</b><span>${esc(t('reportLines'))}</span></div>
+        ${d.live ? `<div class="tier-${streakTier(s.count)}"><b>${renderStreakMark()}${s.count}</b><span>${esc(t('reportStreak'))}</span></div>` : d.busiest >= 0 ? `<div><b class="report-wd">${esc(weekdayName(d.busiest))}</b><span>${esc(t('reportBusiest'))}</span></div>` : ''}
+      </div>
+      <div class="report-grid">
+        ${d.live ? `<div class="report-panel">${monthChartHtml()}${trendsHtml()}</div>` : ''}
+        ${d.top.length ? `<div class="report-panel"><div class="report-sec-title">${esc(t('reportTop'))}</div>${d.top.map(x=>`<div class="report-bar"><span dir="auto">${esc(x.name)}</span><i style="--w:${Math.round(x.times/maxTop*100)}%"></i><b>${esc(t('reportTimes')(x.times))}</b></div>`).join('')}</div>` : ''}
+        ${d.suppliers.length ? `<div class="report-panel"><div class="report-sec-title">${esc(t('reportSuppliers'))}</div><div class="report-chips">${d.suppliers.map(x=>`<span>${esc(x.name)} <b>${x.n}</b></span>`).join('')}</div></div>` : ''}
+        ${people.length ? `<div class="report-panel"><div class="report-sec-title">${esc(t('reportWho'))}</div><div class="report-who">${people.map(([k, n], i)=>`<i class="${['r','y','a'][i] || 'a'}" style="--w:${Math.round(n/total*100)}%"></i>`).join('')}</div><div class="report-who-names">${people.map(([k, n])=>`<span>${esc(accountLabel(k))} ${n}</span>`).join('')}</div>
+          ${d.live && d.busiest >= 0 ? `<div class="report-sec-title" style="margin-top:16px">${esc(t('reportBusiest'))}</div><b class="report-day">${esc(weekdayName(d.busiest))}</b>` : ''}</div>` : ''}
+        ${fact ? `<div class="report-panel fun-fact">${ricoFace('excited', 'rico-sm')}<div><b>${esc(t('funFactTitle'))}</b><span dir="auto">${esc(fact)}</span></div></div>` : ''}
+      </div>
+      ${canDo('exports') && (d.live || d.past) ? `<div class="report-save"><b>${esc(t('reportSave'))}</b><p>${esc(t('reportSaveHint'))}</p>
+        <div class="form-actions">${d.live ? `<button type="button" class="btn btn-primary" data-report-file="excel">${ICON_SHEET} ${esc(t('reportExcel'))}</button>` : ''}<button type="button" class="btn ${d.live ? 'btn-ghost' : 'btn-primary'}" data-report-file="pdf">${NAV_ICONS.record} ${esc(t('reportPrint'))}</button></div></div>` : ''}
+    </div>`;
+    layer.querySelector('[data-report-close]').onclick = close;
+    layer.querySelectorAll('[data-report-period]').forEach(b=>b.onclick = ()=>{ reportKey = b.dataset.reportPeriod; paint(); layer.querySelector(`[data-report-period="${CSS.escape(reportKey)}"]`)?.focus({preventScroll:true}); });
+    layer.querySelectorAll('[data-report-file]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
+      try{ if(d.past) await exportPastMonth(d.past); else await exportMonth(b.dataset.reportFile); }
+      catch(e){ console.error('Month file failed', e); await showAlert(esc(t('exportFailed'))); }
+    }));
+  };
+  paint();
+  layer.tabIndex = -1;
+  requestAnimationFrame(()=>{ layer.classList.add('in'); layer.focus({preventScroll:true}); });
 }
 /* ---------- Undo a just-sent order (Rozh's own, for 15 minutes) ---------- */
 const UNDO_MS = 15 * 60 * 1000;
