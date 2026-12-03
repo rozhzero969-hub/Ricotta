@@ -1,6 +1,10 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-03-holo', date:'2026-12-03', notes:{
+    en:['Ricotta Assistant\'s question cards have a thin neon rim in your theme\'s colours, with a neon icon and no arrow.','The streak is a warm flame coin in a glass pill. It stays grey until today\'s order is sent.','The glass orb now shows for Ricotta Assistant everywhere, including the Mac theme preview, search and Admin.'],
+    ku:['کارتەکانی پرسیاری یاریدەدەری ریکۆتا لێوارێکی نیۆنی باریکیان هەیە بە ڕەنگەکانی ڕووکارەکەت، لەگەڵ ئایکۆنی نیۆن و بێ تیر.','زنجیرەکە سکەیەکی گەرمی بڵێسەیە لە ناو حەبێکی شووشەیی. تا داواکاری ئەمڕۆ نەنێردرێت خۆڵەمێشی دەمێنێتەوە.','گۆی شووشەیی ئێستا لە هەموو شوێنێک بۆ یاریدەدەری ریکۆتا دەردەکەوێت، لەوانە پیشاندانی ڕووکاری ماک، گەڕان و بەڕێوەبەر.'],
+    ar:['بطاقات أسئلة مساعد ريكوتا لها إطار نيون رفيع بألوان سمتك، مع أيقونة نيون وبدون سهم.','السلسلة الآن عملة لهب دافئة داخل حبة زجاجية. تبقى رمادية حتى يُرسل طلب اليوم.','الكرة الزجاجية تظهر الآن لمساعد ريكوتا في كل مكان، ومنها معاينة سمة ماك والبحث والإدارة.']}},
   {id:'2026-12-03-assistant', date:'2026-12-03', notes:{
     en:['Rico is now Ricotta Assistant, everywhere: the app, Ricotta Assistant Live, Telegram and the Mac app.','A new look: a glass orb, "How can I help you today?" with question cards, coloured message bubbles, sources as small chips and a glass message box.','Mac app: a new Glass theme in soft lavender, with frosted glass cards and a blue-violet orb.'],
     ku:['ریکۆ ئێستا ناوی یاریدەدەری ریکۆتایە لە هەموو شوێنێک: ئەپەکە، یاریدەدەری ریکۆتا Live، تێلێگرام و ئەپی ماک.','ڕووکارێکی نوێ: گۆیەکی شووشەیی، «ئەمڕۆ چۆن یارمەتیت بدەم؟» لەگەڵ کارتی پرسیار، نامەی ڕەنگاوڕەنگ، سەرچاوەکان وەک نیشانەی بچووک و خانەی نووسینی شووشەیی.','ئەپی ماک: ڕووکاری نوێی شووشە بە مۆری کاڵ، کارتی شووشەیی و گۆیەکی شین و مۆر.'],

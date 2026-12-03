@@ -4464,7 +4464,7 @@ html.mac-shell .mac-full-top{padding-top:calc(40px + var(--safe-top,0px))}
 
 /* ---------- Ricotta Assistant, glass look (2026-12-03) ----------
    A glass orb as his face, a soft wash of colour behind his screen, "How can I help you today?" with the one
-   word in the theme's colour, the questions as glass cards with an arrow, a coloured bubble for your
+   word in the theme's colour, the questions as Holo rim cards (no arrow), a coloured bubble for your
    messages, sources as small labelled chips and a two-row glass message box. Colours come from the --orb-*,
    --help and --me variables, so each theme (and Glass) paints it in its own colours. */
 :root{
@@ -4597,3 +4597,37 @@ span.rico-bot.rico-orb.rico-ic-orb svg{position:absolute;inset:0;width:100%;heig
 .rr-state .rr-rico .rico-ic-orb{--size:26px}
 .set-ico .rico-ic-orb,.ad-tile .rico-ic-orb{--size:26px}
 .spot-ic:has(>.rico-ic-orb),.set-ico:has(>.rico-ic-orb),.ad-tile:has(>.rico-ic-orb){background:none!important;box-shadow:none}
+
+/* ---------- Question cards: Holo rim (2026-12-03) ----------
+   A thin holographic border in the theme's three neon colours, calm solid inside, and the icon as a neon
+   line on its own (no tile, no arrow), sitting square in its corner. Each theme brings its own neons. */
+:root{--neon-1:#12d98a;--neon-2:#1fc7f0;--neon-3:#5be37a;--card-solid:#fff}
+html.dark{--neon-1:#3dffa8;--neon-2:#43e8ff;--neon-3:#9dff6b;--card-solid:#121214}
+html.theme-cosmetic{--neon-1:#0b0b0c;--neon-2:#55555c;--neon-3:#2b2b30;--card-solid:#fff}
+html.dark.theme-cosmetic{--neon-1:#fff;--neon-2:#d8e4ff;--neon-3:#f2f2f2;--card-solid:#141415}
+html.theme-beauty{--neon-1:#e0a419;--neon-2:#f2c14e;--neon-3:#c98a12;--card-solid:#fff}
+html.dark.theme-beauty{--neon-1:#ffd25e;--neon-2:#ffe9a3;--neon-3:#ffb13a;--card-solid:#1b2420}
+html.mac-shell.theme-glass,.mac-theme-preview[data-palette=glass]{--neon-1:#7b61ff;--neon-2:#2fc6ff;--neon-3:#c06bff;--card-solid:#fff}
+html.mac-shell.dark.theme-glass,.mac-theme-preview[data-palette=glass][data-mode=dark]{--neon-1:#a98bff;--neon-2:#5ee0ff;--neon-3:#ff7ce6;--card-solid:#1a1730}
+html .rico-intro .rico-chip{--n:var(--neon-1);grid-template-columns:minmax(0,1fr);grid-template-areas:"ic" "tx";gap:12px;
+  border:1.5px solid transparent;background:linear-gradient(var(--card-solid),var(--card-solid)) padding-box,linear-gradient(135deg,var(--neon-1),var(--neon-2) 50%,var(--neon-3)) border-box;
+  box-shadow:var(--glass-shadow);-webkit-backdrop-filter:none;backdrop-filter:none;transition:box-shadow .2s ease,transform .16s ease}
+html .rico-intro .rico-chip:nth-child(3n+2){--n:var(--neon-2)}
+html .rico-intro .rico-chip:nth-child(3n){--n:var(--neon-3)}
+html .rico-intro .rico-chip-ic{grid-area:ic;width:22px;height:22px;border-radius:0;background:none;color:var(--n);display:grid;place-items:center}
+html .rico-intro .rico-chip-ic svg{width:22px;height:22px;display:block;margin:0;color:inherit}
+@media (hover:hover) and (pointer:fine){html .rico-intro .rico-chip:hover{border-color:transparent;box-shadow:0 0 0 4px color-mix(in srgb,var(--neon-2) 16%,transparent),0 0 30px -6px var(--neon-2)}}
+html .rico-intro .rico-chip:hover{background:linear-gradient(var(--card-solid),var(--card-solid)) padding-box,linear-gradient(135deg,var(--neon-1),var(--neon-2) 50%,var(--neon-3)) border-box}
+
+/* ---------- Streak: Flame coin (2026-12-03) ----------
+   A glass pill with a warm coin holding a white flame, then the number. The coin takes the streak's tier
+   colours; grey until today's order is sent. */
+.streak-chip{background:var(--glass-card);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow);border-radius:999px;padding:0 12px 0 3px;gap:7px}
+.streak-coin{position:relative;flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(160deg,var(--f2),var(--f1));box-shadow:inset 0 1px 1px rgba(255,255,255,.62),0 4px 10px -4px var(--f1)}
+.streak-coin .flame{--f1:#fff;--f2:rgba(255,255,255,.86);--f3:#fff;width:12px;height:15px;margin-top:-1px}
+.streak-chip:not(.lit) .streak-coin{background:var(--fill-strong);box-shadow:none}
+.streak-chip:not(.lit) .streak-coin .flame{--f1:var(--ink-soft);--f2:var(--ink-soft);--f3:var(--ink-faint)}
+.mac-pv-streak{padding-inline-start:3px;gap:6px}
+.mac-pv-streak .streak-coin{width:20px;height:20px}
+.mac-pv-streak .streak-coin .flame{width:9px;height:11px}

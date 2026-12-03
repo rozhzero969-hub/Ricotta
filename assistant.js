@@ -683,7 +683,6 @@ function ricoStarterChips(){
   ];
 }
 /* "How can I help you today?" with the one word in the theme's colour. */
-const ICON_CHIP_GO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 function ricoHowHelp(){
   const [a, word, b] = t('ricoHowHelp');
   return `${esc(a)}<em>${esc(word)}</em>${esc(b)}`;
@@ -697,7 +696,7 @@ function renderRicoIntro(){
   return `<div class="rico-intro">
     ${renderRicoInbox()}
     <div class="rico-hello">${ricoFace('', 'rico-lg')}<p class="rico-hi">${esc(ricoGreeting())}</p><h2>${ricoHowHelp()}</h2><p class="rico-hello-sub">${esc(sub)}</p></div>
-    <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-go" aria-hidden="true">${ICON_CHIP_GO}</span><span dir="auto">${esc(text)}</span></button>`).join('')}</div>
+    <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}">${RICO_TILE_ICONS[icon] || ''}</span><span dir="auto">${esc(text)}</span></button>`).join('')}</div>
   </div>`;
 }
 /* The questions fade out at the edge that has more to scroll to (and not at an edge that has none). */
