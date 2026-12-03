@@ -59,7 +59,7 @@ const isRozha = ()=> state.account === 'rozha';
 /* What this account may do (the server checks the same roles on every request). Changing the catalog
    also needs Manage. */
 const canDo = role=> isRozha() || (role === 'recipes' && state.account === 'ahmad') || (role === 'order' && state.account === 'yunis') || (state.roles.includes(role) && (role !== 'catalog' || state.roles.includes('manage')));
-const canOpen = view=> view === 'queue' ? canDo('send') : state.views.includes(view);
+const canOpen = view=> view === 'news' ? !!state.account : view === 'queue' ? canDo('send') : state.views.includes(view);
 /* Dates and times always use the digits 1 2 3, in every language. */
 function intlLocale(){ return ({en:'en-US', ku:'ckb-IQ', ar:'ar-IQ'})[state.lang] + '-u-nu-latn'; }
 const IRAQ_TIME_ZONE = 'Asia/Baghdad';
@@ -1009,14 +1009,14 @@ const RENDERERS = {
   transfers:[()=>renderTransfers(),()=>attachTransfersEvents()],
   recipes:[()=>renderRecipes(),()=>attachRecipeEvents()], recipeItems:[()=>renderRecipes(),()=>attachRecipeEvents()],
   minibar:[()=>renderMinibar(),()=>attachMinibarEvents()],
-  stock:[()=>renderStock(),()=>attachStockEvents()]
+  stock:[()=>renderStock(),()=>attachStockEvents()], news:[()=>renderWhatsNew(),()=>attachWhatsNew()]
 };
 const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.views.join(',')].join('|');
 /* One screen's page, without its events (render() attaches them). */
 function pageHtml(view){
   const draw = (RENDERERS[view] || RENDERERS.order)[0];
   // Rico has his own header, and an Admin page its own (with Admin's back button).
-  return `${view === 'assistant' || (view === 'admin' && state.adminPage) || (view === 'receipts' && rr.page === 'view') || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
+  return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && rr.page === 'view') || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
 }
 /* A neighbouring screen drawn for a swipe preview: the screens read state.view while they draw, so it
    is set to that screen for the moment (with its own remembered search) and put back. */
@@ -1029,6 +1029,8 @@ function peekHtml(view){
 }
 function render(){
   document.getElementById('stkTip')?.remove();
+  if(!state.account || state.view !== 'news') stopNewsPage();
+  if(!state.account || state.view !== 'admin' || state.adminPage !== 'countdown') leaveCountdownAdmin();
   applyLangClasses();
   applyPrefs();
   // On a computer Rico takes the whole window: his chats replace the app's tabs (see style.css).
@@ -1073,6 +1075,7 @@ function render(){
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
   attach();
+  rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
   updateRicoBadge();
   // What adds to the page comes before what measures it, so the new page is laid out once here, not
@@ -1108,7 +1111,7 @@ setInterval(()=>{ if(state.account && isVisible()) updateRicoBadge(); }, 60000);
    open); with more than four, the rest are under More. Computers: a sidebar with every screen. Rico
    opens from the top bar and Settings from the account sheet. A lens glides to the current tab, the
    page can be swiped between the tabs, and the bar shrinks to its icons while you scroll down. */
-const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle'};
+const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle', news:'whatsNew'};
 function viewLabel(id){ return t(VIEW_LABEL_KEYS[id] || 'order'); }
 /* Read on every render and tap: window.innerWidth makes the browser finish laying out the page first
    (the new page, before it is drawn), so the width is kept and read again only when it changes. */
@@ -1762,21 +1765,25 @@ function listHighlight(list, rows, keys){
 }
 /* A small menu that opens right under its box (units on receipt and transfer lines): the choices with a
    check by the chosen one. Arrow keys and Enter work, Escape or a click outside closes it. */
-function openSelPop(sel){
+function openSelPop(sel, {followAnchor=false} = {}){
   closeSelSheet();
   document.querySelector('.sel-pop')?.remove();
-  const btn = sel._selBtn, r = btn.getBoundingClientRect();
+  const btn = sel._selBtn;
   const opts = [...sel.options].filter(o=>!o.hidden).map(o=>({value:o.value, label:o.textContent, on:o.selected}));
   const pop = document.createElement('div');
   pop.className = 'sel-pop'; pop.setAttribute('role', 'listbox');
   pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span dir="auto">${esc(o.label)}</span>${o.on ? ICON_CHECK : ''}</button>`).join('');
   document.body.appendChild(pop);
-  const w = Math.max(r.width, 180), h = pop.offsetHeight, below = innerHeight - r.bottom > h + 12;
-  pop.style.width = w + 'px';
-  pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-  pop.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
-  pop.style.transformOrigin = below ? '50% 0' : '50% 100%';   // it grows out of its box
-  if(!below) pop.classList.add('up');
+  const position = () => {
+    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width,180)), h = pop.offsetHeight;
+    const below = innerHeight - r.bottom > h + 12;
+    pop.style.width = w + 'px';
+    pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    pop.style.top = (below ? Math.max(8,r.bottom + 6) : Math.max(8,Math.min(innerHeight - h - 8,r.top - h - 6))) + 'px';
+    pop.style.transformOrigin = below ? '50% 0' : '50% 100%';
+    pop.classList.toggle('up', !below);
+  };
+  position();
   btn.setAttribute('aria-expanded', 'true');
   const items = [...pop.querySelectorAll('.sel-pop-opt')];
   let at = Math.max(0, items.findIndex(b=>b.classList.contains('on')));
@@ -1785,7 +1792,10 @@ function openSelPop(sel){
   // Always tells the form (even the same unit), which then goes back to the amount: Enter goes on from there.
   const choose = v=>{ close(false); sel.value = v; sel.dispatchEvent(new Event('change', {bubbles:true})); };
   const outside = e=>{ if(!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false); };
-  const gone = e=>{ if(!pop.contains(e.target)) close(false); };
+  const gone = e=>{
+    if(pop.contains(e.target)) return;
+    if(followAnchor && btn.isConnected) position(); else close(false);
+  };
   const keys = e=>{
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
     // Tab (and the arrows) go through the choices, round and round; Enter picks one.

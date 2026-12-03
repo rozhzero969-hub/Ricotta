@@ -141,7 +141,7 @@ function rrMergeDrafts(kind, list){
             }
           });
         } else if(s.version === d.version && kind === 'tf'){
-          s.dayPickedOn = d.dayPickedOn; s.smartText = d.smartText; s.smartRouteLocked = d.smartRouteLocked;
+          s.dayPickedOn = d.dayPickedOn; s.smartText = d.smartText; s.smartRouteLocked = d.smartRouteLocked; s.modeDateDefault = d.modeDateDefault;
         }
       }
     }
@@ -269,27 +269,36 @@ const RR_WATCH_CURSOR = `<span class="rr-watch-cursor" data-mode="point" hidden 
 </span>`;
 /* The warning sign on the control pill: a yellow triangle with a black edge and mark. */
 const RR_WATCH_WARN = `<svg class="rr-warn-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.6 20.6c-.5.9.1 2 1.2 2h18.4c1.1 0 1.7-1.1 1.2-2L12 2.8Z" fill="#1b1b1b"/><path d="M12 5.6 4 19.8h16L12 5.6Z" fill="#ffc21a"/><rect x="11" y="9.6" width="2" height="5.8" rx="1" fill="#1b1b1b"/><circle cx="12" cy="17.6" r="1.15" fill="#1b1b1b"/></svg>`;
-let rrCloseWatch = null;
+const RR_WATCH_MENU = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+let rrCloseWatch = null, rrLiveWatch = null;
+const rrWatchDock = ()=>state.view === 'transfers' ? document.querySelector('#mainContent [data-tf-rico-dock]') : null;
+function rrSyncWatchPlacement(){ rrLiveWatch?.sync(); }
 let rrWatchPosition = null;   // where it was dragged to (kept while the app is open)
 
 function rrWatchPlayer(label){
   const el = document.createElement('div');
   el.className = 'rr-watch';
   el.id = 'rrWatchFloating';
-  el.setAttribute('role', 'dialog');
+  el.setAttribute('role', 'region');
   el.setAttribute('aria-label', label);
   // Option C (2026-12-02): an amber pill on the window's top edge while Rico is driving Ricotta Restaurant.
   el.innerHTML = `<span class="rr-watch-control" role="note">${RR_WATCH_WARN}<span>${esc(t('rrWatchControl'))}</span></span><header class="rr-watch-head" data-watch-grip>
       <span class="rr-watch-name"><i class="rr-watch-dot" aria-hidden="true"></i><strong>${esc(label)}</strong></span>
       <button type="button" class="rr-watch-btn" data-watch-size aria-expanded="false" aria-label="${esc(t('rrWatchExpand'))}">${RR_WATCH_GROW}</button>
+      <button type="button" class="rr-watch-btn" data-watch-menu aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('rrWatchMenu'))}">${RR_WATCH_MENU}</button>
       <button type="button" class="rr-watch-btn" data-close-activity aria-label="${esc(t('rrClosePhoto'))}">${ICON_CLOSE_SM}</button></header>
-    <button type="button" class="rr-watch-screen" data-watch-size tabindex="-1" title="${esc(t('rrWatchReadOnly'))}"><img alt="${esc(t('rrWatchAlt'))}" hidden>${RR_WATCH_CURSOR}
+    <button type="button" class="rr-watch-screen" data-watch-size title="${esc(t('rrWatchReadOnly'))}"><img alt="${esc(t('rrWatchAlt'))}" hidden>${RR_WATCH_CURSOR}
       <span class="rr-watch-status" data-watch-status role="status">${esc(t('rrWatchConnecting'))}</span></button>`;
   document.body.appendChild(el);
 
   const session = apiSession(), events = new AbortController(), signal = events.signal;
   const grip = el.querySelector('[data-watch-grip]'), sizeBtn = el.querySelector('.rr-watch-btn[data-watch-size]');
-  let drag = null, dragged = false, expanded = false, frame = 0;
+  const menuBtn = el.querySelector('[data-watch-menu]'), preview = el.querySelector('.rr-watch-screen');
+  const full = document.createElement('dialog');
+  full.className = 'rr-watch-full';
+  full.setAttribute('aria-label', label);
+  let docked = !!rrWatchDock(), expanded = false, dock = null;
+  let drag = null, frame = 0, menuLayer = null;
   const gutter = 12;
   const clamp = (n, max)=>Math.max(gutter, Math.min(n, max));
   const dismiss = (focus = false)=>{
@@ -297,112 +306,182 @@ function rrWatchPlayer(label){
     cancelAnimationFrame(frame);
     document.documentElement.style.removeProperty('--rr-watch-room');
     document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'false'));
+    if(dock) dock.hidden = true;
+    menuLayer?.remove();
+    full.remove();
     el.remove();
-    if(rrCloseWatch === close) rrCloseWatch = null;
+    if(rrCloseWatch === close){ rrCloseWatch = null; rrLiveWatch = null; }
     if(focus) document.querySelector('#mainContent [data-rr-activity]')?.focus({preventScroll:true});
   };
   const close = ()=>dismiss();
   const active = ()=>{
-    if(el.isConnected && apiSessionMatches(session)) return true;
-    if(el.isConnected) close();
+    if(!signal.aborted && apiSessionMatches(session)) return true;
+    if(!signal.aborted) close();
     return false;
   };
-  // Docked in the bottom corner (the end side), above the tab bar on a phone; or where it was dragged.
-  const place = ()=>{
-    if(!active()) return;
-    const width = el.offsetWidth, height = el.offsetHeight;
+  const shown = ()=>!el.hidden;
+  const position = ()=>{
+    const right = innerWidth - el.offsetWidth - gutter, bottom = innerHeight - el.offsetHeight - gutter;
     const nav = document.querySelector('.bottom-stack')?.getBoundingClientRect().height || 0;
-    const right = innerWidth - width - gutter, bottom = innerHeight - height - gutter;
-    const home = {x:isRtl() ? gutter : right, y:bottom - nav};
-    const at = drag ? drag.position : rrWatchPosition || home;
-    el.style.left = clamp(at.x, right) + 'px';
-    el.style.top = clamp(at.y, bottom) + 'px';
-    // Docked in its corner, the page gets room to scroll past it, so Send and Approve at the end of a
-    // page are never stuck under the window. Dragged elsewhere, no room is kept.
-    document.documentElement.style.setProperty('--rr-watch-room', !drag && !rrWatchPosition ? Math.max(0, innerHeight - el.offsetTop - nav) + 'px' : '0px');
+    const at = drag?.position || rrWatchPosition || {x:isRtl() ? gutter : right, y:bottom - nav};
+    return {x:clamp(at.x, right), y:clamp(at.y, bottom), nav};
+  };
+  const place = ()=>{
+    if(!active() || docked || !shown()) return;
+    const {x,y,nav} = position();
+    // One compositor position update per paint while moving the detached viewer.
+    el.style.translate = x + 'px ' + y + 'px';
+    document.documentElement.style.setProperty('--rr-watch-room', !drag && !rrWatchPosition ? Math.max(0, innerHeight - y - nav) + 'px' : '0px');
   };
   const schedule = ()=>{ if(!frame) frame = requestAnimationFrame(()=>{ frame = 0; place(); }); };
+  const sync = ()=>{
+    if(!active()) return;
+    const nextDock = docked ? rrWatchDock() : null;
+    if(dock && dock !== nextDock) dock.hidden = true;
+    dock = nextDock;
+    if(docked && !dock) expanded = false;
+    if(docked){
+      document.documentElement.style.removeProperty('--rr-watch-room');
+      el.style.removeProperty('translate');
+    }
+    el.hidden = docked && !dock;
+    if(el.hidden){ menuLayer?.remove(); menuBtn.setAttribute('aria-expanded', 'false'); }
+    // The page-turn transition strips IDs from its outgoing page.
+    el.id = 'rrWatchFloating';
+    el.classList.toggle('docked', docked);
+    el.classList.toggle('floating', !docked);
+    el.classList.toggle('expanded', expanded);
+    if(dock){
+      if(expanded && el.parentNode === dock) dock.style.minHeight = dock.offsetHeight + 'px';
+      else if(!expanded) dock.style.removeProperty('min-height');
+      dock.hidden = false;
+    }
+    if(dock && expanded){
+      if(!full.isConnected) document.body.appendChild(full);
+      if(el.parentNode !== full) full.appendChild(el);
+      if(!full.open) full.showModal();
+    }else{
+      const host = dock || document.body;
+      if(el.parentNode !== host) host.appendChild(el);
+      if(full.open) full.close();
+      full.remove();
+    }
+    const label = t(expanded ? 'rrWatchShrink' : 'rrWatchExpand');
+    sizeBtn.setAttribute('aria-expanded', String(expanded));
+    sizeBtn.setAttribute('aria-label', label);
+    preview.setAttribute('aria-label', label);
+    sizeBtn.innerHTML = expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW;
+    document.querySelectorAll('#mainContent [data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', String(shown())));
+    place();
+  };
+  const toggleSize = ()=>{
+    expanded = !expanded;
+    sync();
+    if(docked) sizeBtn.focus({preventScroll:true});
+  };
+  full.addEventListener('cancel', event=>{ event.preventDefault(); toggleSize(); }, {signal});
+  const resize = new ResizeObserver(schedule);
+  resize.observe(el);
+  signal.addEventListener('abort', ()=>resize.disconnect(), {once:true});
   addEventListener('resize', schedule, {signal});
   addEventListener('keydown', event=>{
     if(event.key !== 'Escape' || !el.contains(document.activeElement)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    dismiss(true);
+    if(docked && expanded) toggleSize(); else dismiss(true);
   }, {capture:true, signal});
-  const toggleSize = ()=>{
-    expanded = !expanded;
-    el.classList.toggle('expanded', expanded);
-    sizeBtn.setAttribute('aria-expanded', String(expanded));
-    sizeBtn.setAttribute('aria-label', t(expanded ? 'rrWatchShrink' : 'rrWatchExpand'));
-    sizeBtn.innerHTML = expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW;
-    place();
-  };
-  // One click always resizes: only the click that ends a drag is ignored, never the next one.
-  let ignoreClickUntil = 0;
-  el.querySelectorAll('[data-watch-size]').forEach(b=>b.onclick = event=>{
-    if(event.detail && performance.now() < ignoreClickUntil) return;
-    toggleSize();
-  });
-  // Dragged by its top bar (a short move is still a tap on its buttons).
+  el.querySelectorAll('[data-watch-size]').forEach(b=>b.onclick = ()=>toggleSize());
+  // Only the detached player moves. Capture keeps the grab continuous even over the app.
   grip.onpointerdown = event=>{
-    if(!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
-    dragged = false;
+    if(docked || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
     const rect = el.getBoundingClientRect();
-    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:rect.left, top:rect.top, position:{x:rect.left, y:rect.top}};
+    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:rect.left, top:rect.top};
   };
   addEventListener('pointermove', event=>{
     if(!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if(!dragged && Math.hypot(dx, dy) < 5) return;
-    if(!dragged){ dragged = true; grip.setPointerCapture(event.pointerId); el.classList.add('dragging'); }
+    if(!drag.position && Math.hypot(dx, dy) < 5) return;
+    if(!drag.position){ grip.setPointerCapture(event.pointerId); el.classList.add('dragging'); }
     drag.position = {x:drag.left + dx, y:drag.top + dy};
     schedule();
   }, {signal});
   const finishDrag = event=>{
     if(drag?.id !== event.pointerId) return;
-    if(dragged){
-      rrWatchPosition = {x:clamp(drag.position.x, innerWidth - el.offsetWidth - gutter), y:clamp(drag.position.y, innerHeight - el.offsetHeight - gutter)};
-      ignoreClickUntil = performance.now() + 250;
+    if(drag.position){
+      if(event.type === 'pointerup') drag.position = {x:drag.left + event.clientX - drag.x, y:drag.top + event.clientY - drag.y};
+      const {x,y} = position();
+      rrWatchPosition = {x,y};
     }
-    dragged = false;
     drag = null;
     el.classList.remove('dragging');
     schedule();
   };
   addEventListener('pointerup', finishDrag, {signal});
   addEventListener('pointercancel', finishDrag, {signal});
+  grip.addEventListener('lostpointercapture', finishDrag, {signal});
   el.querySelector('[data-close-activity]').onclick = ()=>dismiss(true);
-  // Right-click (or the keyboard's menu key): bigger or smaller, Check now, Stop Rico, close.
-  el.addEventListener('contextmenu', e=>{
+  const changeDock = ()=>{
+    expanded = false;
+    docked = !docked;
+    if(docked && !rrWatchDock()){
+      tf.smartMode = true;
+      if(state.view !== 'transfers') goView('transfers');
+      else render();
+    }
+    sync();
+    menuBtn.focus({preventScroll:true});
+  };
+  const openMenu = e=>{
     e.preventDefault();
-    closeContextMenu();
+    document.getElementById('ctxLayer')?.remove();
     const check = document.querySelector('#mainContent [data-rr-check]:not([disabled])'), stop = document.querySelector('#mainContent [data-rico="stop"]:not([disabled])');
     const items = [['size', t(expanded ? 'rrWatchShrink' : 'rrWatchExpand'), expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW],
+      ...(docked || canOpen('transfers') ? [['dock', t(docked ? 'rrWatchDetach' : 'rrWatchAttach'), ICON_LINK]] : []),
       ...(check ? [['check', t('rrCheckNow'), ICON_REFRESH]] : []), ...(stop ? [['stop', t('rrStopRicoNow'), ICON_STOP, 'danger']] : []),
       ['close', t('rrWatchHide'), ICON_CLOSE_SM]];
-    const W = 230, H = items.length * 44 + 12, at = e.clientX || e.clientY ? e : el.getBoundingClientRect();
-    const left = Math.max(12, Math.min(at.clientX ?? at.left, innerWidth - W - 12)), top = Math.max(12, Math.min(at.clientY ?? at.top, innerHeight - H - 12));
+    const W = Math.min(230, innerWidth - 24), H = items.length * 44 + 12;
+    const at = e.clientX || e.clientY ? e : menuBtn.getBoundingClientRect();
+    const left = Math.max(12, Math.min(at.clientX ?? at.left, innerWidth - W - 12)), top = Math.max(12, Math.min(at.clientY ?? at.bottom, innerHeight - H - 12));
     const layer = document.createElement('div');
     layer.id = 'ctxLayer'; layer.className = 'ctx-layer';
     layer.innerHTML = `<div class="ctx-scrim"></div><div class="ctx-menu small" role="menu" style="top:${top}px;left:${left}px;width:${W}px">${items.map(([k, label, icon, cls])=>`<button type="button" role="menuitem"${cls ? ` class="${cls}"` : ''} data-ctx="${k}"><span>${esc(label)}</span>${icon}</button>`).join('')}</div>`;
-    document.body.appendChild(layer);
-    layer.querySelector('.ctx-scrim').onclick = closeContextMenu;
-    layer.querySelector('.ctx-scrim').oncontextmenu = ev=>{ ev.preventDefault(); closeContextMenu(); };
-    layer.addEventListener('keydown', ev=>{ if(ev.key === 'Escape') closeContextMenu(); });
-    layer.querySelector('[data-ctx]')?.focus({preventScroll:true});
-    layer.querySelectorAll('[data-ctx]').forEach(b=>b.onclick = ()=>{
+    (full.open ? full : document.body).appendChild(layer);
+    menuLayer = layer;
+    menuBtn.setAttribute('aria-expanded', 'true');
+    const hideMenu = ()=>{
       closeContextMenu();
+      menuBtn.setAttribute('aria-expanded', 'false');
+      menuBtn.focus({preventScroll:true});
+    };
+    layer.querySelector('.ctx-scrim').onclick = hideMenu;
+    layer.querySelector('.ctx-scrim').oncontextmenu = ev=>{ ev.preventDefault(); hideMenu(); };
+    const entries = [...layer.querySelectorAll('[data-ctx]')];
+    layer.addEventListener('keydown', ev=>{
+      if(ev.key === 'Escape'){ ev.preventDefault(); hideMenu(); }
+      if(!['ArrowUp','ArrowDown','Home','End'].includes(ev.key)) return;
+      ev.preventDefault();
+      const at = entries.indexOf(document.activeElement);
+      const next = ev.key === 'Home' ? 0 : ev.key === 'End' ? entries.length - 1 : (at + entries.length + (ev.key === 'ArrowUp' ? -1 : 1)) % entries.length;
+      entries[next]?.focus({preventScroll:true});
+    });
+    entries[0]?.focus({preventScroll:true});
+    layer.querySelectorAll('[data-ctx]').forEach(b=>b.onclick = ()=>{
+      hideMenu();
       const k = b.dataset.ctx;
       if(k === 'size') toggleSize();
+      else if(k === 'dock') changeDock();
       else if(k === 'check') check?.click();
       else if(k === 'stop') stop?.click();
       else dismiss(true);
     });
-  }, {signal});
+  };
+  el.addEventListener('contextmenu', openMenu, {signal});
+  menuBtn.addEventListener('click', openMenu, {signal});
   rrCloseWatch = close;
-  place();
+  rrLiveWatch = {sync, shown};
+  sync();
   requestAnimationFrame(()=>el.classList.add('shown'));
-  return {el, active, signal};
+  return {el, active, signal, shown};
 }
 
 /* Draws Rico's pointer moving the way a hand moves a mouse: a quick start and a gentle stop (minimum-jerk
@@ -451,22 +530,23 @@ function rrWatchCursor(node, signal){
 function rrOpenActivity(trigger, {starting = false} = {}){
   if(!isRozha() || !['receipts','transfers'].includes(state.view)) return;
   if(rrCloseWatch){
+    const wasVisible = rrLiveWatch?.shown();
     rrCloseWatch();
-    if(!starting) return;
+    if(!starting && wasVisible) return;
   }
-  const {el, active, signal} = rrWatchPlayer(t('rrActivityTitle'));
-  document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'true'));
+  const {el, active, signal, shown} = rrWatchPlayer(t('rrActivityTitle'));
   if(trigger === document.activeElement) el.querySelector('.rr-watch-btn')?.focus({preventScroll:true});
-  rrWatchStream(el, {active, signal, starting});
+  rrWatchStream(el, {active, signal, starting, shown});
 }
 /* Read-only Rico Live stream, shared by the floating window and Rico chat.
    A dropped frame or temporary network failure does not mean the helper stopped. */
-function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
+function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000, shown = ()=>true}){
   const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
   const status = el.querySelector('[data-watch-status]');
   let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0, seen = false;
   let mode = null, preferRemote = false, remoteSeq = -1, failures = 0, localDenied = false;
   const deadline = performance.now() + (starting ? waitMs : 0);
+  const notVisible = ()=>document.hidden || !shown();
   const isActive = ()=>!signal.aborted && active();
   const say = key=>{
     const text = t(key);
@@ -494,13 +574,13 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
   };
   const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
   const visible = ()=>{
-    if(document.hidden) clear();
+    if(notVisible()) clear();
     else if(seen && !picture) say('rrWatchConnecting');
   };
   signal.addEventListener('abort', clear, {once:true});
   document.addEventListener('visibilitychange', visible, {signal});
   // Clear an old picture even if the next request or JPEG decode is still waiting.
-  const watchdog = setInterval(()=>{ if(isActive() && !document.hidden && picture) waiting('rrWatchConnecting'); }, 500);
+  const watchdog = setInterval(()=>{ if(isActive() && !notVisible() && picture) waiting('rrWatchConnecting'); }, 500);
   const denied = status=>status === 401 || status === 403;
   const unavailable = ()=>{
     clear();
@@ -532,7 +612,7 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
   const probe = async ()=>{
     let lastStatus = 503;
     for(const candidate of preferRemote ? ['remote', 'direct'] : ['direct', 'remote']){
-      if(!isActive() || document.hidden) break;
+      if(!isActive() || notVisible()) break;
       try{
         const res = await (candidate === 'direct' ? direct('/ready') : remote('/ready'));
         if(candidate === 'remote' && denied(res.status)) return res.status;
@@ -556,13 +636,13 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
   void (async ()=>{
     try{
       while(isActive()){
-        if(document.hidden){ clear(); await delay(600); continue; }
+        if(notVisible()){ clear(); await delay(600); continue; }
         let frameDelay = mode === 'remote' ? 350 : 145;
         const requestedAt = performance.now();
         try{
           if(!mode){
             const ready = await probe();
-            if(!isActive() || document.hidden) continue;
+            if(!isActive() || notVisible()) continue;
             if(denied(ready)){ unavailable(); break; }
             if(!mode){
               waiting(seen || performance.now() < deadline ? 'rrWatchConnecting' : 'rrWatchUnavailable');
@@ -574,7 +654,7 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
           // Only the loopback path needs a local ticket. Remote frames use the app session.
           if(mode === 'direct' && (!ticket || Date.now() > expires - 5000)){
             const res = await api('rico/watch', {method:'POST', body:{}, quiet:true, timeout:5000, signal});
-            if(!isActive() || document.hidden) continue;
+            if(!isActive() || notVisible()) continue;
             if(denied(res.status)){ unavailable(); break; }
             if(!res.ok || typeof res.data?.ticket !== 'string' || !Number.isFinite(res.data.expires)){
               transportFailed();
@@ -585,7 +665,7 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
             ({ticket, expires} = res.data);
           }
           const res = await (mode === 'direct' ? direct('/frame', ticket) : remote('/frame'));
-          if(!isActive() || document.hidden) continue;
+          if(!isActive() || notVisible()) continue;
           if(denied(res.status)){
             // A locally rejected ticket can have expired while the app slept. Refresh once.
             if(mode === 'remote'){ unavailable(); break; }
@@ -602,12 +682,12 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
             else if(res.status === 204) frameDelay = 600;
           }else if(res.ok && res.headers.get('Content-Type') === 'image/jpeg'){
             const blob = await res.blob();
-            if(!isActive() || document.hidden) continue;
+            if(!isActive() || notVisible()) continue;
             const next = URL.createObjectURL(blob), decoded = new Image();
             decoded.src = next;
-            if(!await decoded.decode().then(()=>true, ()=>false) || !isActive() || document.hidden){
+            if(!await decoded.decode().then(()=>true, ()=>false) || !isActive() || notVisible()){
               URL.revokeObjectURL(next);
-              if(isActive() && !document.hidden) waiting();
+              if(isActive() && !notVisible()) waiting();
             }else{
               const old = picture;
               picture = next;
@@ -859,16 +939,23 @@ function rrComboBind(input, names, onPick, extra, locked){
   pop.addEventListener('pointermove', e=>{
     if(e.pointerType !== 'mouse') return;
     const o = e.target.closest('[data-i]');
-    if(o && +o.dataset.i !== hi){ hi = +o.dataset.i; mark(false); }
+    if(!o) return;
+    const next = blocked(shown[+o.dataset.i]) ? -1 : +o.dataset.i;
+    if(next !== hi){ hi = next; mark(false); }
   });
   const open = q=>{
-    const choices = typeof names === 'function' ? names() : names;
+    const choices = typeof names === 'function' ? names(q) : names;
     shown = (q ? globalThis.RicottaSearch.rank(choices, q, n=>n) : choices).slice(0, 80);
     hi = shown.length ? (q ? 0 : Math.max(0, shown.indexOf(picked))) : -1;
+    if(hi >= 0 && blocked(shown[hi])) hi = -1;
     pop.hidden = false; input.setAttribute('aria-expanded', 'true'); paint();
   };
   const close = ()=>{ pop.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
-  const pick = n=>{ if(blocked(n)) return; picked = n; input.value = n; close(); onPick(n, false); };
+  const pick = n=>{
+    // Leaving a stocked neighbor selected when a locked row was clicked could let Enter pick it.
+    if(blocked(n)){ hi = -1; mark(false); return; }
+    picked = n; input.value = n; close(); onPick(n, false);
+  };
   // A click (or Tab) on a box shows the whole list, the chosen one marked; nothing is selected. The first
   // letter typed starts a new search in place of the chosen name; Delete clears it.
   input.addEventListener('focus', ()=>{ open(''); });
@@ -883,9 +970,14 @@ function rrComboBind(input, names, onPick, extra, locked){
       return;
     }
     if((e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length){
-      e.preventDefault();
       const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
-      hi = (hi + (back ? -1 : 1) + shown.length) % shown.length; mark(true); return;
+      const step = back ? -1 : 1;
+      let i = hi < 0 ? (back ? shown.length - 1 : 0) : hi + step;
+      for(let tried = 0; tried < shown.length; tried++, i += step){
+        const next = (i + shown.length) % shown.length;
+        if(!blocked(shown[next])){ e.preventDefault(); hi = next; mark(true); break; }
+      }
+      return;
     }
     if(e.key === 'Enter' && !e.metaKey && !e.ctrlKey){ e.preventDefault(); if(hi >= 0) pick(shown[hi]); return; }
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); input.value = picked; close(); }
