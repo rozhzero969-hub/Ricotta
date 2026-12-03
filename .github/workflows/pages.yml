@@ -45,7 +45,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.preflight.outputs.eligible == 'true'
         with:
-          ref: ${{ env.SHA }}
           persist-credentials: false
       - name: Verify the tested checkout is still current
         id: checkout_gate
@@ -55,7 +54,12 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SHA"
+          # The checkout is main as it is now (no ref from the event), so a newer commit here means main moved on.
+          head=$(git rev-parse HEAD)
+          if [ "$head" != "$SHA" ]; then
+            echo "::notice::Skipping publish: checked out $head, not the tested $SHA"
+            exit 0
+          fi
           latest=$(gh api "repos/$REPO/commits/main" --jq .sha)
           if [ "$latest" != "$SHA" ]; then
             echo "::notice::Skipping publish: main moved on to $latest"
