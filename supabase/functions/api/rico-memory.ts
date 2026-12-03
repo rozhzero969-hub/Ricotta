@@ -33,7 +33,7 @@ export async function saveMemory(db: any, account: string, rule: string, source:
    send-push runs them (see ../_shared/routines.ts). */
 import { reminderWords } from "./routine-words.ts";
 export const toRoutine = (r: any) => ({ id: r.id, account: r.account, kind: r.kind, text: r.text, supplierIds: r.supplier_ids ?? [],
-  time: r.time, days: (r.days ?? []).map(Number), enabled: r.enabled !== false, lastRunDay: r.last_run_day ?? null, runAt: r.run_at ?? null });
+  time: r.time, days: (r.days ?? []).map(Number), enabled: r.enabled !== false, lastRunDay: r.last_run_day ?? null, runAt: r.run_at ?? null, ...(typeof r.whatsapp_review === "boolean" ? {whatsappReview:r.whatsapp_review} : {}) });
 export async function saveRoutine(db: any, account: string, v: any) {
   const { data: mine, error: readError } = await db.from("app_rico_routines").select("*").eq("account", account);
   if (readError) return { error: "failed" };
@@ -45,7 +45,7 @@ export async function saveRoutine(db: any, account: string, v: any) {
   if (same && same.enabled !== false) return { routine: toRoutine(same) };
   // Saved again after it was switched off: it is switched back on.
   if (same) {
-    const { data, error } = await db.from("app_rico_routines").update({ enabled: true, updated_at: new Date().toISOString() }).eq("id", same.id).select("*").maybeSingle();
+    const { data, error } = await db.from("app_rico_routines").update({ enabled: true, updated_at: new Date().toISOString(), ...(same.whatsapp_review === true ? {whatsapp_review:false} : {}) }).eq("id", same.id).select("*").maybeSingle();
     return error || !data ? { error: "failed" } : { routine: toRoutine(data) };
   }
   if ((mine ?? []).length >= MAX_ROUTINES) return { error: "too_many" };
