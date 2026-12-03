@@ -374,7 +374,7 @@ const server=http.createServer((req,res)=>{
     await openView(page,'admin');
     const pagesListed=await page.locator('.adh-list [data-admin-open]').evaluateAll(els=>els.map(e=>e.dataset.adminOpen));
     const rrViews=await page.evaluate(()=>state.views.includes('receipts') || state.views.includes('transfers'));
-    assert.deepEqual(pagesListed,['devices','access','time','rico','cloud',...(rrViews ? ['names'] : []),'problems','security','health','catalog','restore'],'every Admin page is a row');
+    assert.deepEqual(pagesListed,['devices','access','countdown','time','rico','cloud',...(rrViews ? ['names'] : []),'problems','security','health','catalog','restore'],'every Admin page is a row');
     assert.equal(await page.locator('.adh-list [data-admin-open] .adh-main small').count(),pagesListed.length,'each row says what it is');
     assert.equal(await page.locator('.adh-spark, .adh-tools, .ad-srv-card').count(),0,'no small charts, tiles or server bytes on the home');
     assert.equal(await page.locator('[data-admin-person]').count(),3,'one row per person');
