@@ -6,7 +6,7 @@ import { catalogResult } from "./catalog.ts";
 //                                                              what usually goes to the minibar)
 //   PUT minibar          {itemIds: [ids]}                     Rozh only
 // The list is kept on Ahmad's account (app_accounts.settings.minibarItems), so no table is needed.
-// Rico's minibar_stock tool reads the same list (assistant.ts). Needs RicottaStockLink
+// Ricotta Assistant's minibar_stock tool reads the same list (assistant.ts). Needs RicottaStockLink
 // (_shared/stock-link.js) and RicottaTransfers (_shared/transfers.js) loaded first.
 
 const SL = () => (globalThis as any).RicottaStockLink;
@@ -26,7 +26,7 @@ export async function saveMinibar(db: any, ids: string[]) {
   return !r.error;
 }
 
-/* Suggestions for Rozh's list (only she picks): stock items that usually go to the minibar (Rico learns
+/* Suggestions for Rozh's list (only she picks): stock items that usually go to the minibar (Ricotta Assistant learns
    Ricotta Restaurant's stock record once a day: catalog history.t[name].r["Main Storage>Minibar"]), and
    the stock items Ahmad's recipe items are linked to. The app matches them to ordering items by their
    links, then adds name matches. {moved: {stockName: times}, recipes: [stockName]} */
@@ -46,7 +46,7 @@ export function minibarHints(history: any, ingredients: any[]) {
 }
 
 /* Each picked item with how much is in Main Storage (one link as on the Order screen; several added
-   together), its level (empty, low, ok) and when Rico last read the stock. Items that were deleted
+   together), its level (empty, low, ok) and when Ricotta Assistant last read the stock. Items that were deleted
    from the ordering list since are left out. */
 export async function minibarStock(db: any, opts: { hints?: boolean } = {}) {
   const L = SL();

@@ -78,7 +78,7 @@ private struct LinksView: View {
                 HStack(spacing: 8) {
                     tile("Orders", "basket.fill", "order")
                     tile("Recipes", "book.closed.fill", "recipes")
-                    tile("Rico", "sparkles", "assistant")
+                    tile("Ricotta Assistant", "sparkles", "assistant")
                 }
             }
         }
@@ -262,7 +262,7 @@ struct RicottaQuickLinks: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "RicottaQuickLinks", provider: LinksProvider()) { _ in LinksView() }
             .configurationDisplayName("Ricotta shortcuts")
-            .description("Open orders, recipes, or Rico from your desktop.")
+            .description("Open orders, recipes, or Ricotta Assistant from your desktop.")
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

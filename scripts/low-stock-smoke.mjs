@@ -1,4 +1,4 @@
-// Low stock alerts (supabase/functions/api/low-stock.ts): when Rico writes new stock, an item that dropped
+// Low stock alerts (supabase/functions/api/low-stock.ts): when Ricotta Assistant writes new stock, an item that dropped
 // to its level or below alerts Rozh and Yunis once (an inbox row each and one push), not again while it
 // stays low, and again after it went back above. Nothing is written when nothing changed (every write to
 // app_items wakes every open app). Runs the real code on a small in-memory table.

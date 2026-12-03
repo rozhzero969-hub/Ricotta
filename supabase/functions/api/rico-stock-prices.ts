@@ -1,4 +1,4 @@
-// One shared source for the Stock tab and Rico; no database writes or provider calls.
+// One shared source for the Stock tab and Ricotta Assistant; no database writes or provider calls.
 import { stockView } from "./transfers.ts";
 
 type Emit = (event: Record<string, unknown>) => void;
@@ -53,7 +53,7 @@ export async function stockWithoutPriceReply(db: any, access: Access, lang: unkn
   const answer = result.error === "no_access" ? L(
     "Stock isn't available on your account.", "کۆگا بۆ هەژمارەکەت بەردەست نییە.", "المخزون غير متاح لحسابك.",
   ) : result.error === "no_stock" ? L(
-    "Rico hasn't read Stock yet. Check Stock again after it refreshes.", "ریکۆ هێشتا کۆگای نەخوێندووەتەوە. دوای نوێبوونەوە دووبارە کۆگا بپشکنە.", "لم يقرأ ريكو المخزون بعد. تحقّق من المخزون بعد تحديثه.",
+    "Ricotta Assistant hasn't read Stock yet. Check Stock again after it refreshes.", "یاریدەدەری ریکۆتا هێشتا کۆگای نەخوێندووەتەوە. دوای نوێبوونەوە دووبارە کۆگا بپشکنە.", "لم يقرأ مساعد ريكوتا المخزون بعد. تحقّق من المخزون بعد تحديثه.",
   ) : result.error ? L(
     "I couldn't load stock or purchase prices just now. Try again shortly.", "ئێستا نەمتوانی کۆگا یان نرخی کڕین بخوێنمەوە. کەمێکی تر هەوڵ بدەرەوە.", "تعذّر تحميل المخزون أو أسعار الشراء الآن. حاول مجددًا بعد قليل.",
   ) : !result.found ? L(

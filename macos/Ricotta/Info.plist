@@ -32,9 +32,9 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Ricotta</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo of an item list for Rico to read.</string>
+	<string>Take a photo of an item list for Ricotta Assistant to read.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record a spoken item list or a voice message for Rico.</string>
+	<string>Record a spoken item list or a voice message for Ricotta Assistant.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

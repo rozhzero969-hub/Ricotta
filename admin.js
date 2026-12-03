@@ -10,8 +10,8 @@
      A person              their time, their phones (Refresh, Log out) and a new PIN
      Phones and computers  signed-in devices: Refresh or Log Out
      Time in the app       per person and phone, adding up every day and never reset
-     Rico                  which AI answers, and what Rico did this month
-     Cloud Rico, Stock names, Items to review, Restore
+     Ricotta Assistant                  which AI answers, and what Ricotta Assistant did this month
+     Cloud Ricotta Assistant, Stock names, Items to review, Restore
    Each page's data is loaded when Admin or the page opens (at most once a minute) and with its
    refresh button. Depends on (runtime only): state, t, esc, api, render, toast, showConfirm,
    showAlert, showFormModal, accountLabel, whoBadge, timeAgo, fmtDateTime, formatIraqDateTime,
@@ -176,7 +176,7 @@ const viewName = v=>VIEW_LABEL_KEYS[v] ? viewLabel(v) : v;
         to do (See, Unlock, Refresh the phone, Fix the names...).
      3. Today: orders sent, receipts and transfers, as plain numbers.
      4. The pages, like the iPhone's Settings: an icon, a plain name, one short line saying what it is,
-        a value only when it helps, under three headings (People; Rico and Ricotta Restaurant; App).
+        a value only when it helps, under three headings (People; Ricotta Assistant and Ricotta Restaurant; App).
    Nothing technical on the home: the server's space shows only when it is getting full, and the
    numbers behind each part are on its own page. Only real rows are counted: a number that could not be
    read says so and is never shown as 0. */
@@ -808,7 +808,7 @@ function attachAdminTime(slot){
   slot.querySelectorAll('[data-time-period]').forEach(b=>b.onclick = ()=>{ adminFilter.time = b.dataset.timePeriod; paintAdmin(); });
 }
 
-/* ---------- Rico ---------- */
+/* ---------- Ricotta Assistant ---------- */
 /* A token count, exact with its digits grouped, or short (463K) where there is little room. */
 function fmtTokens(n, short = false){
   return new Intl.NumberFormat('en-US', short ? {notation:'compact', maximumFractionDigits:1} : {}).format(Math.max(0, Math.round(Number(n) || 0)));
@@ -843,7 +843,7 @@ function renderAdminRico(){
       <p class="ad-small-print">${esc(t('ricoAboutPrivacy'))}</p>
     </section>`;
 }
-/* Rico's AIs: Claude Haiku answers first, Google Gemini and Groq take over when it can't. For each: a switch
+/* Ricotta Assistant's AIs: Claude Haiku answers first, Google Gemini and Groq take over when it can't. For each: a switch
    (one that is off is skipped), whether it is connected, how it answered last, this month's replies and
    tokens, and that the backups are on free plans. The keys never reach the app: they are on the server only. */
 const AI_BRAINS = {anthropic:{name:'Claude Haiku 5.5', role:'aiRoleMain'}, gemini:{name:'Google Gemini', role:'aiRoleBackup1'}, groq:{name:'Groq', role:'aiRoleBackup2'}};
@@ -892,7 +892,7 @@ function attachAdminCatalog(slot){
 
 /* ---------- Stock names ---------- */
 /* Ricotta Restaurant's stock item names with a problem, each with the corrected name to copy (Rozh fixes
-   them there; nothing is renamed from here). The rules run on every read; spelling is Rico's AI, kept on
+   them there; nothing is renamed from here). The rules run on every read; spelling is Ricotta Assistant's AI, kept on
    the server until Check again (supabase/functions/api/stock-names.ts). */
 const NAME_FILTERS = ['all', 'spacing', 'letters', 'missing', 'spelling'];
 let adNamesBusy = false, adNamesNote = '';
@@ -919,7 +919,7 @@ function renderAdminNames(){
     ${list ? `<div class="nm-list">${list}</div>` : `<div class="ad-empty">${adminTile(ICON_CHECK, 'green')}<b>${esc(t('adNamesNone'))}</b></div>`}
     <p class="ad-foot">${esc(t('adNamesCount')(d.rows.length, d.total))}${d.fixed ? ' · ' + esc(t('adNamesFixedSub')(d.fixed)) : ''} · ${esc(t('adNamesFoot'))}</p>`;
 }
-/* ---------- Cloud Rico: the server's own reader of Ricotta Restaurant ---------- */
+/* ---------- Cloud Ricotta Assistant: the server's own reader of Ricotta Restaurant ---------- */
 const cloudSub = c=> !c.ready ? t('adCloudMissing') : c.catalogAt ? t('adCloudRead')(timeAgo(c.catalogAt)) : t('adCloudNotYet');
 let adCloudBusy = false;
 function renderAdminCloud(){
@@ -1013,7 +1013,7 @@ function attachAdminRestore(){
   });
 }
 
-/* Admin > Rico: switching an AI off or on. Rico skips one that is off from his next reply. */
+/* Admin > Ricotta Assistant: switching an AI off or on. Ricotta Assistant skips one that is off from his next reply. */
 function attachAdminAiSwitches(root){
   root.querySelectorAll('[data-ai-switch]').forEach(box=>box.onchange = async ()=>{
     box.disabled = true;

@@ -290,7 +290,7 @@
     return { qty: c.qty, unit: c.unit, empty: !(base > 0) };
   }
 
-  /* Low stock, one rule for the Order screen and Rico's low_stock: empty, or less than LOW_DAYS days
+  /* Low stock, one rule for the Order screen and Ricotta Assistant's low_stock: empty, or less than LOW_DAYS days
      left at the pace it left the storage in moved transfers over the last USE_DAYS days (at least 2
      moves; without them it is just in stock). */
   const LOW_DAYS = 3, USE_DAYS = 14;

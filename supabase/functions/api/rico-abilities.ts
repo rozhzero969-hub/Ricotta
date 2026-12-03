@@ -1,4 +1,4 @@
-// More of Rico's abilities (2026-11-18), used by assistant.ts. Every number is worked out here from real
+// More of Ricotta Assistant's abilities (2026-11-18), used by assistant.ts. Every number is worked out here from real
 // rows; the AI only says it in words.
 //   calculate         exact sums (prices, margins, splits, how much per day), so no number is guessed
 //   compare_periods   two periods side by side: orders (from History) and spending (every invoice in
@@ -8,9 +8,9 @@
 //                     the stock in Main Storage, the last price paid, and how much would last N days
 //   contact_supplier  a card with Call and WhatsApp for a supplier (an optional message is only typed
 //                     in for the person; they press send in WhatsApp themselves)
-//   dataState         how fresh the data read from Ricotta Restaurant is (Cloud Rico, Mac Rico), for
-//                     Rico's CONTEXT, so he says plainly when something is old or missing
-// Nothing here writes anything. Access follows the same roles as the rest of Rico.
+//   dataState         how fresh the data read from Ricotta Restaurant is (Cloud Ricotta Assistant, Mac Ricotta Assistant), for
+//                     Ricotta Assistant's CONTEXT, so he says plainly when something is old or missing
+// Nothing here writes anything. Access follows the same roles as the rest of Ricotta Assistant.
 import "../_shared/search.js";
 import { invoicesFor } from "./rico-invoices.ts";
 import { readMonthNow } from "./rr-reader.ts";
@@ -413,10 +413,10 @@ export function dataStateLine(s: any, now = Date.now()) {
     parts.push(`stock and lists read ${ago(r.catalog_ok_at, now) ?? "never"}`);
     parts.push(`invoices read ${ago(r.invoices_ok_at, now) ?? "never"}`);
     const stale = !r.catalog_ok_at || now - Date.parse(r.catalog_ok_at) > 30 * 60_000;
-    if (r.problem) parts.push(`PROBLEM since ${ago(r.problem.since ?? r.problem.at, now) ?? "now"}: ${String(r.problem.cause ?? r.problem.kind ?? "Cloud Rico can't read Ricotta Restaurant").slice(0, 160)}`);
+    if (r.problem) parts.push(`PROBLEM since ${ago(r.problem.since ?? r.problem.at, now) ?? "now"}: ${String(r.problem.cause ?? r.problem.kind ?? "Cloud Ricotta Assistant can't read Ricotta Restaurant").slice(0, 160)}`);
     if (stale) parts.push("the stock may be OLD: say so when you use it");
   }
-  if (s.helper) parts.push(`Rico on the Mac last seen ${ago(s.helper.last_seen, now) ?? "never"}`);
+  if (s.helper) parts.push(`Ricotta Assistant on the Mac last seen ${ago(s.helper.last_seen, now) ?? "never"}`);
   return parts.join("; ");
 }
 

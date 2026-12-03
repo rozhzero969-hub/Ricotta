@@ -1,7 +1,7 @@
-// Cloud Rico (supabase/functions/api/rr-reader.ts): the server reads Ricotta Restaurant on its own.
+// Cloud Ricotta Assistant (supabase/functions/api/rr-reader.ts): the server reads Ricotta Restaurant on its own.
 // Checks the lists come out in the Mac helper's shape, invoices are kept with the unit each line was
 // bought in, a refused token signs in again once, the PIN and token never reach a cause, a log or a
-// reply, and Rozh is alerted once after 15 minutes of failing and once when it works again. Then Rico's
+// reply, and Rozh is alerted once after 15 minutes of failing and once when it works again. Then Ricotta Assistant's
 // Invoices skill (rico-invoices.ts): the last price wins, units are kept, and items are found by storage
 // moves and by name, saying which. Runs the real code on a small in-memory database.
 import assert from 'node:assert/strict';
@@ -221,7 +221,7 @@ for (const k of ['log', 'error', 'warn', 'info']) { const o = console[k]; consol
   await readerTick(deps(Date.parse(since) + 16 * 60_000));
   assert.equal(alerts.length, 1, 'one after 15 minutes');
   assert.equal(alerts[0][0], 'down');
-  assert.match(alerts[0][1].en, /Cloud Rico cannot read Ricotta Restaurant/);
+  assert.match(alerts[0][1].en, /Cloud Ricotta Assistant cannot read Ricotta Restaurant/);
   assert.ok(alerts[0][1].ku && alerts[0][1].ar);
   await readerTick(deps(Date.parse(since) + 30 * 60_000));
   assert.equal(alerts.length, 1, 'not again for the same problem');
@@ -303,4 +303,4 @@ const inv = [
   assert.equal(v.receipts, 1); assert.equal(rep[0].proposal.kind, 'invoice_report'); assert.equal(rep[0].proposal.supplier, 'dairy');
 }
 
-console.log('Cloud Rico smoke: PASS (Mac helper shape, invoices with units, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN back-off, rolling log of 50, last price wins, storage moves vs names)');
+console.log('Cloud Ricotta Assistant smoke: PASS (Mac helper shape, invoices with units, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN back-off, rolling log of 50, last price wins, storage moves vs names)');

@@ -1,10 +1,10 @@
-// Ricotta Helper on Telegram: Rico's own bot, for Rozh only.
+// Ricotta Helper on Telegram: Ricotta Assistant's own bot, for Rozh only.
 //
 // It answers only the chat linked from Settings > Connect Telegram (a one-time code in the link);
 // everyone else gets one line saying the bot is private. It sends:
-//   - Rico's photo of a filled-in receipt, with Approve and Cancel buttons
-//   - the saved receipt with its finance number and photos, or the reason Rico stopped
-//   - "the Mac is off" when a receipt waits for Rico
+//   - Ricotta Assistant's photo of a filled-in receipt, with Approve and Cancel buttons
+//   - the saved receipt with its finance number and photos, or the reason Ricotta Assistant stopped
+//   - "the Mac is off" when a receipt waits for Ricotta Assistant
 // and makes receipts step by step: supplier, invoice, currency (and rate), delivery, then items
 // (search, unit, quantity, unit cost), then send. The same rules as the app (receipts.ts) apply.
 //
@@ -61,7 +61,7 @@ async function stateOf(d: any, chat: number) {
 }
 /* A Telegram draft is saved as new, or over the same draft only while it is still that person's draft: an
    old "Send" button pressed after the receipt or transfer was already sent elsewhere never turns it back
-   into a draft (which could make Rico enter it twice). */
+   into a draft (which could make Ricotta Assistant enter it twice). */
 async function saveTgDraft(d: any, table: string, row: any, who: string): Promise<any> {
   const { data: made, error } = await d.from(table).insert(row).select("*").maybeSingle();
   if (made) return made;
@@ -88,7 +88,7 @@ async function setLanguage(d: any, chat: number, lang: Lang) {
   await tg("setMyCommands", { commands: COMMANDS[lang], scope: { type: "chat", chat_id: chat } });
   await say(chat, lang === "ku" ? "Done. I'll talk to you in Kurdish." : lang === "ar" ? "Done. I'll talk to you in Arabic." : "Done. I'll talk to you in English.", MENU);
 }
-const MENU = [[{ text: "New receipt", data: "n" }, { text: "New transfer", data: "nt" }], [{ text: "Rico on the Mac", data: "rico" }, { text: "What is Rico doing?", data: "rw" }]];
+const MENU = [[{ text: "New receipt", data: "n" }, { text: "New transfer", data: "nt" }], [{ text: "Ricotta Assistant on the Mac", data: "rico" }, { text: "What is Ricotta Assistant doing?", data: "rw" }]];
 
 /* ---------- Settings > Connect Telegram ---------- */
 export async function telegramLink(d: any, account: string, apiUrl: string) {
@@ -100,7 +100,7 @@ export async function telegramLink(d: any, account: string, apiUrl: string) {
   await db(d, "codes").insert({ code, account, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() });
   return { link: `https://t.me/${me.username}?start=${code}`, bot: me.username };
 }
-/* Rico's evening check (asked for by Rico on the Mac after 22:00 Erbil, once a day): today's receipts
+/* Ricotta Assistant's evening check (asked for by Ricotta Assistant on the Mac after 22:00 Erbil, once a day): today's receipts
    and transfers, whether each was confirmed in Ricotta Restaurant's own record, and anything that
    stopped or still waits, so nothing wrong goes unnoticed. */
 export async function dailySummary(d: any) {
@@ -126,7 +126,7 @@ export async function dailySummary(d: any) {
     ...t.filter((x: any) => x.status === "problem").map((x: any) => `Transfer ${esc(x.from_zone)} → ${esc(x.to_zone)} stopped`),
     ...[...r, ...t].filter((x: any) => !["saved", "moved", "problem"].includes(x.status)).map((x: any) => `${x.supplier ? "Receipt " + esc(x.supplier) : "Transfer " + esc(x.from_zone) + " → " + esc(x.to_zone)}: still ${x.status === "review" ? "waiting for approval" : "on its way"}`),
   ];
-  const head = `<b>Today with Rico</b>\n${saved.length} receipt(s) saved, IQD ${num(iqd)}\n${moved.length} transfer(s) moved, ${moved.reduce((n: number, x: any) => n + (x.lines ?? []).length, 0)} item(s)`;
+  const head = `<b>Today with Ricotta Assistant</b>\n${saved.length} receipt(s) saved, IQD ${num(iqd)}\n${moved.length} transfer(s) moved, ${moved.reduce((n: number, x: any) => n + (x.lines ?? []).length, 0)} item(s)`;
   await say(chat, head + "\n\n" + (check.length ? "Check these:\n" + check.slice(0, 20).map((c) => "• " + c).join("\n") : "Everything was confirmed in Ricotta Restaurant's record."));
   await d.from("app_rr_helper").update({ summary_day: day }).eq("id", true);
   return { sent: true };
@@ -158,7 +158,7 @@ export async function telegramWebhook(d: any, update: any) {
     await db(d, "codes").delete().eq("code", start[1]);
     await db(d, "links").delete().eq("chat_id", chat);
     await db(d, "links").upsert({ account: c.account, chat_id: chat, linked_at: new Date().toISOString() });
-    await say(chat, "Hi, I'm Rico. This chat is now linked to Ricotta Orders.\n\nI'll send you each receipt to approve, and tell you when it's saved. You can also make a receipt here.", MENU);
+    await say(chat, "Hi, I'm Ricotta Assistant. This chat is now linked to Ricotta Orders.\n\nI'll send you each receipt to approve, and tell you when it's saved. You can also make a receipt here.", MENU);
     return true;
   }
   if (!link) { if (msg) await say(chat, "This bot is private."); return true; }
@@ -190,7 +190,7 @@ let commandsSet = false;
 function intentOf(text: string) {
   const s = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").replace(/\b(please|pls|plz|now)\b/g, "").trim();
   const w = new Set(s.split(" "));
-  const rico = w.has("rico") || w.has("ریکۆ") || w.has("helper");
+  const rico = w.has("rico") || w.has("یاریدەدەری ریکۆتا") || w.has("helper");
   if (/^(new transfer|transfer|transfers|move stock|make (a )?transfer|گواستنەوە|گواستنەوەی نوێ)$/.test(s)) return { do: "transfer" };
   const m = s.match(/^(?:new receipt|new|receipt|make (?:a )?receipt|وەسڵی نوێ|وەسڵ)(?: (.+))?$/);
   if (m) return { do: "new", rest: m[1] ?? "" };
@@ -229,7 +229,7 @@ async function typed(d: any, chat: number, who: string, text: string) {
   if (i.do === "receipts") { await receiptsNow(d, chat); return true; }
   if (i.do === "ask") {
     const h = helperView(await helperRow(d));
-    if (h.online) await say(chat, `Rico is already on${h.mode === "practice" ? " in practice mode" : ""}.`, [[{ text: "Stop Rico", data: "rc:stop" }, { text: "What is he doing?", data: "rw" }]]);
+    if (h.online) await say(chat, `Ricotta Assistant is already on${h.mode === "practice" ? " in practice mode" : ""}.`, [[{ text: "Stop Ricotta Assistant", data: "rc:stop" }, { text: "What is he doing?", data: "rw" }]]);
     else await say(chat, "Which mode?", [[{ text: "Real (saves receipts)", data: "rc:real" }], [{ text: "Practice (nothing is saved)", data: "rc:practice" }]]);
     return true;
   }
@@ -241,11 +241,11 @@ async function help(chat: number) {
   await say(chat, [
     "<b>Type any of these</b> (or tap the buttons):",
     "• <b>new receipt</b>: start one. Add the supplier to skip a step: <i>new receipt bread house</i>",
-    "• <b>rico on</b>: start Rico (I ask which mode)",
-    "• <b>practice</b>: start Rico in practice mode, nothing is saved",
-    "• <b>rico off</b>: stop Rico",
-    "• <b>status</b>: what Rico is doing right now",
-    "• <b>screenshot</b>: a live picture of Rico's screen",
+    "• <b>rico on</b>: start Ricotta Assistant (I ask which mode)",
+    "• <b>practice</b>: start Ricotta Assistant in practice mode, nothing is saved",
+    "• <b>rico off</b>: stop Ricotta Assistant",
+    "• <b>status</b>: what Ricotta Assistant is doing right now",
+    "• <b>screenshot</b>: a live picture of Ricotta Assistant's screen",
     "• <b>receipts</b>: what is waiting for you and what was saved today",
     "• <b>cancel</b>: stop the receipt you are making",
     "• <b>/language</b>: English, Kurdish or Arabic",
@@ -266,7 +266,7 @@ async function receiptsNow(d: any, chat: number) {
   if (!review.length && !queued.length && !saved.length && !stopped.length) { await say(chat, "Nothing waiting, and nothing saved today yet.", MENU); return; }
   if (review.length) for (const r of review.slice(0, 5)) await say(chat, `Waiting for you: ${line(r)}`, [[{ text: "Approve and save", data: "ap:" + r.id + ":" + r.version }, { text: "Cancel", data: "cx:" + r.id + ":" + r.version }]]);
   const parts = [];
-  if (queued.length) parts.push(`<b>With Rico (${queued.length})</b>\n` + queued.map(line).join("\n"));
+  if (queued.length) parts.push(`<b>With Ricotta Assistant (${queued.length})</b>\n` + queued.map(line).join("\n"));
   if (stopped.length) parts.push(`<b>Stopped (${stopped.length})</b>, see the app\n` + stopped.map(line).join("\n"));
   if (saved.length) parts.push(`<b>Saved today (${saved.length})</b>\n` + saved.map((r: any) => line(r) + (r.finance?.tab ? ` · ${esc(r.finance.tab)}` : "")).join("\n"));
   if (parts.length) await say(chat, parts.join("\n\n"), MENU);
@@ -372,12 +372,12 @@ function draftText(dr: any) {
   const lines = dr.lines.map((l: any, i: number) => `${i + 1}. ${esc(l.item)}\n    ${num(l.qty, 3)} × ${esc(unitShow(l.unit))} · ${money(l.cost, dr.currency)} = <b>${money(R.lineTotal(l, dr.currency), dr.currency)}</b>`).join("\n");
   return `<b>${esc(dr.supplier)}</b> · invoice ${esc(dr.invoice)} · ${esc(dr.zone)}\n${dr.currency === "USD" ? `USD, $1 = ${num(dr.rate, 3)} IQD` : dr.delivery ? `Delivery ${num(dr.delivery)}` : "No delivery"}\n\n${lines}\n\nTotal <b>${money(t.total, dr.currency)}</b>${dr.currency === "USD" ? ` = IQD ${num(t.iqd)}` : ""}`;
 }
-const showDraft = (chat: number, dr: any) => say(chat, draftText(dr), [[{ text: "Add item", data: "a" }, { text: "Send to Rico", data: "send" }], [{ text: "Remove last item", data: "undo" }, { text: "Cancel", data: "x" }]]);
+const showDraft = (chat: number, dr: any) => say(chat, draftText(dr), [[{ text: "Add item", data: "a" }, { text: "Send to Ricotta Assistant", data: "send" }], [{ text: "Remove last item", data: "undo" }, { text: "Cancel", data: "x" }]]);
 
 const WARN: Record<string, (w: any) => string> = {
   priceJump: (w) => `Item ${w.line}: price ${w.pct > 0 ? "up" : "down"} ${Math.abs(w.pct)}% (last time ${num(w.before)})`,
   duplicate: (w) => `Item ${w.line} is the same item as item ${w.first}`,
-  pressed: () => "Rico already pressed Save for this receipt (or one with the same invoice). Check Invoices in Ricotta Restaurant first: send it only if it is not there.",
+  pressed: () => "Ricotta Assistant already pressed Save for this receipt (or one with the same invoice). Check Invoices in Ricotta Restaurant first: send it only if it is not there.",
   tinyUnit: (w) => `Item ${w.line}: this unit counts as only 1 gram or piece`,
   qtyHigh: (w) => `Item ${w.line}: ${num(w.times, 1)} times the usual delivery (usually about ${num(w.usual, 3)} ${esc(w.unit)}). A typo?`,
   qtyLow: (w) => `Item ${w.line}: far less than usual (usually about ${num(w.usual, 3)} ${esc(w.unit)}). A typo?`,
@@ -393,7 +393,7 @@ async function onButton(d: any, chat: number, who: string, cb: any) {
   const tact = data.match(/^(tap|tapy|tcx):([0-9a-f-]{36})(?::([0-9]+))?$/);
   if (tact) return tApprove(d, chat, who, tact[1], tact[2], cb, tact[3] === undefined ? undefined : Number(tact[3]));
   if (/^(nt|tx|ta|tundo|ty|tyy|tyn|tsend|tsendok|tp:\d+|tz:\d+|ti:\d+|tu:\d+)$/.test(data)) return tButton(d, chat, who, data, cb);
-  // Approve or cancel a receipt Rico filled in.
+  // Approve or cancel a receipt Ricotta Assistant filled in.
   const act = data.match(/^(ap|apy|cx):([0-9a-f-]{36})(?::([0-9]+))?$/);
   if (act) {
     const { data: r } = await d.from("app_rr_receipts").select("*").eq("id", act[2]).maybeSingle();
@@ -404,7 +404,7 @@ async function onButton(d: any, chat: number, who: string, cb: any) {
       await say(chat, "This receipt was updated. Open the latest photo or check it in Orders.");
       return;
     }
-    // A receipt with anything unusual (or a big one) is asked about once more before Rico saves it.
+    // A receipt with anything unusual (or a big one) is asked about once more before Ricotta Assistant saves it.
     if (act[1] === "ap" && ((r.warnings ?? []).length || Number(r.total) >= (await helperView(await helperRow(d))).limits.bigTotal)) {
       const ws = (r.warnings ?? []).map((w: any) => "• " + (WARN[w.code]?.(w) ?? w.code)).join("\n");
       await say(chat, `Are you sure? <b>${esc(r.supplier)}</b> #${esc(r.invoice)}, ${money(Number(r.total), r.currency)}${ws ? "\n\n" + ws : ""}`,
@@ -414,8 +414,8 @@ async function onButton(d: any, chat: number, who: string, cb: any) {
     if (act[1] === "apy") act[1] = "ap";
     const res = act[1] === "ap" ? await approveReceipt(d, r, who, version) : await cancelReceipt(d, r, who);
     await tg("editMessageReplyMarkup", { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
-    await say(chat, res.error ? (res.error === "too_late" ? "Too late: Rico already saved it." : res.error === "not_waiting" ? "This receipt isn't waiting for approval any more." : "That didn't work. Try in the app.")
-      : act[1] === "ap" ? `Approved. Rico is saving <b>${esc(r.supplier)}</b> #${esc(r.invoice)} now.` : `Cancelled. Rico discards it; nothing was saved.`);
+    await say(chat, res.error ? (res.error === "too_late" ? "Too late: Ricotta Assistant already saved it." : res.error === "not_waiting" ? "This receipt isn't waiting for approval any more." : "That didn't work. Try in the app.")
+      : act[1] === "ap" ? `Approved. Ricotta Assistant is saving <b>${esc(r.supplier)}</b> #${esc(r.invoice)} now.` : `Cancelled. Ricotta Assistant discards it; nothing was saved.`);
     return;
   }
   if (data === "n") return startDraft(d, chat);
@@ -496,19 +496,19 @@ async function onButton(d: any, chat: number, who: string, cb: any) {
       return;
     }
     delete st.draft; await saveState(d, chat, st);
-    await say(chat, `Sent to Rico: <b>${esc(dr.supplier)}</b> #${esc(dr.invoice)}, ${money(R.totals(dr).total, dr.currency)}. I'll send you the photo to check.`, MENU);
+    await say(chat, `Sent to Ricotta Assistant: <b>${esc(dr.supplier)}</b> #${esc(dr.invoice)}, ${money(R.totals(dr).total, dr.currency)}. I'll send you the photo to check.`, MENU);
   }
 }
 
-/* ---------- Rico on the Mac: start (real or practice) and stop ---------- */
+/* ---------- Ricotta Assistant on the Mac: start (real or practice) and stop ---------- */
 async function ricoPanel(d: any, chat: number) {
   const h = helperView(await helperRow(d));
-  const state = h.online ? `Rico is on${h.mode === "practice" ? " in practice mode (nothing is saved)" : ""}${h.signedIn ? ", signed in to Ricotta Restaurant" : ""}.`
-    : h.launcher.online ? "Rico is off. The Mac is on, so you can start him." : "The Mac is off, or Rico's launcher isn't set up on it.";
-  await say(chat, state, [[{ text: "Start Rico", data: "rc:real" }, { text: "Practice mode", data: "rc:practice" }], [{ text: "Stop Rico", data: "rc:stop" }],
-    [{ text: "What is Rico doing?", data: "rw" }, { text: "Live screenshot", data: "rs" }]]);
+  const state = h.online ? `Ricotta Assistant is on${h.mode === "practice" ? " in practice mode (nothing is saved)" : ""}${h.signedIn ? ", signed in to Ricotta Restaurant" : ""}.`
+    : h.launcher.online ? "Ricotta Assistant is off. The Mac is on, so you can start him." : "The Mac is off, or Ricotta Assistant's launcher isn't set up on it.";
+  await say(chat, state, [[{ text: "Start Ricotta Assistant", data: "rc:real" }, { text: "Practice mode", data: "rc:practice" }], [{ text: "Stop Ricotta Assistant", data: "rc:stop" }],
+    [{ text: "What is Ricotta Assistant doing?", data: "rw" }, { text: "Live screenshot", data: "rs" }]]);
 }
-const STEP: Record<string, string> = { queued: "sent to Rico", filling: "filling in", review: "photo ready to check", approved: "approved", saving: "saving",
+const STEP: Record<string, string> = { queued: "sent to Ricotta Assistant", filling: "filling in", review: "photo ready to check", approved: "approved", saving: "saving",
   saved: "saved", problem: "stopped", cancelled: "cancelled", moving: "moving", moved: "moved" };
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit" });
 function eventLine(e: any) {
@@ -518,12 +518,12 @@ function eventLine(e: any) {
   const practice = e.mode === "practice" || /^Practice run/.test(e.text ?? "");
   return `${timeOf(e.at)} <b>${esc(e.supplier ?? "")}</b>${e.invoice ? " #" + esc(e.invoice) : ""}: ${practice && e.status === "problem" ? "practice run done, nothing saved" : STEP[e.status] ?? e.status}${practice && e.status !== "problem" ? " (practice)" : ""}${e.status === "approved" && who ? " by " + who : ""}`;
 }
-/* What Rico is doing right now, and what he did last. */
+/* What Ricotta Assistant is doing right now, and what he did last. */
 async function ricoDoing(d: any, chat: number) {
   const h = helperView(await helperRow(d));
-  let now = !h.online ? (h.launcher.online ? "Rico is off. The Mac is on." : "Rico is off, and the Mac looks off too.")
-    : h.stopped ? "Rico is on but stopped in Settings, so he takes no receipts."
-    : `Rico is on${h.mode === "practice" ? " in practice mode" : ""}${h.signedIn ? ", signed in to Ricotta Restaurant" : ", not signed in yet"}.`;
+  let now = !h.online ? (h.launcher.online ? "Ricotta Assistant is off. The Mac is on." : "Ricotta Assistant is off, and the Mac looks off too.")
+    : h.stopped ? "Ricotta Assistant is on but stopped in Settings, so he takes no receipts."
+    : `Ricotta Assistant is on${h.mode === "practice" ? " in practice mode" : ""}${h.signedIn ? ", signed in to Ricotta Restaurant" : ", not signed in yet"}.`;
   if (h.online && h.busyWith) {
     const { data: r } = await d.from("app_rr_receipts").select("supplier,invoice,status,log").eq("id", h.busyWith).maybeSingle();
     if (r) now += `\n\nWorking on <b>${esc(r.supplier)}</b> #${esc(r.invoice)} (${STEP[r.status] ?? r.status}):\n` + (r.log ?? []).slice(-4).map((x: any) => `• ${esc(x.text)}`).join("\n");
@@ -532,24 +532,24 @@ async function ricoDoing(d: any, chat: number) {
   if (count) now += `\n${count} receipt(s) waiting for him.`;
   const last = await ricoEvents(d, 8);
   if (last.length) now += "\n\n<b>Lately</b>\n" + last.map(eventLine).join("\n");
-  await say(chat, now, h.online ? [[{ text: "Live screenshot", data: "rs" }, { text: "Refresh", data: "rw" }]] : [[{ text: "Rico on the Mac", data: "rico" }]]);
+  await say(chat, now, h.online ? [[{ text: "Live screenshot", data: "rs" }, { text: "Refresh", data: "rw" }]] : [[{ text: "Ricotta Assistant on the Mac", data: "rico" }]]);
 }
 async function ricoCmd(d: any, chat: number, who: string, action: string) {
-  if (who !== "rozha") { await say(chat, "Only Rozh can start or stop Rico."); return; }
+  if (who !== "rozha") { await say(chat, "Only Rozh can start or stop Ricotta Assistant."); return; }
   const res = await ricoCommand(d, action, "telegram");
-  await say(chat, res.error === "launcher_off" ? "The Mac is off, or Rico's launcher isn't set up on it, so Rico can't be started from here."
-    : action === "stop" ? "Stopping Rico on the Mac..." : `Starting Rico${action === "practice" ? " in practice mode (nothing is saved)" : ""} on the Mac... I'll tell you when he's ready.`);
+  await say(chat, res.error === "launcher_off" ? "The Mac is off, or Ricotta Assistant's launcher isn't set up on it, so Ricotta Assistant can't be started from here."
+    : action === "stop" ? "Stopping Ricotta Assistant on the Mac..." : `Starting Ricotta Assistant${action === "practice" ? " in practice mode (nothing is saved)" : ""} on the Mac... I'll tell you when he's ready.`);
 }
 async function ricoShot(d: any, chat: number) {
   const res = await requestShot(d, chat);
-  await say(chat, res.error ? "Rico is off, so there is nothing to see. Start him first." : "Taking a screenshot of Rico's screen...");
+  await say(chat, res.error ? "Ricotta Assistant is off, so there is nothing to see. Start him first." : "Taking a screenshot of Ricotta Assistant's screen...");
 }
-onShot(async (_d, chat, url, caption) => { if (telegramReady() && url) await tg("sendPhoto", { chat_id: chat, photo: url, caption: tr(langOf(chat), caption || "Rico's screen right now") }); });
+onShot(async (_d, chat, url, caption) => { if (telegramReady() && url) await tg("sendPhoto", { chat_id: chat, photo: url, caption: tr(langOf(chat), caption || "Ricotta Assistant's screen right now") }); });
 onLaunchEvent(async (d, text) => { if (!telegramReady()) return; const chat = await chatOf(d); if (chat) await say(chat, esc(text)); });
 
 /* ---------- Telling Rozh what happened ---------- */
 /* Photos go as one album when Telegram takes them all. An album is all or nothing, so when Telegram refuses
-   one (Rico's long Invoices screenshot is too tall to be a Telegram photo), they go one by one instead,
+   one (Ricotta Assistant's long Invoices screenshot is too tall to be a Telegram photo), they go one by one instead,
    and a photo Telegram still refuses is fetched here and sent as a file, so one bad photo never loses the
    rest. */
 export async function sendPhotos(chat: number, urls: string[], caption?: string) {
@@ -589,14 +589,14 @@ async function receiptEvent(d: any, r: any, event: string) {
     if (st.macOffAt && Date.now() - Date.parse(st.macOffAt) < 30 * 60_000) return;
     st.macOffAt = new Date().toISOString(); await saveState(d, chat, st);
     const { count } = await d.from("app_rr_receipts").select("id", { count: "exact", head: true }).eq("status", "queued");
-    await say(chat, h.stopped ? `Rico is stopped (Settings). ${count ?? 1} receipt(s) waiting.` : `Your Mac is off, so Rico can't work. ${count ?? 1} receipt(s) waiting; he'll do them as soon as the Mac and Rico are on.`);
+    await say(chat, h.stopped ? `Ricotta Assistant is stopped (Settings). ${count ?? 1} receipt(s) waiting.` : `Your Mac is off, so Ricotta Assistant can't work. ${count ?? 1} receipt(s) waiting; he'll do them as soon as the Mac and Ricotta Assistant are on.`);
     return;
   }
   if (event === "review") {
     const photos = await photoLinks(d, r, ["before"]);
     if (photos.length) await sendPhotos(chat, photos.map((p) => p.url));
     const warn = (r.warnings ?? []).map((w: any) => "• " + (WARN[w.code]?.(w) ?? w.code)).join("\n");
-    await say(chat, `Rico filled this in Ricotta Restaurant. Nothing is saved yet.\n\n${head}\n${(r.lines ?? []).map((l: any, i: number) => `${i + 1}. ${esc(l.item)} · ${num(l.qty, 3)} × ${esc(unitShow(l.unit))} · ${money(l.cost, r.currency)}`).join("\n")}${warn ? "\n\n" + warn : ""}`,
+    await say(chat, `Ricotta Assistant filled this in Ricotta Restaurant. Nothing is saved yet.\n\n${head}\n${(r.lines ?? []).map((l: any, i: number) => `${i + 1}. ${esc(l.item)} · ${num(l.qty, 3)} × ${esc(unitShow(l.unit))} · ${money(l.cost, r.currency)}`).join("\n")}${warn ? "\n\n" + warn : ""}`,
       [[{ text: "Approve and save", data: "ap:" + r.id + ":" + r.version }, { text: "Cancel", data: "cx:" + r.id + ":" + r.version }]]);
     return;
   }
@@ -605,16 +605,16 @@ async function receiptEvent(d: any, r: any, event: string) {
     const photos = await photoLinks(d, r, ["after", "invoices"]);
     await say(chat, f.tab
       ? `Saved in Invoices, <b>${esc(f.tab)}</b> tab (look for invoice #${esc(r.invoice)}).\n${head}\nReceived · sent to finance`
-      : `Saved, and confirmed in Ricotta Restaurant's stock record, but Rico couldn't find invoice #${esc(r.invoice)} in Invoices. Please look for it there (Purchases, or the supplier's own tab).\n${head}`);
+      : `Saved, and confirmed in Ricotta Restaurant's stock record, but Ricotta Assistant couldn't find invoice #${esc(r.invoice)} in Invoices. Please look for it there (Purchases, or the supplier's own tab).\n${head}`);
     if (photos.length) await sendPhotos(chat, photos.map((p) => p.url));
     return;
   }
   if (event === "problem") {
-    // The photo of where Rico stopped; a practice run has none, so the photo of what he filled in.
+    // The photo of where Ricotta Assistant stopped; a practice run has none, so the photo of what he filled in.
     let photos = await photoLinks(d, r, ["problem"]);
     if (!photos.length) photos = await photoLinks(d, r, ["before"]);
     const practice = /^Practice run/.test(r.problem ?? "");
-    await say(chat, practice ? `Practice run: this is what Rico filled in. Nothing was saved.\n${head}` : `Rico stopped.\n${head}\n\n${esc(r.problem ?? "")}`);
+    await say(chat, practice ? `Practice run: this is what Ricotta Assistant filled in. Nothing was saved.\n${head}` : `Ricotta Assistant stopped.\n${head}\n\n${esc(r.problem ?? "")}`);
     if (photos.length) await sendPhotos(chat, photos.map((p) => p.url).slice(0, 4));
   }
 }
@@ -623,7 +623,7 @@ onReceiptEvent(receiptEvent);
 /* ---------- Transfers between storages, step by step ----------
    From (Main Storage first), To (never the same), then items from what the From storage has, each
    with its unit and amount (never more than is there), Record for yesterday (asked before it is
-   turned on), and Send. Rico's photo comes back with Approve and move / Cancel. */
+   turned on), and Send. Ricotta Assistant's photo comes back with Approve and move / Cancel. */
 const TT = (globalThis as any).RicottaTransfers;
 async function canTransfer(d: any, who: string) {
   if (who === "rozha") return true;
@@ -649,7 +649,7 @@ async function tList(d: any, chat: number, st: any, kind: "z" | "i", page: numbe
 async function tStart(d: any, chat: number, who: string) {
   if (!(await canTransfer(d, who))) { await say(chat, "Transfers aren't turned on for this account."); return; }
   const cat = await catalogOf(d), zones = TT.zonesOf(cat);
-  if (!(cat as any).titems?.length) { await say(chat, "Rico hasn't read the stock from Ricotta Restaurant yet. Start Rico on the Mac first.", MENU); return; }
+  if (!(cat as any).titems?.length) { await say(chat, "Ricotta Assistant hasn't read the stock from Ricotta Restaurant yet. Start Ricotta Assistant on the Mac first.", MENU); return; }
   const st = await stateOf(d, chat);
   delete st.draft;
   st.tdraft = { step: "from", from: null, to: null, yesterday: false, lines: [], cur: null };
@@ -665,7 +665,7 @@ async function tShow(chat: number, dr: any) {
   await say(chat, `<b>${esc(dr.from)} → ${esc(dr.to)}</b>${dr.yesterday ? "\n<b>Recorded for yesterday</b>" : ""}\n${lines || "No items yet."}\n\n${dr.lines.length} item(s).`, [
     [{ text: "Add item", data: "ta" }, { text: "Undo last", data: "tundo" }],
     [{ text: dr.yesterday ? "Record for yesterday: ON (turn off)" : "Record for yesterday: off", data: "ty" }],
-    [{ text: "Send to Rico", data: "tsend" }, { text: "Cancel", data: "tx" }]]);
+    [{ text: "Send to Ricotta Assistant", data: "tsend" }, { text: "Cancel", data: "tx" }]]);
 }
 /* Typed text while a transfer is being made: a search, or an amount. */
 async function tText(d: any, chat: number, who: string, text: string, st: any) {
@@ -752,17 +752,17 @@ async function tButton(d: any, chat: number, who: string, data: string, cb: any)
     delete st.tdraft; await saveState(d, chat, st);
     // "Move without asking again" on: sending was the approval, so no photo comes to approve.
     const what = `<b>${esc(dr.from)} → ${esc(dr.to)}</b>, ${dr.lines.length} item(s)${dr.yesterday ? ", for yesterday" : ""}`;
-    await say(chat, res.row?.auto ? `Sent to Rico: ${what}. Move without asking again is on, so Rico moves it as soon as it is filled in and checked.` : `Sent to Rico: ${what}. I'll send you the photo to check.`, MENU);
+    await say(chat, res.row?.auto ? `Sent to Ricotta Assistant: ${what}. Move without asking again is on, so Ricotta Assistant moves it as soon as it is filled in and checked.` : `Sent to Ricotta Assistant: ${what}. I'll send you the photo to check.`, MENU);
   }
 }
-const tWarn = (w: any) => w.code === "pressed" ? "Rico already pressed Move it for this transfer. Check Recent transfers in Ricotta Restaurant first: send it only if it did not move."
+const tWarn = (w: any) => w.code === "pressed" ? "Ricotta Assistant already pressed Move it for this transfer. Check Recent transfers in Ricotta Restaurant first: send it only if it did not move."
   : w.code === "repeat" ? "The same transfer (same storages, day, items and amounts) was already sent. Send it again only if it really happened twice."
   : w.code === "duplicate" ? `Item ${w.line} is the same item as item ${w.first}`
   : w.code === "allStock" ? `Item ${w.line}: moves all of it (${num(w.have.qty, 3)} ${esc(w.have.unit)})`
   : w.code === "unusual" ? `Item ${w.line}: ${num(w.times, 1)} times more than usual${w.usual ? ` (${w.zone ? esc(w.zone) + " usually gets" : "usually"} about ${num(w.usual.qty, 3)} ${esc(w.usual.unit)})` : ""}`
   : w.code === "unusualLow" ? `Item ${w.line}: far less than ${w.zone ? esc(w.zone) + " usually gets" : "usual"} (about ${num(w.usual.qty, 3)} ${esc(w.usual.unit)}). A typo?`
   : w.code === "newRoute" ? `Item ${w.line}: never went from ${esc(w.from)} to ${esc(w.to)} in the last 3 weeks${w.usualTo?.length ? `; it usually goes to ${esc(w.usualTo.join(", "))}` : ""}. The right storage?` : w.code === "yesterday" ? "Recorded for yesterday" : w.code;
-/* Approve (asked once more) or cancel a transfer Rico filled in. */
+/* Approve (asked once more) or cancel a transfer Ricotta Assistant filled in. */
 async function tApprove(d: any, chat: number, who: string, kind: string, id: string, cb: any, version?: number) {
   const { data: r } = await d.from("app_rr_transfers").select("*").eq("id", id).maybeSingle();
   if (!r) { await say(chat, "That transfer is no longer here."); return; }
@@ -779,8 +779,8 @@ async function tApprove(d: any, chat: number, who: string, kind: string, id: str
   }
   const res = kind === "tapy" ? await approveTransfer(d, r, who, version) : await cancelTransfer(d, r, who);
   await tg("editMessageReplyMarkup", { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
-  await say(chat, res.error ? (res.error === "too_late" ? "Too late: Rico already moved it." : res.error === "not_waiting" ? "This transfer isn't waiting for approval any more." : "That didn't work. Try in the app.")
-    : kind === "tapy" ? `Approved. Rico checks the stock again and moves <b>${esc(r.from_zone)} → ${esc(r.to_zone)}</b> now.` : "Cancelled. Rico clears it; nothing was moved.");
+  await say(chat, res.error ? (res.error === "too_late" ? "Too late: Ricotta Assistant already moved it." : res.error === "not_waiting" ? "This transfer isn't waiting for approval any more." : "That didn't work. Try in the app.")
+    : kind === "tapy" ? `Approved. Ricotta Assistant checks the stock again and moves <b>${esc(r.from_zone)} → ${esc(r.to_zone)}</b> now.` : "Cancelled. Ricotta Assistant clears it; nothing was moved.");
 }
 async function transferEvent(d: any, r: any, event: string) {
   if (!telegramReady()) return;
@@ -792,7 +792,7 @@ async function transferEvent(d: any, r: any, event: string) {
     const photos = await transferPhotoLinks(d, r, ["before"]);
     if (photos.length) await sendPhotos(chat, photos.map((p: any) => p.url));
     const ws = (r.warnings ?? []).filter((w: any) => w.code !== "yesterday").map((w: any) => "• " + tWarn(w)).join("\n");
-    await say(chat, `Rico filled in this transfer in Ricotta Restaurant. Nothing has moved yet.\n\n${head}\n${lines}${ws ? "\n\n" + ws : ""}`,
+    await say(chat, `Ricotta Assistant filled in this transfer in Ricotta Restaurant. Nothing has moved yet.\n\n${head}\n${lines}${ws ? "\n\n" + ws : ""}`,
       [[{ text: "Approve and move", data: "tap:" + r.id + ":" + r.version }, { text: "Cancel", data: "tcx:" + r.id + ":" + r.version }]]);
     return;
   }
@@ -800,7 +800,7 @@ async function transferEvent(d: any, r: any, event: string) {
     // Moved without a second approval: the photo of the filled-in form comes too.
     const photos = await transferPhotoLinks(d, r, r.auto ? ["before", "after"] : ["after"]);
     const sure = r.result?.checked !== false;
-    await say(chat, `Moved${r.auto ? " (without a second approval)" : ""}. ${head}\n${sure ? "Checked in Ricotta Restaurant's stock record: every item moved once, in exactly these amounts." : "Rico couldn't confirm it in the stock record: please check Recent transfers."}${r.auto ? "\n" + lines : ""}`);
+    await say(chat, `Moved${r.auto ? " (without a second approval)" : ""}. ${head}\n${sure ? "Checked in Ricotta Restaurant's stock record: every item moved once, in exactly these amounts." : "Ricotta Assistant couldn't confirm it in the stock record: please check Recent transfers."}${r.auto ? "\n" + lines : ""}`);
     if (photos.length) await sendPhotos(chat, photos.map((p: any) => p.url));
     return;
   }
@@ -808,7 +808,7 @@ async function transferEvent(d: any, r: any, event: string) {
     let photos = await transferPhotoLinks(d, r, ["problem"]);
     if (!photos.length) photos = await transferPhotoLinks(d, r, ["before"]);
     const practice = /^Practice run/.test(r.problem ?? "");
-    await say(chat, practice ? `Practice run: this is the transfer Rico filled in. Nothing was moved.\n${head}` : `Rico stopped the transfer.\n${head}\n\n${esc(r.problem ?? "")}`);
+    await say(chat, practice ? `Practice run: this is the transfer Ricotta Assistant filled in. Nothing was moved.\n${head}` : `Ricotta Assistant stopped the transfer.\n${head}\n\n${esc(r.problem ?? "")}`);
     if (photos.length) await sendPhotos(chat, photos.map((p: any) => p.url).slice(0, 4));
   }
 }

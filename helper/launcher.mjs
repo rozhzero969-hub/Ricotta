@@ -1,7 +1,7 @@
-// Rico's launcher on Rozh's Mac: started by macOS when she logs in (see setup.mjs --launcher), it waits
-// for "Start Rico", "Practice mode" or "Stop Rico" from the app or Telegram, starts or stops Rico
+// Ricotta Assistant's launcher on Rozh's Mac: started by macOS when she logs in (see setup.mjs --launcher), it waits
+// for "Start Ricotta Assistant", "Practice mode" or "Stop Ricotta Assistant" from the app or Telegram, starts or stops Ricotta Assistant
 // (rico-helper.mjs) in that mode, and reports how it went. No Terminal window is needed.
-// What Rico prints goes to ~/Library/Logs/Rico.log.
+// What Ricotta Assistant prints goes to ~/Library/Logs/Ricotta Assistant.log.
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { homedir } from "node:os";
@@ -12,7 +12,7 @@ import { readSecret } from "./keychain.mjs";
 
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const HERE = dirname(fileURLToPath(import.meta.url));
-const LOG = createWriteStream(join(homedir(), "Library", "Logs", "Rico.log"), { flags: "a" });
+const LOG = createWriteStream(join(homedir(), "Library", "Logs", "Ricotta Assistant.log"), { flags: "a" });
 const note = (s) => LOG.write(`${new Date().toISOString()} ${s}\n`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,10 +36,10 @@ async function report(text) {
 
 function start(m) {
   mode = m;
-  const label = m === "practice" ? "Rico (practice mode, nothing is saved)" : "Rico";
+  const label = m === "practice" ? "Ricotta Assistant (practice mode, nothing is saved)" : "Ricotta Assistant";
   const me = spawn(process.execPath, [join(HERE, "rico-helper.mjs"), ...(m === "practice" ? ["--practice"] : [])], { cwd: dirname(HERE), stdio: ["ignore", "pipe", "pipe"] });
   child = me;
-  // Keep the Mac awake while Rico is running. macOS releases the assertion when his process exits.
+  // Keep the Mac awake while Ricotta Assistant is running. macOS releases the assertion when his process exits.
   me.once("spawn", () => {
     const awake = spawn("/usr/bin/caffeinate", ["-i", "-w", String(me.pid)], { stdio: "ignore", detached: true });
     awake.on("error", (e) => note("caffeinate: " + e.message));
@@ -72,11 +72,11 @@ function start(m) {
     return !me.stopping;
   };
   me.on("error", (error) => {
-    if (me.pid) { note("Rico process: " + error.message); return; }
+    if (me.pid) { note("Ricotta Assistant process: " + error.message); return; }
     if (finish()) report(`${label} couldn't start: ${error.message}`);
   });
   me.on("exit", (code) => {
-    if (finish()) report(`Rico stopped by himself${code ? ` (${lastLine.slice(0, 200)})` : ""}.`);
+    if (finish()) report(`Ricotta Assistant stopped by himself${code ? ` (${lastLine.slice(0, 200)})` : ""}.`);
   });
 }
 function stop() {
@@ -97,7 +97,7 @@ function stop() {
   });
 }
 
-// The launcher itself being stopped (log out, restart, an update) stops Rico with it.
+// The launcher itself being stopped (log out, restart, an update) stops Ricotta Assistant with it.
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await stop(); process.exit(0); });
 note("launcher started");
 for (;;) {
@@ -105,9 +105,9 @@ for (;;) {
   const answer = await call({ wait: 20 }, 35_000);
   if (!answer) { await sleep(3000); continue; }
   const cmd = answer.command;
-  if (cmd === "stop") { await stop(); report("Rico is off."); }
+  if (cmd === "stop") { await stop(); report("Ricotta Assistant is off."); }
   else if (cmd === "real" || cmd === "practice") {
-    if (child && mode === cmd) report(`Rico is already on${cmd === "practice" ? " in practice mode" : ""}.`);
+    if (child && mode === cmd) report(`Ricotta Assistant is already on${cmd === "practice" ? " in practice mode" : ""}.`);
     else { await stop(); start(cmd); }
   }
 }

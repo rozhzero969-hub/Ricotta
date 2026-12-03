@@ -1,5 +1,5 @@
-// The app map (supabase/functions/_shared/app-map.js) that Rico's find_in_app searches: every entry is
-// complete and points at something that exists (a screen, an Admin page, a Settings row, a row in Rico's
+// The app map (supabase/functions/_shared/app-map.js) that Ricotta Assistant's find_in_app searches: every entry is
+// complete and points at something that exists (a screen, an Admin page, a Settings row, a row in Ricotta Assistant's
 // settings, or something the app can do), each account finds only what it can use (Ahmad never finds
 // ordering or Admin, Yunis never finds Admin), and the server's tools answer the same way.
 // Run: node scripts/app-map-smoke.mjs
@@ -20,7 +20,7 @@ for (const p of M.PLACES) {
   assert.ok(['tab', 'page', 'setting', 'action'].includes(p.kind), p.id + ' has a kind');
   assert.equal(p.n.length, 3, p.id + ' is named in English, Kurdish and Arabic');
   p.n.forEach(n => assert.ok(typeof n === 'string' && n.trim() && !/[—–]/.test(n), p.id + ' has a plain name: ' + n));
-  assert.ok(/[؀-ۿ]/.test(p.n[1]) || /Rico/.test(p.n[1]), p.id + ': the Kurdish name is in Kurdish');
+  assert.ok(/[؀-ۿ]/.test(p.n[1]) || /Ricotta Assistant/.test(p.n[1]), p.id + ': the Kurdish name is in Kurdish');
   assert.ok(p.go && Object.keys(p.go).length, p.id + ' says how to open it');
   assert.ok(p.need && [].concat(p.need.v || []).length, p.id + ' says which screen it needs');
 }
@@ -47,7 +47,7 @@ for (const p of M.PLACES) {
   if (g.person) assert.ok(['rozha', 'yunis', 'ahmad'].includes(g.person), `${p.id}: a real person`);
   if (g.run) assert.ok(new RegExp(`\\b${g.run}:`).test(runs), `${p.id}: the app can do ${g.run} (APP_PLACE_RUN)`);
   if (g.sel) assert.ok(selectorFound(g.sel, everything), `${p.id}: the row ${g.sel} is on its screen`);
-  if (g.rico) assert.ok(selectorFound(g.rico, ricoSheet), `${p.id}: the row ${g.rico} is in Rico's settings`);
+  if (g.rico) assert.ok(selectorFound(g.rico, ricoSheet), `${p.id}: the row ${g.rico} is in Ricotta Assistant's settings`);
 }
 // Every Admin page and every Settings switch can be found.
 for (const page of adminPages.filter(x => x !== 'person')) assert.ok(M.PLACES.some(p => p.go.admin === page), 'Admin, ' + page + ' is on the map');
@@ -66,9 +66,9 @@ for (const id of ['order', 'send', 'history', 'manage', 'suppliers', 'addItem', 
   assert.ok(!mine(ahmad).includes(id), 'Ahmad never finds ' + id);
 for (const id of ['recipes', 'recipeItems', 'minibar', 'setRecipeAlerts', 'setDark', 'rico', 'recipesTour'])
   assert.ok(mine(ahmad).includes(id), 'Ahmad finds ' + id);
-assert.ok(!mine({ account: 'ahmad', roles: [] }).includes('rico'), 'Ahmad without Rico does not find Rico');
+assert.ok(!mine({ account: 'ahmad', roles: [] }).includes('rico'), 'Ahmad without Ricotta Assistant does not find Ricotta Assistant');
 assert.ok(mine({ account: 'yunis', roles: ['receipts'] }).includes('receipts'), 'Yunis finds Receipts once Rozh gives it');
-assert.ok(!mine({ account: 'yunis', roles: ['receipts'] }).includes('setRicoMac'), 'Rico on the Mac stays Rozh\'s');
+assert.ok(!mine({ account: 'yunis', roles: ['receipts'] }).includes('setRicoMac'), 'Ricotta Assistant on the Mac stays Rozh\'s');
 
 // 4. Search: plain words, any language, best first.
 const top = (q, who = rozha) => M.find(q, who, 3).map(p => p.id);
@@ -92,10 +92,10 @@ const { _internals } = await import('../supabase/functions/api/assistant.ts');
 const world = (account, roles) => ({ account, roles, full: account === 'rozha', catalog: account !== 'ahmad', can: { history: true, record: true, receipts: account === 'rozha', transfers: account === 'rozha', recipes: account !== 'yunis' } });
 const run = async (w, name, a) => { const out = []; const r = await _internals.runTool({}, w, name, a, e => out.push(e), false); return { r, out }; };
 let res = await run(world('ahmad', ['assistant']), 'find_in_app', { query: 'dark mode' });
-assert.equal(res.r.found[0].id, 'setDark', 'Ahmad\'s Rico finds dark mode');
+assert.equal(res.r.found[0].id, 'setDark', 'Ahmad\'s Ricotta Assistant finds dark mode');
 assert.equal(res.r.found[0].where_ku, M.pathOf(M.byId('setDark'), 'ku'));
 res = await run(world('ahmad', ['assistant']), 'find_in_app', { query: 'sign-in safety wrong pins' });
-assert.deepEqual(res.r.found, [], 'Ahmad\'s Rico finds no Admin page');
+assert.deepEqual(res.r.found, [], 'Ahmad\'s Ricotta Assistant finds no Admin page');
 assert.ok(res.r.not_for_this_person?.length, 'and is told it exists but is not his');
 res = await run(world('yunis', yunis.roles), 'open_screen', { place: 'adminSecurity' });
 assert.equal(res.r.error, 'no_access', 'no button to Admin for Yunis');
@@ -115,7 +115,7 @@ res = await run(world('ahmad', ['assistant']), 'open_screen', { screen: 'recipes
 assert.equal(res.out[0].proposal.screen, 'recipes', 'Ahmad gets his Recipes button');
 res = await run(world('rozha', []), 'open_screen', { screen: 'send' });
 assert.equal(res.out[0].proposal.screen, 'send', 'Rozh gets Send to suppliers');
-assert.match(_internals.MANUAL, /find_in_app/, 'Rico\'s notes say he can show where things are');
+assert.match(_internals.MANUAL, /find_in_app/, 'Ricotta Assistant\'s notes say he can show where things are');
 assert.ok(_internals.TOOLS.some(t => t.name === 'find_in_app'));
 
 console.log(`App map PASS: ${M.PLACES.length} places, each named in 3 languages and pointing at a real screen, Admin page, Settings row or action; Rozh, Yunis and Ahmad each find only what they can use; find_in_app and open_screen on the server agree`);

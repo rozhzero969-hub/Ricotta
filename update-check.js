@@ -4,7 +4,7 @@
    loaded with.
 
    If there's nothing in progress to lose (empty cart, no send queue open,
-   no Rico chat, nothing being typed), the update is applied automatically --
+   no Ricotta Assistant chat, nothing being typed), the update is applied automatically --
    the page just reloads itself, no tap needed. If there IS something in
    progress, it asks first, so an in-progress order is never wiped out from
    under someone. Once dismissed with "Later" for a given version, it won't
@@ -53,7 +53,7 @@ async function hardReload({onlyIfIdle=false}={}){
 function cartIsEmpty(){
   /* Someone typing a PIN or mid sign-in counts as "in progress" too. */
   try{
-    // A Rico chat (it lives only in memory) or text being typed also counts.
+    // A Ricotta Assistant chat (it lives only in memory) or text being typed also counts.
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.value;
     const chatting = typeof rico !== 'undefined' && (rico.streaming || rico.messages.length);
     return !state.queue && !state.pinBuffer && !state.pinBusy && !Object.values(state.cart).some(q=>q>0) && !typing && !chatting;

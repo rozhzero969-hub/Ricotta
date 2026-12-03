@@ -460,7 +460,7 @@ async function run(){
           if(window.watchFramePaused) return {status:204};
           return {status:200,image,pointer:'0.6,0.5,type'};
         }
-        throw new Error('Unexpected Watch Rico message');
+        throw new Error('Unexpected Watch Ricotta Assistant message');
       }}}};
     }, sampleFrame.toString('base64'));
     await receipts.locator('[data-rr-activity]').click();
@@ -514,7 +514,7 @@ async function run(){
       goView('stock');
     });
     await page.locator('.stk-hero').waitFor();
-    await page.locator('#rrWatchFloating [data-watch-status]').filter({hasText:/Waiting for Rico/}).waitFor();
+    await page.locator('#rrWatchFloating [data-watch-status]').filter({hasText:/Waiting for Ricotta Assistant/}).waitFor();
     assert.equal(await page.locator('#rrWatchFloating img').isVisible(),true,'a missed frame during navigation keeps the preview visible');
     assert.equal(await page.evaluate(()=>window.watchPlayerBeforeNavigation === document.getElementById('rrWatchFloating')),true,'navigation keeps the same player');
     await page.evaluate(()=>{ window.watchFramePaused = false; goView('receipts'); });

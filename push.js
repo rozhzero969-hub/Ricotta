@@ -182,7 +182,7 @@ async function reportSendResult(res){
 }
 /* ---------- Notification taps ---------- */
 /* kind: 'supplier' (a supplier's reminder -> Order on that
-   supplier's tab), 'assistant' (Rico; his month-end message opens History) and 'security' (a sign-in
+   supplier's tab), 'assistant' (Ricotta Assistant; his month-end message opens History) and 'security' (a sign-in
    from a new device -> Admin, Security), 'low-stock' (items at their low stock level -> Order),
    'recipe' (a recipe alert -> Recipes), 'minibar' (Ahmad's 3:30 PM nudge -> his Stock tab). */
 function handlePushIntent(kind, supplierId, view){

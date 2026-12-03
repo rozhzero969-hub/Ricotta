@@ -89,5 +89,5 @@ function fixture() {
   vm.runInContext('sortedByName(rows); sortedSupplierItems(rows);',sorting);
   assert.equal(collators,1,'one reused collator for repeated list sorts');
   sorting.state.lang='ku'; vm.runInContext('sortedByName(rows)',sorting); assert.equal(collators,2);
-  console.log('Rico lifecycle PASS: isolated drafts, stale chat opens, latest selection, stale streaming');
+  console.log('Ricotta Assistant lifecycle PASS: isolated drafts, stale chat opens, latest selection, stale streaming');
 })().catch(e=>{console.error(e);process.exitCode=1;});

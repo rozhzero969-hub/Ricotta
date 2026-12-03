@@ -1,5 +1,5 @@
-/* The Rico tab's parts: the next step (for the morning briefing, his mood and his sheet on the Order
-   screen), his messages, answers as receipts, and What Rico remembers. */
+/* The Ricotta Assistant tab's parts: the next step (for the morning briefing, his mood and his sheet on the Order
+   screen), his messages, answers as receipts, and What Ricotta Assistant remembers. */
 
 /* The one thing that needs the person now: late, closing soon, due today, or nothing. */
 function ricoNextStep(){
@@ -39,8 +39,8 @@ function ricoReceiptToCart(m){
   goView('order');
   toast(t('reorderReady')(cartCount()), 'ok', {undo:()=>{ state.cart = before; persistCartDraft(); if(state.view === 'order') refreshOrderView(); }});
 }
-/* ---------- What Rico remembers ----------
-   Two short lists. Memories: what you taught Rico and what he learned while you chatted (each can be
+/* ---------- What Ricotta Assistant remembers ----------
+   Two short lists. Memories: what you taught Ricotta Assistant and what he learned while you chatted (each can be
    deleted; you can add one here too). Routines: reminders and orders he prepares by himself at a time,
    made by asking him in the chat; each can be switched off or deleted here. */
 async function openRicoMemory(){
@@ -114,12 +114,12 @@ function routineNextLabel(r){
 }
 /* Creating a schedule starts in chat. This sheet manages the saved tasks. */
 const ricoScheduleWhatsAppWords = () => ({
-  en:{on:'Send a copy to my WhatsApp', off:'Stop WhatsApp copies', active:'Sends only to your WhatsApp', confirm:'Send a copy of this scheduled order to your WhatsApp only? Rico will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.', paused:'Turn this schedule on before enabling WhatsApp copies.'},
-  ku:{on:'کۆپییەک بنێرە بۆ واتسئاپم', off:'کۆپییەکانی واتسئاپ بوەستێنە', active:'تەنها بۆ واتسئاپی تۆ دەنێردرێت', confirm:'کۆپییەکی ئەم داواکارییە خشتەکراوە تەنها بۆ واتسئاپی تۆ بنێردرێت؟ ریکۆ پەیوەندی بە دابینکەرانەوە ناکات.', notReady:'پێداچوونەوەی واتسئاپ ئامادە نەکراوە.', paused:'پێش چالاککردنی کۆپیی واتسئاپ خشتەکە چالاک بکە.'},
-  ar:{on:'إرسال نسخة إلى واتساب الخاص بي', off:'إيقاف نسخ واتساب', active:'يُرسل إلى واتساب الخاص بك فقط', confirm:'إرسال نسخة من هذا الطلب المجدول إلى واتساب الخاص بك فقط؟ لن يتواصل ريكو مع الموردين.', notReady:'مراجعة الطلبات عبر واتساب غير مفعّلة.', paused:'فعّل الجدول أولاً قبل تفعيل نسخ واتساب.'},
+  en:{on:'Send a copy to my WhatsApp', off:'Stop WhatsApp copies', active:'Sends only to your WhatsApp', confirm:'Send a copy of this scheduled order to your WhatsApp only? Ricotta Assistant will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.', paused:'Turn this schedule on before enabling WhatsApp copies.'},
+  ku:{on:'کۆپییەک بنێرە بۆ واتسئاپم', off:'کۆپییەکانی واتسئاپ بوەستێنە', active:'تەنها بۆ واتسئاپی تۆ دەنێردرێت', confirm:'کۆپییەکی ئەم داواکارییە خشتەکراوە تەنها بۆ واتسئاپی تۆ بنێردرێت؟ یاریدەدەری ریکۆتا پەیوەندی بە دابینکەرانەوە ناکات.', notReady:'پێداچوونەوەی واتسئاپ ئامادە نەکراوە.', paused:'پێش چالاککردنی کۆپیی واتسئاپ خشتەکە چالاک بکە.'},
+  ar:{on:'إرسال نسخة إلى واتساب الخاص بي', off:'إيقاف نسخ واتساب', active:'يُرسل إلى واتساب الخاص بك فقط', confirm:'إرسال نسخة من هذا الطلب المجدول إلى واتساب الخاص بك فقط؟ لن يتواصل مساعد ريكوتا مع الموردين.', notReady:'مراجعة الطلبات عبر واتساب غير مفعّلة.', paused:'فعّل الجدول أولاً قبل تفعيل نسخ واتساب.'},
 })[state.lang] || {
   on:'Send a copy to my WhatsApp', off:'Stop WhatsApp copies', active:'Sends only to your WhatsApp',
-  confirm:'Send a copy to your WhatsApp only? Rico will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.',
+  confirm:'Send a copy to your WhatsApp only? Ricotta Assistant will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.',
   paused:'Turn this schedule on before enabling WhatsApp copies.',
 };
 function openRicoScheduled(){
@@ -267,7 +267,7 @@ function scheduleClock(raw){
   if(!m) return null;
   return String(Number(m[1]) % 12 + (/pm/i.test(m[3]) ? 12 : 0)).padStart(2,'0') + ':' + (m[2] || '00');
 }
-/* A prepared order from a routine (in Rico's messages): its lines go into today's order on a tap, for
+/* A prepared order from a routine (in Ricotta Assistant's messages): its lines go into today's order on a tap, for
    that supplier only; nothing else in the order changes. Undo puts it back. Never sent by itself. */
 function ricoFillRoutineOrder(m, auto = false){
   const o = m && m.order;
@@ -286,7 +286,7 @@ function ricoFillRoutineOrder(m, auto = false){
 }
 const ricoRoutineFilledIds = ()=>{ const v = lget('ricoRoutineFilled:' + state.account); return Array.isArray(v) ? v : []; };
 function ricoRoutineFilled(id){ lset('ricoRoutineFilled:' + state.account, [...new Set([...ricoRoutineFilledIds(), id])].slice(-40)); }
-/* With "Let Rico fill my order" on, today's prepared orders go into the order by themselves (once each,
+/* With "Let Ricotta Assistant fill my order" on, today's prepared orders go into the order by themselves (once each,
    and never over amounts already in the order for that supplier). Otherwise they wait for a tap. */
 function ricoAutoFillRoutines(){
   if(!state.account || !ricoAutoOrder() || !canOpen('order')) return;
@@ -300,7 +300,7 @@ function ricoAutoFillRoutines(){
   });
 }
 
-/* ---------- Rico on the Order screen ---------- */
+/* ---------- Ricotta Assistant on the Order screen ---------- */
 function renderRicoOrderButton(){
   if(!featureOn('ricoSheet') || !canOpen('assistant')) return '';
   return ricoOrderButtonHtml();
@@ -323,7 +323,7 @@ function openRicoOrderSheet(){
     close(); goView('assistant'); ricoAsk(text);
   };
 }
-/* All of Rico's messages, from the "See all" link. */
+/* All of Ricotta Assistant's messages, from the "See all" link. */
 function openRicoInboxSheet(){
   const {el, close} = openKitchenSheet('inbox-sheet', `<div class="sel-title">${esc(t('inboxTitle'))}</div><div class="rico-inbox-all">${[...rico.inbox].reverse().map(m=>`<div class="rico-note">${ricoFace(m.mood, 'rico-sm')}<div class="rico-note-body"><div class="rico-note-meta">${esc(timeAgo(m.at))}</div><div class="rico-note-text">${ricoInboxHtml(m)}</div>${ricoNoteAction(m)}</div></div>`).join('') || `<div class="empty-mini">${esc(t('inboxNone'))}</div>`}</div>`, t('inboxTitle'));
   el.querySelectorAll('[data-routine-fill]').forEach(b=>b.onclick=()=>{ const m = rico.inbox.find(x=>String(x.id) === b.dataset.routineFill); close(); if(!ricoFillRoutineOrder(m)) toast(t('saveFailed'), 'warn'); });

@@ -1,11 +1,11 @@
-/* Rico -- the in-app AI assistant (the "Rico" tab).
+/* Ricotta Assistant -- the in-app AI assistant (the "Ricotta Assistant" tab).
    Talks to POST api/assistant/chat, which streams the reply (see
-   supabase/functions/api/assistant.ts). Rico PROPOSES changes: each proposal is
+   supabase/functions/api/assistant.ts). Ricotta Assistant PROPOSES changes: each proposal is
    a card here, and nothing happens until the person taps it; the change is then
    made through the normal API with this person's session. The one exception is
-   the WhatsApp TEST: when Rozh asks, Rico sends an order to her own WhatsApp
-   himself (History › Rico's orders).
-   Every reply carries a mood, which Rico's face and colour show. Rico also
+   the WhatsApp TEST: when Rozh asks, Ricotta Assistant sends an order to her own WhatsApp
+   himself (History › Ricotta Assistant's orders).
+   Every reply carries a mood, which Ricotta Assistant's face and colour show. Ricotta Assistant also
    writes first sometimes (a morning cheer, a thank-you after an order, a
    telling-off when an order is late): those messages come from the server's
    inbox and sit at the top of the chat.
@@ -32,7 +32,7 @@ const rico = {
   messages: [],
   streaming: false,
   abort: null,
-  inbox: [],           // messages Rico wrote first: {id, kind, mood, en, ku, ar, at, read}
+  inbox: [],           // messages Ricotta Assistant wrote first: {id, kind, mood, en, ku, ar, at, read}
   chatId: null,        // the saved chat these messages belong to (made on the first save)
   chats: null,         // one shared list of both accounts' saved chats {id, account, title, updatedAt}, newest first (null until loaded)
   chatsBusy: false,
@@ -42,17 +42,21 @@ const rico = {
   sideSearch: false, sideQuery: '',   // the sidebar's search, while it is open
 };
 
-/* Rico is a plain green sparkle everywhere (Rozh's choice, 2026-11-13): no face, no moods, no
+/* Ricotta Assistant is a plain green sparkle everywhere (Rozh's choice, 2026-11-13): no face, no moods, no
    animations. The mood words below are only taken out of older replies that still carry them. */
 const RICO_MOODS = ['happy','excited','grateful','calm','thinking','worried','sad','angry'];
-function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain ${cls}" aria-hidden="true">${ICON_SPARKLE}</span>`; }
+/* Ricotta Assistant's face (2026-12-03): a glass orb. The colours are layered gradients in style.css
+   (.rico-orb, in the theme's colours); the drawing only adds the light on the glass: a soft shine at the
+   top, a bright rim at the bottom and a small glint. */
+const ORB_GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="orb-shine" cx="15.5" cy="12" rx="9" ry="5.2" transform="rotate(-28 15.5 12)"/><circle class="orb-ring" cx="20" cy="20" r="19.2"/><path class="orb-rim" d="M8.6 33.1A17.6 17.6 0 0 0 36.6 25.3"/><circle class="orb-glint" cx="27.5" cy="10.5" r="1.4"/></svg>`;
+function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb ${cls}" aria-hidden="true"><i class="orb-swirl"></i>${ORB_GLASS}</span>`; }
 
 /* Per account on this device: Rozh turning it on never turns it on for Yunis. Off unless turned on. */
 function ricoAutoOrder(){ return !!state.account && !!lget('ricoAutoOrder:' + state.account); }
 /* Apple's rule (App Review 5.1.2): before anything goes to an AI service, the person is told where it
-   goes and says yes. Asked the first time Rico (or reading a list) is used, kept per person on this
+   goes and says yes. Asked the first time Ricotta Assistant (or reading a list) is used, kept per person on this
    device, and taken back with the switch in Settings. Not Now simply asks again next time. */
-// v2 (ROZH-25): Anthropic (Claude) was added to the services Rico uses, so everyone is asked once more.
+// v2 (ROZH-25): Anthropic (Claude) was added to the services Ricotta Assistant uses, so everyone is asked once more.
 const aiConsentKey = ()=>'aiConsent2:' + state.account;
 function aiConsented(){ return lget(aiConsentKey()) === true; }
 function setAiConsent(on){ lset(aiConsentKey(), on ? true : null); }
@@ -74,7 +78,7 @@ function ricoReset(){
   rico.chatTitle = null; rico.titleTries = 0; rico.titleManual = false; rico.titleLoaded = false; rico.sideSearch = false; rico.sideQuery = '';
 }
 
-/* ---------- Rico's inbox ---------- */
+/* ---------- Ricotta Assistant's inbox ---------- */
 function ricoSetInbox(list){
   rico.inbox = Array.isArray(list) ? list : [];
   if(typeof ricoAutoFillRoutines === 'function') ricoAutoFillRoutines();
@@ -96,17 +100,17 @@ function ricoInboxHtml(m){
   const at = q ? text.lastIndexOf(q) : -1;
   return at < 0 ? esc(text) : `${esc(text.slice(0, at))}<bdi>${esc(q)}</bdi>${esc(text.slice(at + q.length))}`;
 }
-/* Opening Rico reads his messages. */
+/* Opening Ricotta Assistant reads his messages. */
 function ricoMarkInboxRead(){
   if(!ricoUnread()) return;
   rico.inbox.forEach(m=>{ m.read = true; });
   api('assistant/inbox/read', {method:'POST'});
   updateRicoBadge();
 }
-/* Picks up new messages from Rico while the app is open (every few minutes,
+/* Picks up new messages from Ricotta Assistant while the app is open (every few minutes,
    and when the app comes back to the front). */
 async function ricoRefreshInbox(){
-  if(!state.account || !canOpen('assistant')) return;   // Rico is off for this person
+  if(!state.account || !canOpen('assistant')) return;   // Ricotta Assistant is off for this person
   const session = apiSession()?.token;
   const r = await api('assistant/inbox');
   if(!session || apiSession()?.token !== session || !r.ok || !Array.isArray(r.data)) return;
@@ -163,8 +167,8 @@ function ricoGreeting(){
   const part = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
   return t('ricoGreeting')(part, accountLabel(state.account));
 }
-/* Rico's screen (2026-11-14), like a chat app: on a computer his own sidebar replaces the app's tabs
-   (back to the app, New chat, search, the chats by day, Rico settings at the foot); the chat is on the
+/* Ricotta Assistant's screen (2026-11-14), like a chat app: on a computer his own sidebar replaces the app's tabs
+   (back to the app, New chat, search, the chats by day, Ricotta Assistant settings at the foot); the chat is on the
    right. On a phone the header has Chats, New chat and a settings button, and the chats open as a sheet. */
 function renderAssistant(){
   const head = `<header class="rico-head">
@@ -192,8 +196,8 @@ function ricoHeadTitle(){
   const id = rico.viewedId || rico.chatId, c = id && rico.chats?.find(x=>x.id === id);
   return (!rico.viewing && rico.chatTitle) || (c && c.title) || ricoChatTitle() || t('ricoNewChat');
 }
-/* Rico's bar on a phone, like ChatGPT's (2026-11-15): it takes the app's top bar's place while Rico is
-   open. A round Chats button on the reading side, Rico's name (or the open chat's) in a small pill that opens
+/* Ricotta Assistant's bar on a phone, like ChatGPT's (2026-11-15): it takes the app's top bar's place while Ricotta Assistant is
+   open. A round Chats button on the reading side, Ricotta Assistant's name (or the open chat's) in a small pill that opens
    his settings, and a round New chat button. It lives in the shell, next to the app's own top bar. */
 const ICON_RT_MENU = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4.5 8.5h15M4.5 15.5h9"/></svg>`;
 const ICON_RT_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`;
@@ -201,7 +205,7 @@ function renderRicoTopbar(){
   const title = rico.messages.length || rico.viewing ? ricoHeadTitle() : t('ricoName');
   return `<header class="topbar rico-topbar" id="ricoTopbar">
       <button type="button" class="rico-round rt-menu" data-rt-chats aria-label="${esc(t('ricoChats'))}" title="${esc(t('ricoChats'))}">${ICON_RT_MENU}</button>
-      <button type="button" class="rico-pill" data-rt-settings aria-label="${esc(t('ricoSettings'))}" title="${esc(t('ricoSettings'))}"><span class="rico-pill-ic">${ICON_SPARKLE}</span><span class="rico-pill-name" dir="auto">${esc(title)}</span><span class="rico-pill-down">${ICON_RT_DOWN}</span></button>
+      <button type="button" class="rico-pill" data-rt-settings aria-label="${esc(t('ricoSettings'))}" title="${esc(t('ricoSettings'))}"><span class="rico-pill-ic">${ricoFace('', 'rico-pill-orb')}</span><span class="rico-pill-name" dir="auto">${esc(title)}</span><span class="rico-pill-down">${ICON_RT_DOWN}</span></button>
       <button type="button" class="rico-round" data-rt-new aria-label="${esc(t('ricoNewChat'))}" title="${esc(t('ricoNewChat'))}" ${rico.messages.length ? '' : 'disabled'}>${ICON_NEW_CHAT}</button>
     </header>`;
 }
@@ -217,8 +221,8 @@ function syncRicoTopbar(){
   bar.querySelector('[data-rt-settings]').onclick = openRicoSettings;
   bar.querySelector('[data-rt-new]').onclick = ()=>ricoNewChat();
 }
-/* Rico's side menu on a phone, like ChatGPT's (2026-11-15): the two-line button slides the whole screen
-   aside and shows the menu under it. His name and Search on top, Rico settings and Scheduled, then the
+/* Ricotta Assistant's side menu on a phone, like ChatGPT's (2026-11-15): the two-line button slides the whole screen
+   aside and shows the menu under it. His name and Search on top, Ricotta Assistant settings and Scheduled, then the
    chats as plain lines (pinned ones first), and at the foot your account and New chat. A tap on the screen
    beside it, a swipe back or Escape closes it. */
 const ICON_RD_SCHEDULED = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12.5" r="7.5"/><path d="M12 8.5v4.2l2.8 1.7"/><path d="M8.5 2.8h7"/></svg>`;
@@ -336,15 +340,15 @@ function ricoRefreshHead(){
   if(rico.messages.length) document.getElementById('ricoNewBtn')?.removeAttribute('disabled');
   syncRicoTopbar();
 }
-/* Leaving Rico on a computer: back to the screen it was opened from. */
+/* Leaving Ricotta Assistant on a computer: back to the screen it was opened from. */
 function ricoLeave(){
   const back = state.ricoBack && state.ricoBack !== 'assistant' && canOpen(state.ricoBack) ? state.ricoBack : (state.tabs.find(v=>v !== 'assistant') || 'order');
   goView(back);
 }
-/* Rico's sidebar on a computer, like Claude's: the back arrow and "ricotta." (as the app's sidebar),
+/* Ricotta Assistant's sidebar on a computer, like Claude's: the back arrow and "ricotta." (as the app's sidebar),
    the hide button, New chat and Search as small rows, the chats as plain one-line rows, and a small gear
-   at the foot for Rico settings. It lives in the shell (beside the app's own sidebar, see syncRicoSide),
-   not inside the page, so opening Rico never slides it in with the page. Phones use the Chats sheet. */
+   at the foot for Ricotta Assistant settings. It lives in the shell (beside the app's own sidebar, see syncRicoSide),
+   not inside the page, so opening Ricotta Assistant never slides it in with the page. Phones use the Chats sheet. */
 const ICON_RS_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 const ICON_RS_SEARCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>`;
 const ICON_RS_BACK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>`;
@@ -381,7 +385,7 @@ function renderRicoSide(){
       </div>
     </aside>`;
 }
-/* Puts Rico's sidebar in the shell while Rico is open (and takes it away after), keeping its scroll. */
+/* Puts Ricotta Assistant's sidebar in the shell while Ricotta Assistant is open (and takes it away after), keeping its scroll. */
 function syncRicoSide(){
   const app = document.getElementById('app'), old = document.getElementById('ricoSide');
   if(!app || !state.account || state.view !== 'assistant'){ old?.remove(); return; }
@@ -589,18 +593,18 @@ function ricoAfterChatsChange(){
   ricoRepaintChats();
   if(state.view === 'assistant') render();
 }
-/* Letting Rico fill the order on this device: asked once when turned on. */
+/* Letting Ricotta Assistant fill the order on this device: asked once when turned on. */
 async function ricoSetAuto(on){
   if(on && !(await showConfirm(t('ricoAutoOrderConfirm'), {okLabel:t('ricoAllow'), okClass:'btn-primary'}))){ render(); return; }
   lset('ricoAutoOrder:' + state.account, on || null);
   toast(on ? t('ricoAutoOn') : t('ricoAutoOff'));
   render();
 }
-/* Rico's own settings, from the sliders button in his sidebar (or his header on a phone): everything
-   about the chat Rico lives here; Rico the helper on the Mac stays in Settings. */
+/* Ricotta Assistant's own settings, from the sliders button in his sidebar (or his header on a phone): everything
+   about the chat Ricotta Assistant lives here; Ricotta Assistant the helper on the Mac stays in Settings. */
 function openRicoSettings(){
   const sw = (attr, on, label, hint)=>`<label class="rico-side-row rico-set-row"><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><input type="checkbox" role="switch" ${attr} ${on ? 'checked' : ''}></label>`;
-  // Filling the order and Rico's button on the Order screen are for whoever has the Order screen (not Ahmad).
+  // Filling the order and Ricotta Assistant's button on the Order screen are for whoever has the Order screen (not Ahmad).
   const order = canOpen('order');
   const styles = CHOICES.ricoStyle.map(v=>`<label class="rico-style-opt"><input type="radio" name="ricoStyle" value="${v}" ${ricoStyle() === v ? 'checked' : ''}><span>${esc(t('style_' + v))}</span></label>`).join('');
   const {el, close} = openKitchenSheet('rico-set-sheet', `<div class="sel-title">${esc(t('ricoSettings'))}</div>
@@ -628,7 +632,7 @@ function ricoTimeDivider(prev, m){
   if(prev && prev.ts && erbilDate(prev.ts) === erbilDate(m.ts) && m.ts - prev.ts < 30*60000) return '';
   return `<div class="rico-time"><span>${esc(dayLabel(m.ts))} · ${esc(formatIraqDateTime(m.ts,{hour:'numeric',minute:'2-digit'}))}</span></div>`;
 }
-/* The newest few messages Rico wrote first, above the chat. */
+/* The newest few messages Ricotta Assistant wrote first, above the chat. */
 function renderRicoInbox(){
   const list = rico.inbox.slice(-1);
   if(!list.length) return '';
@@ -651,7 +655,7 @@ function ricoAskScheduled(id){
   if(rico.messages.length && !rico.streaming) ricoNewChat();
   ricoAsk(m.question);
 }
-/* Rico's first questions are different for each account (2026-11-17): Rozh runs the business (what is
+/* Ricotta Assistant's first questions are different for each account (2026-11-17): Rozh runs the business (what is
    due, spending, prices, invoices, stock, problems), Yunis orders (today's order, what is low, what is
    late), Ahmad runs the minibar (recipes, costs, prices to sell at, his stock) and never orders. Each
    list keeps only what that person can open. [quick action, question, icon] */
@@ -679,16 +683,22 @@ function ricoStarterChips(){
     ...(canDo('catalog') ? [['add_item', q.ordAdd, 'add']] : []),
   ];
 }
+/* "How can I help you today?" with the one word in the theme's colour. */
+const ICON_CHIP_GO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+function ricoHowHelp(){
+  const [a, word, b] = t('ricoHowHelp');
+  return `${esc(a)}<em>${esc(word)}</em>${esc(b)}`;
+}
 function renderRicoIntro(){
-  // A calm first screen, like ChatGPT's on a phone (2026-11-15): Rico's latest note at the top, then near
+  // A calm first screen, like ChatGPT's on a phone (2026-11-15): Ricotta Assistant's latest note at the top, then near
   // the message box a greeting and small pill-shaped questions to tap, which scroll smoothly when there are
   // more than fit.
   const list = ricoStarterChips();
   const sub = !canOpen('order') && canOpen('recipes') ? t('ricoIntroSubRecipes') : isRozha() ? t('ricoIntroSub') : t('ricoIntroSubOrders');
   return `<div class="rico-intro">
     ${renderRicoInbox()}
-    <div class="rico-hello">${ricoFace('', 'rico-lg')}<h2>${esc(ricoGreeting())}</h2><p>${esc(sub)}</p></div>
-    <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}">${RICO_TILE_ICONS[icon] || ''}</span><span dir="auto">${esc(text)}</span></button>`).join('')}</div>
+    <div class="rico-hello">${ricoFace('', 'rico-lg')}<p class="rico-hi">${esc(ricoGreeting())}</p><h2>${ricoHowHelp()}</h2><p class="rico-hello-sub">${esc(sub)}</p></div>
+    <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-go" aria-hidden="true">${ICON_CHIP_GO}</span><span dir="auto">${esc(text)}</span></button>`).join('')}</div>
   </div>`;
 }
 /* The questions fade out at the edge that has more to scroll to (and not at an edge that has none). */
@@ -725,7 +735,7 @@ function renderRicoMessage(m, i){
   const typing = m.streaming && !m.text && !steps.length ? `<div class="rico-typing"><i aria-hidden="true"></i><span>${esc(ricoStatusLabel(m.statusKey))}</span></div>` : '';
   const tick = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const stepRow = (k, running)=>`<div class="rico-step"><span class="rico-step-ic ${running?'spin':'ok'}">${running?'':tick}</span>${esc(ricoStatusLabel(k))}</div>`;
-  // What Rico is doing, as a short checklist; it folds into one line once the answer starts.
+  // What Ricotta Assistant is doing, as a short checklist; it folds into one line once the answer starts.
   const stepsHtml = !steps.length ? '' : (m.streaming && !m.stepsDone)
     ? `<div class="rico-steps">${steps.map((k,n)=>stepRow(k, n===steps.length-1)).join('')}</div>`
     : `<details class="rico-steps done" data-rico-steps="${i}" ${m.stepsOpen?'open':''}><summary><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>${esc(t('ricoWorkedSteps')(steps.length))}</summary><div class="rico-steps-list">${steps.map(k=>stepRow(k,false)).join('')}</div></details>`;
@@ -762,7 +772,7 @@ function ricoErrorText(code){
    A mood the AI wrote in the wrong shape ([happy], [[happy]]) is dropped: the
    face already shows it. */
 const RICO_MOOD_TAG = new RegExp(`\\[\\[?\\s*(?:mood\\s*:\\s*)?(?:${RICO_MOODS.join('|')})\\s*\\]\\]?[ \\t]*`, 'gi');
-/* Rico never shows emojis or picture symbols, even when the AI writes one anyway. ©, ® and ™ stay. */
+/* Ricotta Assistant never shows emojis or picture symbols, even when the AI writes one anyway. ©, ® and ™ stay. */
 const RICO_PICTURES = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u2713\u2717]\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|[\uFE0F\u20E3]/gu;
 function ricoNoPictures(s){
   return String(s || '').replace(RICO_PICTURES, m=>/^[\u00A9\u00AE\u2122]/.test(m) ? m : '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+|[ \t]+$/gm, '');
@@ -798,7 +808,7 @@ function ricoFormat(src){
 
 /* ---------- Places in the app (find_in_app) ----------
    A place from the app map (_shared/app-map.js) this person can use, and opening it: the tab, then the
-   Admin page or a person's page, then the Settings row (or the row in Rico's settings) scrolled to the
+   Admin page or a person's page, then the Settings row (or the row in Ricotta Assistant's settings) scrolled to the
    middle and lit for a moment, or the thing to do (a sheet or a form). */
 function appPlace(id){
   const M = globalThis.RicottaAppMap, place = M?.byId(id);
@@ -908,7 +918,7 @@ function renderRicoProposalCard(p, mi){
     const when = p.day ? formatIraqDateTime(new Date(p.day + 'T12:00:00+03:00'), {weekday:'short', day:'numeric', month:'short'}) : '';
     return `<button class="rico-open rico-file" data-rico-file="${esc(p.id)}" data-what="${esc(p.what)}" data-format="${esc(p.format)}" data-day="${esc(p.day || '')}" data-to="${esc(p.to || '')}" data-receipt="${esc(p.receiptId || '')}" data-transfer="${esc(p.transferId || '')}">${ICON_DOWNLOAD}<span>${esc(p.label || (({excel:'Excel', pdf:'PDF', photos:t('ricoFilePhotos'), zip:'ZIP'})[p.format] + ' · ' + what + (when ? ' · ' + when : '') + (p.to ? ' – ' + formatIraqDateTime(new Date(p.to + 'T12:00:00+03:00'), {day:'numeric', month:'short'}) : '')))}</span></button>`;
   }
-  // A transfer draft Rico prepared (saved on the server as this person's draft): it only opens it in Transfers.
+  // A transfer draft Ricotta Assistant prepared (saved on the server as this person's draft): it only opens it in Transfers.
   if(p.kind === 'transfer_draft'){
     if(!canOpen('transfers')) return '';
     body = `<div class="rico-card-note" dir="auto">${esc(p.from)} → ${esc(p.to)}</div>${(p.lines||[]).map(l=>`<div class="rico-card-line"><span dir="auto">${esc(l.item)}</span><b dir="auto">${esc(l.qty)} ${esc(l.unit)}</b></div>`).join('')}${(p.warnings||[]).map(x=>`<div class="rico-card-note" dir="auto">${esc(x)}</div>`).join('')}`;
@@ -926,26 +936,26 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="ltr">+${esc(num)}</div>${p.message ? `<div class="rico-card-msg" dir="auto">${esc(p.message)}</div><div class="rico-card-note">${esc(t('ricoContactTyped'))}</div>` : ''}`;
     return ricoCard(ICON_PHONE, p.name, body, `<div class="rico-card-actions"><a class="btn btn-primary" href="${esc(chat)}"${out}>${ICON_CHAT}<span>${esc(t('contactSupplier'))}</span></a><a class="btn btn-ghost" href="tel:+${esc(num)}">${ICON_PHONE}<span>${esc(t('callSupplier'))}</span></a></div>`, p);
   }
-  // A page of Ricotta Restaurant Rico was asked to open: a plain link (only to that site).
+  // A page of Ricotta Restaurant Ricotta Assistant was asked to open: a plain link (only to that site).
   if(p.kind === 'rr_link'){
     if(typeof p.url !== 'string' || !p.url.startsWith('https://pos.shaydattendance.com/')) return '';
     const name = (t('rrPages') || {})[p.page] || t('rrPages').home;
     return `<a class="rico-open" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${ICON_RR_OPEN}<span>${esc(t('rrOpenPage')(name))}</span></a>`;
   }
-  // A routine Rico offers to keep: saved only when the person taps Save.
+  // A routine Ricotta Assistant offers to keep: saved only when the person taps Save.
   if(p.kind === 'routine' && p.routine){
     const r = p.routine;
     body = `<div class="rico-card-note" dir="auto"><b>${esc(r.text)}</b></div><div class="rico-card-note">${esc(routineLabel({...r, supplierIds:r.supplierIds || []}))}</div>`;
     return ricoCard(ICON_BELL, t('routineCard'), body, actions(t('routineSave')), p);
   }
-  // A change to a saved task Rico was asked for: it changes only when the person taps Save.
+  // A change to a saved task Ricotta Assistant was asked for: it changes only when the person taps Save.
   if(p.kind === 'routine_change' && p.routine && p.routineId && p.body){
     const r = p.routine, what = p.action === 'pause' ? t('schedPauseCard') : p.action === 'resume' ? t('schedResumeCard') : t('schedEdit');
     body = `<div class="rico-card-note" dir="auto"><b>${esc(r.text)}</b></div>${p.action === 'rename' && p.before && p.before !== r.text ? `<div class="rico-card-note" dir="auto"><s>${esc(p.before)}</s></div>` : ''}<div class="rico-card-note">${esc(routineLabel({...r, supplierIds:r.supplierIds || []}))}</div>`;
     return ricoCard(ICON_BELL, what, body, actions(t('routineSave')), p);
   }
   if(p.kind === 'open'){
-    // A place in the app Rico found (find_in_app): opens exactly that tab, page or setting.
+    // A place in the app Ricotta Assistant found (find_in_app): opens exactly that tab, page or setting.
     if(p.place){
       const place = appPlace(p.place);
       if(!place) return '';
@@ -958,8 +968,8 @@ function renderRicoProposalCard(p, mi){
   }
   return '';
 }
-/* ---------- Rico on the web ----------
-   Sources: the pages the web search really returned and Rico cited, as small chips that open in a new
+/* ---------- Ricotta Assistant on the web ----------
+   Sources: the pages the web search really returned and Ricotta Assistant cited, as small chips that open in a new
    tab (the site's initial, never its icon: the page only loads pictures from itself). Photos: each page's
    preview picture, fetched through the server (POST assistant/image, signed links only) and shown as a
    blob: picture, since the app's Content-Security-Policy blocks pictures from other sites. */
@@ -1016,19 +1026,19 @@ async function ricoLoadWebPhotos(root){
   }));
 }
 
-/* Cards with numbers Rico read (low stock, what needs you, price changes, spending): a short list
+/* Cards with numbers Ricotta Assistant read (low stock, what needs you, price changes, spending): a short list
    with one or two buttons, so nothing has to be copied out of his text. Only shown, never applied. */
 const ricoNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:3});
 /* ---------- Invoice research cards ----------
-   Each card reads its research (GET rico-research/<id>) and, while Rico is going through the receipts on
-   the Mac, again about every second and a half. The live picture comes from Rico on this Mac, like Rico
+   Each card reads its research (GET rico-research/<id>) and, while Ricotta Assistant is going through the receipts on
+   the Mac, again about every second and a half. The live picture comes from Ricotta Assistant on this Mac, like Ricotta Assistant
    Live (rrWatchStream in receipts.js), but this window is fixed inside the chat: it can't be dragged. */
 const ricoResearch = new Map(), ricoResearchRuns = new Map(), ricoResearchWatches = new WeakMap();
-/* What the chat history tells Rico about a research card: the question and, once checked, the answer. */
+/* What the chat history tells Ricotta Assistant about a research card: the question and, once checked, the answer. */
 function ricoResearchNote(p){
   const v = ricoResearch.get(p.research || p.id), res = v?.status === 'done' ? v.result : null;
   const asked = `invoice research ${p.from} to ${p.to}${(p.suppliers || []).length ? ' (' + p.suppliers.join(', ') + ')' : ''}${(p.items || []).length ? ' for ' + p.items.join(', ') : ''}`;
-  if(!res?.totals) return `${asked}, with PDF and Excel${v && ['queued', 'running'].includes(v.status) ? ' (Rico on the Mac still checking)' : ''}`;
+  if(!res?.totals) return `${asked}, with PDF and Excel${v && ['queued', 'running'].includes(v.status) ? ' (Ricotta Assistant on the Mac still checking)' : ''}`;
   const items = (res.items || []).slice(0, 5).map(i=>`${i.qty} ${i.unit} ${i.item}`).join(', ');
   // Keep the prior card's verified supplier context for a follow-up such as
   // "from that supplier only". Give a few labelled receipt lines, not an
@@ -1050,7 +1060,7 @@ function ricoResearchNote(p){
 const ricoResearchRange = (from, to)=>!from ? '' : from === to ? invDay(from) : t('invRangeVal')(invDay(from), invDay(to));
 const ricoResearchPartial = v=>v?.status === 'done' && v.live && Number(v.progress?.checked) < Number(v.result?.totals?.receipts);
 const rsMoney = (n, cur)=>`${ricoNum(n)} ${cur}`;
-/* The answer is shown only once it is checked: while Rico on the Mac is going through the receipts the
+/* The answer is shown only once it is checked: while Ricotta Assistant on the Mac is going through the receipts the
    card says the answer comes when he is done (never numbers he hasn't checked yet). */
 const ricoResearchActive = v=>['queued', 'running'].includes(v?.status);
 const ricoResearchWaiting = (v, p = {})=>v ? v.live && ricoResearchActive(v) : !!p.live;
@@ -1069,12 +1079,12 @@ function ricoResearchBody(res, p = {}, v = null){
     const lines = asked ? r.lines.map(l=>`<bdi dir="ltr">${esc(ricoNum(l.qty))} ${esc(l.unit || '')}</bdi> <bdi>${esc(l.item)}</bdi>`).join(' · ') : esc(t('rsLines')(r.line_count || r.lines.length));
     return `<div class="rico-data-row rs-receipt"><span class="rico-data-name" dir="auto"><span><bdi>${esc(r.supplier)}</bdi> <span class="rs-inv" dir="ltr">#${esc(r.invoice)}</span></span><small>${esc(invDay(r.date))} · ${lines}${r.paid ? '' : ' · ' + esc(t('invUnpaid'))}</small></span><b dir="ltr">${esc(rsMoney(r.total, r.currency))}</b></div>`;
   }).join('');
-  // When Rico went through them on the Mac: one plain sentence with the answer, before the numbers.
+  // When Ricotta Assistant went through them on the Mac: one plain sentence with the answer, before the numbers.
   const who = (res.suppliers || []).map(x=>x.name.split(' · ')[0]).slice(0, 3).join(', ');
   const said = v?.live && v.status === 'done' && !ricoResearchPartial(v) ? `<p class="rs-summary" dir="auto">${esc(t('rsSummary')(tot.receipts || 0, who, (res.items || []).slice(0, 3).map(i=>`${ricoNum(i.qty)} ${i.unit || ''} ${i.item}`.replace(/\s+/g, ' ')), money))}</p>` : '';
   return `${said}<div class="rico-data-total"><b dir="ltr">${esc(money)}</b><small>${esc(t('ricoReceiptsN')(tot.receipts || 0))}</small></div>${items ? `<div class="rico-data-sub">${esc(t('rsItems'))}</div>${items}` : ''}<div class="rico-data-sub">${esc(t('invReceipts'))}</div>${rows}${left > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(left))}</div>` : ''}`;
 }
-/* The live part of a card: the window, then what Rico has checked so far. */
+/* The live part of a card: the window, then what Ricotta Assistant has checked so far. */
 function ricoResearchLive(card, v){
   const box = card.querySelector('[data-rs-live]');
   if(!box) return;
@@ -1098,7 +1108,7 @@ function ricoResearchLive(card, v){
   const stats = lines.join('');
   box.hidden = !v.live && !lines.length;
   const watch = box.querySelector('.rr-watch-inline');
-  // The window: only while Rico is on it, and only on Rozh's devices (her Mac shows her browser).
+  // The window: only while Ricotta Assistant is on it, and only on Rozh's devices (her Mac shows her browser).
   if(running && isRozha() && !watch){
     const w = document.createElement('div');
     w.className = 'rr-watch rr-watch-inline shown';
@@ -1107,7 +1117,7 @@ function ricoResearchLive(card, v){
     box.prepend(w);
     const run = new AbortController(), session = apiSession();
     ricoResearchWatches.set(w, run);
-    // Rico on the Mac may take a minute or two to start: the window keeps waiting for him meanwhile.
+    // Ricotta Assistant on the Mac may take a minute or two to start: the window keeps waiting for him meanwhile.
     rrWatchStream(w, {active:()=>w.isConnected && !run.signal.aborted && apiSessionMatches(session), signal:run.signal, starting:true, waitMs:240000});
   } else if(!running && watch){
     ricoResearchWatches.get(watch)?.abort();
@@ -1231,7 +1241,7 @@ function renderRicoData(p){
     const foot = `<button type="button" class="btn btn-ghost" data-inv-file="excel" data-inv-card="${esc(p.id)}">${esc(t('invExcel'))}</button><button type="button" class="btn btn-primary" data-inv-file="pdf" data-inv-card="${esc(p.id)}">${esc(t('invPdf'))}</button>`;
     return card(RICO_TILE_ICONS.reports, p.supplier ? t('invCardSupplier')(p.supplier, invMonthName(p.month)) : t('invCardTitle')(invMonthName(p.month)), '', body, foot);
   }
-  // Invoice research (rico-research.ts): the live window while Rico goes through the receipts on the Mac,
+  // Invoice research (rico-research.ts): the live window while Ricotta Assistant goes through the receipts on the Mac,
   // what he has checked so far, then every receipt, with Excel and PDF. Filled by ricoResearchAttach.
   if(p.kind === 'invoice_research'){
     if(!canOpen('receipts') && !canOpen('transfers')) return '';
@@ -1289,6 +1299,7 @@ function renderRicoComposer(){
   if(rico.viewing) return `<div class="rico-composer rico-composer-viewing"><button type="button" class="btn btn-primary" data-rico-mine>${esc(t('ricoBackToMine'))}</button></div>`;
   return `<form class="rico-composer${rico.photo ? ' has-photo has-text' : ''}" id="ricoComposer" autocomplete="off">
     <button type="button" id="ricoJumpLatest" class="rico-jump-latest" aria-label="${esc(t('ricoJumpLatest'))}" title="${esc(t('ricoJumpLatest'))}" hidden><span aria-hidden="true">↓</span></button>
+    <div class="rico-comp-status" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>${esc(t('ricoReadsAll'))}</span></div>
     ${ricoPhotoChip()}
     <button type="button" class="rico-attach" id="ricoAttachBtn" aria-label="${esc(t('ricoAddPhoto'))}" title="${esc(t('ricoAddPhoto'))}" ${rico.streaming ? 'disabled' : ''}>${ICON_CAMERA}</button>
     <label class="sr-only" for="ricoInput">${esc(t('ricoPlaceholder'))}</label>
@@ -1346,13 +1357,13 @@ function ricoReadDraft(){
   return state.account ? lget(ricoDraftKey()) : null;
 }
 
-// Only the direct composer may start an owner-only WhatsApp review send. Other Rico entry
+// Only the direct composer may start an owner-only WhatsApp review send. Other Ricotta Assistant entry
 // points (scheduled prompts, chat retries, suggestions) must never interpret old text as consent.
 let ricoReviewSendBusy = null;
 function ricoReviewSendIntent(text){
   const command=String(text).normalize('NFC').trim().toLowerCase().replace(/[ \t]+/g,' ').replace(/[.!؟]$/,'');
-  return /^(?:rico,? )?send this order$/.test(command) || /^(?:ریکۆ[،,]? )?ئەم داواکارییە بنێرە$/.test(command)
-    || /^(?:ريكو[،,]? )?[أا]رسل هذا الطلب$/.test(command);
+  return /^(?:(?:rico|ricotta assistant),? )?send this order$/.test(command) || /^(?:(?:ریکۆ|یاریدەدەری ریکۆتا)[،,]? )?ئەم داواکارییە بنێرە$/.test(command)
+    || /^(?:(?:ريكو|مساعد ريكوتا)[،,]? )?[أا]رسل هذا الطلب$/.test(command);
 }
 async function ricoSendDraftForReview(context, photo){
   const show=message=>showAlert(message,{title:t('ricoReviewSendTitle')});
@@ -1486,7 +1497,7 @@ function attachRicoThreadEvents(root){
   root.querySelectorAll('[data-rico-apply]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoApply.split('|'); ricoApply(+mi, id, b); });
   root.querySelectorAll('[data-rico-dismiss]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoDismiss.split('|'); ricoSetStatus(+mi, id, 'dismissed'); });
   root.querySelectorAll('[data-rico-undo]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoUndo.split('|'); ricoUndo(+mi, id); });
-  // A file Rico offered: made here and handed over (share sheet on a phone, a download on a computer).
+  // A file Ricotta Assistant offered: made here and handed over (share sheet on a phone, a download on a computer).
   root.querySelectorAll('[data-rico-file]').forEach(b=>b.onclick=()=>withBusy(b, ()=>ricoMakeFile({...b.dataset})));
   root.querySelectorAll('[data-rico-open]').forEach(b=>b.onclick=()=>{
     const screen = b.dataset.ricoOpen, sup = b.dataset.ricoSup;

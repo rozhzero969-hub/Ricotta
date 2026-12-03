@@ -1,4 +1,4 @@
-// Rico on the Mac going through an invoice research (helper/rico-helper.mjs research): he opens Ricotta
+// Ricotta Assistant on the Mac going through an invoice research (helper/rico-helper.mjs research): he opens Ricotta
 // Restaurant and signs in BEFORE any read (started just for this, his browser is still blank), tries once
 // more when the sign-in isn't ready yet, reports each receipt and what he found, and says done. Runs the
 // helper's own code (cut out of the file) against a pretend Ricotta Restaurant and server.
@@ -24,10 +24,10 @@ function world({ tokenReadyAfterOpen = true, failFirstOpen = false, wrongDate = 
     log: (...a) => calls.push(['log', a.join(' ')]), sleep: async () => {}, exact: (s) => new RegExp(s), Stop: class Stop extends Error {},
     rrTok: null,
     go: async (path) => { calls.push(['go', path]); opened++; if (failFirstOpen && opened === 1) throw new Error('page timeout'); signedIn = tokenReadyAfterOpen; },
-    rrToken: async () => { calls.push(['token']); if (!signedIn) throw new Error("could not read Rico's sign-in to Ricotta Restaurant"); return 'tok'; },
+    rrToken: async () => { calls.push(['token']); if (!signedIn) throw new Error("could not read Ricotta Assistant's sign-in to Ricotta Restaurant"); return 'tok'; },
     rrGet: async (p) => {
       calls.push(['get', p]);
-      if (!signedIn) throw new Error("could not read Rico's sign-in to Ricotta Restaurant");
+      if (!signedIn) throw new Error("could not read Ricotta Assistant's sign-in to Ricotta Restaurant");
       if (p.includes('/summary')){
         if (p.includes('2026-10-')) return { rows: [{ id:'b', entry_date:'2026-10-27', invoice_number:'9017002', supplier_name:'River Bakery', line_count:1 }] };
         return { rows: [{ id:'a', entry_date:wrongDate ? '2026-10-02' : '2026-11-02', invoice_number:'9017001', supplier_name:'River Bakery', line_count:2 }] };

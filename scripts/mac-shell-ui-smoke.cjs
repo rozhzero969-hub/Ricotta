@@ -44,7 +44,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await page.locator('[data-mac-picker]').click();
   assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty']);
   assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
-  assert.equal(await page.locator('.mac-theme-preview .rico-spark').count(),1,'and Rico in the theme');
+  assert.equal(await page.locator('.mac-theme-preview .rico-spark').count(),1,'and Ricotta Assistant in the theme');
   assert.equal(await page.locator('[data-mac-icon]').count(),9);
   assert.equal(await page.locator('[data-mac-icon=ricotta-mark]').count(),0,'Ricotta R is gone');
   await page.locator('[data-mac-theme=beauty]').click();
@@ -83,7 +83,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await page.locator('#reportFull').waitFor();
   await page.keyboard.press('Escape');
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:'widget:assistant'})));
-  assert.equal(await page.evaluate(()=>state.view),'assistant','widget opens Rico');
+  assert.equal(await page.evaluate(()=>state.view),'assistant','widget opens Ricotta Assistant');
   const id = '77918325-8ee5-49e9-b91f-e4fbf4ed7540';
   await page.evaluate(id=>ricoSetInbox([{id,kind:'routine',at:new Date().toISOString(),en:'Do your receipts',read:false}]),id);
   assert.deepEqual(await page.evaluate(()=>window.__posted.find(x=>x?.kind==='rico-reminder')),{kind:'rico-reminder',id,body:'Do your receipts'});

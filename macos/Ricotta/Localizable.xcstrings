@@ -33,18 +33,18 @@
         }
       }
     },
-    "Allow Ricotta in System Settings → Notifications to receive Rico alerts.": {
+    "Allow Ricotta in System Settings → Notifications to receive Ricotta Assistant alerts.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اسمح لريكوتا في System Settings → Notifications لتلقي تنبيهات ريكو."
+            "value": "اسمح لريكوتا في System Settings → Notifications لتلقي تنبيهات مساعد ريكوتا."
           }
         },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "بۆ وەرگرتنی ئاگادارکردنەوەکانی ریکۆ، لە System Settings → Notifications ڕێگە بە ریکۆتا بدە."
+            "value": "بۆ وەرگرتنی ئاگادارکردنەوەکانی یاریدەدەری ریکۆتا، لە System Settings → Notifications ڕێگە بە ریکۆتا بدە."
           }
         }
       }
@@ -641,18 +641,18 @@
         }
       }
     },
-    "Rico reminders are on.": {
+    "Ricotta Assistant reminders are on.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تذكيرات ريكو مفعّلة."
+            "value": "تذكيرات مساعد ريكوتا مفعّلة."
           }
         },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "بیرخستنەوەکانی ریکۆ کارادەکران."
+            "value": "بیرخستنەوەکانی یاریدەدەری ریکۆتا کارادەکران."
           }
         }
       }

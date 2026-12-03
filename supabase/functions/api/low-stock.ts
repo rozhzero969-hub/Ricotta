@@ -1,9 +1,9 @@
 import { catalogResult } from "./catalog.ts";
 /* Low stock alerts. Each ordering item linked to a Ricotta Restaurant stock item can have a level
    (app_items.low_alert), counted in that stock item's counting format (_shared/stock-link.js counted()).
-   Whenever Rico writes new lists (every 10 minutes, and Check now), and when a level or a link is saved,
+   Whenever Ricotta Assistant writes new lists (every 10 minutes, and Check now), and when a level or a link is saved,
    the items with a level are checked: one that has dropped to its level or below gets one alert for Rozh
-   and Yunis (Rico's inbox, and a notification on their signed-in phones), and low_alerted_at keeps it
+   and Yunis (Ricotta Assistant's inbox, and a notification on their signed-in phones), and low_alerted_at keeps it
    from repeating until the stock is back above the level. Never fails the work that called it: before
    the low stock migration, or with the database busy, it does nothing. Needs RicottaStockLink
    (_shared/stock-link.js) loaded first. */

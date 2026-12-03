@@ -7,22 +7,22 @@
 //   - pg_cron, every minute:  {type:"reminder-tick"}
 //   - the api function, for a signed-in person:
 //       {type:"supplier-test", supplierId}        test of one supplier's reminder
-//       {type:"assistant", title, bodyEn, bodyKu, bodyAr}  a message sent through Rico
+//       {type:"assistant", title, bodyEn, bodyKu, bodyAr}  a message sent through Ricotta Assistant
 //   - the api function, when items drop to their low stock level (api low-stock.ts):
 //       {type:"low-stock", bodyEn, bodyKu, bodyAr}  to Rozh's and Yunis's signed-in phones
 //       {type:"stock-names", bodyEn, bodyKu, bodyAr}  new mistakes in Ricotta Restaurant item names, to Rozh
 //   - the api function, after a sign-in from a phone never seen before:
 //       {type:"security", account, excludeDevice, bodyEn, bodyKu, bodyAr}  to that account's other phones
 //
-// Every tick also runs Rico's own messages: a cheer at 09:00 Erbil time (with
+// Every tick also runs Ricotta Assistant's own messages: a cheer at 09:00 Erbil time (with
 // the day's weather), an hour after a supplier's reminder time with nothing
 // sent, a plain reminder, at 20:00 a warning when the
 // kitchen streak would end at midnight, on the last day of the month a
 // reminder to save the month's report card, and a weekly summary on
-// Friday evening -- each once, in the app (Rico's inbox) and as a
+// Friday evening -- each once, in the app (Ricotta Assistant's inbox) and as a
 // notification. Erbil's weather is refreshed every hour.
 //
-// Every tick also runs the routines people set up with Rico (app_rico_routines): a reminder, or
+// Every tick also runs the routines people set up with Ricotta Assistant (app_rico_routines): a reminder, or
 // an order he prepares by himself and leaves in their inbox to check and send. Never sent to a supplier.
 //
 // Every push is sent in the recipient phone's own language (English, Kurdish
@@ -55,7 +55,7 @@ const ERBIL_OFFSET = "+03:00";
 const WINDOW_MS = 3 * 60 * 60 * 1000;   // a missed reminder is still sent up to 3h late, never later
 const EDIT_GRACE_MS = 60 * 1000;
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
-const CHEER_AT_MIN = 9 * 60;            // Rico's morning message, 09:00 Erbil
+const CHEER_AT_MIN = 9 * 60;            // Ricotta Assistant's morning message, 09:00 Erbil
 const CHEER_WINDOW_MIN = 2 * 60;        // still sent if the tick was missed, until 11:00
 const ACCOUNTS = ["rozha", "yunis", "ahmad"];
 /* Each name in the script of each language. */
@@ -74,8 +74,8 @@ type Lang = "en" | "ku" | "ar";
 type Payload = (lang: Lang, name: string | null) => Record<string, unknown>;
 const asLang = (l: string | null | undefined): Lang => (l === "ku" || l === "ar" ? l : "en");
 const L = (lang: Lang, en: string, ku: string, ar: string) => (lang === "ku" ? ku : lang === "ar" ? ar : en);
-const RICO: Record<Lang, string> = { en: "Rico", ku: "ریکۆ", ar: "ريكو" };
-/* Rico is a calm, plain assistant: no moods. The inbox row and older phones still read a mood field,
+const RICO: Record<Lang, string> = { en: "Ricotta Assistant", ku: "یاریدەدەری ریکۆتا", ar: "مساعد ريكوتا" };
+/* Ricotta Assistant is a calm, plain assistant: no moods. The inbox row and older phones still read a mood field,
    so every message carries the one neutral face ("calm"). */
 const RICO_MOOD = "calm";
 
@@ -197,7 +197,7 @@ async function saysOnce(id: string, kind: string, supplierId: string | null, say
   return result;
 }
 
-/* ---- Rico's own messages ----
+/* ---- Ricotta Assistant's own messages ----
    app_assistant_alerts makes each one happen only once. The same words go
    to both accounts' inboxes (with their own name) and to signed-in phones. */
 const LATE_AFTER_MIN = 60;
@@ -209,7 +209,7 @@ async function claimAlert(id: string, kind: string, supplierId: string | null) {
   return !!data?.length;
 }
 type Words = { en: (n: string) => string; ku: (n: string) => string; ar: (n: string) => string };
-/* Who has Rico: Rozh always, Yunis while his access includes Rico (no saved list = the standard set, which does).
+/* Who has Ricotta Assistant: Rozh always, Yunis while his access includes Ricotta Assistant (no saved list = the standard set, which does).
    A read that fails sends nothing. Turning his access on again brings the messages back. */
 async function ricoAccounts() {
   const rows = must(await sb.from("app_accounts").select("id,roles"), "accounts") as any[];
@@ -219,7 +219,7 @@ async function ricoAccounts() {
   }));
 }
 /* Who orders from suppliers (as api can(s, "order")): Rozh and Yunis always, Ahmad only when Rozh gave
-   him Order. Supplier reminders and Rico's ordering messages go to them, never to the recipe book only. */
+   him Order. Supplier reminders and Ricotta Assistant's ordering messages go to them, never to the recipe book only. */
 async function orderAccounts() {
   const rows = must(await sb.from("app_accounts").select("id,roles"), "accounts") as any[];
   return new Set(ACCOUNTS.filter((a) => {
@@ -227,7 +227,7 @@ async function orderAccounts() {
     return a === "rozha" || a === "yunis" || (Array.isArray(roles) && roles.includes("order"));
   }));
 }
-/* Rico's own messages about ordering: Rico on, and Order too. */
+/* Ricotta Assistant's own messages about ordering: Ricotta Assistant on, and Order too. */
 async function ricoOrderAccounts() {
   const [rico, order] = await Promise.all([ricoAccounts(), orderAccounts()]);
   return new Set([...rico].filter((a) => order.has(a)));
@@ -312,8 +312,8 @@ async function overdueTick() {
   return out;
 }
 
-/* ---- Rico's routines (see ../_shared/routines.ts) ----
-   Who may still use one: Rico on for that account (as ricoAccounts), and History too for a prepared
+/* ---- Ricotta Assistant's routines (see ../_shared/routines.ts) ----
+   Who may still use one: Ricotta Assistant on for that account (as ricoAccounts), and History too for a prepared
    order (it is worked out from past orders). A saved list without the role stops the routine quietly. */
 const STANDARD_ROLES = ["history", "assistant"];
 async function scheduledWhatsAppReview(review: ScheduledWhatsAppReview): Promise<{ status: string; error?: string }> {
@@ -389,7 +389,7 @@ async function rrReaderTick() {
   return r.ok ? await r.json().catch(() => ({ ok: true })) : { error: r.status };
 }
 
-/* ---- Erbil weather (Open-Meteo, no key), kept in app_weather for the app and Rico ---- */
+/* ---- Erbil weather (Open-Meteo, no key), kept in app_weather for the app and Ricotta Assistant ---- */
 const RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
 const SNOW_CODES = [71, 73, 75, 77, 85, 86];
 async function weatherTick() {
@@ -445,7 +445,7 @@ async function streakTick() {
 }
 
 /* ---- Ahmad's minibar: every day at 3:30 PM Erbil, a nudge to fetch the day's supplies from Main
-   Storage. His phones only, in his app language; it also lands in his Rico inbox. Sent once a day, still
+   Storage. His phones only, in his app language; it also lands in his Ricotta Assistant inbox. Sent once a day, still
    sent if a tick was missed, until 5:30 PM. ---- */
 const MINIBAR_AT_MIN = 15 * 60 + 30;
 const MINIBAR_WINDOW_MIN = 2 * 60;
@@ -480,7 +480,7 @@ async function reportTick() {
 }
 
 
-/* ---- The 1st of the month: Rico's letter about the month that ended, from its summary ---- */
+/* ---- The 1st of the month: Ricotta Assistant's letter about the month that ended, from its summary ---- */
 async function letterTick() {
   const now = erbilNow();
   if (now.date.slice(8) !== "01" || now.minutes < 9 * 60) return { skipped: "not the time" };
@@ -498,7 +498,7 @@ async function letterTick() {
   }, { view: "history" })) ?? { skipped: "already sent" };
 }
 
-/* ---- Each morning: one quiet line for Rozh in Rico's messages, no notification ---- */
+/* ---- Each morning: one quiet line for Rozh in Ricotta Assistant's messages, no notification ---- */
 async function healthTick() {
   const now = erbilNow();
   if (now.minutes < 8 * 60) return { skipped: "before 8:00" };
@@ -513,15 +513,15 @@ async function healthTick() {
   const say = (ok: boolean, good: string, bad: string) => ok ? good : bad;
   const { error } = await sb.from("app_rico_inbox").upsert([{
     account: "rozha", kind: "health", mood: RICO_MOOD, dedupe_key: `health|${now.date}|rozha`,
-    body_en: `Daily check: backup ${say(backupOk, "OK", "missing")}, Rico ${say(aiOk, "OK", "having trouble")}, notifications ${say(pushOk, "OK", "no phones signed up")}.`,
-    body_ku: `پشکنینی ڕۆژانە: پاشەکەوت ${say(backupOk, "باشە", "نییە")}، ریکۆ ${say(aiOk, "باشە", "کێشەی هەیە")}، ئاگادارکردنەوەکان ${say(pushOk, "باشە", "هیچ ئامێرێک تۆمار نەکراوە")}.`,
-    body_ar: `الفحص اليومي: النسخة الاحتياطية ${say(backupOk, "سليمة", "غير موجودة")}، ريكو ${say(aiOk, "سليم", "به مشكلة")}، الإشعارات ${say(pushOk, "سليمة", "لا أجهزة مسجلة")}.`,
+    body_en: `Daily check: backup ${say(backupOk, "OK", "missing")}, Ricotta Assistant ${say(aiOk, "OK", "having trouble")}, notifications ${say(pushOk, "OK", "no phones signed up")}.`,
+    body_ku: `پشکنینی ڕۆژانە: پاشەکەوت ${say(backupOk, "باشە", "نییە")}، یاریدەدەری ریکۆتا ${say(aiOk, "باشە", "کێشەی هەیە")}، ئاگادارکردنەوەکان ${say(pushOk, "باشە", "هیچ ئامێرێک تۆمار نەکراوە")}.`,
+    body_ar: `الفحص اليومي: النسخة الاحتياطية ${say(backupOk, "سليمة", "غير موجودة")}، مساعد ريكوتا ${say(aiOk, "سليم", "به مشكلة")}، الإشعارات ${say(pushOk, "سليمة", "لا أجهزة مسجلة")}.`,
   }], { onConflict: "dedupe_key", ignoreDuplicates: true });
   if (error) throw error;
   return { ok: allOk };
 }
 
-/* ---- 2 days before the wipe day: Rico says so once, in the morning ---- */
+/* ---- 2 days before the wipe day: Ricotta Assistant says so once, in the morning ---- */
 async function wipeTick() {
   const now = erbilNow();
   if (now.minutes < 9 * 60) return { skipped: "before 9:00" };
@@ -565,7 +565,7 @@ async function weeklyTick() {
   } }));
 }
 
-/* Rico's good-morning message: which suppliers are due today. */
+/* Ricotta Assistant's good-morning message: which suppliers are due today. */
 async function cheerTick() {
   const now = erbilNow();
   if (now.minutes < CHEER_AT_MIN || now.minutes >= CHEER_AT_MIN + CHEER_WINDOW_MIN) return { skipped: "outside window" };
@@ -629,7 +629,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   try {
     const body = await readJsonBody(req, 16 * 1024);
-    // Rico's in-app inbox and the weather still work without Web Push.
+    // Ricotta Assistant's in-app inbox and the weather still work without Web Push.
     if (!vapidReady && body.type !== "reminder-tick") return json({ error: "VAPID keys are not set on this function" }, 500);
     switch (body.type) {
       case "reminder-tick": {
@@ -664,17 +664,17 @@ Deno.serve(async (req) => {
         const w = written(body);
         if (!w.any) return json({ error: "empty message" }, 400);
         const title = String(body.title || "").slice(0, 80);
-        // Without its own title this message comes from Rico, so it follows who has Rico.
+        // Without its own title this message comes from Ricotta Assistant, so it follows who has Ricotta Assistant.
         return json(await sendReminder((lang) => ({
           title: title || RICO[lang], body: w.pick(lang), kind: "assistant", mood: RICO_MOOD, tag: `ricotta-assistant-${Date.now()}`,
         }), title ? undefined : await ricoAccounts()));
       }
       case "rr-reader": {
-        // Cloud Rico can't read Ricotta Restaurant (or reads again): Rozh's signed-in phones only.
+        // Cloud Ricotta Assistant can't read Ricotta Restaurant (or reads again): Rozh's signed-in phones only.
         const w = written(body);
         if (!w.any) return json({ error: "empty message" }, 400);
         return json(await sendReminder((lang) => ({
-          title: L(lang, "Cloud Rico", "ریکۆی هەور", "ريكو السحابي"), body: w.pick(lang), kind: "assistant", view: "admin", tag: "ricotta-rr-reader",
+          title: L(lang, "Cloud Ricotta Assistant", "یاریدەدەری ریکۆتای هەور", "مساعد ريكوتا السحابي"), body: w.pick(lang), kind: "assistant", view: "admin", tag: "ricotta-rr-reader",
         }), new Set(["rozha"])));
       }
       case "stock-names": {

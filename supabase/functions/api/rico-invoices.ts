@@ -1,5 +1,5 @@
-// Rico's Invoices skill: every invoice in Ricotta Restaurant (app_rr_invoices, read by the server's own
-// reader, rr-reader.ts), not only the ones Rico entered.
+// Ricotta Assistant's Invoices skill: every invoice in Ricotta Restaurant (app_rr_invoices, read by the server's own
+// reader, rr-reader.ts), not only the ones Ricotta Assistant entered.
 //   invoice_report: a month (all suppliers or one): totals and a card with Download PDF / Excel (the app
 //     makes the files from GET rr-invoices).
 //   price_lookup: the last price paid for items found by name (any language, typos) or for a storage's
