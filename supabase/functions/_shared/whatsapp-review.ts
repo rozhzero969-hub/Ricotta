@@ -6,6 +6,7 @@ const OWNER = "rozha";
 const MAX_HOURLY = 12;
 export type ReviewOrderLine = { itemId: string; name: string; unit: string; qty: number; note?: string };
 type Language = "en" | "ku" | "ar";
+export type ReviewDelivery = { supplier: string; status: "sent" | "failed" | "uncertain" | "duplicate"; error?: string; earlier?: string };
 const MESSAGE: Record<Language, (name: string) => string> = {
   en: (name) => `Ricotta order for ${name}:`,
   ku: (name) => `داواکاریی ریکۆتا بۆ ${name}:`,
@@ -29,7 +30,7 @@ const qtyIsValid = (q: number) =>
 
 export async function sendOrderReview({ db, supplierId, supplierName, lines, key, language }: {
   db: any; supplierId: string; supplierName: string; lines: ReviewOrderLine[]; key: string; language?: string;
-}) {
+}): Promise<ReviewDelivery> {
   const supplier = clean(supplierName);
   const fail = (error: string, status: "failed" | "uncertain" = "failed") => ({ supplier, status, error });
   const creds = credentials();
