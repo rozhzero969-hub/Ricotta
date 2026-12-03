@@ -24,6 +24,7 @@ function fixture() {
     apiCached:(...a)=>c.api(...a), offlineBlocked:()=>false, appOffline:()=>false,
   });
   vm.runInContext(part('function ricoContext()', '/* ---------- Events ---------- */') +
+    part('const RICO_RETRY_ERRORS', 'async function ricoAsk(') +
     part('function ricoNewChat()', '/* Chat history:'), c);
   return {c,saved,notices,asked};
 }

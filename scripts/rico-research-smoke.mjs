@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
 import '../supabase/functions/_shared/recipe-cost.js';
-import { rangeOf, researchResult, macPlan, invoiceResearch, researchHelperRoute, researchRoute, claimResearch } from '../supabase/functions/api/rico-research.ts';
+import { rangeOf, researchResult, macPlan, invoiceResearch, researchHelperRoute, researchRoute, claimResearch, receiptRequestContext, needsReceiptResearch } from '../supabase/functions/api/rico-research.ts';
+import { runRrTool } from '../supabase/functions/api/rico-tools.ts';
+import { erbilDay } from '../supabase/functions/api/rr-reader.ts';
 
 globalThis.Deno ??= { env: { get: () => undefined } };
 function fakeDb(tables) {
@@ -56,6 +58,26 @@ assert.deepEqual(rangeOf({ date_from: '2026-10-25', date_to: '2026-11-05' }, '20
 assert.deepEqual(rangeOf({}, '2026-12-02'), { from: '2026-12-01', to: '2026-12-02', months: ['2026-12'] }, 'this month by default');
 assert.equal(rangeOf({ date_from: '2026-12-01', date_to: '2027-01-30' }, '2026-12-02').to, '2026-12-02', 'never past today');
 
+// Explicit calendar inputs and the last receipt follow-up survive contradictory model arguments.
+assert.throws(()=>rangeOf({day:'2026-02-30'},'2026-12-02'),/invalid_date/);
+assert.throws(()=>rangeOf({month:'2026-13'},'2026-12-02'),/invalid_date/);
+assert.throws(()=>rangeOf({day:'2027-01-05'},'2026-12-02'),/future_period/);
+assert.throws(()=>rangeOf({date_from:'2025-11-17',date_to:'2026-11-17'},'2026-12-02'),/range_too_wide/);
+assert.equal(rangeOf({date_from:'2025-12-17',date_to:'2026-11-20'},'2026-12-02').from,'2025-12-17','exact first day is not widened even across 12 months');
+assert.equal(rangeOf({year:'2025'},'2026-12-02').months.length,12);
+const verifyPeriod=(latest,a={month:'2026-12'})=>rangeOf(receiptRequestContext({latestReceiptRequest:latest},a,'2026-12-02').dates,'2026-12-02');
+assert.deepEqual(verifyPeriod('Invoices on ١٧/١١/٢٠٢٥'),{from:'2025-11-17',to:'2025-11-17',months:['2025-11']});
+assert.deepEqual(verifyPeriod('Receipts on 17 November 2025'),{from:'2025-11-17',to:'2025-11-17',months:['2025-11']});
+assert.deepEqual(verifyPeriod('Receipts on November 17, 2025'),{from:'2025-11-17',to:'2025-11-17',months:['2025-11']});
+assert.equal(verifyPeriod('Receipts on November 17').from,'2026-11-17');
+assert.deepEqual(verifyPeriod('Invoices from November 2025 through January 2026').months,['2025-11','2025-12','2026-01']);
+assert.equal(verifyPeriod('How many invoices in 2025?').months[0],'2025-01');
+assert.equal(verifyPeriod('فواتير تشرين الثاني ٢٠٢٥').from,'2025-11-01');
+assert.equal(verifyPeriod('last month from Corner Cake').from,'2026-11-01');
+assert.equal(needsReceiptResearch("check Corner Cake's November receipts"), true);
+assert.equal(needsReceiptResearch("open Ricotta Restaurant and check how many kilos of Test Crumble we bought last month"),true);
+assert.equal(needsReceiptResearch("give me an Excel summary of November invoices"),false);
+
 // 2. Her example: November, Corner Cake, Sebastian cheesecakes on each receipt (typo in the supplier).
 const res = researchResult(invoices, { suppliers: ['corner cak'], items: ['sebastian'], from: '2026-11-01', to: '2026-11-30' });
 assert.deepEqual(res.receipts.map((r) => r.invoice), ['1042', '1077'], 'only receipts with the item, oldest first, October left out');
@@ -91,7 +113,49 @@ assert.equal(events[0].proposal.kind, 'invoice_research'); assert.equal(events[0
 assert.equal(db.tables.app_rico_research[0].status, 'done');
 assert.equal((await invoiceResearch(db, { account: 'ahmad', can: { recipes: true } }, {}, () => {}, { read })).error, 'no_access');
 const none = await invoiceResearch(db, w('rozha'), { suppliers: ['Nobody'], month: '2026-11' }, () => {}, { read });
-assert.equal(none.receipts, 0); assert.match(none.note, /never guess/);
+assert.equal(none.error,'names_not_matched'); assert.equal(none.receipts,undefined); assert.match(none.note, /never guess/);
+const noReceipts = await invoiceResearch(db, w('rozha'), {day:'2026-11-28'}, () => {}, {read});
+assert.equal(noReceipts.receipts,0,'a verified empty day can still report zero receipts');
+const unavailable = await invoiceResearch(db, w('rozha'), {date_from:'2026-09-25',date_to:'2026-11-05'}, () => {}, {read:async()=>({error:'timeout'})});
+assert.equal(unavailable.error,'period_unavailable');
+assert.deepEqual(unavailable.months_unavailable,['2026-09']);
+assert.equal(unavailable.total_IQD,undefined,'no complete total from a partial period');
+const incompleteDb = fakeDb({app_rr_invoices:[inv('fixture-unreadable','2026-11-06','Corner Cake','demo',100,[L('Brownies',1,10)],{line_count:2})]});
+const incomplete = await invoiceResearch(incompleteDb,w('rozha'),{month:'2026-11',items:['Brownies']},()=>{},{read});
+assert.equal(incomplete.error,'period_incomplete');
+assert.equal(incomplete.receipts,undefined,'no false zero from unreadable invoice lines');
+
+const sourceAsk = 'open Ricotta Restaurant and check how many kilos of pistachio crumble did we buy last month from Daramani Kaviano';
+const followAsk = 'so how many from daramani kaviano only';
+const scoped = receiptRequestContext({account:'rozha',latestReceiptRequest:followAsk,previousReceiptRequest:sourceAsk},{month:'2026-12',items:['crumble']},'2026-12-02');
+assert.equal(scoped.item,'pistachio crumble');
+assert.equal(scoped.supplier,'daramani kaviano');
+assert.equal(rangeOf(scoped.dates,'2026-12-02').from,'2026-11-01');
+const ownerFixture = [
+  inv('fake-a','2026-11-04','دارەمەنی کاڤیانۆ','fake-A',100,[L('Pistachio Crumble - شیرینی فستق',1.5,100,'کیلۆ'),L('Walnut Crumble',22,100,'kg')]),
+  inv('fake-b','2026-11-12','دارەمەنی کاڤیانۆ','fake-B',100,[L('Pistachio Crumble - شیرینی فستق',1750,100,'g'),L('Pistachio Crumble - شیرینی فستق',2,100,'box')]),
+  inv('fake-c','2026-11-12','Another Supplier','fake-C',100,[L('Pistachio Crumble - شیرینی فستق',99,100,'kg')]),
+  inv('fake-d','2026-10-12','دارەمەنی کاڤیانۆ','fake-D',100,[L('Pistachio Crumble - شیرینی فستق',97,100,'kg')]),
+  inv('fake-e','2026-11-13','دارەمەنی کاڤیانۆ','fake-E',100,[L('Pistachio Crumble Extra',98,100,'kg')]),
+];
+const side = fakeDb({app_rr_invoices:ownerFixture,app_rr_helper:[{id:true}]});
+for (const turn of [sourceAsk.replace('last month','November 2026'),followAsk]) {
+  const seen = await invoiceResearch(side,{...w('rozha'),latestReceiptRequest:turn,previousReceiptRequest:sourceAsk.replace('last month','November 2026')},
+    {month:'2026-12',items:['crumble'],suppliers:['Another Supplier']},()=>{},{read});
+  assert.equal(seen.from,'2026-11-01');
+  assert.deepEqual(seen.weight_by_item_kg,[{item:'Pistachio Crumble - شیرینی فستق',kg:3.25}]);
+  assert.deepEqual(seen.items_with_other_units,['Pistachio Crumble - شیرینی فستق']);
+  assert.deepEqual(seen.each_receipt.map(r=>r.id ?? r.invoice),['fake-A','fake-B']);
+}
+const wrongName = await invoiceResearch(side,w('rozha'),{month:'2026-11',suppliers:['Daramani Faviano'],items:['pistachio crumble']},()=>{},{read});
+assert.equal(wrongName.error,'names_not_matched','different cross-script consonants cannot be guessed');
+const ambiguous = researchResult([...ownerFixture, inv('fake-collision','2026-11-17','دارامەنی کاڤیانۆ','fake-other',100,
+  [L('Pistachio Crumble - شیرینی فستق',8,100,'kg')])],
+  {from:'2026-11-01',to:'2026-11-30',suppliers:['Daramani Kaviano'],items:['pistachio crumble']});
+assert.deepEqual(ambiguous.suppliers_unmatched,['Daramani Kaviano'],'two native names with the same transliteration remain unverified');
+assert.equal(ambiguous.receipts.length,0);
+const otherSupplier = await invoiceResearch(side,w('rozha'),{month:'2026-11',suppliers:['Another Supplier'],items:['pistachio crumble']},()=>{},{read});
+assert.deepEqual(otherSupplier.each_receipt.map(r=>r.invoice),['fake-C']);
 
 // 5. The Mac off but the launcher on: Rico is started for it, takes the job, reports, and is stopped after.
 db = fakeDb({ app_rr_invoices: structuredClone(invoices), app_rr_helper: [{ id: true, launcher_seen: fresh }], app_rr_receipts: [], app_rr_transfers: [], app_rico_research: [] });
@@ -101,11 +165,14 @@ await new Promise((r) => setTimeout(r, 50));
 assert.equal(db.tables.app_rr_helper[0].command, 'real', 'Rico on the Mac is started');
 const job = await claimResearch(db);
 assert.equal(job.plan.length, 2); assert.deepEqual(job.items, ['Sebastian']);
+assert.deepEqual([job.from,job.to,job.months], ['2026-11-01','2026-11-30',['2026-11']]);
+assert.equal(job.plan[0].date,'2026-11-03');
 assert.equal(await claimResearch(db), null, 'taken once');
 const ctx = { db, json: (v, s = 200) => ({ status: s, body: v, ok: s < 300 }), fail: (c, s = 400) => ({ status: s, body: { error: c }, ok: false }) };
-await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 1, current: { supplier: 'Corner Cake', invoice: '1042' }, found: { 'Sebastian Cheese Cake': 12 } });
+await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 1, current: { supplier: 'Corner Cake', invoice: '1042', date:'2026-11-03' }, found: { 'Sebastian Cheese Cake': 12 } });
 let seen = await researchRoute(ctx, 'GET', `rico-research/${job.id}`, 'rozha');
 assert.equal(seen.body.status, 'running'); assert.equal(seen.body.progress.checked, 1); assert.equal(seen.body.progress.found['Sebastian Cheese Cake'], 12);
+assert.equal(seen.body.progress.current.date,'2026-11-03');
 assert.equal((await researchRoute(ctx, 'GET', `rico-research/${job.id}`, 'yunis')).status, 404, 'only its owner or Rozh');
 await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 2, found: { 'Sebastian Cheese Cake': 15 }, supplier_done: 'Corner Cake' });
 const fin = await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/done`, { ok: true });
@@ -142,5 +209,43 @@ assert.equal(stopped.body.status, 'cancelled');
 last.status = 'queued'; last.updated_at = new Date(Date.now() - 10 * 60_000).toISOString();
 assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha')).body.status, 'failed', 'a Mac that never took it');
 assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha')).body.result.receipts.length, 3, 'the answer is still there');
+
+// Exercise the actual tool dispatcher with the speech-to-text spelling that fell
+// into the monthly report, despite a contradictory static tool call and model date.
+{
+  const today = erbilDay();
+  const y = Number(today.slice(0,4)) - (today.slice(5,7) < "11" ? 1 : 0);
+  const month = y + "-11", wrongMonth = y + "-10";
+  const row = inv('synthetic-live', month+"-01", 'Fixture Supplier', 'demo-one', 123, [L('Fixture Item',1,123)]);
+  const other = inv('synthetic-wrong', wrongMonth+"-02", 'Fixture Supplier', 'demo-two', 456, [L('Fixture Item',1,456)]);
+  const calls = [], owner = {...w('rozha'),latestReceiptRequest:'check novembers then inside ricotta restaurants system'};
+  const planned = fakeDb({app_rr_invoices:[row,other],app_rr_helper:[{id:true,last_seen:fresh,signed_in:true}], app_rico_research:[]});
+  const requested = await runRrTool(planned, owner, 'invoice_report', {month:wrongMonth,watch:false}, e=>calls.push(e));
+  assert.equal(requested.mac,'checking','the literal user Live intent wins over static tool/false arguments');
+  assert.equal(requested.from,month+'-01');
+  assert.equal(calls.at(-1).proposal.kind,'invoice_research');
+  assert.equal(calls.at(-1).proposal.live,true);
+  assert.equal(planned.tables.app_rico_research[0].status,'queued');
+  assert.deepEqual((await claimResearch(planned)).plan.map(r=>r.id),['synthetic-live']);
+  for(const text of ["Open Rico Live for November's invoices", "check November in Ricotta Restaurant’s system", "look at novembers in the POS"]) {
+    assert.equal(needsReceiptResearch(text),true,text);
+  }
+
+  const offline = fakeDb({app_rr_invoices:[row],app_rr_helper:[{id:true}],app_rico_research:[]});
+  const staticCalls = [];
+  const unavailable = await runRrTool(offline, owner, 'invoice_report', {month:wrongMonth,watch:false}, e=>staticCalls.push(e));
+  assert.equal(unavailable.mac,'unavailable');assert.match(unavailable.note,/no live window opened/);
+  assert.equal(staticCalls.at(-1).proposal.live,false);
+  assert.deepEqual(offline.tables.app_rico_research[0].plan,[]);
+  const before = planned.tables.app_rico_research.length;
+  const report = await runRrTool(planned,{...owner,latestReceiptRequest:'check November invoices; just give me the PDF, no Live'},
+    'invoice_report',{month:wrongMonth,watch:true},e=>staticCalls.push(e));
+  assert.equal(report.month,month);
+  assert.equal(staticCalls.at(-1).proposal.kind,'invoice_report');
+  assert.equal(planned.tables.app_rico_research.length,before,'report-only does not create a helper job even when the Mac is ready');
+  const denied = await runRrTool({from(){throw new Error('role check must happen before any DB access');}},
+    {account:'fixture-no-access',can:{},latestReceiptRequest:owner.latestReceiptRequest},'invoice_report',{month:wrongMonth,watch:false},()=>assert.fail('no report'));
+  assert.equal(denied.error,'no_access');
+}
 
 console.log('Rico research PASS: months, days and ranges, any-spelling suppliers and items (Kurdish too), each receipt with its lines and totals, Mac only for Rozh and never when stopped, started for it and stopped after, progress and found items, a stuck or stopped Mac keeps the server answer');

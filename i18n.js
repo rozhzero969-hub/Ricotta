@@ -18,6 +18,7 @@ const T = {
     ricoSettings:'Rico settings', ricoAutoOrderHint:'Off unless you turn it on. His suggestions go straight into today’s order. Nothing is sent until you press Send.',
     rrOpenPage:n=>'Open '+n+' in Ricotta Restaurant', rrPages:{home:'Inventory', stock:'Stock', new_receipt:'New receipt', my_receipts:'My receipts', invoices:'Invoices', transfer:'Move between storages', ledger:'Ledger', activity:'Activity', check:'Stock check', threw_away:'Threw away', give_back:'Give back', staff_meals:'Staff meals', units:'Units', zones:'Storages', prep:'Prep', all:'All items'},
     tfInDraftTo:(amt,zone)=>amt+' in a draft to '+zone, tfCancelDraftFirst:'Cancel that draft first to move more', tfNoStorage:'no storage yet',
+    ricoCardMissingPrice:'Stock without a purchase price', ricoPriceUnitUnknown:'Purchase unit cannot be converted',
     ricoCardStockOf:(q,z)=>'Stock of \u201c'+q+'\u201d in '+z, ricoAlsoIn:s=>'Also in '+s,
     ricoRename:'Rename', ricoChatName:'Chat name', ricoHoldHint:'Hold a chat to rename or delete it.',
     rrCheckedNow:'Checked just now',
@@ -401,6 +402,7 @@ const T = {
     ricoSettings:'ڕێکخستنەکانی ریکۆ', ricoAutoOrderHint:'کوژاوەیە تا خۆت هەڵیبکەیت. پێشنیارەکانی ڕاستەوخۆ دەچنە داواکاریی ئەمڕۆ. هیچ شتێک نانێردرێت تا ناردن دانەگریت.',
     rrOpenPage:n=>n+' لە ریکۆتا ڕێستۆرانت بکەرەوە', rrPages:{home:'کۆگا', stock:'بڕی کۆگا', new_receipt:'پسوولەی نوێ', my_receipts:'پسوولەکانم', invoices:'پسوولەکان', transfer:'گواستنەوە لە نێوان کۆگاکان', ledger:'دەفتەر', activity:'چالاکی', check:'پشکنینی کۆگا', threw_away:'فڕێدراو', give_back:'گەڕاندنەوە', staff_meals:'خواردنی کارمەندان', units:'یەکەکان', zones:'کۆگاکان', prep:'ئامادەکاری', all:'هەموو کاڵاکان'},
     tfInDraftTo:(amt,zone)=>amt+' لە ڕەشنووسێکدا بۆ '+zone, tfCancelDraftFirst:'بۆ گواستنەوەی زیاتر سەرەتا ئەو ڕەشنووسە هەڵبوەشێنەوە', tfNoStorage:'هێشتا کۆگا دیاری نەکراوە',
+    ricoCardMissingPrice:'کاڵای بێ نرخی کڕین', ricoPriceUnitUnknown:'یەکەی کڕین ناگۆڕدرێت',
     ricoCardStockOf:(q,z)=>'بڕی «'+q+'» لە '+z, ricoAlsoIn:s=>'هەروەها لە '+s,
     ricoRename:'ناوگۆڕین', ricoChatName:'ناوی گفتوگۆ', ricoHoldHint:'گفتوگۆیەک دابگرە بۆ ناوگۆڕین یان سڕینەوە.',
     rrCheckedNow:'ئێستا پشکنرا',
@@ -1314,6 +1316,7 @@ const T = {
     ricoSettings:'إعدادات ريكو', ricoAutoOrderHint:'مطفأ ما لم تشغّله. تذهب اقتراحاته مباشرة إلى طلب اليوم. لا يُرسل شيء حتى تضغط إرسال.',
     rrOpenPage:n=>'افتح '+n+' في ريكوتا ريستورانت', rrPages:{home:'المخزون', stock:'كميات المخزون', new_receipt:'إيصال جديد', my_receipts:'إيصالاتي', invoices:'الفواتير', transfer:'النقل بين المخازن', ledger:'دفتر الحسابات', activity:'النشاط', check:'جرد المخزون', threw_away:'المُتلف', give_back:'المُرجع', staff_meals:'وجبات الموظفين', units:'الوحدات', zones:'المخازن', prep:'التحضير', all:'كل المواد'},
     tfInDraftTo:(amt,zone)=>amt+' في مسودة إلى '+zone, tfCancelDraftFirst:'ألغِ تلك المسودة أولًا لنقل المزيد', tfNoStorage:'لم يُحدَّد المخزن بعد',
+    ricoCardMissingPrice:'أصناف بلا سعر شراء', ricoPriceUnitUnknown:'لا يمكن تحويل وحدة الشراء',
     ricoCardStockOf:(q,z)=>'مخزون «'+q+'» في '+z, ricoAlsoIn:s=>'وأيضًا في '+s,
     ricoRename:'إعادة التسمية', ricoChatName:'اسم المحادثة', ricoHoldHint:'اضغط مطولًا على محادثة لإعادة تسميتها أو حذفها.',
     rrCheckedNow:'فُحص الآن',
@@ -2590,6 +2593,13 @@ Object.assign(T.ar, {
   stockPriceMissing:'السعر غير متوفر', stockValueShort:'القيمة التقديرية', stockItemValue:'القيمة التقديرية في المخزن الرئيسي',
 });
 
+Object.assign(T.en, {rsPartialLive:(checked,total)=>checked+' opened live; the report includes '+total+' receipts.'});
+Object.assign(T.ku, {rsPartialLive:(checked,total)=>checked+' پسوولە ڕاستەوخۆ کرانەوە؛ ڕاپۆرتەکە '+total+' پسوولەی تێدایە.'});
+Object.assign(T.ar, {rsPartialLive:(checked,total)=>checked+' إيصالًا فُتح مباشرةً؛ يتضمن التقرير '+total+' إيصالًا.'});
+
+Object.assign(T.en.ricoStatus,{stock_kilo_audit:'Checking saved kilo conversions…'});
+Object.assign(T.ku.ricoStatus,{stock_kilo_audit:'گۆڕینی کیلۆی پاشەکەوتکراو دەپشکنێت…'});
+Object.assign(T.ar.ricoStatus,{stock_kilo_audit:'يفحص تحويلات الكيلو المحفوظة…'});
 Object.assign(T.en, {
   adRoleName:'Role name', adRoleDefault_rozha:'Admin', adRoleDefault_yunis:'Orders staff', adRoleDefault_ahmad:'Recipe staff',
   adRoleFixed:'Rozh has full admin access. This role is fixed.', adRoleRename:'Rename role',

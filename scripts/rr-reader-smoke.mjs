@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
-import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
+import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, saveInvoices, planInvoiceMonth, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
 import { lastPrices, priceLookup, invoiceReport, reportTotals } from '../supabase/functions/api/rico-invoices.ts';
 
 const PIN = '7391', TOKEN = 'fake-token-';   // test values only
@@ -73,7 +73,7 @@ function fakeRR({ expireOnce = false, pinOk = true, down = false } = {}) {
     const mon = path.match(/date_from=(\d{4}-\d{2})/)?.[1] ?? '2026-11';
     if (path.startsWith('/purchasing/receipts/summary')) return res(200, { rows: [
       { id: 'r1', entry_date: mon + '-03', invoice_number: '2601', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '120000', delivery_fee: 0, currency_code: 'IQD', line_count: 1, paid: true },
-      { id: 'r2', entry_date: mon + '-09', invoice_number: '2602', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '26000', delivery_fee: 5000, currency_code: 'IQD', line_count: 2, paid: false }] });
+      { id: 'r2', entry_date: mon + '-09', invoice_number: '2602', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '26000', delivery_fee: 5000, currency_code: 'IQD', line_count: 1, paid: false }] });
     const m = path.match(/^\/purchasing\/receipts\/(r\d)\/lines$/);
     if (m) return res(200, m[1] === 'r1'
       ? [{ inventory_item_id: 'i1', item_name: 'Mozzarella - پەنیری مۆزارێلا', unit_label: 'کارتۆن', quantity: 1, unit_cost: 120000, line_total: 120000 }]
@@ -129,6 +129,26 @@ const secrets = (extra = {}) => (k) => ({ RR_PIN: PIN, RR_BRANCH: 'ricotta erbil
   assert.equal(kept.find((r) => r.id === 'r2').lines[0].unit, 'غرام', 'no unit label: the base unit');
   const again = await readInvoiceMonth(db, client.get, '2026-11', () => 'غرام');
   assert.equal(again.read, 0, 'unchanged receipts are not read again');
+}
+
+// A partial or wrongly dated provider reply cannot erase the kept invoice or replace valid lines.
+{
+  const row={id:'history-one',entry_date:'2026-10-03',invoice_number:'mock-one',total_amount:1,line_count:1,status:'open'};
+  const lines=[{item_name:'Test pistachios',quantity:2,unit_label:'kg'}], db=fakeDb({app_rr_invoices:[]});
+  await saveInvoices(db,[{row,lines:{lines}}],()=>null);
+  const first=structuredClone(db.tables.app_rr_invoices);
+  for(const malformed of [null,{error:'try later'},[],[{item_name:'missing quantity'}]]){
+    await assert.rejects(saveInvoices(db,[{row,lines:malformed}],()=>null),/readable set/);
+    assert.deepEqual(db.tables.app_rr_invoices,first);
+  }
+  await assert.rejects(planInvoiceMonth(db,'2026-10',[{...row,entry_date:'2026-11-03'}]),/out-of-range/);
+  await assert.rejects(planInvoiceMonth(db,'2026-10',[]),/unexpectedly came back empty/);
+  assert.deepEqual(db.tables.app_rr_invoices,first);
+  await assert.rejects(saveInvoices(db,[{row:{...row,line_count:2},lines}],()=>null),/readable set/);
+  assert.deepEqual(db.tables.app_rr_invoices,first,'a partial nonempty response also preserves the kept invoice');
+  db.tables.app_rr_invoices[0].lines=[];
+  const repair=await planInvoiceMonth(db,'2026-10',[row]);
+  assert.equal(repair.todo.length,1,'an old cached empty line list gets repaired, even if its totals did not change');
 }
 
 // 5. A refused token signs in again once, then reads; only GETs after the sign-in; the PIN goes only to sign-in.

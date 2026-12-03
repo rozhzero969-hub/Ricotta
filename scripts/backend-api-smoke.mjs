@@ -487,6 +487,23 @@ try {
     { id: '44444444-4444-4444-8444-444444444444', account: 'rozha', title: 'new', messages: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString() }];
   assert.equal((await call('rico-chats/33333333-3333-4333-8333-333333333333', null, 'GET')).status, 404);
   assert.equal((await call('rico-chats/44444444-4444-4444-8444-444444444444', null, 'GET')).status, 200);
+
+  // Shared chat history must still honor Stock access for the new sensitive results.
+  const priceAnswer = { role:'assistant', text:'Synthetic Item A is missing a price.', proposals:[
+    { kind:'stock_list', mode:'missing_price', rows:[{item:'Synthetic Item A'}] },
+    { kind:'open', screen:'settings' },
+  ] };
+  tables.app_rico_chats[1].messages = [{ role:'user',text:'Which items have no price yet?' },priceAnswer];
+  const readPriceChat = async () => (await (await call('rico-chats/44444444-4444-4444-8444-444444444444', null, 'GET')).json()).messages;
+  assert.deepEqual((await readPriceChat())[1],priceAnswer);
+  tables.app_sessions[0].account='yunis'; tables.app_devices[0].account='yunis';tables.app_sessions[0].app_accounts={roles:['assistant']};
+  const redactedPriceAnswer = (await readPriceChat())[1];
+  assert.doesNotMatch(JSON.stringify(redactedPriceAnswer),/Synthetic Item/);
+  assert.deepEqual(redactedPriceAnswer.proposals,[{kind:'open',screen:'settings'}]);
+  tables.app_sessions[0].app_accounts.roles=['assistant','receipts'];
+  assert.deepEqual((await readPriceChat())[1],priceAnswer);
+  tables.app_sessions[0].account='rozha'; tables.app_devices[0].account='rozha';
+
   // An imported USD invoice may already be stored in IQD; value stock from the latest real invoice.
   reset();
   tables.app_rr_catalog = [{id:true, updated_at:new Date().toISOString(), data:{titems:[

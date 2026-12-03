@@ -729,7 +729,7 @@ function renderRicoMessage(m, i){
   const stepsHtml = !steps.length ? '' : (m.streaming && !m.stepsDone)
     ? `<div class="rico-steps">${steps.map((k,n)=>stepRow(k, n===steps.length-1)).join('')}</div>`
     : `<details class="rico-steps done" data-rico-steps="${i}" ${m.stepsOpen?'open':''}><summary><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>${esc(t('ricoWorkedSteps')(steps.length))}</summary><div class="rico-steps-list">${steps.map(k=>stepRow(k,false)).join('')}</div></details>`;
-  const err = m.error ? `<div class="rico-error">${esc(ricoErrorText(m.error))}${m.error==='not_configured' && isRozha() ? ` <button class="rico-link" data-rico-settings>${esc(t('ricoOpenSettings'))}</button>` : ''}${m.retry ? ` <button class="rico-link" data-rico-retry="${i}">${esc(t('retry'))}</button>` : ''}</div>` : '';
+  const err = m.error ? `<div class="rico-error">${esc(ricoErrorText(m.error))}${m.error==='not_configured' && isRozha() ? ` <button class="rico-link" data-rico-settings>${esc(t('ricoOpenSettings'))}</button>` : ''}${!rico.viewing && ricoRetryExchange(rico.messages, i) ? ` <button class="rico-link" data-rico-retry="${i}">${esc(t('retry'))}</button>` : ''}</div>` : '';
   const status = m.streaming && m.text && m.statusKey && m.stepsDone ? `<div class="rico-status-line"><i></i>${esc(ricoStatusLabel(m.statusKey))}</div>` : '';
   const cards = (m.proposals||[]).map(p=>renderRicoProposal(p, i)).join('');
   const picker = m.picker ? renderRicoSupplierPicker(m.picker, i) : '';
@@ -1023,20 +1023,37 @@ const ricoNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits
    Each card reads its research (GET rico-research/<id>) and, while Rico is going through the receipts on
    the Mac, again about every second and a half. The live picture comes from Rico on this Mac, like Rico
    Live (rrWatchStream in receipts.js), but this window is fixed inside the chat: it can't be dragged. */
-const ricoResearch = new Map(), ricoResearchRuns = new Map();
+const ricoResearch = new Map(), ricoResearchRuns = new Map(), ricoResearchWatches = new WeakMap();
 /* What the chat history tells Rico about a research card: the question and, once checked, the answer. */
 function ricoResearchNote(p){
   const v = ricoResearch.get(p.research || p.id), res = v?.status === 'done' ? v.result : null;
   const asked = `invoice research ${p.from} to ${p.to}${(p.suppliers || []).length ? ' (' + p.suppliers.join(', ') + ')' : ''}${(p.items || []).length ? ' for ' + p.items.join(', ') : ''}`;
   if(!res?.totals) return `${asked}, with PDF and Excel${v && ['queued', 'running'].includes(v.status) ? ' (Rico on the Mac still checking)' : ''}`;
   const items = (res.items || []).slice(0, 5).map(i=>`${i.qty} ${i.unit} ${i.item}`).join(', ');
-  return `${asked}: checked ${res.totals.receipts} receipts, ${res.totals.IQD} IQD${res.totals.USD ? ' + ' + res.totals.USD + ' USD' : ''}${items ? '; ' + items : ''}; with PDF and Excel`;
+  // Keep the prior card's verified supplier context for a follow-up such as
+  // "from that supplier only". Give a few labelled receipt lines, not an
+  // unlabelled aggregate that could be mistaken for one supplier's figure.
+  const examples = [];
+  if(res.items_asked?.length){
+    for(const receipt of res.receipts || []){
+      for(const line of receipt.lines || []){
+        const label = value=>String(value ?? '').replace(/\s+/g,' ').slice(0,100);
+        examples.push([label(receipt.supplier),label(receipt.date),label(line.item),Number(line.qty)||0,label(line.unit)]);
+        if(examples.length === 8) break;
+      }
+      if(examples.length === 8) break;
+    }
+  }
+  const provenance = examples.length ? '; sample verified lines [supplier, date, item, quantity, unit]: ' + JSON.stringify(examples) : '';
+  return `${asked}: checked ${res.totals.receipts} receipts, ${res.totals.IQD} IQD${res.totals.USD ? ' + ' + res.totals.USD + ' USD' : ''}${items ? '; ' + items : ''}${provenance}; with PDF and Excel`;
 }
 const ricoResearchRange = (from, to)=>!from ? '' : from === to ? invDay(from) : t('invRangeVal')(invDay(from), invDay(to));
+const ricoResearchPartial = v=>v?.status === 'done' && v.live && Number(v.progress?.checked) < Number(v.result?.totals?.receipts);
 const rsMoney = (n, cur)=>`${ricoNum(n)} ${cur}`;
 /* The answer is shown only once it is checked: while Rico on the Mac is going through the receipts the
    card says the answer comes when he is done (never numbers he hasn't checked yet). */
-const ricoResearchWaiting = (v, p = {})=>v ? v.live && ['queued', 'running'].includes(v.status) : !!p.live;
+const ricoResearchActive = v=>['queued', 'running'].includes(v?.status);
+const ricoResearchWaiting = (v, p = {})=>v ? v.live && ricoResearchActive(v) : !!p.live;
 function ricoResearchBody(res, p = {}, v = null){
   if(ricoResearchWaiting(v, p)) return `<div class="rs-soon">${esc(t('rsAnswerSoon'))}</div>`;
   if(!res || !Array.isArray(res.receipts)){
@@ -1054,25 +1071,31 @@ function ricoResearchBody(res, p = {}, v = null){
   }).join('');
   // When Rico went through them on the Mac: one plain sentence with the answer, before the numbers.
   const who = (res.suppliers || []).map(x=>x.name.split(' · ')[0]).slice(0, 3).join(', ');
-  const said = v?.live && v.status === 'done' ? `<p class="rs-summary" dir="auto">${esc(t('rsSummary')(tot.receipts || 0, who, (res.items || []).slice(0, 3).map(i=>`${ricoNum(i.qty)} ${i.unit || ''} ${i.item}`.replace(/\s+/g, ' ')), money))}</p>` : '';
+  const said = v?.live && v.status === 'done' && !ricoResearchPartial(v) ? `<p class="rs-summary" dir="auto">${esc(t('rsSummary')(tot.receipts || 0, who, (res.items || []).slice(0, 3).map(i=>`${ricoNum(i.qty)} ${i.unit || ''} ${i.item}`.replace(/\s+/g, ' ')), money))}</p>` : '';
   return `${said}<div class="rico-data-total"><b dir="ltr">${esc(money)}</b><small>${esc(t('ricoReceiptsN')(tot.receipts || 0))}</small></div>${items ? `<div class="rico-data-sub">${esc(t('rsItems'))}</div>${items}` : ''}<div class="rico-data-sub">${esc(t('invReceipts'))}</div>${rows}${left > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(left))}</div>` : ''}`;
 }
 /* The live part of a card: the window, then what Rico has checked so far. */
 function ricoResearchLive(card, v){
   const box = card.querySelector('[data-rs-live]');
   if(!box) return;
-  const p = v.progress || {}, running = ['queued', 'running'].includes(v.status);
+  const p = v.progress || {}, running = ricoResearchActive(v);
   const lines = [];
   if(running && (v.status === 'queued' || p.starting)) lines.push(`<span class="rs-step now">${esc(p.starting ? t('rsStarting') : t('rsWaiting'))}</span>`);
   if(p.total) lines.push(`<span class="rs-step${running ? ' now' : ''}"><b dir="ltr">${esc(String(p.checked || 0))} / ${esc(String(p.total))}</b> ${esc(t('rsChecked'))}</span>`);
-  if(running && p.current?.supplier) lines.push(`<span class="rs-step now">${esc(t('rsNow')(p.current.supplier, p.current.invoice))}</span>`);
+  if(running && p.current?.supplier){
+    const date = ricoResearchDay(p.current.date);
+    lines.push(`<span class="rs-step now" dir="auto">${esc(t('rsNow')(p.current.supplier, p.current.invoice))}${date ? ' · '+esc(date) : ''}</span>`);
+  }
   (p.suppliers_done || []).slice(-6).forEach(sname=>lines.push(`<span class="rs-step ok">${esc(t('rsSupplierDone')(sname))}</span>`));
   Object.entries(p.found || {}).slice(0, 6).forEach(([item, qty])=>lines.push(`<span class="rs-step ok">${esc(t('rsFound')('\u2068' + ricoNum(qty), item + '\u2069'))}</span>`));
-  if(v.status === 'done' && v.live && !p.mac_off) lines.push(`<span class="rs-step ok">${esc(t('rsDoneMac'))}</span>`);
+  if(v.status === 'done' && v.live && !p.mac_off){
+    if(ricoResearchPartial(v)) lines.push(`<span class="rs-step warn">${esc(t('rsPartialLive')(p.checked, v.result.totals.receipts))}</span>`);
+    else lines.push(`<span class="rs-step ok">${esc(t('rsDoneMac'))}</span>`);
+  }
   if(p.mac_off) lines.push(`<span class="rs-step warn">${esc(t('rsMacOff'))}</span>`);
   else if(v.status === 'failed' && v.live) lines.push(`<span class="rs-step warn">${esc(t('rsMacFailed'))}</span>`);
   if(v.status === 'cancelled') lines.push(`<span class="rs-step warn">${esc(t('rsStopped'))}</span>`);
-  const stats = `<div class="rs-steps" role="status">${lines.join('')}</div>${running ? `<button type="button" class="btn btn-ghost rs-stop" data-rs-stop="${esc(v.id)}">${esc(t('rsStop'))}</button>` : ''}`;
+  const stats = lines.join('');
   box.hidden = !v.live && !lines.length;
   const watch = box.querySelector('.rr-watch-inline');
   // The window: only while Rico is on it, and only on Rozh's devices (her Mac shows her browser).
@@ -1083,25 +1106,33 @@ function ricoResearchLive(card, v){
       <div class="rr-watch-screen"><img alt="${esc(t('rrWatchAlt'))}" hidden>${RR_WATCH_CURSOR}<span class="rr-watch-status" data-watch-status role="status">${esc(t('rrWatchConnecting'))}</span></div>`;
     box.prepend(w);
     const run = new AbortController(), session = apiSession();
-    ricoResearchRuns.get(v.id)?.watch?.abort();
-    (ricoResearchRuns.get(v.id) || ricoResearchRuns.set(v.id, {}).get(v.id)).watch = run;
+    ricoResearchWatches.set(w, run);
     // Rico on the Mac may take a minute or two to start: the window keeps waiting for him meanwhile.
     rrWatchStream(w, {active:()=>w.isConnected && !run.signal.aborted && apiSessionMatches(session), signal:run.signal, starting:true, waitMs:240000});
   } else if(!running && watch){
-    ricoResearchRuns.get(v.id)?.watch?.abort();
+    ricoResearchWatches.get(watch)?.abort();
     watch.remove();
   }
   let info = box.querySelector('.rs-info');
-  if(!info){ info = document.createElement('div'); info.className = 'rs-info'; box.append(info); }
-  info.innerHTML = stats;
-  info.querySelector('[data-rs-stop]')?.addEventListener('click', e=>withBusy(e.currentTarget, async ()=>{
-    const r = await api(`rico-research/${v.id}/stop`, {method:'POST', body:{}});
-    if(r.ok) ricoResearchShow(r.data);
-  }));
+  if(!info){
+    info = document.createElement('div'); info.className = 'rs-info';
+    info.innerHTML = `<div class="rs-steps" role="status"></div><button type="button" class="btn btn-ghost rs-stop" data-rs-stop="${esc(v.id)}">${esc(t('rsStop'))}</button>`;
+    info.querySelector('[data-rs-stop]').onclick = e=>withBusy(e.currentTarget, async ()=>{
+      const r = await api(`rico-research/${v.id}/stop`, {method:'POST', body:{}});
+      if(r.ok) ricoResearchShow(r.data);
+      else toast(t('loadFailed'), 'error');
+    });
+    box.append(info);
+  }
+  const stepList = info.querySelector('.rs-steps');
+  if(stepList.dataset.rsHtml !== stats){ stepList.dataset.rsHtml = stats; stepList.innerHTML = stats; }
+  info.querySelector('[data-rs-stop]').hidden = !running;
 }
 /* Puts a research's newest state on every card that shows it. */
 function ricoResearchShow(v){
   if(!v?.id) return;
+  const last = ricoResearch.get(v.id);
+  if(last?.finishedAt && ricoResearchActive(v)) return;   // an in-flight poll must not reopen a stopped job
   ricoResearch.set(v.id, v);
   document.querySelectorAll(`[data-rs-card="${CSS.escape(v.id)}"]`).forEach(card=>{
     ricoResearchLive(card, v);
@@ -1110,27 +1141,43 @@ function ricoResearchShow(v){
     if(body){ const html = ricoResearchBody(v.result, {}, v); if(body.dataset.rsHtml !== html){ body.dataset.rsHtml = html; body.innerHTML = html; } }
   });
 }
+const ricoResearchDay = d=> /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))
+  ? formatIraqDateTime(d+'T12:00:00+03:00',{day:'numeric',month:'short',year:'numeric'}) : '';
+const ricoResearchRetry = status=>status === 0 || status === 408 || status === 425 || status === 429 || status >= 500;
+/* Poll only while visible. A network hiccup does not end the report or lose its latest progress. */
+async function ricoPollResearch(id, {current, visible, pause, load, show}){
+  let misses = 0;
+  while(current()){
+    if(!visible()){ await pause(1500); continue; }
+    const r = await load();
+    if(!current()) return;
+    if(!r.ok){
+      if(!ricoResearchRetry(r.status) || r.stale) return;
+      await pause(Math.min(15000, 1400 * 2 ** Math.min(++misses, 4)));
+      continue;
+    }
+    if(r.data?.id !== id) return;
+    misses = 0;
+    show(r.data);
+    if(!ricoResearchActive(r.data)) return;
+    await pause(1400);
+  }
+}
 function ricoResearchAttach(root){
   root.querySelectorAll('[data-rs-card]').forEach(card=>{
     const id = card.dataset.rsCard, known = ricoResearch.get(id);
     if(known) ricoResearchLive(card, known);
-    const run = ricoResearchRuns.get(id) || ricoResearchRuns.set(id, {}).get(id);
-    if(run.polling) return;
-    if(known && !['queued', 'running'].includes(known.status)) return;
-    run.polling = true;
-    const session = apiSession();
-    void (async ()=>{
-      try{
-        for(let i = 0; i < 400; i++){
-          if(!apiSessionMatches(session) || !document.querySelector(`[data-rs-card="${CSS.escape(id)}"]`)) break;
-          if(document.hidden){ await new Promise(r=>setTimeout(r, 1500)); continue; }
-          const r = await api(`rico-research/${id}`, {quiet:true});
-          if(r.ok) ricoResearchShow(r.data);
-          if(!r.ok || !['queued', 'running'].includes(r.data?.status)) break;
-          await new Promise(res=>setTimeout(res, 1400));
-        }
-      } finally { run.polling = false; }
-    })();
+    if(ricoResearchRuns.has(id) || (known && !ricoResearchActive(known))) return;
+    const session = apiSession(), account = state.account;
+    const current = ()=> state.account === account && apiSessionMatches(session)
+      && !!document.querySelector(`[data-rs-card="${CSS.escape(id)}"]`);
+    const run = ricoPollResearch(id, {
+      current, visible:isVisible, pause:ms=>new Promise(r=>setTimeout(r,ms)),
+      load:()=>api(`rico-research/${id}`, {quiet:true}),
+      show:ricoResearchShow
+    });
+    ricoResearchRuns.set(id, run);
+    void run.finally(()=>{ if(ricoResearchRuns.get(id) === run) ricoResearchRuns.delete(id); });
   });
   root.querySelectorAll('[data-rs-file]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
     let v = ricoResearch.get(b.dataset.rs);
@@ -1145,7 +1192,13 @@ function renderRicoData(p){
   const card = (icon, title, meta, body, foot='')=>`<div class="rico-data" data-card="${esc(p.id)}"><div class="rico-data-head"><span class="rico-card-icon">${icon}</span><span class="rico-data-title" dir="auto">${esc(title)}</span>${meta ? `<small dir="auto">${esc(meta)}</small>` : ''}</div><div class="rico-data-rows">${body}</div>${more}${foot ? `<div class="rico-data-foot">${foot}</div>` : ''}</div>`;
   if(p.kind === 'stock_list'){
     if(!canOpen('transfers') && !canOpen('stock')) return '';
-    // Two kinds: what is low (amber, days left, a Prepare a transfer button) and a search ("all cheese":
+    if(p.mode === 'missing_price'){
+      const body = rows.map(r=>`<div class="rico-data-row"><i class="rico-dot amber" aria-hidden="true"></i><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(r.reason === 'unit' ? t('ricoPriceUnitUnknown') : t('stockPriceMissing'))}</small></span>${r.empty ? `<small>${esc(t('ricoEmptyNow'))}</small>` : ''}</div>`).join('');
+      const foot = canOpen('stock') ? `<button type="button" class="btn btn-ghost" data-rico-open="stock">${esc(t('ricoOpenScreen')(viewLabel('stock')))}</button>` : '';
+      const title = t('ricoCardMissingPrice');
+      return card(RICO_TILE_ICONS.stock, title, p.at ? timeAgo(p.at) : '', `<div class="rico-missing-prices" tabindex="0" aria-label="${esc(title)}">${body}</div>`, foot);
+    }
+    // Two other kinds: what is low (amber, days left, a Prepare a transfer button) and a search ("all cheese":
     // green when there is some, red when empty, other storages under the name).
     const search = p.mode === 'search';
     const sub = r=> r.empty ? t('ricoEmptyNow') : search ? (r.other ? t('ricoAlsoIn')(r.other) : '') : r.days != null ? t('ricoDaysLeft')(r.days) : '';
@@ -1471,11 +1524,10 @@ function attachRicoThreadEvents(root){
   root.querySelectorAll('[data-routine-ask]').forEach(b=>b.onclick=()=>ricoAskScheduled(b.dataset.routineAsk));
   root.querySelectorAll('[data-rico-settings]').forEach(b=>b.onclick=()=>{ goView('settings'); requestAnimationFrame(()=>document.querySelector('.rico-status-card')?.scrollIntoView({block:'center'})); });
   root.querySelectorAll('[data-rico-retry]').forEach(b=>b.onclick=()=>{
-    const i = +b.dataset.ricoRetry;
-    const lastUser = [...rico.messages.slice(0, i)].reverse().find(m=>m.role==='user');
-    rico.messages.splice(i, 1);
-    if(lastUser){ rico.messages.splice(rico.messages.lastIndexOf(lastUser), 1); ricoAsk(lastUser.text, lastUser.photoData ? {photo:{data:lastUser.photoData, thumb:lastUser.photoThumb}} : {}); }
-    else render();
+    const failure = ricoRetryExchange(rico.messages, Number(b.dataset.ricoRetry));
+    if(!failure || rico.viewing || rico.streaming) return;
+    const {question} = failure;
+    ricoAsk(question.text, {retryFrom:failure, ...(question.photoData ? {photo:{data:question.photoData, thumb:question.photoThumb}} : {})});
   });
 }
 
@@ -1499,7 +1551,7 @@ function ricoHistoryForServer(){
   return rico.messages.filter(m=>!m.streaming && !(m.role==='assistant' && !m.text && !(m.proposals||[]).length)).slice(-RICO_HISTORY_SENT).map(m=>{
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
-      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
+      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
       content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
@@ -1526,10 +1578,35 @@ function ricoShowNewTurns(count = 2){
   messages.forEach(attachRicoThreadEvents);
   ricoRefreshComposer(); ricoRefreshHead();
 }
+const RICO_RETRY_ERRORS = new Set(['offline','busy','failed','model_unavailable','bad_request','stopped']);
+const ricoMayHaveActed = (question, steps)=> /(?:\b(?:send|submit|publish|approve|place|delete|cancel)\b.{0,60}\b(?:order|receipt|transfer|message|reminder|task)s?\b|[بب]نێر|پەسەند بکە|سڕەوە|أرسل|أرسِل|احذف|وافق)/iu.test(question)
+  || steps.some(k=>/^(?:send_|save_|delete_|apply_|approve_|submit_)/.test(k));
+function ricoRetryExchange(messages, i){
+  if(i !== messages.length - 1 || i < 1) return null;
+  const reply = messages[i], question = messages[i-1];
+  // A card may be a live or pending action, so never start the same action again on Retry.
+  if(reply.role !== 'assistant' || reply.streaming || !RICO_RETRY_ERRORS.has(reply.error)
+    || reply.proposals?.length || reply.receipt || question.role !== 'user' || (question.photo && !question.photoData)
+    || ricoMayHaveActed(String(question.text || ''),reply.steps || [])) return null;
+  return {question, reply};
+}
+function ricoRestoredMessages(raw){
+  const messages = raw.map(m=>({...m, proposals:(m.proposals||[]).map(p=>({...p, undo:undefined,
+    status:!p.status || p.status === 'pending' || p.status === 'saving' ? 'expired' : p.status}))}));
+  const last = messages.at(-1);
+  // A saved question with no reply (the app closed, or the request didn't finish) must not look answered.
+  if(last?.role === 'user') messages.push({role:'assistant',text:'',error:'failed',proposals:[],ts:Number(last.ts)||Date.now()});
+  return messages;
+}
 async function ricoAsk(text, options = {}){
   if(rico.streaming || !state.account) return;
   const context = ricoContext();
   if(!(await aiConsent()) || !ricoContextCurrent(context) || rico.streaming) return;
+  if(options.retryFrom){
+    const failed = ricoRetryExchange(rico.messages,rico.messages.length-1);
+    if(!failed || rico.viewing || failed.question !== options.retryFrom.question || failed.reply !== options.retryFrom.reply) return;
+    rico.messages.splice(-2,2);
+  }
   const scopeIds = options.supplierIds || [];
   const named = state.suppliers.filter(s=>String(text).toLocaleLowerCase().includes(s.name.toLocaleLowerCase())).map(s=>s.id);
   if(rico.viewing){ rico.viewing = null; rico.messages = []; rico.chatId = null; }
@@ -1540,7 +1617,7 @@ async function ricoAsk(text, options = {}){
     rico.messages.push({role:'user', text, ts:Date.now()});
     rico.messages.push({role:'assistant', text:t('ricoChooseSuppliers'), picker:{selectedIds:[], chosen:false}, ts:Date.now()});
     ricoSaveSoon();
-    ricoShowNewTurns();
+    if(options.retryFrom && state.view === 'assistant') render(); else ricoShowNewTurns();
     ricoScroll(true);
     return;
   }
@@ -1553,7 +1630,7 @@ async function ricoAsk(text, options = {}){
   rico.messages.push(bot);
   ricoSaveSoon();
   rico.streaming = true;
-  ricoShowNewTurns();
+  if(options.retryFrom && state.view === 'assistant') render(); else ricoShowNewTurns();
   ricoScroll(true);
   const idx = rico.messages.length - 1;
   const controller = new AbortController();
@@ -1583,13 +1660,13 @@ async function ricoAsk(text, options = {}){
       paint();
     }
     else if(ev.type === 'mood'){ /* older servers: moods are no longer shown */ }
-    else if(ev.type === 'error'){ bot.error = ev.code; bot.retry = ['offline','busy','failed','model_unavailable','bad_request'].includes(ev.code); paint(); }
+    else if(ev.type === 'error'){ bot.error = ev.code; paint(); }
   }, controller.signal);
   cancelAnimationFrame(frame);
   if(!ricoContextCurrent(context)) return;
   bot.streaming = false; bot.statusKey = null;
   if(controller.signal.aborted && !bot.text && !bot.proposals.length) bot.error = 'stopped';
-  if(!controller.signal.aborted && !bot.text && !bot.proposals.length && !bot.error){ bot.error = 'failed'; bot.retry = true; }
+  if(!controller.signal.aborted && !bot.text && !bot.proposals.length && !bot.error){ bot.error = 'failed'; }
   rico.streaming = false; rico.abort = null;
   if(bot.text && !bot.error) playRicoReply();
   // The first answer in a new chat: the AI gives the chat a short name about its topic.
@@ -1882,7 +1959,7 @@ async function ricoOpenChat(id){
   rico.viewedId = rico.viewing ? id : null;
   rico.chatTitle = r.data.title || null; rico.titleManual = !!r.data.title;   // a saved name stays
   rico.titleLoaded = true;   // saving this chat keeps the name the server has (a rename on another phone wins)
-  rico.messages = r.data.messages.map(m=>({...m, proposals:(m.proposals||[]).map(p=>({...p, undo:undefined, status: !p.status || p.status === 'pending' || p.status === 'saving' ? 'expired' : p.status}))}));
+  rico.messages = ricoRestoredMessages(r.data.messages);
   if(state.view !== 'assistant') goView('assistant'); else render();
   ricoScroll(false);
   return true;

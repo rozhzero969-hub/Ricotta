@@ -199,12 +199,23 @@ export async function planInvoiceMonth(db: any, month: string, list: any) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new ReaderError("changed", "That is not a month.");
   if (!Array.isArray(list)) throw new ReaderError("changed", "Ricotta Restaurant's invoice list came back in a shape Rico does not know (its API may have changed).");
   const { from, to } = monthRange(month);
-  const pairs = list.slice(0, 2000).map((raw: any) => ({ raw, row: invoiceRow(raw) })).filter(({ row: r }) => r.id && r.entry_date >= from && r.entry_date <= to);
+  // An ignored date filter or capped/partial list must never erase a kept month's invoices.
+  if (list.length >= 2000 || list.some((raw: any) => !raw?.id || typeof raw.entry_date !== "string" ||
+      raw.entry_date.slice(0, 10) < from || raw.entry_date.slice(0, 10) > to)) {
+    throw new ReaderError("changed", "Ricotta Restaurant returned an incomplete or out-of-range invoice list.");
+  }
+  const pairs = list.map((raw: any) => ({ raw, row: invoiceRow(raw) }));
   const rows = pairs.map((p) => p.row);
-  const { data: kept, error } = await db.from("app_rr_invoices").select("id,total,line_count,status,paid,delivery_fee,rate").gte("entry_date", from).lte("entry_date", to);
+  const { data: kept, error } = await db.from("app_rr_invoices").select("id,total,line_count,status,paid,delivery_fee,rate,lines").gte("entry_date", from).lte("entry_date", to);
   if (error) throw new ReaderError("write", "Could not read the kept invoices from the app's database.");
   const keptBy = new Map((kept ?? []).map((k: any) => [k.id, k]));
-  const todo = pairs.filter((p) => invoiceChanged(keptBy.get(p.row.id), p.row));
+  if (!rows.length && (kept ?? []).length) {
+    throw new ReaderError("changed", "The invoice list unexpectedly came back empty. Kept invoices were preserved.");
+  }
+  const todo = pairs.filter((p) => {
+    const existing = keptBy.get(p.row.id) as any;
+    return invoiceChanged(existing, p.row) || (p.row.line_count > 0 && (!Array.isArray(existing?.lines) || existing.lines.length < p.row.line_count));
+  });
   const ids = new Set(rows.map((r) => r.id));
   const gone = (kept ?? []).map((k: any) => k.id).filter((id: string) => !ids.has(id));
   if (gone.length) await db.from("app_rr_invoices").delete().in("id", gone);
@@ -212,7 +223,15 @@ export async function planInvoiceMonth(db: any, month: string, list: any) {
 }
 /* Saves receipts with their lines (each: the summary row from Ricotta Restaurant and its lines). */
 export async function saveInvoices(db: any, got: { row: any; lines: any }[], baseOf: (item: string) => string | undefined) {
-  const rows = got.map(({ row, lines }) => ({ ...invoiceRow(row), lines: invoiceLines(lines, baseOf), read_at: nowIso() })).filter((r) => r.id && r.entry_date);
+  const rows = got.map(({ row, lines }) => {
+    const normalized = invoiceRow(row);
+    const raw = Array.isArray(lines) ? lines : Array.isArray(lines?.lines) ? lines.lines : null;
+    if (!raw || raw.length > 400 || raw.some((line: any) => !line?.item_name || String(line.quantity ?? "").trim() === "" || !Number.isFinite(Number(line.quantity))) ||
+        raw.length < normalized.line_count) {
+      throw new ReaderError("changed", "Ricotta Restaurant did not return a complete, readable set of invoice lines.");
+    }
+    return { ...normalized, lines: invoiceLines(raw, baseOf), read_at: nowIso() };
+  }).filter((r) => r.id && r.entry_date);
   if (!rows.length) return 0;
   const { error } = await db.from("app_rr_invoices").upsert(rows);
   if (error) throw new ReaderError("write", "Could not save the invoices in the app's database.");

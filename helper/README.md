@@ -12,6 +12,17 @@ It asks for the Ricotta Restaurant username, password and PIN (not shown while t
 this Mac's Keychain only. It also makes Rico's own token for the Ricotta Orders API and sends it to
 Supabase as the `RICO_HELPER_TOKEN` secret (the Supabase command line must already be signed in).
 
+## Receipt research in Rico Live
+
+For a historical date, Rico selects the matching month in Invoices and verifies the exact
+date, invoice and supplier before opening each receipt. If he cannot verify the native row,
+Rico Live shows a clearly labeled read-only preview of the verified receipt instead. He
+will not count a failed or incomplete invoice read as checked.
+
+This uses the helper on the Mac as well as the Orders app and API. Updating only the web
+app will not update the helper. Update the checkout and restart the launcher/helper when
+it is idle, not while a receipt or transfer is being filled or saved.
+
 ## Every day
 
 ```bash

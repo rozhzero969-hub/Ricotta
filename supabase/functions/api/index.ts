@@ -898,7 +898,17 @@ function cleanChatMessages(v: unknown): any[] | null {
   }
   return JSON.stringify(out).length <= CHAT_MAX_CHARS ? out : null;
 }
-async function ricoChats(req: Request, actor: Account, id: string | null, body: any = {}): Promise<Response> {
+function withoutScopedStockResults(messages: any) {
+  if (!Array.isArray(messages)) return messages;
+  return messages.map((m) => {
+    if (m?.role !== "assistant") return m;
+    const p0 = Array.isArray(m.proposals) ? m.proposals : [];
+    const proposals = p0.filter((p: any) => p?.kind !== "stock_list" || p.mode !== "missing_price");
+    const scoped = Array.isArray(m.steps) && m.steps.some((step: string) => ["stock_kilo_audit", "stock_without_price"].includes(step));
+    return !scoped && proposals.length === p0.length ? m : { ...m, proposals, text: "Stock results aren't available on your account." };
+  });
+}
+async function ricoChats(req: Request, actor: Account, id: string | null, body: any = {}, canReadStock = false): Promise<Response> {
   if (id !== null && !uuid(id)) return fail("Chat not found", 404);
   const whose = new URL(req.url).searchParams.get("account");
   if (req.method === "GET" && id === null) {
@@ -917,7 +927,7 @@ async function ricoChats(req: Request, actor: Account, id: string | null, body: 
       .gte("updated_at", new Date(Date.now() - 90 * 86400_000).toISOString()).maybeSingle();
     if (error) throw error;
     const mine = data && (actor === "rozha" || (actor === "ahmad" ? data.account === "ahmad" : data.account !== "ahmad"));
-    return mine ? json({ id: data.id, account: data.account, title: data.title, messages: data.messages, createdAt: data.created_at, updatedAt: data.updated_at }) : fail("Chat not found", 404);
+    return mine ? json({ id: data.id, account: data.account, title: data.title, messages: canReadStock ? data.messages : withoutScopedStockResults(data.messages), createdAt: data.created_at, updatedAt: data.updated_at }) : fail("Chat not found", 404);
   }
   if (req.method === "PUT" && id !== null) {
     const b = body;
@@ -1646,7 +1656,7 @@ Deno.serve(async (req) => {
       const { data: done, error } = await q.select("id");
       return error ? fail("save_failed", 500) : !done?.length ? fail("not_found", 404) : ok();
     }
-    if (/^rico-chats(?:\/[^/]+)?$/.test(path)) return await ricoChats(req, s.account, path.split("/")[1] ?? null, b);
+    if (/^rico-chats(?:\/[^/]+)?$/.test(path)) return await ricoChats(req, s.account, path.split("/")[1] ?? null, b, can(s, "transfers") || can(s, "receipts"));
     if (M === "POST" && path === "assistant/title") return json(await chatTitle(db, b));
     // A photo Rico found on the web, read here for the app (its page only allows its own pictures). Only
     // pictures this server signed in a chat, https, public addresses, real images, 3 MB (rico-web.ts).

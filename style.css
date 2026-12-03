@@ -2495,6 +2495,7 @@ html.rtl .nav-brand,[dir=rtl] .nav-brand{justify-content:flex-end}
 .rico-data-title{flex:1;min-width:0;font-weight:600;font-size:.9688rem}
 .rico-data-head small{font-size:.8125rem;color:var(--ink-soft)}
 .rico-data-rows{display:flex;flex-direction:column}
+.rico-missing-prices{max-block-size:23rem;overflow:auto;overscroll-behavior:contain}
 .rico-data-row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 14px;border:0;border-top:.5px solid var(--line);background:none;color:var(--ink);font:400 .9688rem var(--font);text-align:start}
 .rico-data-row.link{cursor:pointer}
 @media (hover:hover){.rico-data-row.link:hover{background:var(--surface-2)}}
