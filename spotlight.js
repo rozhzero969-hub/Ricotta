@@ -37,7 +37,7 @@ function spotCommands(){
   const list = [
     // Every screen this account can open (Recipes, Receipts, Transfers, Stock and the minibar too).
     ...[...new Set([...navScreens(), 'suppliers', 'units', 'settings', 'assistant'])].filter(v=>canOpen(v))
-      .map(v=>({id:'go-' + v, icon:NAV_ICONS[v] || ICON_SPARKLE, label:viewLabel(v), sub:t('spotScreen'), words:[v, SPOT_SCREEN_WORDS[v] || ''], run:go(v)})),
+      .map(v=>({id:'go-' + v, icon:NAV_ICONS[v] || ICON_ORB, label:viewLabel(v), sub:t('spotScreen'), words:[v, SPOT_SCREEN_WORDS[v] || ''], run:go(v)})),
     {id:'send', icon:ICON_CHAT, label:t('sendOrders'), sub:()=>t('itemCount')(cartCount()), words:['send whatsapp suppliers'], when:()=>canDo('send') && cartCount() > 0, run:()=>startSendQueue()},
     {id:'add-item', icon:ICON_PLUS, label:t('addItem'), words:['new item add'], when:()=>canDo('catalog'), run:()=>{ goView('manage'); openItemModal(null); }},
     {id:'add-supplier', icon:ICON_PLUS, label:t('addSupplier'), words:['new supplier add'], when:()=>canDo('catalog'), run:()=>{ goView('suppliers'); openSupplierModal(null); }},
@@ -46,7 +46,7 @@ function spotCommands(){
     {id:'export-suppliers', icon:ICON_SHEET, label:t('exportSuppliersTitle'), words:['export excel pdf suppliers download'], when:()=>canDo('exports'), run:()=>openExportSheet('suppliers')},
     {id:'month', icon:ICON_CALENDAR, label:t('reportOpen'), words:['report card month'], when:()=>canOpen('history') && thisMonthOrders().length, run:()=>{ goView('history'); openReportSheet(); }},
     {id:'clear', icon:ICON_DELETE, label:t('clearOrder'), words:['clear order empty'], when:()=>cartCount() > 0, run:()=>{ goView('order'); requestAnimationFrame(()=>document.getElementById('clearOrderBtn')?.click()); }},
-    {id:'new-chat', icon:ICON_SPARKLE, label:t('ricoNewChat'), words:['rico new chat'], when:()=>canOpen('assistant'), run:()=>{ goView('assistant'); ricoNewChat(); }},
+    {id:'new-chat', icon:ICON_ORB, label:t('ricoNewChat'), words:['rico new chat'], when:()=>canOpen('assistant'), run:()=>{ goView('assistant'); ricoNewChat(); }},
     ...[['on','darkOn','dark mode night'], ['off','darkOff','light mode day'], ['auto','darkAuto','automatic appearance system']].map(([v, k, w])=>({id:'dark-' + v, icon:NAV_ICONS.settings, label:`${t('darkLabel')}: ${t(k)}`, words:[w], run:()=>{ setSetting('darkMode', v).then(()=>{ applyPrefs(); syncAppearance(); }); applyPrefs(); syncAppearance(); render(); }})),
     {id:'language', icon:ICON_GLOBE, label:t('language'), words:['language kurdish arabic english زمان لغة'], run:()=>openLangMenu(document.getElementById('accountBtn') || document.body)},
     {id:'report', icon:ICON_REPORT, label:t('reportProblem'), words:['report problem bug help'], run:()=>openReportProblem()},
@@ -256,8 +256,8 @@ function spotRowHtml(r, i, q){
     const count = state.items.filter(i=>i.unit === r.u.id).length;
     return `<button type="button" class="spot-row" ${at}><span class="spot-ic">${NAV_ICONS.units || ICON_SHEET}</span>${text(spotMark(unitName(r.u), q), esc(t('itemCount')(count)))}</button>`;
   }
-  if(r.kind === 'chat') return `<button type="button" class="spot-row" ${at}><span class="spot-ic">${ICON_SPARKLE}</span>${text(spotMark(r.chat.title || t('ricoUntitled'), q), esc([accountLabel(r.chat.account || state.account), r.chat.updatedAt ? timeAgo(r.chat.updatedAt) : ''].filter(Boolean).join(' · ')))}</button>`;
-  if(r.kind === 'ask') return `<button type="button" class="spot-row spot-ask" ${at}><span class="spot-ic">${ICON_SPARKLE}</span>${text(esc(t('spotAskRico')(r.q)), esc(t('spotAskRicoSub')))}</button>`;
+  if(r.kind === 'chat') return `<button type="button" class="spot-row" ${at}><span class="spot-ic">${ICON_ORB}</span>${text(spotMark(r.chat.title || t('ricoUntitled'), q), esc([accountLabel(r.chat.account || state.account), r.chat.updatedAt ? timeAgo(r.chat.updatedAt) : ''].filter(Boolean).join(' · ')))}</button>`;
+  if(r.kind === 'ask') return `<button type="button" class="spot-row spot-ask" ${at}><span class="spot-ic">${ICON_ORB}</span>${text(esc(t('spotAskRico')(r.q)), esc(t('spotAskRicoSub')))}</button>`;
   if(r.kind === 'more') return `<button type="button" class="spot-row spot-more" ${at}>${text(esc(t('spotShowAll')(r.n)), '')}</button>`;
   // An order: when, who and how much, or the line that matched what was typed.
   const lines = (r.o.entries || []).flatMap(e=>(e.items || []).map(i=>({...i, supplier:e.supplierId ? supplierName(e.supplierId) : e.supplierName || ''})));

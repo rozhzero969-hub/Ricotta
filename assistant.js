@@ -20,7 +20,7 @@ const RICO_HISTORY_SENT = 24;           // messages sent to the server with each
 const RICO_LATE_AFTER_MIN = 60;
 const RICO_LATE_WINDOW_MIN = 4*60;
 
-NAV_ICONS.assistant = ricoSparkSvg('currentColor');
+NAV_ICONS.assistant = ICON_ORB;
 const ICON_SEND_UP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>`;
 const ICON_STOP = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>`;
 const ICON_RR_OPEN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>`;
@@ -48,7 +48,6 @@ const RICO_MOODS = ['happy','excited','grateful','calm','thinking','worried','sa
 /* Ricotta Assistant's face (2026-12-03): a glass orb. The colours are layered gradients in style.css
    (.rico-orb, in the theme's colours); the drawing only adds the light on the glass: a soft shine at the
    top, a bright rim at the bottom and a small glint. */
-const ORB_GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="orb-shine" cx="15.5" cy="12" rx="9" ry="5.2" transform="rotate(-28 15.5 12)"/><circle class="orb-ring" cx="20" cy="20" r="19.2"/><path class="orb-rim" d="M8.6 33.1A17.6 17.6 0 0 0 36.6 25.3"/><circle class="orb-glint" cx="27.5" cy="10.5" r="1.4"/></svg>`;
 function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb ${cls}" aria-hidden="true"><i class="orb-swirl"></i>${ORB_GLASS}</span>`; }
 
 /* Per account on this device: Rozh turning it on never turns it on for Yunis. Off unless turned on. */
@@ -817,7 +816,7 @@ function appPlace(id){
 function appPlaceIcon(p){
   const g = p.go || {};
   if(g.admin || g.person || g.view === 'admin') return NAV_ICONS.admin;
-  if(g.rico || g.view === 'assistant') return ICON_SPARKLE;
+  if(g.rico || g.view === 'assistant') return ICON_ORB;
   if(p.kind === 'setting' || g.view === 'settings' || g.run === 'language') return NAV_ICONS.settings;
   return NAV_ICONS[g.view] || ICON_SEARCH;
 }
