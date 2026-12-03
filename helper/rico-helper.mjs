@@ -21,13 +21,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readSecret } from "./keychain.mjs";
-import { captureWatchFrame, humanizePointer, markWatched, pointerHeader, setupWatchCursor, startWatchServer } from "./watch.mjs";
+import { captureWatchFrame, humanizePointer, markWatched, pointerHeader, remoteFrameBody, setupWatchCursor, startWatchServer } from "./watch.mjs";
 import { openResearchReceipt, paintResearchReceipt, researchChunks, researchDay, researchLines, researchSummary, setResearchDate, verifiedResearchRow } from "./research-view.mjs";
 import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt, sameTransfer } from "./safety.mjs";
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-03.1";
+const VERSION = "2026-12-03.2";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -1186,20 +1186,26 @@ const watch = inline ? startWatchServer({
   secret: TOKEN, capture: () => captureWatchFrame(page, RR, () => signedIn),
   onError: () => log("Local Ricotta viewer could not start"),
 }) : null;
-/* Watching from another device (her PC or phone): while someone watches, about 3 pictures a second go
-   through the server (smaller ones than on the Mac); nothing is sent when nobody watches. Never a sign-in
-   or password screen (captureWatchFrame refuses those). */
+/* Watching from another device (her PC or phone): while someone watches, Rico looks about 3 times a second
+   and sends a picture through the server (smaller ones than on the Mac) only when his screen or hand
+   moved; otherwise just "the same" (a few bytes), which spares the free plan's data. Nothing is sent when
+   nobody watches. Never a sign-in or password screen (captureWatchFrame refuses those). */
 if (inline) (async function remoteFrames() {
   for (;;) {
     const w = await api("helper/watch/wait", { method: "POST", body: { wait: 25 }, timeout: 40_000, retries: 0 }).catch(() => null);
     if (!w) { await sleep(5000); continue; }
     if (!w.wanted) continue;
+    let sent = null;
     for (;;) {
       const started = Date.now();
       markWatched();
       const frame = await captureWatchFrame(page, RR, () => signedIn, 48).catch(() => null);
-      const r = await api("helper/watch/frame", { method: "POST", body: frame ? { image: frame.image.toString("base64"), pointer: pointerHeader(frame.pointer) } : { image: "" }, timeout: 8000, retries: 0 }).catch(() => null);
+      const shot = frame ? { image: frame.image, pointer: pointerHeader(frame.pointer) } : null;
+      const body = remoteFrameBody(shot, sent, Date.now());
+      const r = await api("helper/watch/frame", { method: "POST", body, timeout: 8000, retries: 0 }).catch(() => null);
       if (!r?.wanted) break;
+      if (body.image) sent = { ...shot, at: Date.now() };
+      else if (r.resend || !shot) sent = null;
       await sleep(Math.max(60, 330 - (Date.now() - started)));
     }
   }

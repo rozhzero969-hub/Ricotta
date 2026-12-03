@@ -47,6 +47,15 @@ export async function captureWatchFrame(page, origin, isSignedIn, quality = 63) 
   return { image, pointer };
 }
 
+/* What Rico sends to a viewer on another device: the picture only when the screen or his hand changed since
+   the last one he sent (and again every 20 s, in case); otherwise "same", a few bytes instead of ~100 KB. */
+export const REMOTE_RESEND_MS = 20_000;
+export function remoteFrameBody(shot, sent, at = Date.now()) {
+  if (!shot) return { image: '' };
+  if (sent && shot.pointer === sent.pointer && at - sent.at < REMOTE_RESEND_MS && shot.image.equals(sent.image)) return { same: true };
+  return { image: shot.image.toString('base64'), pointer: shot.pointer };
+}
+
 /* "x,y,mode" with short numbers. The Mac app only lets through numbers of up to 12 characters, and a raw
    share like 0.4513888888888889 is 18: every position was dropped there and the pointer never showed. */
 export function pointerHeader(pointer) {

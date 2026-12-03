@@ -334,10 +334,13 @@ async function stopIfIdle(db: any) {
 }
 /* Rico on the Mac takes the oldest waiting research (once). */
 export async function claimResearch(db: any) {
-  const { data } = await db.from("app_rico_research").select("id,plan,query,created_at").eq("status", "queued").order("created_at").limit(1);
+  // A research the Mac never took in time is over (its server answer stands). Close it first, so an old
+  // one can never sit at the front of the line and block every newer one, or keep Rico on the Mac running.
+  const cutoff = new Date(Date.now() - QUEUED_STALE).toISOString();
+  await db.from("app_rico_research").update({ status: "failed", finished_at: now(), updated_at: now() }).eq("status", "queued").lt("created_at", cutoff);
+  const { data } = await db.from("app_rico_research").select("id,plan,query,created_at").eq("status", "queued").gte("created_at", cutoff).order("created_at").limit(1);
   const j = data?.[0];
   if (!j) return null;
-  if (Date.now() - Date.parse(j.created_at ?? now()) > QUEUED_STALE) return null;
   const { data: took } = await db.from("app_rico_research").update({ status: "running", updated_at: now() }).eq("id", j.id).eq("status", "queued").select("id");
   if (!took?.length) return null;
   const { from, to } = j.query ?? {};

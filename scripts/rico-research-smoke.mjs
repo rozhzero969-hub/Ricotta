@@ -168,6 +168,19 @@ assert.equal(job.plan.length, 2); assert.deepEqual(job.items, ['Sebastian']);
 assert.deepEqual([job.from,job.to,job.months], ['2026-11-01','2026-11-30',['2026-11']]);
 assert.equal(job.plan[0].date,'2026-11-03');
 assert.equal(await claimResearch(db), null, 'taken once');
+{ // An old research the Mac never took never blocks a newer one (it used to sit first in line for good).
+  const old = new Date(Date.now() - 10 * 60_000).toISOString(), recent = new Date().toISOString();
+  const q = fakeDb({ app_rico_research: [
+    { id: 'old-1', status: 'queued', plan: [{ id: 'x' }], query: { items: [] }, created_at: old, updated_at: old },
+    { id: 'new-1', status: 'queued', plan: [{ id: 'y' }], query: { items: ['Brownies'] }, created_at: recent, updated_at: recent },
+  ] });
+  const got = await claimResearch(q);
+  assert.equal(got?.id, 'new-1', 'the newer research is taken past the stale one');
+  assert.deepEqual(got.items, ['Brownies']);
+  assert.equal(q.tables.app_rico_research[0].status, 'failed', 'the stale one is closed, its server answer stands');
+  assert.equal(q.tables.app_rico_research[1].status, 'running');
+  assert.equal(await claimResearch(q), null, 'nothing else waiting');
+}
 const ctx = { db, json: (v, s = 200) => ({ status: s, body: v, ok: s < 300 }), fail: (c, s = 400) => ({ status: s, body: { error: c }, ok: false }) };
 await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 1, current: { supplier: 'Corner Cake', invoice: '1042', date:'2026-11-03' }, found: { 'Sebastian Cheese Cake': 12 } });
 let seen = await researchRoute(ctx, 'GET', `rico-research/${job.id}`, 'rozha');
