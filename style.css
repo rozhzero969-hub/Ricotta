@@ -4356,3 +4356,24 @@ html.still .news-flap b.turn{animation:none}
   html.rico-mode .rico-intro>.rico-inbox .rico-inbox-more{padding-inline:4px}
   html.rico-mode .rico-intro{gap:22px}
 }
+/* G in a Rico chat folds the live window away (the progress under it stays); G again brings it back. */
+.rr-watch-inline.folded .rr-watch-screen{display:none}
+/* Rico Live attached (Smart Transfer, Receipts): part of the page, not a window floating over it. It sits
+   under the page's own dropdowns (a storage or zone list opens over it), takes the page's card colours,
+   no glass or big shadow; the yellow edge stays thin while Rico is driving. */
+#rrWatchFloating.docked{z-index:0;isolation:isolate;background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:inset 0 0 0 .5px var(--line);border-radius:18px;opacity:1;transform:none}
+#rrWatchFloating.docked.live{box-shadow:0 0 0 1.5px #ffc21a,0 8px 22px -16px #b07a0066}
+#rrWatchFloating.docked .rr-watch-head{cursor:default}
+.rr-rico-dock{display:grid;justify-items:center;margin-block:2px 16px}
+.rr-rico-dock[hidden]{display:none}
+.rr-rico-dock #rrWatchFloating{width:min(100%,440px)}
+/* Full screen: Rico Live in the middle over the page dimmed and blurred, not a plain white screen; it opens
+   and closes softly (the window itself glides there, see flip in receipts.js). */
+.rr-watch-full{background:transparent;padding:clamp(16px,4vw,48px)}
+.rr-watch-full::backdrop{background:rgba(9,16,13,.58);-webkit-backdrop-filter:blur(10px) saturate(120%);backdrop-filter:blur(10px) saturate(120%);animation:rrFullFade .3s ease both}
+.rr-watch-full #rrWatchFloating{width:min(100%,1100px,max(170px,calc((100dvh - 120px) * 1.5)));background:var(--surface);border-radius:22px;
+  box-shadow:0 30px 80px -30px #000c,0 0 0 1px #ffffff14}
+.rr-watch-full #rrWatchFloating.live{box-shadow:0 0 0 2px #ffc21a,0 30px 80px -30px #000c}
+@keyframes rrFullFade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.rr-watch-full::backdrop{animation:none}}

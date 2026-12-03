@@ -1,6 +1,10 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-03-live', date:'2026-12-03', notes:{
+    en:['Rico Live opens attached to Smart Transfer on Transfers and to the top of Receipts on Receipts, looks like part of the page, and glides when you attach, detach or make it bigger. Full screen dims the page behind it. Dropdowns open over it.','New keys: G hides Rico Live and shows it again. L switches the language.'],
+    ku:['ریکۆ ڕاستەوخۆ لە گواستنەوەکان بە گواستنەوەی زیرەکەوە و لە وەسڵەکان لە سەرەوەی پەڕەکە دەبەسترێتەوە، وەک بەشێک لە پەڕەکە دەردەکەوێت، و بە نەرمی دەجوڵێت کاتێک دەیبەستیتەوە، جیای دەکەیتەوە یان گەورەی دەکەیت. شاشەی پڕ پەڕەکەی پشتەوە تاریک دەکات. لیستە کراوەکان لەسەری دەکرێنەوە.','کلیلی نوێ: G ریکۆ ڕاستەوخۆ دەشارێتەوە و دووبارە پیشانی دەداتەوە. L زمان دەگۆڕێت.'],
+    ar:['يفتح ريكو مباشر مرسى في التحويل الذكي في التحويلات وأعلى صفحة الإيصالات في الإيصالات، ويبدو جزءًا من الصفحة، وينزلق بسلاسة عند الإرساء أو الفصل أو التكبير. الشاشة الكاملة تعتّم الصفحة خلفه. القوائم المنسدلة تفتح فوقه.','مفاتيح جديدة: G يخفي ريكو مباشر ويظهره مجددًا. L يغيّر اللغة.']}},
   {id:'2026-12-03-access', date:'2026-12-03', notes:{
     en:['Rico’s message box glows with the same neon edge as Send today’s orders while you type, in every theme. His first screen lines up neatly.','Admin, Who can open what shows each person clearly: their initial, name and role, with room from the switch above.','The dollar rate and the countdown show the last ones this device saw when there is no connection.'],
     ku:['خانەی نامەی ریکۆ لە کاتی نووسیندا هەمان لێواری درەوشاوەی دوگمەی ناردنی داواکارییەکانی ئەمڕۆی هەیە، لە هەموو ڕووکارەکاندا. شاشەی یەکەمی ڕێکتر بووە.','لە بەڕێوەبەر، «کێ چی دەکاتەوە» هەر کەسێک بە ڕوونی پیشان دەدات: پیتی یەکەم، ناو و ڕۆڵ، بە بۆشاییەک لە سویچەکەی سەرەوە.','نرخی دۆلار و ژماردنەوە کاتێک ئینتەرنێت نییە دوایین ئەوانە پیشان دەدەن کە ئەم ئامێرە بینیونی.'],

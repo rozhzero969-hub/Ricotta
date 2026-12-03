@@ -212,11 +212,13 @@ function rrStockNote(at, learntAt){
   return `<p class="rr-foot${old || unlearnt ? ' warn' : ''}">${esc(old ? t('rrStockOld')(when) : t('tfStockAt')(when))}${unlearnt ? ' ' + esc(t('rrNotLearnt')) : ''}</p>`;
 }
 /* Rico's line with Start / Practice / Stop, at the top of both the Receipts and the Transfers tab. */
+/* Rico Live's place on Receipts (it attaches here when started on this tab). */
+const rrDockSlot = ()=>state.view === 'receipts' ? '<div class="rr-rico-dock" data-rr-rico-dock hidden></div>' : '';
 function rrRicoBar(h, copyAt){
   if(!h) return '';
   if(h.stopped && rrCloseWatch) queueMicrotask(()=>rrCloseWatch?.());
   const on = h.online && !h.stopped && !rrOffline();
-  return `<section class="rr-card rr-ricobar"><div class="rr-ov-rico"><i class="rr-dot ${on ? 'ok' : ''}" aria-hidden="true"></i><span>${esc(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}</span>${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>`;
+  return `<section class="rr-card rr-ricobar"><div class="rr-ov-rico"><i class="rr-dot ${on ? 'ok' : ''}" aria-hidden="true"></i><span>${esc(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}</span>${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>${rrDockSlot()}`;
 }
 /* Check now: Rico reads Ricotta Restaurant's suppliers, zones, items and units straight away (he also
    does it by himself every 10 minutes). Only while he is on; one check at a time. */
@@ -271,7 +273,11 @@ const RR_WATCH_CURSOR = `<span class="rr-watch-cursor" data-mode="point" hidden 
 const RR_WATCH_WARN = `<svg class="rr-warn-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.6 20.6c-.5.9.1 2 1.2 2h18.4c1.1 0 1.7-1.1 1.2-2L12 2.8Z" fill="#1b1b1b"/><path d="M12 5.6 4 19.8h16L12 5.6Z" fill="#ffc21a"/><rect x="11" y="9.6" width="2" height="5.8" rx="1" fill="#1b1b1b"/><circle cx="12" cy="17.6" r="1.15" fill="#1b1b1b"/></svg>`;
 const RR_WATCH_MENU = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 let rrCloseWatch = null, rrLiveWatch = null;
-const rrWatchDock = ()=>state.view === 'transfers' ? document.querySelector('#mainContent [data-tf-rico-dock]') : null;
+/* Where Rico Live attaches: in Smart Transfer on Transfers, at the top of the page on Receipts. On any other
+   tab it can't be attached. */
+const rrWatchDock = ()=>state.view === 'transfers' ? document.querySelector('#mainContent [data-tf-rico-dock]')
+  : state.view === 'receipts' ? document.querySelector('#mainContent [data-rr-rico-dock]') : null;
+const rrCanDockHere = ()=>['receipts', 'transfers'].includes(state.view) && canOpen(state.view);
 function rrSyncWatchPlacement(){ rrLiveWatch?.sync(); }
 let rrWatchPosition = null;   // where it was dragged to (kept while the app is open)
 
@@ -297,7 +303,9 @@ function rrWatchPlayer(label){
   const full = document.createElement('dialog');
   full.className = 'rr-watch-full';
   full.setAttribute('aria-label', label);
-  let docked = !!rrWatchDock(), expanded = false, dock = null;
+  // Started on Transfers or Receipts, it opens attached there (Transfers turns to Smart Transfer for it).
+  if(state.view === 'transfers' && canOpen('transfers') && !rrWatchDock() && typeof tf !== 'undefined'){ tf.smartMode = true; render(); }
+  let docked = !!rrWatchDock(), expanded = false, dock = null, dockView = docked ? state.view : null;
   let drag = null, frame = 0, menuLayer = null;
   const gutter = 12;
   const clamp = (n, max)=>Math.max(gutter, Math.min(n, max));
@@ -374,9 +382,19 @@ function rrWatchPlayer(label){
     document.querySelectorAll('#mainContent [data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', String(shown())));
     place();
   };
+  /* Moves glide: the window starts where it was and settles into its new place (attach, detach, bigger,
+     smaller), a soft ease, never a jump. Off with Reduce Motion. */
+  const flip = change=>{
+    const from = el.isConnected && !el.hidden ? el.getBoundingClientRect() : null;
+    change();
+    if(!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = el.getBoundingClientRect();
+    if(!to.width || !from.width || (Math.abs(from.left - to.left) < 2 && Math.abs(from.top - to.top) < 2 && Math.abs(from.width - to.width) < 2)) return;
+    el.animate([{transformOrigin:'0 0', transform:`translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`, opacity:.85},
+      {transformOrigin:'0 0', transform:'none', opacity:1}], {duration:440, easing:'cubic-bezier(.22,.9,.24,1)'});
+  };
   const toggleSize = ()=>{
-    expanded = !expanded;
-    sync();
+    flip(()=>{ expanded = !expanded; sync(); });
     if(docked) sizeBtn.focus({preventScroll:true});
   };
   full.addEventListener('cancel', event=>{ event.preventDefault(); toggleSize(); }, {signal});
@@ -421,14 +439,17 @@ function rrWatchPlayer(label){
   grip.addEventListener('lostpointercapture', finishDrag, {signal});
   el.querySelector('[data-close-activity]').onclick = ()=>dismiss(true);
   const changeDock = ()=>{
-    expanded = false;
-    docked = !docked;
-    if(docked && !rrWatchDock()){
-      tf.smartMode = true;
-      if(state.view !== 'transfers') goView('transfers');
-      else render();
-    }
-    sync();
+    if(!docked && !rrCanDockHere()) return;
+    flip(()=>{
+      expanded = false;
+      docked = !docked;
+      dockView = docked ? state.view : null;
+      if(docked && !rrWatchDock()){
+        if(state.view === 'transfers') tf.smartMode = true;
+        render();
+      }
+      sync();
+    });
     menuBtn.focus({preventScroll:true});
   };
   const openMenu = e=>{
@@ -436,7 +457,9 @@ function rrWatchPlayer(label){
     document.getElementById('ctxLayer')?.remove();
     const check = document.querySelector('#mainContent [data-rr-check]:not([disabled])'), stop = document.querySelector('#mainContent [data-rico="stop"]:not([disabled])');
     const items = [['size', t(expanded ? 'rrWatchShrink' : 'rrWatchExpand'), expanded ? RR_WATCH_SHRINK : RR_WATCH_GROW],
-      ...(docked || canOpen('transfers') ? [['dock', t(docked ? 'rrWatchDetach' : 'rrWatchAttach'), ICON_LINK]] : []),
+      // Attach only on Receipts or Transfers, named for that page; Detach names where it is attached.
+      ...(docked ? [['dock', t(dockView === 'receipts' ? 'rrWatchDetachRr' : 'rrWatchDetach'), ICON_LINK]]
+        : rrCanDockHere() ? [['dock', t(state.view === 'receipts' ? 'rrWatchAttachRr' : 'rrWatchAttach'), ICON_LINK]] : []),
       ...(check ? [['check', t('rrCheckNow'), ICON_REFRESH]] : []), ...(stop ? [['stop', t('rrStopRicoNow'), ICON_STOP, 'danger']] : []),
       ['close', t('rrWatchHide'), ICON_CLOSE_SM]];
     const W = Math.min(230, innerWidth - 24), H = items.length * 44 + 12;
