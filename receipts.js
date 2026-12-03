@@ -939,12 +939,13 @@ function rrComboBind(input, names, onPick, extra, locked){
   pop.addEventListener('pointermove', e=>{
     if(e.pointerType !== 'mouse') return;
     const o = e.target.closest('[data-i]');
-    if(o && +o.dataset.i !== hi){ hi = +o.dataset.i; mark(false); }
+    if(o && +o.dataset.i !== hi && !blocked(shown[+o.dataset.i])){ hi = +o.dataset.i; mark(false); }
   });
   const open = q=>{
-    const choices = typeof names === 'function' ? names() : names;
+    const choices = typeof names === 'function' ? names(q) : names;
     shown = (q ? globalThis.RicottaSearch.rank(choices, q, n=>n) : choices).slice(0, 80);
     hi = shown.length ? (q ? 0 : Math.max(0, shown.indexOf(picked))) : -1;
+    if(hi >= 0 && blocked(shown[hi])) hi = -1;
     pop.hidden = false; input.setAttribute('aria-expanded', 'true'); paint();
   };
   const close = ()=>{ pop.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
@@ -963,9 +964,14 @@ function rrComboBind(input, names, onPick, extra, locked){
       return;
     }
     if((e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length){
-      e.preventDefault();
       const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
-      hi = (hi + (back ? -1 : 1) + shown.length) % shown.length; mark(true); return;
+      const step = back ? -1 : 1;
+      let i = hi < 0 ? (back ? shown.length - 1 : 0) : hi + step;
+      for(let tried = 0; tried < shown.length; tried++, i += step){
+        const next = (i + shown.length) % shown.length;
+        if(!blocked(shown[next])){ e.preventDefault(); hi = next; mark(true); break; }
+      }
+      return;
     }
     if(e.key === 'Enter' && !e.metaKey && !e.ctrlKey){ e.preventDefault(); if(hi >= 0) pick(shown[hi]); return; }
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); input.value = picked; close(); }

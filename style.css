@@ -3830,6 +3830,7 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 #tfSmartMatches [role=option]{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
 .tf-smart-stock{color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .tf-smart-stock.short{color:var(--clay-ink)}
+#tfSmartMatches [role=option][aria-disabled=true],#tfSmartMatches [role=option][aria-disabled=true]:hover{cursor:not-allowed;color:var(--ink-soft);background:transparent}
 .rico-spark .rico-gold{display:none}
 :is(.theme-beauty,[data-palette=beauty]) .rico-spark .rico-gold{display:inline}
 :is(.theme-beauty,[data-palette=beauty]) .rico-spark .rico-basic{display:none}

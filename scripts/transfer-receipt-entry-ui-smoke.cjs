@@ -27,6 +27,9 @@ const titems = [
   {name:'Paper Cups', base:'piece', buy:{name:'کارتۆن',factor:20}, stock:{'Main Storage':200}},
   {name:'Dark Soy Sauce', base:'piece', stock:{'Main Storage':10}},
   {name:'Light Soy Sauce', base:'piece', stock:{'Main Storage':10}},
+  {name:'Fixture barley', base:'piece', stock:{'Main Storage':0}},
+  {name:'Fixture barley flakes', base:'piece', stock:{'Main Storage':8}},
+  {name:'Fixture unmeasured', base:'piece', stock:{Kitchen:5}},
 
 ];
 const ids = ['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002'];
@@ -122,7 +125,42 @@ async function run(){
     assert.match(await reserved.innerText(),/10 piece.*Kitchen/);
     await page.locator('#tfItem0').press('Enter');
     assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'reserved stock cannot enter this draft');
+    // The regular search shows measured zero as a locked match, not as a pending reservation.
+    const manualItem = page.locator('#tfItem0');
+    await manualItem.fill('Fixture barley');
+    const emptyManual = page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture barley',{exact:true})});
+    assert.equal(await emptyManual.getAttribute('aria-disabled'),'true');
+    assert.match(await emptyManual.innerText(),/Out of stock/);
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'a locked top result is not highlighted');
+    await emptyManual.click({force:true});
+    await manualItem.press('Enter');
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'neither mouse nor keyboard can add measured zero stock');
+    await manualItem.press('ArrowDown');
+    const chosenManual = await manualItem.getAttribute('aria-activedescendant');
+    assert.notEqual(chosenManual,null,'the keyboard can still choose the available match');
+    assert.equal(await page.locator('#'+chosenManual).getAttribute('aria-disabled'),'false');
+    await manualItem.fill('Fixture unmeasured');
+    assert.equal(await page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture unmeasured',{exact:true})}).count(),0,'an unknown source quantity is not listed as measured zero in regular Transfers');
     await page.locator('[data-tf-mode=smart]').click();
+    const smartCheck = page.locator('#tfSmartEntry');
+    await smartCheck.fill('Fixture barley');
+    const emptySmart = page.locator('#tfSmartMatches [role=option]').filter({has:page.getByText('Fixture barley',{exact:true})});
+    assert.equal(await emptySmart.getAttribute('aria-disabled'),'true');
+    assert.match(await emptySmart.innerText(),/Out of stock/);
+    await emptySmart.click({force:true});
+    await smartCheck.press('Enter');
+    assert.equal(await smartCheck.inputValue(),'Fixture barley','a disabled match cannot autocomplete');
+    assert.match(await page.locator('#tfSmartStatus').innerText(),/Out of stock/);
+    await smartCheck.fill('Fixture barley 1 piece');
+    await smartCheck.press('Enter');
+    await smartCheck.fill('Fixture barley all');
+    await smartCheck.press('Enter');
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'complete quantities and all cannot bypass the zero-stock guard');
+    await smartCheck.fill('Fixture unmeasured');
+    const unknownSmart = page.locator('#tfSmartMatches [role=option]').filter({has:page.getByText('Fixture unmeasured',{exact:true})});
+    assert.equal(await unknownSmart.getAttribute('aria-disabled'),'true');
+    assert.match(await unknownSmart.innerText(),/Stock not confirmed/);
+    await smartCheck.fill('');
     await page.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
     await page.locator('.rr-watch-cursor[data-mode=type]:not([hidden])').waitFor();
@@ -280,7 +318,9 @@ async function run(){
     const pickUnit = page.locator('.sel-pop [role=option]');
     assert.deepEqual(await pickUnit.allTextContents(),['کیلۆ','گرام']);
     assert.equal(await page.locator('#tfQty1').count(),0,'an unknown unit does not add a line');
-    await pickUnit.getByText('کیلۆ',{exact:true}).click();
+    // This inline menu closes on page scroll. Use its keyboard selection here so Playwright
+    // does not scroll the page to center an already visible option on slower CI browsers.
+    await page.keyboard.press('Enter');
     assert.equal(await page.locator('#tfQty1').inputValue(),'5');
     assert.equal(await page.locator('#tfUnit1').inputValue(),'کیلۆ');
     const review = page.locator('.tf-smart-review');

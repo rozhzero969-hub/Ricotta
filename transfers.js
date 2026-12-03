@@ -53,6 +53,21 @@ function tfDrafted(item, zone, formId){
 }
 const tfDraftedSum = (item, zone, formId)=> tfDrafted(item, zone, formId).reduce((a, d)=>a + d.base, 0);
 function tfLeft(item, zone, formId){ return Math.max(0, TF().available(item, zone) - tfTakenElsewhere(item, zone, formId) - tfDraftedSum(item, zone, formId)); }
+// A missing reading is not a measured zero, even though transfer validation has to allow neither.
+function tfSourceStock(item, zone){
+  const stock = item?.stock;
+  if(!stock || !Object.hasOwn(stock, zone)) return null;
+  const value = stock[zone];
+  if(typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+function tfUnavailableStock(item, zone, left){
+  const measured = tfSourceStock(item, zone);
+  if(measured === null) return 'tfStockUnknown';
+  if(measured <= 0) return 'tfOutOfStock';
+  return left <= 1e-9 ? 'tfReserved' : '';
+}
 /* "5 کیلۆ in a draft to Appetizers" for each draft holding this item; when the line wants more than is
    left because of them, it says to cancel that draft first. */
 function tfDraftWords(item, r, unit){
@@ -602,7 +617,7 @@ function tfBindSmart(r, changed, go){
   };
   let options = [], active = -1;
   const setActive = index=>{
-    active = index;
+    active = options[index] && !options[index].disabled ? index : -1;
     matches.querySelectorAll('[role=option]').forEach((el,i)=>el.setAttribute('aria-selected', String(i === active)));
     if(active < 0) entry.removeAttribute('aria-activedescendant');
     else entry.setAttribute('aria-activedescendant', 'tfSmartMatch' + active);
@@ -715,20 +730,31 @@ function tfBindSmart(r, changed, go){
         return;
       }
     }
-    matches.innerHTML = options.map(({item},i)=>{
-      const left = available(item), counting = TF().inCounting(item, left, true);
+    matches.innerHTML = options.map((option,i)=>{
+      const {item} = option, left = available(item), counting = TF().inCounting(item, left, true);
+      const stockReason = tfUnavailableStock(item, r.from, left);
+      option.disabled = stockReason;
       const quantity = `${tfQty(counting.qty)} ${counting.unit}`;
-      const interpreted = result.line && result.item === item ? `${tfQty(result.line.qty)} ${result.line.unit}` : '';
-      const unavailable = left <= 1e-9 || (interpreted && result.line.qty * result.factor > left + 1e-9);
-      return `<div id="tfSmartMatch${i}" role="option" aria-selected="false" data-tf-match="${i}"${tfSmartStockCommand(text) || result.increment ? ' class="tf-command-choice"' : ''}><bdi class="tf-match-name">${esc(item.name)}</bdi><span class="tf-match-amounts"><small class="tf-smart-stock${unavailable ? ' short' : ''}">${esc(t('tfAvailLabel'))} <bdi dir="ltr">${esc(quantity)}</bdi></small>${interpreted ? `<small class="tf-match-amount">${esc(t('tfSmartAddAmount'))} <bdi dir="ltr">${esc(interpreted)}</bdi></small>` : ''}</span></div>`;
+      const interpreted = !stockReason && result.line && result.item === item ? `${tfQty(result.line.qty)} ${result.line.unit}` : '';
+      const unavailable = stockReason || (interpreted && result.line.qty * result.factor > left + 1e-9);
+      return `<div id="tfSmartMatch${i}" role="option" aria-selected="false" aria-disabled="${!!stockReason}" data-tf-match="${i}"${tfSmartStockCommand(text) || result.increment ? ' class="tf-command-choice"' : ''}><bdi class="tf-match-name">${esc(item.name)}</bdi><span class="tf-match-amounts"><small class="tf-smart-stock${unavailable ? ' short' : ''}">${stockReason ? esc(t(stockReason)) : `${esc(t('tfAvailLabel'))} <bdi dir="ltr">${esc(quantity)}</bdi>`}</small>${interpreted ? `<small class="tf-match-amount">${esc(t('tfSmartAddAmount'))} <bdi dir="ltr">${esc(interpreted)}</bdi></small>` : ''}</span></div>`;
     }).join('');
     setActive(result.item ? options.findIndex(option=>option.item === result.item) : -1);
     entry.setAttribute('aria-expanded', String(!!options.length));
+  };
+  const showBlocked = option=>{
+    status.className = 'tf-smart-status bad';
+    status.textContent = t(option.disabled);
+    const note = option.disabled === 'tfReserved' && option.item ? tfDraftWords(option.item, r) : '';
+    if(note) status.textContent += ' · ' + note;
   };
   const add = (selectedUnit, picked)=>{
     if(!entry.isConnected || tfFind(tf.id) !== r || entry.disabled || !entry.value.trim()) return;
     stock.clear();
     const result = tfSmartMatch(entry.value, items, linked, selectedUnit, picked, available, r);
+    const blockedItem = result.item || (picked && items.find(item=>item.name === picked));
+    const disabled = blockedItem && tfUnavailableStock(blockedItem, r.from, available(blockedItem));
+    if(disabled){ showBlocked({item:blockedItem, disabled}); return; }
     if(picked && result.error === 'tfSmartFormat'){
       entry.value = picked + ' ';
       entry.oninput();
@@ -767,8 +793,11 @@ function tfBindSmart(r, changed, go){
         const select = choices.querySelector('select'), text = entry.value;
         select.onchange = ()=>{ if(entry.value === text && select.value) add(select.value, item.name); };
         enhanceSelects(choices);
+        select._selBtn.scrollIntoView({block:'nearest',behavior:'instant'});
         select._selBtn.focus({preventScroll:true});
-        openSelPop(select);
+        // An error adds this selector below the composer, which may scroll into view.
+        // Keep the options tethered to it instead of closing on that initial scroll.
+        openSelPop(select, {followAnchor:true});
         return;
       }
       const manual = document.createElement('button');
@@ -825,6 +854,7 @@ function tfBindSmart(r, changed, go){
   };
   const selectMatch = index=>{
     const option = options[index];
+    if(option?.disabled){ showBlocked(option); return; }
     if(option?.action){ option.action(); return; }
     const item = option?.item;
     if(item){ entry.focus({preventScroll:true}); add(null, item.name); }
@@ -841,16 +871,21 @@ function tfBindSmart(r, changed, go){
       if(option.complete) refill(option.complete);
       else option.action();
     } else if(options.length && ['Tab','ArrowDown','ArrowUp'].includes(e.key)){
-      // Allow Tab to exit at either end, and when the single exact result is already selected.
+      // Keyboard navigation skips unavailable options; Tab still leaves at the end.
       const step = e.shiftKey || e.key === 'ArrowUp' ? -1 : 1;
-      const next = active < 0 ? (step > 0 ? 0 : options.length - 1) : active + step;
-      if(e.key === 'Tab' && (next < 0 || next >= options.length)) return;
-      e.preventDefault();
-      setActive((next + options.length) % options.length);
+      let i = active < 0 ? (step > 0 ? 0 : options.length - 1) : active + step;
+      for(let tried = 0; tried < options.length; tried++, i += step){
+        if(e.key === 'Tab' && (i < 0 || i >= options.length)) return;
+        const next = (i + options.length) % options.length;
+        if(!options[next].disabled){ e.preventDefault(); setActive(next); return; }
+      }
     } else if(e.key === 'Enter'){
       e.preventDefault();
       if(active >= 0) selectMatch(active);
-      else if(options.length) setActive(0);
+      else if(options.length){
+        if(options[0].disabled) showBlocked(options[0]);
+        else setActive(0);
+      }
       else add();
     }
   };
@@ -966,17 +1001,21 @@ function attachTransferEdit(){
     if(!again && v !== r.to){ r.to = v; changed(true); }
     go(firstBox());
   });
-  // Items: only what the From storage has, with how much it has.
-  const names = r.from ? TF().itemsIn(cat, r.from).map(i=>i.name).sort((a, b)=>a.localeCompare(b)) : [];
+  // Leave the initial list unchanged, but include measured zero stock in typed search results.
+  const byName = (a,b)=>a.localeCompare(b);
+  const names = r.from ? TF().itemsIn(cat, r.from).map(i=>i.name).sort(byName) : [];
+  const emptyNames = r.from ? cat.titems.filter(i=>tfSourceStock(i, r.from) === 0).map(i=>i.name).sort(byName) : [];
   document.querySelectorAll('[data-l-item]').forEach(inp=>{
     const i = +inp.dataset.lItem;
     const stockOf = n=>{
       const it = tfItem(n); if(!it) return '';
       const left = tfLeftForOtherLines(it, r, i), c = TF().inCounting(it, left, true);
+      const reason = tfUnavailableStock(it, r.from, left);
+      if(reason && reason !== 'tfReserved') return t(reason);
       return [tfQty(c.qty) + ' ' + c.unit, tfDraftWords(it, r), ...(left <= 1e-9 ? [t('tfReserved')] : [])].filter(Boolean).join(' · ');
     };
-    const blocked = n=>{ const item = tfItem(n); return !item || tfLeftForOtherLines(item, r, i) <= 1e-9; };
-    rrComboBind(inp, ()=>tfItemChoices(names, r, i), (v, again)=>{
+    const blocked = n=>{ const item = tfItem(n); return !item || !!tfUnavailableStock(item, r.from, tfLeftForOtherLines(item, r, i)); };
+    rrComboBind(inp, q=>tfItemChoices(q ? [...names, ...emptyNames] : names, r, i), (v, again)=>{
       const l = r.lines[i]; if(!l || blocked(v)) return;
       if(!again && v !== l.item){
         l.item = v;

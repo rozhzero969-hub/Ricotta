@@ -1765,21 +1765,25 @@ function listHighlight(list, rows, keys){
 }
 /* A small menu that opens right under its box (units on receipt and transfer lines): the choices with a
    check by the chosen one. Arrow keys and Enter work, Escape or a click outside closes it. */
-function openSelPop(sel){
+function openSelPop(sel, {followAnchor=false} = {}){
   closeSelSheet();
   document.querySelector('.sel-pop')?.remove();
-  const btn = sel._selBtn, r = btn.getBoundingClientRect();
+  const btn = sel._selBtn;
   const opts = [...sel.options].filter(o=>!o.hidden).map(o=>({value:o.value, label:o.textContent, on:o.selected}));
   const pop = document.createElement('div');
   pop.className = 'sel-pop'; pop.setAttribute('role', 'listbox');
   pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span dir="auto">${esc(o.label)}</span>${o.on ? ICON_CHECK : ''}</button>`).join('');
   document.body.appendChild(pop);
-  const w = Math.max(r.width, 180), h = pop.offsetHeight, below = innerHeight - r.bottom > h + 12;
-  pop.style.width = w + 'px';
-  pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-  pop.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
-  pop.style.transformOrigin = below ? '50% 0' : '50% 100%';   // it grows out of its box
-  if(!below) pop.classList.add('up');
+  const position = () => {
+    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width,180)), h = pop.offsetHeight;
+    const below = innerHeight - r.bottom > h + 12;
+    pop.style.width = w + 'px';
+    pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    pop.style.top = (below ? Math.max(8,r.bottom + 6) : Math.max(8,Math.min(innerHeight - h - 8,r.top - h - 6))) + 'px';
+    pop.style.transformOrigin = below ? '50% 0' : '50% 100%';
+    pop.classList.toggle('up', !below);
+  };
+  position();
   btn.setAttribute('aria-expanded', 'true');
   const items = [...pop.querySelectorAll('.sel-pop-opt')];
   let at = Math.max(0, items.findIndex(b=>b.classList.contains('on')));
@@ -1788,7 +1792,10 @@ function openSelPop(sel){
   // Always tells the form (even the same unit), which then goes back to the amount: Enter goes on from there.
   const choose = v=>{ close(false); sel.value = v; sel.dispatchEvent(new Event('change', {bubbles:true})); };
   const outside = e=>{ if(!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false); };
-  const gone = e=>{ if(!pop.contains(e.target)) close(false); };
+  const gone = e=>{
+    if(pop.contains(e.target)) return;
+    if(followAnchor && btn.isConnected) position(); else close(false);
+  };
   const keys = e=>{
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
     // Tab (and the arrows) go through the choices, round and round; Enter picks one.
