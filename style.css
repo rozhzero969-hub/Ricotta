@@ -4271,3 +4271,62 @@ html.mac-shell:not(.mac-full-screen) #app[data-screen="news"]>#mainContent{paddi
   .news-head{grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);gap:5px}
   .news-head .page-back span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+/* What's New: the title takes focus for screen readers when the page opens, without a box drawn round it;
+   the numbers sit in the middle of their tiles; each update ends with Ask Rico. */
+.news-head h1:focus{outline:none}
+.news-digits>div{justify-items:center;text-align:center}
+.news-ask{display:inline-flex;align-items:center;gap:7px;min-height:36px;margin-block-start:10px;padding:0 14px 0 10px;border:0;border-radius:999px;
+  background:var(--fill);color:var(--ink);font:600 .875rem var(--font);cursor:pointer;transition:background .15s ease}
+.news-ask svg{width:16px;height:16px;color:var(--tint)}
+.news-ask:hover{background:var(--fill-strong)}
+.news-ask:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Admin, Release countdown: how long is left large, quick picks, then the exact time; quieter buttons last. */
+.news-admin-now{display:grid;gap:2px;margin-block-end:16px}
+.news-admin-now b{font:700 1.5rem/1.2 var(--font-round);letter-spacing:-.01em}
+.news-admin-now b[hidden]{display:none}
+.news-admin-now p{margin:0}
+.news-admin-label{display:block;font-weight:600;font-size:.875rem;margin-block:0 6px}
+.news-admin-quick{display:flex;flex-wrap:wrap;gap:8px;margin-block-end:16px}
+.news-admin-quick .chip{min-height:36px;padding:0 14px}
+.news-admin-more{display:flex;flex-wrap:wrap;gap:8px;margin-block-start:8px;padding-block-start:12px;border-block-start:1px solid var(--line)}
+.news-admin-more:not(:has(button:not([hidden]))){display:none}
+/* What's New countdown, Option A: a departure board. Deep green card, split-flap tiles (a seam across the
+   middle, the top half a touch lighter), cream numbers; a tile turns over once when its number changes. */
+.news-countdown.news-board{background:#14382C;color:#f3efe2;border:0;box-shadow:0 22px 44px -30px #0b221a;padding:clamp(22px,4.5vw,44px) clamp(14px,4vw,40px)}
+.news-countdown.news-board::before{display:none}
+.news-kicker{display:block;font-size:.875rem;font-weight:600;color:#bcd3c5;margin-block-end:14px}
+.news-flaps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.6vw,14px);max-width:560px;margin-inline:auto;direction:ltr;perspective:500px}
+.news-flap{display:grid;gap:7px;justify-items:center}
+.news-flap b{position:relative;width:100%;padding:clamp(10px,2.4vw,18px) 0;border-radius:clamp(8px,1.4vw,12px);
+  background:linear-gradient(#174536 0 50%,#0f2f24 50% 100%);box-shadow:inset 0 1px 0 #ffffff14,0 2px 0 #071a13,0 8px 18px -10px #000;
+  font:800 clamp(1.75rem,6.5vw,3.6rem)/1 var(--font-round);font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:#f6f1e2;text-align:center;transform-origin:50% 50%}
+.news-flap b::after{content:"";position:absolute;inset:50% 0 auto;height:1px;background:#06160f99}
+.news-flap b.turn{animation:newsTurn .32s var(--ease-out)}
+@keyframes newsTurn{0%{transform:rotateX(-70deg);opacity:.4}100%{transform:none;opacity:1}}
+.news-flap span{font-size:clamp(.7rem,1.8vw,.875rem);color:#bcd3c5}
+.news-countdown.news-board h2{color:#fff;margin:clamp(16px,3vw,24px) auto 4px;font-size:clamp(1.35rem,3.6vw,2.25rem);max-width:22ch}
+.news-countdown.news-board .news-deadline{color:#bcd3c5;margin-block-start:6px}
+@media(prefers-reduced-motion:reduce){.news-flap b.turn{animation:none}}
+html.still .news-flap b.turn{animation:none}
+/* Admin: the same board, small, while a countdown is running; then the simple start form. */
+.news-admin{display:grid;gap:4px;max-width:640px}
+.news-admin-live{display:grid;gap:12px;padding-block-end:18px;margin-block-end:10px;border-block-end:1px solid var(--line)}
+.news-admin-live[hidden]{display:none}
+.news-admin-pill{justify-self:start;display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--tint);font-size:.8125rem;font-weight:600}
+.news-admin-pill i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.news-board-mini{background:#14382C;border-radius:18px;padding:16px 14px 14px}
+.news-board-mini .news-flap b{font-size:clamp(1.4rem,4.5vw,2.2rem);padding:10px 0}
+.news-board-mini .news-flap span{color:#bcd3c5}
+.news-admin-until{margin:0;font-weight:600}
+.news-admin-status{margin:0 0 6px;font-size:.9rem;color:var(--ink-soft)}
+.news-admin-status[hidden]{display:none}
+.news-admin-title{margin:4px 0 12px;font-size:1.0625rem}
+.news-admin-quick .chip[aria-pressed=true]{background:#1F7A4D;color:#fff}
+.news-admin-exact{margin-block-end:12px}
+.news-admin-exact[hidden]{display:none}
+.news-admin-exact .rr-input{width:auto;max-width:100%}
+.news-admin-preview{margin:0 0 14px;color:var(--ink-soft);font-size:.9375rem}
+.news-admin-preview.set{color:var(--ink);font-weight:600}
+.news-admin-go{justify-self:start;min-width:200px}
+.news-admin form{display:grid}
+.news-admin-more{margin-block-start:0;padding-block-start:0;border-block-start:0}
