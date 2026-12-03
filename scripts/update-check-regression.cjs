@@ -32,3 +32,37 @@ test('idle automatic and explicitly requested reloads still work',async()=>{
   f.context.state.cart.item=2; assert.equal(await f.context.hardReload(),true);
   assert.equal(f.reloads,2); assert.equal(f.cartSaves,2);
 });
+
+test('a stalled config response body times out and a later check still offers the update',async()=>{
+  const f=fixture(), timers=new Map();
+  let next=0, enteredBody=false, prompts=0;
+  Object.assign(f.context,{
+    AbortController,
+    setTimeout(run,ms){assert.equal(ms,5000); const id=++next; timers.set(id,run); return id;},
+    clearTimeout:id=>timers.delete(id),
+    GLYPH_UPDATE:'update',
+    showConfirm:async()=>{prompts++; return false;},
+    fetch:async(_url,{signal})=>({
+      ok:true,
+      text:()=>new Promise((_,reject)=>{
+        enteredBody=true;
+        signal?.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      }),
+    }),
+  });
+  f.context.state.cart.item=2;
+  const stalled=f.context.checkForUpdate();
+  await new Promise(setImmediate); // Fetch headers arrived, but the body is stalled.
+  assert.equal(enteredBody,true);
+  assert.equal(timers.size,1);
+  timers.values().next().value();
+  await stalled;
+  assert.equal(timers.size,0);
+  assert.equal(prompts,0);
+
+  f.context.fetch=async()=>({ok:true,text:async()=>"const APP_VERSION = 'new'"});
+  await f.context.checkForUpdate();
+  assert.equal(prompts,1);
+  assert.equal(timers.size,0);
+  assert.equal(f.reloads,0);
+});

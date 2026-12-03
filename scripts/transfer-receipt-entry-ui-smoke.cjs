@@ -368,11 +368,29 @@ async function run(){
     await receipts.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
     assert.equal(await page.locator('.rr-watch-cursor').getAttribute('data-x'),'0.6','Mac viewer uses the native bridge');
-    // When Rico stops, his window closes by itself.
-    await page.evaluate(()=>{ window.watchStopped = true; const post = window.webkit.messageHandlers.ricoWatch.postMessage;
-      window.webkit.messageHandlers.ricoWatch.postMessage = async m=>{ if(window.watchStopped) throw new Error('Rico stopped'); return post(m); }; });
-    await page.locator('.rr-watch').waitFor({state:'detached', timeout:3000});
-    await page.evaluate(()=>{ window.watchStopped = false; });
+    // A dropped native message isn't a helper stop: recover in the same window.
+    await page.evaluate(()=>{
+      window.watchPlayerBeforeDrop = document.getElementById('rrWatchFloating');
+      window.watchFrameBeforeDrop = window.watchPlayerBeforeDrop.querySelector('img').src;
+      const post = window.webkit.messageHandlers.ricoWatch.postMessage;
+      let dropped = false;
+      window.webkit.messageHandlers.ricoWatch.postMessage = async m=>{
+        if(m.path === '/frame' && !dropped){
+          dropped = true;
+          throw new Error('Temporary connection loss');
+        }
+        return post(m);
+      };
+    });
+    await page.waitForFunction(()=>{
+      const player = document.getElementById('rrWatchFloating');
+      const img = player?.querySelector('img');
+      return player === window.watchPlayerBeforeDrop && player.classList.contains('live') &&
+        !img.hidden && img.src !== window.watchFrameBeforeDrop;
+    });
+    // A confirmed helper stop still closes the viewer.
+    await page.evaluate(()=>rrRicoBar({...rr.data.helper, stopped:true}));
+    await page.locator('.rr-watch').waitFor({state:'detached'});
     await receipts.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
     await page.keyboard.press('Escape');

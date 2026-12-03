@@ -3,6 +3,10 @@
    yet; opening the list marks it read on this device. Newest first. Depends on: t, esc, state, lget,
    lset, openKitchenSheet, formatIraqDateTime. */
 const WHATS_NEW = [
+  {id:'2026-12-03a', date:'2026-12-03', notes:{
+    en:['Rico Live reconnects after a brief connection drop.','Order drafts keep syncing after a slow save, and a stalled update check no longer blocks later checks.'],
+    ku:['ریکۆ ڕاستەوخۆ دووبارە پەیوەندی دەبەستێتەوە ئەگەر پەیوەندییەکە بۆ ماوەیەکی کورت بپچڕێت.','ڕەشنووسی داواکارییەکان دوای پاشەکەوتکردنێکی هێواش هەر هاوکات دەکرێن، و پشکنینێکی وەستاو ڕێ لە پشکنینەکانی دواتر ناگرێت.'],
+    ar:['يعيد ريكو مباشر الاتصال بعد انقطاع قصير.','تستمر مزامنة مسودات الطلبات بعد الحفظ البطيء، ولن يمنع فحص تحديث متوقف عمليات الفحص اللاحقة.']}},
   {id:'2026-12-02f', date:'2026-12-02', notes:{
     en:['Rico is fast again while you watch him. In Rico Live his pointer moves like a hand, presses right on the button he clicks, and is a little smaller.'],
     ku:['ریکۆ دیسان خێرایە کاتێک سەیری دەکەیت. لە ریکۆ ڕاستەوخۆدا نیشاندەرەکەی وەک دەست دەجوڵێت، ڕێک لەسەر ئەو دوگمەیەی کلیکی لێدەکات دادەگرێت، و کەمێک بچووکترە.'],
