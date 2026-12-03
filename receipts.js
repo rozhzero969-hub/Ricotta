@@ -512,7 +512,8 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
     if(path === '/ready') return new Response(null, {status:r.data?.online ? 204 : 503});
     if(!r.data?.online) return new Response(null, {status:204});
     if(Number.isFinite(r.data.seq)) remoteSeq = r.data.seq;  // permits recovery if the server sequence resets
-    if(!r.data.image) return new Response(null, {status:304});
+    // "still": the picture shown is still Rico's screen (nothing changed), so keep it up.
+    if(!r.data.image) return new Response(null, {status:304, headers:r.data.still ? {'X-Rico-Still':'1'} : {}});
     return new Response(Uint8Array.from(atob(r.data.image), byte=>byte.charCodeAt(0)), {status:200, headers:{'Content-Type':'image/jpeg', 'X-Rico-Pointer':r.data.pointer || ''}});
   };
   const direct = async (path, frameTicket = '')=>{
@@ -594,6 +595,9 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
             else localDenied = true;
             waiting('rrWatchConnecting');
             frameDelay = 900;
+          }else if(res.status === 304 && picture && res.headers.get('X-Rico-Still') === '1'){
+            failures = 0;
+            lastFrameAt = performance.now();
           }else if(res.status === 204 || res.status === 304 || res.status === 429){
             failures = 0;
             localDenied = false;

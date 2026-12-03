@@ -115,6 +115,20 @@ async function run({direct, remote, tickets, onPaint, inspect}){
   });
 }
 {
+  // Rico's screen does not change: the server says "still" and the viewer keeps the picture up (no
+  // "Connecting", nothing cleared), without the picture being sent again.
+  let frames=0;
+  await run({
+    direct:()=>{ throw new TypeError('no loopback on this device'); },
+    remote:since=>since === null ? ready : (++frames === 1 ? remoteFrame(5) : {ok:true,data:{online:true,seq:5,fresh:false,still:true}}),
+    inspect:({painted, revoked, status})=>{
+      assert.equal(painted.length, 1, 'one picture for an unchanged screen');
+      assert.ok(frames > 20, 'kept watching for many seconds');
+      assert.equal(status.hidden, true, 'no Connecting over an unchanged screen');
+    },
+  });
+}
+{
   let probes=0;
   await run({
     direct:path=>path === '/ready' ? empty(++probes === 1 ? 503 : 204) : jpeg(),
@@ -134,4 +148,4 @@ await run({
     assert.equal(status.textContent,'rrWatchUnavailable');
   },
 });
-console.log('Rico Live viewer PASS: local recovery, remote fallback, ticket refresh, stale and reset recovery, explicit authorization denial');
+console.log('Rico Live viewer PASS: local recovery, remote fallback, ticket refresh, stale and reset recovery, an unchanged screen stays up, explicit authorization denial');
