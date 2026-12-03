@@ -1,3 +1,4 @@
+import { sendOrderReview, whatsAppReviewReady } from "../supabase/functions/_shared/whatsapp-review.ts";
 import { issueWatchTicket, verifyWatchTicket } from '../supabase/functions/_shared/rico-watch.js';
 import { helperRoute, receiptsRoute } from '../supabase/functions/api/receipts.ts';
 import { stockView, transfersRoute } from '../supabase/functions/api/transfers.ts';
@@ -49,15 +50,21 @@ const db = {
       if(args.p_device && tables.app_sessions.some(row=>row.device_id===args.p_device && row.account!==match && row.revoked_at===null && row.expires_at>new Date().toISOString())) return {data:{error:'device_in_use'},error:null};
       return {data:{account:match,name:'Test account',expiresAt:new Date(Date.now()+60000).toISOString()},error:null};
     }
-    if (['app_internal_item_undo','app_internal_diagnostics'].includes(name)) return {data:newResult,error:null};
+    if (['app_internal_item_undo','app_internal_diagnostics','app_internal_whats_new_countdown'].includes(name)) return {data:newResult,error:null};
     if (['app_internal_security_event','app_internal_add_usage','app_internal_report_problems','app_internal_unlock_signin'].includes(name)) return {data:1,error:null};
     if (name === 'app_internal_security_summary') return {data:{wrongPins24h:0,events:[]},error:null};
     if (name === 'app_internal_catalog_report') return {data:{items:{},suppliers:{}},error:null};
     if (name === 'app_internal_set_roles') return {data:args.p_roles,error:null};
+    if (name === 'app_internal_set_role_label') { tables.app_accounts.find(a=>a.id===args.p_account).role_label=args.p_label; return {data:args.p_label,error:null}; }
     if (name === 'app_internal_usage_summary') return {data:{people:[],devices:[],days:[]},error:null};
     if (name === 'app_internal_check_account_pin') return { data: args.p_pin === '482916', error: null };
     if (name === 'app_internal_set_pin') return { data: pinResult, error: null };
     if (['app_internal_logout','app_internal_catalog_change','app_internal_device_command','app_internal_delete_order'].includes(name)) return {data:null,error:null};
+    if (name === 'app_internal_rico_send_reserve') {
+      const row = {id:tables.app_rico_orders.length+1,idem_key:args.p_key,reason:args.p_reason,status:'pending'};
+      tables.app_rico_orders.push(row);
+      return {data:{id:row.id},error:null};
+    }
     if (name === 'app_internal_save_order') return { data: saved, error: null };
     if (name === 'app_internal_streak_hit') return { data: { count: 1, best: 1, changed: true, milestone: false }, error: null };
     throw new Error(`Unexpected RPC ${name}`);
@@ -107,7 +114,7 @@ const environment = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERV
 const deno = { env: { get: key => environment[key] }, serve(fn) { handler = fn; } };
 globalThis.Deno = deno;
 const source = (await readFile(new URL('../supabase/functions/api/index.ts', import.meta.url), 'utf8')).replace(/^import .*;\n/gm, '');
-const { groupHistory } = new Function('issueWatchTicket', 'stockView', 'transfersRoute', 'recipesRoute', 'createClient', 'Deno', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'acceptsJson', 'monthKey', 'monthStart', 'turnstileConfig', 'verifyTurnstile', 'sameWords', 'reminderWords', 'saveMemory', 'saveRoutine', 'toRoutine', 'cleanRoutine', 'cleanTimeZone', 'clientIp', 'placeOf', 'checkLowStock', 'relinkedLowStock', 'rrReaderRoute', 'telegramWebhookAllowed', 'telegramWebhook', stripTypeScriptTypes(source) + '\nreturn { groupHistory };')( issueWatchTicket, stockView, transfersRoute, recipesRoute, () => db, deno, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson, monthKey, monthStart,turnstileConfig,verifyTurnstile, sameWords, async () => null, saveMemory, saveRoutine, toRoutine, cleanRoutine, cleanTimeZone, clientIp, placeOf, checkLowStock, relinkedLowStock, async () => null, telegramWebhookAllowed, telegramWebhook );
+const { groupHistory } = new Function('issueWatchTicket', 'stockView', 'transfersRoute', 'recipesRoute', 'createClient', 'Deno', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'acceptsJson', 'monthKey', 'monthStart', 'turnstileConfig', 'verifyTurnstile', 'sameWords', 'reminderWords', 'saveMemory', 'saveRoutine', 'toRoutine', 'cleanRoutine', 'cleanTimeZone', 'clientIp', 'placeOf', 'checkLowStock', 'relinkedLowStock', 'rrReaderRoute', 'telegramWebhookAllowed', 'telegramWebhook', 'sendOrderReview', 'whatsAppReviewReady', stripTypeScriptTypes(source) + '\nreturn { groupHistory };')( issueWatchTicket, stockView, transfersRoute, recipesRoute, () => db, deno, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson, monthKey, monthStart,turnstileConfig,verifyTurnstile, sameWords, async () => null, saveMemory, saveRoutine, toRoutine, cleanRoutine, cleanTimeZone, clientIp, placeOf, checkLowStock, relinkedLowStock, async () => null, telegramWebhookAllowed, telegramWebhook, sendOrderReview, whatsAppReviewReady );
 const call = (path, body, method = 'POST', auth = true) => handler(new Request(`https://example.supabase.co/functions/v1/api/${path}`, {
   method, headers: { 'content-type': 'application/json', ...(auth ? { 'x-session-token': token, 'x-device-id': 'device-1' } : {}) },
   ...(method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
@@ -115,6 +122,63 @@ const call = (path, body, method = 'POST', auth = true) => handler(new Request(`
 const mute = console.error;
 console.error = () => {};
 try {
+  reset();
+  {
+    const originalFetch = globalThis.fetch;
+    let providerCalls = 0, outcome = "ok";
+    globalThis.fetch = async (url, opts) => {
+      providerCalls++;
+      assert.match(String(url), /graph\.facebook\.com/);
+      const data = JSON.parse(opts.body);
+      assert.equal(data.to, "12025550100", "the server-owned review number, never the supplier phone");
+      assert.equal(data.text.body, "Ricotta order for Bakery:\n• Tomato: 2 kg (firm only)");
+      if(outcome === "network") throw new Error("cloud transport lost reply");
+      return Response.json({messages:[{id:"wamid.fixture"}]});
+    };
+    try {
+      const req = {cart:{tomato:2},revision:3,language:"en"};
+      assert.equal((await call('rico/orders/review-send',req)).status,404);
+      Object.assign(environment,{WHATSAPP_OWNER_REVIEW_ENABLED:"true",WHATSAPP_TOKEN:"fixture-"+"a".repeat(28),WHATSAPP_PHONE_ID:"1234567",WHATSAPP_TEST_TO:"+1 202 555 0100"});
+      tables.app_order_drafts = [{account:"rozha",cart:{tomato:2},revision:3}];
+      tables.app_items = [{id:"tomato",name:"Tomato",supplier_id:"supplier",unit_id:"kg",available:true,kind:"food",note:"firm only"}];
+      tables.app_suppliers = [{id:"supplier",name:"Bakery",phone:"+12025550199"}];
+      tables.app_units = [{id:"kg",en:"kg"}];
+      tables.app_rico_orders = [];
+      assert.equal((await call('rico/orders/review-send',req,'POST',false)).status,401);
+      tables.app_sessions[0].account="yunis";tables.app_devices[0].account="yunis";
+      assert.equal((await call('rico/orders/review-send',req)).status,403);
+      tables.app_sessions[0].account="rozha";tables.app_devices[0].account="rozha";
+      assert.equal((await call('rico/orders/review-send',{...req,to:"+12025550199"})).status,422);
+      assert.equal((await call('rico/orders/review-send',{...req,revision:2})).status,409);
+      assert.equal((await call('rico/orders/review-send',{...req,cart:{tomato:5}})).status,409);
+      assert.equal(providerCalls,0);
+      const sent = await call('rico/orders/review-send',req);
+      assert.equal(sent.status,200);
+      assert.deepEqual((await sent.json()).results,[{supplier:"Bakery",status:"sent"}]);
+      assert.equal((await (await call('rico/orders/review-send',req)).json()).results[0].status,'duplicate');
+      assert.equal(providerCalls,1);
+      assert.deepEqual(tables.app_order_drafts[0].cart,{tomato:2});
+      assert.equal(calls.some(x=>x.name==='app_internal_save_order'),false,'owner review is not a supplier send or order history');
+      outcome="network";
+      tables.app_order_drafts[0].revision=4;
+      assert.equal((await (await call('rico/orders/review-send',{...req,revision:4})).json()).results[0].status,'uncertain');
+      assert.equal((await (await call('rico/orders/review-send',{...req,revision:4})).json()).results[0].status,'duplicate');
+      assert.equal(providerCalls,2,'no automatic replay after a lost provider reply');
+      const routineId="507358ef-7913-4082-a0cf-79012f4cc0da";
+      tables.app_rico_routines=[{id:routineId,account:"rozha",kind:"prepare_order",run_at:null,enabled:true,whatsapp_review:false,updated_at:"2026-12-01T06:00:00.000Z"}];
+      assert.equal((await call('rico-routines/'+routineId+'/whatsapp-review',{enabled:true},'PUT')).status,200);
+      assert.equal(tables.app_rico_routines[0].whatsapp_review,true);
+      assert.equal(providerCalls,2,'opting in does not itself send an order');
+      assert.equal((await call('rico-routines/'+routineId,{enabled:false},'PUT')).status,200);
+      assert.equal(tables.app_rico_routines[0].whatsapp_review,false,'pausing clears the separate WhatsApp opt-in');
+      assert.equal((await call('rico-routines/'+routineId+'/whatsapp-review',{enabled:true},'PUT')).status,409);
+      assert.equal(providerCalls,2);
+
+    } finally {
+      globalThis.fetch=originalFetch;
+      for(const key of ['WHATSAPP_OWNER_REVIEW_ENABLED','WHATSAPP_TOKEN','WHATSAPP_PHONE_ID','WHATSAPP_TEST_TO']) delete environment[key];
+    }
+  }
   reset();
   assert.equal((await call('admin/diagnostics',null,'GET',false)).status,401);
   tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';
@@ -132,6 +196,31 @@ try {
   assert.equal(calls.filter(c=>c.name==='app_internal_item_undo').at(-1).args.p_restore,true);
   newResult={error:'undo_expired'};assert.equal((await call('items/restore',{undoId:'12345678-1234-1234-1234-123456789abc'},'POST')).status,409);
   errors.set('app_internal_item_undo',true);assert.equal((await call('items/tomato',{},'DELETE')).status,503);
+  // Countdown: authentication and owner authorization are enforced before the database call.
+  reset();
+  const countdown = 'whats-new/countdown', marker = '12345678-1234-4234-8234-123456789abc';
+  const deadline = new Date(Date.now() + 150_000).toISOString();
+  assert.equal((await call(countdown, null, 'GET', false)).status, 401);
+  tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';
+  newResult = {countdown:null, canManage:false, serverNow:new Date().toISOString()};
+  assert.deepEqual(await (await call(countdown, null, 'GET')).json(), newResult);
+  assert.equal((await call(countdown, {action:'set', expectedVersion:null, endsAt:deadline, account:'rozha'}, 'PUT')).status, 403);
+  assert.equal(calls.filter(c=>c.name==='app_internal_whats_new_countdown').length, 1);
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_whats_new_countdown').args, {p_actor:'yunis',p_action:'read',p_expected_version:null,p_ends_at:null});
+  reset();
+  assert.equal((await call(countdown,{action:'set',endsAt:deadline},'PUT')).status,400);
+  assert.equal((await call(countdown,{action:'set',expectedVersion:null,endsAt:'2026-02-31T12:00:00.000Z'},'PUT')).status,400);
+  assert.equal((await call(countdown,{action:'remove',expectedVersion:null},'PUT')).status,400);
+  assert.equal((await call(countdown,{action:'reset',expectedVersion:'invalid'},'PUT')).status,400);
+  newResult = {countdown:{endsAt:deadline,durationMs:150_000,version:marker},canManage:true,serverNow:new Date().toISOString()};
+  assert.deepEqual(await (await call(countdown,{action:'set',expectedVersion:null,endsAt:deadline},'PUT')).json(),newResult);
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_whats_new_countdown').args,{p_actor:'rozha',p_action:'set',p_expected_version:null,p_ends_at:deadline});
+  newResult={error:'countdown_changed'};
+  assert.equal((await call(countdown,{action:'reset',expectedVersion:marker},'PUT')).status,409);
+  newResult={error:'invalid_countdown'};
+  assert.equal((await call(countdown,{action:'set',expectedVersion:marker,endsAt:deadline},'PUT')).status,400);
+  errors.set('app_internal_whats_new_countdown',true);
+  assert.equal((await call(countdown,null,'GET')).status,503);
   // Low stock alert of one item: a level for a linked item, null for none; never for an unlinked one.
   reset();
   tables.app_items=[{id:'cups',name:'Paper cups',stock_item:'Paper Cups',low_alert:null,low_alerted_at:null},{id:'plain',name:'Plain',stock_item:null,low_alert:null}];
@@ -148,6 +237,27 @@ try {
   assert.equal((await call('items/cups/low-alert',{level:4},'PUT')).status,403,'without Manage items: no');
   reset();newResult={ok:true};
   assert.equal((await call('items/merge',{keepId:'a',removeId:'b'})).status,404,'item merging was removed');
+  reset();
+  tables.app_accounts.push({id:'yunis',roles:['history'],role_label:'Night shift'},{id:'ahmad',roles:[]});
+  const rolesBefore = await (await call('admin/roles',null,'GET')).json();
+  assert.deepEqual(rolesBefore.roleNames,{yunis:'Night shift',ahmad:null});
+  assert.equal(rolesBefore.roleNamesEditable,true);
+  const renameRole = b => call('admin/roles/name',b,'PUT');
+  assert.equal((await renameRole({account:'rozha',name:'Not admin'})).status,400,'Rozh is the fixed admin');
+  for (const name of ['AdMin','A'.repeat(41),'A<B','Bad\u202e label',' ',true])
+    assert.equal((await renameRole({account:'yunis',name})).status,400);
+  assert.deepEqual(await (await renameRole({account:'yunis',name:'  بەشی داواکاری  '})).json(),{name:'بەشی داواکاری'});
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_set_role_label').args,{
+    p_actor:'rozha',p_account:'yunis',p_label:'بەشی داواکاری',p_device:'device-1'});
+  const rolesAfter = await (await call('admin/roles',null,'GET')).json();
+  assert.deepEqual(rolesAfter.yunis,rolesBefore.yunis,'a new name grants nothing');
+  assert.deepEqual(rolesAfter.ahmad,rolesBefore.ahmad);
+  assert.deepEqual(await (await renameRole({account:'yunis',name:null})).json(),{name:null},'restore the default localized label');
+  tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';
+  assert.equal((await renameRole({account:'yunis',name:'Night shift'})).status,403,'staff cannot administer roles, even their own name');
+  assert.equal((await call('admin/roles',null,'GET')).status,403);
+  assert.equal(calls.filter(c=>c.name==='app_internal_set_role_label').length,2,'forbidden writes never reach the role-label RPC');
+  reset();newResult={ok:true};
   const history = groupHistory([{ id: 'archived', sent_at: '2026-10-01T12:00:00Z' }], [
     { order_id: 'archived', supplier_id: null, supplier_name: 'Former supplier A', item_id: 'a', item_name: 'Tomatoes', qty: 2 },
     { order_id: 'archived', supplier_id: null, supplier_name: 'Former supplier B', item_id: 'b', item_name: 'Apples', qty: 3 },

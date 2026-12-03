@@ -1346,6 +1346,48 @@ function ricoReadDraft(){
   return state.account ? lget(ricoDraftKey()) : null;
 }
 
+// Only the direct composer may start an owner-only WhatsApp review send. Other Rico entry
+// points (scheduled prompts, chat retries, suggestions) must never interpret old text as consent.
+let ricoReviewSendBusy = null;
+function ricoReviewSendIntent(text){
+  const command=String(text).normalize('NFC').trim().toLowerCase().replace(/[ \t]+/g,' ').replace(/[.!؟]$/,'');
+  return /^(?:rico,? )?send this order$/.test(command) || /^(?:ریکۆ[،,]? )?ئەم داواکارییە بنێرە$/.test(command)
+    || /^(?:ريكو[،,]? )?[أا]رسل هذا الطلب$/.test(command);
+}
+async function ricoSendDraftForReview(context, photo){
+  const show=message=>showAlert(message,{title:t('ricoReviewSendTitle')});
+  const warn=key=>show(esc(t(key)));
+  if(!ricoContextCurrent(context) || (ricoReviewSendBusy && ricoContextCurrent(ricoReviewSendBusy))) return false;
+  if(!isRozha() || !canDo('send') || rico.viewing){ warn('ricoReviewSendDenied'); return false; }
+  if(photo){ warn('ricoReviewSendPhoto'); return false; }
+  const cart={...state.cart}, items=Object.values(cart);
+  if(!items.length){ warn('ricoReviewSendEmpty'); return false; }
+  const {account,enabled,busy,pending,base,conflicts,revision}=sharedDraft;
+  if(account!==state.account || !enabled || busy || pending || conflicts.length || !Number.isSafeInteger(revision) || revision<0
+    || items.some(q=>!validOrderQuantity(q) || q<=0) || draftChanges(base,cart).length){
+    warn('ricoReviewSendSync'); return false;
+  }
+  ricoReviewSendBusy=context;
+  try{
+    const r=await api('rico/orders/review-send',{method:'POST',body:{cart,revision,language:state.lang},timeout:65000}).catch(()=>null);
+    if(!ricoContextCurrent(context) || r?.stale) return false;
+    if(!r || r.status===0 || r.status>=500){ warn('ricoReviewSendUnknown'); return true; }
+    if(!r.ok){
+      warn(r.status===403 ? 'ricoReviewSendDenied' : r.status===409 ? 'ricoReviewSendSync' : r.status===404 ? 'ricoReviewSendDisabled'
+        : r.status===422 ? 'ricoReviewSendInvalid' : 'ricoReviewSendBlocked');
+      return false;
+    }
+    if(!Array.isArray(r.data?.results) || !r.data.results.length){ warn('ricoReviewSendUnknown'); return true; }
+    const labels=new Map([['sent','ricoReviewSendAccepted'],['duplicate','ricoReviewSendDuplicate'],
+      ['uncertain','ricoReviewSendUncertain'],['failed','ricoReviewSendFailed']]);
+    const rows=r.data.results.map(v=>`<div><b dir="auto">${esc(v?.supplier || t('noSupplier'))}</b>: ${esc(t(v?.error === 'window_closed' ? 'ricoReviewSendWindow' : labels.get(v?.status) || 'ricoReviewSendUncertain'))}</div>`).join('');
+    show(`<p>${esc(t('ricoReviewSendOwnerOnly'))}</p>${rows}`);
+    return true;
+  }finally{
+    if(ricoReviewSendBusy===context) ricoReviewSendBusy=null;
+  }
+}
+
 /* ---------- Events ---------- */
 function attachAssistantEvents(){
   document.getElementById('ricoInboxAll')?.addEventListener('click', openRicoInboxSheet);
@@ -1370,14 +1412,24 @@ function attachAssistantEvents(){
   if(form) form.onsubmit = async e=>{
     e.preventDefault();
     if(rico.streaming){ ricoStop(); return; }
+    if(ricoReviewSendBusy && ricoContextCurrent(ricoReviewSendBusy)) return;
     if(offlineBlocked('offlineRicoNet')) return;   // the message stays in the box
     // A photo alone asks what is in it.
     const photo = rico.photo, text = input.value.trim() || (photo ? t('ricoPhotoAsk') : '');
     if(!text) return;
     const context = ricoContext();
+    const clearComposer=()=>{
+      input.value = ''; input.style.height = 'auto'; form.classList.remove('has-text'); lset(ricoDraftKey(), null);
+      rico.photo = null; ricoRepaintPhoto();
+    };
+    if(ricoReviewSendIntent(text)){
+      // Do not feed commands/results to the AI or retry them through chat history.
+      const used=await withBusy(document.getElementById('ricoSendBtn'),()=>ricoSendDraftForReview(context,photo));
+      if(used && ricoContextCurrent(context) && input.value.trim()===text && rico.photo===photo) clearComposer();
+      return;
+    }
     if(!(await aiConsent()) || !ricoContextCurrent(context)) return;   // the message stays in the box
-    input.value = ''; input.style.height = 'auto'; form.classList.remove('has-text'); lset(ricoDraftKey(), null);
-    rico.photo = null; ricoRepaintPhoto();
+    clearComposer();
     ricoAsk(text, photo ? {photo} : {});
   };
   document.getElementById('ricoNewBtn')?.addEventListener('click', ()=>ricoNewChat());

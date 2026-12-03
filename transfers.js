@@ -10,7 +10,7 @@ const tf = {data:null, loading:false, page:'edit', id:null, formId:null, filter:
 function tfReset(){
   clearTimeout(tf.saveTimer);
   Object.assign(tf, {data:null, loading:false, loadAgain:false, page:'edit', id:null, formId:null, filter:{src:'all'}, saveTimer:0, gen:tf.gen + 1, sending:false, fresh:false,
-    failed:false, copyAt:null, netDown:false, asking:false, smartMode:false});
+    failed:false, copyAt:null, netDown:false, asking:false, smartMode:false, smartYesterdayFallback:null});
 }
 const TF = ()=> globalThis.RicottaTransfers;
 const tfFind = id=> tf.data?.transfers.find(r=>r.id === id) || null;
@@ -53,6 +53,21 @@ function tfDrafted(item, zone, formId){
 }
 const tfDraftedSum = (item, zone, formId)=> tfDrafted(item, zone, formId).reduce((a, d)=>a + d.base, 0);
 function tfLeft(item, zone, formId){ return Math.max(0, TF().available(item, zone) - tfTakenElsewhere(item, zone, formId) - tfDraftedSum(item, zone, formId)); }
+// A missing reading is not a measured zero, even though transfer validation has to allow neither.
+function tfSourceStock(item, zone){
+  const stock = item?.stock;
+  if(!stock || !Object.hasOwn(stock, zone)) return null;
+  const value = stock[zone];
+  if(typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+function tfUnavailableStock(item, zone, left){
+  const measured = tfSourceStock(item, zone);
+  if(measured === null) return 'tfStockUnknown';
+  if(measured <= 0) return 'tfOutOfStock';
+  return left <= 1e-9 ? 'tfReserved' : '';
+}
 /* "5 کیلۆ in a draft to Appetizers" for each draft holding this item; when the line wants more than is
    left because of them, it says to cancel that draft first. */
 function tfDraftWords(item, r, unit){
@@ -103,6 +118,45 @@ const tfDayLabel = day=> day ? formatIraqDateTime(new Date(day + 'T12:00:00+03:0
 const tfToday = ()=> erbilDate(new Date());   // Erbil's day now (a copy kept offline may be from an earlier day)
 const tfDayBefore = day=>{ const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 const tfYesterday = ()=> tfDayBefore(tfToday());
+const tfDraftDay = r=>{
+  const written = r.dayPickedOn || erbilDate(new Date(r.createdAt || Date.now()));
+  return r.yesterday ? tfDayBefore(written) : written;
+};
+const tfSmartYesterdayKey = ()=> 'tfSmartYesterday:' + state.account;
+const tfSmartYesterday = ()=> !!state.account && (tf.smartYesterdayFallback ?? (lget(tfSmartYesterdayKey()) === true));
+const tfDateLocked = ()=> tf.asking || tf.sending;
+function tfSetYesterday(r, on){
+  if(tfDateLocked()) return false;
+  // Manual selection is one draft only. Smart's switch is also this account's local preference.
+  if(tf.smartMode && state.account) tf.smartYesterdayFallback = lset(tfSmartYesterdayKey(), on) ? null : on;
+  r.modeDateDefault = !!tf.smartMode && !r.pendingSend;
+  r.yesterday = on;
+  r.dayPickedOn = on ? tfToday() : null;
+  return true;
+}
+function tfUseMode(r, smart){
+  if(tfDateLocked() || !!tf.smartMode === smart) return false;
+  tf.smartMode = smart;
+  const yesterday = smart && tfSmartYesterday();
+  // A mode-provided date can follow the mode; an explicit manual date, saved draft, or retry cannot.
+  if(r.modeDateDefault && !r.pendingSend && r.yesterday !== yesterday){
+    r.yesterday = yesterday;
+    r.dayPickedOn = yesterday ? tfToday() : null;
+    return true;
+  }
+  return false;
+}
+function tfRefreshBlankYesterday(r){
+  // Roll Erbil's date forward only for an untouched, mode-seeded form. In-progress and queued
+  // drafts keep the day they were written for and the existing send review handles a rollover.
+  if(!tf.smartMode || !r.modeDateDefault || !r.yesterday || r.pendingSend || !tfIsEmpty(r) || tfDateLocked()) return false;
+  const today = tfToday();
+  if(r.dayPickedOn === today) return false;
+  r.dayPickedOn = today;
+  return true;
+}
+const tfPickedYesterdayText = r=> t('tfYesterdayOn')(tfDayLabel(tfDraftDay(r)));
+const tfSmartDateText = r=> r.yesterday ? t('tfForDay')(tfDayLabel(tfDraftDay(r))) : '';
 
 async function tfLoad(quiet = false){
   // Asked again while one is on its way: read once more after it (see rrLoad).
@@ -226,8 +280,10 @@ function tfNextDraft(r){
   const zones = TF().zonesOf(tf.data.catalog).filter(z=>z !== 'Main Storage');
   const index = zones.indexOf(r.to);
   const to = index >= 0 ? zones[index + 1] : '';
+  const yesterday = tf.smartMode && tfSmartYesterday(), targetDay = yesterday ? tfYesterday() : tfToday();
   const existing = to && tf.smartMode && tf.data.transfers.find(x=>x.id !== r.id && x.by === state.account &&
-    x.status === 'draft' && !x.pendingSend && x.from === r.from && x.to === to && x.yesterday === r.yesterday && x.lines.some(line=>line.item));
+    x.status === 'draft' && !x.pendingSend && x.from === r.from && x.to === to && x.yesterday === yesterday &&
+    tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
   if(existing){ existing.smartRouteLocked = true; tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
   tfNewDraft(null, true, tf.smartMode ? {to} : null);
 }
@@ -242,7 +298,9 @@ function tfNewDraft(copyOf, draw = true, next = null){
   const from = src.from || (zones.includes('Main Storage') ? 'Main Storage' : '');
   const lines = (src.lines || []).map(l=>({...l}));
   if(!lines.length) lines.push({item:'', unit:'', qty:null});
-  const r = tfDraftRecord(from, src.to || next?.to || '', false, lines, null);
+  const yesterday = !!tf.smartMode && tfSmartYesterday();
+  const r = tfDraftRecord(from, src.to || next?.to || '', yesterday, lines, yesterday ? tfToday() : null);
+  r.modeDateDefault = true;
   r.nextDefaults = !!next;
   r.smartRouteLocked = !!next?.to && tf.smartMode;
   tf.data.transfers.unshift(r);
@@ -358,15 +416,17 @@ function tfSmartPanel(r, ready){
     <label for="tfSmartEntry">${esc(t('tfSmartEntry'))}</label>
     <input type="text" id="tfSmartEntry" class="rr-input" maxlength="250" value="${esc(r.smartText || '')}" placeholder="${esc(t('tfSmartExample'))}"
       autocomplete="off" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tfSmartMatches"
-      dir="ltr" aria-describedby="tfSmartHelp tfSmartStatus" ${ready ? '' : 'disabled'}>
+      dir="ltr" aria-describedby="tfSmartHelp tfSmartDate tfSmartStatus" ${ready ? '' : 'disabled'}>
     <small id="tfSmartHelp">${esc(t('tfSmartHint'))} <button type="button" class="tf-command-guide" data-tf-command-guide>/help</button></small>
     <span class="tf-command-token" id="tfCommandToken" hidden></span>
+    <small id="tfSmartDate" role="status"${r.yesterday ? '' : ' hidden'}>${esc(tfSmartDateText(r))}</small>
     <div id="tfSmartStatus" class="tf-smart-status" role="status">${esc(r.smartAdded ? t('tfSmartMatched') + ' · ' + r.smartAdded : '')}</div>
     <div id="tfSmartMatches" role="listbox" aria-label="${esc(t('rrSearchItem'))}"></div>
     <div id="tfSmartChoices"></div>
     ${suggested.length ? `<div class="tf-smart-suggestions"><b>${esc(t('tfSmartSuggestions'))}</b><small>${esc(t('tfSmartSuggestionsHint')(r.to))}</small>
       <div>${suggested.map(({item, amount})=>`<button type="button" class="btn btn-ghost" data-tf-suggestion="${esc(`${item.name} ${amount.qty} ${amount.unit}`)}">
         <bdi>${esc(item.name)} · ${esc(tfQty(amount.qty) + ' ' + amount.unit)}</bdi></button>`).join('')}</div></div>` : ''}</div>
+    <div class="tf-rico-dock" data-tf-rico-dock hidden></div>
     <aside class="tf-smart-review" aria-label="${esc(t('tfSmartAdded'))}">
       <div><b>${esc(t('tfSmartAdded'))}</b><span class="rr-count">${esc(t('rrItemCount')(added.length))}</span></div>
       ${added.length ? `<ul>${added.map(({line,i})=>{
@@ -382,13 +442,13 @@ function tfUnfinishedSmart(r){
   toast(t('tfSmartUnfinished'), 'warn');
   return true;
 }
-const TF_COMMANDS = ['help','repeat','undo','draft','ok','related','find','supplier'];
+const TF_COMMANDS = ['help','repeat','undo','draft','ok','related','find','supplier','yesterday'];
 const TF_COMMAND_EXAMPLES = ['Orange half','Orange usual','Orange leave 5 kg','Orange split Appetizers & Minibar','Orange + 2 kg'];
 function tfSmartCommandInput(value){
   const text = value.trim();
   if(/^repeat last transfer$/i.test(text)) return {name:'repeat', query:''};
   const match = text.match(/^\/?([a-z]+)(?:\s+(.*))?$/i);
-  if(!match || (!text.startsWith('/') && (!TF_COMMANDS.includes(match[1].toLowerCase()) || (match[2] && !/^(?:related|find|supplier)$/i.test(match[1]))))) return null;
+  if(!match || (!text.startsWith('/') && (match[1].toLowerCase() === 'yesterday' || !TF_COMMANDS.includes(match[1].toLowerCase()) || (match[2] && !/^(?:related|find|supplier)$/i.test(match[1]))))) return null;
   return {name:match[1].toLowerCase(), query:match[2] || ''};
 }
 function tfSmartSplitZones(command, r){
@@ -557,7 +617,7 @@ function tfBindSmart(r, changed, go){
   };
   let options = [], active = -1;
   const setActive = index=>{
-    active = index;
+    active = options[index] && !options[index].disabled ? index : -1;
     matches.querySelectorAll('[role=option]').forEach((el,i)=>el.setAttribute('aria-selected', String(i === active)));
     if(active < 0) entry.removeAttribute('aria-activedescendant');
     else entry.setAttribute('aria-activedescendant', 'tfSmartMatch' + active);
@@ -573,6 +633,12 @@ function tfBindSmart(r, changed, go){
     ${TF_COMMAND_EXAMPLES.map((example,i)=>`<dt>${esc(example)}</dt><dd>${esc(t('tfCommand_example_' + i))}</dd>`).join('')}</dl>`,
     t('tfCommand_help'), {returnFocus:entry});
   const runCommand = (name, query)=>{
+    if(name === 'yesterday'){
+      if(query || !tfSetYesterday(r, true)) return;
+      r.smartText = ''; r.smartAdded = '';
+      changed(true); go('tfSmartEntry');
+      return;
+    }
     const previousText = r.smartText;
     r.smartText = '';
     const clear = ()=>refill('');
@@ -633,7 +699,7 @@ function tfBindSmart(r, changed, go){
         const rest = split.first ? split.first + ' & ' + zone : zone + ' & ';
         refill(input.name + ' split ' + rest);
       }}))
-      : command || text === '/' ? TF_COMMANDS.filter(name=>name.startsWith(command?.name || '')).map(name=>({
+      : command || text === '/' ? TF_COMMANDS.filter(name=>name.startsWith(command?.name || '') && (name !== 'yesterday' || !command?.query)).map(name=>({
         label:'/' + name, hint:t('tfCommand_' + name),
         complete:'/' + name + (command?.query ? ' ' + command.query : ''), action:()=>runCommand(name, command?.query),
       })) : null;
@@ -664,20 +730,31 @@ function tfBindSmart(r, changed, go){
         return;
       }
     }
-    matches.innerHTML = options.map(({item},i)=>{
-      const left = available(item), counting = TF().inCounting(item, left, true);
+    matches.innerHTML = options.map((option,i)=>{
+      const {item} = option, left = available(item), counting = TF().inCounting(item, left, true);
+      const stockReason = tfUnavailableStock(item, r.from, left);
+      option.disabled = stockReason;
       const quantity = `${tfQty(counting.qty)} ${counting.unit}`;
-      const interpreted = result.line && result.item === item ? `${tfQty(result.line.qty)} ${result.line.unit}` : '';
-      const unavailable = left <= 1e-9 || (interpreted && result.line.qty * result.factor > left + 1e-9);
-      return `<div id="tfSmartMatch${i}" role="option" aria-selected="false" data-tf-match="${i}"${tfSmartStockCommand(text) || result.increment ? ' class="tf-command-choice"' : ''}><bdi class="tf-match-name">${esc(item.name)}</bdi><span class="tf-match-amounts"><small class="tf-smart-stock${unavailable ? ' short' : ''}">${esc(t('tfAvailLabel'))} <bdi dir="ltr">${esc(quantity)}</bdi></small>${interpreted ? `<small class="tf-match-amount">${esc(t('tfSmartAddAmount'))} <bdi dir="ltr">${esc(interpreted)}</bdi></small>` : ''}</span></div>`;
+      const interpreted = !stockReason && result.line && result.item === item ? `${tfQty(result.line.qty)} ${result.line.unit}` : '';
+      const unavailable = stockReason || (interpreted && result.line.qty * result.factor > left + 1e-9);
+      return `<div id="tfSmartMatch${i}" role="option" aria-selected="false" aria-disabled="${!!stockReason}" data-tf-match="${i}"${tfSmartStockCommand(text) || result.increment ? ' class="tf-command-choice"' : ''}><bdi class="tf-match-name">${esc(item.name)}</bdi><span class="tf-match-amounts"><small class="tf-smart-stock${unavailable ? ' short' : ''}">${stockReason ? esc(t(stockReason)) : `${esc(t('tfAvailLabel'))} <bdi dir="ltr">${esc(quantity)}</bdi>`}</small>${interpreted ? `<small class="tf-match-amount">${esc(t('tfSmartAddAmount'))} <bdi dir="ltr">${esc(interpreted)}</bdi></small>` : ''}</span></div>`;
     }).join('');
     setActive(result.item ? options.findIndex(option=>option.item === result.item) : -1);
     entry.setAttribute('aria-expanded', String(!!options.length));
+  };
+  const showBlocked = option=>{
+    status.className = 'tf-smart-status bad';
+    status.textContent = t(option.disabled);
+    const note = option.disabled === 'tfReserved' && option.item ? tfDraftWords(option.item, r) : '';
+    if(note) status.textContent += ' · ' + note;
   };
   const add = (selectedUnit, picked)=>{
     if(!entry.isConnected || tfFind(tf.id) !== r || entry.disabled || !entry.value.trim()) return;
     stock.clear();
     const result = tfSmartMatch(entry.value, items, linked, selectedUnit, picked, available, r);
+    const blockedItem = result.item || (picked && items.find(item=>item.name === picked));
+    const disabled = blockedItem && tfUnavailableStock(blockedItem, r.from, available(blockedItem));
+    if(disabled){ showBlocked({item:blockedItem, disabled}); return; }
     if(picked && result.error === 'tfSmartFormat'){
       entry.value = picked + ' ';
       entry.oninput();
@@ -716,13 +793,21 @@ function tfBindSmart(r, changed, go){
         const select = choices.querySelector('select'), text = entry.value;
         select.onchange = ()=>{ if(entry.value === text && select.value) add(select.value, item.name); };
         enhanceSelects(choices);
+        select._selBtn.scrollIntoView({block:'nearest',behavior:'instant'});
         select._selBtn.focus({preventScroll:true});
-        openSelPop(select);
+        // An error adds this selector below the composer, which may scroll into view.
+        // Keep the options tethered to it instead of closing on that initial scroll.
+        openSelPop(select, {followAnchor:true});
         return;
       }
       const manual = document.createElement('button');
       manual.type = 'button'; manual.className = 'btn btn-ghost'; manual.textContent = t('tfManual');
-      manual.onclick = ()=>{ r.smartText = ''; tf.smartMode = false; tfKeep(); render(); go('tfItem' + (index < 0 ? 0 : index)); };
+      manual.onclick = ()=>{
+        if(tfDateLocked()) return;
+        r.smartText = '';
+        if(tfUseMode(r, false)) changed(true); else { tfKeep(); render(); }
+        go('tfItem' + (index < 0 ? 0 : index));
+      };
       choices.append(manual);
       return;
     }
@@ -757,6 +842,10 @@ function tfBindSmart(r, changed, go){
       const next = caret + (boundary >= 0 && caret > boundary ? 1 : 0);
       entry.setSelectionRange(next, next);
     }
+    if(tfRefreshBlankYesterday(r)){
+      document.getElementById('tfSmartDate').textContent = tfSmartDateText(r);
+      document.getElementById('tfYestHint').textContent = tfPickedYesterdayText(r);
+    }
     r.smartText = plain;
     r.smartAdded = ''; tfKeep();
     status.textContent = ''; status.className = 'tf-smart-status'; choices.replaceChildren();
@@ -765,6 +854,7 @@ function tfBindSmart(r, changed, go){
   };
   const selectMatch = index=>{
     const option = options[index];
+    if(option?.disabled){ showBlocked(option); return; }
     if(option?.action){ option.action(); return; }
     const item = option?.item;
     if(item){ entry.focus({preventScroll:true}); add(null, item.name); }
@@ -781,16 +871,21 @@ function tfBindSmart(r, changed, go){
       if(option.complete) refill(option.complete);
       else option.action();
     } else if(options.length && ['Tab','ArrowDown','ArrowUp'].includes(e.key)){
-      // Allow Tab to exit at either end, and when the single exact result is already selected.
+      // Keyboard navigation skips unavailable options; Tab still leaves at the end.
       const step = e.shiftKey || e.key === 'ArrowUp' ? -1 : 1;
-      const next = active < 0 ? (step > 0 ? 0 : options.length - 1) : active + step;
-      if(e.key === 'Tab' && (next < 0 || next >= options.length)) return;
-      e.preventDefault();
-      setActive((next + options.length) % options.length);
+      let i = active < 0 ? (step > 0 ? 0 : options.length - 1) : active + step;
+      for(let tried = 0; tried < options.length; tried++, i += step){
+        if(e.key === 'Tab' && (i < 0 || i >= options.length)) return;
+        const next = (i + options.length) % options.length;
+        if(!options[next].disabled){ e.preventDefault(); setActive(next); return; }
+      }
     } else if(e.key === 'Enter'){
       e.preventDefault();
       if(active >= 0) selectMatch(active);
-      else if(options.length) setActive(0);
+      else if(options.length){
+        if(options[0].disabled) showBlocked(options[0]);
+        else setActive(0);
+      }
       else add();
     }
   };
@@ -807,6 +902,7 @@ function tfBindSmart(r, changed, go){
 
 function renderTransferEdit(){
   const r = tfFind(tf.id); if(!r){ tf.page = 'edit'; tf.formId = null; return renderTransfers(); }
+  tfRefreshBlankYesterday(r);
   const cat = tf.data.catalog, need = tfNeedByItem(r);
   const opt = (v, label, on)=>`<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   const ready = r.from && r.to && r.from !== r.to;
@@ -846,7 +942,7 @@ function renderTransferEdit(){
       <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p>`}
     </section>
     <div class="tf-yest${r.yesterday ? ' on' : ''}">
-      <span><b id="tfYestLabel">${esc(t('tfYesterday'))}</b><small id="tfYestHint">${esc(r.yesterday ? t('tfYesterdayOn')(tfDayLabel(tfYesterday())) : t('tfYesterdayHint'))}</small></span>
+      <span><b id="tfYestLabel">${esc(t('tfYesterday'))}</b><small id="tfYestHint">${esc(r.yesterday ? tfPickedYesterdayText(r) : t('tfYesterdayHint'))}</small></span>
       <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>
     <div class="rr-sum">
       <div class="rr-sum-total"><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small></div>
@@ -856,7 +952,7 @@ function renderTransferEdit(){
     ${tfBelow()}
   </div>`;
 }
-const tfIsEmpty = r=> !r.smartText && (r.nextDefaults || (!r.to && !r.yesterday)) && !r.lines.some(l=>l.item || l.qty);
+const tfIsEmpty = r=> !r.smartText && (r.nextDefaults || (!r.to && (!r.yesterday || r.modeDateDefault))) && !r.lines.some(l=>l.item || l.qty);
 function tfSaveSoon(r){ r.dirty = true; r.edits = (r.edits || 0) + 1; tfKeep(); clearTimeout(tf.saveTimer); tf.saveTimer = setTimeout(()=>tfSaveDraft(r), 600); }
 function tfSaveDraft(r){
   clearTimeout(tf.saveTimer);
@@ -878,12 +974,19 @@ function attachTransferEdit(){
   const r = tfFind(tf.id); if(!r) return;
   const cat = tf.data.catalog, zones = TF().zonesOf(cat);
   const repaint = ()=>{ const top = scrollBox().scrollTop; render(); scrollBox().scrollTop = top; };
-  const changed = (redraw = false)=>{ if(!r.nextDefaults || r.lines.some(l=>l.item || l.qty)) tfSaveSoon(r); if(redraw) repaint(); };
+  const changed = (redraw = false)=>{
+    if((!r.nextDefaults || r.lines.some(l=>l.item || l.qty)) && (r.version || !r.modeDateDefault || !tfIsEmpty(r))) tfSaveSoon(r);
+    if(redraw) repaint();
+  };
   const go = id=>{ const el = document.getElementById(id); if(!el) return; el.focus({preventScroll:true}); if(!el.matches('[role=combobox]')) el.select?.(); rrReveal(el); };
   const firstBox = ()=>tf.smartMode ? 'tfSmartEntry' : 'tfItem' + Math.max(0, r.lines.findIndex(l=>!l.item));
-  document.querySelectorAll('[data-tf-mode]').forEach(b=>b.onclick = ()=>{ tf.smartMode = b.dataset.tfMode === 'smart';
-    if(!tf.smartMode && r.nextDefaults && tfIsEmpty(r)){ r.to = ''; r.yesterday = false; r.dayPickedOn = null; r.nextDefaults = false; }
-    repaint(); });
+  document.querySelectorAll('[data-tf-mode]').forEach(b=>b.onclick = ()=>{
+    if(tfDateLocked()) return;
+    const dateChanged = tfUseMode(r, b.dataset.tfMode === 'smart');
+    if(!tf.smartMode && !r.pendingSend && r.nextDefaults && tfIsEmpty(r)){ r.to = ''; r.nextDefaults = false; }
+    if(dateChanged && !tfIsEmpty(r)) tfSaveSoon(r);
+    repaint();
+  });
   if(tf.smartMode) tfBindSmart(r, changed, go);
   // From, then To (never the same storage), then the first item.
   rrComboBind(document.getElementById('tfFrom'), zones, (v, again)=>{
@@ -898,17 +1001,21 @@ function attachTransferEdit(){
     if(!again && v !== r.to){ r.to = v; changed(true); }
     go(firstBox());
   });
-  // Items: only what the From storage has, with how much it has.
-  const names = r.from ? TF().itemsIn(cat, r.from).map(i=>i.name).sort((a, b)=>a.localeCompare(b)) : [];
+  // Leave the initial list unchanged, but include measured zero stock in typed search results.
+  const byName = (a,b)=>a.localeCompare(b);
+  const names = r.from ? TF().itemsIn(cat, r.from).map(i=>i.name).sort(byName) : [];
+  const emptyNames = r.from ? cat.titems.filter(i=>tfSourceStock(i, r.from) === 0).map(i=>i.name).sort(byName) : [];
   document.querySelectorAll('[data-l-item]').forEach(inp=>{
     const i = +inp.dataset.lItem;
     const stockOf = n=>{
       const it = tfItem(n); if(!it) return '';
       const left = tfLeftForOtherLines(it, r, i), c = TF().inCounting(it, left, true);
+      const reason = tfUnavailableStock(it, r.from, left);
+      if(reason && reason !== 'tfReserved') return t(reason);
       return [tfQty(c.qty) + ' ' + c.unit, tfDraftWords(it, r), ...(left <= 1e-9 ? [t('tfReserved')] : [])].filter(Boolean).join(' · ');
     };
-    const blocked = n=>{ const item = tfItem(n); return !item || tfLeftForOtherLines(item, r, i) <= 1e-9; };
-    rrComboBind(inp, ()=>tfItemChoices(names, r, i), (v, again)=>{
+    const blocked = n=>{ const item = tfItem(n); return !item || !!tfUnavailableStock(item, r.from, tfLeftForOtherLines(item, r, i)); };
+    rrComboBind(inp, q=>tfItemChoices(q ? [...names, ...emptyNames] : names, r, i), (v, again)=>{
       const l = r.lines[i]; if(!l || blocked(v)) return;
       if(!again && v !== l.item){
         l.item = v;
@@ -945,9 +1052,10 @@ function attachTransferEdit(){
   document.querySelectorAll('[data-l-del]').forEach(b=>b.onclick = ()=>{ r.lines.splice(+b.dataset.lDel, 1); if(!r.lines.length) r.lines.push({item:'', unit:'', qty:null}); changed(true); });
   document.getElementById('tfAdd')?.addEventListener('click', ()=>addLine());
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick = ()=>addLine(+b.dataset.add));
-  // Only the switch itself changes the date, including when focused by keyboard.
+  // The switch works in both modes; /yesterday is also available in Smart Transfer.
   document.getElementById('tfYest').onclick = ()=>{
-    r.yesterday = !r.yesterday; r.dayPickedOn = r.yesterday ? tfToday() : null; changed(true);
+    if(!tfSetYesterday(r, !r.yesterday)) return;
+    changed(true);
     document.getElementById('tfYest')?.focus({preventScroll:true});
   };
   document.getElementById('tfDiscard').onclick = async ()=>{
@@ -959,7 +1067,7 @@ function attachTransferEdit(){
   };
   document.getElementById('tfSend').onclick = ()=>tfSend(r);
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
-  document.getElementById('tfKeepDraft').onclick = ()=>{ if(tfIsEmpty(r) || tfUnfinishedSmart(r)) return; r.dirty = true; tfKeep(); tfSaveDraft(r); toast(t('rrDraftKept')); tfNextDraft(r); };
+  document.getElementById('tfKeepDraft').onclick = ()=>{ if(tfIsEmpty(r) || tfUnfinishedSmart(r)) return; r.modeDateDefault = false; r.dirty = true; tfKeep(); tfSaveDraft(r); toast(t('rrDraftKept')); tfNextDraft(r); };
   document.onkeydown = e=>{
     if(state.view !== 'transfers' || tf.page !== 'edit'){ document.onkeydown = null; return; }
     if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); document.activeElement?.blur?.(); tfSend(r); return; }
@@ -1009,14 +1117,13 @@ function tfWarnText(w, r){
   if(w.code === 'unusual') return tfLineLabel(w, r) + ': ' + t('tfWarnUnusual')(rrNum(w.times, 1)) + (w.usual ? ' ' + (w.zone ? t('tfUsuallyZone')(w.zone, qtyU(tfQty(w.usual.qty), w.usual.unit)) : t('tfUsually')(qtyU(tfQty(w.usual.qty), w.usual.unit))) : '');
   if(w.code === 'unusualLow') return tfLineLabel(w, r) + ': ' + (w.zone ? t('tfWarnLowZone')(w.zone, qtyU(tfQty(w.usual.qty), w.usual.unit)) : t('tfWarnLow')(qtyU(tfQty(w.usual.qty), w.usual.unit)));
   if(w.code === 'newRoute') return tfLineLabel(w, r) + ': ' + t('tfWarnRoute')(w.from, w.to) + (w.usualTo?.length ? ' ' + t('tfUsuallyTo')(w.usualTo.join(', ')) : '');
-  if(w.code === 'yesterday') return t('tfYesterdayOn')(tfDayLabel(tfYesterday()));
+  if(w.code === 'yesterday') return r ? tfPickedYesterdayText(r) : t('tfYesterdayOn')(tfDayLabel(tfYesterday()));
   return '';
 }
 const tfBatchDrafts = ()=>tfFiltered(tf.data.transfers).filter(r=>r.status === 'draft' && !r.pendingSend && r.id !== tf.id && !tfIsEmpty(r))
   .sort((a, b)=>Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
 function tfBatchDay(r, today){
-  const written = r.dayPickedOn || erbilDate(new Date(r.createdAt || Date.now()));
-  const meant = r.yesterday ? tfDayBefore(written) : written;
+  const meant = tfDraftDay(r);
   return meant === today ? 'today' : meant === tfDayBefore(today) ? 'yesterday' : '';
 }
 const tfLinesToSend = r=>r.lines.filter(l=>l.item || l.qty);
@@ -1087,6 +1194,7 @@ async function tfQueueReviewedDrafts(rows, days, today){
     }
     r.yesterday = days[i] === 'yesterday';
     r.dayPickedOn = today;
+    r.modeDateDefault = false;
     r.dirty = true;
     tfKeep();
     const edits = r.edits;
@@ -1136,16 +1244,16 @@ async function tfSendNow(r, keepForm, gen){
   }
   // Written on an earlier day (with no connection, or a draft kept overnight): which day it counts on is
   // asked, because Ricotta Restaurant can record only today or yesterday.
-  const written = r.dayPickedOn || erbilDate(new Date(r.createdAt || Date.now())), meant = r.yesterday ? tfDayBefore(written) : written;
+  const meant = tfDraftDay(r);
   if(meant !== reviewDay && r.dayPickedOn !== reviewDay){
     if(meant === tfDayBefore(reviewDay)){
       const forYesterday = await showConfirm(esc(t('tfWrittenEarlier')(tfDayLabel(meant))), {title:t('tfWhichDay'), okLabel:t('tfForYesterdayBtn'), cancelLabel:t('tfForTodayBtn'), okClass:'btn-primary', enter:true});
       if(gen !== tf.gen) return false;
-      r.yesterday = forYesterday; r.dayPickedOn = reviewDay; tfSaveSoon(r);
+      r.yesterday = forYesterday; r.dayPickedOn = reviewDay; r.modeDateDefault = false; tfSaveSoon(r);
       if(forYesterday) c.warnings.some(w=>w.code === 'yesterday') || c.warnings.push({code:'yesterday'});
       else c.warnings = c.warnings.filter(w=>w.code !== 'yesterday');
     } else if(!await showConfirm(esc(t('tfTooOld')(tfDayLabel(meant))), {title:t('tfWhichDay'), okLabel:t('tfForTodayBtn'), okClass:'btn-primary'})) return false;
-    else { if(gen !== tf.gen) return false; r.yesterday = false; r.dayPickedOn = reviewDay; tfSaveSoon(r); c.warnings = c.warnings.filter(w=>w.code !== 'yesterday'); }
+    else { if(gen !== tf.gen) return false; r.yesterday = false; r.dayPickedOn = reviewDay; r.modeDateDefault = false; tfSaveSoon(r); c.warnings = c.warnings.filter(w=>w.code !== 'yesterday'); }
   }
   // Record for yesterday was selected with the switch; everything else is read and confirmed here.
   const ask = c.warnings.filter(w=>w.code !== 'yesterday');
@@ -1154,7 +1262,7 @@ async function tfSendNow(r, keepForm, gen){
   if(ask.length && !await showConfirm(tfSummary(r, ask.map(w=>tfWarnText(w, r))), {title:t('rrCheckThese'), okLabel:t('rrSendAnyway'), okClass:'btn-primary', enter:true, wide:true})) return false;
   if(gen !== tf.gen) return false;
   // No connection: kept here, waiting to send; the form is free for the next one.
-  const parkIt = ()=>{ r.pendingSend = true; r.dirty = true; tfKeep(); toast(t('rrSavedOffline'), 'warn'); if(!keepForm) tfNextDraft(r); else render(); };
+  const parkIt = ()=>{ r.pendingSend = true; r.modeDateDefault = false; r.dirty = true; tfKeep(); toast(t('rrSavedOffline'), 'warn'); if(!keepForm) tfNextDraft(r); else render(); };
   if(tfToday() !== reviewDay){ toast(t('tfBatchChanged'), 'warn'); return false; }
   if(rrOffline()) return parkIt();
   tf.sending = true;
@@ -1174,7 +1282,7 @@ async function tfSendNow(r, keepForm, gen){
 /* A transfer at a glance for the approve and check boxes: From → To, how many items and the day, then
    anything to check, each named by its item. */
 function tfSummary(r, ws){
-  const day = r.yesterday ? t('tfForDay')(tfDayLabel(r.forDay || tfYesterday())) : t('tfToday');
+  const day = r.yesterday ? t('tfForDay')(tfDayLabel(r.forDay || tfDraftDay(r))) : t('tfToday');
   return `<div class="cf-sum"><div class="cf-route"><b dir="auto">${esc(r.from || '')}</b><span aria-hidden="true">→</span><b dir="auto">${esc(r.to || '')}</b></div>
     <div class="cf-meta">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))} · ${esc(day)}</div></div>
     ${ws.length ? `<ul class="cf-list">${ws.map(w=>`<li dir="auto">${esc(w)}</li>`).join('')}</ul>` : ''}`;

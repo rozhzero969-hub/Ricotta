@@ -11,14 +11,20 @@ export type RoutineKind = "remind" | "prepare_order" | "ask";
 export type Routine = {
   id: string; account: string; kind: RoutineKind; text: string; supplier_ids: string[];
   time: string; days: number[]; enabled: boolean; last_run_day: string | null;
+  whatsapp_review?: boolean;  // separate, explicit opt-in; restricted to the owner’s prepared orders
   run_at?: string | null;   // a one-off reminder: when; removed once it has fired
   message?: { en: string; ku: string; ar: string } | null;   // Rico's own words for when it comes
   created_at?: string; updated_at?: string;
+};
+export type ScheduledWhatsAppReview = {
+  routineId: string; supplierId: string; supplierName: string; day: string; updatedAt: string;
+  deadlineMs: number; lines: { itemId: string; qty: number }[];
 };
 export type Now = { date: string; minutes: number; weekday: number };
 export type Words = { en: string; ku: string; ar: string };
 
 export const MAX_ROUTINES = 20;          // per account
+export const WHATSAPP_REVIEW_WINDOW_MS = 5 * 60_000;
 export const RUN_WINDOW_MIN = 3 * 60;    // a missed tick still runs it up to 3 hours late, never later
 export const ONCE_MIN_S = 10, ONCE_MAX_DAYS = 30;   // a one-off reminder: 10 seconds to 30 days ahead
 const OFFSET = "+03:00";
@@ -137,6 +143,7 @@ export type RunDeps = {
   history: () => Promise<{ orders: PastOrder[]; available: Set<string>; suppliers: Map<string, string> }>;
   /* A push to this account's signed-in phones only. */
   notify: (account: string, words: Words, tag: string) => Promise<unknown>;
+  whatsappReview?: (review: ScheduledWhatsAppReview) => Promise<{ status: string; error?: string }>;
 };
 
 /* Runs every routine that is due, once each. A routine is claimed (last_run_day set to today) before it
@@ -205,6 +212,15 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
       return out;
     }
     const past = await history();
+    const reviews: ScheduledWhatsAppReview[] = [];
+    const day = deps.now.date, scheduled = Date.parse(`${day}T${r.time}:00${OFFSET}`);
+    const edited = Date.parse(r.updated_at ?? "");
+    const nowMs = (deps.nowMs ?? Date.now());
+    const deadlineMs = scheduled + WHATSAPP_REVIEW_WINDOW_MS;
+    // Opting in or editing after the scheduled time starts on the next occurrence.
+    const review = deps.whatsappReview && r.kind === "prepare_order" && r.account === "rozha"
+      && r.whatsapp_review === true && !r.run_at && r.updated_at && Number.isFinite(edited) && edited <= scheduled
+      && scheduled <= nowMs && nowMs < deadlineMs;
     for (const sid of r.supplier_ids) {
       const name = (past.suppliers.get(sid) ?? "").slice(0, 60);
       if (!name) continue;   // the supplier was deleted
@@ -230,6 +246,31 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
         ar: `${iso(name)}: طلب اليوم جاهز للمراجعة.`,
       }, `ricotta-${k}`);
       out.push({ id: r.id, kind: r.kind, supplier: sid, lines: n });
+      if (review && r.updated_at) reviews.push({ routineId: r.id, supplierId: sid, supplierName: name, day, updatedAt: r.updated_at, deadlineMs, lines });
+    }
+    // Save every in-app draft and run its usual push first. Review failures must not alter that flow,
+    // clear the existing once-per-day claim, or cause another attempt after an ambiguous send.
+    for (const review of reviews) {
+      if ((deps.nowMs ?? Date.now()) >= review.deadlineMs) break;
+      const result = await deps.whatsappReview!(review).catch(() => ({ status: "uncertain", error: undefined }));
+      out.push({ id: r.id, supplier: review.supplierId, whatsappReview: result.status });
+      if (["failed", "partial", "uncertain"].includes(result.status) || result.error === "window_closed") {
+        // Report to the owner only. Never put a provider error, phone number, or the review content in this note.
+        const message = result.error === "window_closed" ? {
+          en: "WhatsApp review wasn't sent. Message the Ricotta test number to open the chat. Your order draft is still in Rico.",
+          ku: "پێداچوونەوە لە واتسئاپ نەنێردرا. پەیامێک بۆ ژمارەی تاقیکردنەوەی ریکۆتا بنێرە بۆ کردنەوەی گفتوگۆکە. ڕەشنووسی داواکارییەکەت هەر لە ریکۆیە.",
+          ar: "لم تُرسل مراجعة واتساب. راسل رقم ريكوتا التجريبي لفتح المحادثة. ما زالت مسودة الطلب موجودة في ريكو.",
+        } : result.status === "uncertain" || result.status === "partial" ? {
+          en: "WhatsApp review delivery couldn't be fully confirmed. Check your WhatsApp before trying again. Your order draft is still in Rico.",
+          ku: "گەیشتنی پێداچوونەوە لە واتسئاپ بە تەواوی پشتڕاست نەکرایەوە. پێش دووبارە هەوڵدانەوە واتسئاپەکەت بپشکنە. ڕەشنووسی داواکارییەکەت هەر لە ریکۆیە.",
+          ar: "تعذر تأكيد وصول مراجعة واتساب بالكامل. تحقق من واتساب قبل المحاولة مجدداً. ما زالت مسودة الطلب موجودة في ريكو.",
+        } : {
+          en: "WhatsApp review wasn't sent. Your order draft is still in Rico.",
+          ku: "پێداچوونەوە لە واتسئاپ نەنێردرا. ڕەشنووسی داواکارییەکەت هەر لە ریکۆیە.",
+          ar: "لم تُرسل مراجعة واتساب. ما زالت مسودة الطلب موجودة في ريكو.",
+        };
+        await inbox(db, "rozha", "routine", message, `${key}|${review.supplierId}|whatsapp-status`, null).catch(() => {});
+      }
     }
   }
   return out;

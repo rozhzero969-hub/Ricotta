@@ -182,10 +182,20 @@ export function macPlan(h: any, account: string) {
    but doesn't override a new explicit item or period. Only use person-written turns, not model text. */
 const supplierFollowup = (s: string) => /^(?:so |and |but )?(?:how (?:many|much) )?from\s+.+?(?:\s+only)?[?.!]*$/iu.test(s.trim());
 const requestedItem = (s: string) => s.match(/\b(?:how (?:many|much)\s+(?:kg|kgs|kilos?|kilograms?|grams?|pieces?|boxes|cartons?|trays?) of|(?:weight|quantity) of)\s+([^?!.]{1,80}?)(?=\s+(?:did we|have we|we (?:bought|purchased)|from|during|last month|this month|yesterday|on \d|in \d)\b|[?!.]*$)/iu)?.[1]?.trim();
-export const needsReceiptResearch = (input: unknown) => {
+const restaurantMention = /\bricotta\s+restaurant(?:['’]?s)?\b|\b(?:the\s+)?pos(?:\s+system)?\b/i;
+const receiptMention = /\b(?:invoices?|receipts?)\b/i;
+const checkAction = /\b(?:check|verify|look|open|go through)\b/i;
+export function receiptWatchIntent(input: unknown): boolean | undefined {
   const s = String(input ?? "");
-  return /\b(?:check|verify|look|open|go through)\b/i.test(s) &&
-    (/\b(?:invoices?|receipts?|ricotta restaurant)\b/i.test(s) || !!requestedItem(s));
+  if (/\b(?:without|no)\s+(?:(?:the|a)\s+)?(?:rico\s+)?(?:live|window|browser)\b|\b(?:don['’]t|do not)\s+(?:open|show|start|use)\b|\b(?:report|pdf|excel|summary)\s+only\b|\b(?:only|just)\s+(?:(?:give|make|show|send)\s+(?:me\s+)?)?(?:(?:the|a|an)\s+)?(?:report|pdf|excel|summary)\b/i.test(s)) return false;
+  if (/\brico\s+live\b|\b(?:watch|show me live|open[^.!?]{0,80}live)\b/i.test(s) ||
+      (restaurantMention.test(s) && checkAction.test(s))) return true;
+  return undefined;
+}
+export const needsReceiptResearch = (input: unknown) => {
+  const s = String(input ?? ""), live = receiptWatchIntent(s);
+  if (live !== undefined) return live;
+  return checkAction.test(s) && (receiptMention.test(s) || !!requestedItem(s));
 };
 export function receiptRequestContext(w: any, a: any, today: string) {
   const latest = String(w.latestReceiptRequest ?? ""), earlier = String(w.previousReceiptRequest ?? "");
@@ -232,8 +242,9 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
     return { receipts: 0, from, to, note: `No receipts ${what} between ${from} and ${to}. Say so plainly; never guess. If a name may be spelled differently in Ricotta Restaurant, say which names you tried.` };
   }
   // Rico on the Mac goes through them while she watches, when he can.
-  const h = await helperRow(db);
-  const mac = a?.watch === false ? { can: false, start: false } : macPlan(h, w.account);
+  const intent = receiptWatchIntent(w.latestReceiptRequest);
+  const watch = intent ?? (a?.watch !== false);
+  const mac = watch ? macPlan(await helperRow(db), w.account) : { can: false, start: false };
   const plan = res.receipts.slice(0, PLAN_MAX).map((r: any) => ({ id: r.id, date: r.date, invoice: r.invoice, supplier: r.supplier }));
   // Old rows are cleared as new ones come (a month is plenty).
   await db.from("app_rico_research").delete().lt("created_at", new Date(Date.now() - 30 * 86400_000).toISOString()).then(() => {}, () => {});
@@ -243,13 +254,19 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
     started_mac: mac.start, finished_at: mac.can ? null : now(),
   }).select("id").single();
   if (error || !job) throw error ?? new Error("save_failed");
+  let live = mac.can;
   if (mac.start) {
     const started = await ricoCommand(db, "real", "rico");
-    if (started.error) await db.from("app_rico_research").update({ status: "done", plan: [], finished_at: now(), progress: { mac_off: true } }).eq("id", job.id);
+    if (started.error) {
+      live = false;
+      await db.from("app_rico_research").update({ status: "done", plan: [], finished_at: now(), progress: { mac_off: true } }).eq("id", job.id);
+    }
   }
-  emit({ type: "proposal", proposal: { id: job.id, kind: "invoice_research", research: job.id, live: mac.can, from, to, suppliers: q.suppliers, items: q.items,
-    receipts: res.totals.receipts, ...(mac.can ? { receiptsToCheck: plan.length } : {}), IQD: res.totals.IQD, USD: res.totals.USD } });
-  if (!mac.can) return { ...forRico(res), note: "A card shows every receipt with Download PDF and Download Excel. Answer the question in a few lines with the real numbers (per receipt when asked). Never list more than 10 receipts in text." };
+  emit({ type: "proposal", proposal: { id: job.id, kind: "invoice_research", research: job.id, live, from, to, suppliers: q.suppliers, items: q.items,
+    receipts: res.totals.receipts, ...(live ? { receiptsToCheck: plan.length } : {}), IQD: res.totals.IQD, USD: res.totals.USD } });
+  if (!live) return { ...forRico(res), ...(intent === true ? { mac: "unavailable" } : {}), note: intent === true
+    ? "Rico Live is unavailable on the Mac, so no live window opened and none of these invoices was checked there. Say that clearly. These figures are from the kept Ricotta Restaurant invoices for the requested dates; the card has the report."
+    : "A card shows every receipt with Download PDF and Download Excel. Answer the question in a few lines with the real numbers (per receipt when asked). Never list more than 10 receipts in text." };
   // Waits a while for the Mac, so the answer comes after Rico really went through them.
   const done = await poll(deps.wait ?? WAIT_MS, async () => {
     const { data } = await db.from("app_rico_research").select("status,result").eq("id", job.id).maybeSingle();

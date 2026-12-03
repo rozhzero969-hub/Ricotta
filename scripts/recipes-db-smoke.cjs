@@ -9,6 +9,18 @@ assert.equal((await q("select app_internal_check_account_pin('ahmad','638295') a
 assert.equal((await q("select app_internal_match_code('638295') as who"))[0].who,'ahmad');
 assert.deepEqual((await q("select app_internal_set_roles('rozha','ahmad',array['history'],'test') as roles"))[0].roles,['history']);
 await assert.rejects(()=>db.exec("select app_internal_set_roles('ahmad','ahmad',array['manage'],'test');"));
+const roleLabelRpc='app_internal_set_role_label(text,text,text,text)';
+for(const role of ['anon','authenticated','service_role'])
+  assert.equal((await q(`select has_function_privilege('${role}','${roleLabelRpc}','execute') as allowed`))[0].allowed,role==='service_role');
+await db.exec('alter role service_role bypassrls; set role service_role;');
+assert.deepEqual((await q("select app_internal_set_role_label('rozha','ahmad','وصفات المطبخ','test') as label")),[{label:'وصفات المطبخ'}]);
+await assert.rejects(()=>q("select app_internal_set_role_label('ahmad','ahmad','Chef','test')"),/Forbidden/);
+await assert.rejects(()=>q("select app_internal_set_role_label('rozha','rozha','Owner','test')"),/Forbidden/);
+await assert.rejects(()=>q("select app_internal_set_role_label('rozha','ahmad','ADMIN','test')"),/app_accounts_role_label_valid/);
+assert.deepEqual((await q("select roles,role_label from app_accounts where id='ahmad'")),[{roles:['history'],role_label:'وصفات المطبخ'}]);
+assert.deepEqual((await q("select app_internal_set_role_label('rozha','ahmad',null,'test') as label")),[{label:null}]);
+await db.exec('reset role;');
+
 await db.exec("insert into app_recipes(id,name,data,updated_by) values('00000000-0000-4000-8000-000000000002','Cake','{}','ahmad');");
 assert.equal((await q("update app_recipes set version=2 where id='00000000-0000-4000-8000-000000000002' and version=1 returning id")).length,1);assert.equal((await q("update app_recipes set version=2 where id='00000000-0000-4000-8000-000000000002' and version=1 returning id")).length,0);
 

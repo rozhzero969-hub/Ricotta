@@ -43,6 +43,8 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   devices/command            {ids, type} (rozha)       remote log out / refresh
 //   GET    signals?since=n&wait=s                               waits (up to 25 s) until something changes; kinds and counters only
 //   PUT    admin/pin                  {account, currentPin, newPin} (rozha)  a new PIN for Rozh or Yunis
+//   GET    whats-new/countdown        shared countdown for signed-in users
+//   PUT    whats-new/countdown        {action, expectedVersion, endsAt?} (rozha)
 //   GET    admin/diagnostics          (rozha)                   Health Check: database, scheduled jobs and counts (summaries only)
 //   GET    admin/security             (rozha)                   wrong PINs, the sign-in lock, new phones, the security log
 //   POST   admin/security/unlock      (rozha)                   wrong tries in the window stop counting
@@ -79,6 +81,7 @@ import { imageProxy } from "./rico-web.ts";
 import { sameWords, saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
 import { reminderWords } from "./routine-words.ts";
 import { cleanRoutine } from "../_shared/routines.ts";
+import { sendOrderReview, whatsAppReviewReady, type ReviewOrderLine } from "../_shared/whatsapp-review.ts";
 import { recipesRoute } from "./recipes.ts";
 import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
@@ -475,6 +478,56 @@ async function readDraft(account: Account) {
   if (error) throw error;
   return { cart: data?.cart ?? {}, revision: data?.revision ?? 0, conflicts: [] };
 }
+// Only explicit owner commands in the first-party composer use this route. Never entered from
+// the model, an old chat, or an inbox question. Validate the exact synchronized cart before sending.
+async function reviewDraftOrder(s: Session, b: any) {
+  if (!isRozha(s) || !can(s, "assistant") || !can(s, "send")) return fail("forbidden", 403);
+  if (!whatsAppReviewReady()) return fail("review_not_enabled", 404);
+  if (!b || Object.keys(b).some((k) => !["cart", "revision", "language"].includes(k)) ||
+      !Number.isSafeInteger(b.revision) || b.revision < 0 || !b.cart || typeof b.cart !== "object" || Array.isArray(b.cart)) {
+    return fail("invalid_order", 422);
+  }
+  const cart: Record<string, unknown> = b.cart;
+  const ids = Object.keys(cart);
+  if (!ids.length || ids.length > 100 || ids.some((id) => !id || id.length > 120 ||
+      typeof cart[id] !== "number" || !validQuantity(cart[id] as number))) return fail("invalid_order", 422);
+  const matches = (d: Awaited<ReturnType<typeof readDraft>>) => d.revision === b.revision &&
+    Object.keys(d.cart).length === ids.length && ids.every((id) => Object.hasOwn(d.cart, id) && d.cart[id] === cart[id]);
+  if (!matches(await readDraft(s.account))) return fail("draft_changed", 409);
+  const { data: items, error: itemError } = await app("items").select("id,name,supplier_id,unit_id,available,kind,note").in("id", ids);
+  if (itemError) return fail("catalog_unavailable", 503);
+  if (!items || items.length !== ids.length || items.some((i: any) => !i.supplier_id || !i.unit_id || i.available === false || i.kind === "expenses")) {
+    return fail("invalid_catalog", 422);
+  }
+  const suppliers = [...new Set(items.map((i: any) => i.supplier_id))];
+  if (suppliers.length > 5) return fail("invalid_order", 422);
+  const units = [...new Set(items.map((i: any) => i.unit_id))];
+  const [a, u] = await Promise.all([
+    app("suppliers").select("id,name").in("id", suppliers),
+    app("units").select("id,en,ku,ar").in("id", units),
+  ]);
+  if (a.error || u.error) return fail("catalog_unavailable", 503);
+  if (a.data.length !== suppliers.length || u.data.length !== units.length) return fail("invalid_catalog", 422);
+  const language = b.language === "ku" || b.language === "ar" ? b.language : "en";
+  const unitLabel = new Map<string, string>(u.data.map((x: any) => [x.id, String(x[language] || x.en || "")]));
+  const groups = a.data.map((supplier: any) => ({ supplier, lines: items.filter((i: any) => i.supplier_id === supplier.id)
+    .map((i: any): ReviewOrderLine => ({itemId:i.id, name:i.name, unit:unitLabel.get(i.unit_id) ?? "", qty:cart[i.id] as number, note:typeof i.note === "string" ? i.note : undefined})) }));
+  if (groups.some(({ supplier, lines }: any) => !supplier.name?.trim() || lines.some((l: ReviewOrderLine) => !l.name?.trim() || !l.unit))) {
+    return fail("invalid_catalog", 422);
+  }
+  // Re-read after the catalog lookup; do not clear the cart or mark anything as a supplier order.
+  if (!matches(await readDraft(s.account))) return fail("draft_changed", 409);
+  const results = [];
+  for (const { supplier, lines } of groups) {
+    if (!matches(await readDraft(s.account))) {
+      results.push({ supplier: supplier.name, status: "failed", error: "draft_changed" });
+      continue;
+    }
+    results.push(await sendOrderReview({ db, supplierId:supplier.id, supplierName:supplier.name, lines, key:`manual:${b.revision}`, language }));
+  }
+  return json({ results });
+}
+
 /* The archive: one summary per finished month, newest first. */
 async function listMonths(limit = 24) {
   const { data, error } = await app("month_summaries").select("month,data").order("month", { ascending: false }).limit(limit);
@@ -985,6 +1038,35 @@ async function adminProblems() {
     firstAt: p.first_at, lastAt: p.last_at, resolvedAt: p.resolved_at }));
 }
 
+/* Authorized route for a shared What's New teaser. The database compares the previous version
+   under lock, and its clock is authoritative for expiry, reset, and the client-side timer. */
+async function whatsNewCountdown(s: Session, method: string, b: Record<string, unknown>) {
+  let action = "read", expected: unknown = null, endsAt: string | null = null;
+  if (method !== "GET") {
+    if (!isRozha(s)) return fail("forbidden", 403);
+    if (method !== "PUT") return fail("method_not_allowed", 405);
+    expected = b.expectedVersion;
+    if (b.action === "set") {
+      if ((expected !== null && !uuid(expected)) || typeof b.endsAt !== "string" ||
+        b.endsAt.length !== 24 ||
+        !Number.isFinite(Date.parse(b.endsAt)) || new Date(b.endsAt).toISOString() !== b.endsAt) return fail("invalid_countdown");
+      endsAt = b.endsAt;
+    } else if ((b.action !== "reset" && b.action !== "remove") || !uuid(expected)) {
+      return fail("invalid_countdown");
+    }
+    action = b.action;
+  }
+  const { data, error } = await db.rpc("app_internal_whats_new_countdown", {
+    p_actor: s.account, p_action: action, p_expected_version: expected, p_ends_at: endsAt,
+  });
+  if (error || !data) return fail("countdown_unavailable", 503);
+  if (data.error === "countdown_changed") return fail("countdown_changed", 409);
+  if (data.error === "invalid_countdown") return fail("invalid_countdown", 400);
+  if (data.error === "forbidden") return fail("forbidden", 403);
+  if (data.error) return fail("countdown_unavailable", 503);
+  return json(data);
+}
+
 /* ---------- Router ---------- */
 Deno.serve(async (req) => {
   // CORS is not authentication. Reject a supplied foreign Origin before any database access.
@@ -1040,6 +1122,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
     const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
     if (path === "recipes" || path.startsWith("recipes/") || path === "recipe-ingredients" || path.startsWith("recipe-ingredients/")) {
@@ -1110,6 +1193,11 @@ Deno.serve(async (req) => {
     if (path === "transfers" || path.startsWith("transfers/")) {
       if (!can(s, "transfers")) return fail("forbidden", 403);
       return (await transfersRoute({ db, json, fail, account: s.account, rozha }, M, path, b)) ?? fail("not_found", 404);
+    }
+    if (M === "POST" && path === "rico/orders/review-send") {
+      if (!isRozha(s)) return fail("forbidden", 403);
+      const limited = await requestLimit([`account:${s.account}:owner_order_review`], [12]);
+      return limited ?? await reviewDraftOrder(s, b);
     }
     if (M === "GET" && path === "draft") return json(await readDraft(s.account));
     if (M === "PUT" && path === "draft") {
@@ -1186,8 +1274,28 @@ Deno.serve(async (req) => {
       return error ? fail("rico_orders_unavailable", 503) : json({ ready: whatsappReady(), orders: data ?? [] });
     }
     if (M === "GET" && path === "admin/roles") {
-      const { data, error } = await app("accounts").select("id,roles").in("id",["yunis","ahmad"]);
-      return error ? fail("roles_unavailable",503) : json({roles:ROLES,yunis:rolesOf("yunis",data?.find((a:any)=>a.id==="yunis")?.roles),ahmad:rolesOf("ahmad",data?.find((a:any)=>a.id==="ahmad")?.roles),standard:false});
+      const people = ["yunis", "ahmad"] as const;
+      // The optional label must not make access management unavailable while the migration rolls out.
+      const named = await app("accounts").select("id,roles,role_label").in("id", people);
+      const result = named.error?.code === "42703" || named.error?.code === "PGRST204"
+        ? await app("accounts").select("id,roles").in("id", people) : named;
+      if (result.error) return fail("roles_unavailable", 503);
+      const find = (id: string) => result.data?.find((a: {id: string}) => a.id === id);
+      const label = (id: string) => {
+        const person = find(id);
+        return person && "role_label" in person && typeof person.role_label === "string" ? person.role_label : null;
+      };
+      return json({ roles: ROLES, yunis: rolesOf("yunis", find("yunis")?.roles), ahmad: rolesOf("ahmad", find("ahmad")?.roles),
+        roleNames: { yunis: label("yunis"), ahmad: label("ahmad") }, roleNamesEditable: !named.error, standard: false });
+    }
+    if (M === "PUT" && path === "admin/roles/name") {
+      // Label only: authorization still checks the account ID and the independent permissions list.
+      if (!["yunis", "ahmad"].includes(b.account) || (b.name !== null && typeof b.name !== "string")) return fail("invalid_input");
+      const name = typeof b.name === "string" ? b.name.normalize("NFC").trim() : null;
+      if (name !== null && ([...name].length > 40 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&'’()\/-]*$/u.test(name) ||
+        /^(?:admin(?:istrator)?|بەڕێوەبەر|المشرف|مسؤول النظام)$/iu.test(name))) return fail("invalid_role_name");
+      const { data, error } = await db.rpc("app_internal_set_role_label", { p_actor: s.account, p_account: b.account, p_label: name, p_device: s.deviceId });
+      return error ? fail("save_failed", 503) : json({ name: typeof data === "string" ? data : null });
     }
     if (M === "PUT" && path === "admin/roles") {
       const roles = Array.isArray(b.roles) ? b.roles : null;
@@ -1417,10 +1525,14 @@ Deno.serve(async (req) => {
     // manages their own; Rozh sees and can change all.
     if (path.startsWith("rico-routines") && !can(s, "assistant")) return fail("forbidden", 403);
     if (path === "rico-routines" && M === "GET") {
-      let q = app("rico_routines").select("id,account,kind,text,supplier_ids,time,days,enabled,last_run_day,run_at,created_at").order("created_at");
+      let q = app("rico_routines").select("*").order("created_at");
       if (!isRozha(s)) q = q.eq("account", s.account);
       const { data, error } = await q;
-      return error ? fail("load_failed", 500) : json((data ?? []).map(toRoutine));
+      return error ? fail("load_failed", 500) : json((data ?? []).map((row: any) => ({
+        ...toRoutine(row),
+        ...(isRozha(s) && row.account === "rozha" && row.kind === "prepare_order" && typeof row.whatsapp_review === "boolean"
+          ? { whatsappReviewReady: whatsAppReviewReady() } : {}),
+      })));
     }
     if (path === "rico-routines" && M === "POST") {
       const c = cleanRoutine({ kind: b.kind, text: b.text, time: b.time, days: b.days, supplier_ids: b.supplierIds, run_at: b.runAt });
@@ -1429,6 +1541,20 @@ Deno.serve(async (req) => {
       const r = await saveRoutine(db, s.account, c.value);
       return r.error === "too_many" ? fail("too_many", 409) : r.error === "invalid_input" ? fail("invalid_input") : r.error ? fail("save_failed", 500) : json({ routine: r.routine });
     }
+    if ((m = path.match(/^rico-routines\/([0-9a-f-]{36})\/whatsapp-review$/)) && M === "PUT") {
+      if (!isRozha(s) || !can(s,"send")) return fail("forbidden", 403);
+      if (!b || typeof b.enabled !== "boolean" || Object.keys(b).length !== 1) return fail("invalid_input");
+      if (b.enabled && !whatsAppReviewReady()) return fail("review_not_enabled", 404);
+      const { data: row, error: readError } = await app("rico_routines").select("*").eq("id", m[1]).eq("account", s.account).maybeSingle();
+      if (readError) return fail("load_failed", 503);
+      if (!row || row.kind !== "prepare_order" || row.run_at) return fail("not_found", 404);
+      if (typeof row.whatsapp_review !== "boolean") return fail("review_not_enabled", 404);
+      if (b.enabled && row.enabled !== true) return fail("schedule_changed", 409);
+      if (row.whatsapp_review === b.enabled) return ok();
+      const { data, error } = await app("rico_routines").update({ whatsapp_review: b.enabled, updated_at: nowIso() })
+        .eq("id", row.id).eq("account",s.account).eq("updated_at",row.updated_at).select("id");
+      return error ? fail("save_failed", 503) : data?.length ? ok() : fail("schedule_changed",409);
+    }
     if ((m = path.match(/^rico-routines\/([0-9a-f-]{36})$/)) && (M === "PUT" || M === "DELETE")) {
       const owned = (q: any) => isRozha(s) ? q : q.eq("account", s.account);
       if (M === "DELETE") {
@@ -1436,7 +1562,11 @@ Deno.serve(async (req) => {
         return error ? fail("save_failed", 500) : data?.length ? ok() : fail("not_found", 404);
       }
       if (typeof b.enabled === "boolean" && Object.keys(b).length === 1) {
-        const { data, error } = await owned(app("rico_routines").update({ enabled: b.enabled, updated_at: nowIso() }).eq("id", m[1])).select("id");
+        const { data: routine, error: loadError } = await owned(app("rico_routines").select("*").eq("id", m[1])).maybeSingle();
+        if (loadError) return fail("load_failed",503);
+        if (!routine) return fail("not_found",404);
+        const changes = { enabled:b.enabled, updated_at:nowIso(), ...(routine.whatsapp_review === true ? {whatsapp_review:false} : {}) };
+        const { data, error } = await owned(app("rico_routines").update(changes).eq("id", m[1]).eq("updated_at",routine.updated_at)).select("id");
         return error ? fail("save_failed", 500) : data?.length ? ok() : fail("not_found", 404);
       }
       if (typeof b.text !== "string" || Object.keys(b).some(k => !["text", "time", "days", "runAt"].includes(k))) return fail("invalid_input");
@@ -1450,7 +1580,7 @@ Deno.serve(async (req) => {
       if ("error" in c) return fail("invalid_input");
       // New words: Rico writes the message again (the old one is dropped if he can't).
       const message = row.kind === "prepare_order" || sameWords(row.text, c.value.text) ? row.message ?? null : await reminderWords(db, c.value.text, row.kind);
-      let q = owned(app("rico_routines").update({ ...c.value, message, updated_at: nowIso() }).eq("id", m[1]).eq("updated_at", row.updated_at));
+      let q = owned(app("rico_routines").update({ ...c.value, message, updated_at: nowIso(), ...(row.whatsapp_review === true ? {whatsapp_review:false} : {}) }).eq("id", m[1]).eq("updated_at", row.updated_at));
       if (row.run_at) q = q.is("last_run_day", null);
       const { data, error } = await q.select("id");
       return error ? fail("save_failed", 500) : data?.length ? ok() : fail("schedule_changed", 409);

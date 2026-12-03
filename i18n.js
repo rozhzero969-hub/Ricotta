@@ -368,6 +368,20 @@ const T = {
 
     ricoSetsDraft:'Only these items change; the rest of your draft stays as it is.', ricoApplyChanges:'Apply changes',
     ricoOpenSend:'Open Send to suppliers',
+    ricoReviewSendTitle:"WhatsApp order review",
+    ricoReviewSendDenied:"Only Rozha can send a review copy to her own WhatsApp.",
+    ricoReviewSendPhoto:"Remove the attachment and enter the command by itself.",
+    ricoReviewSendEmpty:"Your order draft is empty. Add items on the Order screen first.",
+    ricoReviewSendSync:"Your draft isn't synced yet. Check it on the Order screen and resolve any conflicting quantities before trying again.",
+    ricoReviewSendDisabled:"WhatsApp review sending is turned off. Nothing was sent.",
+    ricoReviewSendInvalid:"This order couldn't be sent for review. Check its items and suppliers on the Order screen.",
+    ricoReviewSendBlocked:"The review request was refused. Nothing was sent.",
+    ricoReviewSendUnknown:"I couldn't confirm what happened. Check your WhatsApp before trying again.",
+    ricoReviewSendOwnerOnly:"Review copy only. These messages go to your WhatsApp, never to suppliers.",
+    ricoReviewSendAccepted:"Accepted by WhatsApp",
+    ricoReviewSendDuplicate:"Already requested; not sent again",
+    ricoReviewSendUncertain:"Not confirmed. Check your WhatsApp before trying again.",
+    ricoReviewSendFailed:"Not sent",
     chooseSupplier:'Choose a supplier',
     supplierRequired:'Choose a supplier for this item first.',
     selSearch:'Search…',
@@ -1268,6 +1282,20 @@ const T = {
 
     ricoSetsDraft:'تەنها ئەم کاڵایانە دەگۆڕێن؛ باقی ڕەشنووسەکەت وەک خۆی دەمێنێتەوە.', ricoApplyChanges:'جێبەجێکردنی گۆڕانکارییەکان',
     ricoOpenSend:'کردنەوەی ناردن بۆ دابینکەران',
+    ricoReviewSendTitle:"پێداچوونەوەی داواکاری لە واتسئاپ",
+    ricoReviewSendDenied:"تەنها ڕۆژا دەتوانێت کۆپییەکی پێداچوونەوە بۆ واتسئاپی خۆی بنێرێت.",
+    ricoReviewSendPhoto:"هاوپێچەکە لاببە و فەرمانەکە بە تەنها بنووسە.",
+    ricoReviewSendEmpty:"ڕەشنووسی داواکارییەکەت بەتاڵە. سەرەتا کاڵا لە پەڕەی داواکاری زیاد بکە.",
+    ricoReviewSendSync:"ڕەشنووسەکەت هێشتا هاوکات نەکراوە. لە پەڕەی داواکاری بیپشکنە و هەر ناکۆکییەک لە بڕەکان چارەسەر بکە، پاشان دووبارە هەوڵ بدەوە.",
+    ricoReviewSendDisabled:"ناردنی کۆپی بۆ پێداچوونەوە لە واتسئاپ ناچالاکە. هیچ شتێک نەنێردرا.",
+    ricoReviewSendInvalid:"ئەم داواکارییە بۆ پێداچوونەوە نەنێردرا. کاڵا و دابینکەرەکان لە پەڕەی داواکاری بپشکنە.",
+    ricoReviewSendBlocked:"داواکاریی پێداچوونەوە ڕەت کرایەوە. هیچ شتێک نەنێردرا.",
+    ricoReviewSendUnknown:"نەتوانرا دۆخی ناردن پشتڕاست بکرێتەوە. پێش هەوڵدانەوە واتسئاپەکەت بپشکنە.",
+    ricoReviewSendOwnerOnly:"تەنها کۆپیی پێداچوونەوەیە. نامەکان بۆ واتسئاپی خۆت دەچن، نەک بۆ دابینکەران.",
+    ricoReviewSendAccepted:"واتسئاپ پەسەندی کرد",
+    ricoReviewSendDuplicate:"پێشتر داوا کراوە؛ دووبارە نەنێردرا",
+    ricoReviewSendUncertain:"پشتڕاست نەکراوەتەوە. پێش هەوڵدانەوە واتسئاپەکەت بپشکنە.",
+    ricoReviewSendFailed:"نەنێردرا",
     chooseSupplier:'دابینکەرێک هەڵبژێرە',
     supplierRequired:'سەرەتا دابینکەرێک بۆ ئەم کاڵایە هەڵبژێرە.',
     selSearch:'گەڕان…',
@@ -1667,6 +1695,20 @@ const T = {
 
     ricoSetsDraft:'تتغير هذه المواد فقط، ويبقى باقي المسودة كما هو.', ricoApplyChanges:'تطبيق التغييرات',
     ricoOpenSend:'فتح الإرسال إلى المورّدين',
+    ricoReviewSendTitle:"مراجعة الطلب عبر واتساب",
+    ricoReviewSendDenied:"يمكن لروژا فقط إرسال نسخة للمراجعة إلى واتساب الخاص بها.",
+    ricoReviewSendPhoto:"أزل المرفق ثم اكتب الأمر وحده.",
+    ricoReviewSendEmpty:"مسودة طلبك فارغة. أضف الأصناف من شاشة الطلب أولاً.",
+    ricoReviewSendSync:"لم تتم مزامنة مسودتك بعد. راجعها في شاشة الطلب وحلّ أي تعارض في الكميات قبل المحاولة مجدداً.",
+    ricoReviewSendDisabled:"إرسال نسخة للمراجعة عبر واتساب متوقف. لم يُرسل شيء.",
+    ricoReviewSendInvalid:"تعذّر إرسال هذا الطلب للمراجعة. راجع أصنافه ومورّديه في شاشة الطلب.",
+    ricoReviewSendBlocked:"رُفض طلب المراجعة. لم يُرسل شيء.",
+    ricoReviewSendUnknown:"تعذّر تأكيد ما حدث. تحقّق من واتساب قبل إعادة المحاولة.",
+    ricoReviewSendOwnerOnly:"نسخة للمراجعة فقط. تُرسل هذه الرسائل إلى واتساب الخاص بك، وليس إلى المورّدين.",
+    ricoReviewSendAccepted:"قبله واتساب للإرسال",
+    ricoReviewSendDuplicate:"طُلب سابقاً؛ لم يُرسل مرة أخرى",
+    ricoReviewSendUncertain:"غير مؤكّد. تحقّق من واتساب قبل إعادة المحاولة.",
+    ricoReviewSendFailed:"لم يُرسل",
     chooseSupplier:'اختر مورّداً',
     supplierRequired:'اختر مورّداً لهذه المادة أولاً.',
     selSearch:'بحث…',
@@ -2430,8 +2472,9 @@ T.ku.settingHelp.swipe = 'لە شاشەی داواکاری، کاڵاکە بۆ �
 T.ar.settingHelp.swipe = 'اسحب الصنف إلى اليسار في شاشة الطلب لضبطه على الكمية المعتادة.';
 
 Object.assign(T.en, {
-  tfManual:'Manual Transfer', tfSmart:'Smart Transfer', tfReserved:'Reserved · unavailable',
+  tfManual:'Manual Transfer', tfSmart:'Smart Transfer', tfReserved:'Reserved · unavailable', tfOutOfStock:'Out of stock', tfStockUnknown:'Stock not confirmed',
   tfSmartAdded:'Added to this transfer', tfSmartEntry:'Item, quantity and unit', tfSmartExample:'Oranges 5 kilos',
+  tfCommand_yesterday:"Turn on Record for yesterday for this and future Smart Transfers. Use the switch to turn it off.",
   tfLockedDestination:"Destination locked", tfCommand_help:"Command guide", tfCommand_repeat:"Repeat last transfer", tfCommand_undo:"Undo last addition", tfCommand_draft:"Keep as draft", tfCommand_ok:"Review and send", tfCommand_related:"Items usually sent to this zone", tfCommand_find:"Find an item in stock", tfCommand_example_0:"Add half of the unreserved stock.", tfCommand_example_1:"Add the usual amount for this route.", tfCommand_example_2:"Keep the specified amount in the source and add the rest.", tfCommand_example_3:"Split the available stock evenly between two drafts.", tfCommand_example_4:"Add to the existing line in this draft.", tfCommandSplitZone:"Choose a storage", tfCommandSplitZones:"Choose two different destinations, including the current one.", tfCommandNoUsual:"There is no usual amount for this item and route yet.", tfCommandLeaveFormat:"Enter an amount and an available unit after leave.", tfCommandOneLine:"Use + with exactly one existing line for this item.", tfCommandNothingUndo:"There is no Smart Transfer edit to undo.", tfCommandUndone:"Last addition undone.", tfCommandRepeatEmpty:"Start with an empty draft and a previous completed transfer for this route.", ricoJumpLatest:"Jump to latest",
   tfSmartHint:'Enter adds the highlighted match. Try Oranges 1.5, Oranges 1500, or Oranges all.', tfSmartAddAmount:'Add', tfSmartAllPrecision:'This exact amount cannot be entered using this item’s units. Enter a smaller amount manually.',
   tfSmartFormat:'Enter the item, quantity and unit in that order.', tfSmartAmount:'Enter a positive quantity with up to 3 decimal places.',
@@ -2456,8 +2499,9 @@ Object.assign(T.en, {
   rrMathPending:'Press Enter to calculate any unfinished line price, or clear it first.',
 });
 Object.assign(T.ku, {
-  tfManual:'گواستنەوەی دەستی', tfSmart:'گواستنەوەی زیرەک', tfReserved:'گیراوە · بەردەست نییە',
+  tfManual:'گواستنەوەی دەستی', tfSmart:'گواستنەوەی زیرەک', tfReserved:'گیراوە · بەردەست نییە', tfOutOfStock:'لە کۆگا بەردەست نییە', tfStockUnknown:'بڕی کۆگا پشتڕاست نەکراوەتەوە',
   tfSmartAdded:'زیاد کراوە بۆ ئەم گواستنەوەیە', tfSmartEntry:'کاڵا، بڕ و یەکە', tfSmartExample:'پرتەقاڵ 5 کیلۆ',
+  tfCommand_yesterday:"تۆمارکردن بۆ دوێنێ بۆ ئەم گواستنەوە زیرەکە و گواستنەوەکانی داهاتوو چالاک بکە. بۆ ناچالاککردن دوگمەکە بەکاربهێنە.",
   tfLockedDestination:"کۆگای مەبەست داخراوە", tfCommand_help:"ڕێبەری فەرمانەکان", tfCommand_repeat:"دووبارەکردنەوەی دوا گواستنەوە", tfCommand_undo:"گەڕاندنەوەی دوا زیادکردن", tfCommand_draft:"هەڵگرتن وەک ڕەشنووس", tfCommand_ok:"پێداچوونەوە و ناردن", tfCommand_related:"کاڵاکانی ئەم کۆگایە", tfCommand_find:"گەڕان بۆ کاڵا لە کۆگا", tfCommand_example_0:"نیوەی بڕی بەردەست زیاد بکە.", tfCommand_example_1:"بڕی ئاسایی ئەم ڕێگایە زیاد بکە.", tfCommand_example_2:"بڕێک لە سەرچاوە بهێڵەوە و ماوەکە زیاد بکە.", tfCommand_example_3:"بڕی بەردەست بە یەکسانی بۆ دوو ڕەشنووس دابەش بکە.", tfCommand_example_4:"بڕەکە بۆ هەمان دێڕ زیاد بکە.", tfCommandSplitZone:"کۆگایەک هەڵبژێرە", tfCommandSplitZones:"دوو کۆگای جیاواز هەڵبژێرە، لەگەڵ کۆگای ئێستا.", tfCommandNoUsual:"بڕی ئاسایی بۆ ئەم ڕێگایە نییە.", tfCommandLeaveFormat:"دوای leave بڕ و یەکەیەک بنووسە.", tfCommandOneLine:"بۆ + تەنها یەک دێڕی ئەم کاڵایە پێویستە.", tfCommandNothingUndo:"دەستکارییەک نییە بگەڕێندرێتەوە.", tfCommandUndone:"دوا زیادکردن گەڕایەوە.", tfCommandRepeatEmpty:"ڕەشنووسێکی بەتاڵ و گواستنەوەیەکی تەواوکراو پێویستە.", ricoJumpLatest:"بڕۆ بۆ نوێترین",
   tfSmartHint:'Enter بۆ زیادکردنی هاوتای هەڵبژێردراو. تاقی بکەوە: پرتەقاڵ 1.5 یان پرتەقاڵ هەموو.', tfSmartAddAmount:'زیادکردن', tfSmartAllPrecision:'ئەم بڕە وردە بە یەکەکانی ئەم کاڵایە تۆمار ناکرێت. بڕێکی کەمتر بنووسە.',
   tfSmartFormat:'ناوی کاڵا، بڕ و یەکە بەم ڕیزە بنووسە.', tfSmartAmount:'بڕێکی پۆزەتیڤ بە زۆرترین 3 ژمارەی دوای خاڵ بنووسە.',
@@ -2482,8 +2526,9 @@ Object.assign(T.ku, {
   rrMathPending:'Enter دابگرە بۆ ژماردنی نرخە ناتەواوەکە، یان بیسڕەوە.',
 });
 Object.assign(T.ar, {
-  tfManual:'تحويل يدوي', tfSmart:'تحويل ذكي', tfReserved:'محجوز · غير متاح',
+  tfManual:'تحويل يدوي', tfSmart:'تحويل ذكي', tfReserved:'محجوز · غير متاح', tfOutOfStock:'نفد المخزون', tfStockUnknown:'المخزون غير مؤكد',
   tfSmartAdded:'أضيف إلى هذا التحويل', tfSmartEntry:'الصنف والكمية والوحدة', tfSmartExample:'برتقال 5 كيلو',
+  tfCommand_yesterday:"شغّل التسجيل لأمس لهذا التحويل الذكي والتحويلات الذكية التالية. استخدم المفتاح لإيقافه.",
   tfLockedDestination:"الوجهة مثبّتة", tfCommand_help:"دليل الأوامر", tfCommand_repeat:"تكرار آخر تحويل", tfCommand_undo:"التراجع عن آخر إضافة", tfCommand_draft:"حفظ كمسودة", tfCommand_ok:"مراجعة وإرسال", tfCommand_related:"الأصناف المعتادة لهذه المنطقة", tfCommand_find:"البحث عن صنف في المخزون", tfCommand_example_0:"إضافة نصف المخزون غير المحجوز.", tfCommand_example_1:"إضافة الكمية المعتادة لهذا المسار.", tfCommand_example_2:"ترك الكمية المحددة في المصدر وإضافة الباقي.", tfCommand_example_3:"تقسيم المخزون المتاح بالتساوي بين مسودتين.", tfCommand_example_4:"إضافة الكمية إلى السطر الموجود.", tfCommandSplitZone:"اختر مخزنًا", tfCommandSplitZones:"اختر وجهتين مختلفتين، إحداهما الوجهة الحالية.", tfCommandNoUsual:"لا توجد كمية معتادة لهذا الصنف والمسار بعد.", tfCommandLeaveFormat:"أدخل كمية ووحدة متاحة بعد leave.", tfCommandOneLine:"استخدم + إذا كان لهذا الصنف سطر واحد موجود.", tfCommandNothingUndo:"لا توجد إضافة يمكن التراجع عنها.", tfCommandUndone:"تم التراجع عن آخر إضافة.", tfCommandRepeatEmpty:"ابدأ بمسودة فارغة وتحويل سابق مكتمل لهذا المسار.", ricoJumpLatest:"انتقل إلى الأحدث",
   tfSmartHint:'اضغط Enter لإضافة العنصر المحدد. جرّب برتقال 1.5 أو برتقال الكل.', tfSmartAddAmount:'إضافة', tfSmartAllPrecision:'لا يمكن إدخال هذه الكمية بدقة بوحدات هذا العنصر. أدخل كمية أقل يدويًا.',
   tfSmartFormat:'أدخل الصنف ثم الكمية ثم الوحدة.', tfSmartAmount:'أدخل كمية موجبة بما لا يزيد على 3 منازل عشرية.',
@@ -2513,6 +2558,7 @@ Object.assign(T.en, {
   rrWatchSetting:'Show Rico inside Orders', rrWatchSettingHint:'Turn off to open Rico’s separate browser window. Applies the next time Rico starts.',
   rrActivityTitle:'Rico Live', rrWatchControl:'Rico is controlling Ricotta Restaurant’s system', rrWatchEnded:'Rico finished.', rsTitle:'Invoice research', rsFileTitleFor:s=>'Invoice research, '+s, rsItems:'Items asked about', rsLines:n=>n===1?'1 line':n+' lines', rsStarting:'Starting Rico on your Mac…', rsWaiting:'Waiting for Rico on the Mac…', rsChecked:'receipts checked', rsNow:(s,i)=>'Now: '+s+(i?' #'+i:''), rsSupplierDone:s=>s+' checked', rsFound:(n,i)=>'Found '+n+' '+i, rsDoneMac:'Checked one by one in Ricotta Restaurant', rsMacOff:'Rico on the Mac could not start, so these come from the server’s copy of the invoices.', rsMacFailed:'Rico on the Mac stopped before the end, so these come from the server’s copy of the invoices.', rsStopped:'Stopped. These come from the server’s copy of the invoices.', rsStop:'Stop', rsAnswerSoon:'The answer shows here when Rico has gone through every receipt.', rsSummary:(n,who,items,money)=>'I went through '+n+(n===1?' receipt':' receipts')+(who?' from '+who:'')+' in Ricotta Restaurant.'+(items.length?' '+items.join(', ')+' in total.':'')+' All together: '+money+'.',
   rrWatchExpand:'Make Rico Live bigger', rrWatchShrink:'Make Rico Live smaller',
+  rrWatchMenu:'Rico Live options', rrWatchAttach:'Attach to Smart Transfer', rrWatchDetach:'Detach from Smart Transfer',
   rrWatchConnecting:'Connecting to Rico on your Mac…', rrWatchUnavailable:'Rico on your Mac isn’t answering. Check that the Mac is on and Rico is started.',
   rrWatchWaiting:'Waiting for Rico to open Ricotta Restaurant’s inventory.', rrWatchReadOnly:'Live from Ricotta Restaurant · View only', rrWatchAlt:'Live view of Rico’s Ricotta Restaurant page',
   rrSlowConnection:'Connection is slow on this device. Rico’s updates may arrive late.',
@@ -2525,6 +2571,7 @@ Object.assign(T.ku, {
   rrWatchSetting:'ریکۆ لەناو داواکارییەکان پیشان بدە', rrWatchSettingHint:'بیکوژێنەوە بۆ پەنجەرەی جیاواز. جارێکی تر کە ریکۆ دەست پێ دەکات جێبەجێ دەبێت.',
   rrActivityTitle:'ریکۆ ڕاستەوخۆ', rrWatchControl:'ریکۆ سیستەمی ریکۆتا ڕێستۆرانت کۆنترۆڵ دەکات', rrWatchEnded:'ریکۆ تەواوی کرد.', rsTitle:'گەڕان لە پسوولەکان', rsFileTitleFor:s=>'گەڕان لە پسوولەکان، '+s, rsItems:'ئەو کاڵایانەی پرسیارت لێکردن', rsLines:n=>n+' ڕیز', rsStarting:'ریکۆ لەسەر ماکەکەت دەست پێدەکات…', rsWaiting:'چاوەڕێی ریکۆ لەسەر ماک…', rsChecked:'پسوولە پشکنران', rsNow:(s,i)=>'ئێستا: '+s+(i?' #'+i:''), rsSupplierDone:s=>s+' پشکنرا', rsFound:(n,i)=>n+' '+i+' دۆزرایەوە', rsDoneMac:'یەک بە یەک لە ریکۆتا ڕێستۆرانت پشکنران', rsMacOff:'ریکۆ لەسەر ماک دەستی پێنەکرد، بۆیە ئەمانە لە کۆپی پسوولەکانی سێرڤەرەوەن.', rsMacFailed:'ریکۆ لەسەر ماک پێش کۆتایی وەستا، بۆیە ئەمانە لە کۆپی پسوولەکانی سێرڤەرەوەن.', rsStopped:'وەستێنرا. ئەمانە لە کۆپی پسوولەکانی سێرڤەرەوەن.', rsStop:'وەستاندن', rsAnswerSoon:'وەڵامەکە لێرە دەردەکەوێت کاتێک ریکۆ هەموو پسوولەکانی پشکنی.', rsSummary:(n,who,items,money)=>n+' پسوولەم'+(who?' لە '+who:'')+' لە ریکۆتا ڕێستۆرانت پشکنی.'+(items.length?' کۆی گشتی: '+items.join('، ')+'.':'')+' هەمووی پێکەوە: '+money+'.',
   rrWatchExpand:'گەورەکردنی بینینی ریکۆ', rrWatchShrink:'بچووککردنەوەی بینینی ریکۆ',
+  rrWatchMenu:'هەڵبژاردەکانی ریکۆ ڕاستەوخۆ', rrWatchAttach:'ببەستەوە بە گواستنەوەی زیرەک', rrWatchDetach:'جیا بکەرەوە لە گواستنەوەی زیرەک',
   rrWatchConnecting:'پەیوەندی بە ریکۆ لەسەر ماکەکەت…', rrWatchUnavailable:'ریکۆ لەسەر ماکەکەت وەڵام ناداتەوە. دڵنیابە ماکەکە هەڵکراوە و ریکۆ دەستی پێکردووە.',
   rrWatchWaiting:'چاوەڕوانی کردنەوەی کۆگا لەلایەن ریکۆوە.', rrWatchReadOnly:'ڕاستەوخۆ لە ریکۆتا · تەنها بینین', rrWatchAlt:'بینینی ڕاستەوخۆی پەڕەی ریکۆ',
   rrSlowConnection:'پەیوەندی ئەم ئامێرە خاوە. لەوانەیە نوێکارییەکانی ریکۆ درەنگ بگەن.',
@@ -2537,6 +2584,7 @@ Object.assign(T.ar, {
   rrWatchSetting:'عرض ريكو داخل الطلبات', rrWatchSettingHint:'أوقف الخيار لفتح نافذة متصفح منفصلة. يسري عند تشغيل ريكو مجددًا.',
   rrActivityTitle:'ريكو مباشر', rrWatchControl:'ريكو يتحكم بنظام ريكوتا ريستورانت', rrWatchEnded:'انتهى ريكو.', rsTitle:'البحث في الفواتير', rsFileTitleFor:s=>'البحث في الفواتير، '+s, rsItems:'المواد المسؤول عنها', rsLines:n=>n+' سطر', rsStarting:'تشغيل ريكو على جهاز Mac…', rsWaiting:'بانتظار ريكو على Mac…', rsChecked:'إيصالات فُحصت', rsNow:(s,i)=>'الآن: '+s+(i?' #'+i:''), rsSupplierDone:s=>'تم فحص '+s, rsFound:(n,i)=>'وُجد '+n+' '+i, rsDoneMac:'فُحصت واحدًا واحدًا في ريكوتا ريستورانت', rsMacOff:'لم يبدأ ريكو على Mac، لذا هذه من نسخة الخادم من الفواتير.', rsMacFailed:'توقف ريكو على Mac قبل النهاية، لذا هذه من نسخة الخادم من الفواتير.', rsStopped:'تم الإيقاف. هذه من نسخة الخادم من الفواتير.', rsStop:'إيقاف', rsAnswerSoon:'تظهر الإجابة هنا عندما ينتهي ريكو من كل الإيصالات.', rsSummary:(n,who,items,money)=>'فحصت '+n+' إيصال'+(who?' من '+who:'')+' في ريكوتا ريستورانت.'+(items.length?' المجموع: '+items.join('، ')+'.':'')+' الكل معًا: '+money+'.',
   rrWatchExpand:'تكبير عرض ريكو', rrWatchShrink:'تصغير عرض ريكو',
+  rrWatchMenu:'خيارات ريكو مباشر', rrWatchAttach:'إرساء في التحويل الذكي', rrWatchDetach:'فصل عن التحويل الذكي',
   rrWatchConnecting:'جارٍ الاتصال بريكو على جهاز Mac…', rrWatchUnavailable:'ريكو على جهاز Mac لا يجيب. تأكد أن الجهاز يعمل وأن ريكو بدأ.',
   rrWatchWaiting:'في انتظار فتح ريكو لمخزون مطعم ريكوتا.', rrWatchReadOnly:'بث مباشر من مطعم ريكوتا · للعرض فقط', rrWatchAlt:'عرض مباشر لصفحة مطعم ريكوتا التي يستخدمها ريكو',
   rrSlowConnection:'الاتصال بطيء على هذا الجهاز. قد تتأخر تحديثات ريكو.',
@@ -2552,3 +2600,27 @@ Object.assign(T.ar, {rsPartialLive:(checked,total)=>checked+' إيصالًا ف�
 Object.assign(T.en.ricoStatus,{stock_kilo_audit:'Checking saved kilo conversions…'});
 Object.assign(T.ku.ricoStatus,{stock_kilo_audit:'گۆڕینی کیلۆی پاشەکەوتکراو دەپشکنێت…'});
 Object.assign(T.ar.ricoStatus,{stock_kilo_audit:'يفحص تحويلات الكيلو المحفوظة…'});
+Object.assign(T.en, {
+  adRoleName:'Role name', adRoleDefault_rozha:'Admin', adRoleDefault_yunis:'Orders staff', adRoleDefault_ahmad:'Recipe staff',
+  adRoleFixed:'Rozh has full admin access. This role is fixed.', adRoleRename:'Rename role',
+  adRoleNameHint:'Leave blank to use the default name. This does not change permissions.',
+  adRoleNameInvalid:'Enter a staff role name of up to 40 characters. Admin is reserved.',
+  adRoleNameSaved:'Role name saved',
+});
+Object.assign(T.ku, {
+  adRoleName:'ناوی ڕۆڵ', adRoleDefault_rozha:'بەڕێوەبەر', adRoleDefault_yunis:'کارمەندی داواکاری', adRoleDefault_ahmad:'کارمەندی ڕێسیپی',
+  adRoleFixed:'ڕۆژ دەسەڵاتی تەواوی بەڕێوەبردنی هەیە. ئەم ڕۆڵە ناگۆڕدرێت.', adRoleRename:'گۆڕینی ناوی ڕۆڵ',
+  adRoleNameHint:'بە بەتاڵی بیهێڵەوە بۆ بەکارهێنانی ناوی بنەڕەتی. ئەمە دەسەڵاتەکان ناگۆڕێت.',
+  adRoleNameInvalid:'ناوێکی ڕۆڵی کارمەندی تا 40 پیت بنووسە. ناوی بەڕێوەبەر تایبەتە.',
+  adRoleNameSaved:'ناوی ڕۆڵ پاشەکەوت کرا',
+});
+Object.assign(T.ar, {
+  adRoleName:'اسم الدور', adRoleDefault_rozha:'المشرف', adRoleDefault_yunis:'موظف الطلبات', adRoleDefault_ahmad:'موظف الوصفات',
+  adRoleFixed:'لدى روز جميع صلاحيات الإدارة. هذا الدور ثابت.', adRoleRename:'تغيير اسم الدور',
+  adRoleNameHint:'اتركه فارغًا لاستخدام الاسم الافتراضي. لن تتغيّر الصلاحيات.',
+  adRoleNameInvalid:'أدخل اسم دور للموظف من 40 حرفًا أو أقل. اسم المشرف محجوز.',
+  adRoleNameSaved:'تم حفظ اسم الدور',
+});
+T.en.ricoReviewSendWindow = 'WhatsApp didn’t send it. Message the Ricotta test number first to open the chat.';
+T.ku.ricoReviewSendWindow = 'واتسئاپ پەیامەکەی نەنارد. سەرەتا پەیامێک بۆ ژمارەی تاقیکردنەوەی ریکۆتا بنێرە.';
+T.ar.ricoReviewSendWindow = 'لم يرسل واتساب الطلب. أرسل رسالة إلى رقم ريكوتا التجريبي أولاً لفتح المحادثة.';

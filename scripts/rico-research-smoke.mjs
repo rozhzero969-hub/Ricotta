@@ -7,6 +7,8 @@ import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
 import '../supabase/functions/_shared/recipe-cost.js';
 import { rangeOf, researchResult, macPlan, invoiceResearch, researchHelperRoute, researchRoute, claimResearch, receiptRequestContext, needsReceiptResearch } from '../supabase/functions/api/rico-research.ts';
+import { runRrTool } from '../supabase/functions/api/rico-tools.ts';
+import { erbilDay } from '../supabase/functions/api/rr-reader.ts';
 
 globalThis.Deno ??= { env: { get: () => undefined } };
 function fakeDb(tables) {
@@ -207,5 +209,43 @@ assert.equal(stopped.body.status, 'cancelled');
 last.status = 'queued'; last.updated_at = new Date(Date.now() - 10 * 60_000).toISOString();
 assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha')).body.status, 'failed', 'a Mac that never took it');
 assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha')).body.result.receipts.length, 3, 'the answer is still there');
+
+// Exercise the actual tool dispatcher with the speech-to-text spelling that fell
+// into the monthly report, despite a contradictory static tool call and model date.
+{
+  const today = erbilDay();
+  const y = Number(today.slice(0,4)) - (today.slice(5,7) < "11" ? 1 : 0);
+  const month = y + "-11", wrongMonth = y + "-10";
+  const row = inv('synthetic-live', month+"-01", 'Fixture Supplier', 'demo-one', 123, [L('Fixture Item',1,123)]);
+  const other = inv('synthetic-wrong', wrongMonth+"-02", 'Fixture Supplier', 'demo-two', 456, [L('Fixture Item',1,456)]);
+  const calls = [], owner = {...w('rozha'),latestReceiptRequest:'check novembers then inside ricotta restaurants system'};
+  const planned = fakeDb({app_rr_invoices:[row,other],app_rr_helper:[{id:true,last_seen:fresh,signed_in:true}], app_rico_research:[]});
+  const requested = await runRrTool(planned, owner, 'invoice_report', {month:wrongMonth,watch:false}, e=>calls.push(e));
+  assert.equal(requested.mac,'checking','the literal user Live intent wins over static tool/false arguments');
+  assert.equal(requested.from,month+'-01');
+  assert.equal(calls.at(-1).proposal.kind,'invoice_research');
+  assert.equal(calls.at(-1).proposal.live,true);
+  assert.equal(planned.tables.app_rico_research[0].status,'queued');
+  assert.deepEqual((await claimResearch(planned)).plan.map(r=>r.id),['synthetic-live']);
+  for(const text of ["Open Rico Live for November's invoices", "check November in Ricotta Restaurant’s system", "look at novembers in the POS"]) {
+    assert.equal(needsReceiptResearch(text),true,text);
+  }
+
+  const offline = fakeDb({app_rr_invoices:[row],app_rr_helper:[{id:true}],app_rico_research:[]});
+  const staticCalls = [];
+  const unavailable = await runRrTool(offline, owner, 'invoice_report', {month:wrongMonth,watch:false}, e=>staticCalls.push(e));
+  assert.equal(unavailable.mac,'unavailable');assert.match(unavailable.note,/no live window opened/);
+  assert.equal(staticCalls.at(-1).proposal.live,false);
+  assert.deepEqual(offline.tables.app_rico_research[0].plan,[]);
+  const before = planned.tables.app_rico_research.length;
+  const report = await runRrTool(planned,{...owner,latestReceiptRequest:'check November invoices; just give me the PDF, no Live'},
+    'invoice_report',{month:wrongMonth,watch:true},e=>staticCalls.push(e));
+  assert.equal(report.month,month);
+  assert.equal(staticCalls.at(-1).proposal.kind,'invoice_report');
+  assert.equal(planned.tables.app_rico_research.length,before,'report-only does not create a helper job even when the Mac is ready');
+  const denied = await runRrTool({from(){throw new Error('role check must happen before any DB access');}},
+    {account:'fixture-no-access',can:{},latestReceiptRequest:owner.latestReceiptRequest},'invoice_report',{month:wrongMonth,watch:false},()=>assert.fail('no report'));
+  assert.equal(denied.error,'no_access');
+}
 
 console.log('Rico research PASS: months, days and ranges, any-spelling suppliers and items (Kurdish too), each receipt with its lines and totals, Mac only for Rozh and never when stopped, started for it and stopped after, progress and found items, a stuck or stopped Mac keeps the server answer');

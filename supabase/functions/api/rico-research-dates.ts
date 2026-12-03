@@ -75,7 +75,10 @@ const escaped = (s: string) => s.replace(/[٠-٩۰-۹]/g, ch => String(ch.charCo
   .normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function explicitResearchDates(input: unknown, a: any, today: string): DateFields | undefined {
-  const s = escaped(String(input ?? "")).slice(0, 4000);
+  // Voice/typed follow-ups often omit the apostrophe ("check novembers"). Only
+  // normalize possessives of known English month names, never arbitrary words.
+  const s = escaped(String(input ?? "")).slice(0, 4000).replace(
+    /\b(january|february|march|april|may|june|july|august|september|october|november|december)['’]?s\b/g, "$1");
   if (!s || /\b(?:except|exclude|instead of|not from|versus|vs)\b/.test(s)) return;
   const p = (n: string) => n.padStart(2, "0");
   type Hit = { start: number; end: number; value: string; key: "day" | "month" };
