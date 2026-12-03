@@ -808,7 +808,9 @@ function rrRicoControls(h){
 }
 function rrRicoNote(h){
   const l = h.launcher || {};
-  const line = !l.online ? t('rrLauncherOff') : l.command ? t('rrLauncherWorking') : l.result || '';
+  // While Rico is on, a launcher that hasn't checked in is not news ("the Mac is off" would contradict
+  // "Rico is on"); it only matters for starting him.
+  const line = !l.online ? (h.online ? '' : t('rrLauncherOff')) : l.command ? t('rrLauncherWorking') : l.result || '';
   return line ? `<p class="rr-ctl-note">${esc(line)}</p>` : '';
 }
 /* Practice runs end as "problem" on purpose: they are not something to fix. */

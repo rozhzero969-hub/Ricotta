@@ -1,6 +1,10 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-03-board', date:'2026-12-03', notes:{
+    en:['The What’s New countdown is a departure board on Ricotta’s green, and each update has Ask Rico: he explains what it does and how to use it.','Admin, Release countdown is simpler: pick how long it runs (1 day, 3 days, 1 week, 2 weeks or an exact date), see when it ends, and start it with one button.'],
+    ku:['ژماردنەوەی «چی نوێیە؟» ئێستا تابلۆیەکی گەیشتنە لەسەر سەوزی ریکۆتا، و هەر نوێکردنەوەیەک دوگمەی پرسیار لە ریکۆی هەیە: ڕوونی دەکاتەوە چی دەکات و چۆن بەکاری بهێنیت.','لە بەڕێوەبەر، ژماردنەوەی بڵاوکردنەوە ئاسانترە: هەڵبژێرە چەند بخایەنێت (ڕۆژێک، 3 ڕۆژ، هەفتەیەک، دوو هەفتە یان بەروارێکی دیاریکراو)، کاتی کۆتایی ببینە، و بە یەک دوگمە دەستی پێبکە.'],
+    ar:['أصبح العد التنازلي في «ما الجديد» لوحة وصول على أخضر ريكوتا، ولكل تحديث زر اسأل ريكو: يشرح ما يفعله وكيف تستخدمه.','صار العد التنازلي للإصدار في الإدارة أبسط: اختر المدة (يوم، 3 أيام، أسبوع، أسبوعان أو تاريخ محدد)، وشاهد موعد الانتهاء، وابدأ بزر واحد.']}},
   {id:'2026-12-03-rico', date:'2026-12-03', notes:{
     en:['Rico Live can open receipts from past months or a specific date. Rico keeps the same item and dates when you narrow a question to one supplier.','Ask Rico to check kilo conversions in Stock. He checks the saved Buying and Counting formats against 1,000 g, not how much is on the shelf. You can also ask which items have no last purchase price.','Spending answers say which records they use. If Rico can’t verify a figure, he says so instead of guessing zero.','If a reply was interrupted, reopening the chat shows what happened and lets you try again when it’s safe.'],
     ku:['ریکۆ ڕاستەوخۆ دەتوانێت پسوولەکانی مانگەکانی ڕابردوو یان ڕۆژێکی دیاریکراو بکاتەوە. ئەگەر پرسیارەکە تەنها بۆ یەک دابینکەر بێت، کاڵا و بەروارەکان ناگۆڕێن.','لە ریکۆ داوا بکە گۆڕینی کیلۆ لە کۆگا بپشکنێت. یەکەکانی کڕین و ژماردن لەگەڵ 1,000 گرام بەراورد دەکات، نەک بڕی کاڵای ماوە. دەتوانیت بپرسیت کام کاڵا نرخی دوا کڕینی نییە.','وەڵامی خەرجی سەرچاوەی تۆمارەکان دەڵێت. ئەگەر ریکۆ نەیتوانی بڕەکە بسەلمێنێت، لە جیاتی سفر دەڵێت دڵنیا نییە.','ئەگەر وەڵامێک پچڕا، دووبارە چاتەکە بکەرەوە بۆ بینینی هۆکارەکە و هەوڵدانەوە ئەگەر سەلامەت بێت.'],
@@ -310,9 +314,24 @@ function openWhatsNew(){
   newsBack = state.view;
   goView('news');
 }
+const newsDay = day => formatIraqDateTime(day + 'T12:00:00Z', {day:'numeric', month:'long', year:'numeric'});
+const newsNotes = n => n.notes[state.lang] || n.notes.en;
+/* Ask Rico about one update: a fresh chat with the update's own notes, so Rico explains exactly these. */
+function askRicoAboutUpdate(id){
+  const n = WHATS_NEW.find(x=>x.id === id);
+  if(!n || !canOpen('assistant')) return;
+  const text = nw('askPrompt')(newsDay(n.date), newsNotes(n).map(x=>'- ' + x).join('\n'));
+  stopNewsPage();
+  goView('assistant');
+  ricoNewChat();
+  ricoAsk(text);
+}
 function renderWhatsNew(){
-  const list = WHATS_NEW.map(n=>`<section class="news-entry"><h3>${esc(formatIraqDateTime(n.date + 'T12:00:00Z', {day:'numeric', month:'long', year:'numeric'}))}</h3>
-      <ul>${(n.notes[state.lang] || n.notes.en).map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul></section>`).join('');
+  // Each update has Ask Rico: a new chat where Rico explains what it does and how to use it.
+  const ask = canOpen('assistant');
+  const list = WHATS_NEW.map(n=>`<section class="news-entry"><h3>${esc(newsDay(n.date))}</h3>
+      <ul>${newsNotes(n).map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul>
+      ${ask ? `<button type="button" class="news-ask" data-news-ask="${esc(n.id)}">${ICON_SPARKLE}<span>${esc(nw('ask'))}</span></button>` : ''}</section>`).join('');
   return `<div class="news-page" id="newsPage">
     <header class="news-head"><button type="button" class="page-back" id="newsBack">${ICON_BACK}<span>${esc(t('recipe_back'))}</span></button>
       <h1 tabindex="-1">${esc(t('whatsNew'))}</h1><span class="news-mark" aria-hidden="true">${ICON_SPARKLE}</span></header>
@@ -323,32 +342,46 @@ function renderWhatsNew(){
 const NEWS_COUNTDOWN_PATH = 'whats-new/countdown';
 const NEWS_COUNTDOWN_MAX_MS = 366 * 86400000;
 const NEWS_COPY = {
-  en:{history:'Release notes', teaser:'Coming soon', title:'Rozh is building something new', days:'Days', hours:'Hours', minutes:'Minutes', seconds:'Seconds',
-    manage:'Release countdown', summary:'Manage the countdown shown in What’s New.', end:'Ends at (Baghdad time)', start:'Start countdown',
-    replace:'Replace countdown', reset:'Restart original duration', remove:'Remove countdown', none:'No countdown is showing to users.',
+  en:{none:'No countdown is showing.', start:'Start countdown', pick:'Pick how long it should run.', exact:'Exact date', howLong:'How long should it run?', formChange:'Change the end time', formStart:'Start a countdown', endsOn:d=>'Ends '+d, showing:'Showing to everyone', nextIn:'Next update lands in', quick:'Quick pick', inDays:n=>n===1?'In 1 day':n===7?'In 1 week':n===14?'In 2 weeks':'In '+n+' days', left:(d,h,m)=>(d?d+(d===1?' day, ':' days, '):'')+h+(h===1?' hour':' hours')+(d?'':', '+m+(m===1?' minute':' minutes'))+' left', ask:'Ask Rico about this update', askPrompt:(day, notes)=>'Explain the '+day+' update to me: what each part does and how I use it.\n'+notes, history:'Release notes', teaser:'Coming soon', title:'Rozh is building something new', days:'Days', hours:'Hours', minutes:'Minutes', seconds:'Seconds',
+    manage:'Release countdown', summary:'A countdown to the next update, at the top of What’s New, for everyone.', end:'Ends at (Baghdad time)', start:'Start countdown',
+    replace:'Update the end time', reset:'Start over, same length', remove:'Stop countdown', none:'No countdown is showing to users.',
     active:'Visible to users until', ended:'Countdown ended', loading:'Loading countdown…', invalid:'Choose a future date no more than 366 days away.',
     conflict:'The countdown changed on another device. Check the latest countdown and try again.',
-    removeAsk:'Remove the countdown from What’s New?', done:'Countdown updated.', unavailable:'Countdown unavailable. Try again.'},
-  ku:{history:'تێبینییەکانی نوێکردنەوە', teaser:'بەم زووانە', title:'ڕۆژ شتێکی نوێ دروست دەکات', days:'ڕۆژ', hours:'کاتژمێر', minutes:'خولەک', seconds:'چرکە',
-    manage:'ژماردنەوەی بڵاوکردنەوە', summary:'ژماردنەوەی بەشی «چی نوێیە؟» بەڕێوە ببە.', end:'کاتی کۆتایی (بە کاتی بەغدا)', start:'دەستپێکردنی ژماردنەوە',
-    replace:'گۆڕینی ژماردنەوە', reset:'دەستپێکردنەوە بە هەمان ماوە', remove:'سڕینەوەی ژماردنەوە', none:'هیچ ژماردنەوەیەک بۆ بەکارهێنەران پیشان نادرێت.',
+    removeAsk:'Stop the countdown? It disappears from What’s New for everyone.', done:'Countdown updated.', unavailable:'Countdown unavailable. Try again.'},
+  ku:{none:'هیچ ژماردنەوەیەک پیشان نادرێت.', start:'دەستپێکردنی ژماردنەوە', pick:'هەڵبژێرە چەند بخایەنێت.', exact:'بەرواری دیاریکراو', howLong:'چەند بخایەنێت؟', formChange:'گۆڕینی کاتی کۆتایی', formStart:'دەستپێکردنی ژماردنەوە', endsOn:d=>'کۆتایی دێت: '+d, showing:'بۆ هەمووان پیشان دەدرێت', nextIn:'نوێکردنەوەی داهاتوو دەگات لە ماوەی', quick:'هەڵبژاردنی خێرا', inDays:n=>n===7?'دوای هەفتەیەک':n===14?'دوای دوو هەفتە':'دوای '+n+' ڕۆژ', left:(d,h,m)=>(d?d+' ڕۆژ و ':'')+h+' کاتژمێر'+(d?'':' و '+m+' خولەک')+' ماوە', ask:'پرسیار لە ریکۆ بکە دەربارەی ئەم نوێکردنەوەیە', askPrompt:(day, notes)=>'نوێکردنەوەی '+day+'م بۆ ڕوون بکەرەوە: هەر بەشێک چی دەکات و چۆن بەکاری بهێنم.\n'+notes, history:'تێبینییەکانی نوێکردنەوە', teaser:'بەم زووانە', title:'ڕۆژ شتێکی نوێ دروست دەکات', days:'ڕۆژ', hours:'کاتژمێر', minutes:'خولەک', seconds:'چرکە',
+    manage:'ژماردنەوەی بڵاوکردنەوە', summary:'ژماردنەوەیەک بۆ نوێکردنەوەی داهاتوو، لە سەرەوەی «چی نوێیە؟»، بۆ هەمووان.', end:'کاتی کۆتایی (بە کاتی بەغدا)', start:'دەستپێکردنی ژماردنەوە',
+    replace:'نوێکردنەوەی کاتی کۆتایی', reset:'دەستپێکردنەوە، هەمان ماوە', remove:'وەستاندنی ژماردنەوە', none:'هیچ ژماردنەوەیەک بۆ بەکارهێنەران پیشان نادرێت.',
     active:'بۆ بەکارهێنەران دیارە تا', ended:'ژماردنەوە تەواو بوو', loading:'ژماردنەوە بار دەکرێت…', invalid:'بەروارێکی داهاتوو هەڵبژێرە کە زیاتر لە 366 ڕۆژ نەبێت.',
     conflict:'ژماردنەوە لە ئامێرێکی تر گۆڕدرا. دووبارە سەیری بکە و هەوڵ بدەوە.',
-    removeAsk:'ژماردنەوە لە «چی نوێیە؟» بسڕدرێتەوە؟', done:'ژماردنەوە نوێ کرایەوە.', unavailable:'ژماردنەوە بەردەست نییە. دووبارە هەوڵ بدەوە.'},
-  ar:{history:'ملاحظات التحديث', teaser:'قريبًا', title:'روز تبني شيئًا جديدًا', days:'أيام', hours:'ساعات', minutes:'دقائق', seconds:'ثوانٍ',
-    manage:'العد التنازلي للإصدار', summary:'إدارة العد التنازلي الظاهر في صفحة «ما الجديد».', end:'وقت الانتهاء (بتوقيت بغداد)', start:'بدء العد التنازلي',
-    replace:'استبدال العد التنازلي', reset:'إعادة البدء بالمدة الأصلية', remove:'إزالة العد التنازلي', none:'لا يظهر أي عد تنازلي للمستخدمين.',
+    removeAsk:'ژماردنەوەکە بوەستێنرێت؟ لە «چی نوێیە؟» بۆ هەمووان نامێنێت.', done:'ژماردنەوە نوێ کرایەوە.', unavailable:'ژماردنەوە بەردەست نییە. دووبارە هەوڵ بدەوە.'},
+  ar:{none:'لا يظهر أي عد تنازلي.', start:'بدء العد التنازلي', pick:'اختر المدة.', exact:'تاريخ محدد', howLong:'كم المدة؟', formChange:'تغيير وقت الانتهاء', formStart:'بدء عد تنازلي', endsOn:d=>'ينتهي '+d, showing:'ظاهر للجميع', nextIn:'التحديث القادم يصل خلال', quick:'اختيار سريع', inDays:n=>n===1?'بعد يوم':n===7?'بعد أسبوع':n===14?'بعد أسبوعين':'بعد '+n+' أيام', left:(d,h,m)=>'باقي '+(d?d+' يوم و':'')+h+' ساعة'+(d?'':' و'+m+' دقيقة'), ask:'اسأل ريكو عن هذا التحديث', askPrompt:(day, notes)=>'اشرح لي تحديث '+day+': ماذا يفعل كل جزء وكيف أستخدمه.\n'+notes, history:'ملاحظات التحديث', teaser:'قريبًا', title:'روز تبني شيئًا جديدًا', days:'أيام', hours:'ساعات', minutes:'دقائق', seconds:'ثوانٍ',
+    manage:'العد التنازلي للإصدار', summary:'عد تنازلي للتحديث القادم، أعلى صفحة «ما الجديد»، للجميع.', end:'وقت الانتهاء (بتوقيت بغداد)', start:'بدء العد التنازلي',
+    replace:'تحديث وقت الانتهاء', reset:'البدء من جديد، بنفس المدة', remove:'إيقاف العد التنازلي', none:'لا يظهر أي عد تنازلي للمستخدمين.',
     active:'ظاهر للمستخدمين حتى', ended:'انتهى العد التنازلي', loading:'جارٍ تحميل العد التنازلي…', invalid:'اختر موعدًا مستقبليًا لا يبعد أكثر من 366 يومًا.',
     conflict:'تغيّر العد التنازلي على جهاز آخر. راجع آخر تغيير وحاول مرة أخرى.',
-    removeAsk:'إزالة العد التنازلي من صفحة «ما الجديد»؟', done:'تم تحديث العد التنازلي.', unavailable:'العد التنازلي غير متاح. حاول مرة أخرى.'}
+    removeAsk:'إيقاف العد التنازلي؟ سيختفي من «ما الجديد» للجميع.', done:'تم تحديث العد التنازلي.', unavailable:'العد التنازلي غير متاح. حاول مرة أخرى.'}
 };
 const nw = key => (NEWS_COPY[state.lang] || NEWS_COPY.en)[key];
 const newsUnits = ['days','hours','minutes','seconds'];
+/* The countdown, as a departure board (Option A, chosen 2026-12-03): split-flap tiles on Ricotta's deep
+   green, the way a station board counts down to the next arrival. Used on What's New and, small, in Admin. */
+const newsBoard = (units = true)=>`<div class="news-flaps" role="timer" aria-live="off">${newsUnits.map(k=>`<div class="news-flap"><b data-news-unit="${k}">00</b>${units ? `<span>${esc(nw(k))}</span>` : ''}</div>`).join('')}</div>`;
 function renderNewsCountdown(){
-  return `<section class="news-countdown" aria-labelledby="newsTeaser"><div class="news-teaser">${ICON_SPARKLE}${esc(nw('teaser'))}</div><h2 id="newsTeaser">${esc(nw('title'))}</h2>
-    <div class="news-digits" role="timer" aria-live="off">${newsUnits.map(k=>`<div dir="auto"><strong data-news-unit="${k}">00</strong><span>${esc(nw(k))}</span></div>`).join('')}</div>
-    <time class="news-deadline" data-news-deadline></time></section>`;
+  return `<section class="news-countdown news-board" aria-labelledby="newsTeaser"><small class="news-kicker">${esc(nw('nextIn'))}</small>
+    ${newsBoard()}<h2 id="newsTeaser">${esc(nw('title'))}</h2><time class="news-deadline" data-news-deadline></time></section>`;
 }
+/* Fills a board with the time left; a tile whose number changed turns over once (not with Reduce Motion). */
+function paintNewsBoard(root, ms, fmt){
+  const secs = Math.max(0, Math.ceil(ms / 1000));
+  const values = [Math.floor(secs / 86400), Math.floor(secs / 3600) % 24, Math.floor(secs / 60) % 60, secs % 60];
+  root.querySelectorAll('[data-news-unit]').forEach((el, i)=>{
+    const v = fmt.format(values[i]);
+    if(el.textContent === v) return;
+    el.textContent = v;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn'); }
+  });
+}
+const newsFmt = ()=>new Intl.NumberFormat('en',{minimumIntegerDigits:2,useGrouping:false,numberingSystem:'latn'});
 function parseNewsSnapshot(data, midpoint){
   if(!data || typeof data.canManage !== 'boolean' || !Number.isFinite(Date.parse(data.serverNow))) return null;
   const c = data.countdown;
@@ -358,6 +391,7 @@ function parseNewsSnapshot(data, midpoint){
 }
 const newsRemaining = (item, offset = 0)=> item ? Date.parse(item.endsAt) - (Date.now() + offset) : 0;
 const newsDateLabel = value => formatIraqDateTime(value, {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
+const newsLongDate = value => formatIraqDateTime(value, {weekday:'long', month:'long', day:'numeric', hour:'numeric', minute:'2-digit'});
 let stopNewsPage = ()=>{};
 function attachWhatsNew(){
   stopNewsPage();
@@ -366,14 +400,12 @@ function attachWhatsNew(){
   if(WHATS_NEW[0]) lset('newsSeen', WHATS_NEW[0].id);
   document.getElementById('accountBtn')?.classList.remove('has-news');
   const hero = page.querySelector('#newsCountdown');
-  const clock = page.querySelector('[role=timer]');
   const deadline = page.querySelector('[data-news-deadline]');
-  const digits = [...clock.querySelectorAll('[data-news-unit]')];
   const back = ()=>goView(newsBack && canOpen(newsBack) ? newsBack : state.tabs[0] || 'order');
   const account = state.account, control = new AbortController();
   const current = ()=> !control.signal.aborted && page.isConnected && state.account === account && state.view === 'news';
   let snapshot = null, busy = false, lastSecond = null, lastEnd = null;
-  const fmt = new Intl.NumberFormat(document.documentElement.lang || 'en',{minimumIntegerDigits:2,useGrouping:false,numberingSystem:'latn'});
+  const fmt = newsFmt();
   const tick = ()=>{
     if(!current()) return;
     const remaining = newsRemaining(snapshot?.item, snapshot?.offset);
@@ -383,8 +415,7 @@ function attachWhatsNew(){
     const secs = Math.ceil(remaining / 1000);
     if(secs === lastSecond) return;
     lastSecond = secs;
-    const values = [Math.floor(secs / 86400), Math.floor(secs / 3600) % 24, Math.floor(secs / 60) % 60, secs % 60];
-    digits.forEach((el,i)=>{ el.textContent = fmt.format(values[i]); });
+    paintNewsBoard(hero, remaining, fmt);
   };
   const refresh = async ()=>{
     if(!current() || !isVisible() || busy) return;
@@ -397,6 +428,7 @@ function attachWhatsNew(){
     tick();
   };
   page.querySelector('#newsBack').onclick = back;
+  page.querySelectorAll('[data-news-ask]').forEach(b=>b.onclick = ()=>askRicoAboutUpdate(b.dataset.newsAsk));
   page.addEventListener('keydown',e=>{ if(e.key === 'Escape'){ e.preventDefault(); back(); } });
   document.addEventListener('visibilitychange',()=>{ tick(); refresh(); },{signal:control.signal});
   const ticks = setInterval(tick,250), polls = setInterval(refresh,30000);
@@ -410,16 +442,31 @@ function attachWhatsNew(){
 function renderCountdownAdminRow(){
   return `<button type="button" class="adh-row" data-admin-open="countdown">${adSquare('time')}<span class="adh-main"><b>${esc(nw('manage'))}</b><small>${esc(nw('summary'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
 }
+/* Admin, Release countdown, made simple (2026-12-03): while one is running, the live board with Start over
+   and Stop; then "How long should it run?" as quick picks (or an exact date), the end in plain words, and
+   one button. */
 function renderCountdownAdmin(){
   return `<header class="page-heading admin-heading"><button type="button" class="page-back" data-admin-open="">${ICON_BACK}<span>${esc(t('adminTitle'))}</span></button>
     <div class="page-title-row"><h1>${esc(nw('manage'))}</h1></div><p class="ad-intro">${esc(nw('summary'))}</p></header>
     <section class="news-admin form-card" id="newsAdmin">
-      <p id="newsAdminStatus" role="status">${esc(nw('loading'))}</p>
-      <form hidden><label for="newsEnd">${esc(nw('end'))}</label><div class="news-admin-actions">
-        <input type="datetime-local" id="newsEnd" class="rr-input" required>
-        <button type="submit" class="btn btn-primary" data-news-set>${esc(nw('start'))}</button></div>
-        <div class="news-admin-actions"><button type="button" class="btn btn-ghost" data-news-reset hidden>${esc(nw('reset'))}</button>
-          <button type="button" class="btn btn-ghost news-remove" data-news-remove hidden>${esc(nw('remove'))}</button></div></form>
+      <div class="news-admin-live" data-news-live hidden>
+        <span class="news-admin-pill"><i aria-hidden="true"></i>${esc(nw('showing'))}</span>
+        <div class="news-board news-board-mini">${newsBoard()}</div>
+        <p class="news-admin-until" data-news-until></p>
+        <div class="news-admin-more"><button type="button" class="btn btn-ghost" data-news-reset>${esc(nw('reset'))}</button>
+          <button type="button" class="btn btn-ghost news-remove" data-news-remove>${esc(nw('remove'))}</button></div>
+      </div>
+      <p id="newsAdminStatus" class="news-admin-status" role="status">${esc(nw('loading'))}</p>
+      <form hidden>
+        <h2 class="news-admin-title" data-news-form-title>${esc(nw('formStart'))}</h2>
+        <span class="news-admin-label" id="newsHowLong">${esc(nw('howLong'))}</span>
+        <div class="news-admin-quick" role="group" aria-labelledby="newsHowLong">${[1, 3, 7, 14].map(d=>`<button type="button" class="chip" aria-pressed="false" data-news-days="${d}">${esc(nw('inDays')(d))}</button>`).join('')}
+          <button type="button" class="chip" aria-pressed="false" data-news-exact>${esc(nw('exact'))}</button></div>
+        <div class="news-admin-exact" data-news-exact-box hidden><label for="newsEnd" class="news-admin-label">${esc(nw('end'))}</label>
+          <input type="datetime-local" id="newsEnd" class="rr-input"></div>
+        <p class="news-admin-preview" data-news-preview>${esc(nw('pick'))}</p>
+        <button type="submit" class="btn btn-primary news-admin-go" data-news-set disabled>${esc(nw('start'))}</button>
+      </form>
       <button type="button" class="btn btn-ghost" data-news-retry hidden>${esc(t('retry'))}</button>
     </section>`;
 }
@@ -431,31 +478,66 @@ let countdownAdminDraft = '';
 function attachCountdownAdmin(slot){
   const root = slot.querySelector('#newsAdmin');
   if(!root || !isRozha()) return;
-  const form = root.querySelector('form'), input = root.querySelector('input');
+  const form = root.querySelector('form'), input = root.querySelector('#newsEnd');
   const retry = root.querySelector('[data-news-retry]'), set = root.querySelector('[data-news-set]');
   const reset = root.querySelector('[data-news-reset]'), remove = root.querySelector('[data-news-remove]');
-  const status = root.querySelector('#newsAdminStatus');
+  const status = root.querySelector('#newsAdminStatus'), live = root.querySelector('[data-news-live]');
+  const until = root.querySelector('[data-news-until]'), preview = root.querySelector('[data-news-preview]');
+  const exactBox = root.querySelector('[data-news-exact-box]'), formTitle = root.querySelector('[data-news-form-title]');
+  const picks = [...root.querySelectorAll('[data-news-days], [data-news-exact]')];
   let snapshot = null, busy = false;
-  const account = state.account, control = new AbortController();
+  const account = state.account, control = new AbortController(), fmt = newsFmt();
   const current = ()=> !control.signal.aborted && root.isConnected && state.account === account && state.view === 'admin' && state.adminPage === 'countdown';
   stopCountdownAdmin();
-  stopCountdownAdmin = ()=>{ control.abort(); stopCountdownAdmin = ()=>{}; };
+  const ticks = setInterval(()=>{ if(current() && snapshot?.item) paint(); }, 1000);
+  stopCountdownAdmin = ()=>{ control.abort(); clearInterval(ticks); stopCountdownAdmin = ()=>{}; };
+  // The chosen end, as a time (null when nothing is chosen yet, or the date is not a valid one).
+  const chosen = ()=>{ const end = input.value ? Date.parse(input.value + ':00+03:00') : NaN; return Number.isFinite(end) ? end : null; };
+  const paint = ()=>{
+    const ms = snapshot?.item ? newsRemaining(snapshot.item, snapshot.offset) : 0;
+    live.hidden = !(ms > 0);
+    if(ms > 0){ paintNewsBoard(live, ms, fmt); until.textContent = nw('endsOn')(newsLongDate(snapshot.item.endsAt)); }
+  };
+  const showPreview = ()=>{
+    const end = chosen();
+    preview.textContent = end ? nw('endsOn')(newsLongDate(new Date(end).toISOString())) : nw('pick');
+    preview.classList.toggle('set', !!end);
+    set.disabled = busy || !end;
+  };
   const controls = (message='')=>{
-    const item = snapshot?.item;
-    status.textContent = message || (item ? (newsRemaining(item,snapshot.offset) > 0 ? nw('active') : nw('ended')) + ' · ' + newsDateLabel(item.endsAt) : nw('none'));
+    const item = snapshot?.item, running = !!item && newsRemaining(item, snapshot.offset) > 0;
+    paint();
+    status.textContent = message || (running ? '' : item ? nw('ended') : nw('none'));
+    status.hidden = !status.textContent;
     form.hidden = !snapshot?.canManage;
     retry.hidden = !!snapshot;
-    reset.hidden = remove.hidden = !item;
-    set.textContent = nw(item ? 'replace' : 'start');
-    set.disabled = reset.disabled = remove.disabled = input.disabled = busy;
+    formTitle.textContent = nw(running ? 'formChange' : 'formStart');
+    set.textContent = nw(running ? 'replace' : 'start');
+    reset.disabled = remove.disabled = input.disabled = busy;
+    picks.forEach(b=>{ b.disabled = busy; });
     if(snapshot){
       const now = Date.now() + snapshot.offset;
       input.min = newsBaghdadField(Math.floor(now / 60000) * 60000 + 60000);
       input.max = newsBaghdadField(now + NEWS_COUNTDOWN_MAX_MS);
     }
+    showPreview();
   };
-  if(countdownAdminDraft) input.value = countdownAdminDraft;
-  input.oninput = ()=>{ countdownAdminDraft = input.value; };
+  const choose = button=>{
+    picks.forEach(b=>b.setAttribute('aria-pressed', String(b === button)));
+    const exact = button?.hasAttribute('data-news-exact');
+    exactBox.hidden = !exact;
+    if(button && !exact){
+      // On the hour, Baghdad time.
+      const now = Date.now() + (snapshot?.offset || 0);
+      input.value = newsBaghdadField(Math.ceil((now + Number(button.dataset.newsDays) * 86400000) / 3600000) * 3600000);
+    }
+    if(exact) input.focus();
+    countdownAdminDraft = input.value;
+    showPreview();
+  };
+  picks.forEach(b=>b.onclick = ()=>choose(b));
+  if(countdownAdminDraft){ input.value = countdownAdminDraft; exactBox.hidden = false; root.querySelector('[data-news-exact]').setAttribute('aria-pressed', 'true'); }
+  input.oninput = ()=>{ countdownAdminDraft = input.value; showPreview(); };
   async function read(message=''){
     if(busy || !current()) return;
     busy = true;
@@ -472,8 +554,8 @@ function attachCountdownAdmin(slot){
     if(action !== 'set' && !expectedVersion) return;
     const body = {action,expectedVersion};
     if(action === 'set'){
-      const end = Date.parse(input.value + ':00+03:00'), difference = end - (Date.now() + snapshot.offset);
-      if(!Number.isFinite(end) || difference <= 0 || difference > NEWS_COUNTDOWN_MAX_MS){ controls(nw('invalid')); return; }
+      const end = chosen(), difference = end - (Date.now() + snapshot.offset);
+      if(!end || difference <= 0 || difference > NEWS_COUNTDOWN_MAX_MS){ controls(nw('invalid')); return; }
       body.endsAt = new Date(end).toISOString();
     }
     if(action === 'remove' && !(await showConfirm(esc(nw('removeAsk')),{okLabel:nw('remove')}))) return;
@@ -492,6 +574,7 @@ function attachCountdownAdmin(slot){
     snapshot = parseNewsSnapshot(r.data,(sent + Date.now()) / 2);
     if(!snapshot){ await read(nw('unavailable')); return; }
     countdownAdminDraft = input.value = '';
+    choose(null);
     controls(nw('done'));
   }
   form.onsubmit = e=>{ e.preventDefault(); save('set'); };

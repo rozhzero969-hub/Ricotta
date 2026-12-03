@@ -34,7 +34,7 @@ async function newSession(browser,account,viewport){
     const req = route.request(), key = new URL(req.url()).pathname.split('/api/')[1];
     let data = {}, status = 200;
     if(key === 'bootstrap') data = {account,name:account==='rozha'?'Rozh':'Yunis',
-      views:account === 'rozha' ? ['order','admin','settings'] : ['order','settings'],roles:[],suppliers:[],items:[],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
+      views:account === 'rozha' ? ['order','admin','assistant','settings'] : ['order','settings'],roles:[],suppliers:[],items:[],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
     if(key === 'whats-new/countdown'){
       assert.equal(req.headers()['x-session-token'],'fixture-'+account);
       if(req.method() === 'PUT'){
@@ -79,10 +79,18 @@ async function run(){
     browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
     const admin = await newSession(browser,'rozha',{width:1320,height:880});
     await news(admin);
+    // Every update has Ask Rico (for someone who can open Rico).
+    assert.equal(await admin.locator('[data-news-ask]').count(), await admin.locator('.news-entry').count(), 'every update has Ask Rico');
     await admin.locator('#newsBack').click();
     await admin.locator('#app[data-screen=order]').waitFor();
     await admin.locator('.bottomnav [data-view=admin]').click();
     await admin.locator('[data-admin-open=countdown]').click();
+    // Simple start: a quick pick shows the end in plain words and turns on the button.
+    await admin.locator('[data-news-days="3"]').click();
+    assert.match(await admin.locator('[data-news-preview]').textContent(), /^Ends /);
+    assert.equal(await admin.locator('[data-news-set]').isDisabled(), false);
+    // An exact date: the field shows only when asked for.
+    await admin.locator('[data-news-exact]').click();
     const field = admin.locator('#newsEnd');
     await field.waitFor();
     // The field is Baghdad time, three hours ahead of the fixture's UTC clock.
@@ -90,18 +98,22 @@ async function run(){
     await admin.locator('[data-news-set]').click();
     await admin.locator('#newsAdminStatus').getByText('Countdown updated.').waitFor();
     assert.equal(row.endsAt,'2026-12-04T12:03:00.000Z');
+    // While it runs, Admin shows the live board.
+    await admin.locator('[data-news-live]').waitFor();
+    assert.deepEqual((await admin.locator('[data-news-live] [data-news-unit]').allTextContents()).slice(0,2),['01','02']);
     const staff = await newSession(browser,'yunis',{width:390,height:844});
     assert.equal(await staff.locator('.bottomnav [data-view=admin]').count(),0);
     await news(staff);
     const hero = staff.locator('#newsCountdown');
     await hero.waitFor();
-    const digits = staff.locator('[data-news-unit]');
+    const digits = staff.locator('#newsCountdown [data-news-unit]');
     const first = await digits.allTextContents();
     assert.deepEqual(first.slice(0,2),['01','02']);
     assert.ok(['02','03'].includes(first[2]),'shows the current countdown minute');
     await staff.clock.runFor(2000);
     assert.notDeepEqual(await digits.allTextContents(),first,'counts seconds without a fetch or redraw');
     assert.ok(await staff.locator('#newsPage').evaluate(el=>el.scrollWidth <= el.clientWidth));
+    assert.equal(await staff.locator('[data-news-ask]').count(), 0, 'no Ask Rico without Rico');
     const beforeReset = row.endsAt;
     now += 60_000;
     await admin.locator('[data-news-reset]').click();
@@ -111,7 +123,7 @@ async function run(){
     await admin.locator('[data-news-reset]').click();
     await admin.getByText('The countdown changed on another device.',{exact:false}).waitFor();
     await admin.locator('[data-news-remove]').click();
-    const confirm = admin.getByRole('alertdialog').getByRole('button',{name:'Remove countdown'});
+    const confirm = admin.getByRole('alertdialog').getByRole('button',{name:'Stop countdown'});
     await confirm.click();
     await admin.locator('#newsAdminStatus').getByText('Countdown updated.').waitFor();
     assert.equal(row,null);
