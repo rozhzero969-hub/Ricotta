@@ -4377,3 +4377,37 @@ html.still .news-flap b.turn{animation:none}
 .rr-watch-full #rrWatchFloating.live{box-shadow:0 0 0 2px #ffc21a,0 30px 80px -30px #000c}
 @keyframes rrFullFade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.rr-watch-full::backdrop{animation:none}}
+/* The report card, full screen: the page's own background, a top bar with Close, the period picker (this
+   month, past months, all time), the grade with its title, the numbers, then panels in two columns on a
+   computer and one on a phone. It rises in softly. */
+.report-full{position:fixed;inset:0;z-index:420;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;opacity:0;transform:translateY(14px);
+  transition:opacity .24s ease,transform .32s var(--ease-out);padding:calc(14px + var(--safe-top,0px)) max(16px,env(safe-area-inset-right)) calc(32px + var(--safe-bottom,0px)) max(16px,env(safe-area-inset-left))}
+.report-full.in{opacity:1;transform:none}
+.report-full.out{opacity:0;transform:translateY(10px)}
+html.mac-shell .report-full{padding-top:calc(46px + var(--safe-top,0px))}
+.report-full-in{width:min(100%,1000px);margin-inline:auto;display:grid;gap:18px}
+.report-full-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.report-full-title{margin:0;font-size:clamp(1.6rem,3.4vw,2.3rem);font-weight:800;letter-spacing:-.03em}
+.report-full-close{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.report-full-close:hover{background:var(--fill-strong)}
+.report-periods{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
+.report-periods::-webkit-scrollbar{display:none}
+.report-periods button{flex:none;min-height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--fill);color:var(--ink);font:600 .9rem var(--font);cursor:pointer}
+.report-periods button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.report-hero{display:flex;align-items:center;gap:18px;padding:22px;border-radius:24px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+.report-hero h2{margin:0;font-size:clamp(1.2rem,2.6vw,1.6rem);letter-spacing:-.02em}
+.report-hero p{margin:4px 0 0;color:var(--ink-soft)}
+.report-hero .report-grade.big{width:84px;height:84px;font-size:2.2rem;border-radius:22px;flex:none}
+.report-full .report-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.report-full .report-stats>div{padding:16px 10px;border-radius:18px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+.report-full .report-stats b{font-size:clamp(1.4rem,3vw,2rem)}
+.report-wd{font-size:clamp(1rem,2.2vw,1.3rem)!important}
+.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.report-panel{padding:18px;border-radius:20px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line);min-width:0}
+.report-panel:has(.chart-bars){grid-column:1 / -1}
+.report-panel.fun-fact{margin:0}
+.report-who i.a{background:var(--ink-faint)}
+.report-full .report-save{margin:0;padding:18px;border-radius:20px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line)}
+@media(max-width:700px){.report-grid{grid-template-columns:minmax(0,1fr)}.report-full .report-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.report-hero{padding:16px}.report-hero .report-grade.big{width:64px;height:64px;font-size:1.7rem}}
+@media(prefers-reduced-motion:reduce){.report-full{transition:none}}
+.report-full:focus{outline:none}

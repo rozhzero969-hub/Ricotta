@@ -79,7 +79,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.equal(report.daily[report.elapsed - 1],1);
   assert.equal(report.streak,12);
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:'widget:report'})));
-  await page.locator('.report-sheet').waitFor();
+  await page.locator('#reportFull').waitFor();
   await page.keyboard.press('Escape');
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:'widget:assistant'})));
   assert.equal(await page.evaluate(()=>state.view),'assistant','widget opens Rico');
