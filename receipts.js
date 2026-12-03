@@ -457,16 +457,22 @@ function rrOpenActivity(trigger, {starting = false} = {}){
   const {el, active, signal} = rrWatchPlayer(t('rrActivityTitle'));
   document.querySelectorAll('[data-rr-activity]').forEach(b=>b.setAttribute('aria-expanded', 'true'));
   if(trigger === document.activeElement) el.querySelector('.rr-watch-btn')?.focus({preventScroll:true});
-  rrWatchStream(el, {active, signal, starting, onLost:()=>rrCloseWatch?.()});
+  rrWatchStream(el, {active, signal, starting});
 }
-/* The live picture of Rico's browser on the Mac, inside a window el (with .rr-watch-screen img, the cursor
-   and [data-watch-status]): frames about 7 a second, the pointer, waiting and unavailable states. Used by
-   the floating Rico Live window and by the window inside Rico's chat. onLost: Rico stopped after showing. */
-function rrWatchStream(el, {active, signal, starting = false, onLost = null, waitMs = 20000}){
+/* Read-only Rico Live stream, shared by the floating window and Rico chat.
+   A dropped frame or temporary network failure does not mean the helper stopped. */
+function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
   const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
   const status = el.querySelector('[data-watch-status]');
-  let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0;
-  const say = text=>{ status.hidden = false; status.textContent = text; };
+  let picture = '', lastFrameAt = -Infinity, ticket = null, expires = 0, seen = false;
+  let mode = null, preferRemote = false, remoteSeq = -1, failures = 0, localDenied = false;
+  const deadline = performance.now() + (starting ? waitMs : 0);
+  const isActive = ()=>!signal.aborted && active();
+  const say = key=>{
+    const text = t(key);
+    if(status.textContent !== text) status.textContent = text;
+    status.hidden = false;
+  };
   const clear = ()=>{
     if(picture) URL.revokeObjectURL(picture);
     picture = '';
@@ -475,27 +481,33 @@ function rrWatchStream(el, {active, signal, starting = false, onLost = null, wai
     cursor.hide();
     el.classList.remove('live');
   };
-  const waiting = ()=>{
-    // Navigation and a momentarily busy browser can miss a frame: the last picture stays briefly so the
-    // player doesn't flash while Rico's next page paints.
-    if(performance.now() - lastFrameAt > 2500) clear();
-    cursor.hide();
-    el.classList.remove('live');
-    say(t('rrWatchWaiting'));
+  const waiting = (key = 'rrWatchWaiting')=>{
+    if(!picture || performance.now() - lastFrameAt > 2500){
+      clear();
+      say(key);
+    }
+  };
+  const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
+  const visible = ()=>{
+    if(document.hidden) clear();
+    else if(seen && !picture) say('rrWatchConnecting');
   };
   signal.addEventListener('abort', clear, {once:true});
-  const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
-  // On the Mac that runs Rico his screen comes straight from him; on any other device (a PC, a phone) it
-  // comes through the server (rico/watch/remote), a little slower but the same picture and pointer.
-  let mode = null, remoteSeq = -1;
+  document.addEventListener('visibilitychange', visible, {signal});
+  // Clear an old picture even if the next request or JPEG decode is still waiting.
+  const watchdog = setInterval(()=>{ if(isActive() && !document.hidden && picture) waiting('rrWatchConnecting'); }, 500);
+  const denied = status=>status === 401 || status === 403;
+  const unavailable = ()=>{
+    clear();
+    say('rrWatchUnavailable');
+  };
   const remote = async path=>{
-    if(path === '/frame') await delay(180);
-    const r = await api('rico/watch/remote', {method:'POST', body:{since:path === '/ready' ? null : remoteSeq}, quiet:true, timeout:6000});
-    if(!r.ok) return new Response(null, {status:r.status === 403 ? 401 : 503});
+    const r = await api('rico/watch/remote', {method:'POST', body:{since:path === '/ready' ? null : remoteSeq}, quiet:true, timeout:5000, signal});
+    if(!r.ok) return new Response(null, {status:denied(r.status) ? r.status : r.status === 429 ? 429 : 503});
     if(path === '/ready') return new Response(null, {status:r.data?.online ? 204 : 503});
     if(!r.data?.online) return new Response(null, {status:204});
-    if(!r.data.image) return new Response(null, {status:429});
-    remoteSeq = r.data.seq;
+    if(Number.isFinite(r.data.seq)) remoteSeq = r.data.seq;  // permits recovery if the server sequence resets
+    if(!r.data.image) return new Response(null, {status:304});
     return new Response(Uint8Array.from(atob(r.data.image), byte=>byte.charCodeAt(0)), {status:200, headers:{'Content-Type':'image/jpeg', 'X-Rico-Pointer':r.data.pointer || ''}});
   };
   const direct = async (path, frameTicket = '')=>{
@@ -509,80 +521,121 @@ function rrWatchStream(el, {active, signal, starting = false, onLost = null, wai
     return fetch(RR_WATCH_URL + path, {
       headers:frameTicket ? {Authorization:'Bearer ' + frameTicket} : undefined,
       cache:'no-store', credentials:'omit', redirect:'error', targetAddressSpace:'loopback',
-      signal:AbortSignal.any([signal, AbortSignal.timeout(path === '/ready' && !mode ? 900 : 3000)]),
+      signal:AbortSignal.any([signal, AbortSignal.timeout(path === '/ready' ? 900 : 3000)]),
     });
   };
-  // Which way: tried each time until a picture comes, then kept (the Mac's own way first).
-  const local = async (path, frameTicket = '')=>{
-    if(mode === 'remote') return remote(path);
-    if(mode === 'direct') return direct(path, frameTicket);
-    if(path === '/ready'){
-      if(await direct('/ready').then(res=>res.ok, ()=>false)){ mode = 'direct'; return new Response(null, {status:204}); }
-      const res = await remote('/ready');
-      if(res.ok) mode = 'remote';
-      return res;
+  const probe = async ()=>{
+    let lastStatus = 503;
+    for(const candidate of preferRemote ? ['remote', 'direct'] : ['direct', 'remote']){
+      if(!isActive() || document.hidden) break;
+      try{
+        const res = await (candidate === 'direct' ? direct('/ready') : remote('/ready'));
+        if(candidate === 'remote' && denied(res.status)) return res.status;
+        if(res.ok){
+          mode = candidate;
+          failures = 0;
+          if(mode === 'remote') remoteSeq = -1;
+          return 204;
+        }
+        if(res.status === 429) lastStatus = 429;
+      }catch{} // loopback may be unavailable on another device, or during a restart
     }
-    return direct(path, frameTicket);
+    return lastStatus;
   };
-  // Once Rico was showing, losing him means he was stopped: the window closes by itself.
-  let seen = false;
-  const unavailable = ()=>{ if(seen && onLost){ onLost(); return; } clear(); say(t(seen ? 'rrWatchEnded' : 'rrWatchUnavailable')); };
+  const transportFailed = ()=>{
+    if(++failures < 2) return;
+    preferRemote = mode === 'direct';
+    mode = null;
+    failures = 0;
+  };
   void (async ()=>{
     try{
-      // The Mac launcher may need a few seconds to start Rico and his browser.
-      const deadline = performance.now() + (starting ? waitMs : 0);
-      let ready = await local('/ready').then(res=>res.ok, ()=>false);
-      while(!ready && active() && performance.now() < deadline){
-        await delay(800);
-        if(active()) ready = await local('/ready').then(res=>res.ok, ()=>false);
-      }
-      if(!active()) return;
-      if(!ready) return unavailable();
-      while(active()){
+      while(isActive()){
         if(document.hidden){ clear(); await delay(600); continue; }
-        if(!ticket || Date.now() > expires - 5000){
-          const res = await api('rico/watch', {method:'POST', body:{}, quiet:true});
-          if(!active()) break;
-          if(!res.ok || typeof res.data?.ticket !== 'string' || !Number.isFinite(res.data.expires)){ unavailable(); break; }
-          ({ticket, expires} = res.data);
-        }
+        let frameDelay = mode === 'remote' ? 350 : 145;
         const requestedAt = performance.now();
-        let frameDelay = 145;
         try{
-          const res = await local('/frame', ticket);
-          if(!active() || document.hidden) continue;
-          if(res.status === 401){ unavailable(); break; }
-          if(res.status === 204){ waiting(); frameDelay = 300; }
-          else if(res.ok && res.headers.get('Content-Type') === 'image/jpeg'){
-            const blob = await res.blob();
-            if(!active() || document.hidden) continue;
-            const next = URL.createObjectURL(blob), decoded = new Image();
-            decoded.src = next;
-            if(!await decoded.decode().then(()=>true, ()=>false) || !active() || document.hidden){
-              URL.revokeObjectURL(next);
-              if(active() && !document.hidden) waiting();
-              await delay(145);
+          if(!mode){
+            const ready = await probe();
+            if(!isActive() || document.hidden) continue;
+            if(denied(ready)){ unavailable(); break; }
+            if(!mode){
+              waiting(seen || performance.now() < deadline ? 'rrWatchConnecting' : 'rrWatchUnavailable');
+              await delay(ready === 429 ? 5000 : 1800);
               continue;
             }
-            const old = picture;
-            picture = next;
-            image.src = picture;
-            image.hidden = false;
-            if(old) URL.revokeObjectURL(old);
-            lastFrameAt = performance.now();
-            seen = true;
-            el.classList.add('live');
-            status.hidden = true;
-            const [x, y, mode] = (res.headers.get('X-Rico-Pointer') || '').split(',');
-            if(x && y && [x, y].every(n=>Number(n) >= 0 && Number(n) <= 1)) cursor.to(Number(x), Number(y), mode);
-            else cursor.hide();
-          }else if(res.status === 429) frameDelay = 255;
-          else { waiting(); frameDelay = 300; }
-        }catch{ unavailable(); break; }
-        await delay(image.hidden ? 475 : Math.max(16, frameDelay - (performance.now() - requestedAt)));
+            frameDelay = mode === 'remote' ? 350 : 145;
+          }
+          // Only the loopback path needs a local ticket. Remote frames use the app session.
+          if(mode === 'direct' && (!ticket || Date.now() > expires - 5000)){
+            const res = await api('rico/watch', {method:'POST', body:{}, quiet:true, timeout:5000, signal});
+            if(!isActive() || document.hidden) continue;
+            if(denied(res.status)){ unavailable(); break; }
+            if(!res.ok || typeof res.data?.ticket !== 'string' || !Number.isFinite(res.data.expires)){
+              transportFailed();
+              waiting('rrWatchConnecting');
+              await delay(res.status === 429 ? 5000 : 900);
+              continue;
+            }
+            ({ticket, expires} = res.data);
+          }
+          const res = await (mode === 'direct' ? direct('/frame', ticket) : remote('/frame'));
+          if(!isActive() || document.hidden) continue;
+          if(denied(res.status)){
+            // A locally rejected ticket can have expired while the app slept. Refresh once.
+            if(mode === 'remote'){ unavailable(); break; }
+            ticket = null;
+            if(localDenied){ preferRemote = true; mode = null; localDenied = false; }
+            else localDenied = true;
+            waiting('rrWatchConnecting');
+            frameDelay = 900;
+          }else if(res.status === 204 || res.status === 304 || res.status === 429){
+            failures = 0;
+            localDenied = false;
+            waiting(mode === 'remote' && res.status !== 204 ? 'rrWatchConnecting' : 'rrWatchWaiting');
+            if(res.status === 429) frameDelay = mode === 'remote' ? 5000 : 255;
+            else if(res.status === 204) frameDelay = 600;
+          }else if(res.ok && res.headers.get('Content-Type') === 'image/jpeg'){
+            const blob = await res.blob();
+            if(!isActive() || document.hidden) continue;
+            const next = URL.createObjectURL(blob), decoded = new Image();
+            decoded.src = next;
+            if(!await decoded.decode().then(()=>true, ()=>false) || !isActive() || document.hidden){
+              URL.revokeObjectURL(next);
+              if(isActive() && !document.hidden) waiting();
+            }else{
+              const old = picture;
+              picture = next;
+              image.src = picture;
+              image.hidden = false;
+              if(old) URL.revokeObjectURL(old);
+              lastFrameAt = performance.now();
+              seen = true;
+              failures = 0;
+              localDenied = false;
+              el.classList.add('live');
+              status.hidden = true;
+              const [x, y, mode] = (res.headers.get('X-Rico-Pointer') || '').split(',');
+              if(x && y && [x, y].every(n=>Number(n) >= 0 && Number(n) <= 1)) cursor.to(Number(x), Number(y), mode);
+              else cursor.hide();
+            }
+          }else{
+            transportFailed();
+            waiting('rrWatchConnecting');
+            frameDelay = 900;
+          }
+        }catch{
+          if(!isActive()) break;
+          transportFailed();
+          waiting('rrWatchConnecting');
+          frameDelay = 900;
+        }
+        await delay(Math.max(16, frameDelay - (performance.now() - requestedAt)));
       }
     }finally{
-      if(!active()) clear();
+      clearInterval(watchdog);
+      document.removeEventListener('visibilitychange', visible);
+      if(!isActive()) clear();
     }
   })();
 }

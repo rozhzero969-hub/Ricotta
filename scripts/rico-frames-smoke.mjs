@@ -49,3 +49,5 @@ assert.equal(r.body.wanted, false); assert.equal(row.image, null, 'cleared when 
 helper.last_seen = null;
 assert.equal((await remoteWatch(ctx, {})).body.online, false);
 console.log('Rico frames PASS: sent only while watched, newest picture once, cleared when nobody watches, only JPEG and plain pointers, Rico on or off said');
+
+await import('./rico-watch-recovery-smoke.mjs');

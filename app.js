@@ -254,7 +254,7 @@ function keepSessionEnd(r){
 /* Shared drafts keep local edits durable while merging other devices' changes.
    The base quantities are persisted too: reconnecting never blindly replaces
    a newer server draft with an old offline copy. */
-let sharedDraft = {account:null, enabled:false, base:{}, revision:0, remote:null, conflicts:[], busy:false, timer:null, epoch:0};
+let sharedDraft = {account:null, enabled:false, base:{}, revision:0, remote:null, conflicts:[], busy:false, pending:false, timer:null, epoch:0};
 function cleanDraftCart(cart){
   return Object.fromEntries(Object.entries(cart || {}).filter(([,q])=>validOrderQuantity(q) && q>0));
 }
@@ -272,7 +272,7 @@ function mergeDraftCarts(base, local, remote){
 }
 function resetSharedDraft(){
   clearTimeout(sharedDraft.timer);
-  sharedDraft={account:null,enabled:false,base:{},revision:0,remote:null,conflicts:[],busy:false,timer:null,epoch:sharedDraft.epoch+1};
+  sharedDraft={account:null,enabled:false,base:{},revision:0,remote:null,conflicts:[],busy:false, pending:false,timer:null,epoch:sharedDraft.epoch+1};
 }
 function saveDraftMeta(){
   if(!sharedDraft.enabled || sharedDraft.account!==state.account) return;
@@ -329,9 +329,12 @@ function scheduleDraftSync(){
   sharedDraft.timer=setTimeout(()=>syncSharedDraft(),650);
 }
 async function syncSharedDraft(){
-  if(!sharedDraft.enabled || sharedDraft.busy || !state.account || sharedDraft.account!==state.account) return;
+  if(!sharedDraft.enabled || !state.account || sharedDraft.account!==state.account) return;
+  // An edit timer or live change can arrive while this request is in flight.
+  // Keep a trailing sync: healthy live signals suppress the periodic fallback.
+  if(sharedDraft.busy){ sharedDraft.pending=true; return; }
   const epoch=sharedDraft.epoch, account=state.account;
-  sharedDraft.busy=true;
+  sharedDraft.busy=true; sharedDraft.pending=false;
   try{
     const changes=draftChanges(sharedDraft.base,state.cart);
     const sent={...state.cart};
@@ -340,7 +343,10 @@ async function syncSharedDraft(){
     if(epoch!==sharedDraft.epoch || state.account!==account || r.stale) return;
     if(r.ok || r.status===409) receiveSharedDraft(r.data,writing && r.ok ? sent : sharedDraft.base);
   }finally{
-    if(epoch===sharedDraft.epoch){ sharedDraft.busy=false; paintDraftStatus(); }
+    if(epoch===sharedDraft.epoch){
+      sharedDraft.busy=false;
+      if(sharedDraft.pending) scheduleDraftSync(); else paintDraftStatus();
+    }
   }
 }
 async function resolveDraftConflict(choice){

@@ -21,6 +21,7 @@
    Depends on: APP_VERSION (config.js), t() and state (app.js),
    showConfirm (modals.js), GLYPH_UPDATE (icons.js), lset (storage.js). */
 const UPDATE_CHECK_INTERVAL_MS = 15000; /* every 15 seconds while on screen (a small file from GitHub Pages, not the server) */
+const UPDATE_VERSION_TIMEOUT_MS = 5000;
 let updateCheckBusy = false;
 let updatePromptOpen = false;
 let snoozedVersion = null;
@@ -71,12 +72,16 @@ function escUpdateText(s){
 /* Reads the live config.js from the server (as text -- it's never run) and
    returns its APP_VERSION, or null if offline / blocked. */
 async function fetchLiveVersion(){
+  // A stalled response or response body must not lock out future update checks.
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(), UPDATE_VERSION_TIMEOUT_MS);
   try{
-    const res = await fetch(`config.js?_=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`config.js?_=${Date.now()}`, { cache: 'no-store', signal:controller.signal });
     if(!res.ok) return null;
     const ver = (await res.text()).match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
     return ver ? ver[1] : null;
   }catch(e){ return null; }
+  finally{ clearTimeout(timeout); }
 }
 
 async function checkForUpdate(){
