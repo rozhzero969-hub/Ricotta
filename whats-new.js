@@ -1,8 +1,15 @@
-/* What's new: a short list of each update, in plain words, read from the account menu (never on the
-   Order screen). A small dot on the account button and on the row says there is something not read
-   yet; opening the list marks it read on this device. Newest first. Depends on: t, esc, state, lget,
-   lset, openKitchenSheet, formatIraqDateTime. */
+/* What's New is a standalone page from the account menu. Release notes are newest first.
+   The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-03-rico', date:'2026-12-03', notes:{
+    en:['Rico Live can open receipts from past months or a specific date. Rico keeps the same item and dates when you narrow a question to one supplier.','Ask Rico to check kilo conversions in Stock. He checks the saved Buying and Counting formats against 1,000 g, not how much is on the shelf. You can also ask which items have no last purchase price.','Spending answers say which records they use. If Rico can’t verify a figure, he says so instead of guessing zero.','If a reply was interrupted, reopening the chat shows what happened and lets you try again when it’s safe.'],
+    ku:['ریکۆ ڕاستەوخۆ دەتوانێت پسوولەکانی مانگەکانی ڕابردوو یان ڕۆژێکی دیاریکراو بکاتەوە. ئەگەر پرسیارەکە تەنها بۆ یەک دابینکەر بێت، کاڵا و بەروارەکان ناگۆڕێن.','لە ریکۆ داوا بکە گۆڕینی کیلۆ لە کۆگا بپشکنێت. یەکەکانی کڕین و ژماردن لەگەڵ 1,000 گرام بەراورد دەکات، نەک بڕی کاڵای ماوە. دەتوانیت بپرسیت کام کاڵا نرخی دوا کڕینی نییە.','وەڵامی خەرجی سەرچاوەی تۆمارەکان دەڵێت. ئەگەر ریکۆ نەیتوانی بڕەکە بسەلمێنێت، لە جیاتی سفر دەڵێت دڵنیا نییە.','ئەگەر وەڵامێک پچڕا، دووبارە چاتەکە بکەرەوە بۆ بینینی هۆکارەکە و هەوڵدانەوە ئەگەر سەلامەت بێت.'],
+    ar:['يمكن لريكو مباشر فتح إيصالات من أشهر سابقة أو من يوم محدد. ويحتفظ بالصنف والتواريخ عند حصر السؤال في مورد واحد.','اطلب من ريكو فحص تحويلات الكيلو في المخزون. يقارن وحدات الشراء والجرد المحفوظة بـ 1,000 غرام، ولا يراجع الكمية الموجودة على الرف لهذا الفحص. يمكنك أيضًا السؤال عن المواد التي ليس لها سعر شراء أخير.','تذكر إجابات الإنفاق مصدر السجلات. إذا لم يتمكن ريكو من التحقق من الرقم، يقول ذلك بدلًا من تخمين الصفر.','إذا انقطع الرد، ستعرف ما حدث عند إعادة فتح المحادثة ويمكنك إعادة المحاولة عندما يكون ذلك آمنًا.']}},
+  {id:'2026-12-03-news', date:'2026-12-03', notes:{
+    en:['What’s New opens as a full page and shows a live countdown when one is scheduled. Rozh manages it in Admin.','Smart Transfer has a smaller typing bar and a dock for Rico Live. /yesterday keeps yesterday selected in Smart Transfer; Manual resets after each transfer.','Smart and Manual Transfer show out-of-stock items when you search, so you can find them without adding them to a transfer.','Admin shows a name for each account’s role without changing permissions.'],
+    ku:['«چی نوێیە؟» وەک پەڕەیەکی تەواو دەکرێتەوە و ژماردنەوەی ڕاستەوخۆ پیشان دەدات ئەگەر دانرابێت. ڕۆژ لە بەڕێوەبەر بەڕێوەی دەبات.','لە گواستنەوەی زیرەک خانەی نووسین بچووکترە و شوێنێک بۆ ریکۆ ڕاستەوخۆ هەیە. فرمانی /yesterday بۆ دوێنێ چالاک دەکات؛ لە گواستنەوەی دەستی دوای هەر گواستنەوەیەک دەکوژێتەوە.','لە گواستنەوەی زیرەک و دەستیدا کاڵای نەماو پیشان دەدرێت کاتێک دەیگەڕێیت، بەڵام ناتوانیت زیادی بکەیت.','بەڕێوەبەر ناوی ڕۆڵی هەر هەژمارێک پیشان دەدات بێ گۆڕینی مۆڵەتەکان.'],
+    ar:['تفتح صفحة «ما الجديد» بملء الشاشة وتعرض العد التنازلي المباشر عند جدولته. تديره روز من قسم الإدارة.','في النقل الذكي حقل كتابة أصغر ومكان مخصص لريكو مباشر. يبقي الأمر /yesterday خيار التسجيل للأمس مفعّلًا في النقل الذكي، ويُعاد ضبطه بعد كل نقل يدوي.','يظهر الصنف النافد عند البحث في النقل الذكي أو اليدوي، لكن لا يمكن إضافته إلى التحويل.','تعرض الإدارة اسم دور كل حساب دون تغيير الصلاحيات.']}},
+
   {id:'2026-12-03a', date:'2026-12-03', notes:{
     en:['Rico Live reconnects after a brief connection drop.','Order drafts keep syncing after a slow save, and a stalled update check no longer blocks later checks.'],
     ku:['ریکۆ ڕاستەوخۆ دووبارە پەیوەندی دەبەستێتەوە ئەگەر پەیوەندییەکە بۆ ماوەیەکی کورت بپچڕێت.','ڕەشنووسی داواکارییەکان دوای پاشەکەوتکردنێکی هێواش هەر هاوکات دەکرێن، و پشکنینێکی وەستاو ڕێ لە پشکنینەکانی دواتر ناگرێت.'],
@@ -297,11 +304,199 @@ const WHATS_NEW = [
       'لوحة الإدارة أصبحت أهدأ، مع صفحة لكل شخص.']}},
 ];
 const newsUnread = ()=> WHATS_NEW.length > 0 && lget('newsSeen') !== WHATS_NEW[0].id;
+let newsBack = null;
 function openWhatsNew(){
-  const lang = WHATS_NEW[0]?.notes[state.lang] ? state.lang : 'en';
+  if(!state.account || state.view === 'news') return;
+  newsBack = state.view;
+  goView('news');
+}
+function renderWhatsNew(){
   const list = WHATS_NEW.map(n=>`<section class="news-entry"><h3>${esc(formatIraqDateTime(n.date + 'T12:00:00Z', {day:'numeric', month:'long', year:'numeric'}))}</h3>
-      <ul>${(n.notes[lang] || n.notes.en).map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul></section>`).join('');
-  openKitchenSheet('news-sheet', `<div class="sel-title">${esc(t('whatsNew'))}</div><div class="news-list">${list}</div>`, t('whatsNew'));
+      <ul>${(n.notes[state.lang] || n.notes.en).map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul></section>`).join('');
+  return `<div class="news-page" id="newsPage">
+    <header class="news-head"><button type="button" class="page-back" id="newsBack">${ICON_BACK}<span>${esc(t('recipe_back'))}</span></button>
+      <h1 tabindex="-1">${esc(t('whatsNew'))}</h1><span class="news-mark" aria-hidden="true">${ICON_SPARKLE}</span></header>
+    <div id="newsCountdown" hidden>${renderNewsCountdown()}</div>
+    <section class="news-history" aria-label="${esc(nw('history'))}"><h2>${esc(nw('history'))}</h2><div class="news-list">${list}</div></section>
+  </div>`;
+}
+const NEWS_COUNTDOWN_PATH = 'whats-new/countdown';
+const NEWS_COUNTDOWN_MAX_MS = 366 * 86400000;
+const NEWS_COPY = {
+  en:{history:'Release notes', teaser:'Coming soon', title:'Rozh is building something new', days:'Days', hours:'Hours', minutes:'Minutes', seconds:'Seconds',
+    manage:'Release countdown', summary:'Manage the countdown shown in What’s New.', end:'Ends at (Baghdad time)', start:'Start countdown',
+    replace:'Replace countdown', reset:'Restart original duration', remove:'Remove countdown', none:'No countdown is showing to users.',
+    active:'Visible to users until', ended:'Countdown ended', loading:'Loading countdown…', invalid:'Choose a future date no more than 366 days away.',
+    conflict:'The countdown changed on another device. Check the latest countdown and try again.',
+    removeAsk:'Remove the countdown from What’s New?', done:'Countdown updated.', unavailable:'Countdown unavailable. Try again.'},
+  ku:{history:'تێبینییەکانی نوێکردنەوە', teaser:'بەم زووانە', title:'ڕۆژ شتێکی نوێ دروست دەکات', days:'ڕۆژ', hours:'کاتژمێر', minutes:'خولەک', seconds:'چرکە',
+    manage:'ژماردنەوەی بڵاوکردنەوە', summary:'ژماردنەوەی بەشی «چی نوێیە؟» بەڕێوە ببە.', end:'کاتی کۆتایی (بە کاتی بەغدا)', start:'دەستپێکردنی ژماردنەوە',
+    replace:'گۆڕینی ژماردنەوە', reset:'دەستپێکردنەوە بە هەمان ماوە', remove:'سڕینەوەی ژماردنەوە', none:'هیچ ژماردنەوەیەک بۆ بەکارهێنەران پیشان نادرێت.',
+    active:'بۆ بەکارهێنەران دیارە تا', ended:'ژماردنەوە تەواو بوو', loading:'ژماردنەوە بار دەکرێت…', invalid:'بەروارێکی داهاتوو هەڵبژێرە کە زیاتر لە 366 ڕۆژ نەبێت.',
+    conflict:'ژماردنەوە لە ئامێرێکی تر گۆڕدرا. دووبارە سەیری بکە و هەوڵ بدەوە.',
+    removeAsk:'ژماردنەوە لە «چی نوێیە؟» بسڕدرێتەوە؟', done:'ژماردنەوە نوێ کرایەوە.', unavailable:'ژماردنەوە بەردەست نییە. دووبارە هەوڵ بدەوە.'},
+  ar:{history:'ملاحظات التحديث', teaser:'قريبًا', title:'روز تبني شيئًا جديدًا', days:'أيام', hours:'ساعات', minutes:'دقائق', seconds:'ثوانٍ',
+    manage:'العد التنازلي للإصدار', summary:'إدارة العد التنازلي الظاهر في صفحة «ما الجديد».', end:'وقت الانتهاء (بتوقيت بغداد)', start:'بدء العد التنازلي',
+    replace:'استبدال العد التنازلي', reset:'إعادة البدء بالمدة الأصلية', remove:'إزالة العد التنازلي', none:'لا يظهر أي عد تنازلي للمستخدمين.',
+    active:'ظاهر للمستخدمين حتى', ended:'انتهى العد التنازلي', loading:'جارٍ تحميل العد التنازلي…', invalid:'اختر موعدًا مستقبليًا لا يبعد أكثر من 366 يومًا.',
+    conflict:'تغيّر العد التنازلي على جهاز آخر. راجع آخر تغيير وحاول مرة أخرى.',
+    removeAsk:'إزالة العد التنازلي من صفحة «ما الجديد»؟', done:'تم تحديث العد التنازلي.', unavailable:'العد التنازلي غير متاح. حاول مرة أخرى.'}
+};
+const nw = key => (NEWS_COPY[state.lang] || NEWS_COPY.en)[key];
+const newsUnits = ['days','hours','minutes','seconds'];
+function renderNewsCountdown(){
+  return `<section class="news-countdown" aria-labelledby="newsTeaser"><div class="news-teaser">${ICON_SPARKLE}${esc(nw('teaser'))}</div><h2 id="newsTeaser">${esc(nw('title'))}</h2>
+    <div class="news-digits" role="timer" aria-live="off">${newsUnits.map(k=>`<div dir="auto"><strong data-news-unit="${k}">00</strong><span>${esc(nw(k))}</span></div>`).join('')}</div>
+    <time class="news-deadline" data-news-deadline></time></section>`;
+}
+function parseNewsSnapshot(data, midpoint){
+  if(!data || typeof data.canManage !== 'boolean' || !Number.isFinite(Date.parse(data.serverNow))) return null;
+  const c = data.countdown;
+  if(c !== null && (!c || !Number.isFinite(Date.parse(c.endsAt)) || typeof c.version !== 'string' ||
+    !Number.isFinite(c.durationMs) || c.durationMs <= 0)) return null;
+  return {item:c, canManage:data.canManage, offset:Date.parse(data.serverNow) - midpoint};
+}
+const newsRemaining = (item, offset = 0)=> item ? Date.parse(item.endsAt) - (Date.now() + offset) : 0;
+const newsDateLabel = value => formatIraqDateTime(value, {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
+let stopNewsPage = ()=>{};
+function attachWhatsNew(){
+  stopNewsPage();
+  const page = document.getElementById('newsPage');
+  if(!page) return;
   if(WHATS_NEW[0]) lset('newsSeen', WHATS_NEW[0].id);
   document.getElementById('accountBtn')?.classList.remove('has-news');
+  const hero = page.querySelector('#newsCountdown');
+  const clock = page.querySelector('[role=timer]');
+  const deadline = page.querySelector('[data-news-deadline]');
+  const digits = [...clock.querySelectorAll('[data-news-unit]')];
+  const back = ()=>goView(newsBack && canOpen(newsBack) ? newsBack : state.tabs[0] || 'order');
+  const account = state.account, control = new AbortController();
+  const current = ()=> !control.signal.aborted && page.isConnected && state.account === account && state.view === 'news';
+  let snapshot = null, busy = false, lastSecond = null, lastEnd = null;
+  const fmt = new Intl.NumberFormat(document.documentElement.lang || 'en',{minimumIntegerDigits:2,useGrouping:false,numberingSystem:'latn'});
+  const tick = ()=>{
+    if(!current()) return;
+    const remaining = newsRemaining(snapshot?.item, snapshot?.offset);
+    hero.hidden = remaining <= 0;
+    if(hero.hidden) return;
+    if(lastEnd !== snapshot.item.endsAt){ lastEnd = snapshot.item.endsAt; deadline.dateTime = lastEnd; deadline.textContent = newsDateLabel(lastEnd); }
+    const secs = Math.ceil(remaining / 1000);
+    if(secs === lastSecond) return;
+    lastSecond = secs;
+    const values = [Math.floor(secs / 86400), Math.floor(secs / 3600) % 24, Math.floor(secs / 60) % 60, secs % 60];
+    digits.forEach((el,i)=>{ el.textContent = fmt.format(values[i]); });
+  };
+  const refresh = async ()=>{
+    if(!current() || !isVisible() || busy) return;
+    busy = true;
+    const sent = Date.now();
+    const r = await api(NEWS_COUNTDOWN_PATH, {signal:control.signal,quiet:true});
+    busy = false;
+    if(!current() || !r.ok) return;
+    snapshot = parseNewsSnapshot(r.data, (sent + Date.now()) / 2) || snapshot;
+    tick();
+  };
+  page.querySelector('#newsBack').onclick = back;
+  page.addEventListener('keydown',e=>{ if(e.key === 'Escape'){ e.preventDefault(); back(); } });
+  document.addEventListener('visibilitychange',()=>{ tick(); refresh(); },{signal:control.signal});
+  const ticks = setInterval(tick,250), polls = setInterval(refresh,30000);
+  stopNewsPage = ()=>{ control.abort(); clearInterval(ticks); clearInterval(polls); stopNewsPage = ()=>{}; };
+  requestAnimationFrame(()=>{ if(current() && (document.activeElement === document.body || document.activeElement?.id === 'accountBtn')) page.querySelector('h1').focus({preventScroll:true}); });
+  refresh();
+}
+
+/* All write controls live in Admin. A server-issued version prevents one admin
+   session from silently overwriting another's change. */
+function renderCountdownAdminRow(){
+  return `<button type="button" class="adh-row" data-admin-open="countdown">${adSquare('time')}<span class="adh-main"><b>${esc(nw('manage'))}</b><small>${esc(nw('summary'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+}
+function renderCountdownAdmin(){
+  return `<header class="page-heading admin-heading"><button type="button" class="page-back" data-admin-open="">${ICON_BACK}<span>${esc(t('adminTitle'))}</span></button>
+    <div class="page-title-row"><h1>${esc(nw('manage'))}</h1></div><p class="ad-intro">${esc(nw('summary'))}</p></header>
+    <section class="news-admin form-card" id="newsAdmin">
+      <p id="newsAdminStatus" role="status">${esc(nw('loading'))}</p>
+      <form hidden><label for="newsEnd">${esc(nw('end'))}</label><div class="news-admin-actions">
+        <input type="datetime-local" id="newsEnd" class="rr-input" required>
+        <button type="submit" class="btn btn-primary" data-news-set>${esc(nw('start'))}</button></div>
+        <div class="news-admin-actions"><button type="button" class="btn btn-ghost" data-news-reset hidden>${esc(nw('reset'))}</button>
+          <button type="button" class="btn btn-ghost news-remove" data-news-remove hidden>${esc(nw('remove'))}</button></div></form>
+      <button type="button" class="btn btn-ghost" data-news-retry hidden>${esc(t('retry'))}</button>
+    </section>`;
+}
+// Baghdad uses UTC+03:00. The displayed format, unlike datetime-local's host timezone, stays in Iraq.
+const newsBaghdadField = value => new Date(value + 3 * 3600000).toISOString().slice(0,16);
+let stopCountdownAdmin = ()=>{};
+function leaveCountdownAdmin(){ stopCountdownAdmin(); countdownAdminDraft = ''; }
+let countdownAdminDraft = '';
+function attachCountdownAdmin(slot){
+  const root = slot.querySelector('#newsAdmin');
+  if(!root || !isRozha()) return;
+  const form = root.querySelector('form'), input = root.querySelector('input');
+  const retry = root.querySelector('[data-news-retry]'), set = root.querySelector('[data-news-set]');
+  const reset = root.querySelector('[data-news-reset]'), remove = root.querySelector('[data-news-remove]');
+  const status = root.querySelector('#newsAdminStatus');
+  let snapshot = null, busy = false;
+  const account = state.account, control = new AbortController();
+  const current = ()=> !control.signal.aborted && root.isConnected && state.account === account && state.view === 'admin' && state.adminPage === 'countdown';
+  stopCountdownAdmin();
+  stopCountdownAdmin = ()=>{ control.abort(); stopCountdownAdmin = ()=>{}; };
+  const controls = (message='')=>{
+    const item = snapshot?.item;
+    status.textContent = message || (item ? (newsRemaining(item,snapshot.offset) > 0 ? nw('active') : nw('ended')) + ' · ' + newsDateLabel(item.endsAt) : nw('none'));
+    form.hidden = !snapshot?.canManage;
+    retry.hidden = !!snapshot;
+    reset.hidden = remove.hidden = !item;
+    set.textContent = nw(item ? 'replace' : 'start');
+    set.disabled = reset.disabled = remove.disabled = input.disabled = busy;
+    if(snapshot){
+      const now = Date.now() + snapshot.offset;
+      input.min = newsBaghdadField(Math.floor(now / 60000) * 60000 + 60000);
+      input.max = newsBaghdadField(now + NEWS_COUNTDOWN_MAX_MS);
+    }
+  };
+  if(countdownAdminDraft) input.value = countdownAdminDraft;
+  input.oninput = ()=>{ countdownAdminDraft = input.value; };
+  async function read(message=''){
+    if(busy || !current()) return;
+    busy = true;
+    const sent = Date.now();
+    const r = await api(NEWS_COUNTDOWN_PATH,{signal:control.signal,quiet:true});
+    busy = false;
+    if(!current()) return;
+    snapshot = r.ok ? parseNewsSnapshot(r.data,(sent + Date.now()) / 2) : null;
+    controls(snapshot ? message : nw('unavailable'));
+  }
+  async function save(action){
+    if(busy || !current() || !snapshot?.canManage || !isRozha()) return;
+    const expectedVersion = snapshot.item?.version ?? null;
+    if(action !== 'set' && !expectedVersion) return;
+    const body = {action,expectedVersion};
+    if(action === 'set'){
+      const end = Date.parse(input.value + ':00+03:00'), difference = end - (Date.now() + snapshot.offset);
+      if(!Number.isFinite(end) || difference <= 0 || difference > NEWS_COUNTDOWN_MAX_MS){ controls(nw('invalid')); return; }
+      body.endsAt = new Date(end).toISOString();
+    }
+    if(action === 'remove' && !(await showConfirm(esc(nw('removeAsk')),{okLabel:nw('remove')}))) return;
+    if(!current() || busy || (snapshot.item?.version ?? null) !== expectedVersion) return;
+    busy = true; controls();
+    const sent = Date.now();
+    // Once dispatched a write may complete even after navigation; do not auto-retry it.
+    const r = await api(NEWS_COUNTDOWN_PATH,{method:'PUT',body});
+    busy = false;
+    if(!current()) return;
+    if(!r.ok){
+      if(r.status === 409){ controls(nw('conflict')); await read(nw('conflict')); return; }
+      if(r.status === 400){ controls(nw('invalid')); return; }
+      await read(nw('unavailable')); return;
+    }
+    snapshot = parseNewsSnapshot(r.data,(sent + Date.now()) / 2);
+    if(!snapshot){ await read(nw('unavailable')); return; }
+    countdownAdminDraft = input.value = '';
+    controls(nw('done'));
+  }
+  form.onsubmit = e=>{ e.preventDefault(); save('set'); };
+  reset.onclick = ()=>save('reset');
+  remove.onclick = ()=>save('remove');
+  retry.onclick = ()=>read();
+  read();
 }

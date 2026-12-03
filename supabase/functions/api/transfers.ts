@@ -181,7 +181,7 @@ async function transferSuppliers(db: any){
    receipt) and last moved out (a moved transfer), from the last 60 days. Nothing here can be changed:
    items and units are edited in Ricotta Restaurant. */
 export const MAIN_STORAGE = "Main Storage";
-export async function stockView(db: any) {
+export async function stockView(db: any, { strictPrices = false } = {}) {
   const since = new Date(Date.now() - 60 * 86400_000).toISOString();
   const [cat, recs, moves, h, invoices] = await Promise.all([
     catalogOf(db),
@@ -192,6 +192,7 @@ export async function stockView(db: any) {
   ]);
   if (recs.error) throw recs.error;
   if (moves.error) throw moves.error;
+  if (strictPrices && invoices.error) throw invoices.error;
   const bought = new Map<string, any>(), moved = new Map<string, any>();
   for (const r of recs.data ?? []) for (const l of r.lines ?? []) {
     if (l?.item && !bought.has(l.item)) bought.set(l.item, { at: r.saved_at, supplier: r.supplier, qty: l.qty, unit: l.unit, cost: l.cost, currency: r.currency });

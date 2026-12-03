@@ -27,6 +27,9 @@ const titems = [
   {name:'Paper Cups', base:'piece', buy:{name:'کارتۆن',factor:20}, stock:{'Main Storage':200}},
   {name:'Dark Soy Sauce', base:'piece', stock:{'Main Storage':10}},
   {name:'Light Soy Sauce', base:'piece', stock:{'Main Storage':10}},
+  {name:'Fixture barley', base:'piece', stock:{'Main Storage':0}},
+  {name:'Fixture barley flakes', base:'piece', stock:{'Main Storage':8}},
+  {name:'Fixture unmeasured', base:'piece', stock:{Kitchen:5}},
 
 ];
 const ids = ['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002'];
@@ -122,24 +125,95 @@ async function run(){
     assert.match(await reserved.innerText(),/10 piece.*Kitchen/);
     await page.locator('#tfItem0').press('Enter');
     assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'reserved stock cannot enter this draft');
+    // The regular search shows measured zero as a locked match, not as a pending reservation.
+    const manualItem = page.locator('#tfItem0');
+    await manualItem.fill('Fixture barley');
+    const emptyManual = page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture barley',{exact:true})});
+    assert.equal(await emptyManual.getAttribute('aria-disabled'),'true');
+    assert.match(await emptyManual.innerText(),/Out of stock/);
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'a locked top result is not highlighted');
+    const stockedNeighbor = page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture barley flakes',{exact:true})});
+    await stockedNeighbor.hover();
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),await stockedNeighbor.getAttribute('id'),'a stocked row is highlighted on hover');
+    await emptyManual.hover();
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'hovering measured zero clears a previously highlighted stocked neighbor');
+    // Also check a click with no new mouse hover, as on touch. The option stays visible but the input
+    // loses the previous keyboard highlight, so the next Enter cannot pick a different item.
+    await manualItem.press('ArrowDown');
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),await stockedNeighbor.getAttribute('id'));
+    await emptyManual.dispatchEvent('click');
+    assert.equal(await manualItem.getAttribute('aria-activedescendant'),null,'a disabled click clears a stale keyboard highlight too');
+    await emptyManual.click({force:true});
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'mouse cannot add the locked item or its stocked neighbor');
+    await manualItem.press('Enter');
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'Enter does not add measured zero stock or an old highlight');
+    await manualItem.press('ArrowDown');
+    const chosenManual = await manualItem.getAttribute('aria-activedescendant');
+    assert.notEqual(chosenManual,null,'the keyboard can still choose the available match');
+    assert.equal(await page.locator('#'+chosenManual).getAttribute('aria-disabled'),'false');
+    await manualItem.fill('Fixture unmeasured');
+    assert.equal(await page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture unmeasured',{exact:true})}).count(),0,'an unknown source quantity is not listed as measured zero in regular Transfers');
     await page.locator('[data-tf-mode=smart]').click();
+    const smartCheck = page.locator('#tfSmartEntry');
+    await smartCheck.fill('Fixture barley');
+    const emptySmart = page.locator('#tfSmartMatches [role=option]').filter({has:page.getByText('Fixture barley',{exact:true})});
+    assert.equal(await emptySmart.getAttribute('aria-disabled'),'true');
+    assert.match(await emptySmart.innerText(),/Out of stock/);
+    await emptySmart.click({force:true});
+    await smartCheck.press('Enter');
+    assert.equal(await smartCheck.inputValue(),'Fixture barley','a disabled match cannot autocomplete');
+    assert.match(await page.locator('#tfSmartStatus').innerText(),/Out of stock/);
+    await smartCheck.fill('Fixture barley 1 piece');
+    await smartCheck.press('Enter');
+    await smartCheck.fill('Fixture barley all');
+    await smartCheck.press('Enter');
+    assert.equal(await page.evaluate(()=>tfFind(tf.id).lines.some(line=>line.item)),false,'complete quantities and all cannot bypass the zero-stock guard');
+    await smartCheck.fill('Fixture unmeasured');
+    const unknownSmart = page.locator('#tfSmartMatches [role=option]').filter({has:page.getByText('Fixture unmeasured',{exact:true})});
+    assert.equal(await unknownSmart.getAttribute('aria-disabled'),'true');
+    assert.match(await unknownSmart.innerText(),/Stock not confirmed/);
+    await smartCheck.fill('');
     await page.locator('[data-rr-activity]').click();
     await page.locator('.rr-watch-screen img').waitFor();
     await page.locator('.rr-watch-cursor[data-mode=type]:not([hidden])').waitFor();
-    // It opens docked in the bottom corner as a small player, never covering the button that opened it.
-    const watchPopup = await page.locator('.rr-watch').boundingBox();
-    assert.ok(watchPopup.width <= 330 && watchPopup.x + watchPopup.width >= 1320 - 14 && watchPopup.y + watchPopup.height >= 900 - 14,
-      'Watch Rico opens as a compact player in the bottom corner');
-    assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'true');
-    assert.equal(await page.locator('.rr-watch-cursor').getAttribute('data-x'),'0.25');
-    assert.deepEqual(await page.locator('.rr-watch, .rr-watch-head, .rr-watch-screen').evaluateAll(xs=>xs.map(x=>getComputedStyle(x).cursor)),['auto','default','default'],'the pointer stays a normal arrow over the player');
-    assert.equal(await page.locator('.rr-watch button:not([data-watch-size]):not([data-close-activity])').count(),0,'the player has no control over Ricotta Restaurant');
     const player = page.locator('#rrWatchFloating'), preview = player.locator('.rr-watch-screen');
+    const dock = page.locator('#mainContent [data-tf-rico-dock]');
+    await dock.locator('#rrWatchFloating').waitFor();
+    const formBounds = await page.locator('.tf-smart-form').boundingBox();
+    const watchBounds = await player.boundingBox();
+    const reviewBounds = await page.locator('.tf-smart-review').boundingBox();
+    assert.ok(formBounds.x + formBounds.width <= watchBounds.x && watchBounds.x + watchBounds.width <= reviewBounds.x,
+      'the attached viewer is between the compact composer and Added to this transfer');
+    assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'true');
+    assert.equal(await player.locator('.rr-watch-cursor').getAttribute('data-x'),'0.25');
+    assert.equal(await player.locator('button:not([data-watch-size]):not([data-watch-menu]):not([data-close-activity])').count(),0,'the player remains view only');
+
     await preview.click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth >= 580);
-    await player.locator('.rr-watch-btn[data-watch-size]').click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 330);
-    // Dragged by its top bar, it stays where it was put, also while a field is typed in.
+    const full = page.locator('dialog.rr-watch-full[open]');
+    const expandedBounds = await full.boundingBox();
+    assert.ok(expandedBounds.width >= 1300 && expandedBounds.height >= 880,'attached preview opens a full-viewport dialog');
+    assert.ok(await full.locator('#rrWatchFloating').count());
+    await player.locator('[data-watch-menu]').click();
+    await full.locator('[role=menuitem][data-ctx=dock]').waitFor();
+    await page.keyboard.press('Escape');
+    await full.locator('[role=menuitem]').first().waitFor({state:'detached'});
+    await page.keyboard.press('Escape');
+    await full.waitFor({state:'detached'});
+    await dock.locator('#rrWatchFloating').waitFor();
+
+    await preview.click({button:'right'});
+    const menu = page.locator('#ctxLayer');
+    await menu.locator('[data-ctx=dock]').click();
+    await player.evaluate(el=>{ window.testWatchInstance = el; });
+    assert.equal(await player.evaluate(el=>getComputedStyle(el).position),'fixed','detach creates a real floating window');
+    assert.ok(await dock.isHidden());
+    await preview.click();
+    await player.evaluate(el=>{ if(!el.classList.contains('expanded')) throw new Error('preview did not expand'); });
+    const expandedFloat = await player.boundingBox();
+    assert.ok(expandedFloat.width <= 485,'detached expansion stays compact rather than covering the viewport');
+    assert.equal(await full.count(),0);
+    await preview.click();
+
     const heading = await player.locator('.rr-watch-head').boundingBox();
     const mini = await player.boundingBox();
     const target = {x:400, y:300};
@@ -150,31 +224,36 @@ async function run(){
     await page.mouse.up();
     const near = ({x,y})=>{ const box = document.getElementById('rrWatchFloating').getBoundingClientRect(); return Math.abs(box.x-x) < 6 && Math.abs(box.y-y) < 6; };
     await page.waitForFunction(near, target);
-    await page.waitForTimeout(300);
-    await preview.click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth >= 580, null, {timeout:2000});
-    await preview.click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 330, null, {timeout:2000});
-    await page.waitForFunction(near, target);
     await page.locator('#tfSmartEntry').focus();
-    await page.waitForTimeout(100);
-    assert.equal(await page.evaluate(near, target),true,'the player never jumps around on its own');
-    // Right-click: bigger or smaller, Check now, Stop Rico and close, in a small menu.
-    await preview.click({button:'right'});
-    await page.locator('#ctxLayer [data-ctx=size]').waitFor();
-    assert.ok(await page.locator('#ctxLayer [data-ctx=close]').count(), 'close is in the menu');
-    await page.locator('#ctxLayer [data-ctx=size]').click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth >= 580);
-    await preview.click({button:'right'});
-    await page.locator('#ctxLayer [data-ctx=size]').click();
-    await page.waitForFunction(()=>document.getElementById('rrWatchFloating').offsetWidth <= 330);
+    assert.equal(await page.evaluate(near, target),true,'typing does not reposition the floating viewer');
+    await page.evaluate(()=>goView('stock'));
+    await page.locator('.stk-hero').waitFor();
+    assert.equal(await player.evaluate(el=>el === window.testWatchInstance && !el.hidden),true,'the explicitly detached player follows navigation');
+    await player.locator('[data-watch-menu]').click();
+    await menu.locator('[data-ctx=dock]').click();
+    await page.locator('#tfSmartEntry').waitFor();
+    await dock.locator('#rrWatchFloating').waitFor();
+    assert.equal(await player.evaluate(el=>el === window.testWatchInstance),true,'reattaching moves the same stream back to Smart Transfer');
+    await page.evaluate(()=>goView('stock'));
+    await page.locator('.stk-hero').waitFor();
+    assert.ok(await player.isHidden(),'attached player does not follow navigation');
+    await page.evaluate(()=>goView('transfers'));
+    await dock.locator('#rrWatchFloating').waitFor();
+    assert.equal(await player.evaluate(el=>el === window.testWatchInstance),true,'returning to Smart Transfer restores the attached player');
+
     await page.setViewportSize({width:390,height:720});
     await page.waitForFunction(()=>{
-      const popup = document.getElementById('rrWatchFloating');
-      if(!popup) return false;
-      const box = popup.getBoundingClientRect();
-      return box.x >= 11 && box.right <= innerWidth - 11 && box.y >= 11 && box.bottom <= innerHeight - 11;
+      const dock = document.querySelector('#mainContent [data-tf-rico-dock] #rrWatchFloating');
+      if(!dock) return false;
+      const box = dock.getBoundingClientRect();
+      return box.width > 0 && box.x >= 0 && box.right <= innerWidth;
     });
+    await preview.click();
+    await full.waitFor();
+    const narrowFull = await full.boundingBox();
+    assert.ok(narrowFull.width <= 390 && narrowFull.height <= 720,'full preview fits the mobile viewport');
+    await page.keyboard.press('Escape');
+    await dock.locator('#rrWatchFloating').waitFor();
     await page.setViewportSize({width:1320,height:900});
     await player.locator('.rr-watch-btn[data-watch-size]').focus();
     await page.keyboard.press('Escape');
@@ -251,7 +330,9 @@ async function run(){
     const pickUnit = page.locator('.sel-pop [role=option]');
     assert.deepEqual(await pickUnit.allTextContents(),['کیلۆ','گرام']);
     assert.equal(await page.locator('#tfQty1').count(),0,'an unknown unit does not add a line');
-    await pickUnit.getByText('کیلۆ',{exact:true}).click();
+    // This inline menu closes on page scroll. Use its keyboard selection here so Playwright
+    // does not scroll the page to center an already visible option on slower CI browsers.
+    await page.keyboard.press('Enter');
     assert.equal(await page.locator('#tfQty1').inputValue(),'5');
     assert.equal(await page.locator('#tfUnit1').inputValue(),'کیلۆ');
     const review = page.locator('.tf-smart-review');
@@ -290,7 +371,14 @@ async function run(){
     await page.locator('#tfYestLabel').click();
     await page.keyboard.press('Alt+y');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the label and the former shortcut cannot turn it on');
-    await page.locator('#tfYest').click();
+    await entry.fill('/ye');
+    await page.locator('#tfSmartMatches').getByRole('option',{name:/^\/yesterday/}).waitFor();
+    await entry.press('Tab');
+    assert.equal(await entry.inputValue(),'/yesterday');
+    await entry.press('Enter');
+    assert.match(await page.locator('#tfSmartDate').innerText(),/For yesterday, .*21/);
+    await entry.fill('/yesterday');
+    await entry.press('Enter');
     assert.equal(await page.locator('.modal-overlay').count(),0,'the explicit switch needs no confirmation');
     await page.locator('#tfYest[aria-checked=true]').waitFor();
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true');
@@ -300,18 +388,21 @@ async function run(){
     assert.equal(await page.locator('#tfFrom').inputValue(),'Main Storage');
     assert.equal(await page.locator('.tf-route-locked bdi').innerText(),'Minibar');
     assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
-    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','a fresh draft starts with today');
+    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true','a new Smart draft keeps the yesterday preference');
     await page.locator('[data-tf-mode=manual]').click();
     assert.equal(await page.locator('#tfTo').inputValue(),'');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
     await page.locator('[data-tf-mode=smart]').click();
+    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true','Manual did not clear the Smart preference');
+    await page.locator('#tfYest').click();
+    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the explicit switch turns it off');
     await page.locator('#tfTo').fill('Kitchen');
     await page.locator('#tfTo').press('Enter');
     await entry.fill('/he');
     await entry.press('Tab');
     assert.equal(await entry.inputValue(),'/help');
     await entry.press('Enter');
-    await page.locator('.tf-command-help').waitFor();
+    await page.locator('.tf-command-help').getByText('/yesterday',{exact:true}).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.tf-command-help').waitFor({state:'detached'});
     await entry.fill('Yamama Pomegranate Molasses ha');

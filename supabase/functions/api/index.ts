@@ -43,6 +43,8 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   devices/command            {ids, type} (rozha)       remote log out / refresh
 //   GET    signals?since=n&wait=s                               waits (up to 25 s) until something changes; kinds and counters only
 //   PUT    admin/pin                  {account, currentPin, newPin} (rozha)  a new PIN for Rozh or Yunis
+//   GET    whats-new/countdown        shared countdown for signed-in users
+//   PUT    whats-new/countdown        {action, expectedVersion, endsAt?} (rozha)
 //   GET    admin/diagnostics          (rozha)                   Health Check: database, scheduled jobs and counts (summaries only)
 //   GET    admin/security             (rozha)                   wrong PINs, the sign-in lock, new phones, the security log
 //   POST   admin/security/unlock      (rozha)                   wrong tries in the window stop counting
@@ -896,7 +898,17 @@ function cleanChatMessages(v: unknown): any[] | null {
   }
   return JSON.stringify(out).length <= CHAT_MAX_CHARS ? out : null;
 }
-async function ricoChats(req: Request, actor: Account, id: string | null, body: any = {}): Promise<Response> {
+function withoutScopedStockResults(messages: any) {
+  if (!Array.isArray(messages)) return messages;
+  return messages.map((m) => {
+    if (m?.role !== "assistant") return m;
+    const p0 = Array.isArray(m.proposals) ? m.proposals : [];
+    const proposals = p0.filter((p: any) => p?.kind !== "stock_list" || p.mode !== "missing_price");
+    const scoped = Array.isArray(m.steps) && m.steps.some((step: string) => ["stock_kilo_audit", "stock_without_price"].includes(step));
+    return !scoped && proposals.length === p0.length ? m : { ...m, proposals, text: "Stock results aren't available on your account." };
+  });
+}
+async function ricoChats(req: Request, actor: Account, id: string | null, body: any = {}, canReadStock = false): Promise<Response> {
   if (id !== null && !uuid(id)) return fail("Chat not found", 404);
   const whose = new URL(req.url).searchParams.get("account");
   if (req.method === "GET" && id === null) {
@@ -915,7 +927,7 @@ async function ricoChats(req: Request, actor: Account, id: string | null, body: 
       .gte("updated_at", new Date(Date.now() - 90 * 86400_000).toISOString()).maybeSingle();
     if (error) throw error;
     const mine = data && (actor === "rozha" || (actor === "ahmad" ? data.account === "ahmad" : data.account !== "ahmad"));
-    return mine ? json({ id: data.id, account: data.account, title: data.title, messages: data.messages, createdAt: data.created_at, updatedAt: data.updated_at }) : fail("Chat not found", 404);
+    return mine ? json({ id: data.id, account: data.account, title: data.title, messages: canReadStock ? data.messages : withoutScopedStockResults(data.messages), createdAt: data.created_at, updatedAt: data.updated_at }) : fail("Chat not found", 404);
   }
   if (req.method === "PUT" && id !== null) {
     const b = body;
@@ -1026,6 +1038,35 @@ async function adminProblems() {
     firstAt: p.first_at, lastAt: p.last_at, resolvedAt: p.resolved_at }));
 }
 
+/* Authorized route for a shared What's New teaser. The database compares the previous version
+   under lock, and its clock is authoritative for expiry, reset, and the client-side timer. */
+async function whatsNewCountdown(s: Session, method: string, b: Record<string, unknown>) {
+  let action = "read", expected: unknown = null, endsAt: string | null = null;
+  if (method !== "GET") {
+    if (!isRozha(s)) return fail("forbidden", 403);
+    if (method !== "PUT") return fail("method_not_allowed", 405);
+    expected = b.expectedVersion;
+    if (b.action === "set") {
+      if ((expected !== null && !uuid(expected)) || typeof b.endsAt !== "string" ||
+        b.endsAt.length !== 24 ||
+        !Number.isFinite(Date.parse(b.endsAt)) || new Date(b.endsAt).toISOString() !== b.endsAt) return fail("invalid_countdown");
+      endsAt = b.endsAt;
+    } else if ((b.action !== "reset" && b.action !== "remove") || !uuid(expected)) {
+      return fail("invalid_countdown");
+    }
+    action = b.action;
+  }
+  const { data, error } = await db.rpc("app_internal_whats_new_countdown", {
+    p_actor: s.account, p_action: action, p_expected_version: expected, p_ends_at: endsAt,
+  });
+  if (error || !data) return fail("countdown_unavailable", 503);
+  if (data.error === "countdown_changed") return fail("countdown_changed", 409);
+  if (data.error === "invalid_countdown") return fail("invalid_countdown", 400);
+  if (data.error === "forbidden") return fail("forbidden", 403);
+  if (data.error) return fail("countdown_unavailable", 503);
+  return json(data);
+}
+
 /* ---------- Router ---------- */
 Deno.serve(async (req) => {
   // CORS is not authentication. Reject a supplied foreign Origin before any database access.
@@ -1081,6 +1122,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
     const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
     if (path === "recipes" || path.startsWith("recipes/") || path === "recipe-ingredients" || path.startsWith("recipe-ingredients/")) {
@@ -1232,8 +1274,28 @@ Deno.serve(async (req) => {
       return error ? fail("rico_orders_unavailable", 503) : json({ ready: whatsappReady(), orders: data ?? [] });
     }
     if (M === "GET" && path === "admin/roles") {
-      const { data, error } = await app("accounts").select("id,roles").in("id",["yunis","ahmad"]);
-      return error ? fail("roles_unavailable",503) : json({roles:ROLES,yunis:rolesOf("yunis",data?.find((a:any)=>a.id==="yunis")?.roles),ahmad:rolesOf("ahmad",data?.find((a:any)=>a.id==="ahmad")?.roles),standard:false});
+      const people = ["yunis", "ahmad"] as const;
+      // The optional label must not make access management unavailable while the migration rolls out.
+      const named = await app("accounts").select("id,roles,role_label").in("id", people);
+      const result = named.error?.code === "42703" || named.error?.code === "PGRST204"
+        ? await app("accounts").select("id,roles").in("id", people) : named;
+      if (result.error) return fail("roles_unavailable", 503);
+      const find = (id: string) => result.data?.find((a: {id: string}) => a.id === id);
+      const label = (id: string) => {
+        const person = find(id);
+        return person && "role_label" in person && typeof person.role_label === "string" ? person.role_label : null;
+      };
+      return json({ roles: ROLES, yunis: rolesOf("yunis", find("yunis")?.roles), ahmad: rolesOf("ahmad", find("ahmad")?.roles),
+        roleNames: { yunis: label("yunis"), ahmad: label("ahmad") }, roleNamesEditable: !named.error, standard: false });
+    }
+    if (M === "PUT" && path === "admin/roles/name") {
+      // Label only: authorization still checks the account ID and the independent permissions list.
+      if (!["yunis", "ahmad"].includes(b.account) || (b.name !== null && typeof b.name !== "string")) return fail("invalid_input");
+      const name = typeof b.name === "string" ? b.name.normalize("NFC").trim() : null;
+      if (name !== null && ([...name].length > 40 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&'’()\/-]*$/u.test(name) ||
+        /^(?:admin(?:istrator)?|بەڕێوەبەر|المشرف|مسؤول النظام)$/iu.test(name))) return fail("invalid_role_name");
+      const { data, error } = await db.rpc("app_internal_set_role_label", { p_actor: s.account, p_account: b.account, p_label: name, p_device: s.deviceId });
+      return error ? fail("save_failed", 503) : json({ name: typeof data === "string" ? data : null });
     }
     if (M === "PUT" && path === "admin/roles") {
       const roles = Array.isArray(b.roles) ? b.roles : null;
@@ -1594,7 +1656,7 @@ Deno.serve(async (req) => {
       const { data: done, error } = await q.select("id");
       return error ? fail("save_failed", 500) : !done?.length ? fail("not_found", 404) : ok();
     }
-    if (/^rico-chats(?:\/[^/]+)?$/.test(path)) return await ricoChats(req, s.account, path.split("/")[1] ?? null, b);
+    if (/^rico-chats(?:\/[^/]+)?$/.test(path)) return await ricoChats(req, s.account, path.split("/")[1] ?? null, b, can(s, "transfers") || can(s, "receipts"));
     if (M === "POST" && path === "assistant/title") return json(await chatTitle(db, b));
     // A photo Rico found on the web, read here for the app (its page only allows its own pictures). Only
     // pictures this server signed in a chat, https, public addresses, real images, 3 MB (rico-web.ts).

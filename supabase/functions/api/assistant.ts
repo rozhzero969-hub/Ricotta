@@ -4,6 +4,7 @@ import "../_shared/stock-link.js";
 import "../_shared/app-map.js";
 const search = (globalThis as any).RicottaSearch;
 import { monthStart } from "../_shared/month.ts";
+import { asksStockWithoutPrice, stockWithoutPriceReply } from "./rico-stock-prices.ts";
 import { NO_RECEIPTS, NO_TRANSFERS, RICO_RR_MANUAL, RICO_RR_TOOLS, runRrTool } from "./rico-tools.ts";
 import { ricoRecipes } from "./recipes.ts";
 import { minibarStock } from "./minibar.ts";
@@ -1759,8 +1760,22 @@ export async function handleChat(db: any, s: Session, body: any, cors: Record<st
   const photo = body.image === undefined || body.image === null || body.quickAction ? null : cleanPhoto(body.image);
   if (photo === false) return errorStream("bad_photo", 400);
 
+  // A read-only Stock lookup can answer this direct question without credentials, model fallback, or quota.
+  if (!photo && !body.quickAction && !body.autoOrder && asksStockWithoutPrice(messages[messages.length - 1].content)) {
+    const events: Record<string, unknown>[] = [];
+    const can = { receipts: s.roles?.includes("receipts"), transfers: s.roles?.includes("transfers") };
+    await stockWithoutPriceReply(db, { account: s.account, can }, body.lang, (e) => events.push(e));
+    return new Response(events.concat({ type: "done" }).map(nd).join(""), {
+      headers: { ...cors, "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
+
   const load = async () => {
-    const world = await loadWorld(db, s);
+    // Keep the actual latest turn available to the receipt research tool. The model's date
+    // arguments can otherwise silently default back to this month despite a historical request.
+    const personSaid = raw.filter((m: any) => m?.role === "user").slice(-2).map((m: any) => text(m.content, 6000));
+    const world = { ...await loadWorld(db, s), latestReceiptRequest: personSaid.at(-1), previousReceiptRequest: personSaid.at(-2) };
     if (body.cart && typeof body.cart === "object" && !Array.isArray(body.cart)) {
       for (const [id, q] of Object.entries(body.cart).slice(0, 400)) {
         const n = Number(q);

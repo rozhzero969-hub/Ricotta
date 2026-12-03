@@ -20,11 +20,11 @@
    draftProgressLabel, flushOutbox, syncSharedDraft, maybeFinishQueue, currentOutbox, sendDeviceCommand,
    refreshDevices, deviceParts, deviceTitle, otherDevices, commandIsPending, versionCmp. Load before app.js. */
 
-const ADMIN_PAGES = ['problems','security','health','access','devices','time','rico','catalog','names','cloud','restore','person'];
+const ADMIN_PAGES = ['problems','security','health','access','devices','time','rico','catalog','names','cloud','restore','person','countdown'];
 const ADMIN_SOURCES = {overview:'admin/overview', backups:'admin/backups', health:'admin/diagnostics', security:'admin/security', problems:'admin/problems', usage:'admin/usage', rico:'admin/rico', ai:'admin/ai', roles:'admin/roles', names:'admin/stock-names', cloud:'admin/rr-reader'};
 /* What each page needs (the list itself shows a value from most of them). */
 const ADMIN_NEEDS = {restore:['backups'], home:['overview','health','security','problems','usage','rico','roles','names','cloud'], cloud:['cloud'], problems:['problems'], security:['security'], health:['health','problems','security'],
-  access:['roles'], devices:[], time:['usage'], rico:['rico','ai'], catalog:[], names:['names'], person:['usage','roles']};
+  access:['roles'], countdown:[], devices:[], time:['usage'], rico:['rico','ai'], catalog:[], names:['names'], person:['usage','roles']};
 let adminData = {account:null, busy:{}, failed:{}};
 let adminFilter = {problems:'open', security:'all', time:'day', person:'rozha', names:'all'};
 let adminListTop = 0;
@@ -76,7 +76,7 @@ function renderAdminBody(){
   const page = ADMIN_PAGES.includes(state.adminPage) ? state.adminPage : null;
   if(!page) return renderAdminHome();
   return ({problems:renderAdminProblems, security:renderAdminSecurity, health:renderAdminHealth, access:renderAdminAccess,
-    devices:renderAdminDevices, time:renderAdminTime, rico:renderAdminRico, catalog:renderAdminCatalog, names:renderAdminNames, cloud:renderAdminCloud, restore:renderAdminRestore, person:renderAdminPerson})[page]();
+    devices:renderAdminDevices, time:renderAdminTime, rico:renderAdminRico, catalog:renderAdminCatalog, names:renderAdminNames, cloud:renderAdminCloud, restore:renderAdminRestore, person:renderAdminPerson, countdown:renderCountdownAdmin})[page]();
 }
 /* Redraws only Admin's own part (the heading stays), when new data arrives. */
 function paintAdmin(){
@@ -110,7 +110,7 @@ function attachAdminBodyEvents(){
     await Promise.all(keys.map(k=>adminFetch(k, true)));
   }));
   ({restore:attachAdminRestore, problems:attachAdminProblems, security:attachAdminSecurity, health:attachAdminHealth, access:attachAdminAccess,
-    devices:attachAdminDevices, catalog:attachAdminCatalog, names:attachAdminNames, cloud:attachAdminCloud, time:attachAdminTime, rico:attachAdminAiSwitches, person:attachAdminPerson})[state.adminPage]?.(slot);
+    devices:attachAdminDevices, catalog:attachAdminCatalog, names:attachAdminNames, cloud:attachAdminCloud, time:attachAdminTime, rico:attachAdminAiSwitches, person:attachAdminPerson, countdown:attachCountdownAdmin})[state.adminPage]?.(slot);
 }
 /* Opens a page (or goes back to the list) with the iPhone's push: the new page slides in from the side
    while the list moves a little the other way and dims; Back reverses it. */
@@ -283,6 +283,7 @@ function renderAdminHome(){
   const pages = group(t('adGroupPeople'), person('rozha') + person('yunis') + person('ahmad')
       + adRow('devices', t('adSub_devices'), signedIn ? String(signedIn) : '')
       + adRow('access', t('adSub_access'))
+      + renderCountdownAdminRow()
       + adRow('time', t('adSub_time')))
     + group(t('adGroupRico'), adRow('rico', t('adSub_rico'))
       + adRow('cloud', t('adSub_cloud'), cloud ? (!cloud.ready ? t('adCloudOffSetup') : cloud.problem ? t('adCloudProblem') : '') : '', !!cloud && (!cloud.ready || !!cloud.problem))
@@ -318,6 +319,7 @@ function renderAdminPerson(){
     <div class="adh-list">${phones || `<div class="adh-row"><span class="adh-main"><small>${esc(t('noDevicesYet'))}</small></span></div>`}</div>
     <div class="section-title">${esc(t('adPinAndAccess'))}</div>
     <div class="adh-list">
+      <div class="adh-row">${adSquare('access')}<span class="adh-main"><small>${esc(t('adRoleName'))}</small><b dir="auto">${esc(adminRoleName(a, roles))}</b></span></div>
       <div class="adh-row">${adSquare('lock')}<span class="adh-main"><b>${esc(t('adPin'))}</b><small>${esc(t('adPinSub'))}</small></span><button type="button" class="adh-act" data-pin-change="${a}">${esc(t('adminPinChange'))}</button></div>
       ${a !== 'rozha' ? `<button type="button" class="adh-row" data-admin-open="access">${adSquare('access')}<span class="adh-main"><b>${esc(t('adminPage_access'))}</b><small>${esc(roles ? t('adScreens')((roles[a] || []).length, roles.roles.length) : t('adSub_access'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}
       <button type="button" class="adh-row" data-admin-open="time">${adSquare('time')}<span class="adh-main"><b>${esc(t('adminPage_time'))}</b><small>${esc(t('adSub_time'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>
@@ -546,20 +548,28 @@ function attachAdminHealth(slot){
   });
 }
 
-/* ---------- Yunis's access ---------- */
+/* ---------- Named roles and access ---------- */
+const ACCESS_PEOPLE = ['rozha', 'yunis', 'ahmad'];
+function adminRoleName(account, roles = adminValue('roles')){
+  return (account !== 'rozha' && roles?.roleNames?.[account]) || t('adRoleDefault_' + account);
+}
 const ACCESS_SCREENS = [['history', NAV_ICONS.history], ['manage', NAV_ICONS.manage], ['receipts', NAV_ICONS.receipts], ['transfers', NAV_ICONS.transfers], ['record', NAV_ICONS.record], ['assistant', ICON_SPARKLE]];
 const ACCESS_ACTIONS = ['catalog', 'send', 'exports', 'notify'];
 function renderAdminAccess(){
   const r = adminValue('roles');
   if(!r) return `${adminHeading()}${adminData.failed.roles ? `<div class="ad-empty"><p>${esc(t('loadFailed'))}</p></div>` : loadingLines()}`;
-  const target = adminFilter.person === 'ahmad' ? 'ahmad' : 'yunis';
+  const target = ACCESS_PEOPLE.includes(adminFilter.person) ? adminFilter.person : 'rozha';
+  const people = `<div class="pill-seg">${ACCESS_PEOPLE.map(a=>`<button type="button" class="pill-seg-btn" aria-pressed="${target === a}" data-access-person="${a}">${esc(accountLabel(a))}</button>`).join('')}</div>`;
+  const name = `<div class="adh-list"><div class="adh-row">${adSquare('access')}<span class="adh-main"><small>${esc(t('adRoleName'))}</small><b dir="auto" data-role-name>${esc(adminRoleName(target, r))}</b></span>
+    ${target !== 'rozha' && r.roleNamesEditable ? `<button type="button" class="adh-act" data-role-rename="${target}">${esc(t('adRoleRename'))}</button>` : ''}</div></div>`;
+  if(target === 'rozha') return `${adminHeading()}${people}${name}<p class="ad-foot">${esc(t('adRoleFixed'))}</p>`;
   const on = new Set(r[target] || []);
   const row = (role, icon)=>{
     const needsManage = role === 'catalog' && !on.has('manage');
     return `<label class="check-row preference-row ad-switch">${icon ? `<span class="ad-switch-icon" aria-hidden="true">${icon}</span>` : ''}<input type="checkbox" data-role="${role}" ${on.has(role) && !needsManage ? 'checked' : ''} ${needsManage ? 'disabled' : ''}><span>${esc(t('role_' + role))}<small>${esc(needsManage ? t('roleNeedsManage') : t('role_' + role + 'Hint'))}</small></span></label>`;
   };
   return `${adminHeading()}
-    <div class="pill-seg"><button type="button" class="pill-seg-btn" aria-pressed="${target === 'yunis'}" data-access-person="yunis">${esc(accountLabel('yunis'))}</button><button type="button" class="pill-seg-btn" aria-pressed="${target === 'ahmad'}" data-access-person="ahmad">${esc(accountLabel('ahmad'))}</button></div><section class="ad-person"><p>${esc(target === 'ahmad' ? t('recipe_accessIntro') : t('accessIntro'))}</p></section>
+    ${people}${name}<section class="ad-person"><p>${esc(target === 'ahmad' ? t('recipe_accessIntro') : t('accessIntro'))}</p></section>
     <div class="section-title">${esc(t('accessScreens'))}</div>
     <div class="form-card ad-switches"><label class="check-row preference-row ad-switch"><span class="ad-switch-icon" aria-hidden="true">${NAV_ICONS.order}</span><input type="checkbox" checked disabled><span>${esc(target === 'ahmad' ? t('recipesTitle') : t('order'))}<small>${esc(t('recipeAlways'))}</small></span></label>${[[target === 'ahmad'?'order':'recipes',NAV_ICONS.recipes],...ACCESS_SCREENS].map(([role, icon])=>row(role, icon)).join('')}</div>
     <div class="section-title">${esc(t('accessActions'))}</div>
@@ -569,7 +579,29 @@ function renderAdminAccess(){
 }
 function attachAdminAccess(slot){
   slot.querySelectorAll('[data-access-person]').forEach(b=>b.onclick=()=>{adminFilter.person=b.dataset.accessPerson;paintAdmin();});
-  const target=adminFilter.person==='ahmad'?'ahmad':'yunis';
+  const target = adminFilter.person;
+  if(!['yunis', 'ahmad'].includes(target)) return;
+  const rename = slot.querySelector('[data-role-rename]');
+  if(rename) rename.onclick = async ()=>{
+    let saved = false;
+    await showFormModal({
+      title:esc(t('adRoleRename')),
+      bodyHtml:`<div class="field"><label for="adRoleLabel">${esc(t('adRoleName'))}</label><input id="adRoleLabel" dir="auto" maxlength="40" autocomplete="off" placeholder="${esc(t('adRoleDefault_' + target))}" value="${esc(adminValue('roles')?.roleNames?.[target] || '')}"><small>${esc(t('adRoleNameHint'))}</small></div>`,
+      okLabel:t('save'),
+      onSubmit:async ()=>{
+        const name = document.getElementById('adRoleLabel').value.trim() || null;
+        const response = await api('admin/roles/name', {method:'PUT', body:{account:target, name}});
+        if(!response.ok) return {error:t(response.data?.error === 'invalid_role_name' ? 'adRoleNameInvalid' : 'saveFailed')};
+        const current = adminValue('roles');
+        if(current && isRozha()){
+          adminData.roles = {at:Date.now(), data:{...current, roleNames:{...current.roleNames, [target]:response.data?.name ?? null}}};
+          saved = true;
+        }
+        return {};
+      }
+    });
+    if(saved && isRozha()){ paintAdmin(); toast(t('adRoleNameSaved')); }
+  };
   const save = async roles=>{
     const r = await api('admin/roles', {method:'PUT', body:{account:target, roles}});
     if(!r.ok || !Array.isArray(r.data?.roles)){ toast(t('saveFailed'), 'error'); paintAdmin(); return false; }

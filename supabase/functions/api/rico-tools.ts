@@ -10,9 +10,12 @@ import "../_shared/receipts.js";
 import "../_shared/transfers.js";
 import "../_shared/stock-link.js";
 import { catalogOf, logEntry } from "./receipts.ts";
+import { auditKiloConversions } from "./rico-stock-units.ts";
 import { cleanDraft, erbilDay, usualAmounts } from "./transfers.ts";
 import { INVOICE_MANUAL, INVOICE_TOOLS, invoiceReport, priceLookup } from "./rico-invoices.ts";
-import { RESEARCH_MANUAL, RESEARCH_TOOLS, invoiceResearch } from "./rico-research.ts";
+import { RESEARCH_MANUAL, RESEARCH_TOOLS, invoiceResearch, needsReceiptResearch } from "./rico-research.ts";
+import { restaurantSpending, SPEND_SOURCE, spendPeriodLabel, spendingSource, spendingWindow } from "./rico-spending.ts";
+import { STOCK_WITHOUT_PRICE_TOOL, stockWithoutPrice } from "./rico-stock-prices.ts";
 const search = (globalThis as any).RicottaSearch;
 const R = (globalThis as any).RicottaReceipts;
 const T = (globalThis as any).RicottaTransfers;
@@ -134,6 +137,32 @@ export async function stockLevels(db: any, w: any, a: any) {
   };
 }
 
+/* ---------- stock_kilo_audit ---------- */
+export async function stockKiloAudit(db: any, w: any, a: any) {
+  if (w.catalog === false || (!w.can?.transfers && !w.can?.receipts)) {
+    return { error: "no_access", note: "This person can't open Stock, so the Stock configuration cannot be read." };
+  }
+  let cat: any;
+  try { cat = await withTimeout(catalogOf(db), "stock_catalog"); }
+  catch { return { error: "stock_unavailable", note: "The saved Stock catalog couldn't be read, so no conversion audit was performed." }; }
+  if (!Array.isArray(cat?.titems) || !cat.titems.length) {
+    return { error: "no_stock", note: "There is no saved Stock catalog to audit yet. Do not report that all conversions are correct." };
+  }
+  const { mismatches, unknown, ...summary } = auditKiloConversions(cat.titems);
+  const offset = Number.isSafeInteger(a?.offset) && a.offset >= 0 ? a.offset : 0;
+  const limit = Number.isSafeInteger(a?.limit) && a.limit > 0 ? Math.min(a.limit, 50) : 30;
+  const all = [...mismatches, ...unknown], shown = all.slice(offset, offset + limit);
+  const stamp = cat.stockAt ?? cat.at;
+  const at = typeof stamp === "string" && Number.isFinite(Date.parse(stamp)) ? stamp : null;
+  return {
+    ...summary, stock_read_at: erbilTime(at), stock_read_iso: at,
+    mismatch_count: mismatches.length, unknown_count: unknown.length,
+    mismatches: shown.filter(row => row.reason === "wrong_conversion"), unknown: shown.filter(row => row.reason !== "wrong_conversion"),
+    next_offset: offset + limit < all.length ? offset + limit : null,
+    note: "Read only. Checks explicitly kilogram-named Buying and Counting formats against the configured Usage unit. Not on-hand stock; non-kilo bag/carton/unit formats are not errors. If unknown_count is nonzero these entries weren't verified. If kilo_entries is zero, no kilo conversions were found to verify. Report the saved Stock snapshot time (Erbil), not a live check; null means unknown.",
+  };
+}
+
 /* ---------- low_stock ---------- */
 /* What is running low in one storage (Main Storage unless named): items that are empty, or have less
    than LOW_DAYS days left at the pace they left that storage in moved transfers over the last USE_DAYS
@@ -248,15 +277,35 @@ export async function priceHistory(db: any, w: any, a: any) {
 }
 
 /* ---------- spending_summary ---------- */
-export async function spendingSummary(db: any, w: any, a: any, emit: Emit = noEmit) {
+export async function spendingSummary(db: any, w: any, a: any, emit: Emit = noEmit, deps: { today?: string; read?: Parameters<typeof restaurantSpending>[4] } = {}) {
   if (!w.can.receipts) return NO_RECEIPTS;
-  const per: any = periodOf(a);
-  if (per.error) return { error: per.error };
-  const by = a.by === "item" ? "item" : a.by === "none" ? "none" : "supplier";
+  const source = spendingSource(w.latestReceiptRequest, a?.source);
+  if (!source) return { error: "choose_spending_source",
+    note: "Ricotta Restaurant invoices and Ricotta Orders saved receipts can cover the same purchase. Ask which one they want, or offer two clearly separate totals; never add them." };
+  const today = deps.today ?? erbilDay();
+  let window;
+  try { window = spendingWindow(a, w.latestReceiptRequest, today); }
+  catch { return { source, source_label: SPEND_SOURCE[source], error: "invalid_period", note: "Ask for a valid date range no later than today (Erbil time); do not substitute another period." }; }
+  const period = spendPeriodLabel(window), per = { ...window, label: period };
+  const scope = { source, source_label: SPEND_SOURCE[source], period };
+  const cardPeriod = SPEND_SOURCE[source] + " · " + period;
+  const by = a?.by === "item" ? "item" : a?.by === "none" ? "none" : "supplier";
+  if (source === "restaurant") {
+    const result = await restaurantSpending(db, window, by, a?.supplier, deps.read);
+    if (!("cardRows" in result) || !result.cardRows) return result;
+    const { cardRows, ...out } = result;
+    emit({ type: "proposal", proposal: { id: cardId("m"), kind: "spend", source, sourceLabel: SPEND_SOURCE[source], period: cardPeriod, by,
+      receipts: out.receipts, IQD: out.total_IQD, USD: out.total_USD, rows: cardRows } });
+    return out;
+  }
+  if (per.from < addDays(today, -(MAX_DAYS - 1))) return { ...scope, error: "outside_orders_retention",
+    note: "Orders saved receipts only cover the last 60 days. Do not claim a zero. Offer to check Ricotta Restaurant invoices for the requested historical period as a different labeled source." };
   const rows = (await savedReceipts(db, dayStart(per.from))).filter((r) => {
     const d = dayOf(r.saved_at)!;
     return d >= per.from && d <= per.to && (!a.supplier || has(r.supplier, a.supplier));
   });
+  if (!rows.length) return { ...scope, receipts: 0,
+    note: "No receipts were saved through the Ricotta Orders app for this scope. This smaller ledger does not include other Ricotta Restaurant invoices; never say total restaurant spending was zero." };
   const total = { IQD: 0, USD: 0 }, delivery = { IQD: 0 };
   const groups = new Map<string, { name: string; receipts: Set<string>; IQD: number; USD: number; qty: Record<string, number> }>();
   const group = (k: string) => groups.get(k) ?? groups.set(k, { name: k, receipts: new Set(), IQD: 0, USD: 0, qty: {} }).get(k)!;
@@ -279,15 +328,15 @@ export async function spendingSummary(db: any, w: any, a: any, emit: Emit = noEm
     ...(g.IQD ? { IQD: money(g.IQD, "IQD") } : {}), ...(g.USD ? { USD: money(g.USD, "USD") } : {}),
     ...(by === "item" ? { qty: g.qty } : {}),
   }));
-  if (rows.length) emit({ type: "proposal", proposal: { id: cardId("m"), kind: "spend", period: per.label, by, receipts: rows.length,
+  if (rows.length) emit({ type: "proposal", proposal: { id: cardId("m"), kind: "spend", source, sourceLabel: SPEND_SOURCE[source], period: cardPeriod, by, receipts: rows.length,
     IQD: money(total.IQD, "IQD"), USD: money(total.USD, "USD"),
     rows: by === "none" ? [] : list.slice(0, 6).map((g) => ({ name: g.name, receipts: g.receipts.size, IQD: money(g.IQD, "IQD"), USD: money(g.USD, "USD") })) } });
   return {
-    period: per.label, receipts: rows.length,
+    ...scope, receipts: rows.length,
     total_IQD: money(total.IQD, "IQD"), total_USD: money(total.USD, "USD"),
     ...(delivery.IQD ? { of_which_delivery_IQD: money(delivery.IQD, "IQD") } : {}),
     ...(by === "none" ? {} : { [`by_${by}`]: shown, more: list.length > 15 ? list.length - 15 : undefined }),
-    note: rows.length ? "IQD and USD are separate; never add them together. " + CARD_NOTE : "No saved receipts in that period.",
+    note: "Label this as Ricotta Orders saved receipts only, not total restaurant spending. It may overlap with Ricotta Restaurant invoices; never add them. IQD and USD are separate. " + CARD_NOTE,
   };
 }
 
@@ -508,18 +557,22 @@ export async function proposeTransferDraft(db: any, w: any, a: any, emit: Emit) 
 export const RICO_RR_TOOLS = [
   ...INVOICE_TOOLS,
   ...RESEARCH_TOOLS,
+  STOCK_WITHOUT_PRICE_TOOL,
   { name: "open_ricotta_restaurant", description: "Shows a button that opens a page of the Ricotta Restaurant web app (the restaurant's own system) in the browser: home, stock, new_receipt (enter a receipt), my_receipts, invoices, transfer (move between storages), ledger, activity, check (stock check), threw_away, give_back, staff_meals, units, zones, prep, all. Use it whenever someone asks to open Ricotta Restaurant or one of its tabs.",
     input_schema: { type: "object", properties: { page: { type: "string", enum: Object.keys(RR_PAGES) } }, required: ["page"] } },
   { name: "stock_search", description: "Stock of every item matching a word or name in English, Kurdish or Arabic (e.g. all cheese, milk, tomato): how much is in one storage (Main Storage unless named) and where else there is some. Shows a card with the list. Use it for any 'show me the stock of ...' or 'how much ... do we have' about several items.",
     input_schema: { type: "object", properties: { query: { type: "string" }, storage: { type: "string", description: "Optional: one storage" } }, required: ["query"] } },
   { name: "low_stock", description: "What is running low in one storage (Main Storage unless named): empty items and items with less than 3 days left at their usual pace. Shows a card with the list.",
     input_schema: { type: "object", properties: { storage: { type: "string", description: "Optional: one storage" } } } },
+  { name: "stock_kilo_audit", description: "Read-only audit of every explicitly kilogram-named Buying format and Counting format against each Stock item's Usage unit in Ricotta Orders. Flags a configured kilo that does not convert to 1,000 grams, and separates unknown conversions. Use for checking kilo setup, kilogram-to-gram factors or wrong units, not stock amounts, purchasing, or changing unit settings.",
+    input_schema: { type: "object", properties: { offset: { type: "integer", description: "Leave blank initially. For further results use the returned next_offset." }, limit: { type: "integer", description: "Findings per page (default 30, maximum 50)." } } } },
   { name: "stock_levels", description: "How much of an item is in each storage (or one storage) in Ricotta Restaurant, from the stock Rico last read, and when it was read. Item name in any language; typos are fine.",
     input_schema: { type: "object", properties: { item: { type: "string" }, storage: { type: "string", description: "Optional: one storage" } }, required: ["item"] } },
   { name: "price_history", description: "An item's unit cost over time from saved receipts: per supplier and unit the last price, previous price, change, min and max, plus the latest receipts.",
     input_schema: { type: "object", properties: { item: { type: "string" }, supplier: { type: "string" }, days: { type: "integer", description: "1-60, default 60" }, limit: { type: "integer", description: "Latest receipts to list, default 8, at most 20" } }, required: ["item"] } },
-  { name: "spending_summary", description: "Totals of saved receipts for a period, IQD and USD separately, with the number of receipts, by supplier (default), by item or none.",
-    input_schema: { type: "object", properties: { period: { type: "string", enum: ["today", "yesterday", "week", "month", "custom"], description: "week = last 7 days, month = this calendar month" }, from: { type: "string", description: "YYYY-MM-DD for custom" }, to: { type: "string", description: "YYYY-MM-DD for custom" }, by: { type: "string", enum: ["supplier", "item", "none"] }, supplier: { type: "string" } }, required: ["period"] } },
+  { name: "spending_summary", description: "Purchase spending for one source and period. Default to Ricotta Restaurant supplier invoices, by supplier, item or total; include unpaid invoice value distinctly from cash payments. Set source=orders only for receipts saved through the Ricotta Orders app. Never sum the sources; they can represent the same purchase.",
+    input_schema: { type: "object", properties: { source: { type: "string", enum: ["restaurant", "orders"], description: "restaurant = POS invoices/default; orders = narrower app-saved receipts only when explicitly requested" },
+      period: { type: "string", enum: ["today", "yesterday", "week", "month", "last_month", "this_year", "last_year", "custom"], description: "Erbil dates; week = last 7 days, month = this calendar month" }, from: { type: "string", description: "YYYY-MM-DD for custom" }, to: { type: "string", description: "YYYY-MM-DD for custom" }, by: { type: "string", enum: ["supplier", "item", "none"] }, supplier: { type: "string" } }, required: ["period"] } },
   { name: "transfers_summary", description: "Moved transfers for a period: by destination storage (default), by item or both, with amounts per unit. Optional storage or item filter.",
     input_schema: { type: "object", properties: { period: { type: "string", enum: ["today", "yesterday", "week", "month", "custom"] }, from: { type: "string" }, to: { type: "string" }, by: { type: "string", enum: ["storage", "item", "both"] }, storage: { type: "string" }, item: { type: "string" } }, required: ["period"] } },
   { name: "price_changes", description: "Items whose latest price differs from the previous one by more than threshold_pct (default 10) in the last N days (default 30, at most 60), per supplier and unit.",
@@ -534,8 +587,10 @@ export const RICO_RR_MANUAL = `- Lists of stock ("show me the stock of all chees
 - "Open Ricotta Restaurant / its ledger / invoices / stock..." -> open_ricotta_restaurant with that page (a button opens it).
 - "What is low / running out / what should I move" -> low_stock (a card lists the items).
 - Stock: "how much X is in Pizza/Main Storage" -> stock_levels. Say when the stock was read.
+- Stock setup: "check every kilo conversion / buying and counting formats / does 1 kg equal 1,000 g in each item" -> stock_kilo_audit, never stock_levels or stock_search. This checks configuration, not amounts on hand. Report mismatch rows with item, format, configured grams and expected 1,000 g; list unknowns separately with their reason. Get remaining pages using next_offset if needed; never call this a live check, infer bag/carton errors, or make changes or schedule alerts from this check.
+- "Which items have no usable last purchase price?" -> stock_without_price. This is different from an item being out of stock.
 - Prices: "what did we pay for X", "has X gone up" -> price_history. "which prices went up/changed" -> price_changes.
-- Spending: "how much did we spend today/this week/this month, by supplier or item" -> spending_summary. Give IQD and USD separately, never added together.
+- Spending: "how much did we spend" -> spending_summary, default Ricotta Restaurant invoices (including unpaid invoice value, not cash paid). Use source=orders only when the person explicitly asks for saved receipts in the Orders app. State the source and date in the answer. An empty app ledger is not zero restaurant spending. Never add the two sources or mix them for a comparison; use the same source for each period. Give IQD and USD separately.
 - Transfers: "what went to Pizza this week", "how much X was moved" -> transfers_summary.
 - "What needs me", "anything stuck or waiting" -> needs_attention. Most important first, one line each.
 - "Move 5 kg X from Main Storage to Pizza" -> propose_transfer_draft. It only saves a draft; the person opens it in Transfers, sends it and approves. Never say it was moved or sent.
@@ -545,13 +600,16 @@ ${RESEARCH_MANUAL}`;
 
 export async function runRrTool(db: any, w: any, name: string, a: any, emit: Emit): Promise<unknown> {
   switch (name) {
-    case "invoice_report": return await invoiceReport(db, w, a, emit);
+    case "invoice_report": return needsReceiptResearch(w.latestReceiptRequest)
+      ? await invoiceResearch(db, w, a, emit) : await invoiceReport(db, w, a, emit);
     case "invoice_research": return await invoiceResearch(db, w, a, emit);
     case "price_lookup": return await priceLookup(db, w, a, emit);
     case "open_ricotta_restaurant": return openRicottaRestaurant(w, a, emit);
+    case "stock_without_price": return await stockWithoutPrice(db, w, a, emit);
     case "stock_search": return await stockSearch(db, w, a, emit);
     case "low_stock": return await lowStock(db, w, a, emit);
     case "stock_levels": return await stockLevels(db, w, a);
+    case "stock_kilo_audit": return await stockKiloAudit(db, w, a);
     case "price_history": return await priceHistory(db, w, a);
     case "spending_summary": return await spendingSummary(db, w, a, emit);
     case "transfers_summary": return await transfersSummary(db, w, a);
