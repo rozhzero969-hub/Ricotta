@@ -1,19 +1,19 @@
 // "Check all last prices": the last price paid for every item, from Ricotta Restaurant's invoices.
 //
-// Cloud Rico (rr-reader.ts) reads the invoices on the server once Rozh's PIN is set up. Until then Rico
+// Cloud Ricotta Assistant (rr-reader.ts) reads the invoices on the server once Rozh's PIN is set up. Until then Ricotta Assistant
 // on the Mac does it with his own sign-in: this month's invoices every 15 minutes, last month's once a
 // day, and both at once when someone presses the button in Recipes. He reads the list, asks which
 // receipts are new or changed, reads only their lines and sends them here; they are kept in
-// app_rr_invoices, exactly as Cloud Rico keeps them, so recipe costs and Rico's price lookups use them.
+// app_rr_invoices, exactly as Cloud Ricotta Assistant keeps them, so recipe costs and Ricotta Assistant's price lookups use them.
 // Nothing is written in Ricotta Restaurant.
 //
-// Rico on the Mac (helper/ door, his own secret):
+// Ricotta Assistant on the Mac (helper/ door, his own secret):
 //   POST helper/invoices/plan {month, rows, auto}   the month's list; answers the receipts whose lines to read
 //   POST helper/invoices/save {invoices:[{row, lines}]}   up to 10 receipts with their lines
 //   POST helper/invoices/done {ok, error, receipts, read, auto}   how the read went
 // The app (session, whoever sees Recipes, Receipts or Transfers), in rr-reader-route.ts:
 //   GET  rico-prices    when the prices were last read and whether a read is asked or running
-//   POST rico-prices    read them now (Cloud Rico when set up, otherwise Rico on the Mac)
+//   POST rico-prices    read them now (Cloud Ricotta Assistant when set up, otherwise Ricotta Assistant on the Mac)
 import { planInvoiceMonth, saveInvoices, baseOfFrom, readerConfig } from "./rr-reader.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { catalogResult } from "./catalog.ts";
@@ -22,7 +22,7 @@ const helper = (db: any) => db.from("app_rr_helper");
 const now = () => new Date().toISOString();
 // A request nobody took in 10 minutes, or a read that never finished in 10, counts as not answered.
 const ASK_STALE = 10 * 60_000, RUN_STALE = 10 * 60_000, SAVE_AT_ONCE = 10;
-// The first Rico on the Mac that reads invoices (older ones never take the request).
+// The first Ricotta Assistant on the Mac that reads invoices (older ones never take the request).
 export const PRICES_VERSION = "2026-11-16";
 
 async function helperState(db: any) {
@@ -52,7 +52,7 @@ export async function pricesView(db: any) {
     askedAt: h.prices_asked_at ?? null, doneAt: h.prices_done_at ?? null, result: h.prices_result ?? null,
   };
 }
-/* Someone pressed Check all last prices and Cloud Rico isn't set up: the request waits for Rico on the Mac. */
+/* Someone pressed Check all last prices and Cloud Ricotta Assistant isn't set up: the request waits for Ricotta Assistant on the Mac. */
 export async function askPrices(db: any) {
   const v = await pricesView(db);
   if (!v.ricoOn) return { error: "rico_off", prices: v };
@@ -66,7 +66,7 @@ export async function askPrices(db: any) {
   if (error) throw error;
   return { prices: await pricesView(db) };
 }
-/* Rico takes the request (once), between jobs. */
+/* Ricotta Assistant takes the request (once), between jobs. */
 export async function takePrices(db: any) {
   const { data } = await helper(db).select("prices_state,prices_asked_at").eq("id", true).maybeSingle();
   if (data?.prices_state !== "asked" || !data.prices_asked_at || Date.now() - Date.parse(data.prices_asked_at) >= ASK_STALE) return false;
@@ -83,7 +83,7 @@ const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && 
 export async function pricesHelperRoute(db: any, M: string, path: string, b: any, json: (v: unknown, s?: number) => Response, fail: (e: string, s?: number) => Response) {
   if (M !== "POST") return null;
   if (path === "helper/invoices/plan") {
-    // Cloud Rico reads them on the server: Rico on the Mac doesn't read them too (the button still does).
+    // Cloud Ricotta Assistant reads them on the server: Ricotta Assistant on the Mac doesn't read them too (the button still does).
     if (b.auto === true && readerConfig().ready) return json({ skip: true, need: [] });
     if (!Array.isArray(b.rows) || b.rows.length > 2000) return fail("invalid_rows", 400);
     try {
@@ -99,7 +99,7 @@ export async function pricesHelperRoute(db: any, M: string, path: string, b: any
   }
   if (path === "helper/invoices/done") {
     const ok = b.ok === true;
-    const result = { ok, error: ok ? null : String(b.error ?? "Rico could not read the invoices").slice(0, 300), receipts: num(b.receipts), read: num(b.read), auto: b.auto === true };
+    const result = { ok, error: ok ? null : String(b.error ?? "Ricotta Assistant could not read the invoices").slice(0, 300), receipts: num(b.receipts), read: num(b.read), auto: b.auto === true };
     // An automatic read never ends someone's request (that request's own read does), and a failed one
     // isn't shown as the last read.
     if (b.auto !== true) await helper(db).update({ prices_state: null, prices_done_at: now(), prices_result: result }).eq("id", true);

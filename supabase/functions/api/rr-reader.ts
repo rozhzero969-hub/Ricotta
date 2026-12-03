@@ -3,10 +3,10 @@
 // Signs in to Ricotta Restaurant's API with Rozh's PIN (secrets RR_PIN, RR_BRANCH, RR_DEVICE_ID; she adds
 // them in Supabase herself) and only READS: the sign-in is the one request that is not a GET.
 //   - every 5 minutes: items, units, storages, suppliers and stock, saved as app_rr_catalog exactly the
-//     way Rico on the Mac saves them (receipts.ts saveCatalog), once a day also what usually moves
+//     way Ricotta Assistant on the Mac saves them (receipts.ts saveCatalog), once a day also what usually moves
 //   - every 15 minutes: this month's invoices, and once a night last month's (app_rr_invoices)
-//   - any month on demand (Rico's invoice_report / price_lookup)
-// What it did and every problem with its cause go to app_rr_reader (Admin, Cloud Rico). After 15
+//   - any month on demand (Ricotta Assistant's invoice_report / price_lookup)
+// What it did and every problem with its cause go to app_rr_reader (Admin, Cloud Ricotta Assistant). After 15
 // minutes of failing, Rozh gets one alert per kind of problem, and one when it works again.
 // Called every minute by send-push's tick (POST rr-reader/tick with the cron secret); it decides here
 // what is due. Never logs or returns the PIN or the sign-in token.
@@ -88,7 +88,7 @@ export function rrClient(cfg: { pin: string; branch: string; device: string }, o
   return { get, signIn, get token() { return token; } };
 }
 
-/* Ricotta Restaurant's raw lists turned into what Rico on the Mac sends (helper/rico-helper.mjs
+/* Ricotta Restaurant's raw lists turned into what Ricotta Assistant on the Mac sends (helper/rico-helper.mjs
    readCatalog): only active items that were ever bought and not named "-", the item's own counting and
    buying formats, stock per storage in base units, Breakfast storages left out. */
 export function catalogBody(raw: { units: any; items: any; suppliers: any; zones: any }) {
@@ -193,11 +193,11 @@ const monthRange = (month: string) => {
 export const prevMonth = (day: string) => { const [y, m] = day.split("-").map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7); };
 
 /* One month's invoice list compared with what is kept: the receipts whose lines must be read (new or
-   changed) and the ones no longer there (cancelled), which are removed. Used by Cloud Rico here and by
-   Rico on the Mac (helper/invoices/plan), who reads the list and the lines with his own sign-in. */
+   changed) and the ones no longer there (cancelled), which are removed. Used by Cloud Ricotta Assistant here and by
+   Ricotta Assistant on the Mac (helper/invoices/plan), who reads the list and the lines with his own sign-in. */
 export async function planInvoiceMonth(db: any, month: string, list: any) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new ReaderError("changed", "That is not a month.");
-  if (!Array.isArray(list)) throw new ReaderError("changed", "Ricotta Restaurant's invoice list came back in a shape Rico does not know (its API may have changed).");
+  if (!Array.isArray(list)) throw new ReaderError("changed", "Ricotta Restaurant's invoice list came back in a shape Ricotta Assistant does not know (its API may have changed).");
   const { from, to } = monthRange(month);
   // An ignored date filter or capped/partial list must never erase a kept month's invoices.
   if (list.length >= 2000 || list.some((raw: any) => !raw?.id || typeof raw.entry_date !== "string" ||
@@ -260,7 +260,7 @@ type Status = { id?: boolean; token?: string | null; last_run_at?: string | null
 
 async function status(db: any): Promise<Status> {
   const { data, error } = await db.from("app_rr_reader").select("*").eq("id", true).maybeSingle();
-  if (error) throw new ReaderError("write", "Could not read Cloud Rico's state from the app's database.");
+  if (error) throw new ReaderError("write", "Could not read Cloud Ricotta Assistant's state from the app's database.");
   return data ?? { id: true, log: [] };
 }
 async function setStatus(db: any, patch: Partial<Status>) {
@@ -280,7 +280,7 @@ export type TickDeps = {
 export async function readerTick(d: TickDeps) {
   const t0 = d.now ?? Date.now(), started = Date.now();
   const cfg = readerConfig(d.get ?? env);
-  // Not set up yet: nothing to read and nothing to alert (Admin, Cloud Rico names the missing secrets).
+  // Not set up yet: nothing to read and nothing to alert (Admin, Cloud Ricotta Assistant names the missing secrets).
   if (!cfg.ready) return { did: [], problem: null, notSetUp: true };
   const st = await status(d.db);
   // A PIN or branch Ricotta Restaurant refused is tried again every 10 minutes, not every minute
@@ -338,7 +338,7 @@ export async function readerTick(d: TickDeps) {
     await d.alert(problem.kind, problemWords(problem.cause)).catch(() => {});
     alerted = problem.kind;
   } else if (!problem && alerted) {
-    await d.alert("fixed", { en: "Cloud Rico is reading Ricotta Restaurant again.", ku: "ریکۆی هەور دیسان ریکۆتا ڕێستۆرانت دەخوێنێتەوە.", ar: "عاد ريكو السحابي إلى قراءة ريكوتا ريستورانت." }).catch(() => {});
+    await d.alert("fixed", { en: "Cloud Ricotta Assistant is reading Ricotta Restaurant again.", ku: "یاریدەدەری ریکۆتای هەور دیسان ریکۆتا ڕێستۆرانت دەخوێنێتەوە.", ar: "عاد مساعد ريكوتا السحابي إلى قراءة ريكوتا ريستورانت." }).catch(() => {});
     alerted = null;
   }
   await setStatus(d.db, {
@@ -350,13 +350,13 @@ export async function readerTick(d: TickDeps) {
 }
 export function problemWords(cause: string) {
   return {
-    en: `Cloud Rico cannot read Ricotta Restaurant: ${cause} The stock in the app may be old. See Admin, Cloud Rico.`,
-    ku: `ریکۆی هەور ناتوانێت ریکۆتا ڕێستۆرانت بخوێنێتەوە: ${cause} لەوانەیە بڕی کۆگا لە ئەپەکەدا کۆن بێت. سەیری ئەدمین، ریکۆی هەور بکە.`,
-    ar: `لا يستطيع ريكو السحابي قراءة ريكوتا ريستورانت: ${cause} قد يكون المخزون في التطبيق قديمًا. راجع الإدارة، ريكو السحابي.`,
+    en: `Cloud Ricotta Assistant cannot read Ricotta Restaurant: ${cause} The stock in the app may be old. See Admin, Cloud Ricotta Assistant.`,
+    ku: `یاریدەدەری ریکۆتای هەور ناتوانێت ریکۆتا ڕێستۆرانت بخوێنێتەوە: ${cause} لەوانەیە بڕی کۆگا لە ئەپەکەدا کۆن بێت. سەیری ئەدمین، یاریدەدەری ریکۆتای هەور بکە.`,
+    ar: `لا يستطيع مساعد ريكوتا السحابي قراءة ريكوتا ريستورانت: ${cause} قد يكون المخزون في التطبيق قديمًا. راجع الإدارة، مساعد ريكوتا السحابي.`,
   };
 }
 
-/* Reads one month at once for Rico (invoice_report / price_lookup), when it is not kept yet. */
+/* Reads one month at once for Ricotta Assistant (invoice_report / price_lookup), when it is not kept yet. */
 export async function readMonthNow(db: any, month: string, deps: { fetch?: Fetch; get?: (k: string) => string; catalogOf: (db: any) => Promise<any> }) {
   const cfg = readerConfig(deps.get ?? env);
   if (!cfg.ready) return { error: "not_set_up" };

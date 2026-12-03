@@ -73,7 +73,7 @@
   }
   /* Invoices with every amount in IQD. Ricotta Restaurant keeps a USD receipt's total (and delivery) in
      IQD; its lines too, normally (iqdFactor checks and turns USD lines into IQD at the rate). The copy says
-     currency 'IQD' and paid_in 'USD', so reports, Rico and price lists never show dinars as dollars. */
+     currency 'IQD' and paid_in 'USD', so reports, Ricotta Assistant and price lists never show dinars as dollars. */
   function invoicesInIqd(invoices) {
     const list = invoices || [];
     const known = list.find((r) => r && r.currency === 'USD' && Number(r.rate) > 0);

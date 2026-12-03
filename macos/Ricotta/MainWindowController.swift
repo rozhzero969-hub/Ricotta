@@ -59,7 +59,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.setFrameAutosaveName("RicottaMainWindow")
         if !window.setFrameUsingName("RicottaMainWindow") { window.center() }
         buildContent()
-        // Rico's reminders show as banners while Ricotta is in front too, and clicking one opens Rico.
+        // Ricotta Assistant's reminders show as banners while Ricotta is in front too, and clicking one opens Ricotta Assistant.
         UNUserNotificationCenter.current().delegate = self
         if startupLocked {
             startLoading()
@@ -297,7 +297,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         if isLoading { pendingWidget = view } else { dispatch("widget:" + view) }
     }
 
-    /// Shows one of Rico's reminders once: the ids already shown are remembered (the last 128), so the
+    /// Shows one of Ricotta Assistant's reminders once: the ids already shown are remembered (the last 128), so the
     /// page asking again after a reload or on another poll never repeats a banner. `remember: false` is
     /// for the one-off "reminders are on" banner, which may show every time they are turned on.
     private func deliverReminder(id: String, body: String, remember: Bool = true) {
@@ -306,7 +306,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         let seen = UserDefaults.standard.stringArray(forKey: key) ?? []
         guard !seen.contains(id) else { notificationInFlight.remove(id); return }
         let content = UNMutableNotificationContent()
-        content.title = "Rico"
+        content.title = "Ricotta Assistant"
         content.body = String(body.prefix(300))
         content.threadIdentifier = "rico-reminders"
         content.sound = UNNotificationSound(named: UNNotificationSoundName("RicoReminder.wav"))
@@ -324,7 +324,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
-    /// Clicking a Rico reminder brings the window back (also after it was closed) on Rico.
+    /// Clicking a Ricotta Assistant reminder brings the window back (also after it was closed) on Ricotta Assistant.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         await MainActor.run {
             NSApp.activate()
@@ -376,11 +376,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             center.requestAuthorization(options: [.alert, .sound]) { [weak self] allowed, _ in
                 DispatchQueue.main.async {
                     self?.send(allowed ? .notificationsOn : .notificationsOff)
-                    if allowed { self?.deliverReminder(id: UUID().uuidString, body: String(localized: "Rico reminders are on."), remember: false) }
+                    if allowed { self?.deliverReminder(id: UUID().uuidString, body: String(localized: "Ricotta Assistant reminders are on."), remember: false) }
                     else {
                         let alert = NSAlert()
                         alert.messageText = String(localized: "Notifications are off")
-                        alert.informativeText = String(localized: "Allow Ricotta in System Settings → Notifications to receive Rico alerts.")
+                        alert.informativeText = String(localized: "Allow Ricotta in System Settings → Notifications to receive Ricotta Assistant alerts.")
                         if let window = self?.window { alert.beginSheetModal(for: window) }
                     }
                 }
@@ -433,7 +433,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 
     // MARK: Window
     /// In full screen AppKit moves a window's toolbar into its own strip under the menu bar, and that strip
-    /// stays over the top of the page (the profile, Rico and the streak). The toolbar is only there to place
+    /// stays over the top of the page (the profile, Ricotta Assistant and the streak). The toolbar is only there to place
     /// the window buttons inside the sidebar, so full screen goes without it: the page fills the screen and
     /// the window buttons slide down with the menu bar like in other Mac apps. It is back before the window
     /// leaves full screen.
@@ -626,7 +626,7 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 }
 
 
-/// Exposes only the local Rico viewer to the main Orders page. WebKit blocks that page's
+/// Exposes only the local Ricotta Assistant viewer to the main Orders page. WebKit blocks that page's
 /// direct HTTP request to the helper. The helper still verifies every frame ticket.
 private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
     private lazy var session: URLSession = {
@@ -651,7 +651,7 @@ private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
               let payload = message.body as? [String: String],
               let path = payload["path"], path == "/ready" || path == "/frame",
               let url = URL(string: "http://127.0.0.1:17692" + path) else {
-            replyHandler(nil, "Invalid Rico viewer request")
+            replyHandler(nil, "Invalid Ricotta Assistant viewer request")
             return
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -659,7 +659,7 @@ private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
         if path == "/frame" {
             guard let ticket = payload["ticket"], ticket.utf8.count == 111,
                   ticket.range(of: #"^[0-9]{13}\.[a-f0-9]{32}\.[a-f0-9]{64}$"#, options: .regularExpression) != nil else {
-                replyHandler(nil, "Invalid Rico viewer ticket")
+                replyHandler(nil, "Invalid Ricotta Assistant viewer ticket")
                 return
             }
             request.setValue("Bearer " + ticket, forHTTPHeaderField: "Authorization")
@@ -667,7 +667,7 @@ private final class RicoWatchBridge: NSObject, WKScriptMessageHandlerWithReply {
 
         session.dataTask(with: request) { data, response, error in
             guard error == nil, let response = response as? HTTPURLResponse, let data, data.count <= 2_000_000 else {
-                DispatchQueue.main.async { replyHandler(nil, "Rico viewer is unavailable") }
+                DispatchQueue.main.async { replyHandler(nil, "Ricotta Assistant viewer is unavailable") }
                 return
             }
             var result: [String: Any] = ["status": response.statusCode]

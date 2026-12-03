@@ -1,4 +1,4 @@
-// Rico's tools for Ricotta Restaurant's receipts, transfers and stock (used by assistant.ts).
+// Ricotta Assistant's tools for Ricotta Restaurant's receipts, transfers and stock (used by assistant.ts).
 //
 // Every answer is worked out here from real rows (app_rr_receipts, app_rr_transfers, app_rr_catalog);
 // nothing is guessed. Days are Erbil days (Asia/Baghdad, UTC+3). Each tool follows the person's roles
@@ -114,7 +114,7 @@ export async function stockLevels(db: any, w: any, a: any) {
   if (!w.can.transfers) return NO_TRANSFERS;
   const cat: any = await withTimeout(catalogOf(db), "catalog");
   const titems: any[] = cat.titems ?? [];
-  if (!titems.length) return { error: "no_stock", note: "Rico has not read the stock from Ricotta Restaurant yet. Say so." };
+  if (!titems.length) return { error: "no_stock", note: "Ricotta Assistant has not read the stock from Ricotta Restaurant yet. Say so." };
   const p: any = pickName(titems.map((i) => i.name), a.item, aliasMap(w));
   if (!p.name) return notFound("item", a.item, p);
   const item = titems.find((i) => i.name === p.name);
@@ -171,7 +171,7 @@ export async function lowStock(db: any, w: any, a: any, emit: Emit = noEmit) {
   if (!w.can.transfers) return NO_TRANSFERS;
   const cat: any = await withTimeout(catalogOf(db), "catalog");
   const titems: any[] = cat.titems ?? [];
-  if (!titems.length) return { error: "no_stock", note: "Rico has not read the stock from Ricotta Restaurant yet. Say so." };
+  if (!titems.length) return { error: "no_stock", note: "Ricotta Assistant has not read the stock from Ricotta Restaurant yet. Say so." };
   const zones: string[] = T.zonesOf(cat);
   let zone = zones.includes("Main Storage") ? "Main Storage" : zones[0];
   if (a?.storage) {
@@ -215,7 +215,7 @@ export async function stockSearch(db: any, w: any, a: any, emit: Emit = noEmit) 
   if (!query) return { error: "Ask which item or kind of item." };
   const cat: any = await withTimeout(catalogOf(db), "catalog");
   const titems: any[] = cat.titems ?? [];
-  if (!titems.length) return { error: "no_stock", note: "Rico has not read the stock from Ricotta Restaurant yet. Say so." };
+  if (!titems.length) return { error: "no_stock", note: "Ricotta Assistant has not read the stock from Ricotta Restaurant yet. Say so." };
   const zones: string[] = T.zonesOf(cat);
   let zone = zones.includes("Main Storage") ? "Main Storage" : zones[0];
   if (a?.storage) {
@@ -422,9 +422,9 @@ export async function priceChanges(db: any, w: any, a: any, emit: Emit = noEmit)
 const RUNNING_R = ["queued", "filling", "approved", "saving"], RUNNING_T = ["queued", "filling", "approved", "moving"];
 function attentionReason(r: any, running: string[], who: string) {
   const mins = minutesSince(r.updated_at) ?? 0, practice = r.mode === "practice" ? " (practice run)" : "";
-  if (r.status === "problem") return `Stopped${practice}: ${str(r.problem, 160) || "Rico stopped. See his notes."}`;
-  if (r.status === "review") return `Waiting for a person to check Rico's photo and approve it${practice} (${mins} min).`;
-  if (running.includes(r.status) && mins > STUCK_MINUTES) return `${r.status === "queued" ? "Waiting for Rico to start it" : `Rico is on it (${r.status})`} for ${mins} min${practice}, longer than usual. Check that Rico is running on the Mac.`;
+  if (r.status === "problem") return `Stopped${practice}: ${str(r.problem, 160) || "Ricotta Assistant stopped. See his notes."}`;
+  if (r.status === "review") return `Waiting for a person to check Ricotta Assistant's photo and approve it${practice} (${mins} min).`;
+  if (running.includes(r.status) && mins > STUCK_MINUTES) return `${r.status === "queued" ? "Waiting for Ricotta Assistant to start it" : `Ricotta Assistant is on it (${r.status})`} for ${mins} min${practice}, longer than usual. Check that Ricotta Assistant is running on the Mac.`;
   if (r.status === "draft" && r.created_by === who && Date.now() - Date.parse(r.created_at) > 86400_000 && (r.lines ?? []).some((l: any) => l?.item))
     return `A draft not sent since ${dayOf(r.created_at)}.`;
   return null;
@@ -514,7 +514,7 @@ export async function proposeTransferDraft(db: any, w: any, a: any, emit: Emit) 
   if (asked.length > T.MAX_LINES) return { error: `At most ${T.MAX_LINES} items in one transfer.` };
   const cat: any = await withTimeout(catalogOf(db), "catalog");
   const zones: string[] = T.zonesOf(cat), titems: any[] = cat.titems ?? [];
-  if (!zones.length || !titems.length) return { error: "no_stock", note: "Rico has not read the storages and stock from Ricotta Restaurant yet. Nothing was prepared." };
+  if (!zones.length || !titems.length) return { error: "no_stock", note: "Ricotta Assistant has not read the storages and stock from Ricotta Restaurant yet. Nothing was prepared." };
   const fromP: any = pickName(zones, a.from), toP: any = pickName(zones, a.to);
   if (!fromP.name) return { ...notFound("storage", a.from, fromP), storages: zones, prepared: false };
   if (!toP.name) return { ...notFound("storage", a.to, toP), storages: zones, prepared: false };
@@ -538,7 +538,7 @@ export async function proposeTransferDraft(db: any, w: any, a: any, emit: Emit) 
   // Saved exactly as the app's own PUT transfers/<id> saves a new draft: this person's, status draft.
   const { data: row, error } = await withTimeout<any>(db.from("app_rr_transfers").insert({
     id: crypto.randomUUID(), created_by: w.account, source: "app", status: "draft", ...draft,
-    log: [logEntry("Prepared by Rico in the chat", w.account)],
+    log: [logEntry("Prepared by Ricotta Assistant in the chat", w.account)],
   }).select("id,status,from_zone,to_zone,yesterday,lines").maybeSingle(), "transfer_draft");
   if (error || !row || row.status !== "draft") return { error: "not_saved", prepared: false, note: "The draft could not be saved. Say so; nothing was sent." };
   w.acted = true;   // a row now exists: the reply is never started again with another AI (no second draft)
@@ -550,7 +550,7 @@ export async function proposeTransferDraft(db: any, w: any, a: any, emit: Emit) 
   return {
     prepared: true, transfer_id: row.id, status: "draft", from: row.from_zone, to: row.to_zone, lines: draft.lines.map((l: any) => `${l.item}: ${l.qty} ${l.unit}`),
     warnings, stock_read_at: erbilTime(cat.stockAt ?? cat.at),
-    what_happens: "A draft is saved in Transfers, for this person only. Nothing moves until they open it, check it, send it to Rico and approve his photo. The card has an Open in Transfers button. Mention any warnings in one line.",
+    what_happens: "A draft is saved in Transfers, for this person only. Nothing moves until they open it, check it, send it to Ricotta Assistant and approve his photo. The card has an Open in Transfers button. Mention any warnings in one line.",
   };
 }
 
@@ -566,7 +566,7 @@ export const RICO_RR_TOOLS = [
     input_schema: { type: "object", properties: { storage: { type: "string", description: "Optional: one storage" } } } },
   { name: "stock_kilo_audit", description: "Read-only audit of every explicitly kilogram-named Buying format and Counting format against each Stock item's Usage unit in Ricotta Orders. Flags a configured kilo that does not convert to 1,000 grams, and separates unknown conversions. Use for checking kilo setup, kilogram-to-gram factors or wrong units, not stock amounts, purchasing, or changing unit settings.",
     input_schema: { type: "object", properties: { offset: { type: "integer", description: "Leave blank initially. For further results use the returned next_offset." }, limit: { type: "integer", description: "Findings per page (default 30, maximum 50)." } } } },
-  { name: "stock_levels", description: "How much of an item is in each storage (or one storage) in Ricotta Restaurant, from the stock Rico last read, and when it was read. Item name in any language; typos are fine.",
+  { name: "stock_levels", description: "How much of an item is in each storage (or one storage) in Ricotta Restaurant, from the stock Ricotta Assistant last read, and when it was read. Item name in any language; typos are fine.",
     input_schema: { type: "object", properties: { item: { type: "string" }, storage: { type: "string", description: "Optional: one storage" } }, required: ["item"] } },
   { name: "price_history", description: "An item's unit cost over time from saved receipts: per supplier and unit the last price, previous price, change, min and max, plus the latest receipts.",
     input_schema: { type: "object", properties: { item: { type: "string" }, supplier: { type: "string" }, days: { type: "integer", description: "1-60, default 60" }, limit: { type: "integer", description: "Latest receipts to list, default 8, at most 20" } }, required: ["item"] } },

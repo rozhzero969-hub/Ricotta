@@ -5,7 +5,6 @@ import AppKit
 /// reads as the default.
 enum AppIconChoice: String, CaseIterable {
     case ricotta
-    case ricotta_mark = "ricotta-mark"
     case ricotta_cheese = "ricotta-cheese"
     case ricotta_word = "ricotta-word"
     case cosmetic_ink = "cosmetic-ink"
@@ -19,7 +18,7 @@ enum AppIconChoice: String, CaseIterable {
     /// The group the icon is listed under (the same groups as Ricotta's Settings).
     var group: AppTheme {
         switch self {
-        case .ricotta, .ricotta_mark, .ricotta_cheese, .ricotta_word: .ricotta
+        case .ricotta, .ricotta_cheese, .ricotta_word: .ricotta
         case .cosmetic_ink, .cosmetic_pearl, .cosmetic_signature: .cosmetic
         case .beauty_feather, .beauty_gold, .beauty_signature: .beauty
         }
@@ -33,7 +32,6 @@ enum AppIconChoice: String, CaseIterable {
         case .beauty_feather: String(localized: "Gold Feather")
         case .beauty_gold: String(localized: "Golden S")
         case .beauty_signature: String(localized: "Beauty Signature")
-        case .ricotta_mark: String(localized: "Ricotta R")
         case .ricotta_cheese: String(localized: "Ricotta Cheese")
         case .ricotta_word: String(localized: "Ricotta Wordmark")
         }
@@ -86,12 +84,13 @@ enum AppIconChoice: String, CaseIterable {
 /// The page's colour themes (style.css, html.theme-<name>), chosen here or in Ricotta's Settings.
 /// Raw values match the web theme classes.
 enum AppTheme: String, CaseIterable {
-    case ricotta, cosmetic, beauty
+    case ricotta, cosmetic, beauty, glass
     var title: String {
         switch self {
         case .ricotta: String(localized: "Ricotta")
         case .cosmetic: String(localized: "Shayda Cosmetic")
         case .beauty: String(localized: "Shayda Beauty")
+        case .glass: String(localized: "Glass")
         }
     }
     var colors: (NSColor, NSColor?) {
@@ -99,6 +98,7 @@ enum AppTheme: String, CaseIterable {
         case .ricotta: (Self.rgb(0x135B43), Self.rgb(0xF6F2DC))
         case .cosmetic: (Self.rgb(0x28282E), Self.rgb(0xF4F4F8))
         case .beauty: (Self.rgb(0x285045), Self.rgb(0xE5BF5B))
+        case .glass: (Self.rgb(0x6C5CE7), Self.rgb(0xEFEDFB))
         }
     }
     private static func rgb(_ hex: Int) -> NSColor {

@@ -1,6 +1,6 @@
-// Check all last prices (supabase/functions/api/rr-prices.ts): Rico on the Mac reads Ricotta Restaurant's
+// Check all last prices (supabase/functions/api/rr-prices.ts): Ricotta Assistant on the Mac reads Ricotta Restaurant's
 // invoices and the server keeps them. Checks only new or changed receipts are asked for, cancelled ones
-// are removed, lines keep the unit they were bought in, the button asks once and Rico takes it once,
+// are removed, lines keep the unit they were bought in, the button asks once and Ricotta Assistant takes it once,
 // an automatic read never ends someone's request, and bad input is refused. Runs the real code on a
 // small in-memory database.
 import assert from 'node:assert/strict';
@@ -78,7 +78,7 @@ assert.equal((await route(db, 'helper/invoices/plan', { month: '2026-11', rows: 
 assert.equal((await route(db, 'helper/invoices/save', { invoices: Array.from({ length: 11 }, (_, i) => ({ row: rr('x' + i, '2026-11-01', 1), lines: [] })) })).status, 400);
 assert.equal((await route(db, 'helper/invoices/save', { invoices: [{ row: {}, lines: [] }] })).status, 400);
 
-// 5. The button: asked once, Rico takes it once, done clears it.
+// 5. The button: asked once, Ricotta Assistant takes it once, done clears it.
 r = await askPrices(db);
 assert.equal(r.error, undefined);
 assert.equal(r.prices.state, 'asked');
@@ -95,7 +95,7 @@ assert.equal(v.state, null);
 assert.equal(v.result.ok, true);
 assert.ok(v.at);
 
-// 6. Rico off, or too old to know the request: said so, nothing asked.
+// 6. Ricotta Assistant off, or too old to know the request: said so, nothing asked.
 db.tables.app_rr_helper[0].last_seen = new Date(Date.now() - 5 * 60_000).toISOString();
 assert.equal((await askPrices(db)).error, 'rico_off');
 db.tables.app_rr_helper[0].last_seen = new Date().toISOString();
@@ -104,4 +104,4 @@ assert.ok('2026-11-15.3' < PRICES_VERSION);
 assert.equal((await askPrices(db)).error, 'rico_old');
 assert.equal(db.tables.app_rr_helper[0].prices_state, null);
 
-console.log('Last prices smoke: PASS (only new or changed receipts read, cancelled removed, units kept, asked and taken once, automatic reads never end a request, Rico off or old said, bad input refused)');
+console.log('Last prices smoke: PASS (only new or changed receipts read, cancelled removed, units kept, asked and taken once, automatic reads never end a request, Ricotta Assistant off or old said, bad input refused)');

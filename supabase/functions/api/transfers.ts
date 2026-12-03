@@ -1,16 +1,16 @@
-// Transfers between storages, moved in Ricotta Restaurant by Rico on Rozh's Mac (helper/), the same
-// way as receipts (receipts.ts): made in the app or on Telegram, checked against the stock Rico last
-// read, filled in and photographed by Rico, moved only after a person approves, then checked in
+// Transfers between storages, moved in Ricotta Restaurant by Ricotta Assistant on Rozh's Mac (helper/), the same
+// way as receipts (receipts.ts): made in the app or on Telegram, checked against the stock Ricotta Assistant last
+// read, filled in and photographed by Ricotta Assistant, moved only after a person approves, then checked in
 // Ricotta Restaurant's "Recent transfers".
 //
 // Routes, with a session (Transfers is Rozh's, and Yunis's only when given in Admin > Access):
-//   GET    transfers                              transfers of the last 60 days, storages, stock, Rico's state
+//   GET    transfers                              transfers of the last 60 days, storages, stock, Ricotta Assistant's state
 //   PUT    transfers/:id     {from,to,yesterday,lines}   create or change a draft
 //   DELETE transfers/:id                          delete a draft
-//   POST   transfers/:id/send {confirm:[codes]}   check it and give it to Rico
+//   POST   transfers/:id/send {confirm:[codes]}   check it and give it to Ricotta Assistant
 //   POST   transfers/:id/approve | cancel
 //   GET    transfers/:id/photos
-// Routes for Rico (helper token), called from receipts.ts:
+// Routes for Ricotta Assistant (helper token), called from receipts.ts:
 //   GET    helper/transfers/:id
 //   POST   helper/transfers/:id/wait {wait}       answers as soon as it is no longer waiting for approval
 //   POST   helper/transfers/:id/report {status, log, problem, result}
@@ -30,7 +30,7 @@ const PHOTO_KINDS = ["before", "after", "problem"];
 export const erbilDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 const dayBefore = (day: string) => { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
-/* The photos of this send only: after a Retry, a photo Rico took for an earlier send is never shown
+/* The photos of this send only: after a Retry, a photo Ricotta Assistant took for an earlier send is never shown
    (or sent on Telegram) as the one to approve, like receipts (receipts.ts). */
 export function transferPhotos(r: any) {
   return (r.photos ?? []).filter((p: any) => !r.sent_at || !p.at || Date.parse(p.at) >= Date.parse(r.sent_at));
@@ -59,7 +59,7 @@ export async function usualAmounts(db: any) {
   return out;
 }
 const asCheck = (r: any) => ({ from: r.from_zone, to: r.to_zone, yesterday: !!r.yesterday, lines: r.lines ?? [] });
-/* Only these draft fields, in these shapes, are kept (also used by Rico when he prepares a draft). */
+/* Only these draft fields, in these shapes, are kept (also used by Ricotta Assistant when he prepares a draft). */
 export function cleanDraft(b: any) {
   const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, T.MAX_LINES).map((l: any) => ({
     item: tx(l?.item, 200), unit: tx(l?.unit, 80), qty: typeof l?.qty === "number" && Number.isFinite(l.qty) ? l.qty : null,
@@ -89,7 +89,7 @@ export async function sendTransfer(db: any, r: any, who: string, confirm: unknow
   const c = T.check(asCheck(r), cat, usual);
   if (c.errors.length) return { error: "invalid_transfer", status: 422, extra: { errors: c.errors } };
   const confirmed = new Set(Array.isArray(confirm) ? confirm.map((x: unknown) => tx(x, 40)) : []);
-  // Never the same move twice: one Rico already pressed Move it for, or the very same transfer (same
+  // Never the same move twice: one Ricotta Assistant already pressed Move it for, or the very same transfer (same
   // storages, day and items) already on its way or moved, is sent only after the person confirms.
   const today = erbilDay(), forDay = r.yesterday ? dayBefore(today) : today;
   const warnings = [...c.warnings];
@@ -97,8 +97,8 @@ export async function sendTransfer(db: any, r: any, who: string, confirm: unknow
   const twin = await sameTransfer(db, r, forDay);
   if (twin) warnings.push({ code: "repeat", at: twin.moved_at ?? twin.sent_at, status: twin.status });
   if (warnings.some((w: any) => !confirmed.has(w.code))) return { error: "needs_confirmation", extra: { warnings } };
-  // "Move without asking again" (the sender's setting): sending is the approval, so Rico moves it as
-  // soon as it is filled in and checked. Otherwise a person approves Rico's photo first.
+  // "Move without asking again" (the sender's setting): sending is the approval, so Ricotta Assistant moves it as
+  // soon as it is filled in and checked. Otherwise a person approves Ricotta Assistant's photo first.
   const auto = await movesWithoutAsking(db, who);
   if (typeof expectAuto === "boolean" && expectAuto !== auto) return { error: "approval_setting_changed", extra: { auto } };
   const prior = [r.pressed_at, r.prior_pressed_at].filter(Boolean).sort().at(-1) ?? null;
@@ -107,14 +107,14 @@ export async function sendTransfer(db: any, r: any, who: string, confirm: unknow
     auto, approved_by: auto ? who : null, approved_at: auto ? at : null,
     status: "queued", warnings, problem: null, pressed_at: null, prior_pressed_at: prior, sent_at: at, for_day: forDay,
     version: r.version + 1, updated_at: at, ...(source ? { source } : {}),
-    log: [...(r.log ?? []), logEntry(`Sent to Rico by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}${r.yesterday ? " (record for yesterday)" : ""}${auto ? ", to move without asking again" : ""}`, who)],
+    log: [...(r.log ?? []), logEntry(`Sent to Ricotta Assistant by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}${r.yesterday ? " (record for yesterday)" : ""}${auto ? ", to move without asking again" : ""}`, who)],
   }).eq("id", r.id).eq("version", r.version).select("*").maybeSingle();
   if (error || !sent) return { error: error ? "send_failed" : "changed_elsewhere", status: error ? 503 : 409 };
   await tellT(db, sent, "queued");
   return { row: sent };
 }
 /* The same transfer sent before: same storages, same day and the same items and amounts, that is on its
-   way, moved, or stopped after Rico pressed Move it. */
+   way, moved, or stopped after Ricotta Assistant pressed Move it. */
 const sig = (lines: any[]) => (lines ?? []).map((l: any) => `${l.item}|${l.unit}|${Number(l.qty)}`).sort().join("\n");
 async function sameTransfer(db: any, r: any, forDay: string) {
   const { data } = await tt(db).select("id,status,lines,sent_at,moved_at,pressed_at").eq("from_zone", r.from_zone).eq("to_zone", r.to_zone)
@@ -135,7 +135,7 @@ export async function approveTransfer(db: any, r: any, who: string, version?: un
   return error || !data ? { error: "changed_elsewhere" } : { row: data };
 }
 export async function cancelTransfer(db: any, r: any, who: string): Promise<Done> {
-  // Once Rico has pressed Move it, it can't be taken back here: Ricotta Restaurant has moved it.
+  // Once Ricotta Assistant has pressed Move it, it can't be taken back here: Ricotta Restaurant has moved it.
   if (!["draft", "queued", "filling", "review", "problem"].includes(r.status)) return { error: "too_late" };
   const { data, error } = await tt(db).update({
     status: "cancelled", version: r.version + 1, updated_at: now(), log: [...(r.log ?? []), logEntry(`Cancelled by ${nameOf(who)}`, who)],
@@ -177,7 +177,7 @@ async function transferSuppliers(db: any){
 }
 
 /* The Stock screen (read only): every item Ricotta Restaurant stocks, how much is in Main Storage (as
-   Rico last read it), its usage, buying and counting units, and when it was last bought (a saved
+   Ricotta Assistant last read it), its usage, buying and counting units, and when it was last bought (a saved
    receipt) and last moved out (a moved transfer), from the last 60 days. Nothing here can be changed:
    items and units are edited in Ricotta Restaurant. */
 export const MAIN_STORAGE = "Main Storage";
@@ -218,7 +218,7 @@ export async function stockView(db: any, { strictPrices = false } = {}) {
       lastBought: bought.get(i.name) ?? null, lastMoved: moved.get(i.name) ?? null, price,
     };
   });
-  // Rico's state, for the Check now button on the Stock tab (the same as on Receipts and Transfers).
+  // Ricotta Assistant's state, for the Check now button on the Stock tab (the same as on Receipts and Transfers).
   return { at: c.at ?? null, zone: MAIN_STORAGE, items, helper: helperView(h) };
 }
 
@@ -262,7 +262,7 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
     if (M === "DELETE" && !action) {
       if (r.status !== "draft" || r.created_by !== ctx.account) return fail("not_a_draft", 409);
       // Only while it is still this person's draft: one sent in the meantime (on Telegram, or another
-      // device) is never deleted from under Rico.
+      // device) is never deleted from under Ricotta Assistant.
       const { data: gone, error: e2 } = await tt(db).delete().eq("id", id).eq("status", "draft").eq("created_by", ctx.account).select("id");
       if (e2) return fail("delete_failed", 503);
       return gone?.length ? json({ ok: true }) : fail("not_a_draft", 409);
@@ -276,7 +276,7 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
   return null;
 }
 
-/* ---------- Rico's side ---------- */
+/* ---------- Ricotta Assistant's side ---------- */
 const NEXT: Record<string, string[]> = { filling: ["review", "problem"], approved: ["moving", "moved", "problem"], moving: ["moved", "problem"], cancelled: ["cancelled"], review: ["problem"] };
 export async function claimTransfer(db: any, mode: string | null) {
   const { data, error } = await db.rpc("app_internal_rr_claim_transfer", { p_mode: mode });
@@ -315,7 +315,7 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
     const log = [...(r.log ?? []), ...(Array.isArray(b.log) ? b.log : []).slice(0, 30).map((x: unknown) => logEntry(String(x)))].slice(-120);
     const to = typeof b.status === "string" ? b.status : null;
     const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1 };
-    // Rico says so just before pressing Move it; if this isn't saved he doesn't press. Once per send.
+    // Ricotta Assistant says so just before pressing Move it; if this isn't saved he doesn't press. Once per send.
     if (b.pressed === true) {
       if (!["approved", "moving"].includes(r.status) || !r.approved_by || !r.approved_at) return fail("bad_status", 409);
       if (r.pressed_at) return fail("already_pressed", 409);
@@ -335,7 +335,7 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
       if (!autoMove && !(NEXT[r.status] ?? []).includes(to2!)) return fail("bad_status", 409);
       if (to2 === "moved" && !r.pressed_at) return fail("bad_status", 409);
       patch.status = to2;
-      if (to2 === "problem") patch.problem = tx(b.problem || "Rico stopped. See his notes.", 500);
+      if (to2 === "problem") patch.problem = tx(b.problem || "Ricotta Assistant stopped. See his notes.", 500);
       if (to2 === "moved") { patch.moved_at = now(); patch.result = b.result && typeof b.result === "object" ? { checked: b.result.checked === true, note: b.result.note ? tx(b.result.note, 300) : null } : null; }
     }
     if (["moved", "problem", "cancelled"].includes(String(patch.status ?? r.status))) await db.from("app_rr_helper").update({ busy_with: null }).eq("id", true);

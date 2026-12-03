@@ -2,11 +2,11 @@
    - The kitchen streak: one fire for the whole kitchen. Every Baghdad day
      with at least one sent order adds a day; it stays grey until today's
      first order, then lights up. A whole day with no order puts it out, and
-     Rico can bring it back (free, for 7 days). The fire changes colour as it
+     Ricotta Assistant can bring it back (free, for 7 days). The fire changes colour as it
      grows, and milestones (7, 14, 30, 60, 100, 200...) get a celebration.
-   - Rico's monthly report card in History, with "Save this month" (an Excel
+   - Ricotta Assistant's monthly report card in History, with "Save this month" (an Excel
      file and a printable report) before History is cleared.
-   - Rico's fun facts from this month's orders.
+   - Ricotta Assistant's fun facts from this month's orders.
    - Undo: Rozh can take back an order she sent for 15 minutes. Only she
      removes orders; Yunis asks her.
    The server keeps the streak; this file only shows it.
@@ -63,7 +63,7 @@ function paintStreakChip(pop){
   }
 }
 /* ---------- The dollar rate ----------
-   The rate Ricotta Restaurant uses ($100 = …), read by Cloud Rico every 5 minutes. A small pill in the top
+   The rate Ricotta Restaurant uses ($100 = …), read by Cloud Ricotta Assistant every 5 minutes. A small pill in the top
    bar for everyone: green with ▲ when the dollar went up since yesterday, red with ▼ when it went down,
    plain when it didn't move. Tap it for $1, the change, the last 7 days and when it was read. */
 let fxData = null, fxTimer = 0, fxBusy = false;
@@ -269,7 +269,7 @@ function streakMilestone(n){
   el.onclick = close;
   setTimeout(close, 4200);
 }
-/* ---------- Rico's fun facts (this month's orders) ---------- */
+/* ---------- Ricotta Assistant's fun facts (this month's orders) ---------- */
 /* History holds 60 days; the report card, its files and the fun facts are about this month. */
 function thisMonthOrders(){
   const month = erbilDate(new Date().toISOString()).slice(0, 7);
@@ -325,7 +325,7 @@ async function kitchenCheck(){
 setInterval(kitchenCheck, 45000);
 document.addEventListener('visibilitychange', kitchenCheck);
 
-/* ---------- Rico's monthly report card ---------- */
+/* ---------- Ricotta Assistant's monthly report card ---------- */
 function monthName(){ return formatIraqDateTime(new Date(), {month:'long'}); }
 function daysLeftInMonth(){
   const p = BAGHDAD_DAY.format(new Date()).split('-').map(Number);
@@ -523,7 +523,7 @@ function openMonthsSheet(){
   }));
 }
 
-/* Rico's orders (TEST): orders Rico sent by himself over WhatsApp, kept apart from the kitchen's own
+/* Ricotta Assistant's orders (TEST): orders Ricotta Assistant sent by himself over WhatsApp, kept apart from the kitchen's own
    History. While testing they go only to Rozh's own WhatsApp. Rozh only. */
 async function openRicoOrdersSheet(){
   const r = await apiCached('rico/orders');

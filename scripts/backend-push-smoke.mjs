@@ -47,7 +47,7 @@ const db = {
       if (action === 'update') for (const row of rows) Object.assign(row, change);
       if (action === 'delete') tables[table] = (tables[table] ?? []).filter(row => !rows.includes(row));
       if (action === 'upsert') {
-        // Rico's alerts and inbox must never overwrite an earlier copy; a plain upsert replaces the row.
+        // Ricotta Assistant's alerts and inbox must never overwrite an earlier copy; a plain upsert replaces the row.
         if (table === 'app_assistant_alerts' || table === 'app_rico_inbox') assert.equal(conflict?.ignoreDuplicates, true);
         const all = tables[table] ?? (tables[table] = []);
         const key = conflict?.onConflict ?? 'id';
@@ -86,14 +86,14 @@ const source = (await readFile(new URL('../supabase/functions/send-push/index.ts
 // Erbil's weather comes from Open-Meteo: answered here, so the test never reaches the internet.
 const weather = { current: { temperature_2m: 12.4, weather_code: 61, precipitation: 0.4 },
   daily: { temperature_2m_max: [15], temperature_2m_min: [8], precipitation_probability_max: [80], weather_code: [61] } };
-// Cloud Rico: the minute tick wakes the api's reader of Ricotta Restaurant, with the cron secret.
+// Cloud Ricotta Assistant: the minute tick wakes the api's reader of Ricotta Restaurant, with the cron secret.
 const readerCalls = [];
 const fetchStub = async (url, init = {}) => {
   if (/\/functions\/v1\/api\/rr-reader\/tick$/.test(String(url))) {
     readerCalls.push(new Headers(init.headers).get('x-cron-secret'));
     return new Response(JSON.stringify({ did: ['catalog'], problem: null }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
-  assert.match(String(url), /^https:\/\/api\.open-meteo\.com\//, 'the push function only fetches the weather and wakes Cloud Rico');
+  assert.match(String(url), /^https:\/\/api\.open-meteo\.com\//, 'the push function only fetches the weather and wakes Cloud Ricotta Assistant');
   weatherCalls.push(String(url));
   return new Response(JSON.stringify(weather), { status: 200, headers: { 'content-type': 'application/json' } });
 };
@@ -109,13 +109,13 @@ queryError = '';
 const words = {mood:'happy',en:()=> 'Hello',ku:()=> 'Hello',ar:()=> 'Hello'};
 await ricoSays('cheer','fixture-inbox',words); await ricoSays('cheer','fixture-inbox',words);
 assert.equal(tables.app_rico_inbox.length,2,'retries leave one inbox message per account');
-// Yunis gets Rico's messages only while his access includes Rico. Other reminders are not affected.
+// Yunis gets Ricotta Assistant's messages only while his access includes Ricotta Assistant. Other reminders are not affected.
 tables.app_accounts = [{ id:'rozha', roles:null }, { id:'yunis', roles:['history','send'] }];
 await ricoSays('cheer','access-off',words);
-assert.deepEqual(tables.app_rico_inbox.filter(r=>r.dedupe_key.startsWith('access-off|')).map(r=>r.account),['rozha'],'Rico off: nothing for Yunis');
+assert.deepEqual(tables.app_rico_inbox.filter(r=>r.dedupe_key.startsWith('access-off|')).map(r=>r.account),['rozha'],'Ricotta Assistant off: nothing for Yunis');
 tables.app_accounts[1].roles = ['history','assistant'];
 await ricoSays('cheer','access-on',words);
-assert.deepEqual(tables.app_rico_inbox.filter(r=>r.dedupe_key.startsWith('access-on|')).map(r=>r.account).sort(),['rozha','yunis'],'Rico on: he gets them');
+assert.deepEqual(tables.app_rico_inbox.filter(r=>r.dedupe_key.startsWith('access-on|')).map(r=>r.account).sort(),['rozha','yunis'],'Ricotta Assistant on: he gets them');
 queryError = 'app_accounts';
 const inboxBefore = tables.app_rico_inbox.length;
 await assert.rejects(ricoSays('cheer','access-unknown',words));
@@ -140,8 +140,8 @@ const tick = await handler(req({ type: 'reminder-tick' }));
 assert.equal(tick.status, 200);
 for (const [part, result] of Object.entries(await tick.json())) assert.ok(!result?.error, `the ${part} part of the minute tick runs without an error`);
 assert.equal(weatherCalls.length, 1, 'the weather is fetched once');
-assert.deepEqual(readerCalls, [environment.CRON_SECRET], 'Cloud Rico is woken once per tick, with the cron secret');
-assert.deepEqual([tables.app_weather?.[0]?.data?.rain, tables.app_weather?.[0]?.data?.max], [true, 15], 'Erbil\'s weather is kept for the app and Rico');
+assert.deepEqual(readerCalls, [environment.CRON_SECRET], 'Cloud Ricotta Assistant is woken once per tick, with the cron secret');
+assert.deepEqual([tables.app_weather?.[0]?.data?.rain, tables.app_weather?.[0]?.data?.max], [true, 15], 'Erbil\'s weather is kept for the app and Ricotta Assistant');
 const again = await (await handler(req({ type: 'reminder-tick' }))).json();
 assert.deepEqual([again.weather, weatherCalls.length], [{ skipped: 'fresh' }, 1], 'fresh weather is not fetched again on the next tick');
 

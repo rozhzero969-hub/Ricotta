@@ -1,4 +1,4 @@
-// The receipt rules shared by the app, the API and Rico on the Mac (supabase/functions/_shared/receipts.js).
+// The receipt rules shared by the app, the API and Ricotta Assistant on the Mac (supabase/functions/_shared/receipts.js).
 import assert from "node:assert/strict";
 import "../supabase/functions/_shared/receipts.js";
 const R = globalThis.RicottaReceipts;

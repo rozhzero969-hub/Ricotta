@@ -1,4 +1,4 @@
-// Check now: the button asks Rico once, he takes it once, and the answer says what changed in
+// Check now: the button asks Ricotta Assistant once, he takes it once, and the answer says what changed in
 // Ricotta Restaurant's suppliers, zones, items and units. Runs the real API code on a small in-memory table.
 import assert from 'node:assert/strict';
 import { askSync, catalogChanges, helperRoute, helperView, SYNC_VERSION } from '../supabase/functions/api/receipts.ts';
@@ -39,7 +39,7 @@ const rows = {
 const db = fakeDb(rows), H = () => rows.app_rr_helper[0];
 const ctx = { db, json, fail, account: null, rozha: false };
 
-// Off, or an older Rico that doesn't know the button: nothing is asked.
+// Off, or an older Ricotta Assistant that doesn't know the button: nothing is asked.
 H().last_seen = null; assert.equal((await askSync(db, 'rozha')).error, 'rico_off'); H().last_seen = new Date().toISOString();
 H().version = '2026-11-14.1'; assert.equal((await askSync(db, 'rozha')).error, 'rico_old'); H().version = SYNC_VERSION + '.1';
 assert.equal(helperView(H()).canSync, true);
@@ -49,7 +49,7 @@ const a = await askSync(db, 'yunis');
 assert.equal(a.error, undefined); assert.equal(a.helper.sync.state, 'asked'); assert.equal(H().sync_by, 'yunis');
 assert.equal((await askSync(db, 'rozha')).error, 'already_checking');
 
-// An older Rico asking for work never takes it; a new one does, once (heartbeat while free, or claim).
+// An older Ricotta Assistant asking for work never takes it; a new one does, once (heartbeat while free, or claim).
 assert.equal((await helperRoute(ctx, 'POST', 'helper/heartbeat', { idle: true, version: H().version })).body.checkNow, undefined);
 assert.equal((await helperRoute(ctx, 'POST', 'helper/heartbeat', { idle: false, sync: true, version: H().version })).body.checkNow, undefined);
 assert.equal((await helperRoute(ctx, 'POST', 'helper/heartbeat', { idle: true, sync: true, version: H().version })).body.checkNow, true);

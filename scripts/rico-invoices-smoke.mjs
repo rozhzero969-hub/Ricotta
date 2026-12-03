@@ -1,6 +1,6 @@
-// Rico finds a saved receipt in Invoices: in the supplier's own tab when it has one (the tab bar is drawn
+// Ricotta Assistant finds a saved receipt in Invoices: in the supplier's own tab when it has one (the tab bar is drawn
 // a moment after the data), otherwise in Purchases, and an invoice he can't find is reported (never thrown),
-// so a saved receipt is never marked "stopped" for it. Runs Rico's real findInInvoices against a small
+// so a saved receipt is never marked "stopped" for it. Runs Ricotta Assistant's real findInInvoices against a small
 // page that behaves like Ricotta Restaurant's Invoices page, with the tabs drawn late.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -43,7 +43,7 @@ async function run(receipt, opts) {
 }
 const base_ = { id: "r1", supplier: "کۆگای مختار", invoice: "98875" };
 try {
-  // 1. The supplier's own tab is drawn 2 seconds after the page (the bug: Rico looked in Purchases only).
+  // 1. The supplier's own tab is drawn 2 seconds after the page (the bug: Ricotta Assistant looked in Purchases only).
   let f = await run(base_, { own: "کۆگای مختار", late: 2000 });
   assert.equal(f.tab, "کۆگای مختار", "found in the own tab even though it was drawn late");
   assert.equal(f.missing, undefined);
@@ -87,7 +87,7 @@ try {
     const events = [];
     const dependencies = {
       page: {}, log: () => {}, Stop, stop: message => { throw new Stop(message); }, catalogNow: { at: Date.now() }, R: { check: () => ({ errors: [] }) },
-      fill: async (_r, takeForm) => { if (ownsForm || fills) takeForm(); if (fills) return []; throw new Stop("Rico could not fill this receipt."); },
+      fill: async (_r, takeForm) => { if (ownsForm || fills) takeForm(); if (fills) return []; throw new Stop("Ricotta Assistant could not fill this receipt."); },
       save: async () => { events.push("save"); return "Receipt sent"; }, findInInvoices: async () => { throw new Error("Invoices did not load"); },
       erbilDay: () => "2026-11-27", photo: async () => { events.push("photo"); return photoReady; },
       api: async () => ({status:"filling"}), PRACTICE: false, waitForApproval: async () => { events.push("wait"); return approval; },
@@ -102,7 +102,7 @@ try {
   let events = await runWorker("filling");
   assert.deepEqual(events.filter((e) => typeof e === "object").map((e) => e.status), ["problem"], "a receipt opened by someone else is neither photographed nor discarded");
   events = await runWorker("filling", { ownsForm: true });
-  assert.deepEqual(events.slice(0, 3), ["checked", "photo", "discard"], "Rico still cleans up the form he filled");
+  assert.deepEqual(events.slice(0, 3), ["checked", "photo", "discard"], "Ricotta Assistant still cleans up the form he filled");
   events = await runWorker("filling", {fills:true});
   assert.deepEqual(events.slice(0, 2), ["checked", "photo"], "Ricotta Restaurant's invoice list is checked before anything is filled in");
   assert.equal(events[2].status, "review", "a filled receipt sends a photo before review");
@@ -122,7 +122,7 @@ try {
   assert.equal(events[0], "save");
   assert.equal(events[1].status, "saved", "a confirmed save stays saved if invoice lookup throws");
   assert.equal(events[1].finance.checked, false);
-  // Rico's own checks (helper/safety.mjs).
+  // Ricotta Assistant's own checks (helper/safety.mjs).
   const S = await import("../helper/safety.mjs");
   const sent = "2026-11-29T08:00:00.000Z";
   assert.equal(S.approvedByPerson({approvedBy:"rozha", approvedAt:"2026-11-29T08:01:00.000Z", sentAt:sent}), true);
@@ -143,5 +143,5 @@ try {
   assert.equal(S.moveInRecord([{item:"Lemon", qty:2000, zone:"Main Storage", other:"Pizza", at}], tr, need, Date.parse(at) + 1000), false, "only since the earlier press");
   assert.equal(S.safeToShow({origin:base, expected:base, path:"/inventory/new-receipt", hasPassword:false}), true);
   assert.equal(S.safeToShow({origin:base, expected:base, path:"/login", hasPassword:true}), false, "a screenshot never shows the sign-in page");
-  console.log("Rico invoices PASS: late supplier tab, missing invoice, owned form cleanup, saved receipt status when lookup fails, invoice list checked first, no Save without approval, Rico safety checks");
+  console.log("Ricotta Assistant invoices PASS: late supplier tab, missing invoice, owned form cleanup, saved receipt status when lookup fails, invoice list checked first, no Save without approval, Ricotta Assistant safety checks");
 } finally { await browser.close(); server.close(); }

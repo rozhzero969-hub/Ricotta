@@ -8,19 +8,19 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Take a photo of an item list for Rico to read."
+            "value": "Take a photo of an item list for Ricotta Assistant to read."
           }
         },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "وێنەی لیستی کاڵاکان بگرە تا ریکۆ بیخوێنێتەوە."
+            "value": "وێنەی لیستی کاڵاکان بگرە تا یاریدەدەری ریکۆتا بیخوێنێتەوە."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "التقط صورة لقائمة الأصناف ليقرأها ريكو."
+            "value": "التقط صورة لقائمة الأصناف ليقرأها مساعد ريكوتا."
           }
         }
       }
@@ -32,19 +32,19 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Record a spoken item list or a voice message for Rico."
+            "value": "Record a spoken item list or a voice message for Ricotta Assistant."
           }
         },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "لیستی کاڵاکان یان نامەیەکی دەنگی بۆ ریکۆ تۆمار بکە."
+            "value": "لیستی کاڵاکان یان نامەیەکی دەنگی بۆ یاریدەدەری ریکۆتا تۆمار بکە."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "سجّل قائمة أصناف بصوتك أو رسالة صوتية لريكو."
+            "value": "سجّل قائمة أصناف بصوتك أو رسالة صوتية لمساعد ريكوتا."
           }
         }
       }

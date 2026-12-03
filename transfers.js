@@ -1,9 +1,9 @@
 /* ============ Transfers ============
-   Moving stock from one storage to another in Ricotta Restaurant, done by Rico from Rozh's Mac (like
+   Moving stock from one storage to another in Ricotta Restaurant, done by Ricotta Assistant from Rozh's Mac (like
    receipts, receipts.js). Three pages in one tab: the list, a transfer being written (laid out like
-   Ricotta Restaurant's "Move stock between storages") and one that was sent (Rico's photo to approve,
+   Ricotta Restaurant's "Move stock between storages") and one that was sent (Ricotta Assistant's photo to approve,
    then moved). Storages, items and units are named exactly as there; the rules are shared with the API
-   and Rico (RicottaTransfers). Stock is Ricotta Restaurant's, as Rico last read it, and Rico checks the
+   and Ricotta Assistant (RicottaTransfers). Stock is Ricotta Restaurant's, as Ricotta Assistant last read it, and Ricotta Assistant checks the
    live stock again on their page right before moving. */
 const tf = {data:null, loading:false, page:'edit', id:null, formId:null, filter:{src:'all'}, gen:0, saveTimer:0, sending:false, fresh:false, failed:false};
 /* Signing out keeps nothing of that account on the screen (see rrReset). */
@@ -16,8 +16,8 @@ const TF = ()=> globalThis.RicottaTransfers;
 const tfFind = id=> tf.data?.transfers.find(r=>r.id === id) || null;
 const tfItem = name=> (tf.data?.catalog?.titems || []).find(i=>i.name === name) || null;
 const tfQty = q=> rrNum(q, 3);
-/* How much of an item is really left to move from a storage, in its base unit: the stock Rico last read,
-   less what other transfers from there are already taking (sent and waiting for Rico, being moved, or
+/* How much of an item is really left to move from a storage, in its base unit: the stock Ricotta Assistant last read,
+   less what other transfers from there are already taking (sent and waiting for Ricotta Assistant, being moved, or
    moved after the stock was read, and ones waiting to send on this device), and less this person's
    other drafts from there (see tfDrafted). The form being written is
    left out: its own lines are counted where they are typed. */
@@ -184,7 +184,7 @@ async function tfLoad(quiet = false){
     rrMergeDrafts('tf', tf.data.transfers).forEach(d=>tfSaveDraft(d));
   }
   else if(!tf.data){
-    // No connection: the copy kept on this device (stock as Rico last read it), with this device's drafts.
+    // No connection: the copy kept on this device (stock as Ricotta Assistant last read it), with this device's drafts.
     const c = rrCopyOf('tf');
     if(c){ tf.data = c.data; tf.copyAt = c.at; rrMergeDrafts('tf', tf.data.transfers); } else tf.failed = true;
   }
@@ -218,7 +218,7 @@ function tfUsualNote(item, r){
 const tfRoute = r=> `${r.from || t('tfNoFrom')} → ${r.to || t('tfNoTo')}`;
 
 /* ---------- The tab: a new transfer straight away (like Ricotta Restaurant's Move between storages),
-   Rico's switch above it, and what needs you, drafts and today's transfers below it. ---------- */
+   Ricotta Assistant's switch above it, and what needs you, drafts and today's transfers below it. ---------- */
 function renderTransfers(){
   if(tf.page === 'view') return renderTransferView();
   if(!tf.data){ if(!tf.loading && !tf.failed) tfLoad(); return tf.failed ? emptyState(t('loadFailed')) : loadingLines(4); }
@@ -1287,7 +1287,7 @@ function tfSummary(r, ws){
     <div class="cf-meta">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))} · ${esc(day)}</div></div>
     ${ws.length ? `<ul class="cf-list">${ws.map(w=>`<li dir="auto">${esc(w)}</li>`).join('')}</ul>` : ''}`;
 }
-/* Sends to Rico. The server may ask about more than the app knows (Rico already pressed Move it for this
+/* Sends to Ricotta Assistant. The server may ask about more than the app knows (Ricotta Assistant already pressed Move it for this
    one, or the same transfer was already sent): those are shown and confirmed before it goes. */
 async function tfPost(r, codes, ask = true){
   const gen = tf.gen;
@@ -1394,8 +1394,8 @@ function attachTransferView(){
   const rt = document.getElementById('tfRetry'); if(rt) rt.onclick = ()=>tfRetry(r);
   attachLightbox();
 }
-/* Retry: the same transfer to Rico again, checked against the stock as Rico last read it. If it had
-   been approved, Rico may already have pressed Move it, so Recent transfers is to be checked first. */
+/* Retry: the same transfer to Ricotta Assistant again, checked against the stock as Ricotta Assistant last read it. If it had
+   been approved, Ricotta Assistant may already have pressed Move it, so Recent transfers is to be checked first. */
 async function tfRetry(r){
   const c = TF().check({from:r.from, to:r.to, yesterday:r.yesterday, lines:r.lines}, tf.data.catalog, tf.data.usual);
   if(c.errors.length){ await showAlert(`<ul class="rr-errs">${c.errors.slice(0, 8).map(e=>`<li>${esc(tfErrText(e))}</li>`).join('')}</ul><p>${esc(t('rrRetryCopy'))}</p>`, {title:t('rrFixFirst')}); return; }
@@ -1523,7 +1523,7 @@ function attachDaysHistory(){
   document.querySelectorAll('.day-list [data-tf-open]').forEach(b=>b.onclick = ()=>{ const id = b.dataset.tfOpen; goView('transfers'); tfOpen(id); });
 }
 
-/* ---------- Files Rico offers in the chat ---------- */
+/* ---------- Files Ricotta Assistant offers in the chat ---------- */
 async function ricoMakeFile(d){
   const needR = canOpen('receipts') && d.what !== 'transfers_day', needT = canOpen('transfers') && ['day', 'transfers_day', 'photos', 'zip'].includes(d.what);
   if(needR && !rr.data) await rrLoad(true);
@@ -1571,7 +1571,7 @@ async function collectFiles(run){
   try{ await run(); } finally{ deliverExcel = de; deliverPdf = dp; }
   return out;
 }
-/* Rico's photos (before, after, problem) of receipts and transfers, as files for a ZIP. */
+/* Ricotta Assistant's photos (before, after, problem) of receipts and transfers, as files for a ZIP. */
 async function photoFiles(list, kind){
   const out = [];
   for(const r of list){

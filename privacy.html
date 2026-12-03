@@ -62,10 +62,10 @@
         <li><b>Your account:</b> your name and your 6-digit PIN. The PIN is stored only as a one-way scramble (bcrypt), so nobody can read it back.</li>
         <li><b>Signing in:</b> a sign-in token (scrambled), a random ID for this device, its type (for example iPhone), the app version and when it was last used. Each PIN try is kept with a scrambled form of the network address, to stop anyone guessing PINs.</li>
         <li><b>The kitchen’s work:</b> suppliers (names, phone numbers, reminder times), items, units, orders (what was ordered, by whom and when), unsent drafts, a record of who changed items and suppliers, the kitchen streak and a summary of each finished month.</li>
-        <li><b>Rico:</b> chats you keep with Rico, the messages Rico writes to you, and a count of each AI request (which model and how long), used for the hourly limit.</li>
+        <li><b>Ricotta Assistant:</b> chats you keep with Ricotta Assistant, the messages Ricotta Assistant writes to you, and a count of each AI request (which model and how long), used for the hourly limit.</li>
         <li><b>Time in the app:</b> how many seconds the app was on screen and in use, per person, phone and day. Rozh sees these totals in Admin.</li>
         <li><b>Error reports:</b> when something goes wrong, the error’s own text, the screen, the phone type and the app version, under the person who was signed in (or “before sign-in”). PINs, sign-in tokens, keys and long numbers are removed before anything is kept.</li>
-        <li><b>Rico’s test orders:</b> the orders Rico sends to Rozh’s own WhatsApp while testing (supplier, items, amounts and the reason).</li>
+        <li><b>Ricotta Assistant’s test orders:</b> the orders Ricotta Assistant sends to Rozh’s own WhatsApp while testing (supplier, items, amounts and the reason).</li>
         <li><b>Notifications:</b> if you turn them on, the delivery address your phone gives and your language.</li>
       </ul>
     </div>
@@ -73,8 +73,8 @@
       <h2>Who else handles it</h2>
       <ul>
         <li><b>Supabase</b> stores the data and runs the app’s server. <b>GitHub Pages</b> serves the app’s files.</li>
-        <li><b>Anthropic (Claude), Google Gemini and Groq</b> (AI services) write Rico’s replies. They receive what you write to Rico, a photo when you attach one to a message (it is not kept), and the order details he needs (items, suppliers and quantities), never your PIN. This happens only after you allow it, and you can turn it off in Rico settings (in Rico’s tab).</li>
-        <li><b>WhatsApp (Meta)</b> carries the orders Rico sends by himself when Rozh asks him. While testing, these messages go only to Rozh’s own WhatsApp number. They contain the supplier, the items and the quantities, nothing else.</li>
+        <li><b>Anthropic (Claude), Google Gemini and Groq</b> (AI services) write Ricotta Assistant’s replies. They receive what you write to Ricotta Assistant, a photo when you attach one to a message (it is not kept), and the order details he needs (items, suppliers and quantities), never your PIN. This happens only after you allow it, and you can turn it off in Ricotta Assistant settings (in Ricotta Assistant’s tab).</li>
+        <li><b>WhatsApp (Meta)</b> carries the orders Ricotta Assistant sends by himself when Rozh asks him. While testing, these messages go only to Rozh’s own WhatsApp number. They contain the supplier, the items and the quantities, nothing else.</li>
         <li><b>Cloudflare Turnstile</b> may run a quick security check when you sign in.</li>
         <li><b>ipinfo.io</b> receives the internet address a device signs in from, so Admin can see the city it signed in from and spot a VPN. Nothing else is sent.</li>
         <li><b>Apple, Google or Mozilla</b> deliver notifications to your device, if you turn them on.</li>
@@ -86,8 +86,8 @@
     <div class="card">
       <h2>How long it is kept</h2>
       <ul>
-        <li>Orders, the record of changes, Rico’s test orders and saved Rico chats: every 60 days, anything older than 60 days is deleted, so these are kept for 60 to 120 days. Each finished month also becomes one summary.</li>
-        <li>Rico’s messages and reminder marks: 30 days. AI request counts: 90 days.</li>
+        <li>Orders, the record of changes, Ricotta Assistant’s test orders and saved Ricotta Assistant chats: every 60 days, anything older than 60 days is deleted, so these are kept for 60 to 120 days. Each finished month also becomes one summary.</li>
+        <li>Ricotta Assistant’s messages and reminder marks: 30 days. AI request counts: 90 days.</li>
         <li>Error reports: up to 120 days (30 days once fixed). Time in the app: kept as a running total, with no end date.</li>
         <li>Sign-ins end 30 days after the device was last used and are deleted 2 days later. PIN tries: 2 days. Devices that signed out and stayed unused: 30 days.</li>
         <li>Accounts, suppliers, items, units, settings, drafts, the streak and month summaries: until they are deleted.</li>
@@ -96,7 +96,7 @@
     <div class="card">
       <h2>Your choices</h2>
       <ul>
-        <li>Turn Rico’s AI off or on in Rico settings (in Rico’s tab). Turn notifications off in Settings.</li>
+        <li>Turn Ricotta Assistant’s AI off or on in Ricotta Assistant settings (in Ricotta Assistant’s tab). Turn notifications off in Settings.</li>
         <li>Sign out from the account button at the top of the app.</li>
         <li>To see, correct or delete your data, or to take back any permission, ask Rozh, the kitchen manager, at <a href="mailto:rozhzero969@gmail.com" dir="ltr">rozhzero969@gmail.com</a>. She can delete it in the app or remove it from the database.</li>
       </ul>
@@ -125,10 +125,10 @@
         <li><b>هەژمارەکەت:</b> ناوەکەت و PIN ـە 6 ژمارەییەکەت. PIN تەنها بە شێوەی تێکدراوی یەکلایەنە (bcrypt) هەڵدەگیرێت، بۆیە کەس ناتوانێت بیخوێنێتەوە.</li>
         <li><b>چوونەژوورەوە:</b> نیشانەیەکی چوونەژوورەوە (تێکدراو)، ناسنامەیەکی هەڕەمەکی بۆ ئەم ئامێرە، جۆرەکەی (بۆ نموونە iPhone)، وەشانی ئەپەکە و کاتی دوایین بەکارهێنان. هەر هەوڵێکی PIN لەگەڵ شێوەیەکی تێکدراوی ناونیشانی تۆڕەکە هەڵدەگیرێت، تا کەس نەتوانێت PIN بە مەزەندە بدۆزێتەوە.</li>
         <li><b>کاری چێشتخانەکە:</b> دابینکەران (ناو، ژمارەی تەلەفۆن، کاتی بیرخستنەوە)، کاڵاکان، یەکەکان، داواکارییەکان (چی، کێ و کەی داوای کرد)، ڕەشنووسە نەنێردراوەکان، تۆمارێک لەوەی کێ کاڵا و دابینکەرانی گۆڕیوە، زنجیرەی چێشتخانەکە و پوختەی هەر مانگێکی تەواوبوو.</li>
-        <li><b>ریکۆ:</b> ئەو گفتوگۆیانەی لەگەڵ ریکۆ هەڵیاندەگریت، ئەو نامانەی ریکۆ بۆت دەنووسێت، و ژمارەی هەر داواکارییەکی زیرەکی دەستکرد (کام مۆدێل و چەند درێژ)، بۆ سنووری کاتژمێرانە.</li>
+        <li><b>یاریدەدەری ریکۆتا:</b> ئەو گفتوگۆیانەی لەگەڵ یاریدەدەری ریکۆتا هەڵیاندەگریت، ئەو نامانەی یاریدەدەری ریکۆتا بۆت دەنووسێت، و ژمارەی هەر داواکارییەکی زیرەکی دەستکرد (کام مۆدێل و چەند درێژ)، بۆ سنووری کاتژمێرانە.</li>
         <li><b>کاتی بەکارهێنانی ئەپ:</b> چەند چرکە ئەپەکە لەسەر شاشە بووە و بەکارهاتووە، بۆ هەر کەسێک، ئامێرێک و ڕۆژێک. ڕۆژا ئەم کۆیانە لە ئەدمین دەبینێت.</li>
         <li><b>ڕاپۆرتی هەڵەکان:</b> کاتێک شتێک تێکدەچێت، دەقی هەڵەکە خۆی، شاشەکە، جۆری ئامێرەکە و وەشانی ئەپەکە، لەژێر ناوی ئەو کەسەی چووبووە ژوورەوە (یان «پێش چوونەژوورەوە»). PIN، تۆکنی چوونەژوورەوە، کلیلەکان و ژمارە درێژەکان پێش هەڵگرتن لادەبرێن.</li>
-        <li><b>داواکارییە تاقیکارییەکانی ریکۆ:</b> ئەو داواکارییانەی ریکۆ لە کاتی تاقیکردنەوەدا بۆ واتسئاپی خودی ڕۆژا دەینێرێت (دابینکەر، کاڵاکان، بڕەکان و هۆکارەکە).</li>
+        <li><b>داواکارییە تاقیکارییەکانی یاریدەدەری ریکۆتا:</b> ئەو داواکارییانەی یاریدەدەری ریکۆتا لە کاتی تاقیکردنەوەدا بۆ واتسئاپی خودی ڕۆژا دەینێرێت (دابینکەر، کاڵاکان، بڕەکان و هۆکارەکە).</li>
         <li><b>ئاگادارکردنەوەکان:</b> ئەگەر هەڵیانبکەیت، ئەو ناونیشانی گەیاندنەی مۆبایلەکەت دەیدات و زمانەکەت.</li>
       </ul>
     </div>
@@ -136,8 +136,8 @@
       <h2>کێی تر مامەڵەی لەگەڵ دەکات</h2>
       <ul>
         <li><b>Supabase</b> زانیارییەکان هەڵدەگرێت و ڕاژەکاری ئەپەکە بەڕێوەدەبات. <b>GitHub Pages</b> فایلەکانی ئەپەکە پێشکەش دەکات.</li>
-        <li><b>Anthropic (Claude)، Google Gemini و Groq</b> (خزمەتگوزارییەکانی زیرەکی دەستکرد) وەڵامەکانی ریکۆ دەنووسن. ئەوەی دەینووسیت یان دەیڵێیت بە ریکۆ، وێنەیەک کاتێک لەگەڵ نامەیەک دەینێریت (هەڵناگیرێت)، و ئەو زانیارییانەی داواکاری کە پێویستیەتی (کاڵا، دابینکەر و بڕ) وەردەگرن، هەرگیز PIN ـەکەت وەرناگرن. ئەمە تەنها دوای ڕێگەپێدانی تۆ ڕوودەدات، و دەتوانیت لە ڕێکخستنەکانی ریکۆ (لە تابی ریکۆ) بیکوژێنیتەوە.</li>
-        <li><b>WhatsApp (Meta)</b> ئەو داواکارییانە دەگەیەنێت کە ریکۆ خۆی دەیاننێرێت کاتێک ڕۆژا داوای لێدەکات. لە کاتی تاقیکردنەوەدا، ئەم نامانە تەنها بۆ ژمارەی واتسئاپی خودی ڕۆژا دەچن. تەنها دابینکەر، کاڵاکان و بڕەکانیان تێدایە.</li>
+        <li><b>Anthropic (Claude)، Google Gemini و Groq</b> (خزمەتگوزارییەکانی زیرەکی دەستکرد) وەڵامەکانی یاریدەدەری ریکۆتا دەنووسن. ئەوەی دەینووسیت یان دەیڵێیت بە یاریدەدەری ریکۆتا، وێنەیەک کاتێک لەگەڵ نامەیەک دەینێریت (هەڵناگیرێت)، و ئەو زانیارییانەی داواکاری کە پێویستیەتی (کاڵا، دابینکەر و بڕ) وەردەگرن، هەرگیز PIN ـەکەت وەرناگرن. ئەمە تەنها دوای ڕێگەپێدانی تۆ ڕوودەدات، و دەتوانیت لە ڕێکخستنەکانی یاریدەدەری ریکۆتا (لە تابی یاریدەدەری ریکۆتا) بیکوژێنیتەوە.</li>
+        <li><b>WhatsApp (Meta)</b> ئەو داواکارییانە دەگەیەنێت کە یاریدەدەری ریکۆتا خۆی دەیاننێرێت کاتێک ڕۆژا داوای لێدەکات. لە کاتی تاقیکردنەوەدا، ئەم نامانە تەنها بۆ ژمارەی واتسئاپی خودی ڕۆژا دەچن. تەنها دابینکەر، کاڵاکان و بڕەکانیان تێدایە.</li>
         <li><b>Cloudflare Turnstile</b> لەوانەیە لە کاتی چوونەژوورەوەدا پشکنینێکی خێرای ئاسایش بکات.</li>
         <li><b>ipinfo.io</b> ناونیشانی ئینتەرنێتی ئەو ئامێرەی پێی دەچێتە ژوورەوە وەردەگرێت، بۆ ئەوەی ئەدمین ببینێت لە چ شارێکەوە چووەتە ژوورەوە و VPN بناسێتەوە. هیچی تر نانێردرێت.</li>
         <li><b>Apple، Google یان Mozilla</b> ئاگادارکردنەوەکان دەگەیەننە ئامێرەکەت، ئەگەر هەڵیانبکەیت.</li>
@@ -149,8 +149,8 @@
     <div class="card">
       <h2>چەند ماوە هەڵدەگیرێت</h2>
       <ul>
-        <li>داواکارییەکان، تۆماری گۆڕانکارییەکان، داواکارییە تاقیکارییەکانی ریکۆ و گفتوگۆ پاشەکەوتکراوەکانی ریکۆ: هەر 60 ڕۆژ جارێک، ئەوەی کۆنترە لە 60 ڕۆژ دەسڕدرێتەوە، بۆیە 60 تا 120 ڕۆژ هەڵدەگیرێن. هەر مانگێکی تەواوبوو دەبێتە یەک پوختەش.</li>
-        <li>نامەکانی ریکۆ و نیشانەکانی بیرخستنەوە: 30 ڕۆژ. ژمارەی داواکارییەکانی زیرەکی دەستکرد: 90 ڕۆژ.</li>
+        <li>داواکارییەکان، تۆماری گۆڕانکارییەکان، داواکارییە تاقیکارییەکانی یاریدەدەری ریکۆتا و گفتوگۆ پاشەکەوتکراوەکانی یاریدەدەری ریکۆتا: هەر 60 ڕۆژ جارێک، ئەوەی کۆنترە لە 60 ڕۆژ دەسڕدرێتەوە، بۆیە 60 تا 120 ڕۆژ هەڵدەگیرێن. هەر مانگێکی تەواوبوو دەبێتە یەک پوختەش.</li>
+        <li>نامەکانی یاریدەدەری ریکۆتا و نیشانەکانی بیرخستنەوە: 30 ڕۆژ. ژمارەی داواکارییەکانی زیرەکی دەستکرد: 90 ڕۆژ.</li>
         <li>ڕاپۆرتی هەڵەکان: تا 120 ڕۆژ (30 ڕۆژ دوای چاککردن). کاتی بەکارهێنانی ئەپ: وەک کۆیەکی بەردەوام، بێ کاتی کۆتایی.</li>
         <li>چوونەژوورەوەکان 30 ڕۆژ دوای دوایین بەکارهێنانی ئامێرەکە کۆتاییان دێت و 2 ڕۆژ دواتر دەسڕدرێنەوە. هەوڵەکانی PIN: 2 ڕۆژ. ئەو ئامێرانەی چوونەتە دەرەوە و بەکارنەهاتوون: 30 ڕۆژ.</li>
         <li>هەژمارەکان، دابینکەران، کاڵاکان، یەکەکان، ڕێکخستنەکان، ڕەشنووسەکان، زنجیرەکە و پوختەی مانگەکان: تا دەسڕدرێنەوە.</li>
@@ -159,7 +159,7 @@
     <div class="card">
       <h2>هەڵبژاردنەکانی تۆ</h2>
       <ul>
-        <li>زیرەکی دەستکردی ریکۆ لە ڕێکخستنەکانی ریکۆ (لە تابی ریکۆ) بکوژێنەوە یان هەڵیبکە. ئاگادارکردنەوەکان لە ڕێکخستنەکان بکوژێنەوە.</li>
+        <li>زیرەکی دەستکردی یاریدەدەری ریکۆتا لە ڕێکخستنەکانی یاریدەدەری ریکۆتا (لە تابی یاریدەدەری ریکۆتا) بکوژێنەوە یان هەڵیبکە. ئاگادارکردنەوەکان لە ڕێکخستنەکان بکوژێنەوە.</li>
         <li>لە دوگمەی هەژمار لە سەرەوەی ئەپەکە بچۆ دەرەوە.</li>
         <li>بۆ بینین، ڕاستکردنەوە یان سڕینەوەی زانیارییەکانت، یان کێشانەوەی هەر ڕێگەپێدانێک، داوا لە ڕۆژا، بەڕێوەبەری چێشتخانەکە بکە لە <a href="mailto:rozhzero969@gmail.com" dir="ltr">rozhzero969@gmail.com</a>. دەتوانێت لە ئەپەکەدا بیسڕێتەوە یان لە بنکەدراوەکە لایببات.</li>
       </ul>
@@ -188,10 +188,10 @@
         <li><b>حسابك:</b> اسمك ورمز PIN المكون من 6 أرقام. يُحفظ الرمز فقط بصيغة مشفّرة باتجاه واحد (bcrypt)، فلا يستطيع أحد قراءته.</li>
         <li><b>تسجيل الدخول:</b> رمز جلسة (مشفّر)، ومعرّف عشوائي لهذا الجهاز، ونوعه (مثل iPhone)، وإصدار التطبيق ووقت آخر استخدام. تُحفظ كل محاولة لإدخال الرمز مع صيغة مشفّرة من عنوان الشبكة، لمنع تخمين الرموز.</li>
         <li><b>عمل المطبخ:</b> الموردون (الأسماء وأرقام الهواتف وأوقات التذكير)، والأصناف، والوحدات، والطلبات (ما طُلب ومن طلبه ومتى)، والمسودات غير المرسلة، وسجل بمن غيّر الأصناف والموردين، وسلسلة المطبخ، وملخص كل شهر منتهٍ.</li>
-        <li><b>ريكو:</b> المحادثات التي تحتفظ بها مع ريكو، والرسائل التي يكتبها لك، وعدد كل طلب للذكاء الاصطناعي (أي نموذج وما مدى طوله)، لتطبيق الحد الساعي.</li>
+        <li><b>مساعد ريكوتا:</b> المحادثات التي تحتفظ بها مع مساعد ريكوتا، والرسائل التي يكتبها لك، وعدد كل طلب للذكاء الاصطناعي (أي نموذج وما مدى طوله)، لتطبيق الحد الساعي.</li>
         <li><b>الوقت في التطبيق:</b> عدد الثواني التي كان فيها التطبيق ظاهرًا ومستخدمًا، لكل شخص وجهاز ويوم. ترى روژا هذه المجاميع في الإدارة.</li>
         <li><b>تقارير الأخطاء:</b> عند حدوث خطأ، نص الخطأ نفسه، والشاشة، ونوع الجهاز، وإصدار التطبيق، باسم الشخص الذي كان مسجّلًا الدخول (أو «قبل تسجيل الدخول»). تُزال الرموز السرية ورموز الدخول والمفاتيح والأرقام الطويلة قبل حفظ أي شيء.</li>
-        <li><b>طلبات ريكو التجريبية:</b> الطلبات التي يرسلها ريكو أثناء التجربة إلى واتساب روژا نفسها (المورّد، والأصناف، والكميات، والسبب).</li>
+        <li><b>طلبات مساعد ريكوتا التجريبية:</b> الطلبات التي يرسلها مساعد ريكوتا أثناء التجربة إلى واتساب روژا نفسها (المورّد، والأصناف، والكميات، والسبب).</li>
         <li><b>الإشعارات:</b> إن فعّلتها، عنوان التوصيل الذي يقدمه هاتفك ولغتك.</li>
       </ul>
     </div>
@@ -199,8 +199,8 @@
       <h2>من يتعامل معها أيضًا</h2>
       <ul>
         <li><b>Supabase</b> تخزّن البيانات وتشغّل خادم التطبيق. <b>GitHub Pages</b> تقدّم ملفات التطبيق.</li>
-        <li><b>Anthropic (Claude) وGoogle Gemini وGroq</b> (خدمات ذكاء اصطناعي) تكتب ردود ريكو. تتلقى ما تكتبه أو تقوله لريكو، وصورة عندما ترفقها برسالة (لا تُحفظ)، وتفاصيل الطلبات التي يحتاجها (الأصناف والموردين والكميات)، ولا تتلقى رمز PIN أبدًا. يحدث ذلك فقط بعد إذنك، ويمكنك إيقافه من إعدادات ريكو (في تبويب ريكو).</li>
-        <li><b>WhatsApp (Meta)</b> ينقل الطلبات التي يرسلها ريكو بنفسه عندما تطلب روژا ذلك. أثناء التجربة تصل هذه الرسائل إلى رقم واتساب روژا فقط. تحتوي على المورّد والأصناف والكميات فقط.</li>
+        <li><b>Anthropic (Claude) وGoogle Gemini وGroq</b> (خدمات ذكاء اصطناعي) تكتب ردود مساعد ريكوتا. تتلقى ما تكتبه أو تقوله لمساعد ريكوتا، وصورة عندما ترفقها برسالة (لا تُحفظ)، وتفاصيل الطلبات التي يحتاجها (الأصناف والموردين والكميات)، ولا تتلقى رمز PIN أبدًا. يحدث ذلك فقط بعد إذنك، ويمكنك إيقافه من إعدادات مساعد ريكوتا (في تبويب مساعد ريكوتا).</li>
+        <li><b>WhatsApp (Meta)</b> ينقل الطلبات التي يرسلها مساعد ريكوتا بنفسه عندما تطلب روژا ذلك. أثناء التجربة تصل هذه الرسائل إلى رقم واتساب روژا فقط. تحتوي على المورّد والأصناف والكميات فقط.</li>
         <li><b>Cloudflare Turnstile</b> قد يجري فحصًا أمنيًا سريعًا عند تسجيل الدخول.</li>
         <li><b>ipinfo.io</b> يتلقى عنوان الإنترنت الذي يسجّل منه الجهاز الدخول، لتعرف الإدارة المدينة التي سُجّل الدخول منها وتكشف استخدام VPN. لا يُرسل شيء آخر.</li>
         <li><b>Apple أو Google أو Mozilla</b> توصل الإشعارات إلى جهازك، إن فعّلتها.</li>
@@ -212,8 +212,8 @@
     <div class="card">
       <h2>مدة الاحتفاظ</h2>
       <ul>
-        <li>الطلبات وسجل التغييرات وطلبات ريكو التجريبية ومحادثات ريكو المحفوظة: كل 60 يومًا يُحذف ما هو أقدم من 60 يومًا، لذا تُحفظ من 60 إلى 120 يومًا. ويصبح كل شهر منتهٍ ملخصًا واحدًا أيضًا.</li>
-        <li>رسائل ريكو وعلامات التذكير: 30 يومًا. أعداد طلبات الذكاء الاصطناعي: 90 يومًا.</li>
+        <li>الطلبات وسجل التغييرات وطلبات مساعد ريكوتا التجريبية ومحادثات مساعد ريكوتا المحفوظة: كل 60 يومًا يُحذف ما هو أقدم من 60 يومًا، لذا تُحفظ من 60 إلى 120 يومًا. ويصبح كل شهر منتهٍ ملخصًا واحدًا أيضًا.</li>
+        <li>رسائل مساعد ريكوتا وعلامات التذكير: 30 يومًا. أعداد طلبات الذكاء الاصطناعي: 90 يومًا.</li>
         <li>تقارير الأخطاء: حتى 120 يومًا (30 يومًا بعد إصلاحها). الوقت في التطبيق: يُحفظ كمجموع متواصل، دون تاريخ انتهاء.</li>
         <li>تنتهي جلسات الدخول بعد 30 يومًا من آخر استخدام للجهاز وتُحذف بعد يومين. محاولات الرمز: يومان. الأجهزة التي سجّلت الخروج وبقيت دون استخدام: 30 يومًا.</li>
         <li>الحسابات والموردون والأصناف والوحدات والإعدادات والمسودات والسلسلة وملخصات الأشهر: حتى تُحذف.</li>
@@ -222,7 +222,7 @@
     <div class="card">
       <h2>خياراتك</h2>
       <ul>
-        <li>أوقف ذكاء ريكو الاصطناعي أو شغّله من إعدادات ريكو (في تبويب ريكو). أوقف الإشعارات من الإعدادات.</li>
+        <li>أوقف ذكاء مساعد ريكوتا الاصطناعي أو شغّله من إعدادات مساعد ريكوتا (في تبويب مساعد ريكوتا). أوقف الإشعارات من الإعدادات.</li>
         <li>سجّل الخروج من زر الحساب أعلى التطبيق.</li>
         <li>لرؤية بياناتك أو تصحيحها أو حذفها، أو لسحب أي إذن، اطلب ذلك من روجا، مديرة المطبخ، على <a href="mailto:rozhzero969@gmail.com" dir="ltr">rozhzero969@gmail.com</a>. يمكنها حذفها في التطبيق أو إزالتها من قاعدة البيانات.</li>
       </ul>

@@ -47,7 +47,7 @@ export async function captureWatchFrame(page, origin, isSignedIn, quality = 63) 
   return { image, pointer };
 }
 
-/* What Rico sends to a viewer on another device: the picture only when the screen or his hand changed since
+/* What Ricotta Assistant sends to a viewer on another device: the picture only when the screen or his hand changed since
    the last one he sent (and again every 20 s, in case); otherwise "same", a few bytes instead of ~100 KB. */
 export const REMOTE_RESEND_MS = 20_000;
 export function remoteFrameBody(shot, sent, at = Date.now()) {
@@ -66,13 +66,13 @@ export function pointerHeader(pointer) {
 /* Someone has the live window open: a frame was asked for in the last 3 seconds. */
 let lastWatched = -Infinity;
 export const isWatched = () => performance.now() - lastWatched < 3000;
-/* Someone is watching from another device (the frames go through the server): Rico's hand glides too. */
+/* Someone is watching from another device (the frames go through the server): Ricotta Assistant's hand glides too. */
 export const markWatched = () => { lastWatched = performance.now(); };
 
-/* Rico's pointer, at full speed. Clicks already move his mouse to the middle of what he clicks; before he
+/* Ricotta Assistant's pointer, at full speed. Clicks already move his mouse to the middle of what he clicks; before he
    types into a box (which moves no mouse) the pointer is put on that box in one step, so the live window
    knows where he is. Nothing waits for it: the smooth, hand-like movement is drawn in the window itself
-   (rrWatchCursor in receipts.js), never by slowing Rico down. Only while someone is watching. */
+   (rrWatchCursor in receipts.js), never by slowing Ricotta Assistant down. Only while someone is watching. */
 export function humanizePointer(page) {
   const place = async (locator) => {
     if (!isWatched()) return;

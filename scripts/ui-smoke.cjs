@@ -2,9 +2,9 @@
    Run: node scripts/ui-smoke.cjs
    EDGE_PATH can select a locally installed Chromium/Edge executable.
    The server is mocked: two accounts (Rozha with every screen, Yunis with
-   the standard set the server gives him: Order, Rico, History, Manage,
+   the standard set the server gives him: Order, Ricotta Assistant, History, Manage,
    Record) and a 181-item catalog. It checks English, Kurdish and Arabic at six widths, Admin's PIN
-   change, page transitions, Rico's moods and inbox, and that every language
+   change, page transitions, Ricotta Assistant's moods and inbox, and that every language
    has every text. */
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -25,8 +25,8 @@ const LANGS=['en','ku','ar'];
 const T=vm.runInNewContext(fs.readFileSync(path.join(root,'i18n.js'),'utf8')+';T');
 for(const lang of ['ku','ar']){
   assert.deepEqual(Object.keys(T[lang]).sort(),Object.keys(T.en).sort(),lang+' has every text');
-  assert.deepEqual(Object.keys(T[lang].ricoStatus).sort(),Object.keys(T.en.ricoStatus).sort(),lang+' Rico status texts');
-  assert.deepEqual(Object.keys(T[lang].ricoErrors).sort(),Object.keys(T.en.ricoErrors).sort(),lang+' Rico error texts');
+  assert.deepEqual(Object.keys(T[lang].ricoStatus).sort(),Object.keys(T.en.ricoStatus).sort(),lang+' Ricotta Assistant status texts');
+  assert.deepEqual(Object.keys(T[lang].ricoErrors).sort(),Object.keys(T.en.ricoErrors).sort(),lang+' Ricotta Assistant error texts');
   assert.ok(!/[\u0660-\u0669\u06F0-\u06F9]/.test(fs.readFileSync(path.join(root,'i18n.js'),'utf8')),'numbers are written 1 2 3');
 }
 
@@ -103,7 +103,7 @@ const server=http.createServer((req,res)=>{
         return;
       }
       if(endpoint==='assistant/chat'){
-        const reply=body.quickAction==='last_order'?'Last sent order · 2026-09-23':'Fixture Rico reply';
+        const reply=body.quickAction==='last_order'?'Last sent order · 2026-09-23':'Fixture Ricotta Assistant reply';
         const events=[{type:'mood',mood:body.quickAction==='late_orders'?'angry':'excited'},{type:'text',text:reply},{type:'done'}];
         await route.fulfill({status:200,contentType:'application/x-ndjson',body:events.map(e=>JSON.stringify(e)).join('\n')+'\n'});
         return;
@@ -140,7 +140,7 @@ const server=http.createServer((req,res)=>{
       for(const a of ['rozha','yunis']){localStorage.setItem('ricottaOrders:toured:'+a,'true');localStorage.setItem('ricottaOrders:xtSeen:'+a,'true');localStorage.setItem('ricottaOrders:ricoBriefing:'+a,JSON.stringify(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Baghdad',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())));}
       window.RICOTTA_TODAY='2026-06-10';   // a fixed day, so the test does not depend on the date
       localStorage.setItem('ricottaOrders:pushBannerSnoozedAt',JSON.stringify(Date.now()));
-      // Both people already allowed Rico's AI (the permission itself is checked on Rico's screen below).
+      // Both people already allowed Ricotta Assistant's AI (the permission itself is checked on Ricotta Assistant's screen below).
       for(const a of ['rozha','yunis']) localStorage.setItem('ricottaOrders:aiConsent2:'+a,'true');
       if(loggedIn && !sessionStorage.getItem('seeded')){ localStorage.setItem('ricottaOrders:apiSession',JSON.stringify(s)); sessionStorage.setItem('seeded','1'); }
     },{loggedIn,s:session(account)});
@@ -161,7 +161,7 @@ const server=http.createServer((req,res)=>{
       await page.locator('[data-account-go="settings"]').click();
       await page.waitForSelector('.account-sheet',{state:'detached'});
     }else{
-      // On a computer Rico hides the app's tabs: his back arrow brings them back first.
+      // On a computer Ricotta Assistant hides the app's tabs: his back arrow brings them back first.
       if(await page.evaluate(()=>document.documentElement.classList.contains('rico-mode') && innerWidth>=960)){
         await page.locator('[data-rico-leave]').click(); await settle(page);
         if(await page.evaluate(()=>state.view)===destination) return;
@@ -307,14 +307,14 @@ const server=http.createServer((req,res)=>{
         assert.deepEqual(clipped,[],'tab labels are not cut off ('+lang+'/'+width+')');
       }
     }
-    // All nested screens highlight Manage; Rico lights up in the top bar, and Settings (from the account sheet) has no tab.
+    // All nested screens highlight Manage; Ricotta Assistant lights up in the top bar, and Settings (from the account sheet) has no tab.
     await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>setLang('en'));
     for(const view of ALL_VIEWS){
       await openView(page,view);
       if(view==='settings') assert.equal(await page.locator('.bottomnav [aria-current="page"]').count(),0,'Settings is not a tab');
       else if(view==='assistant'){
-        assert.equal(await page.locator('#ricoTopBtn').getAttribute('aria-current'),'page','Rico is current in the top bar');
-        assert.equal(await page.locator('.bottomnav [aria-current="page"]').count(),0,'Rico is not a tab');
+        assert.equal(await page.locator('#ricoTopBtn').getAttribute('aria-current'),'page','Ricotta Assistant is current in the top bar');
+        assert.equal(await page.locator('.bottomnav [aria-current="page"]').count(),0,'Ricotta Assistant is not a tab');
       }
       else assert.equal(await page.locator('.bottomnav [aria-current="page"]').getAttribute('data-view'),['manage','itemsAdmin','suppliers','units'].includes(view)?'manage':view);
     }
@@ -348,11 +348,11 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.hist-lines li').count(),1,'each item has its own line');
     assert.equal(await page.locator('.hist-actions [data-reorderhist]').count(),1,'Send again sits under the order');
     const signedInAs=await page.evaluate(()=>state.account);
-    assert.equal(await page.locator('#ricoOrdersBtn').count(),signedInAs==='rozha'?1:0,"Rico's orders are Rozha's only");
+    assert.equal(await page.locator('#ricoOrdersBtn').count(),signedInAs==='rozha'?1:0,"Ricotta Assistant's orders are Rozha's only");
     if(signedInAs==='rozha'){
       await page.locator('#ricoOrdersBtn').click();
       await page.waitForSelector('.rico-order');
-      assert.equal(await page.locator('.rico-order').count(),2,"Rico's orders are listed apart from History");
+      assert.equal(await page.locator('.rico-order').count(),2,"Ricotta Assistant's orders are listed apart from History");
       assert.match(await page.locator('.rico-order').nth(1).innerText(),/Not sent: send "hi" to the test number first/);
       await page.keyboard.press('Escape');await page.waitForSelector('.rico-order',{state:'detached'});
     }
@@ -408,7 +408,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.adh-status').count(),1,'Back returns to the Admin home');
     await page.locator('.adh-list [data-admin-open="rico"]').click();await settle(page);
     assert.ok((await page.locator('.ad-intro').textContent()).length>20,'each Admin page says what it is for');
-    // Rico's AI: each AI with its state, replies and tokens. Keys are never typed or shown in the app.
+    // Ricotta Assistant's AI: each AI with its state, replies and tokens. Keys are never typed or shown in the app.
     await page.waitForSelector('.ad-ai-list .ad-ai');
     assert.equal(await page.locator('.ad-ai').count(),3,'Haiku, Gemini and Groq');
     assert.match(await page.locator('.ad-ai').first().innerText(),/Claude Haiku[\s\S]*Out of credit[\s\S]*12 replies/);
@@ -452,22 +452,22 @@ const server=http.createServer((req,res)=>{
     await page.locator('[data-admin-open="devices"]').click();await settle(page);
     assert.equal(await page.locator('#devNotifyBtn').count(),0,'no Notify about update');
     assert.equal(await page.evaluate(()=>typeof openUpdatePopup+typeof showUpdatePopup),'undefinedundefined','the update popup is gone');
-    // Rico: moods, inbox, the robot.
+    // Ricotta Assistant: moods, inbox, the robot.
     await openView(page,'assistant');
-    assert.equal(await page.locator('.rico-note').count(),1,'Rico\u2019s own message is at the top');
+    assert.equal(await page.locator('.rico-note').count(),1,'Ricotta Assistant\u2019s own message is at the top');
     assert.equal(await page.locator('.rico-week, .rico-next, .rico-recent').count(),0,'a quiet first screen: a greeting, his message and the shortcuts only');
     assert.ok(await page.locator('.rico-chip').count()>=4,'the shortcuts are small chips');
-    assert.equal(await page.locator('#ricoNameForm').count(),0,'Rico never asks for a name');
-    assert.ok(calls.some(c=>c.endpoint==='assistant/inbox/read'),'opening Rico reads his messages');
-    // Clicking into Rico's message box must not resize the page (the body once picked up the typing-bubble style).
+    assert.equal(await page.locator('#ricoNameForm').count(),0,'Ricotta Assistant never asks for a name');
+    assert.ok(calls.some(c=>c.endpoint==='assistant/inbox/read'),'opening Ricotta Assistant reads his messages');
+    // Clicking into Ricotta Assistant's message box must not resize the page (the body once picked up the typing-bubble style).
     const widthBefore=await page.evaluate(()=>document.body.getBoundingClientRect().width);
     await page.locator('#ricoInput').click();
-    assert.equal(await page.evaluate(()=>document.body.getBoundingClientRect().width),widthBefore,'typing to Rico keeps the page full width');
+    assert.equal(await page.evaluate(()=>document.body.getBoundingClientRect().width),widthBefore,'typing to Ricotta Assistant keeps the page full width');
     await page.locator('#ricoInput').blur();
     assert.equal(await page.locator('#ricoMicBtn').count(),0,'there is no voice button');
     await settle(page);
     assert.deepEqual(await page.evaluate(()=>{ render(); return [...document.querySelectorAll('.content, .content *')].flatMap(el=>el.getAnimations().filter(x=>x.playState==='running' && x.effect.getComputedTiming().iterations!==Infinity).map(x=>String(el.className.baseVal??el.className)+':'+(x.animationName||'js'))); }),[],'redrawing the same screen never replays an entrance animation');
-    // Apple's rule 5.1.2: before anything goes to an AI service, Rico says where it goes and asks.
+    // Apple's rule 5.1.2: before anything goes to an AI service, Ricotta Assistant says where it goes and asks.
     await page.evaluate(()=>localStorage.removeItem('ricottaOrders:aiConsent2:rozha'));
     const chatsBefore=calls.filter(c=>c.endpoint==='assistant/chat').length;
     await page.locator('#ricoChips .rico-chip').first().click();
@@ -479,10 +479,10 @@ const server=http.createServer((req,res)=>{
     await page.locator('#ricoChips .rico-chip').first().click();
     await page.locator('#modalOkBtn').click();
     for(let i=0;i<200 && calls.filter(c=>c.endpoint==='assistant/chat').length<=chatsBefore;i++) await page.waitForTimeout(25);
-    assert.ok(calls.filter(c=>c.endpoint==='assistant/chat').length>chatsBefore,'Allow sends the question to Rico');
+    assert.ok(calls.filter(c=>c.endpoint==='assistant/chat').length>chatsBefore,'Allow sends the question to Ricotta Assistant');
     await page.waitForFunction(()=>!rico.streaming);
     assert.equal(await page.evaluate(()=>aiConsented()),true,'Allow is remembered');
-    assert.equal(await page.locator('.rico-msg.bot .rico-bot').last().evaluate(el=>el.classList.contains('rico-plain') && ![...el.classList].some(c=>c.startsWith('mood-'))),true,'Rico is a plain sparkle: no mood face');
+    assert.equal(await page.locator('.rico-msg.bot .rico-bot').last().evaluate(el=>el.classList.contains('rico-plain') && ![...el.classList].some(c=>c.startsWith('mood-'))),true,'Ricotta Assistant is a plain sparkle: no mood face');
     assert.equal(await page.locator('.rico-head .rico-bot.rico-plain').count(),1,'the header shows the plain sparkle');
     assert.equal(await page.evaluate(()=>ricoFormat('[[data:Mam Fakhir]] has <<DATA>>9<</DATA>> items')),'<p>Mam Fakhir has 9 items</p>','data markers the AI copies are never shown');
     assert.equal(await page.evaluate(()=>ricoFormat('[happy] Hi [[calm]] there [[mood:sad]], [1] box')),'<p>Hi there , [1] box</p>','a mood written in any shape is never shown as text');
@@ -493,7 +493,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('[data-rico-scope-check][value="s1"]').check();
     await page.locator('[data-rico-scope-selected]').click();
     await page.waitForFunction(()=>!rico.streaming);
-    assert.ok((await page.locator('.rico-msg.bot').last().textContent()).includes('Fixture Rico reply'),'selected suppliers reach Rico');
+    assert.ok((await page.locator('.rico-msg.bot').last().textContent()).includes('Fixture Ricotta Assistant reply'),'selected suppliers reach Ricotta Assistant');
     await openView(page,'order');await openView(page,'assistant');
     assert.ok((await page.locator('.rico-msg.bot').count())>=2,'chat stays when switching app tabs');
     await page.reload();await page.waitForSelector('#splash',{state:'detached'});
@@ -512,11 +512,11 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(await page.locator('.bottomnav > .navbtn[data-view]').evaluateAll(els=>els.map(el=>el.dataset.view)),['order','history','manage','record']);
     assert.equal(await page.locator('#navMoreBtn').count(),1);
     assert.deepEqual(await page.locator('#navMore [data-view]').evaluateAll(els=>els.map(el=>el.dataset.view)),['admin'],'More has Admin');
-    assert.equal(await page.locator('#ricoTopBtn').count(),1,'Rico is always in the top bar');
+    assert.equal(await page.locator('#ricoTopBtn').count(),1,'Ricotta Assistant is always in the top bar');
     assert.equal(await page.locator('#navEditTabs').count(),0);
     await page.evaluate(()=>{state.cart={};persistCartDraft();refreshOrderView();});
     await page.locator('[data-inc]').first().click();
-    assert.equal(await page.locator('#ricoTopBtn.reacting').count(),0,'Rico stays still when an item is added');
+    assert.equal(await page.locator('#ricoTopBtn.reacting').count(),0,'Ricotta Assistant stays still when an item is added');
     assert.equal(await page.locator('#ricoTopBtn .rico-bot.rico-plain').count(),1,'the top bar shows the plain sparkle');
     await page.evaluate(()=>{state.cart={};persistCartDraft();refreshOrderView();});
     const q5=page.locator('[data-qty="i5"]');
@@ -570,9 +570,9 @@ const server=http.createServer((req,res)=>{
     await snapshot(page,'phone-order-ku.png');
     await page.evaluate(()=>setLang('ar'));await snapshot(page,'phone-order-ar.png');
     await openView(page,'assistant');await snapshot(page,'phone-rico-ar.png');
-    // Rico on a phone looks like ChatGPT's app: his own round-button bar, small chips that scroll, a pill message box.
+    // Ricotta Assistant on a phone looks like ChatGPT's app: his own round-button bar, small chips that scroll, a pill message box.
     await page.evaluate(()=>{ setLang('en'); rico.messages=[]; render(); });
-    assert.equal(await page.locator('#ricoTopbar').isVisible(),true,'Rico has his own top bar on a phone');
+    assert.equal(await page.locator('#ricoTopbar').isVisible(),true,'Ricotta Assistant has his own top bar on a phone');
     assert.equal(await page.locator('.topbar:not(.rico-topbar)').isVisible(),false,'the app bar steps aside for it');
     assert.equal(await page.locator('#ricoChips').evaluate(el=>getComputedStyle(el).overflowY),'auto','the chips scroll');
     await snapshot(page,'phone-rico-en.png');
@@ -586,7 +586,7 @@ const server=http.createServer((req,res)=>{
     await page.keyboard.press('Escape');
     await page.locator('#ricoDrawer').waitFor({state:'detached'});
     await openView(page,'order');await openView(page,'settings');await snapshot(page,'phone-settings-en.png');
-    assert.equal(await page.locator('#ricoTopbar').count(),0,'Rico\u2019s bar leaves with him');
+    assert.equal(await page.locator('#ricoTopbar').count(),0,'Ricotta Assistant\u2019s bar leaves with him');
     await ctx.close();
 
     /* ---------- A phone with a touch screen ---------- */
@@ -689,8 +689,8 @@ const server=http.createServer((req,res)=>{
     await y.page.evaluate(()=>goView('settings')); await settle(y.page);
     await featureBox('showLastQty').click();
     assert.deepEqual(await y.page.evaluate(()=>[...document.querySelectorAll('[data-feature]')].map(i=>i.dataset.feature+':'+i.checked)),
-      ['swipe:true','showLastQty:false','compactRows:false','soundQty:true','soundSent:true','soundRico:true','soundError:true','soundMilestone:true','soundUndo:true','simpleView:false','tables:false','kitchenMode:false'],'the defaults, in their sections (the chat Rico settings are in his tab)');
-    assert.deepEqual(await y.page.locator('.content .section-title').evaluateAll(els=>els.map(e=>e.textContent)),['Notifications','Ordering','Sounds','Look','Help','Privacy'],'settings are in sections (the chat Rico settings are in his tab)');
+      ['swipe:true','showLastQty:false','compactRows:false','soundQty:true','soundSent:true','soundRico:true','soundError:true','soundMilestone:true','soundUndo:true','simpleView:false','tables:false','kitchenMode:false'],'the defaults, in their sections (the chat Ricotta Assistant settings are in his tab)');
+    assert.deepEqual(await y.page.locator('.content .section-title').evaluateAll(els=>els.map(e=>e.textContent)),['Notifications','Ordering','Sounds','Look','Help','Privacy'],'settings are in sections (the chat Ricotta Assistant settings are in his tab)');
     assert.equal(await y.page.locator('#reminderEnabled,#reminderTime').count(),0,'no daily reminder');
     assert.equal(await y.page.locator('#settingsSignOut').count(),1,'Sign Out is at the end of Settings');
     assert.match(await y.page.locator('.settings-link').getAttribute('href'),/^privacy\.html#en$/,'Settings links to the privacy policy');
@@ -845,6 +845,6 @@ const server=http.createServer((req,res)=>{
     assert.equal(await mp.locator('#app').evaluate(el=>el.inert),false,'sign-out cleanup releases the background');
     await reduced.ctx.close();
     assert.deepEqual(errors,[],'no browser errors');
-    console.log(JSON.stringify({result:'PASS',checks:`every text in 3 languages, ${3*viewportWidths.length*ALL_VIEWS.length} workspace layouts, ${3*viewportWidths.length} sign-in layouts, sidebar highlight and slide on every screen, one-tap language menu with names lined up, Arabic font and 1 2 3 digits, Rozha vs Yunis screens and history delete, Yunis's roles from the server (tabs, More only past four screens), Admin tiles and PIN change, sign-in with Ricotta's map (keys on phones, typing on computers, map limits, theme colours, no Sign Out popup), welcome by name, fixed Manage navigation, Rico moods and inbox, page swipe, tap-to-type and hold-to-repeat quantities, press-and-hold menu, dark mode, undo, security policy, desktop install, phone typing and centred popups, Home Screen app frame, reduced motion`,artifacts},null,2));
+    console.log(JSON.stringify({result:'PASS',checks:`every text in 3 languages, ${3*viewportWidths.length*ALL_VIEWS.length} workspace layouts, ${3*viewportWidths.length} sign-in layouts, sidebar highlight and slide on every screen, one-tap language menu with names lined up, Arabic font and 1 2 3 digits, Rozha vs Yunis screens and history delete, Yunis's roles from the server (tabs, More only past four screens), Admin tiles and PIN change, sign-in with Ricotta's map (keys on phones, typing on computers, map limits, theme colours, no Sign Out popup), welcome by name, fixed Manage navigation, Ricotta Assistant moods and inbox, page swipe, tap-to-type and hold-to-repeat quantities, press-and-hold menu, dark mode, undo, security policy, desktop install, phone typing and centred popups, Home Screen app frame, reduced motion`,artifacts},null,2));
   }finally{await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});

@@ -1,4 +1,4 @@
-// More everyday abilities for Rico (2026-11-30), used by assistant.ts:
+// More everyday abilities for Ricotta Assistant (2026-11-30), used by assistant.ts:
 //   convert_currency  dollars and dinars at Ricotta Restaurant's own rate (the top bar's $100 rate, rr-fx.ts)
 //   recipe_what_if    what happens to recipe costs and margins if an ingredient's price changes
 //   day_summary       one short picture of today, yesterday or the week: orders, late suppliers, the draft,
@@ -21,7 +21,7 @@ export async function convertCurrency(db: any, a: any) {
   const from = String(a?.from ?? "").toUpperCase() === "IQD" ? "IQD" : "USD";
   let fx: any;
   try { fx = await fxView(db); } catch { return { error: "load_failed", note: "The dollar rate could not be read just now. Say so in one line." }; }
-  if (!fx?.rate) return { error: "no_rate", note: "Rico has not read the dollar rate from Ricotta Restaurant yet. Say so; never use a rate from memory or the web for the kitchen's money." };
+  if (!fx?.rate) return { error: "no_rate", note: "Ricotta Assistant has not read the dollar rate from Ricotta Restaurant yet. Say so; never use a rate from memory or the web for the kitchen's money." };
   const per = fx.rate / 100;   // IQD for 1 USD
   const conv = (n: number) => from === "USD" ? { usd: n, iqd: Math.round(n * per) } : { iqd: n, usd: Math.round(n / per * 100) / 100 };
   return {

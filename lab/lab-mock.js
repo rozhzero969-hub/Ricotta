@@ -103,14 +103,14 @@
        en:'Due today: Zakho Dairy, Erbil Veg Market, Ankawa Bakery.',
        ku:'کاتی داواکاریی ئەمڕۆ: Zakho Dairy، Erbil Veg Market، Ankawa Bakery.',
        ar:'موعد الطلب اليوم: Zakho Dairy، Erbil Veg Market، Ankawa Bakery.'},
-      // A routine Rico ran this morning: today's usual order for Erbil Veg Market, waiting for a tap.
+      // A routine Ricotta Assistant ran this morning: today's usual order for Erbil Veg Market, waiting for a tap.
       {id:2, kind:'routine_order', mood:'calm', read:false, at:new Date(Date.now() - 20*60000).toISOString(),
        en:'I prepared today’s order for Erbil Veg Market (3 items). Open it, check it and send it.',
        ku:'داواکاریی ئەمڕۆی Erbil Veg Marketم ئامادە کرد (3 کاڵا). بیکەرەوە، بیپشکنە و بینێرە.',
        ar:'جهّزت طلب اليوم من Erbil Veg Market (3 مواد). افتحه وراجعه وأرسله.',
        order:{supplierId:'sup-veg', supplier:'Erbil Veg Market', day:new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Baghdad'}).format(new Date()),
          lines:[{itemId:'it-tom', qty:12}, {itemId:'it-basil', qty:6}, {itemId:'it-onion', qty:1}]}},
-      // A scheduled question (kind ask): Rico shows it with an "Ask now" button.
+      // A scheduled question (kind ask): Ricotta Assistant shows it with an "Ask now" button.
       {id:3, kind:'routine_ask', mood:'calm', read:false, at:new Date(Date.now() - 5*60000).toISOString(),
        en:'Scheduled: Which items are running low?', ku:'خشتەکراو: Which items are running low?', ar:'مجدول: Which items are running low?',
        question:'Which items are running low?'}
@@ -186,7 +186,7 @@
       ['00000000-0000-4000-8000-00000000a003', 'Olive oil', 'Olive Oil - زەیتی زەیتوون', 'ml', 'Dry goods'], ['00000000-0000-4000-8000-00000000a004', 'Tomato', 'Tomato - تەماتە', 'g', 'Vegetables'],
       ['00000000-0000-4000-8000-00000000a005', 'Banana', 'Banana - مۆز', 'g', 'Fruit'], ['00000000-0000-4000-8000-00000000a006', 'Lemon', 'Lemon - لیمۆ', 'g', 'Fruit'], ['00000000-0000-4000-8000-00000000a007', 'Water', null, 'ml', '']].map(([id, name, stock_item, unit, category])=>({id, name, stock_item, unit, category, version:1}));
     const at = new Date(Date.now() - 86400000).toISOString();
-    // Recipe categories; Rico can add more.
+    // Recipe categories; Ricotta Assistant can add more.
     // Like the API (CATEGORY_COLUMNS): id, name and sort; categories no longer have colours.
     const categories = [['00000000-0000-4000-8000-00000000d001', 'Pizza'], ['00000000-0000-4000-8000-00000000d002', 'Drinks'], ['00000000-0000-4000-8000-00000000d003', 'Breakfast']]
       .map(([id, name], i)=>({id, name, sort:i + 1}));
@@ -233,7 +233,7 @@
     return true;
   };
 
-  /* Rico's chat, streamed line by line like the real server. */
+  /* Ricotta Assistant's chat, streamed line by line like the real server. */
   /* A sample of Ricotta Restaurant's stock for linked items (Manage, edit an item, Stock item). Parmesan is
      bought by the carton (30 pieces): 31 pieces shows as pieces, 60 as 2 cartons. */
   const LAB_STOCK = [
@@ -250,7 +250,7 @@
     {name:'Soy Sauce Lee Kum Kee - سۆیای لی کوم کی', base:'دانە', count:{name:'دانە', factor:1}, buy:{name:'کارتۆن', factor:24}, stock:{'Main Storage':5}},
     {name:'Soy Sauce Bulk - سۆیای کیلۆ', base:'غرام', count:{name:'کیلۆ', factor:1000}, buy:null, stock:{'Main Storage':3000}},
   ];
-  // Open the Lab with ?stale to see stock read long ago (Cloud Rico stuck for 42 minutes) until Read now.
+  // Open the Lab with ?stale to see stock read long ago (Cloud Ricotta Assistant stuck for 42 minutes) until Read now.
   const LAB_STALE = ()=>/[?&]stale\b/.test(location.search) && !(db.cloud && db.cloud.fixedAt);
   const labStockAt = ()=>new Date(Date.now() - (LAB_STALE() ? 42 : 6) * 60000).toISOString();
   // Sample use over the last 14 days, so the Order screen shows each colour: Parmesan is low.
@@ -281,7 +281,7 @@
     const inMatch = q.match(/in (\d+) ?(second|sec|minute|min)/);
     // Recipe categories (recipe-categories.ts): "Add a recipe category called Cakes", "colours for Drinks".
     const catAsk = account !== 'yunis' && /categor|colou?r|جۆر|ڕەنگ|فئة|لون/.test(q);
-    // "Where is dark mode?", "How do I change my PIN?": the same app map Rico's find_in_app searches,
+    // "Where is dark mode?", "How do I change my PIN?": the same app map Ricotta Assistant's find_in_app searches,
     // filtered by what this account can use, and a button that takes them there.
     const findsPlace = /\bwhere\b|how do i|how can i|turn (on|off)|\bsetting|dark mode|کوێ|چۆن|ڕێکخستن|أين|كيف|إعداد/.test(q);
     // The newer abilities (rico-abilities.ts), answered from the sample data: a photo, two periods compared,
@@ -297,7 +297,7 @@
         isAhmad ? 'إنها وصفة مكتوبة باليد: كوبان من الحليب، موزة، ملعقتان من العسل وثلج. أستطيع التحقق من سعر كل منها في موادك إن أردت.'
           : 'إنها قائمة أسعار من Zakho Dairy. ثلاثة أمور واضحة:\n- موزاريلا 13,500 دينار للكيلو (آخر مرة 13,200، أي أكثر بـ2%)\n- حليب 1,500 دينار للتر (كالمرة السابقة)\n- لبنة 4,000 دينار للصندوق (لم تُشترَ من قبل)\n\nهل أقارن الباقي بآخر الأسعار؟');
     } else if(/online|internet|\bweb\b|search the|look up|google|photo of|picture of|ئینتەرنێت|ئۆنلاین|الإنترنت|ابحث/.test(q)){
-      // Rico on the web (rico-web.ts): a short answer, a row of preview photos and the cited sources.
+      // Ricotta Assistant on the web (rico-web.ts): a short answer, a row of preview photos and the cited sources.
       // The Lab's pictures are drawn here; the real server reads each page's own preview picture.
       events.push({type:'status', tool:'web_search'});
       say('calm', 'Online, fresh mozzarella in Erbil is listed at about **12,000 to 14,000 IQD a kilo** this week, and a few shops sell 2 kg blocks for less. You last paid 13,200 IQD a kilo to Zakho Dairy, so you are in the middle of the range. Want me to compare it with your other cheese prices?',
@@ -393,8 +393,8 @@
     } else if(/needs me|پێویستی بە|يحتاج/.test(q)){
       say('calm', 'Three things need you. The stopped receipt first.', 'سێ شت پێویستیان بە تۆیە.', 'ثلاثة أشياء تحتاجك.');
       events.push({type:'proposal', proposal:{id:pid('n'), kind:'needs_list', rows:[
-        {type:'receipt', id:'00000000-0000-4000-8000-000000000001', title:'Veg Market #4', why:'Stopped: Rico could not find the supplier', level:'stop'},
-        {type:'transfer', id:'00000000-0000-4000-8000-000000000002', title:'Main Storage > Pizza', why:'Waiting for a person to check Rico\'s photo and approve it (12 min).', level:'wait'},
+        {type:'receipt', id:'00000000-0000-4000-8000-000000000001', title:'Veg Market #4', why:'Stopped: Ricotta Assistant could not find the supplier', level:'stop'},
+        {type:'transfer', id:'00000000-0000-4000-8000-000000000002', title:'Main Storage > Pizza', why:'Waiting for a person to check Ricotta Assistant\'s photo and approve it (12 min).', level:'wait'},
         {type:'transfer', id:'00000000-0000-4000-8000-000000000003', title:'Main Storage > Minibar', why:'A draft not sent since 2026-11-12.', level:'old'}]}});
     } else if(/invoice|پسوول|فاتور/.test(q)){
       const month = new Date().toISOString().slice(0, 7);
@@ -439,9 +439,9 @@
       say('angry', 'Grr! Don’t make me angry, I’ll hide the basil. Just kidding.', 'گڕڕ! تووڕەم مەکە، ڕەیحانەکە دەشارمەوە. گاڵتە دەکەم.', 'غرر! لا تغضبني، سأخبئ الريحان. أمزح فقط.');
     } else {
       say('happy',
-        `Hi ${name}! I’m Rico in the Lab, so I’m answering from sample data here. Ask me to prepare an order, what’s late today, or just say thanks and watch my face change.`,
-        `سڵاو ${name}! من ریکۆم لە تاقیگەدا، بۆیە لێرە لە زانیاریی نموونەوە وەڵام دەدەمەوە. داوام لێ بکە داواکارییەک ئامادە بکەم، چی دواکەوتووە، یان تەنها سوپاس بکە و سەیری دەموچاوم بکە.`,
-        `مرحبًا يا ${name}! أنا ريكو في المختبر، لذلك أجيب هنا من بيانات تجريبية. اطلب مني تجهيز طلب، أو ما المتأخر اليوم، أو قل شكرًا وشاهد وجهي يتغير.`);
+        `Hi ${name}! I’m Ricotta Assistant in the Lab, so I’m answering from sample data here. Ask me to prepare an order, what’s late today, or just say thanks and watch my face change.`,
+        `سڵاو ${name}! من یاریدەدەری ریکۆتام لە تاقیگەدا، بۆیە لێرە لە زانیاریی نموونەوە وەڵام دەدەمەوە. داوام لێ بکە داواکارییەک ئامادە بکەم، چی دواکەوتووە، یان تەنها سوپاس بکە و سەیری دەموچاوم بکە.`,
+        `مرحبًا يا ${name}! أنا مساعد ريكوتا في المختبر، لذلك أجيب هنا من بيانات تجريبية. اطلب مني تجهيز طلب، أو ما المتأخر اليوم، أو قل شكرًا وشاهد وجهي يتغير.`);
     }
     // Split the text into small pieces so it types out like the real stream.
     const out = [];
@@ -502,7 +502,7 @@
   let query = new URLSearchParams();
   const labUndo = new Map();
   // Live signals in the Lab: a counter per kind that moves like the server's (Check now moves 'receipts'
-  // while Rico reads, and 'data' and 'receipts' when the new lists arrive), waking the open wait at once.
+  // while Ricotta Assistant reads, and 'data' and 'receipts' when the new lists arrive), waking the open wait at once.
   const labSig = {n:1, kinds:{data:1, draft:1, devices:1, admin:1, inbox:1, receipts:1}}, labSigWait = new Set();
   const labBump = (...ks)=>{ labSig.n++; ks.forEach(k=>{ labSig.kinds[k] = labSig.n; }); labSigWait.forEach(f=>f()); labSigWait.clear(); };
   const labHelper = ()=>{ db.rr ||= {receipts:[], helper:{online:true, lastSeen:new Date().toISOString(), signedIn:true, busyWith:null, stopped:false, limits:{bigTotal:1000000, priceJump:30, rateMin:1500, rateMax:1800}, version:'lab', mode:'real', launcher:{online:true, command:null, result:null, at:null}}, next:28}; return Object.assign(db.rr.helper, {online:true, canSync:true}); };
@@ -532,7 +532,7 @@
         expenses:true, months:LAB_MONTHS, nextWipe:new Date(Date.now() + 86400000).toISOString().slice(0, 10), draft:db.drafts?.[account] || {cart:{},revision:0}
       });
     }
-    // Check all last prices: Rico "reads" the invoices in about 4 seconds.
+    // Check all last prices: Ricotta Assistant "reads" the invoices in about 4 seconds.
     if(path === 'rico-prices'){
       const P = db.labPrices ||= {at:new Date(Date.now() - 12 * 60000).toISOString(), askedAt:null, doneAt:null};
       const view = ()=>{ const busy = P.askedAt && Date.now() - Date.parse(P.askedAt) < 4000;
@@ -573,7 +573,7 @@
         if((old?.version || 0) !== (body.version || 0)) return fail('recipe_conflict', 409);
         const d = body.data || {};
         // The category is one from the list, by its id (a name from an older app finds its row); a name
-        // not on the list is refused, as on the server: categories are made by asking Rico.
+        // not on the list is refused, as on the server: categories are made by asking Ricotta Assistant.
         const want = String(d.category || '').trim(), cat = !want ? null : R.categories.find(c=>c.id === want) ?? (/^[0-9a-f-]{36}$/i.test(want) ? null : R.categories.find(c=>c.name.toLowerCase() === want.toLowerCase()));
         if(cat === undefined) return fail('unknown_category', 422);
         const saved = {id:m[1], name:String(body.name || '').slice(0, 120), data:{category:cat?.id || '', price:d.price ?? null, currency:'IQD', lines:d.lines || [], steps:d.steps || [], notes:d.notes || ''}, version:(old?.version || 0) + 1, updated_by:account, updated_at:new Date().toISOString()};
@@ -657,7 +657,7 @@
         return json({ok:true, lowAlert:level});
       }
     }
-    // Check now: Rico "reads" Ricotta Restaurant in about two seconds and finds one new item.
+    // Check now: Ricotta Assistant "reads" Ricotta Restaurant in about two seconds and finds one new item.
     if(method === 'POST' && path === 'rico/check-now'){
       if(!can(account, 'transfers') && !can(account, 'receipts')) return fail('forbidden', 403);
       const h = labHelper();
@@ -678,7 +678,7 @@
       if(db.labCheckItem) items.push({name:'Lab Check Item - کاڵای تاقیکردنەوە', base:'دانە', count:null, buy:null, main:6, inMain:true, lastBought:null, lastMoved:null});
       return json({at:Date.now() - (LAB_STALE() ? 42 : 0) * 60000, zone:'Main Storage', items, helper:labHelper()});
     }
-    // Transfers: the stock Rico reads, and a Rico who fills a transfer in two seconds and moves it once approved.
+    // Transfers: the stock Ricotta Assistant reads, and a Ricotta Assistant who fills a transfer in two seconds and moves it once approved.
     if(path === 'transfers' || path.startsWith('transfers/')){
       if(!can(account, 'transfers')) return fail('forbidden', 403);
       db.tf ||= {transfers:[]};
@@ -710,7 +710,7 @@
         const conf = new Set(body.confirm || []); if(c.warnings.some(w=>!conf.has(w.code))) return json({error:'needs_confirmation', warnings:c.warnings}, 409);
         // "Move without asking again" (the sender's setting): approved when sent, moved right after filling in.
         const auto = !!(db.settings && db.settings[account] && db.settings[account].tfAuto);
-        Object.assign(r, {status:'queued', auto, approvedBy:auto ? account : null, approvedAt:auto ? now() : null, warnings:c.warnings, sentAt:now(), forDay:r.yesterday ? new Date(Date.now() - 86400e3).toISOString().slice(0, 10) : today, log:[...r.log, {at:now(), who:account, text:'Sent to Rico'}]});
+        Object.assign(r, {status:'queued', auto, approvedBy:auto ? account : null, approvedAt:auto ? now() : null, warnings:c.warnings, sentAt:now(), forDay:r.yesterday ? new Date(Date.now() - 86400e3).toISOString().slice(0, 10) : today, log:[...r.log, {at:now(), who:account, text:'Sent to Ricotta Assistant'}]});
         setTimeout(()=>{ if(r.status !== 'queued') return;
           if(auto){ Object.assign(r, {status:'moved', mode:'real', movedAt:now(), result:{checked:true}, photos:[{kind:'before', at:now()}, {kind:'after', at:now()}], log:[...r.log, {at:now(), who:'rico', text:'Moved without a second approval. Checked in the stock record.'}]}); save(); return; }
           Object.assign(r, {status:'review', mode:'real', photos:[{kind:'before', at:now()}], log:[...r.log, {at:now(), who:'rico', text:'Filled in and checked against the stock. Waiting for approval.'}]}); save(); }, 2000);
@@ -725,7 +725,7 @@
       if(m[2] === 'cancel'){ Object.assign(r, {status:'cancelled', log:[...r.log, {at:now(), who:account, text:'Cancelled'}]}); save(); return json(r); }
       return fail('not_found', 404);
     }
-    // Receipts: a small copy of what Rico reads from Ricotta Restaurant, and a Rico who fills a receipt
+    // Receipts: a small copy of what Ricotta Assistant reads from Ricotta Restaurant, and a Ricotta Assistant who fills a receipt
     // in two seconds and saves it right after it is approved (there is no Mac in the Lab).
     if(path === 'receipts-settings/telegram') return method === 'GET' ? json({ready:true, connected:!!db.tgLinked}) : json({link:'https://t.me/RicottaHelperBot?start=lab', bot:'RicottaHelperBot'});
     if(path === 'receipts' || path === 'receipts-settings' || path === 'receipts-settings/rico' || path === 'receipts-activity' || path.startsWith('receipts/')){
@@ -744,9 +744,9 @@
       if(method === 'GET' && path === 'receipts') return json({receipts:list.filter(r=>r.status !== 'draft' || r.by === account), catalog:cat, helper:db.rr.helper, last:{'Frozen Peas - بزالیا سادە|دانە (400×)|IQD':2000}});
       if(method === 'GET' && path === 'receipts-activity'){ const t0 = Date.now(); return json({events:[
         {id:3, at:new Date(t0 - 60e3).toISOString(), kind:'status', status:'problem', supplier:'Bread House Bakery', invoice:'2627', source:'telegram', mode:'practice', by:'rico', text:'Practice run: filled in, photographed and discarded. Nothing was saved.'},
-        {id:2, at:new Date(t0 - 120e3).toISOString(), kind:'launch', mode:'practice', text:'Rico (practice mode, nothing is saved) is on: signed in to Ricotta Restaurant and read 317 items, 57 suppliers and 12 zones.'},
+        {id:2, at:new Date(t0 - 120e3).toISOString(), kind:'launch', mode:'practice', text:'Ricotta Assistant (practice mode, nothing is saved) is on: signed in to Ricotta Restaurant and read 317 items, 57 suppliers and 12 zones.'},
         {id:1, at:new Date(t0 - 130e3).toISOString(), kind:'command', status:'practice', by:'rozha'}]}); }
-      if(method === 'POST' && path === 'receipts-settings/rico'){ const h = db.rr.helper; if(body.action === 'stop'){ h.online = false; h.mode = null; h.launcher.result = 'Rico is off.'; } else { h.online = true; h.mode = body.action; h.launcher.result = (body.action === 'practice' ? 'Rico (practice mode, nothing is saved)' : 'Rico') + ' is on: signed in to Ricotta Restaurant and read 7 items, 8 suppliers and 6 zones.'; } save(); return json(h); }
+      if(method === 'POST' && path === 'receipts-settings/rico'){ const h = db.rr.helper; if(body.action === 'stop'){ h.online = false; h.mode = null; h.launcher.result = 'Ricotta Assistant is off.'; } else { h.online = true; h.mode = body.action; h.launcher.result = (body.action === 'practice' ? 'Ricotta Assistant (practice mode, nothing is saved)' : 'Ricotta Assistant') + ' is on: signed in to Ricotta Restaurant and read 7 items, 8 suppliers and 6 zones.'; } save(); return json(h); }
       if(method === 'PUT' && path === 'receipts-settings'){ if(account !== 'rozha') return fail('forbidden', 403); if(typeof body.stopped === 'boolean') db.rr.helper.stopped = body.stopped; if(body.limits) Object.assign(db.rr.helper.limits, body.limits); save(); return json(db.rr.helper); }
       const m = path.match(/^receipts\/([0-9a-f-]{36})(?:\/(send|approve|cancel|photos))?$/); if(!m) return fail('not_found', 404);
       let r = list.find(x=>x.id === m[1]);
@@ -767,7 +767,7 @@
       if(m[2] === 'send'){
         const c = R.check(r, cat, db.rr.helper.limits, {});
         if(c.errors.length) return json({error:'invalid_receipt', errors:c.errors}, 422);
-        Object.assign(r, {status:'queued', total:c.total, warnings:c.warnings, sentAt:now(), log:[...r.log, {at:now(), who:account, text:'Sent to Rico'}]});
+        Object.assign(r, {status:'queued', total:c.total, warnings:c.warnings, sentAt:now(), log:[...r.log, {at:now(), who:account, text:'Sent to Ricotta Assistant'}]});
         setTimeout(()=>{ if(r.status !== 'queued') return; Object.assign(r, {status:'review', photos:[{kind:'before', at:now()}], log:[...r.log, {at:now(), who:'rico', text:'Filled in Ricotta Restaurant and read every box back. Waiting for approval.'}]}); save(); }, 2000);
         save(); return json(r);
       }
@@ -809,7 +809,7 @@
       if(!r || (account !== 'rozha' && r.account !== account)) return json({error:'not_found'}, 404);
       if(method === 'PUT' && typeof body.enabled === 'boolean' && Object.keys(body).length === 1){ r.enabled = body.enabled; save(); return json({ok:true}); }
       if(method === 'PUT'){
-        // An edit (Scheduled, or a change card from Rico): the text and the timing, like the API.
+        // An edit (Scheduled, or a change card from Ricotta Assistant): the text and the timing, like the API.
         const text = String(body.text || '').trim().slice(0, 200), at = body.runAt ? Date.parse(body.runAt) : NaN;
         if(!text || (r.runAt ? !Number.isFinite(at) || at <= Date.now() : !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time || '') || !Array.isArray(body.days) || !body.days.length)) return json({error:'invalid_input'}, 400);
         r.text = text;
@@ -868,7 +868,7 @@
         newDevices7d:ev.filter(e=>e.kind==='new_device' && Date.parse(e.at) > week).length, failuresInWindow:db.lockFailures || 0, lockLimit:40, lockedUntil:db.lockedUntil || null, events:ev.slice(0, 60)});
     }
     if(method === 'POST' && path === 'admin/security/unlock'){ db.lockFailures = 0; db.lockedUntil = null; (db.security ||= []).unshift({id:++db.seq, at:new Date().toISOString(), kind:'unlocked', account:'rozha', deviceId:deviceId(), label:null, detail:{}}); save(); return json({ok:true, cleared:0}); }
-    // Admin > Cloud Rico: the server's reader of Ricotta Restaurant, in the same shape as the server.
+    // Admin > Cloud Ricotta Assistant: the server's reader of Ricotta Restaurant, in the same shape as the server.
     if(path === 'admin/rr-reader' || path === 'admin/rr-reader/run'){
       if(account !== 'rozha') return fail('forbidden', 403);
       db.cloud ||= {};
@@ -918,13 +918,13 @@
       const days = [...Array(14)].map((_, i)=>({day:new Date(Date.now() - (13 - i)*86400000).toISOString().slice(0,10), calls:[3,5,2,8,6,4,9,7,3,6,11,5,4,6][i]}));
       return json({from:monthStartIso(), thisHour:3, kinds:{chat:74, voice:12}, people:{rozha:31, yunis:55}, days, tokens:{input:412000, output:51000}, hourLimit:400, perPhoneHourLimit:60});
     }
-    // Rico's AI: which AIs answer, how each answered last, and this month's replies and tokens.
+    // Ricotta Assistant's AI: which AIs answer, how each answered last, and this month's replies and tokens.
     if(method === 'PUT' && /^admin\/ai\/(anthropic|gemini|groq)$/.test(path)){ db.aiOff ||= {}; db.aiOff[path.split('/')[2]] = !body.enabled; save(); return ok(); }
     if(method === 'GET' && path === 'admin/ai') return json({from:monthStartIso(), brains:[
       {id:'anthropic', connected:true, state:'working', at:new Date(Date.now() - 4*60000).toISOString(), calls:41, input:236000, output:18400, enabled:!db.aiOff?.anthropic},
       {id:'gemini', connected:true, state:'working', at:new Date(Date.now() - 3600000).toISOString(), calls:30, input:142000, output:25100, enabled:!db.aiOff?.gemini},
       {id:'groq', connected:true, state:'busy', at:new Date(Date.now() - 86400000).toISOString(), calls:15, input:34000, output:7500, enabled:!db.aiOff?.groq}]});
-    // Rico's orders (TEST): what Rico sent by himself over WhatsApp, Rozh only (like the server).
+    // Ricotta Assistant's orders (TEST): what Ricotta Assistant sent by himself over WhatsApp, Rozh only (like the server).
     if(method === 'GET' && path === 'rico/orders'){
       if(account !== 'rozha') return fail('forbidden', 403);
       const at = m=>new Date(Date.now() - m*60000).toISOString();
@@ -942,7 +942,7 @@
     }
     if(method === 'PUT' && path === 'me/pins'){ db.pins[account] = (body.itemIds || []).slice(0, 60); save(); return ok(); }
     if(method === 'GET' && path === 'streak') return json(streakView());
-    // The dollar rate, as Cloud Rico reads it from Ricotta Restaurant: up 500 since yesterday, a few moves this week.
+    // The dollar rate, as Cloud Ricotta Assistant reads it from Ricotta Restaurant: up 500 since yesterday, a few moves this week.
     if(method === 'GET' && path === 'fx'){
       const H = 3600000, now = Date.now(), week = [[160,145500],[118,146000],[70,145750],[30,146000],[3,146500]].map(([h, rate])=>({at:new Date(now - h * H).toISOString(), rate}));
       return json({rate:146500, perDollar:1465, mode:'auto', stale:false, readAt:new Date(now - 2 * 60000).toISOString(), changedAt:week.at(-1).at,

@@ -97,18 +97,18 @@
         }
       }
     },
-    "Open orders, recipes, or Rico from your desktop.": {
+    "Open orders, recipes, or Ricotta Assistant from your desktop.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "افتح الطلبات أو الوصفات أو ريكو من سطح المكتب."
+            "value": "افتح الطلبات أو الوصفات أو مساعد ريكوتا من سطح المكتب."
           }
         },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "داواکاری، ڕێچەتە یان ریکۆ لە سەر مێزەکەتەوە بکەرەوە."
+            "value": "داواکاری، ڕێچەتە یان یاریدەدەری ریکۆتا لە سەر مێزەکەتەوە بکەرەوە."
           }
         }
       }
@@ -161,18 +161,18 @@
         }
       }
     },
-    "Rico": {
+    "Ricotta Assistant": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ريكو"
+            "value": "مساعد ريكوتا"
           }
         },
         "ckb": {
           "stringUnit": {
             "state": "translated",
-            "value": "ریکۆ"
+            "value": "یاریدەدەری ریکۆتا"
           }
         }
       }
