@@ -560,8 +560,10 @@ function renderAdminAccess(){
   if(!r) return `${adminHeading()}${adminData.failed.roles ? `<div class="ad-empty"><p>${esc(t('loadFailed'))}</p></div>` : loadingLines()}`;
   const target = ACCESS_PEOPLE.includes(adminFilter.person) ? adminFilter.person : 'rozha';
   const people = `<div class="pill-seg">${ACCESS_PEOPLE.map(a=>`<button type="button" class="pill-seg-btn" aria-pressed="${target === a}" data-access-person="${a}">${esc(accountLabel(a))}</button>`).join('')}</div>`;
-  const name = `<div class="adh-list"><div class="adh-row">${adSquare('access')}<span class="adh-main"><small>${esc(t('adRoleName'))}</small><b dir="auto" data-role-name>${esc(adminRoleName(target, r))}</b></span>
-    ${target !== 'rozha' && r.roleNamesEditable ? `<button type="button" class="adh-act" data-role-rename="${target}">${esc(t('adRoleRename'))}</button>` : ''}</div></div>`;
+  // The person, clearly apart from the switch above: their initial, their name, their role under it.
+  const name = `<div class="ad-who"><span class="ad-who-face" aria-hidden="true">${esc(accountLabel(target).slice(0, 1))}</span>
+    <span class="ad-who-main"><b>${esc(accountLabel(target))}</b><span class="ad-who-role"><small>${esc(t('adRoleName'))}</small> <span dir="auto" data-role-name>${esc(adminRoleName(target, r))}</span></span></span>
+    ${target !== 'rozha' && r.roleNamesEditable ? `<button type="button" class="btn btn-ghost ad-who-rename" data-role-rename="${target}">${esc(t('adRoleRename'))}</button>` : ''}</div>`;
   if(target === 'rozha') return `${adminHeading()}${people}${name}<p class="ad-foot">${esc(t('adRoleFixed'))}</p>`;
   const on = new Set(r[target] || []);
   const row = (role, icon)=>{

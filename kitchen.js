@@ -102,6 +102,8 @@ async function fxLoad(){
     const r = await api('fx', {quiet:true});
     if(r.ok && r.data){
       const was = fxData?.rate; fxData = r.data; paintFxChip(was != null && was !== r.data.rate);
+      // Kept on this device, so the pill shows the last known rate with no connection.
+      try{ lset('fxLast', r.data); }catch(_){}
       // The stock's last read time comes along: a label that said "read 45 min ago" because nothing
       // changed is put right (the screens that show it are drawn again only when it matters).
       if(typeof r.data.stockAt === 'string' && r.data.stockAt !== state.stockCheckedAt){
@@ -117,6 +119,8 @@ async function fxLoad(){
 /* Read when the app opens, every 2 minutes while it is on screen, and when it comes back. */
 function fxStart(){
   clearInterval(fxTimer);
+  // Offline or before the first read: the last rate this device saw (marked as old in the sheet).
+  if(!fxData){ const kept = lget('fxLast'); if(kept?.rate){ fxData = {...kept, stale:kept.stale || !navigator.onLine}; paintFxChip(false); } }
   fxLoad();
   fxTimer = setInterval(()=>{ if(!document.hidden) fxLoad(); }, 120_000);
 }

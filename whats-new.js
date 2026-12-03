@@ -1,6 +1,10 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-03-access', date:'2026-12-03', notes:{
+    en:['Rico’s message box glows with the same neon edge as Send today’s orders while you type, in every theme. His first screen lines up neatly.','Admin, Who can open what shows each person clearly: their initial, name and role, with room from the switch above.','The dollar rate and the countdown show the last ones this device saw when there is no connection.'],
+    ku:['خانەی نامەی ریکۆ لە کاتی نووسیندا هەمان لێواری درەوشاوەی دوگمەی ناردنی داواکارییەکانی ئەمڕۆی هەیە، لە هەموو ڕووکارەکاندا. شاشەی یەکەمی ڕێکتر بووە.','لە بەڕێوەبەر، «کێ چی دەکاتەوە» هەر کەسێک بە ڕوونی پیشان دەدات: پیتی یەکەم، ناو و ڕۆڵ، بە بۆشاییەک لە سویچەکەی سەرەوە.','نرخی دۆلار و ژماردنەوە کاتێک ئینتەرنێت نییە دوایین ئەوانە پیشان دەدەن کە ئەم ئامێرە بینیونی.'],
+    ar:['يتوهج مربع رسائل ريكو بنفس الحافة المضيئة لزر إرسال طلبات اليوم أثناء الكتابة، في كل السمات. وأصبحت شاشته الأولى مرتبة.','في الإدارة، «من يفتح ماذا» تعرض كل شخص بوضوح: الحرف الأول والاسم والدور، مع مسافة عن المفتاح أعلاه.','يعرض سعر الدولار والعد التنازلي آخر ما رآه هذا الجهاز عند انقطاع الاتصال.']}},
   {id:'2026-12-03-board', date:'2026-12-03', notes:{
     en:['The What’s New countdown is a departure board on Ricotta’s green, and each update has Ask Rico: he explains what it does and how to use it.','Admin, Release countdown is simpler: pick how long it runs (1 day, 3 days, 1 week, 2 weeks or an exact date), see when it ends, and start it with one button.'],
     ku:['ژماردنەوەی «چی نوێیە؟» ئێستا تابلۆیەکی گەیشتنە لەسەر سەوزی ریکۆتا، و هەر نوێکردنەوەیەک دوگمەی پرسیار لە ریکۆی هەیە: ڕوونی دەکاتەوە چی دەکات و چۆن بەکاری بهێنیت.','لە بەڕێوەبەر، ژماردنەوەی بڵاوکردنەوە ئاسانترە: هەڵبژێرە چەند بخایەنێت (ڕۆژێک، 3 ڕۆژ، هەفتەیەک، دوو هەفتە یان بەروارێکی دیاریکراو)، کاتی کۆتایی ببینە، و بە یەک دوگمە دەستی پێبکە.'],
@@ -423,8 +427,14 @@ function attachWhatsNew(){
     const sent = Date.now();
     const r = await api(NEWS_COUNTDOWN_PATH, {signal:control.signal,quiet:true});
     busy = false;
-    if(!current() || !r.ok) return;
+    if(!current()) return;
+    if(!r.ok){
+      // No connection: the countdown this device last saw keeps counting (its end time is fixed).
+      if(!snapshot){ const kept = lget('newsCountdown'); if(kept?.countdown) snapshot = parseNewsSnapshot({...kept, serverNow:new Date().toISOString()}, Date.now()); tick(); }
+      return;
+    }
     snapshot = parseNewsSnapshot(r.data, (sent + Date.now()) / 2) || snapshot;
+    try{ lset('newsCountdown', {countdown:r.data.countdown ?? null, canManage:false, serverNow:r.data.serverNow}); }catch(_){}
     tick();
   };
   page.querySelector('#newsBack').onclick = back;
