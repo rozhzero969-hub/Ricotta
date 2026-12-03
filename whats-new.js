@@ -1,6 +1,10 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-03-report', date:'2026-12-03', notes:{
+    en:['The report card opens full screen. Pick this month, any past month or all time at the top.','Mac app: Theme and app icon is full screen with a bigger, real preview of the app. Light and Dark there only change the preview. The Ricotta R icon is removed.'],
+    ku:['کارتی ڕاپۆرت بە شاشەی پڕ دەکرێتەوە. لە سەرەوە ئەم مانگە، هەر مانگێکی ڕابردوو یان هەموو کات هەڵبژێرە.','ئەپی ماک: ڕووکار و ئایکۆنی ئەپ بە شاشەی پڕە لەگەڵ پیشاندانێکی گەورەتر و ڕاستەقینەی ئەپەکە. ڕووناک و تاریک لەوێ تەنها پیشاندانەکە دەگۆڕن. ئایکۆنی Ricotta R لابرا.'],
+    ar:['تفتح بطاقة التقرير بملء الشاشة. اختر هذا الشهر أو أي شهر سابق أو كل الوقت من الأعلى.','تطبيق Mac: السمة وأيقونة التطبيق بملء الشاشة مع معاينة أكبر وحقيقية للتطبيق. الفاتح والداكن هناك يغيّران المعاينة فقط. أُزيلت أيقونة Ricotta R.']}},
   {id:'2026-12-03-live', date:'2026-12-03', notes:{
     en:['Rico Live opens attached to Smart Transfer on Transfers and to the top of Receipts on Receipts, looks like part of the page, and glides when you attach, detach or make it bigger. Full screen dims the page behind it. Dropdowns open over it.','New keys: G hides Rico Live and shows it again. L switches the language.'],
     ku:['ریکۆ ڕاستەوخۆ لە گواستنەوەکان بە گواستنەوەی زیرەکەوە و لە وەسڵەکان لە سەرەوەی پەڕەکە دەبەسترێتەوە، وەک بەشێک لە پەڕەکە دەردەکەوێت، و بە نەرمی دەجوڵێت کاتێک دەیبەستیتەوە، جیای دەکەیتەوە یان گەورەی دەکەیت. شاشەی پڕ پەڕەکەی پشتەوە تاریک دەکات. لیستە کراوەکان لەسەری دەکرێنەوە.','کلیلی نوێ: G ریکۆ ڕاستەوخۆ دەشارێتەوە و دووبارە پیشانی دەداتەوە. L زمان دەگۆڕێت.'],

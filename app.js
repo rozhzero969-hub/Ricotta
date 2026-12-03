@@ -4672,39 +4672,50 @@ function renderSeeThroughRow(){
       <img data-mac-current="icon" src="mac-icons/${macIcon}.png" width="40" height="40" alt="" draggable="false">
     </button>`;
 }
+/* Settings > Theme and app icon, full screen (2026-12-03): themes on the left as large cards, a real-size
+   preview of the app in the chosen theme in the middle (sidebar, top bar, the order card, a supplier with
+   items, the Send bar), and the Dock icons on the right. Light and Dark above the preview only change the
+   preview, and say so. Cancel and Apply sit in the top bar. */
 function openMacPicker(trigger){
   let theme = macTheme(), icon = macIcon;
-  // Each theme is shown as a small Ricotta window in its colours (sidebar, the order card, two rows), the way
-  // System Settings shows Light and Dark; each icon as it sits in the Dock.
   const thumb = name=>`<span class="mac-thumb" data-thumb="${name}" aria-hidden="true"><i class="mac-thumb-side"><b></b><b></b><b></b></i><i class="mac-thumb-page"><b></b><b></b><b></b></i></span>`;
   const option = (kind, name, art, label, selected)=>`<button type="button" role="radio" class="mac-choice mac-${kind}-choice" data-mac-${kind}="${name}" tabindex="${selected ? 0 : -1}" aria-checked="${selected}">${art}<span>${esc(label)}</span></button>`;
-  const iconArt = name=>`<img src="mac-icons/${name}.png" alt="" width="64" height="64" draggable="false">`;
+  const iconArt = name=>`<img src="mac-icons/${name}.png" alt="" width="64" height="64" draggable="false" loading="eager" decoding="async">`;
   const groupLabels = ['macTheme_ricotta','macTheme_cosmetic','macTheme_beauty'];
   const title = t('macAppearance');
-  const {el, close} = openKitchenSheet('mac-picker-sheet', `<div class="sel-title">${esc(title)}</div>
+  const {el, close} = openKitchenSheet('mac-picker-sheet mac-picker-full', `<header class="mac-full-top"><h2 class="mac-full-title">${esc(title)}</h2>
+      <div class="mac-full-acts"><button type="button" class="btn btn-ghost" data-picker-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-picker-done>${esc(t('apply'))}</button></div></header>
     <div class="mac-picker-content">
-      <section class="mac-theme-controls"><div class="mac-sec-head"><h3>${esc(t('macThemeLabel'))}</h3></div>
-        <div class="mac-picks" role="radiogroup" aria-label="${esc(t('macThemeLabel'))}">${MAC_THEMES.map(name=>option('theme',name,thumb(name),t('macTheme_' + name),theme === name)).join('')}</div>
-        <div class="mac-sec-head mac-preview-controls"><h3>${esc(t('macPreview'))}</h3><div class="pill-seg" role="group" aria-label="${esc(t('darkLabel'))}">
-          <button type="button" class="pill-seg-btn" data-preview-mode="light">${esc(t('darkOff'))}</button>
-          <button type="button" class="pill-seg-btn" data-preview-mode="dark">${esc(t('darkOn'))}</button></div></div>
-        <div class="mac-theme-preview" data-palette="${theme}" inert aria-hidden="true"></div>
+      <section class="mac-theme-controls"><h3>${esc(t('macThemeLabel'))}</h3>
+        <div class="mac-picks" role="radiogroup" aria-label="${esc(t('macThemeLabel'))}">${MAC_THEMES.map(name=>option('theme',name,thumb(name),t('macTheme_' + name),theme === name)).join('')}</div></section>
+      <section class="mac-preview-col">
+        <div class="mac-preview-controls"><h3>${esc(t('macPreview'))}</h3>
+          <div class="mac-preview-only"><span class="mac-preview-tag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>${esc(t('macPreviewOnly'))}</span>
+            <div class="pill-seg" role="group" aria-label="${esc(t('macPreviewModeLabel'))}">
+              <button type="button" class="pill-seg-btn" data-preview-mode="light">${esc(t('darkOff'))}</button>
+              <button type="button" class="pill-seg-btn" data-preview-mode="dark">${esc(t('darkOn'))}</button></div></div></div>
+        <p class="mac-preview-note">${esc(t('macPreviewNote'))}</p>
+        <div class="mac-theme-preview mac-pv-window" data-palette="${theme}" inert aria-hidden="true"></div>
       </section>
       <section class="mac-icon-controls"><div class="mac-sec-head"><h3>${esc(t('macIconLabel'))}</h3><button type="button" class="mac-reset" data-reset-icon>${esc(t('macResetIcon'))}</button></div>
         <div class="mac-icon-groups" role="radiogroup" aria-label="${esc(t('macIconLabel'))}">${MAC_ICON_GROUPS.map((names,i)=>`<div class="mac-icon-group"><b>${esc(t(groupLabels[i]))}</b><div class="mac-icon-tiles">${names.map(name=>option('icon',name,iconArt(name),t('macIcon_' + name),icon === name)).join('')}</div></div>`).join('')}</div>
       </section>
-    </div>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-picker-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-picker-done>${esc(t('apply'))}</button></div>`, title, {returnFocus:trigger});
+    </div>`, title, {returnFocus:trigger});
   const preview = el.querySelector('.mac-theme-preview');
-  // A small Ricotta window in the theme: the top bar with Rico, the order card, one item and the main
-  // button, made of the app's own pieces, so what is shown is what the theme looks like.
-  preview.innerHTML = `<div class="mac-pv-bar"><span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span><span class="mac-pv-rico">${ICON_SPARKLE}<span>Rico</span></span></div>
-    <div class="hero-card order-hero"><div class="hero-copy"><div class="hero-eyebrow">${esc(t('heroEyebrow'))}</div>
-      <div class="hero-stat"><span class="hero-count">3</span><span class="hero-word">${esc(t('heroStatWord')(3))}</span></div>
-      <div class="hero-sub">${esc(t('heroSub')(23, 5))}</div></div>
-      <div class="hero-footer"><span class="draft-state">${esc(t('heroNothingYet'))}</span></div></div>
-    ${settingPreview('showLastQty')}
-    <div class="mac-pv-actions"><span class="btn btn-ghost">${esc(t('cancel'))}</span><span class="btn btn-primary">${esc(t('rrSendNow'))}</span></div>`;
+  // The app itself, small: its sidebar with the real tabs, the top bar (dollar rate, streak, Rico), the order
+  // card, a supplier with two items, and the Send bar, all made of the app's own pieces.
+  const nav = ['order','history','receipts','transfers','stock','manage'].filter(v=>NAV_ICONS[v]);
+  preview.innerHTML = `<aside class="mac-pv-side"><span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span>
+      ${nav.map((v, i)=>`<span class="mac-pv-nav${i === 0 ? ' on' : ''}">${NAV_ICONS[v]}<span>${esc(viewLabel(v))}</span></span>`).join('')}</aside>
+    <div class="mac-pv-main">
+      <div class="mac-pv-bar"><b class="mac-pv-h">${esc(viewLabel('order'))}</b><span class="mac-pv-pill">$100 = 166,000</span><span class="mac-pv-pill lit tier-blaze">${renderStreakMark()} 54</span><span class="mac-pv-rico">${ICON_SPARKLE}<span>Rico</span></span></div>
+      <div class="hero-card order-hero"><div class="hero-copy"><div class="hero-eyebrow">${esc(t('heroEyebrow'))}</div>
+        <div class="hero-stat"><span class="hero-count">3</span><span class="hero-word">${esc(t('heroStatWord')(3))}</span></div>
+        <div class="hero-sub">${esc(t('heroSub')(23, 5))}</div></div>
+        <div class="hero-footer"><span class="draft-state">${esc(t('heroNothingYet'))}</span></div></div>
+      ${settingPreview('showLastQty')}
+      <div class="send-btn mac-pv-send"><span class="send-text"><span class="send-label">${esc(t('sendOrders'))}</span><span class="send-meta">${esc(t('itemsSelected')(3))}</span></span><span class="send-go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></div>
+    </div>`;
   preview.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
   const paintMode = mode=>{
     preview.dataset.mode = mode;
@@ -4747,6 +4758,8 @@ function openMacPicker(trigger){
   };
   el.querySelector('[aria-checked=true]')?.focus({preventScroll:true});
 }
+/* The Dock icons load before the picker opens (Settings is shown), so none is blank while it downloads. */
+function preloadMacIcons(){ if(preloadMacIcons.done || !macShell()) return; preloadMacIcons.done = true; MAC_ICONS.forEach(n=>{ const i = new Image(); i.decoding = 'async'; i.src = 'mac-icons/' + n + '.png'; }); }
 function currentOutbox(){ return outbox().filter(j=>!j.kind && outboxJobAccount(j)===state.account); }   // orders (kept changes show on their own screens)
 function renderPendingSync(){
  const jobs=currentOutbox();
@@ -4857,7 +4870,7 @@ async function withBusy(btn, fn){
 function bindAppearance(){
   const see = document.getElementById('seeThroughSwitch');
   if(see) see.onchange = ()=>{ setSeeThrough(see.checked); tellApp(see.checked ? 'see-through-on' : 'see-through-off'); };
-  document.querySelectorAll('[data-mac-picker]').forEach(button=>button.onclick = ()=>openMacPicker(button));
+  document.querySelectorAll('[data-mac-picker]').forEach(button=>{ preloadMacIcons(); button.onclick = ()=>openMacPicker(button); });
   document.querySelectorAll('[data-dark]').forEach(b=>b.onclick=()=>{
     setSetting('darkMode',b.dataset.dark).then(()=>{applyPrefs();syncAppearance();});applyPrefs();syncAppearance();
     document.querySelectorAll('[data-dark]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.dark===darkMode())));
