@@ -49,11 +49,12 @@ const db = {
       if(args.p_device && tables.app_sessions.some(row=>row.device_id===args.p_device && row.account!==match && row.revoked_at===null && row.expires_at>new Date().toISOString())) return {data:{error:'device_in_use'},error:null};
       return {data:{account:match,name:'Test account',expiresAt:new Date(Date.now()+60000).toISOString()},error:null};
     }
-    if (['app_internal_item_undo','app_internal_diagnostics'].includes(name)) return {data:newResult,error:null};
+    if (['app_internal_item_undo','app_internal_diagnostics','app_internal_whats_new_countdown'].includes(name)) return {data:newResult,error:null};
     if (['app_internal_security_event','app_internal_add_usage','app_internal_report_problems','app_internal_unlock_signin'].includes(name)) return {data:1,error:null};
     if (name === 'app_internal_security_summary') return {data:{wrongPins24h:0,events:[]},error:null};
     if (name === 'app_internal_catalog_report') return {data:{items:{},suppliers:{}},error:null};
     if (name === 'app_internal_set_roles') return {data:args.p_roles,error:null};
+    if (name === 'app_internal_set_role_label') { tables.app_accounts.find(a=>a.id===args.p_account).role_label=args.p_label; return {data:args.p_label,error:null}; }
     if (name === 'app_internal_usage_summary') return {data:{people:[],devices:[],days:[]},error:null};
     if (name === 'app_internal_check_account_pin') return { data: args.p_pin === '482916', error: null };
     if (name === 'app_internal_set_pin') return { data: pinResult, error: null };
@@ -132,6 +133,31 @@ try {
   assert.equal(calls.filter(c=>c.name==='app_internal_item_undo').at(-1).args.p_restore,true);
   newResult={error:'undo_expired'};assert.equal((await call('items/restore',{undoId:'12345678-1234-1234-1234-123456789abc'},'POST')).status,409);
   errors.set('app_internal_item_undo',true);assert.equal((await call('items/tomato',{},'DELETE')).status,503);
+  // Countdown: authentication and owner authorization are enforced before the database call.
+  reset();
+  const countdown = 'whats-new/countdown', marker = '12345678-1234-4234-8234-123456789abc';
+  const deadline = new Date(Date.now() + 150_000).toISOString();
+  assert.equal((await call(countdown, null, 'GET', false)).status, 401);
+  tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';
+  newResult = {countdown:null, canManage:false, serverNow:new Date().toISOString()};
+  assert.deepEqual(await (await call(countdown, null, 'GET')).json(), newResult);
+  assert.equal((await call(countdown, {action:'set', expectedVersion:null, endsAt:deadline, account:'rozha'}, 'PUT')).status, 403);
+  assert.equal(calls.filter(c=>c.name==='app_internal_whats_new_countdown').length, 1);
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_whats_new_countdown').args, {p_actor:'yunis',p_action:'read',p_expected_version:null,p_ends_at:null});
+  reset();
+  assert.equal((await call(countdown,{action:'set',endsAt:deadline},'PUT')).status,400);
+  assert.equal((await call(countdown,{action:'set',expectedVersion:null,endsAt:'2026-02-31T12:00:00.000Z'},'PUT')).status,400);
+  assert.equal((await call(countdown,{action:'remove',expectedVersion:null},'PUT')).status,400);
+  assert.equal((await call(countdown,{action:'reset',expectedVersion:'invalid'},'PUT')).status,400);
+  newResult = {countdown:{endsAt:deadline,durationMs:150_000,version:marker},canManage:true,serverNow:new Date().toISOString()};
+  assert.deepEqual(await (await call(countdown,{action:'set',expectedVersion:null,endsAt:deadline},'PUT')).json(),newResult);
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_whats_new_countdown').args,{p_actor:'rozha',p_action:'set',p_expected_version:null,p_ends_at:deadline});
+  newResult={error:'countdown_changed'};
+  assert.equal((await call(countdown,{action:'reset',expectedVersion:marker},'PUT')).status,409);
+  newResult={error:'invalid_countdown'};
+  assert.equal((await call(countdown,{action:'set',expectedVersion:marker,endsAt:deadline},'PUT')).status,400);
+  errors.set('app_internal_whats_new_countdown',true);
+  assert.equal((await call(countdown,null,'GET')).status,503);
   // Low stock alert of one item: a level for a linked item, null for none; never for an unlinked one.
   reset();
   tables.app_items=[{id:'cups',name:'Paper cups',stock_item:'Paper Cups',low_alert:null,low_alerted_at:null},{id:'plain',name:'Plain',stock_item:null,low_alert:null}];
@@ -148,6 +174,27 @@ try {
   assert.equal((await call('items/cups/low-alert',{level:4},'PUT')).status,403,'without Manage items: no');
   reset();newResult={ok:true};
   assert.equal((await call('items/merge',{keepId:'a',removeId:'b'})).status,404,'item merging was removed');
+  reset();
+  tables.app_accounts.push({id:'yunis',roles:['history'],role_label:'Night shift'},{id:'ahmad',roles:[]});
+  const rolesBefore = await (await call('admin/roles',null,'GET')).json();
+  assert.deepEqual(rolesBefore.roleNames,{yunis:'Night shift',ahmad:null});
+  assert.equal(rolesBefore.roleNamesEditable,true);
+  const renameRole = b => call('admin/roles/name',b,'PUT');
+  assert.equal((await renameRole({account:'rozha',name:'Not admin'})).status,400,'Rozh is the fixed admin');
+  for (const name of ['AdMin','A'.repeat(41),'A<B','Bad\u202e label',' ',true])
+    assert.equal((await renameRole({account:'yunis',name})).status,400);
+  assert.deepEqual(await (await renameRole({account:'yunis',name:'  بەشی داواکاری  '})).json(),{name:'بەشی داواکاری'});
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_set_role_label').args,{
+    p_actor:'rozha',p_account:'yunis',p_label:'بەشی داواکاری',p_device:'device-1'});
+  const rolesAfter = await (await call('admin/roles',null,'GET')).json();
+  assert.deepEqual(rolesAfter.yunis,rolesBefore.yunis,'a new name grants nothing');
+  assert.deepEqual(rolesAfter.ahmad,rolesBefore.ahmad);
+  assert.deepEqual(await (await renameRole({account:'yunis',name:null})).json(),{name:null},'restore the default localized label');
+  tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';
+  assert.equal((await renameRole({account:'yunis',name:'Night shift'})).status,403,'staff cannot administer roles, even their own name');
+  assert.equal((await call('admin/roles',null,'GET')).status,403);
+  assert.equal(calls.filter(c=>c.name==='app_internal_set_role_label').length,2,'forbidden writes never reach the role-label RPC');
+  reset();newResult={ok:true};
   const history = groupHistory([{ id: 'archived', sent_at: '2026-10-01T12:00:00Z' }], [
     { order_id: 'archived', supplier_id: null, supplier_name: 'Former supplier A', item_id: 'a', item_name: 'Tomatoes', qty: 2 },
     { order_id: 'archived', supplier_id: null, supplier_name: 'Former supplier B', item_id: 'b', item_name: 'Apples', qty: 3 },

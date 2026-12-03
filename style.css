@@ -3947,6 +3947,36 @@ html[dir=rtl] .rr-watch-status{direction:rtl}
 @keyframes rrControlGlow{0%,100%{box-shadow:0 6px 16px -6px #b07a0099,0 0 0 3px var(--menu-solid,var(--surface))}50%{box-shadow:0 6px 22px -4px #ffc21acc,0 0 0 3px var(--menu-solid,var(--surface))}}
 html.still .rr-watch-control{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.rr-watch,.rr-watch-cursor svg,.rr-watch-control{transition:none;animation:none}}
+/* Rico Live in Smart Transfer: a normal card column, or a deliberately detached floating player. */
+.tf-smart{container-type:inline-size}
+.tf-rico-dock[hidden],#rrWatchFloating[hidden]{display:none}
+.tf-rico-dock{min-width:0;display:grid;justify-items:center;align-content:start;padding-block:9px 2px}
+.tf-smart-body:has(>.tf-rico-dock:not([hidden])){grid-template-columns:minmax(0,.85fr) minmax(0,1.14fr) minmax(0,.74fr);gap:12px}
+.tf-smart-body:has(>.tf-rico-dock:not([hidden])) .tf-smart-form{gap:6px}
+.tf-smart-body:has(>.tf-rico-dock:not([hidden])) .tf-smart-form>small{font-size:.8rem;line-height:1.4}
+#rrWatchFloating{top:0;left:0}
+#rrWatchFloating.floating{
+  width:min(320px,calc(100vw - 24px),max(130px,calc((100dvh - 84px) * 1.5)))
+}
+#rrWatchFloating.floating.expanded{
+  width:min(480px,calc(100vw - 24px),max(130px,calc((100dvh - 84px) * 1.5)))
+}
+#rrWatchFloating.floating .rr-watch-head{cursor:grab}
+#rrWatchFloating.floating.dragging .rr-watch-head{cursor:grabbing}
+#rrWatchFloating.docked{position:relative;width:min(100%,460px);translate:none}
+#rrWatchFloating .rr-watch-screen{cursor:zoom-in}
+#rrWatchFloating.expanded .rr-watch-screen{cursor:zoom-out}
+#rrWatchFloating .rr-watch-screen:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rr-watch-full{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;
+  padding:16px;border:0;background:var(--surface);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.rr-watch-full[open]{display:grid;place-items:center}
+.rr-watch-full::backdrop{background:var(--surface)}
+.rr-watch-full #rrWatchFloating{width:min(100%,max(170px,calc((100dvh - 108px) * 1.5)))}
+@container (max-width:650px){
+  .tf-smart-body:has(>.tf-rico-dock:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .tf-rico-dock{padding-block:9px}
+  .tf-rico-dock #rrWatchFloating{width:min(100%,420px)}
+}
 /* Rico > Scheduled: the saved tasks, each a quiet row with its switch, edit and delete. */
 .sched-sheet .sel-panel{max-width:520px}
 .sched-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
@@ -4200,3 +4230,42 @@ html.still .rs-step.now::before{animation-play-state:paused}
 .rs-soon{padding:12px 14px 14px;color:var(--ink-soft);font-size:.875rem;line-height:1.45}
 .rs-summary{margin:0;padding:12px 14px 4px;font-size:.9688rem;line-height:1.5;color:var(--ink)}
 .rico-data-foot[hidden]{display:none}
+
+/* What's New owns the whole app surface; only its Back button returns to the shell. */
+#app[data-screen="news"]{display:flex;flex-direction:column}
+#app[data-screen="news"]>.topbar,#app[data-screen="news"]>.bottom-stack{display:none}
+#app[data-screen="news"]>#mainContent{max-width:none;align-self:stretch;width:100%;padding:calc(20px + var(--safe-top)) clamp(16px,4vw,72px) calc(32px + var(--safe-bottom))}
+html.mac-shell:not(.mac-full-screen) #app[data-screen="news"]>#mainContent{padding-top:calc(45px + var(--safe-top))}
+.news-page{width:min(100%,960px);margin-inline:auto}
+.news-head{display:grid;grid-template-columns:minmax(60px,1fr) auto minmax(60px,1fr);align-items:center;gap:12px;margin-block-end:24px}
+.news-head h1{margin:0;text-align:center;font-size:clamp(1.5rem,4vw,2.4rem);letter-spacing:-.035em}
+.news-head .page-back{justify-self:start}
+.news-mark{justify-self:end;color:var(--tint);display:grid;place-items:center;border-radius:50%;background:var(--accent-soft);width:42px;height:42px}
+.news-countdown{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--line);border-radius:clamp(22px,4vw,36px);
+  background:radial-gradient(ellipse at 82% 0%,color-mix(in srgb,var(--accent) 27%,transparent),transparent 59%),var(--surface);
+  padding:clamp(20px,5vw,55px) clamp(14px,4vw,46px);text-align:center;margin-block-end:28px}
+.news-countdown::before{content:"";position:absolute;z-index:-1;inset:0;
+  background:repeating-linear-gradient(122deg,transparent 0 23px,color-mix(in srgb,var(--accent) 8%,transparent) 24px 25px);mask-image:linear-gradient(135deg,transparent 30%,#000)}
+.news-teaser{display:inline-flex;align-items:center;gap:7px;color:var(--tint);border-radius:999px;background:var(--accent-soft);padding:6px 11px;font-size:.85rem;font-weight:650}
+.news-teaser svg{width:17px;height:17px}
+.news-countdown h2{margin:14px auto 24px;max-width:18ch;font-size:clamp(1.8rem,5vw,3.75rem);line-height:1.15;letter-spacing:-.045em;text-wrap:balance}
+.news-digits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1.5vw,14px);max-width:510px;margin-inline:auto;direction:ltr}
+.news-digits>div{display:grid;gap:4px;align-content:center;min-height:76px;padding:8px 2px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.news-digits strong{font-family:var(--font-round);font-size:clamp(1.4rem,5vw,3.2rem);font-variant-numeric:tabular-nums;line-height:1}
+.news-digits span,.news-deadline{font-size:clamp(.65rem,1.7vw,.9rem);color:var(--ink-soft)}
+.news-deadline{display:block;margin-block-start:16px}
+.news-history{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:clamp(14px,4vw,32px)}
+.news-history h2{margin:0 0 12px;font-size:1.15rem}
+.news-history .news-list{padding:0;max-height:none;overflow:visible;gap:0}
+.news-history .news-entry{padding:14px 0}
+.news-history .news-entry+.news-entry{border-block-start:1px solid var(--line)}
+.news-admin{padding:18px}
+.news-admin p{font-size:.9rem;color:var(--ink-soft);margin:0 0 14px}
+.news-admin form label{display:block;font-weight:600;margin-block-end:6px}
+.news-admin-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block-end:8px}
+.news-admin-actions .rr-input{width:auto;max-width:100%}
+.news-admin-actions .news-remove{color:var(--clay-ink)}
+@media(max-width:420px){
+  .news-head{grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);gap:5px}
+  .news-head .page-back span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}

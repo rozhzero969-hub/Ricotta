@@ -59,7 +59,7 @@ const isRozha = ()=> state.account === 'rozha';
 /* What this account may do (the server checks the same roles on every request). Changing the catalog
    also needs Manage. */
 const canDo = role=> isRozha() || (role === 'recipes' && state.account === 'ahmad') || (role === 'order' && state.account === 'yunis') || (state.roles.includes(role) && (role !== 'catalog' || state.roles.includes('manage')));
-const canOpen = view=> view === 'queue' ? canDo('send') : state.views.includes(view);
+const canOpen = view=> view === 'news' ? !!state.account : view === 'queue' ? canDo('send') : state.views.includes(view);
 /* Dates and times always use the digits 1 2 3, in every language. */
 function intlLocale(){ return ({en:'en-US', ku:'ckb-IQ', ar:'ar-IQ'})[state.lang] + '-u-nu-latn'; }
 const IRAQ_TIME_ZONE = 'Asia/Baghdad';
@@ -1009,14 +1009,14 @@ const RENDERERS = {
   transfers:[()=>renderTransfers(),()=>attachTransfersEvents()],
   recipes:[()=>renderRecipes(),()=>attachRecipeEvents()], recipeItems:[()=>renderRecipes(),()=>attachRecipeEvents()],
   minibar:[()=>renderMinibar(),()=>attachMinibarEvents()],
-  stock:[()=>renderStock(),()=>attachStockEvents()]
+  stock:[()=>renderStock(),()=>attachStockEvents()], news:[()=>renderWhatsNew(),()=>attachWhatsNew()]
 };
 const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.views.join(',')].join('|');
 /* One screen's page, without its events (render() attaches them). */
 function pageHtml(view){
   const draw = (RENDERERS[view] || RENDERERS.order)[0];
   // Rico has his own header, and an Admin page its own (with Admin's back button).
-  return `${view === 'assistant' || (view === 'admin' && state.adminPage) || (view === 'receipts' && rr.page === 'view') || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
+  return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && rr.page === 'view') || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
 }
 /* A neighbouring screen drawn for a swipe preview: the screens read state.view while they draw, so it
    is set to that screen for the moment (with its own remembered search) and put back. */
@@ -1029,6 +1029,8 @@ function peekHtml(view){
 }
 function render(){
   document.getElementById('stkTip')?.remove();
+  if(!state.account || state.view !== 'news') stopNewsPage();
+  if(!state.account || state.view !== 'admin' || state.adminPage !== 'countdown') leaveCountdownAdmin();
   applyLangClasses();
   applyPrefs();
   // On a computer Rico takes the whole window: his chats replace the app's tabs (see style.css).
@@ -1073,6 +1075,7 @@ function render(){
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
   attach();
+  rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
   updateRicoBadge();
   // What adds to the page comes before what measures it, so the new page is laid out once here, not
@@ -1108,7 +1111,7 @@ setInterval(()=>{ if(state.account && isVisible()) updateRicoBadge(); }, 60000);
    open); with more than four, the rest are under More. Computers: a sidebar with every screen. Rico
    opens from the top bar and Settings from the account sheet. A lens glides to the current tab, the
    page can be swiped between the tabs, and the bar shrinks to its icons while you scroll down. */
-const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle'};
+const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle', news:'whatsNew'};
 function viewLabel(id){ return t(VIEW_LABEL_KEYS[id] || 'order'); }
 /* Read on every render and tap: window.innerWidth makes the browser finish laying out the page first
    (the new page, before it is drawn), so the width is kept and read again only when it changes. */
