@@ -485,6 +485,11 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000}){
     if(!picture || performance.now() - lastFrameAt > 2500){
       clear();
       say(key);
+    }else if(key === 'rrWatchWaiting'){
+      // A no-frame reply can be shown without flashing away the recent image.
+      cursor.hide();
+      el.classList.remove('live');
+      say(key);
     }
   };
   const delay = ms=>new Promise(resolve=>setTimeout(resolve, ms));
