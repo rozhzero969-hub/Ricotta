@@ -1,0 +1,18 @@
+name: Mac app build
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'macos/**'
+      - '.github/workflows/mac-app-check.yml'
+permissions:
+  contents: read
+jobs:
+  xcode-build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -project macos/RicottaMac.xcodeproj -scheme Ricotta -configuration Release -derivedDataPath "$RUNNER_TEMP/RicottaDerived" build

@@ -156,6 +156,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         dispatch("theme:" + theme.rawValue)
     }
     func seeThroughChanged() {
+        rail.setSeeThrough(Preferences.seeThrough)
         installFlags(webView.configuration.userContentController) // for the next load
         send(Preferences.seeThrough ? .seeThroughOn : .seeThroughOff)
     }
@@ -464,6 +465,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         railEvent = show ? event : nil
         guard show, !isFullScreen, let tabs = RicottaNavigation.railTabs(event["tabs"]),
               let active = event["active"] as? String, active.count <= 20, rail.hasRoom(beside: window) else { railOff(animated: true); return }
+        rail.setSeeThrough(Preferences.seeThrough)
         rail.update(tabs: tabs.map { SideRail.Tab(id: $0.id, label: $0.label) }, active: active, dark: event["dark"] as? Bool == true, beside: window)
         dispatch("rail-out")
     }

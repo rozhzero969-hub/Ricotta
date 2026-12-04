@@ -124,11 +124,16 @@ final class SideRail: NSObject {
     var onUnfold: (() -> Void)?
     private(set) var isShown = false
     private let panel: NSPanel
-    private let pill = FlippedEffectView()
+    private let chrome = RailChromeView()
+    private let material = FlippedEffectView()
+    private let pill = FlippedRailView()
     private let marker = NSView()
     private var tabs: [Tab] = []
-    private var buttons: [String: NSButton] = [:]
+    private var buttons: [String: RailButton] = [:]
+    private var unfold: RailButton?
     private var active = ""
+    private var dark = false
+    private var seeThrough = false
     private weak var parent: NSWindow?
 
     override init() {
@@ -141,14 +146,13 @@ final class SideRail: NSObject {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
-        pill.material = .sidebar
-        pill.state = .active
-        pill.blendingMode = .behindWindow
-        pill.wantsLayer = true
-        pill.layer?.cornerRadius = SideRail.width / 2
-        pill.layer?.masksToBounds = true
-        pill.layer?.borderWidth = 1
-        panel.contentView = pill
+        material.material = .sidebar
+        material.state = .active
+        material.blendingMode = .behindWindow
+        material.autoresizingMask = [.width, .height]
+        pill.autoresizingMask = [.width, .height]
+        chrome.install(material: material, controls: pill)
+        panel.contentView = chrome
         marker.wantsLayer = true
         marker.layer?.cornerRadius = 1.5
     }
@@ -159,10 +163,20 @@ final class SideRail: NSObject {
         return window.frame.minX - SideRail.width - SideRail.gap >= screen.visibleFrame.minX
     }
 
+    /// Switches the native pill immediately without moving, hiding, or rebuilding its window.
+    func setSeeThrough(_ enabled: Bool) {
+        guard seeThrough != enabled else { return }
+        seeThrough = enabled
+        chrome.setGlass(enabled, dark: dark, material: material, controls: pill)
+        panel.hasShadow = !enabled
+        panel.invalidateShadow()
+        paintActive(animated: false, dark: dark)
+    }
+
     func update(tabs newTabs: [Tab], active newActive: String, dark: Bool, beside window: NSWindow) {
+        self.dark = dark
         panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        pill.layer?.borderColor = (dark ? NSColor.white.withAlphaComponent(0.09) : NSColor.black.withAlphaComponent(0.08)).cgColor
-        marker.layer?.backgroundColor = SideRail.mint(dark).cgColor
+        chrome.applyBorder(glass: seeThrough, dark: dark)
         if newTabs != tabs { tabs = newTabs; rebuild() }
         let moved = active != newActive
         active = newActive
@@ -249,6 +263,7 @@ final class SideRail: NSObject {
         let unfold = roundButton(symbol: "sidebar.left", label: String(localized: "Show the sidebar"), size: 34)
         unfold.frame.origin = NSPoint(x: (SideRail.width - 34) / 2, y: 22)
         unfold.target = self; unfold.action = #selector(unfoldTapped)
+        self.unfold = unfold
         pill.addSubview(unfold)
         let line = NSBox(frame: NSRect(x: 21, y: 66, width: SideRail.width - 42, height: 1))
         line.boxType = .separator
@@ -263,10 +278,10 @@ final class SideRail: NSObject {
         }
         pill.addSubview(marker)
     }
-    private func roundButton(symbol: String, label: String, size: CGFloat) -> NSButton {
+    private func roundButton(symbol: String, label: String, size: CGFloat) -> RailButton {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
             ?? NSImage(systemSymbolName: "circle", accessibilityDescription: label)!
-        let b = NSButton(image: image.withSymbolConfiguration(.init(pointSize: size > 40 ? 17 : 14, weight: .medium)) ?? image, target: nil, action: nil)
+        let b = RailButton(image: image.withSymbolConfiguration(.init(pointSize: size > 40 ? 17 : 14, weight: .medium)) ?? image, target: nil, action: nil)
         b.isBordered = false
         b.imagePosition = .imageOnly
         b.frame.size = NSSize(width: size, height: size)
@@ -275,13 +290,33 @@ final class SideRail: NSObject {
         b.toolTip = label
         b.setAccessibilityLabel(label)
         b.contentTintColor = .secondaryLabelColor
+        b.onHover = { [weak self] button in
+            guard let self, self.seeThrough else { return }
+            self.paintButton(button, on: button.identifier?.rawValue == self.active, animated: true)
+        }
         return b
     }
-    private func paintActive(animated: Bool, dark: Bool) {
+    private func paintButton(_ b: RailButton, on: Bool, animated: Bool) {
+        guard let layer = b.layer else { return }
         let mint = SideRail.mint(dark)
-        for tab in tabs {
-            guard let b = buttons[tab.id], let layer = b.layer else { continue }
-            let on = tab.id == active
+        let frost = NSColor(srgbRed: 0.88, green: 1, blue: 0.94, alpha: 1)
+        let previous = layer.presentation() ?? layer
+        let priorFill = previous.backgroundColor, priorBorder = previous.borderColor
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if seeThrough {
+            // A tiny halo around each glyph helps on light and dark wallpaper without a panel fill.
+            b.contentTintColor = on ? frost : .white
+            layer.backgroundColor = (on ? NSColor(srgbRed: 0.07, green: 0.26, blue: 0.22, alpha: b.hovering ? 0.82 : 0.66)
+                                      : b.hovering ? NSColor.black.withAlphaComponent(0.36) : .clear).cgColor
+            layer.borderWidth = 1
+            layer.borderColor = (on ? frost.withAlphaComponent(0.63)
+                                 : b.hovering ? NSColor.white.withAlphaComponent(0.58) : .clear).cgColor
+            layer.shadowColor = NSColor.black.cgColor
+            layer.shadowOpacity = 0.92
+            layer.shadowRadius = 2
+            layer.shadowOffset = NSSize(width: 0, height: -1)
+        } else {
             b.contentTintColor = on ? (dark ? NSColor(srgbRed: 0xDA / 255, green: 0xF1 / 255, blue: 0xDE / 255, alpha: 1) : mint) : .secondaryLabelColor
             layer.backgroundColor = on ? mint.withAlphaComponent(dark ? 0.16 : 0.12).cgColor : NSColor.clear.cgColor
             layer.borderWidth = on ? 1 : 0
@@ -290,7 +325,32 @@ final class SideRail: NSObject {
             layer.shadowOpacity = on && dark ? 0.45 : 0
             layer.shadowRadius = 9
             layer.shadowOffset = .zero
-            layer.masksToBounds = false
+        }
+        layer.masksToBounds = false
+        CATransaction.commit()
+        for (key, old, new) in [("backgroundColor", priorFill, layer.backgroundColor), ("borderColor", priorBorder, layer.borderColor)] {
+            let animationKey = "rail-glass-" + key
+            layer.removeAnimation(forKey: animationKey)
+            guard seeThrough, animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let old, let new, !CFEqual(old, new) else { continue }
+            let fade = CABasicAnimation(keyPath: key)
+            fade.fromValue = old
+            fade.toValue = new
+            fade.duration = 0.18
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(fade, forKey: animationKey)
+        }
+    }
+    private func paintActive(animated: Bool, dark: Bool) {
+        if let unfold { paintButton(unfold, on: false, animated: false) }
+        marker.layer?.backgroundColor = (seeThrough ? NSColor(srgbRed: 0.61, green: 0.94, blue: 0.77, alpha: 1) : SideRail.mint(dark)).cgColor
+        marker.layer?.shadowColor = NSColor.black.cgColor
+        marker.layer?.shadowOpacity = seeThrough ? 0.8 : 0
+        marker.layer?.shadowRadius = 1.5
+        marker.layer?.shadowOffset = .zero
+        for tab in tabs {
+            guard let b = buttons[tab.id] else { continue }
+            let on = tab.id == active
+            paintButton(b, on: on, animated: animated)
             b.setAccessibilityValue(on ? String(localized: "Open") : nil)
         }
         guard let b = buttons[active] else { marker.isHidden = true; return }
@@ -313,3 +373,97 @@ final class SideRail: NSObject {
 
 /// Top-down coordinates for the pill's contents.
 final class FlippedEffectView: NSVisualEffectView { override var isFlipped: Bool { true } }
+
+/// The chrome owns no fill. In clear mode the blur view is hidden and the same controls sit on
+/// the plain root. Switching back gives them their original sidebar material and vibrancy.
+private final class RailChromeView: NSView {
+    private let darkRim = CAShapeLayer()
+    private let glint = CAGradientLayer()
+    private let glintMask = CAShapeLayer()
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+
+    func install(material: NSVisualEffectView, controls: NSView) {
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+        layer?.cornerRadius = SideRail.width / 2
+        layer?.masksToBounds = true
+        material.frame = bounds
+        addSubview(material)
+        controls.frame = material.bounds
+        material.addSubview(controls)
+        darkRim.fillColor = nil
+        darkRim.strokeColor = NSColor.black.withAlphaComponent(0.33).cgColor
+        darkRim.lineWidth = 1.35
+        glintMask.fillColor = nil
+        glintMask.strokeColor = NSColor.white.cgColor
+        glintMask.lineWidth = 0.8
+        glint.mask = glintMask
+        glint.startPoint = CGPoint(x: 0, y: 0)
+        glint.endPoint = CGPoint(x: 1, y: 1)
+        glint.colors = [NSColor.white.withAlphaComponent(0.8).cgColor, NSColor.white.withAlphaComponent(0.16).cgColor,
+                        NSColor(srgbRed: 0.82, green: 1, blue: 0.91, alpha: 0.48).cgColor]
+        glint.locations = [0, 0.48, 1]
+        layer?.addSublayer(darkRim)
+        layer?.addSublayer(glint)
+        applyBorder(glass: false, dark: false)
+    }
+
+    func setGlass(_ enabled: Bool, dark: Bool, material: NSVisualEffectView, controls: NSView) {
+        let host: NSView = enabled ? self : material
+        let focus = window?.firstResponder as? NSView
+        let restoreFocus = focus?.isDescendant(of: controls) == true
+        controls.removeFromSuperview()
+        material.isHidden = enabled
+        controls.frame = host.bounds
+        host.addSubview(controls)
+        if restoreFocus { window?.makeFirstResponder(focus) }
+        applyBorder(glass: enabled, dark: dark)
+    }
+
+    func applyBorder(glass: Bool, dark: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.borderWidth = glass ? 0 : 1
+        layer?.borderColor = (dark ? NSColor.white.withAlphaComponent(0.09) : NSColor.black.withAlphaComponent(0.08)).cgColor
+        darkRim.isHidden = !glass
+        glint.isHidden = !glass
+        CATransaction.commit()
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard bounds.width > 4, bounds.height > 4 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        darkRim.frame = bounds
+        glint.frame = bounds
+        glintMask.frame = bounds
+        let radius = min(bounds.width, bounds.height) / 2
+        darkRim.path = CGPath(roundedRect: bounds.insetBy(dx: 0.8, dy: 0.8),
+                              cornerWidth: radius - 0.8, cornerHeight: radius - 0.8, transform: nil)
+        glintMask.path = CGPath(roundedRect: bounds.insetBy(dx: 1.4, dy: 1.4),
+                                cornerWidth: radius - 1.4, cornerHeight: radius - 1.4, transform: nil)
+        CATransaction.commit()
+    }
+}
+
+private final class FlippedRailView: NSView { override var isFlipped: Bool { true } }
+
+private final class RailButton: NSButton {
+    private var hoverArea: NSTrackingArea?
+    private(set) var hovering = false
+    var onHover: ((RailButton) -> Void)?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true; onHover?(self) }
+    override func mouseExited(with event: NSEvent) { hovering = false; onHover?(self) }
+}
