@@ -23,6 +23,12 @@ expect(RicottaNavigation.isAppOrigin(protocol: "https", host: "rozhzero969-hub.g
 expect(!RicottaNavigation.isAppOrigin(protocol: "https", host: "evil.example", port: 0), "other origins may not")
 expect(!RicottaNavigation.isAppOrigin(protocol: "http", host: "rozhzero969-hub.github.io", port: 0), "plain http may not")
 expect(!RicottaNavigation.isAppPage(URL(string: "http://127.0.0.1:8765/")!), "no local Lab without the debug override")
+expect(RicottaNavigation.railTabs([["id": "order", "label": "Order"], ["id": "itemsAdmin", "label": "Items"]])?.count == 2, "pill tabs")
+expect(RicottaNavigation.railTabs([["id": "or'der", "label": "Order"]]) == nil, "pill id letters only")
+expect(RicottaNavigation.railTabs([["id": "order", "label": String(repeating: "a", count: 41)]]) == nil, "pill label length")
+expect(RicottaNavigation.railTabs([[String: Any]]()) == nil, "pill needs tabs")
+expect(RicottaNavigation.railTabs(Array(repeating: ["id": "order", "label": "Order"], count: 17)) == nil, "pill at most 16 tabs")
+expect(RicottaNavigation.railTabs("order") == nil, "pill tabs must be a list")
 for id in ["1", "4821", "77918325-8ee5-49e9-b91f-e4fbf4ed7540", "rico-abc-12", String(repeating: "9", count: 64)] {
     expect(RicottaNavigation.isReminderId(id), "reminder id \(id)")
 }

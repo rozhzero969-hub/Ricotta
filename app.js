@@ -1070,6 +1070,7 @@ function render(){
     attachShellEvents();
   }
   app.classList.remove('static-update');
+  macRailSync();
   app.dataset.shell = shellKey(); app.dataset.screen = state.view;
   syncRicoSide();   // Ricotta Assistant's own sidebar sits in the shell, beside the app's (never inside the sliding page)
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
@@ -1159,7 +1160,27 @@ function setSidebarHidden(hide){
   const ind = document.querySelector('.bottomnav .nav-indicator');
   if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ placeNavIndicator({still:true}); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
   setTimeout(()=>placeNavIndicator({still:true}), 460);
+  macRailSync();
 }
+/* Mac app, window not full screen: the folded sidebar's icons float in their own pill just outside the
+   window (Rozh, 2026-12-04). The page sends the tabs and the open one; the app draws the pill and says
+   "rail-out" once it is there, and only then does the page hide its own icons. */
+var macRailSent = '';   // var: syncAppearance can run before this line
+function macRailSync(){
+  if(!macShell()) return;
+  const html = document.documentElement;
+  const show = !!state.account && html.classList.contains('side-hidden') && !html.classList.contains('rico-mode') && !html.classList.contains('mac-full-screen') && !isPhoneLayout();
+  const tabs = show ? [...document.querySelectorAll('.bottomnav .navbtn[data-view]')]
+    .map(b=>({id:b.dataset.view, label:(b.querySelector('span')?.textContent || '').trim().slice(0, 40)}))
+    .filter(x=>/^[A-Za-z]{1,20}$/.test(x.id) && x.label).slice(0, 16) : [];
+  const msg = show && tabs.length ? {kind:'side-rail', show:true, tabs, active:mainView(state.view), dark:html.classList.contains('dark')} : {kind:'side-rail', show:false};
+  const key = JSON.stringify(msg);
+  if(key === macRailSent) return;
+  macRailSent = key;
+  if(!msg.show) html.classList.remove('rail-outside');
+  try{ window.webkit?.messageHandlers?.ricotta?.postMessage(msg); }catch(_){ /* never interrupt the app */ }
+}
+addEventListener('resize', ()=>macRailSync());
 if(lget('sideHidden')) document.documentElement.classList.add('side-hidden');
 document.addEventListener('click', e=>{ if(e.target.closest('[data-side-toggle]')) setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); });
 document.addEventListener('keydown', e=>{ if(!isPhoneLayout() && rrCombo_(e) === rrKeyOf('sidebar') && (e.metaKey || e.ctrlKey || e.altKey || !e.target.closest?.('input, textarea, select, [contenteditable]'))){ e.preventDefault(); setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); } });
@@ -1179,20 +1200,21 @@ function markActiveNav(){
     b.classList.toggle('active', on);
     if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
+  macRailSync();
 }
 function barButtons(nav){ return [...nav.querySelectorAll(':scope > .navbtn')]; }
 const navNotch = {y:null, h:null};
 function notchGlide(ind, active, y0, h0, y1, h1){
-  const down = y1 > y0, d = y1 - y0;
-  // Top and bottom edges move on their own: the leading edge arrives first.
+  // Liquid stretch (Rozh's pick, 2026-12-04): the notch first stretches to cover both tabs like a drop
+  // of water, then pulls in behind the new tab.
   const at = (top, bottom)=>({transform:`translateY(${top}px)`, height:`${bottom - top}px`});
-  const frames = down
-    ? [at(y0, y0 + h0), {...at(y0 + d * .22, y1 + h1 + 3), offset:.42}, {...at(y1 - 2, y1 + h1), offset:.78}, at(y1, y1 + h1)]
-    : [at(y0, y0 + h0), {...at(y1 - 3, y0 + h0 + d * .22), offset:.42}, {...at(y1, y1 + h1 + 2), offset:.78}, at(y1, y1 + h1)];
+  const lo = Math.min(y0, y1), hi = Math.max(y0 + h0, y1 + h1);
   ind.getAnimations?.().forEach(a=>a.cancel());
-  ind.animate?.(frames, {duration:Math.min(620, 380 + Math.abs(d) * .5), easing:'cubic-bezier(.22,1,.36,1)'});
-  const icon = active.querySelector('svg, .rico-ic-orb');
-  icon?.animate?.([{transform:'scale(1)'}, {transform:'scale(1.22) rotate(-6deg)', offset:.45}, {transform:'scale(.96)', offset:.75}, {transform:'scale(1)'}], {duration:460, delay:120, easing:'cubic-bezier(.22,1,.36,1)'});
+  ind.animate?.([
+    {...at(y0, y0 + h0), easing:'cubic-bezier(.4,0,.6,1)'},
+    {...at(lo, hi), offset:.35, easing:'cubic-bezier(.22,1,.36,1)'},
+    at(y1, y1 + h1)
+  ], {duration:490});
 }
 function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
@@ -2060,7 +2082,7 @@ function syncAppearance(){
   // Green behind the loading screen, Welcome back and a phone's sign-in (its map reaches the top).
   const splash = document.documentElement.classList.contains('booting') || !!document.getElementById('welcome')
     || (!state.account && matchMedia('(max-width:959px)').matches);
-  const color = splash ? '#0B2B26' : dark ? '#051F20' : '#EEF5F0';
+  const color = splash ? '#0B2B26' : dark ? '#000000' : '#EEF5F0';
   // A Home Screen app can keep the colour it opened with when the tag only changes, so the tag is
   // replaced with a new one.
   if(meta && meta.content !== color){
@@ -2070,6 +2092,7 @@ function syncAppearance(){
   }
   // The iPhone app matches it behind the page and in the status bar.
   tellApp(splash ? 'page-splash' : dark ? 'page-dark' : 'page-light');
+  if(typeof macRailSync === 'function') macRailSync();
 }
 /* ============ The Mac app (macos/) ============
    boot.js marks html.mac-shell (and html.see-through while "Always see-through" is on). The app sends a
@@ -2110,7 +2133,10 @@ window.addEventListener('ricotta-mac', e=>{
   if(!macShell()) return;
   const word = e.detail;
   if(word === 'see-through-on' || word === 'see-through-off') setSeeThrough(word === 'see-through-on');
-  else if(word === 'full-screen-on' || word === 'full-screen-off') document.documentElement.classList.toggle('mac-full-screen', word === 'full-screen-on');
+  else if(word === 'full-screen-on' || word === 'full-screen-off'){ document.documentElement.classList.toggle('mac-full-screen', word === 'full-screen-on'); macRailSync(); }
+  else if(word === 'rail-out' || word === 'rail-in') document.documentElement.classList.toggle('rail-outside', word === 'rail-out' && document.documentElement.classList.contains('side-hidden'));
+  else if(/^rail-go:[A-Za-z]{1,20}$/.test(word)){ const view = word.slice(8); if(state.account && canOpen(view) && navOrder().includes(view)) goView(view); }
+  else if(word === 'side-show') setSidebarHidden(false);
   else if(/^theme:/.test(word) && MAC_THEMES.includes(word.slice(6))) setMacTheme(word.slice(6));
   else if(/^icon:/.test(word) && MAC_ICONS.includes(word.slice(5))) setMacIcon(word.slice(5));
   else if(/^widget:(order|recipes|assistant|report)$/.test(word)){

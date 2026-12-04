@@ -30,6 +30,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     private var loadGeneration = 0
     private var downloadFiles: [ObjectIdentifier: URL] = [:]
     private var lastWebProcessRestart: Date?
+    private let rail = SideRail()
+    private var railEvent: [String: Any]?
 
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
@@ -59,6 +61,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.setFrameAutosaveName("RicottaMainWindow")
         if !window.setFrameUsingName("RicottaMainWindow") { window.center() }
         buildContent()
+        rail.onPick = { [weak self] id in self?.dispatch("rail-go:" + id) }
+        rail.onUnfold = { [weak self] in self?.dispatch("side-show") }
         // Ricotta Assistant's reminders show as banners while Ricotta is in front too, and clicking one opens Ricotta Assistant.
         UNUserNotificationCenter.current().delegate = self
         if startupLocked {
@@ -362,6 +366,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             }
             return
         }
+        if let event = message.body as? [String: Any], event["kind"] as? String == "side-rail" {
+            sideRail(event)
+            return
+        }
         guard let word = message.body as? String else { return }
         switch word {
         case "notifications-status":
@@ -440,12 +448,37 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     private var toolbar: NSToolbar?
     private var isFullScreen: Bool { window?.styleMask.contains(.fullScreen) == true }
     func windowWillEnterFullScreen(_ notification: Notification) {
+        railOff(animated: false)
         window?.toolbar = nil
         send(.fullScreenOn) // the page drops the room it keeps for the window buttons
     }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { leftFullScreen() }
     func windowWillExitFullScreen(_ notification: Notification) { leftFullScreen() }
     func windowDidExitFullScreen(_ notification: Notification) { leftFullScreen() }
+    // MARK: The folded sidebar outside the window
+    /// The page asks for the pill (folded sidebar, not full screen) with its tabs and the open one, or
+    /// asks for it to go. The page hides its own icons only after the app says the pill is out.
+    private func sideRail(_ event: [String: Any]) {
+        guard let window else { return }
+        let show = event["show"] as? Bool == true
+        railEvent = show ? event : nil
+        guard show, !isFullScreen, let tabs = RicottaNavigation.railTabs(event["tabs"]),
+              let active = event["active"] as? String, active.count <= 20, rail.hasRoom(beside: window) else { railOff(animated: true); return }
+        rail.update(tabs: tabs.map { SideRail.Tab(id: $0.id, label: $0.label) }, active: active, dark: event["dark"] as? Bool == true, beside: window)
+        dispatch("rail-out")
+    }
+    private func railOff(animated: Bool) {
+        if rail.isShown { rail.hide(animated: animated) }
+        dispatch("rail-in")
+    }
+    func windowDidResize(_ notification: Notification) { railFollowWindow() }
+    func windowDidMove(_ notification: Notification) { railFollowWindow() }
+    private func railFollowWindow() {
+        guard let window, !isFullScreen else { return }
+        let room = rail.hasRoom(beside: window)
+        if rail.isShown { if room { rail.reposition(beside: window) } else { railOff(animated: true) } }
+        else if room, let event = railEvent { sideRail(event) }   // room again: the pill comes back
+    }
     private func leftFullScreen() {
         if window?.toolbar == nil, let toolbar { window?.toolbar = toolbar }
         send(.fullScreenOff)

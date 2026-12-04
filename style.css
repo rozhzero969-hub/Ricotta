@@ -3808,7 +3808,7 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 .mac-theme-preview{--bg:#EEF5F0;--surface:#FFF;--surface-2:#E4EFE7;--ink:#000;--ink-soft:#6E6E73;--fill:rgba(118,118,128,.12);--fill-strong:rgba(118,118,128,.2);--bubble:#E9E9EB;
   --line:rgba(60,60,67,.14);--line-strong:rgba(60,60,67,.24);--accent:#2F7A5F;--accent-rgb:47,122,95;--accent-strong:#235347;--accent-soft:rgba(47,122,95,.16);--tint:#235347;--hero:#0B2B26;
   color-scheme:light;display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.mac-theme-preview[data-mode=dark]{--bg:#051F20;--surface:#0B2B26;--surface-2:rgba(118,118,128,.18);--ink:#FFF;--ink-soft:#98989F;--fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);--bubble:#262628;
+.mac-theme-preview[data-mode=dark]{--bg:#000;--surface:#1C1C1E;--surface-2:rgba(118,118,128,.18);--ink:#FFF;--ink-soft:#98989F;--fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);--bubble:#262628;
   --line:rgba(255,255,255,.12);--line-strong:rgba(255,255,255,.18);--tint:#8EB69B;--accent-soft:rgba(47,122,95,.22);color-scheme:dark}
 .mac-theme-preview .demo-frame{min-width:0;margin:0;display:grid;gap:6px;background:none;border:0;border-radius:0;overflow:visible}
 .mac-theme-preview .demo-label{padding:0 4px;border:0;background:none;color:var(--ink-soft);font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
@@ -4649,17 +4649,19 @@ html .rico-intro .rico-chip:hover{background:linear-gradient(var(--card-solid),v
   --wash-a:rgba(142,182,155,.3);--wash-b:rgba(218,241,222,.6);
   --neon-1:#235347;--neon-2:#5f9c7f;--neon-3:#8EB69B;--card-solid:#fff}
 html.dark{
-  --bg:#051F20;--surface:#0B2B26;--surface-2:rgba(142,182,155,.1);--ink:#F2FAF4;--ink-soft:#A4C2AE;--ink-faint:#86A592;
-  --fill:rgba(142,182,155,.14);--fill-strong:rgba(142,182,155,.22);--line:rgba(218,241,222,.1);--line-strong:rgba(218,241,222,.16);
+  /* Dark mode is black again (Rozh, 2026-12-04): the page and cards are neutral, green stays in the sidebar,
+     the order card and small accents. */
+  --bg:#000;--surface:#1C1C1E;--surface-2:rgba(118,118,128,.18);--ink:#FFF;--ink-soft:#98989F;--ink-faint:#8E8E93;
+  --fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);--line:rgba(255,255,255,.12);--line-strong:rgba(255,255,255,.18);
   --accent:#8EB69B;--accent-rgb:142,182,155;--accent-strong:#2F7A5F;--tint:#8EB69B;--accent-soft:rgba(142,182,155,.22);--mint-ink:#8EB69B;--ok-ink:#8EB69B;
-  --seg-on:#235347;--bar:rgba(5,31,32,.76);--menu:rgba(11,43,38,.95);--bubble:#163832;--keyboard:rgba(11,43,38,.95);--key:#235347;--key-down:#163832;
+  --seg-on:#636366;--bar:rgba(0,0,0,.72);--menu:rgba(37,37,40,.92);--bubble:#262628;--keyboard:rgba(43,43,46,.94);--key:#4A4A4D;--key-down:#2C2C2E;
   --hero:radial-gradient(90% 140% at 0% 0%,rgba(142,182,155,.22),rgba(142,182,155,0) 55%),linear-gradient(135deg,#235347 0%,#163832 50%,#0B2B26 100%);
-  --glow-tl:rgba(142,182,155,.2);
-  --wash-a:rgba(142,182,155,.16);--wash-b:rgba(35,83,71,.4);--me:linear-gradient(135deg,#2F7A5F,#163832);--me-ink:#F2FAF4;
-  --glass-card:rgba(218,241,222,.05);--glass-edge:rgba(218,241,222,.1);
-  --neon-1:#8EB69B;--neon-2:#DAF1DE;--neon-3:#5f9c7f;--card-solid:#0B2B26}
-html.dark .rico-composer{background:rgba(11,43,38,.82);border-color:rgba(218,241,222,.1)}
-@media (max-width:959px){html.dark .bottomnav{background:rgba(11,43,38,.78);border-color:rgba(218,241,222,.1)}}
+  --glow-tl:transparent;
+  --wash-a:rgba(142,182,155,.12);--wash-b:rgba(90,150,255,.08);--me:linear-gradient(135deg,#2F7A5F,#163832);--me-ink:#F2FAF4;
+  --glass-card:rgba(255,255,255,.06);--glass-edge:rgba(255,255,255,.09);
+  --neon-1:#8EB69B;--neon-2:#DAF1DE;--neon-3:#5f9c7f;--card-solid:#121214}
+html.dark .rico-composer{background:rgba(30,30,32,.72);border-color:rgba(255,255,255,.1)}
+@media (max-width:959px){html.dark .bottomnav{background:rgba(30,30,32,.72);border-color:rgba(255,255,255,.1)}}
 /* A soft light from the top corner, like light on the green (Ricotta's look only; other themes keep theirs). */
 html:not(.see-through):not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue):not(.rico-mode){background:radial-gradient(60% 45% at 0% 0%,var(--glow-tl),transparent 70%) fixed,var(--bg)}
 html:is(.theme-cosmetic,.theme-beauty){--glow-tl:transparent}
@@ -4738,7 +4740,7 @@ html .rico-intro .rico-chip-ic svg{width:20px;height:20px}
 @media (min-width:960px){
   html{--side-bg:var(--surface);--side-ink:var(--ink);--side-soft:var(--ink-soft);--side-hover:var(--fill);--notch:var(--bg);--notch-ink:var(--ink)}
   html:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#235347 0%,#163832 70%,#0B2B26 100%);--side-ink:#DAF1DE;--side-soft:#A9C9B4;--side-hover:rgba(218,241,222,.08);--notch-ink:#051F20}
-  html.dark:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#0B2B26,#082624);--notch-ink:#F2FAF4}
+  html.dark:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#163832,#0B2B26);--notch-ink:#FFF}
   html.dark:is(.theme-glass,.theme-blue){--side-bg:var(--surface)}
   html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink)}
   html:not(.see-through) .bottomnav .brand-mark{color:var(--side-ink)}
@@ -4779,4 +4781,63 @@ html .rico-intro .rico-chip-ic svg{width:20px;height:20px}
 @media (min-width:960px){
   html:not(.see-through):not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue):not(.rico-mode){background:var(--bg)}
   html.mac-shell.theme-blue:not(.see-through){background:radial-gradient(80% 55% at 50% 110%,var(--wash-a),transparent 70%) fixed,var(--bg)}
+}
+
+/* ---------- Tools in the message box (2026-12-04): a Tools button, "@name", pills for the picked ones ---------- */
+html .rico-composer{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"st st st st" "ph ph ph ph" "tp tp tp tp" "at tl tx go"}
+html .rico-composer .rico-tools-btn{grid-area:tl;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:0;border-radius:19px;background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);color:var(--ink-soft);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;transition:background-color .16s ease,transform .16s ease}
+.rico-tools-btn svg{width:17px;height:17px;flex:none}
+.rico-tools-btn[aria-expanded="true"]{background:var(--fill-strong);color:var(--ink)}
+.rico-tools-btn:active{transform:scale(.96)}
+@media (hover:hover){.rico-tools-btn:hover{background:var(--fill);color:var(--ink)}}
+@media (max-width:959px){html .rico-composer .rico-tools-btn{width:38px;padding:0;justify-content:center}.rico-tools-btn>span{display:none}}
+.rico-tool-pills{grid-area:tp;display:flex;flex-wrap:wrap;gap:6px;padding:4px 2px 6px}
+.rico-tool-pills:empty{display:none}
+.rico-tool-pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 10px;border-radius:15px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--tint);font-size:.82rem;font-weight:600;max-width:100%}
+.rico-tool-pill>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rico-tool-pill svg{width:15px;height:15px;flex:none}
+.rico-tool-pill button{width:24px;height:24px;border:0;border-radius:50%;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;opacity:.75}
+.rico-tool-pill button:hover{opacity:1;background:var(--fill)}
+.rico-tool-pill.sm{height:26px;padding:0 10px;font-size:.76rem}
+.rico-msg-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-bottom:6px}
+.rico-tools-menu{position:absolute;inset-inline-start:8px;bottom:calc(100% + 8px);z-index:40;width:min(380px,calc(100vw - 32px));max-height:440px;display:flex;flex-direction:column;padding:8px;border-radius:22px;background:var(--menu);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);box-shadow:var(--float-shadow);transform-origin:bottom left;animation:rico-tools-in .2s cubic-bezier(.22,1,.36,1)}
+html.rtl .rico-tools-menu{transform-origin:bottom right}
+@keyframes rico-tools-in{from{opacity:0;transform:translateY(6px) scale(.97)}}
+.rico-tools-q{height:40px;margin:0 0 6px;padding:0 14px;border:0;border-radius:14px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;outline:none}
+.rico-tools-list{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
+.rico-tool-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 10px;border:0;border-radius:14px;background:transparent;color:var(--ink);text-align:start;font:inherit;cursor:pointer}
+.rico-tool-row.hl{background:var(--fill)}
+@media (hover:hover){.rico-tool-row:hover{background:var(--fill)}}
+.rico-tool-ic{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--tint)}
+.rico-tool-ic svg{width:18px;height:18px}
+.rico-tool-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rico-tool-tx b{font-size:.92rem;font-weight:600}
+.rico-tool-tx small{font-size:.78rem;color:var(--ink-soft);line-height:1.3}
+.rico-tool-on{width:20px;flex:none;color:var(--tint);display:grid;place-items:center}
+.rico-tools-none{padding:14px 12px;color:var(--ink-soft);font-size:.9rem}
+.rico-tools-hint{margin:6px 10px 2px;font-size:.74rem;color:var(--ink-faint)}
+.rico-tools-menu[data-mode="mention"] .rico-tools-hint{display:none}
+
+/* A new chat on a computer: the message box sits right under the greeting, cards below it. */
+.rico-comp-spot{order:2;display:none}
+@media (min-width:960px){
+  .rico-comp-spot:has(.rico-composer){display:flex;justify-content:center;width:100%;margin:22px 0 18px}
+  .rico-comp-spot>.rico-composer{position:relative;bottom:auto;grid-column:auto;grid-row:auto;align-self:auto;justify-self:auto;margin:0;width:100%;max-width:720px;z-index:5}
+  .rico-page.empty .rico-intro>.rico-chips{margin-bottom:auto}
+}
+html .rico-composer .rico-send svg{width:18px;height:18px}
+html .rico-composer .rico-attach svg{width:21px;height:21px}
+.rico-tool-on svg,.rico-tool-pill button svg{width:14px;height:14px}
+.rico-tool-on svg{width:16px;height:16px}
+/* The list is solid so the page under it never shows through; under a box in the middle it opens downward. */
+.rico-tools-menu{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dark .rico-tools-menu{background:#1C1C1E}
+.rico-tools-menu.down{bottom:auto;top:calc(100% + 8px);transform-origin:top left;animation-name:rico-tools-down}
+html.rtl .rico-tools-menu.down{transform-origin:top right}
+@keyframes rico-tools-down{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+
+/* Mac app: while the folded icons float in their pill outside the window, the window keeps no rail. */
+@media (min-width:960px){
+  html.rail-outside.side-hidden:not(.rico-mode) #app{grid-template-columns:0 minmax(0,1fr)}
+  html.rail-outside.side-hidden:not(.rico-mode) .bottomnav{opacity:0;pointer-events:none;transition:opacity .18s ease}
 }
