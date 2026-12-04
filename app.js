@@ -1210,11 +1210,13 @@ function notchGlide(ind, active, y0, h0, y1, h1){
   const at = (top, bottom)=>({transform:`translateY(${top}px)`, height:`${bottom - top}px`});
   const lo = Math.min(y0, y1), hi = Math.max(y0 + h0, y1 + h1);
   ind.getAnimations?.().forEach(a=>a.cancel());
+  // Softer (2026-12-04.3): rounded ends that never bulge, a gentle reach and a long, calm settle.
+  const far = Math.abs(y1 - y0), reach = Math.min(.36, .26 + far / 2400);
   ind.animate?.([
-    {...at(y0, y0 + h0), easing:'cubic-bezier(.4,0,.6,1)'},
-    {...at(lo, hi), offset:.35, easing:'cubic-bezier(.22,1,.36,1)'},
+    {...at(y0, y0 + h0), easing:'cubic-bezier(.45,0,.55,1)'},
+    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.16,1,.3,1)'},
     at(y1, y1 + h1)
-  ], {duration:490});
+  ], {duration:Math.round(Math.min(640, 520 + far / 6))});
 }
 function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');

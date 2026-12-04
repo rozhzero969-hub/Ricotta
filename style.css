@@ -4745,11 +4745,12 @@ html .rico-intro .rico-chip-ic svg{width:20px;height:20px}
   html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink)}
   html:not(.see-through) .bottomnav .brand-mark{color:var(--side-ink)}
   html:not(.see-through) .bottomnav .navbtn{margin-inline-end:14px;height:44px;color:var(--side-ink)}
-  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .25s ease}
+  html:not(.see-through) .bottomnav .navbtn{transition:height 460ms var(--spring-soft),color .32s ease .06s}
+  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .32s ease .06s,transform 300ms var(--ease-out)}
   html:not(.see-through) .bottomnav .navbtn.active,html:not(.see-through) .bottomnav .navbtn.active svg{color:var(--notch-ink)}
   @media (hover:hover){html:not(.see-through) .bottomnav .navbtn:not(.active):hover{background:var(--side-hover)}}
-  html:not(.see-through) .bottomnav .nav-indicator{left:14px;right:0;background:var(--notch);border-radius:999px 0 0 999px;box-shadow:none;transition:none}
-  html.rtl:not(.see-through) .bottomnav .nav-indicator{left:0;right:14px;border-radius:0 999px 999px 0}
+  html:not(.see-through) .bottomnav .nav-indicator{left:14px;right:0;background:var(--notch);border-radius:22px 0 0 22px;box-shadow:none;transition:none}
+  html.rtl:not(.see-through) .bottomnav .nav-indicator{left:0;right:14px;border-radius:0 22px 22px 0}
   html:not(.see-through) .bottomnav .nav-indicator::before,html:not(.see-through) .bottomnav .nav-indicator::after{content:"";position:absolute;inset-inline-end:0;width:20px;height:20px;pointer-events:none;transition:opacity .2s ease}
   html:not(.see-through) .bottomnav .nav-indicator::before{top:-20px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--notch) 20px)}
   html:not(.see-through) .bottomnav .nav-indicator::after{bottom:-20px;background:radial-gradient(circle at 0 100%,transparent 19.5px,var(--notch) 20px)}
@@ -4841,3 +4842,123 @@ html.rtl .rico-tools-menu.down{transform-origin:top right}
   html.rail-outside.side-hidden:not(.rico-mode) #app{grid-template-columns:0 minmax(0,1fr)}
   html.rail-outside.side-hidden:not(.rico-mode) .bottomnav{opacity:0;pointer-events:none;transition:opacity .18s ease}
 }
+
+/* ---------- Message box, Tools list, sent tools and sources (2026-12-04.3) ----------
+   One calm card: no tinted frame, no status line and no neon ring (Rozh: "remove this ugly green").
+   On a computer the words sit on top and the buttons below, like ChatGPT and Claude; on a phone it stays
+   one row at the bottom. */
+html .rico-composer{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"ph ph ph ph" "tp tp tp tp" "at tl tx go";align-items:end;gap:4px 6px;padding:6px;padding-inline:6px;border-radius:26px;
+  background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 2px rgba(11,43,38,.04),0 12px 32px -16px rgba(11,43,38,.22);-webkit-backdrop-filter:none;backdrop-filter:none;isolation:auto;transition:border-color .2s ease,box-shadow .25s ease}
+html.dark .rico-composer{background:#1C1C1E;border-color:rgba(255,255,255,.08);box-shadow:0 14px 40px -14px rgba(0,0,0,.8)}
+html .rico-composer::before,html .rico-composer::after{content:none}
+html .rico-composer:focus-within{border-color:var(--line-strong);box-shadow:0 1px 2px rgba(11,43,38,.05),0 16px 40px -16px rgba(11,43,38,.3)}
+html.dark .rico-composer:focus-within{border-color:rgba(255,255,255,.16);box-shadow:0 16px 44px -14px rgba(0,0,0,.85)}
+.rico-comp-status{display:none}
+html .rico-composer textarea{grid-area:tx;align-self:center;padding:8px 4px;font-size:1.0625rem;line-height:1.4}
+html .rico-composer .rico-attach,html .rico-composer .rico-tools-btn{height:36px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-soft);transition:background-color .16s ease,color .16s ease,transform .14s var(--ease-out)}
+html .rico-composer .rico-attach{width:36px;margin:0}
+html .rico-composer .rico-tools-btn{border-radius:18px;padding:0 12px 0 10px;font-size:.875rem;font-weight:500}
+html .rico-composer .rico-tools-btn[aria-expanded="true"]{background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+@media (hover:hover){html .rico-composer .rico-attach:not(:disabled):hover,html .rico-composer .rico-tools-btn:hover{background:var(--fill);color:var(--ink)}}
+html .rico-composer .rico-send{width:36px;height:36px}
+html .rico-composer .rico-send svg{width:17px;height:17px}
+html .rico-composer .rico-attach svg{width:19px;height:19px}
+.rico-tool-pills{gap:6px;padding:2px 2px 2px}
+html .rico-tool-pill{height:28px;padding:0 3px 0 9px;gap:6px;border-radius:14px;background:color-mix(in srgb,var(--accent) 11%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent);color:var(--tint);font-size:.8125rem;font-weight:600}
+html .rico-tool-pill svg{width:14px;height:14px}
+html .rico-tool-pill button{width:22px;height:22px}
+@media (max-width:959px){html .rico-composer .rico-tools-btn{width:36px;padding:0;justify-content:center}}
+@media (min-width:960px){
+  html .rico-composer{grid-template-areas:"ph ph ph ph" "tx tx tx tx" "at tl tp go";padding:10px;padding-top:12px;gap:6px 6px;border-radius:28px}
+  html .rico-composer textarea{align-self:stretch;min-height:28px;padding:2px 8px 8px;font-size:1rem;line-height:1.5}
+  html .rico-composer .rico-tool-pills{align-self:center;padding:0 2px;min-width:0}
+  html .rico-composer .rico-send{justify-self:end}
+}
+
+/* The Tools list: search with an icon, three small groups, one line under each name, a round tick. */
+.rico-tools-menu{width:min(360px,calc(100vw - 24px));padding:6px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:0 2px 6px rgba(11,43,38,.06),0 26px 60px -22px rgba(11,43,38,.38)}
+html.dark .rico-tools-menu{background:#1C1C1E;border-color:rgba(255,255,255,.08);box-shadow:0 26px 60px -16px rgba(0,0,0,.9)}
+.rico-tools-search{position:relative;display:flex;align-items:center;margin:2px 2px 2px;flex:none}
+.rico-tools-search svg{position:absolute;inset-inline-start:12px;width:17px;height:17px;color:var(--ink-faint);pointer-events:none}
+.rico-tools-search .rico-tools-q{flex:1;min-width:0;height:40px;margin:0;padding:0 12px;padding-inline-start:38px;border-radius:12px}
+.rico-tools-group{padding:12px 12px 4px;font-size:.72rem;font-weight:600;letter-spacing:.02em;color:var(--ink-faint)}
+.rico-tools-list>.rico-tools-group:first-child{padding-top:6px}
+.rico-tool-row{min-height:48px;padding:7px 10px;gap:12px;border-radius:12px}
+.rico-tool-ic{width:32px;height:32px;border-radius:10px;background:var(--fill);color:var(--ink-soft);transition:background-color .16s ease,color .16s ease}
+.rico-tool-ic svg{width:17px;height:17px}
+.rico-tool-row.picked .rico-tool-ic{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--tint)}
+.rico-tool-tx b{font-size:.9rem;font-weight:600;line-height:1.25}
+.rico-tool-tx small{font-size:.76rem;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rico-tool-on{width:22px;height:22px;border-radius:50%;background:var(--accent-strong);color:#fff;opacity:0;transform:scale(.6);transition:opacity .16s ease,transform .22s var(--ease-out)}
+html.dark .rico-tool-on{background:var(--accent);color:#000}
+.rico-tool-row.picked .rico-tool-on{opacity:1;transform:none}
+.rico-tool-on svg{width:13px;height:13px}
+.rico-tools-hint{margin:4px 6px 2px;padding:8px 6px 2px;border-top:1px solid var(--line);font-size:.74rem;color:var(--ink-faint)}
+@media (prefers-reduced-motion:reduce){.rico-tool-on{transition:none}}
+
+/* A sent message's tools: one quiet line above the bubble. */
+.rico-msg.me:has(.rico-msg-tools){flex-direction:column;align-items:flex-end;gap:5px}
+.rico-msg-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;margin:0;padding:0 6px;max-width:min(82%,560px)}
+.rico-msg-tool{display:inline-flex;align-items:center;gap:5px;font-size:.75rem;font-weight:500;color:var(--ink-faint)}
+.rico-msg-tool svg{width:13px;height:13px;flex:none;color:var(--tint)}
+
+/* Sources: each site's own icon, its name and the page title. */
+.rico-sources{gap:6px;margin-top:10px}
+html .rico-source{min-height:0;max-width:250px;gap:8px;padding:6px;padding-inline-end:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:none;font-weight:400;transition:background-color .16s ease,border-color .16s ease}
+@media (hover:hover){html .rico-source:hover{border-color:var(--line-strong);background:var(--fill)}}
+html.dark .rico-source{background:#1C1C1E}
+html .rico-source-ic{width:26px;height:26px;border-radius:8px;background:var(--fill);color:var(--ink-soft);overflow:hidden;font-size:.72rem}
+html .rico-source-ic.has-img{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.rico-source-ic img{width:18px;height:18px;object-fit:contain;display:block}
+.rico-source-tx{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.rico-source-tx .rico-source-site{font-size:.78rem;font-weight:600;color:var(--ink)}
+.rico-source-tx small{font-size:.72rem;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rico-tools-q::-webkit-search-cancel-button,.rico-tools-q::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+@media (max-width:959px){html .rico-composer textarea{font-size:1rem}html .rico-composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (min-width:960px){.rico-tools-menu{width:min(390px,calc(100vw - 24px))}}
+
+/* ---------- The month at a glance (History, 2026-12-04.3) ----------
+   A grade ring that fills with the share of days that had orders, the month as a strip of days, four facts
+   and one line worth a look. */
+.report-card.pulse{flex-direction:column;align-items:stretch;gap:14px;padding:16px;margin:0 0 16px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:0 1px 2px rgba(11,43,38,.04),0 16px 36px -26px rgba(11,43,38,.4);transition:transform .2s var(--ease-out),border-color .2s ease}
+html.dark .report-card.pulse{background:#121214;border-color:rgba(255,255,255,.08);box-shadow:none}
+@media (hover:hover){.report-card.pulse:hover{background:var(--surface);border-color:var(--line-strong)}html.dark .report-card.pulse:hover{background:#121214}}
+.report-card.pulse:active{transform:scale(.99)}
+.pulse-top{display:flex;align-items:center;gap:14px}
+.report-card .pulse-ring{--ring:#1F8A52;width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ring) calc(var(--p) * 1turn),color-mix(in srgb,var(--ring) 15%,transparent) 0)}
+.report-card .pulse-ring.grade-B{--ring:#2873B8}
+.report-card .pulse-ring.grade-C{--ring:#C27A12}
+.report-card .pulse-ring.grade-D{--ring:#C2483F}
+html.dark .report-card .pulse-ring{--ring:#4CC184}
+html.dark .report-card .pulse-ring.grade-B{--ring:#5AA9F0}
+html.dark .report-card .pulse-ring.grade-C{--ring:#F2A93B}
+html.dark .report-card .pulse-ring.grade-D{--ring:#F07A72}
+.pulse-ring b{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--ring);font-family:var(--font-round);font-size:1.2rem;font-weight:700}
+html.dark .pulse-ring b{background:#121214}
+.pulse-head{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pulse-head b{font-size:1.0625rem;font-weight:650;color:var(--ink)}
+.pulse-head span{font-size:.8125rem;color:var(--ink-soft)}
+.pulse-go{width:18px;height:18px;flex:none;color:var(--ink-faint)}
+html.rtl .pulse-go{transform:scaleX(-1)}
+.pulse-days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;height:28px}
+.pulse-days i{border-radius:5px;background:var(--fill)}
+.pulse-days i.l1{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+.pulse-days i.l2{background:color-mix(in srgb,var(--accent) 62%,transparent)}
+.pulse-days i.l3{background:var(--accent-strong)}
+html.dark .pulse-days i.l3{background:var(--accent)}
+.pulse-days i.later{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.pulse-days i.today{outline:2px solid var(--ink);outline-offset:1.5px}
+.pulse-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pulse-fact{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+html.dark .pulse-fact{background:rgba(255,255,255,.05)}
+.pulse-fact small{font-size:.72rem;font-weight:500;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pulse-fact b{font-size:.95rem;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pulse-fact b em{font-style:normal;font-weight:500;font-size:.8rem;color:var(--ink-soft)}
+.pulse-fact .up{color:#1F8A52}.pulse-fact .down{color:#C2483F}
+html.dark .pulse-fact .up{color:#5FD38D}html.dark .pulse-fact .down{color:#FF7A70}
+.pulse-note{display:block;margin:0;padding:9px 12px;border-radius:12px;font-size:.8125rem;font-weight:500;line-height:1.35;color:var(--ink)}
+.pulse-note.quiet{background:color-mix(in srgb,#F2A93B 15%,transparent)}
+.pulse-note.fresh{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+@media (max-width:700px){.pulse-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.pulse-days{gap:2px;height:24px}.pulse-days i{border-radius:4px}}
+.pulse-panel .pulse-facts{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+.pulse-panel .pulse-note+.pulse-note{margin-top:8px}

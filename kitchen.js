@@ -367,13 +367,61 @@ function reportData(){
   return {...summary, top:tally.slice(0, 5),
     suppliers:[...sup.values()].sort((a, b)=>b.n - a.n).slice(0, 4), who, busiest:busiestWeekday()};
 }
+/* The month at a glance (2026-12-04.3, Rozh: "surprise me, show data that's useful or interesting").
+   A ring that fills as more days have orders, the month as a strip of days (darker = more orders, today
+   ringed), and four things worth knowing: what went out most, the usual time orders are sent, the busiest
+   weekday and this month against last month by the same day. Under them, the regulars from last month not
+   ordered yet (worth a look), or else what is new this month. Everything comes from History (60 days). */
+function monthPulse(){
+  const s = monthReportSummary(), orders = thisMonthOrders(), tally = itemTally();
+  const mins = orders.map(h=>{ const [hh, mm] = BAGHDAD_HM.format(new Date(h.date)).split(':').map(Number); return hh * 60 + mm; }).sort((a, b)=>a - b);
+  const usual = mins.length >= 2 ? Math.round(mins[mins.length >> 1] / 5) * 5 : null;
+  const prevKey = prevMonthKey(), prev = state.history.filter(h=>erbilDate(h.date).startsWith(prevKey));
+  const prevBy = prev.filter(h=>Number(erbilDate(h.date).slice(8)) <= s.elapsed).length;
+  const tallyOf = list=>{ const m = new Map(); list.forEach(h=>(h.entries || []).forEach(e=>(e.items || []).forEach(it=>{ const k = it.itemId || it.name; if(!k) return; const x = m.get(k) || {name:state.items.find(i=>i.id === it.itemId)?.name || it.name, n:0}; x.n++; m.set(k, x); }))); return m; };
+  const now = tallyOf(orders), before = tallyOf(state.history.filter(h=>!erbilDate(h.date).startsWith(s.month))), last = tallyOf(prev);
+  const fresh = before.size ? [...now.entries()].filter(([k])=>!before.has(k)).map(([, x])=>x.name) : [];
+  const quiet = s.elapsed >= 5 ? [...last.entries()].filter(([k, x])=>x.n >= 2 && !now.has(k)).sort((a, b)=>b[1].n - a[1].n).map(([, x])=>x.name) : [];
+  return {...s, top:tally[0] || null, usual, busiest:orders.length >= 3 ? busiestWeekday() : -1, prevKey:prev.length ? prevKey : '', delta:prev.length ? orders.length - prevBy : null, fresh, quiet};
+}
+const pulseTime = m=>formatIraqDateTime(new Date(Date.UTC(2026, 0, 1, Math.floor(m / 60) - 3, m % 60)), {hour:'numeric', minute:'2-digit'});
+const pulseMonth = key=>{ const [y, m] = key.split('-').map(Number); return formatIraqDateTime(new Date(Date.UTC(y, m - 1, 15, 9)), {month:'long'}); };
+const pulseList = names=>names.slice(0, 3).join(state.lang === 'en' ? ', ' : '، ') + (names.length > 3 ? ' +' + (names.length - 3) : '');
+function pulseFacts(d){
+  const facts = [];
+  if(d.top) facts.push([t('reportTop'), `<span dir="auto">${esc(d.top.name)}</span>`, esc(t('reportTimes')(d.top.times))]);
+  if(d.usual != null) facts.push([t('reportUsual'), esc(pulseTime(d.usual)), '']);
+  if(d.busiest >= 0) facts.push([t('reportBusiest'), esc(weekdayName(d.busiest)), '']);
+  if(d.delta != null) facts.push([t('reportVsLabel')(pulseMonth(d.prevKey)), `<span class="${d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : ''}">${esc(t('reportVsValue')(d.delta))}</span>`, '']);
+  return facts;
+}
+function pulseNote(d){
+  return d.quiet.length ? {cls:'quiet', text:t('reportQuietItems')(pulseList(d.quiet))} : d.fresh.length ? {cls:'fresh', text:t('reportNewItems')(pulseList(d.fresh))} : null;
+}
+/* In the full report: the usual time and last month by this day, and the items worth a look. */
+function pulsePanel(){
+  const p = monthPulse(), facts = pulseFacts(p).filter(([label])=>label !== t('reportTop') && label !== t('reportBusiest')), note = pulseNote(p);
+  if(!facts.length && !note) return '';
+  return `<div class="report-panel pulse-panel"><div class="report-sec-title">${esc(t('reportWorth'))}</div>
+    ${facts.length ? `<div class="pulse-facts">${facts.map(([label, value])=>`<div class="pulse-fact"><small>${esc(label)}</small><b>${value}</b></div>`).join('')}</div>` : ''}
+    ${[p.quiet.length ? ['quiet', t('reportQuietItems')(pulseList(p.quiet))] : null, p.fresh.length ? ['fresh', t('reportNewItems')(pulseList(p.fresh))] : null].filter(Boolean).map(([cls, text])=>`<p class="pulse-note ${cls}" dir="auto">${esc(text)}</p>`).join('')}
+  </div>`;
+}
 function renderReportCard(){
   if(!thisMonthOrders().length) return '';
-  const d = reportData();
-  return `<button type="button" class="report-card" id="reportOpen">
-    <span class="report-grade grade-${esc(d.grade.replace('+','p'))}">${esc(d.grade)}</span>
-    <span class="report-card-text"><b>${esc(t('reportTitle')(monthName()))}</b><span>${esc(t('reportGradeHint')(d.days, d.elapsed))} · ${d.orders} ${esc(t('reportOrders').toLowerCase())}</span>${lastMonthLine() ? `<small>${esc(lastMonthLine())}</small>` : ''}</span>
-    ${ricoFace('happy', 'rico-sm')}
+  const d = monthPulse(), ratio = Math.min(1, d.days / Math.max(1, d.elapsed)), max = Math.max(1, ...d.daily);
+  const cells = d.daily.map((n, i)=>{ const day = i + 1, lvl = !n ? 0 : Math.min(3, Math.ceil(n / max * 3));
+    return `<i class="l${lvl}${day > d.elapsed ? ' later' : ''}${day === d.elapsed ? ' today' : ''}" style="--i:${i}"></i>`; }).join('');
+  const facts = pulseFacts(d), note = pulseNote(d);
+  return `<button type="button" class="report-card pulse" id="reportOpen" aria-label="${esc(t('reportOpen'))}: ${esc(t('reportTitle')(monthName()))}">
+    <span class="pulse-top">
+      <span class="pulse-ring grade-${esc(d.grade.replace('+','p'))}" style="--p:${ratio.toFixed(3)}"><b>${esc(d.grade)}</b></span>
+      <span class="pulse-head"><b>${esc(t('reportTitle')(monthName()))}</b><span>${esc(t('reportGradeHint')(d.days, d.elapsed))} · ${d.orders} ${esc(t('reportOrders').toLowerCase())}</span></span>
+      <svg class="pulse-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </span>
+    <span class="pulse-days" aria-hidden="true">${cells}</span>
+    ${facts.length ? `<span class="pulse-facts">${facts.map(([label, value, sub])=>`<span class="pulse-fact"><small>${esc(label)}</small><b>${value}${sub ? ` <em>${sub}</em>` : ''}</b></span>`).join('')}</span>` : ''}
+    ${note ? `<span class="pulse-note ${note.cls}" dir="auto">${esc(note.text)}</span>` : ''}
   </button>`;
 }
 /* The report card, full screen (2026-12-03): this month, any past month (from the month archive) or all
@@ -442,6 +490,7 @@ function openReportSheet(){
       </div>
       <div class="report-grid">
         ${d.live ? `<div class="report-panel">${monthChartHtml()}${trendsHtml()}</div>` : ''}
+        ${d.live ? pulsePanel() : ''}
         ${d.top.length ? `<div class="report-panel"><div class="report-sec-title">${esc(t('reportTop'))}</div>${d.top.map(x=>`<div class="report-bar"><span dir="auto">${esc(x.name)}</span><i style="--w:${Math.round(x.times/maxTop*100)}%"></i><b>${esc(t('reportTimes')(x.times))}</b></div>`).join('')}</div>` : ''}
         ${d.suppliers.length ? `<div class="report-panel"><div class="report-sec-title">${esc(t('reportSuppliers'))}</div><div class="report-chips">${d.suppliers.map(x=>`<span>${esc(x.name)} <b>${x.n}</b></span>`).join('')}</div></div>` : ''}
         ${people.length ? `<div class="report-panel"><div class="report-sec-title">${esc(t('reportWho'))}</div><div class="report-who">${people.map(([k, n], i)=>`<i class="${['r','y','a'][i] || 'a'}" style="--w:${Math.round(n/total*100)}%"></i>`).join('')}</div><div class="report-who-names">${people.map(([k, n])=>`<span>${esc(accountLabel(k))} ${n}</span>`).join('')}</div>
