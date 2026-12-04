@@ -2,7 +2,7 @@ import AppKit
 
 /// Only these theme and icon names reach the page or the Dock; they match sounds.js (MAC_THEMES, MAC_ICONS).
 func checkChoices() {
-    expect(AppTheme.allCases.map(\.rawValue) == ["ricotta", "cosmetic", "beauty", "glass"], "the four themes")
+    expect(AppTheme.allCases.map(\.rawValue) == ["ricotta", "cosmetic", "beauty", "glass", "blue"], "the five themes")
     for old in ["graphite", "ocean", "rose", "sand", "midnight", "discord", "", "<b>"] { expect(AppTheme(rawValue: old) == nil, "no theme \(old)") }
     let icons = ["ricotta", "ricotta-cheese", "ricotta-word", "cosmetic-ink", "cosmetic-pearl", "cosmetic-signature", "beauty-feather", "beauty-gold", "beauty-signature"]
     expect(AppIconChoice.allCases.map(\.rawValue) == icons, "default and the eight supplied icons")
@@ -13,10 +13,10 @@ func checkChoices() {
         expect(FileManager.default.fileExists(atPath: "mac-icons/\(icon.rawValue).png"), "website preview for \(icon.rawValue)")
     }
     let sounds = (try? String(contentsOfFile: "sounds.js", encoding: .utf8)) ?? ""
-    expect(sounds.contains("const MAC_THEMES = ['ricotta','cosmetic','beauty','glass'];"), "same theme names in the web app")
+    expect(sounds.contains("const MAC_THEMES = ['ricotta','cosmetic','beauty','glass','blue'];"), "same theme names in the web app")
     for icon in icons { expect(sounds.contains("'" + icon + "'"), "web support for " + icon) }
     // The View menu and Settings list the icons in the same groups and order.
     let groups = AppTheme.allCases.map { theme in AppIconChoice.allCases.filter { $0.group == theme }.map { "'\($0.rawValue)'" }.joined(separator: ",") }.filter { !$0.isEmpty }
     expect(sounds.contains("const MAC_ICON_GROUPS = [[" + groups.joined(separator: "],[") + "]];"), "same icon groups in the web app")
-    print("PASS (Mac): four themes and nine bundled icons")
+    print("PASS (Mac): five themes and nine bundled icons")
 }

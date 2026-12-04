@@ -1137,7 +1137,7 @@ function renderBottomNav(){
   const more = moreViews();
   // On a computer the tab bar is the sidebar, with the ricotta mark at its top. More exists only when
   // there are more than four screens.
-  return `<nav class="bottomnav" style="--n:${state.tabs.length + (more.length ? 1 : 0)}" aria-label="${esc(t('workspaceLabel'))}"><div class="brand nav-brand" aria-hidden="true"><span class="brand-mark">${'ricotta'}</span><span class="dot"></span></div><button type="button" class="side-toggle" data-side-toggle aria-label="${esc(t('sideHide'))}" title="${esc(t('sideHide'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><span class="nav-indicator" aria-hidden="true"></span>${state.tabs.map(button).join('')}${more.length ? `<button type="button" class="navbtn nav-more-btn" id="navMoreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMore">${ICON_MORE}<span>${esc(t('more'))}</span></button><div class="nav-more" id="navMore" role="group" aria-label="${esc(t('more'))}">${more.map(button).join('')}</div>` : ''}</nav>`;
+  return `<nav class="bottomnav" style="--n:${state.tabs.length + (more.length ? 1 : 0)}" aria-label="${esc(t('workspaceLabel'))}"><div class="brand nav-brand" aria-hidden="true"><span class="brand-mark">${'ricotta'}</span><span class="dot"></span></div><button type="button" class="side-toggle side-fold" data-side-toggle aria-label="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))}" title="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))} (${sideKeysText()})">${ICON_SIDE_CHEV}</button><span class="nav-indicator" aria-hidden="true"></span>${state.tabs.map(button).join('')}${more.length ? `<button type="button" class="navbtn nav-more-btn" id="navMoreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMore">${ICON_MORE}<span>${esc(t('more'))}</span></button><div class="nav-more" id="navMore" role="group" aria-label="${esc(t('more'))}">${more.map(button).join('')}</div>` : ''}</nav>`;
 }
 function renderManageNav(){
   return `<div class="manage-nav"><nav class="manage-sections" aria-label="${esc(t('catalog'))}">${[['manage','items'],['suppliers','suppliers'],['units','units']].filter(([v])=>canOpen(v)).map(([v,k])=>`<button type="button" class="manage-section ${(state.view==='itemsAdmin'?'manage':state.view)===v?'active':''}" data-manage-view="${v}" aria-current="${(state.view==='itemsAdmin'?'manage':state.view)===v?'page':'false'}">${esc(t(k))}</button>`).join('')}</nav></div>`;
@@ -1147,10 +1147,18 @@ function renderManageNav(){
 const ICON_SIDEBAR = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M9 4.5v15"/></svg>`;
 /* The sidebar key as words for a tooltip (⌘\\ on a Mac, Ctrl+\\ elsewhere, or the key chosen in Settings). */
 const sideKeysText = ()=>{ const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent); return rrKeyOf('sidebar').split('+').map(p=>p === 'Mod' ? (mac ? '⌘' : 'Ctrl') : p === 'Alt' ? (mac ? '⌥' : 'Alt') : p === 'Shift' ? '⇧' : p === 'Backslash' ? '\\' : p.replace(/^(Key|Digit)/, '')).join(mac ? '' : '+'); };
+/* The fold arrow in the sidebar (computers): folded, the sidebar keeps its tabs as round icons. */
+const ICON_SIDE_CHEV = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>`;
+const sideFolded = ()=>document.documentElement.classList.contains('side-hidden');
 function setSidebarHidden(hide){
   document.documentElement.classList.toggle('side-hidden', hide);
   lset('sideHidden', hide || null);
-  setTimeout(()=>placeNavIndicator(), 320);
+  const fold = document.querySelector('.bottomnav .side-fold');
+  if(fold){ const label = t(hide ? 'sideShow' : 'sideHide') + ' (' + sideKeysText() + ')'; fold.setAttribute('aria-label', t(hide ? 'sideShow' : 'sideHide')); fold.title = label; }
+  // The notch follows the sidebar as it folds or opens, then settles on its tab.
+  const ind = document.querySelector('.bottomnav .nav-indicator');
+  if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ placeNavIndicator({still:true}); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  setTimeout(()=>placeNavIndicator({still:true}), 460);
 }
 if(lget('sideHidden')) document.documentElement.classList.add('side-hidden');
 document.addEventListener('click', e=>{ if(e.target.closest('[data-side-toggle]')) setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); });
@@ -1173,7 +1181,20 @@ function markActiveNav(){
   });
 }
 function barButtons(nav){ return [...nav.querySelectorAll(':scope > .navbtn')]; }
-function placeNavIndicator(){
+const navNotch = {y:null, h:null};
+function notchGlide(ind, active, y0, h0, y1, h1){
+  const down = y1 > y0, d = y1 - y0;
+  // Top and bottom edges move on their own: the leading edge arrives first.
+  const at = (top, bottom)=>({transform:`translateY(${top}px)`, height:`${bottom - top}px`});
+  const frames = down
+    ? [at(y0, y0 + h0), {...at(y0 + d * .22, y1 + h1 + 3), offset:.42}, {...at(y1 - 2, y1 + h1), offset:.78}, at(y1, y1 + h1)]
+    : [at(y0, y0 + h0), {...at(y1 - 3, y0 + h0 + d * .22), offset:.42}, {...at(y1, y1 + h1 + 2), offset:.78}, at(y1, y1 + h1)];
+  ind.getAnimations?.().forEach(a=>a.cancel());
+  ind.animate?.(frames, {duration:Math.min(620, 380 + Math.abs(d) * .5), easing:'cubic-bezier(.22,1,.36,1)'});
+  const icon = active.querySelector('svg, .rico-ic-orb');
+  icon?.animate?.([{transform:'scale(1)'}, {transform:'scale(1.22) rotate(-6deg)', offset:.45}, {transform:'scale(.96)', offset:.75}, {transform:'scale(1)'}], {duration:460, delay:120, easing:'cubic-bezier(.22,1,.36,1)'});
+}
+function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
   if(!nav || !ind) return;
   markActiveNav();
@@ -1193,8 +1214,14 @@ function placeNavIndicator(){
   if(!phone){
     // Measured against the bar itself: rows inside the "more" group have another offset parent, so
     // offsetTop put the highlight at the top when a screen was opened from search, Ricotta Assistant or Admin.
-    ind.style.setProperty('--iy', (active.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop)+'px');
-    ind.style.setProperty('--ih', active.offsetHeight+'px');
+    const y = active.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop, h = active.offsetHeight;
+    const was = navNotch.y, wasH = navNotch.h;
+    ind.style.setProperty('--iy', y+'px');
+    ind.style.setProperty('--ih', h+'px');
+    navNotch.y = y; navNotch.h = h;
+    // Moving to another tab, the notch stretches like a drop of water: its front edge runs ahead to the
+    // new tab, the back edge follows a moment later, then it settles; the new tab's icon gives a small pop.
+    if(!first && !opts.still && was != null && Math.abs(was - y) > 2 && !reducedMotion()) notchGlide(ind, active, was, wasH, y, h);
   }else{
     // The tabs share the bar equally, so the lens is placed by its position (see .nav-indicator): it
     // stays on its tab while the bar itself grows or shrinks.
@@ -2033,7 +2060,7 @@ function syncAppearance(){
   // Green behind the loading screen, Welcome back and a phone's sign-in (its map reaches the top).
   const splash = document.documentElement.classList.contains('booting') || !!document.getElementById('welcome')
     || (!state.account && matchMedia('(max-width:959px)').matches);
-  const color = splash ? '#14382C' : dark ? '#000000' : '#F2F2F7';
+  const color = splash ? '#0B2B26' : dark ? '#051F20' : '#EEF5F0';
   // A Home Screen app can keep the colour it opened with when the tag only changes, so the tag is
   // replaced with a new one.
   if(meta && meta.content !== color){

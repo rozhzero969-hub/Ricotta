@@ -34,25 +34,25 @@
   --ink:#000;                       /* text */
   --ink-soft:#6E6E73;               /* secondary text (readable on white and on the page) */
   --ink-faint:#8E8E93;              /* hints and placeholders */
-  --deep:#14382C;                   /* the ricotta wordmark */
+  --deep:#0B2B26;                   /* the ricotta wordmark */
   --deep-dark:#0D281F;
   --deep-rgb:60,60,67;              /* Apple's gray: fills and lines are this at low strength */
   --deepd-rgb:13,40,31;
   --shade-rgb:0,0,0;
-  --accent:#34C27A;                 /* the logo dot, switches, progress */
-  --accent-rgb:52,194,122;
-  --on-dark:#34C27A;                /* the accent on the dark green cards */
-  --accent-strong:#1F7A4D;          /* filled buttons, the chosen filter, + */
-  --tint:#1F7A4D;                   /* tinted text and icons: links, plain buttons, the chosen tab */
-  --accent-soft:rgba(52,194,122,.16);   /* the chosen tab's highlight */
-  --mint-ink:#1F7A4D;
+  --accent:#2F7A5F;                 /* the logo dot, switches, progress */
+  --accent-rgb:47,122,95;
+  --on-dark:#2F7A5F;                /* the accent on the dark green cards */
+  --accent-strong:#235347;          /* filled buttons, the chosen filter, + */
+  --tint:#235347;                   /* tinted text and icons: links, plain buttons, the chosen tab */
+  --accent-soft:rgba(47,122,95,.16);   /* the chosen tab's highlight */
+  --mint-ink:#235347;
 
   --t-eyebrow:#A9D4BC;--t-word:#D6ECDF;--t-sub:#BDD3C6;--t-foot:#BFD9CA;--t-bright:#9BEFC3;
   --tab-ink:#3C3C43;--tab-ink2:#6E6E73;
 
   --red:#FF3B30;                    /* Apple's red: delete, sign out */
   --ok:#34C759;                     /* online */
-  --ok-ink:#1F7A4D;
+  --ok-ink:#235347;
   --ok-rgb:52,199,89;
   --clay:#FF3B30;
   --clay-ink:#D70015;               /* red text, readable on white */
@@ -73,7 +73,7 @@
   --bar:rgba(242,242,247,.8);       /* the translucent top bar */
   --menu:rgba(250,250,252,.94);     /* menus and sheets: translucent, still readable at a glance */
   --float-shadow:0 12px 40px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.06);
-  --hero:#16402F;
+  --hero:#163832;
   /* Apple's motion: quick to respond, settling without a bounce. */
   --ease:cubic-bezier(.25,.1,.25,1);
   --ease-out:cubic-bezier(.23,1,.32,1);
@@ -268,18 +268,18 @@ html.rtl .send-go svg{transform:scaleX(-1)}
    One satellite picture of the street around the kitchen with Ricotta's pin and two soft rings. The
    picture is placed so the pin sits at --mx/--my, zoomed by --mz (the pin keeps its size). "green"
    turns it into Ricotta's green: gray first, then the green laid over as a colour. */
-.rmap{position:relative;overflow:hidden;isolation:isolate;background:#14382C}
+.rmap{position:relative;overflow:hidden;isolation:isolate;background:#0B2B26}
 .rmap-world{position:absolute;left:calc(var(--mx,50%) - 813px);top:calc(var(--my,50%) - 870px);width:1792px;height:1792px;direction:ltr;
   transform-origin:813px 870px;scale:var(--mz,1);pointer-events:none;transition:translate 620ms cubic-bezier(.2,.8,.2,1)}
 .rmap.dragging .rmap-world{transition:none}
 .rmap-world img{display:block;width:1792px;height:1792px;max-width:none;-webkit-user-drag:none;user-select:none}
 .rmap.green .rmap-world img{filter:grayscale(1) contrast(1.15) brightness(1.02)}
-.rmap-tint{position:absolute;inset:0;background:#1F7A4D;mix-blend-mode:color}
+.rmap-tint{position:absolute;inset:0;background:#235347;mix-blend-mode:color}
 .rmap-pin{position:absolute;left:813px;top:870px;width:0;height:0;scale:calc(1 / var(--mz,1))}
 .rmap-pin i{position:absolute;left:-28px;top:-28px;width:56px;height:56px;border-radius:50%;border:2px solid var(--accent);animation:mapRing 2.8s cubic-bezier(.2,.8,.2,1) infinite}
 .rmap-pin i+i{animation-delay:1.4s}
-.rmap-pin b{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 0 0 7px rgba(52,194,122,.25),0 4px 16px rgba(0,0,0,.4)}
-.rmap-pin span{position:absolute;left:0;bottom:24px;translate:-50% 0;white-space:nowrap;padding:6px 12px;border-radius:999px;background:#fff;color:#14382C;font-size:.8125rem;font-weight:600;line-height:1.2;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.rmap-pin b{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;background:var(--accent);border:4px solid #fff;box-shadow:0 0 0 7px rgba(47,122,95,.25),0 4px 16px rgba(0,0,0,.4)}
+.rmap-pin span{position:absolute;left:0;bottom:24px;translate:-50% 0;white-space:nowrap;padding:6px 12px;border-radius:999px;background:#fff;color:#0B2B26;font-size:.8125rem;font-weight:600;line-height:1.2;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 @keyframes mapRing{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.5);opacity:0}}
 @keyframes mapSettle{from{scale:var(--mz-from,calc(var(--mz,1) * 1.08))}}
 @keyframes loginRise{from{transform:translateY(14px);opacity:0}}
@@ -292,14 +292,14 @@ html.rtl .send-go svg{transform:scaleX(-1)}
    with the wordmark, the date and Directions, then a sheet that rises over it with "Sign in", six boxes
    and near-square number keys low on the screen. A computer: the green map fills one half (it can be
    moved a little), the other half holds only the six boxes, typed on the keyboard. */
-.login-wrap{--l-bg:#FFF;--l-title:#14382C;--l-line:#E3E8E5;--l-box:#FFF;--l-key:#F2F3F2;--l-key-ink:#14382C;--l-accent:#1F7A4D;--l-ring:rgba(31,122,77,.18);--l-pill:rgba(31,122,77,.1);--l-pill-ink:#17603C;
+.login-wrap{--l-bg:#FFF;--l-title:#0B2B26;--l-line:#E3E8E5;--l-box:#FFF;--l-key:#F2F3F2;--l-key-ink:#0B2B26;--l-accent:#235347;--l-ring:rgba(31,122,77,.18);--l-pill:rgba(31,122,77,.1);--l-pill-ink:#17603C;
   min-height:100dvh;display:flex;flex-direction:column;background:var(--l-bg)}
-html.dark .login-wrap{--l-bg:#000;--l-title:#FFF;--l-line:#262A28;--l-box:#0F1110;--l-key:#1A1C1B;--l-key-ink:#FFF;--l-accent:#34C27A;--l-ring:rgba(52,194,122,.25);--l-pill:rgba(52,194,122,.16);--l-pill-ink:#4CD38D}
+html.dark .login-wrap{--l-bg:#000;--l-title:#FFF;--l-line:#262A28;--l-box:#0F1110;--l-key:#1A1C1B;--l-key-ink:#FFF;--l-accent:#2F7A5F;--l-ring:rgba(47,122,95,.25);--l-pill:rgba(47,122,95,.16);--l-pill-ink:#8EB69B}
 html:has(.login-wrap){background:#FFF}
 html.dark:has(.login-wrap){background:#000}
 /* iPhone Safari tints its bars (above and below the page) from the page's own background: on a phone
    that is the green of the map, so no white band shows above it (the sign-in itself stays white or black). */
-@media (max-width:959px){html:has(.login-wrap),html.dark:has(.login-wrap),html:has(#welcome){background:#14382C}}
+@media (max-width:959px){html:has(.login-wrap),html.dark:has(.login-wrap),html:has(#welcome){background:#0B2B26}}
 .login-map{flex:none;height:clamp(196px,calc(100dvh - 500px),352px);touch-action:none;--mx:50%;--my:57%;--mz:.78}
 .login-map .rmap-world{animation:mapSettle 1.6s cubic-bezier(.2,.8,.2,1) both;will-change:transform}   /* its own layer: dragging never repaints the picture */
 .login-map-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(14,40,31,.92) 0%,rgba(14,40,31,.45) 26%,rgba(14,40,31,.1) 52%,rgba(14,40,31,.35) 82%,rgba(14,40,31,.8) 100%)}
@@ -1312,8 +1312,8 @@ html.dark{
   --bar:rgba(0,0,0,.72);--menu:rgba(37,37,40,.92);--bubble:#262628;
   --keyboard:rgba(43,43,46,.94);--key:#4A4A4D;--key-down:#2C2C2E;
   --float-shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 .5px rgba(255,255,255,.08);
-  --tint:#4CD38D;--accent-soft:rgba(52,194,122,.22);
-  --mint-ink:#4CD38D;--ok-ink:#4CD38D;--ok:#30D158;--red:#FF453A;--clay:#FF453A;
+  --tint:#8EB69B;--accent-soft:rgba(47,122,95,.22);
+  --mint-ink:#8EB69B;--ok-ink:#8EB69B;--ok:#30D158;--red:#FF453A;--clay:#FF453A;
   --tab-ink:#D1D1D6;--tab-ink2:#98989F;--clay-ink:#FF6961;
   color-scheme:dark}
 html.dark .rico-composer{background:rgba(30,30,32,.72);border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 30px rgba(0,0,0,.5)}
@@ -1762,7 +1762,7 @@ kbd{min-width:26px;height:26px;padding:0 7px;border-radius:7px;display:inline-gr
 .settings-row>span{flex:1;min-width:0}
 .settings-row:not(:disabled):active{transform:none;background:var(--fill-strong)}
 .chat-owner{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 .75rem var(--font-round);background:linear-gradient(180deg,#A5ABB8,#858994)}
-.chat-owner.r{background:linear-gradient(180deg,#2E9C64,#1F7A4D)}
+.chat-owner.r{background:linear-gradient(180deg,#2F7A5F,#235347)}
 /* The rows stretch their title; the owner's badge stays a small circle like the account button. */
 .rico-hist-open .chat-owner{flex:0 0 26px;width:26px;height:26px;overflow:visible;white-space:normal}
 .rico-hist-open{flex-wrap:wrap;row-gap:0}
@@ -3045,7 +3045,7 @@ html.dark.app-shell.rico-drawer-on,html.dark.app-shell.rico-drawer-on body{backg
 .setting-demo .order-hero .hero-sub{display:block}
 .demo-simple .demo-compare>div+div .hero-sub{display:none}
 .demo-modes>div{padding:5px;border-radius:10px;background:var(--demo-bg);color:var(--ink)}
-.demo-light{color-scheme:light;--demo-bg:#f2f2f7;--surface:#fff;--surface-2:#f0f0f2;--fill:#e4e4e8;--ink:#18181a;--ink-soft:#55555e;--accent-soft:#e0f1e7;--tint:#1f7a4d}
+.demo-light{color-scheme:light;--demo-bg:#f2f2f7;--surface:#fff;--surface-2:#f0f0f2;--fill:#e4e4e8;--ink:#18181a;--ink-soft:#55555e;--accent-soft:#e0f1e7;--tint:#235347}
 .demo-dark{color-scheme:dark;--demo-bg:#171719;--surface:#242426;--surface-2:#313134;--fill:#333337;--ink:#f5f5f6;--ink-soft:#b8b8bf;--accent-soft:#20392e;--tint:#62d69a}
 .demo-modes .item-row{color:var(--ink)}
 .setting-demo .rico-msg{margin:0;min-width:0}
@@ -3779,7 +3779,7 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 .mac-reset:hover{text-decoration:underline}
 /* A theme as a window: the sidebar with three rows (the first one chosen), the page with the order card and
    two rows, in that theme's colours for the Light or Dark preview. */
-.mac-thumb{--t-page:#F2F2F7;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(60,60,67,.14);--t-text:rgba(60,60,67,.22);--t-pick:rgba(52,194,122,.2);--t-hero:#14382C;--t-dot:#34C27A;--t-edge:transparent;
+.mac-thumb{--t-page:#F2F2F7;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(60,60,67,.14);--t-text:rgba(60,60,67,.22);--t-pick:rgba(47,122,95,.2);--t-hero:#0B2B26;--t-dot:#2F7A5F;--t-edge:transparent;
   position:relative;display:grid;grid-template-columns:30% 1fr;width:100%;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--t-page);
   box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.1);transition:box-shadow 160ms ease}
 .mac-thumb i{display:flex;flex-direction:column;gap:5px;padding:20px 8px 0;min-width:0}
@@ -3792,7 +3792,7 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 .mac-thumb-page b{display:block;flex:none;height:11px;border-radius:3px;background:var(--t-row);box-shadow:0 0 0 1px var(--t-line)}
 .mac-thumb-page b:first-child{position:relative;height:30px;border-radius:5px;background:var(--t-hero);box-shadow:inset 0 0 0 1px var(--t-edge)}
 .mac-thumb-page b:first-child::after{content:'';position:absolute;inset-inline-start:7px;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--t-dot)}
-[data-mode=dark] .mac-thumb{--t-page:#000;--t-side:#1C1C1E;--t-row:#1C1C1E;--t-line:rgba(255,255,255,.1);--t-text:rgba(235,235,245,.2);--t-pick:rgba(52,194,122,.3)}
+[data-mode=dark] .mac-thumb{--t-page:#000;--t-side:#1C1C1E;--t-row:#1C1C1E;--t-line:rgba(255,255,255,.1);--t-text:rgba(235,235,245,.2);--t-pick:rgba(47,122,95,.3)}
 .mac-thumb[data-thumb=cosmetic]{--t-page:#F4F4F4;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(0,0,0,.1);--t-text:rgba(0,0,0,.18);--t-pick:rgba(0,0,0,.12);--t-hero:linear-gradient(150deg,#2C2C2E,#000);--t-dot:#FFFFFF}
 [data-mode=dark] .mac-thumb[data-thumb=cosmetic]{--t-page:#000;--t-side:#141415;--t-row:#141415;--t-line:rgba(255,255,255,.12);--t-text:rgba(255,255,255,.2);--t-pick:rgba(255,255,255,.16);--t-hero:linear-gradient(150deg,#FFFFFF,#D6D6D9);--t-dot:#0B0B0C}
 .mac-thumb[data-thumb=beauty]{--t-page:#FAF8F3;--t-side:#FFFFFF;--t-row:#FFFFFF;--t-line:rgba(122,90,20,.14);--t-text:rgba(122,90,20,.2);--t-pick:rgba(201,149,47,.28);--t-hero:linear-gradient(135deg,#FFF3C4,#ECC75C 30%,#C8962F 52%,#F1D27A 74%,#B07F22);--t-dot:#3A2A09;--t-edge:rgba(255,255,255,.4)}
@@ -3805,11 +3805,11 @@ html.mac-shell.see-through #app .data-table-scroll{border-radius:var(--r-card)}
 .mac-preview-controls .pill-seg{flex:none}
 .mac-preview-controls .pill-seg-btn{min-height:28px;padding-inline:12px;font-size:.78rem}
 .mac-preview-controls .pill-seg-btn.on{background:var(--seg-on,var(--surface));color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.mac-theme-preview{--bg:#F2F2F7;--surface:#FFF;--surface-2:#F2F2F7;--ink:#000;--ink-soft:#6E6E73;--fill:rgba(118,118,128,.12);--fill-strong:rgba(118,118,128,.2);--bubble:#E9E9EB;
-  --line:rgba(60,60,67,.14);--line-strong:rgba(60,60,67,.24);--accent:#34C27A;--accent-rgb:52,194,122;--accent-strong:#1F7A4D;--accent-soft:rgba(52,194,122,.16);--tint:#1F7A4D;--hero:#14382C;
+.mac-theme-preview{--bg:#EEF5F0;--surface:#FFF;--surface-2:#E4EFE7;--ink:#000;--ink-soft:#6E6E73;--fill:rgba(118,118,128,.12);--fill-strong:rgba(118,118,128,.2);--bubble:#E9E9EB;
+  --line:rgba(60,60,67,.14);--line-strong:rgba(60,60,67,.24);--accent:#2F7A5F;--accent-rgb:47,122,95;--accent-strong:#235347;--accent-soft:rgba(47,122,95,.16);--tint:#235347;--hero:#0B2B26;
   color-scheme:light;display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.mac-theme-preview[data-mode=dark]{--bg:#000;--surface:#1C1C1E;--surface-2:rgba(118,118,128,.18);--ink:#FFF;--ink-soft:#98989F;--fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);--bubble:#262628;
-  --line:rgba(255,255,255,.12);--line-strong:rgba(255,255,255,.18);--tint:#4CD38D;--accent-soft:rgba(52,194,122,.22);color-scheme:dark}
+.mac-theme-preview[data-mode=dark]{--bg:#051F20;--surface:#0B2B26;--surface-2:rgba(118,118,128,.18);--ink:#FFF;--ink-soft:#98989F;--fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);--bubble:#262628;
+  --line:rgba(255,255,255,.12);--line-strong:rgba(255,255,255,.18);--tint:#8EB69B;--accent-soft:rgba(47,122,95,.22);color-scheme:dark}
 .mac-theme-preview .demo-frame{min-width:0;margin:0;display:grid;gap:6px;background:none;border:0;border-radius:0;overflow:visible}
 .mac-theme-preview .demo-label{padding:0 4px;border:0;background:none;color:var(--ink-soft);font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .mac-theme-preview .demo-screen{padding:0;border:0;background:none}
@@ -4292,7 +4292,7 @@ html.mac-shell:not(.mac-full-screen) #app[data-screen="news"]>#mainContent{paddi
 .news-admin-more:not(:has(button:not([hidden]))){display:none}
 /* What's New countdown, Option A: a departure board. Deep green card, split-flap tiles (a seam across the
    middle, the top half a touch lighter), cream numbers; a tile turns over once when its number changes. */
-.news-countdown.news-board{background:#14382C;color:#f3efe2;border:0;box-shadow:0 22px 44px -30px #0b221a;padding:clamp(22px,4.5vw,44px) clamp(14px,4vw,40px)}
+.news-countdown.news-board{background:#0B2B26;color:#f3efe2;border:0;box-shadow:0 22px 44px -30px #0b221a;padding:clamp(22px,4.5vw,44px) clamp(14px,4vw,40px)}
 .news-countdown.news-board::before{display:none}
 .news-kicker{display:block;font-size:.875rem;font-weight:600;color:#bcd3c5;margin-block-end:14px}
 .news-flaps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.6vw,14px);max-width:560px;margin-inline:auto;direction:ltr;perspective:500px}
@@ -4314,14 +4314,14 @@ html.still .news-flap b.turn{animation:none}
 .news-admin-live[hidden]{display:none}
 .news-admin-pill{justify-self:start;display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--tint);font-size:.8125rem;font-weight:600}
 .news-admin-pill i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.news-board-mini{background:#14382C;border-radius:18px;padding:16px 14px 14px}
+.news-board-mini{background:#0B2B26;border-radius:18px;padding:16px 14px 14px}
 .news-board-mini .news-flap b{font-size:clamp(1.4rem,4.5vw,2.2rem);padding:10px 0}
 .news-board-mini .news-flap span{color:#bcd3c5}
 .news-admin-until{margin:0;font-weight:600}
 .news-admin-status{margin:0 0 6px;font-size:.9rem;color:var(--ink-soft)}
 .news-admin-status[hidden]{display:none}
 .news-admin-title{margin:4px 0 12px;font-size:1.0625rem}
-.news-admin-quick .chip[aria-pressed=true]{background:#1F7A4D;color:#fff}
+.news-admin-quick .chip[aria-pressed=true]{background:#235347;color:#fff}
 .news-admin-exact{margin-block-end:12px}
 .news-admin-exact[hidden]{display:none}
 .news-admin-exact .rr-input{width:auto;max-width:100%}
@@ -4468,11 +4468,11 @@ html.mac-shell .mac-full-top{padding-top:calc(40px + var(--safe-top,0px))}
    messages, sources as small labelled chips and a two-row glass message box. Colours come from the --orb-*,
    --help and --me variables, so each theme (and Glass) paints it in its own colours. */
 :root{
-  --orb-1:#f2fff8;--orb-2:#9ff3cf;--orb-3:#34c27a;--orb-4:#17806a;--orb-5:#0b3b30;--orb-i1:rgba(120,214,255,.55);--orb-i2:rgba(190,255,225,.6);--orb-glow:rgba(31,122,77,.45);
-  --help:linear-gradient(90deg,#1F7A4D,#34C27A 70%,#2fb6a8);--me:linear-gradient(135deg,#3fcb85,#1F7A4D);--me-ink:#fff;
-  --wash-a:rgba(52,194,122,.16);--wash-b:rgba(110,190,255,.14);
+  --orb-1:#f2fff8;--orb-2:#9ff3cf;--orb-3:#2F7A5F;--orb-4:#17806a;--orb-5:#0b3b30;--orb-i1:rgba(120,214,255,.55);--orb-i2:rgba(190,255,225,.6);--orb-glow:rgba(31,122,77,.45);
+  --help:linear-gradient(90deg,#235347,#2F7A5F 70%,#8EB69B);--me:linear-gradient(135deg,#3E8A6C,#235347);--me-ink:#fff;
+  --wash-a:rgba(47,122,95,.16);--wash-b:rgba(110,190,255,.14);
   --glass-card:rgba(255,255,255,.72);--glass-edge:rgba(255,255,255,.9);--glass-shadow:0 10px 30px -18px rgba(20,60,45,.35)}
-html.dark{--glass-card:rgba(255,255,255,.06);--glass-edge:rgba(255,255,255,.09);--glass-shadow:0 12px 30px -18px rgba(0,0,0,.7);--wash-a:rgba(52,194,122,.14);--wash-b:rgba(90,150,255,.1);--me:linear-gradient(135deg,#35b878,#1a6a44)}
+html.dark{--glass-card:rgba(255,255,255,.06);--glass-edge:rgba(255,255,255,.09);--glass-shadow:0 12px 30px -18px rgba(0,0,0,.7);--wash-a:rgba(47,122,95,.14);--wash-b:rgba(90,150,255,.1);--me:linear-gradient(135deg,#35b878,#1a6a44)}
 html.theme-cosmetic{--orb-1:#ffffff;--orb-2:#d9d9de;--orb-3:#8a8a92;--orb-4:#2c2c30;--orb-5:#09090a;--orb-i1:rgba(255,255,255,.4);--orb-i2:rgba(200,200,210,.4);--orb-glow:rgba(0,0,0,.35);--help:linear-gradient(90deg,var(--ink),var(--ink));--me:linear-gradient(135deg,#2c2c2e,#0b0b0c);--wash-a:transparent;--wash-b:transparent}
 html.dark.theme-cosmetic{--me:linear-gradient(135deg,#fafafa,#d6d6d9);--me-ink:#0b0b0c}
 html.theme-beauty{--orb-1:#fffbe8;--orb-2:#f8e3a0;--orb-3:#e2b64c;--orb-4:#a77a1f;--orb-5:#4d3a10;--orb-i1:rgba(255,246,210,.6);--orb-i2:rgba(255,220,140,.5);--orb-glow:rgba(140,99,18,.45);--help:linear-gradient(90deg,#9b6f16,#d9a93c);--me:linear-gradient(135deg,#e9c86a,#b8862b);--me-ink:#2b1f08;--wash-a:rgba(226,187,85,.14);--wash-b:rgba(255,236,190,.16)}
@@ -4631,3 +4631,152 @@ html .rico-intro .rico-chip:hover{background:linear-gradient(var(--card-solid),v
 .mac-pv-streak{padding-inline-start:3px;gap:6px}
 .mac-pv-streak .streak-coin{width:20px;height:20px}
 .mac-pv-streak .streak-coin .flame{width:9px;height:11px}
+
+/* ---------- Ricotta's own colours (2026-12-04): Rozh's deep greens ----------
+   #051F20 #0B2B26 #163832 #235347 #8EB69B #DAF1DE. Light: a pale mint page with deep green ink and a
+   soft light from the top corner; dark: the deepest green as the page, the next ones for cards. */
+:root{
+  --bg:#EEF5F0;--deep:#0B2B26;--deep-dark:#051F20;--deepd-rgb:5,31,32;
+  --accent:#2F7A5F;--accent-rgb:47,122,95;--on-dark:#8EB69B;--accent-strong:#235347;--tint:#235347;--accent-soft:rgba(142,182,155,.3);
+  --mint-ink:#235347;--ok-ink:#235347;
+  --t-eyebrow:#8EB69B;--t-word:#DAF1DE;--t-sub:#B9D6C2;--t-foot:#A9C9B4;--t-bright:#DAF1DE;
+  --fill:rgba(35,83,71,.08);--fill-strong:rgba(35,83,71,.14);--surface-2:rgba(35,83,71,.06);--bubble:#E1EEE4;
+  --bar:rgba(238,245,240,.82);--menu:rgba(246,250,247,.95);
+  --hero:radial-gradient(90% 140% at 0% 0%,rgba(218,241,222,.2),rgba(218,241,222,0) 55%),linear-gradient(135deg,#235347 0%,#163832 55%,#0B2B26 100%);
+  --glow-tl:rgba(142,182,155,.42);
+  --orb-1:#f4fff6;--orb-2:#DAF1DE;--orb-3:#8EB69B;--orb-4:#235347;--orb-5:#051F20;--orb-i1:rgba(218,241,222,.6);--orb-i2:rgba(142,182,155,.6);--orb-glow:rgba(35,83,71,.5);
+  --help:linear-gradient(90deg,#163832,#2F7A5F 70%,#5f9c7f);--me:linear-gradient(135deg,#2F7A5F,#163832);--me-ink:#fff;
+  --wash-a:rgba(142,182,155,.3);--wash-b:rgba(218,241,222,.6);
+  --neon-1:#235347;--neon-2:#5f9c7f;--neon-3:#8EB69B;--card-solid:#fff}
+html.dark{
+  --bg:#051F20;--surface:#0B2B26;--surface-2:rgba(142,182,155,.1);--ink:#F2FAF4;--ink-soft:#A4C2AE;--ink-faint:#86A592;
+  --fill:rgba(142,182,155,.14);--fill-strong:rgba(142,182,155,.22);--line:rgba(218,241,222,.1);--line-strong:rgba(218,241,222,.16);
+  --accent:#8EB69B;--accent-rgb:142,182,155;--accent-strong:#2F7A5F;--tint:#8EB69B;--accent-soft:rgba(142,182,155,.22);--mint-ink:#8EB69B;--ok-ink:#8EB69B;
+  --seg-on:#235347;--bar:rgba(5,31,32,.76);--menu:rgba(11,43,38,.95);--bubble:#163832;--keyboard:rgba(11,43,38,.95);--key:#235347;--key-down:#163832;
+  --hero:radial-gradient(90% 140% at 0% 0%,rgba(142,182,155,.22),rgba(142,182,155,0) 55%),linear-gradient(135deg,#235347 0%,#163832 50%,#0B2B26 100%);
+  --glow-tl:rgba(142,182,155,.2);
+  --wash-a:rgba(142,182,155,.16);--wash-b:rgba(35,83,71,.4);--me:linear-gradient(135deg,#2F7A5F,#163832);--me-ink:#F2FAF4;
+  --glass-card:rgba(218,241,222,.05);--glass-edge:rgba(218,241,222,.1);
+  --neon-1:#8EB69B;--neon-2:#DAF1DE;--neon-3:#5f9c7f;--card-solid:#0B2B26}
+html.dark .rico-composer{background:rgba(11,43,38,.82);border-color:rgba(218,241,222,.1)}
+@media (max-width:959px){html.dark .bottomnav{background:rgba(11,43,38,.78);border-color:rgba(218,241,222,.1)}}
+/* A soft light from the top corner, like light on the green (Ricotta's look only; other themes keep theirs). */
+html:not(.see-through):not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue):not(.rico-mode){background:radial-gradient(60% 45% at 0% 0%,var(--glow-tl),transparent 70%) fixed,var(--bg)}
+html:is(.theme-cosmetic,.theme-beauty){--glow-tl:transparent}
+
+/* ---------- Deep Blue (Mac app): #03195b #0b2cb1 #1951fc #3781fc #cbe9fd ---------- */
+html.mac-shell.theme-blue,.mac-theme-preview[data-palette=blue]{
+  --bg:#eef4ff;--surface:#ffffffde;--surface-2:#e9f1ff;--ink:#050b24;--ink-soft:#4a5a85;--ink-faint:#7f8db3;--tint:#1951fc;
+  --accent:#1951fc;--accent-rgb:25,81,252;--accent-strong:#0b2cb1;--accent-soft:#1951fc1f;--fill:#1951fc0f;--fill-strong:#1951fc1c;--line:#0b2cb11a;--line-strong:#0b2cb12b;
+  --bar:#f0f5ffd9;--menu:#f6f9ffef;--hero:radial-gradient(90% 140% at 0% 0%,rgba(203,233,253,.35),rgba(203,233,253,0) 55%),linear-gradient(135deg,#3781fc 0%,#1951fc 45%,#0b2cb1 100%);--hero-ink:#fff;
+  --t-eyebrow:#cbe9fd;--t-word:#fff;--t-sub:#dceeff;--t-foot:#cbe9fd;--t-bright:#fff;--on-dark:#cbe9fd;--rico-edge:#1951fc;--deep:#03195b;--rr-box:#e9f1ff;--bubble:#e3edff;
+  --orb-1:#f2fbff;--orb-2:#cbe9fd;--orb-3:#3781fc;--orb-4:#1951fc;--orb-5:#03195b;--orb-i1:rgba(203,233,253,.65);--orb-i2:rgba(111,195,255,.55);--orb-glow:rgba(25,81,252,.55);
+  --help:linear-gradient(90deg,#0b2cb1,#1951fc 60%,#3781fc);--me:linear-gradient(135deg,#3781fc,#1951fc 60%,#0b2cb1);--me-ink:#fff;
+  --wash-a:rgba(55,129,252,.22);--wash-b:rgba(203,233,253,.55);--glow-tl:rgba(55,129,252,.18);
+  --glass-card:rgba(255,255,255,.7);--glass-edge:rgba(255,255,255,.95);--glass-shadow:0 12px 32px -18px rgba(11,44,177,.35);
+  --neon-1:#1951fc;--neon-2:#3781fc;--neon-3:#0b2cb1;--card-solid:#fff}
+html.mac-shell.dark.theme-blue,.mac-theme-preview[data-palette=blue][data-mode=dark]{
+  --bg:#02040c;--surface:#07102e;--surface-2:#0b1a45;--ink:#eef6ff;--ink-soft:#9fb2dc;--ink-faint:#6d80ad;--tint:#6fa6ff;
+  --accent:#3781fc;--accent-rgb:55,129,252;--accent-strong:#1951fc;--accent-soft:#3781fc29;--fill:#ffffff0d;--fill-strong:#ffffff17;--line:#ffffff17;--line-strong:#ffffff26;
+  --bar:#02040ce6;--menu:#07102ef2;--hero:radial-gradient(90% 140% at 0% 0%,rgba(55,129,252,.3),rgba(55,129,252,0) 55%),linear-gradient(135deg,#1951fc,#0b2cb1 50%,#03195b);--hero-ink:#fff;
+  --rr-box:#ffffff0a;--bubble:#0b1a45;--deep:#cbe9fd;--seg-on:#0b2cb1;--keyboard:rgba(7,16,46,.95);--key:#0b1a45;--key-down:#07102e;
+  --wash-a:rgba(25,81,252,.32);--wash-b:rgba(3,25,91,.55);--glow-tl:rgba(25,81,252,.2);
+  --glass-card:rgba(130,180,255,.05);--glass-edge:rgba(130,180,255,.14);--glass-shadow:0 14px 32px -18px rgba(0,0,0,.8);
+  --neon-1:#3781fc;--neon-2:#cbe9fd;--neon-3:#6fc3ff;--card-solid:#07102e}
+/* The whole app sits on deep blue with the light rising from the bottom, as in the picture she chose (F). */
+html.mac-shell.theme-blue:not(.see-through){background:radial-gradient(80% 55% at 50% 110%,var(--wash-a),transparent 70%) fixed,radial-gradient(60% 45% at 0% 0%,var(--glow-tl),transparent 70%) fixed,var(--bg)}
+html.mac-shell.theme-blue:not(.see-through) #app{background:transparent}
+html.mac-shell.theme-blue :is(.supplier-group,.hist-card,.rec-card,.form-card,.month-card,.report-card,.ad-group,.ad-card,.glass,.plain-list,.table-list){box-shadow:inset 0 0 0 1px var(--glass-edge),var(--glass-shadow)}
+html.mac-shell.theme-blue .hero-card{background:var(--hero);color:var(--hero-ink);box-shadow:inset 0 1px 0 #ffffff55,0 16px 36px -20px rgba(25,81,252,.75)}
+html.mac-shell.theme-blue .btn-primary,html.mac-shell.see-through.theme-blue #app .btn-primary:not(.danger){background:linear-gradient(135deg,#3781fc,#1951fc);color:#fff}
+html.mac-shell.theme-blue .send-go{background:#fff;color:#1951fc;box-shadow:0 2px 8px rgba(3,25,91,.3)}
+html.mac-shell.theme-blue .navbtn svg{color:var(--tint)}
+html.mac-shell.see-through:not(.dark).theme-blue{--g-window:#eef4ffd6;--g-panel:#ffffffc4;--g-card:#ffffffb0;--g-primary:#1951fc;--g-on-primary:#fff}
+html.mac-shell.dark.see-through.theme-blue{--g-window:#02040cc4;--g-panel:#07102eb8;--g-card:#0b1a45c9;--g-sticky:#050a1ef0;--g-primary:#3781fc;--g-on-primary:#fff}
+.mac-thumb[data-thumb=blue]{--t-page:#EEF4FF;--t-side:#F6F9FF;--t-row:#FFFFFF;--t-line:rgba(11,44,177,.12);--t-text:rgba(11,44,177,.2);--t-pick:rgba(25,81,252,.24);--t-hero:linear-gradient(135deg,#3781FC,#1951FC 45%,#0B2CB1);--t-dot:#CBE9FD}
+[data-mode=dark] .mac-thumb[data-thumb=blue]{--t-page:#02040C;--t-side:#07102E;--t-row:#07102E;--t-line:rgba(255,255,255,.1);--t-text:rgba(255,255,255,.18);--t-pick:rgba(55,129,252,.3);--t-hero:linear-gradient(135deg,#1951FC,#0B2CB1 50%,#03195B);--t-dot:#3781FC}
+.mac-theme-preview[data-palette=blue] .order-hero{background:var(--hero);color:#fff}
+
+/* ---------- Ricotta Assistant, the F look (2026-12-04) ----------
+   A many-coloured glowing orb, "Hi, Rozh" in quiet grey over the big question, the message box with
+   its reads line as a tinted strip on top, and the theme's light rising from the bottom of the screen. */
+span.rico-bot.rico-orb{background:
+  radial-gradient(circle at 34% 28%,rgba(255,255,255,.7) 0,rgba(255,255,255,0) 17%),
+  radial-gradient(circle at 72% 32%,var(--orb-2) 0,transparent 40%),
+  radial-gradient(circle at 26% 66%,var(--orb-3) 0,transparent 44%),
+  radial-gradient(circle at 68% 76%,var(--orb-1) 0,transparent 34%),
+  radial-gradient(circle at 50% 50%,var(--orb-4) 0,var(--orb-5) 100%)}
+.rico-orb .orb-ring,.rico-orb .orb-rim{display:none}
+html .rico-hello .rico-orb{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 0 0 6px color-mix(in srgb,var(--orb-3) 10%,transparent),0 24px 60px -18px var(--orb-glow)}
+html.rico-mode:not(.see-through){background:radial-gradient(85% 55% at 50% 112%,var(--wash-a),transparent 72%) fixed,radial-gradient(60% 45% at 0% 0%,var(--wash-b),transparent 70%) fixed,var(--bg)}
+html .rico-hello p.rico-hi{font-size:1.75rem;font-weight:600;letter-spacing:-.02em;color:var(--ink-faint);line-height:1.15}
+html .rico-hello h2{font-size:2.25rem;font-weight:700;letter-spacing:-.03em;line-height:1.08}
+@media(min-width:960px){html .rico-hello p.rico-hi{font-size:2rem}html .rico-hello h2{font-size:2.6rem}}
+@media(max-width:959px){html .rico-hello p.rico-hi{font-size:1.375rem}html .rico-hello h2{font-size:1.75rem}}
+/* The message box: the reads line is a tinted strip, the typing area a darker box inside it. */
+html .rico-composer{background:color-mix(in srgb,var(--accent) 12%,var(--glass-card));border-color:color-mix(in srgb,var(--accent) 22%,transparent);isolation:isolate}
+html .rico-composer::before{content:"";position:absolute;z-index:-1;inset:34px 5px 5px;border-radius:22px;background:var(--card-solid);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 10%,transparent)}
+html .rico-composer:has(.rico-photo-chip)::before{inset-block-start:34px}
+@media(max-width:959px){body.rico-composing .rico-composer::before{inset-block-start:5px}}
+html.dark .rico-composer{background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
+html.dark .rico-composer::before{background:color-mix(in srgb,var(--bg) 80%,#000)}
+html .rico-comp-status{color:var(--ink);padding:0 6px 6px}
+html .rico-comp-status svg{color:var(--accent)}
+html .rico-composer .rico-attach{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong)}
+html .rico-composer.has-text .rico-send:not(.stop){background:var(--accent-strong);color:#fff}
+html.dark .rico-composer.has-text .rico-send:not(.stop){background:var(--accent);color:var(--bg)}
+/* The questions: three across on a computer, the icon beside the question. */
+@media(min-width:960px){html.rico-mode .rico-intro>.rico-chips{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,680px)}}
+html .rico-intro .rico-chip{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ic tx";align-items:center;gap:10px;min-height:64px}
+html .rico-intro .rico-chip-ic{width:20px;height:20px}
+html .rico-intro .rico-chip-ic svg{width:20px;height:20px}
+@media(max-width:959px){html .rico-intro .rico-chip{min-height:58px}}
+
+/* ---------- The sidebar: notch tab (2026-12-04, her pick G) ----------
+   The chosen screen is a tab in the page's own colour that joins the page, with soft inward corners above
+   and below. It stretches from tab to tab (app.js notchGlide). The arrow folds the sidebar to round icons. */
+@media (min-width:960px){
+  html{--side-bg:var(--surface);--side-ink:var(--ink);--side-soft:var(--ink-soft);--side-hover:var(--fill);--notch:var(--bg);--notch-ink:var(--ink)}
+  html:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#235347 0%,#163832 70%,#0B2B26 100%);--side-ink:#DAF1DE;--side-soft:#A9C9B4;--side-hover:rgba(218,241,222,.08);--notch-ink:#051F20}
+  html.dark:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#0B2B26,#082624);--notch-ink:#F2FAF4}
+  html.dark:is(.theme-glass,.theme-blue){--side-bg:var(--surface)}
+  html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink)}
+  html:not(.see-through) .bottomnav .brand-mark{color:var(--side-ink)}
+  html:not(.see-through) .bottomnav .navbtn{margin-inline-end:14px;height:44px;color:var(--side-ink)}
+  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .25s ease}
+  html:not(.see-through) .bottomnav .navbtn.active,html:not(.see-through) .bottomnav .navbtn.active svg{color:var(--notch-ink)}
+  @media (hover:hover){html:not(.see-through) .bottomnav .navbtn:not(.active):hover{background:var(--side-hover)}}
+  html:not(.see-through) .bottomnav .nav-indicator{left:14px;right:0;background:var(--notch);border-radius:999px 0 0 999px;box-shadow:none;transition:none}
+  html.rtl:not(.see-through) .bottomnav .nav-indicator{left:0;right:14px;border-radius:0 999px 999px 0}
+  html:not(.see-through) .bottomnav .nav-indicator::before,html:not(.see-through) .bottomnav .nav-indicator::after{content:"";position:absolute;inset-inline-end:0;width:20px;height:20px;pointer-events:none;transition:opacity .2s ease}
+  html:not(.see-through) .bottomnav .nav-indicator::before{top:-20px;background:radial-gradient(circle at 0 0,transparent 19.5px,var(--notch) 20px)}
+  html:not(.see-through) .bottomnav .nav-indicator::after{bottom:-20px;background:radial-gradient(circle at 0 100%,transparent 19.5px,var(--notch) 20px)}
+  html.rtl:not(.see-through) .bottomnav .nav-indicator::before{background:radial-gradient(circle at 100% 0,transparent 19.5px,var(--notch) 20px)}
+  html.rtl:not(.see-through) .bottomnav .nav-indicator::after{background:radial-gradient(circle at 100% 100%,transparent 19.5px,var(--notch) 20px)}
+  html:not(.see-through) .bottomnav .navbtn{position:relative;z-index:1}
+  /* The fold arrow: a small round button at the top. */
+  html:not(.see-through) .bottomnav>.side-fold{top:26px;inset-inline-end:14px;width:30px;height:30px;border-radius:50%;background:var(--side-hover);color:var(--side-ink);transition:transform .45s cubic-bezier(.22,1,.36,1),background-color .2s ease}
+  html.rtl .bottomnav>.side-fold svg{transform:scaleX(-1)}
+  /* Folded: a slim rail of round icons; the chosen one is a full circle in the page colour. */
+  html.side-hidden:not(.rico-mode) #app{grid-template-columns:84px minmax(0,1fr)}
+  html.side-hidden:not(.rico-mode) .bottomnav{visibility:visible;overflow:hidden;padding-inline:20px 20px;transition:none}
+  html.side-hidden:not(.rico-mode) .bottomnav .navbtn{width:44px;margin-inline-end:0;padding:0;justify-content:center;gap:0;border-radius:50%}
+  html.side-hidden:not(.rico-mode) .bottomnav .navbtn>span:not(.rico-ic-orb){opacity:0;width:0;overflow:hidden}
+  html.side-hidden:not(.rico-mode) .bottomnav .brand-mark{opacity:0;width:0;overflow:hidden}
+  html.side-hidden:not(.rico-mode) .nav-brand{visibility:hidden}
+  html.side-hidden:not(.rico-mode) .bottomnav>.side-fold{inset-inline-end:27px;top:30px;transform:rotate(180deg)}
+  html.side-hidden:not(.rico-mode) .bottomnav .nav-indicator{left:20px;right:auto;width:44px!important;border-radius:50%}
+  html.rtl.side-hidden:not(.rico-mode) .bottomnav .nav-indicator{left:auto;right:20px}
+  html.side-hidden:not(.rico-mode) .bottomnav .nav-indicator::before,html.side-hidden:not(.rico-mode) .bottomnav .nav-indicator::after{opacity:0}
+  html.side-hidden:not(.rico-mode) .topbar .side-show,html.side-hidden:not(.rico-mode) .topbar .brand-slot>.brand{display:none}
+  html:not(.see-through) .bottomnav .navbtn>span{transition:opacity .2s ease,width .3s ease}
+  .bottomnav .brand-mark{display:inline-block;transition:opacity .2s ease,width .3s ease;white-space:nowrap}
+  html:not(.see-through) .bottomnav .nav-more>.navbtn:first-child::before{background:var(--side-hover);left:12px;right:12px}
+  html.side-hidden:not(.rico-mode) .bottomnav .nav-more>.navbtn:first-child::before{left:4px;right:4px}
+}
+
+/* Desktop: a flat page so the page beside the sidebar and under the top bar is the exact --bg colour the notch uses */
+@media (min-width:960px){
+  html:not(.see-through):not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue):not(.rico-mode){background:var(--bg)}
+  html.mac-shell.theme-blue:not(.see-through){background:radial-gradient(80% 55% at 50% 110%,var(--wash-a),transparent 70%) fixed,var(--bg)}
+}

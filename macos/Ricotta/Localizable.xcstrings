@@ -1088,6 +1088,38 @@
           }
         }
       }
+    },
+    "Glass": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زجاج"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شووشە"
+          }
+        }
+      }
+    },
+    "Deep Blue": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أزرق عميق"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شینی قووڵ"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

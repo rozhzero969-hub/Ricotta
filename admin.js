@@ -228,7 +228,7 @@ function adminNeeds(){
   return out;
 }
 /* A coloured square like the iPhone's Settings icons, with the page's symbol in white. */
-const AD_COLOURS = {devices:'#007AFF', access:'#5856D6', time:'#FF9500', rico:'#1F7A4D', cloud:'#32ADE6', names:'#AF52DE', problems:'#FF3B30', security:'#34C759', health:'#30B0C7', catalog:'#FF9F0A', restore:'#8E8E93',
+const AD_COLOURS = {devices:'#007AFF', access:'#5856D6', time:'#FF9500', rico:'#235347', cloud:'#32ADE6', names:'#AF52DE', problems:'#FF3B30', security:'#34C759', health:'#30B0C7', catalog:'#FF9F0A', restore:'#8E8E93',
   lock:'#FF3B30', receipt:'#FF9500', transfer:'#30B0C7', history:'#34C759', receipts:'#FF9500', transfers:'#30B0C7'};
 const adSquare = key=>`<i class="set-ico adh-sq" style="background:${AD_COLOURS[key] || '#8E8E93'}" aria-hidden="true">${ADMIN_ICONS[key] || (key === 'rico' ? ICON_ORB : NAV_ICONS[key] || ADMIN_ICONS.problems)}</i>`;
 /* A row of the list: opens its page. value: only when it says something useful; alert: it needs a look. */

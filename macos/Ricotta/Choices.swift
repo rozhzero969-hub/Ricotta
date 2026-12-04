@@ -84,13 +84,14 @@ enum AppIconChoice: String, CaseIterable {
 /// The page's colour themes (style.css, html.theme-<name>), chosen here or in Ricotta's Settings.
 /// Raw values match the web theme classes.
 enum AppTheme: String, CaseIterable {
-    case ricotta, cosmetic, beauty, glass
+    case ricotta, cosmetic, beauty, glass, blue
     var title: String {
         switch self {
         case .ricotta: String(localized: "Ricotta")
         case .cosmetic: String(localized: "Shayda Cosmetic")
         case .beauty: String(localized: "Shayda Beauty")
         case .glass: String(localized: "Glass")
+        case .blue: String(localized: "Deep Blue")
         }
     }
     var colors: (NSColor, NSColor?) {
@@ -99,6 +100,7 @@ enum AppTheme: String, CaseIterable {
         case .cosmetic: (Self.rgb(0x28282E), Self.rgb(0xF4F4F8))
         case .beauty: (Self.rgb(0x285045), Self.rgb(0xE5BF5B))
         case .glass: (Self.rgb(0x6C5CE7), Self.rgb(0xEFEDFB))
+        case .blue: (Self.rgb(0x1951FC), Self.rgb(0xCBE9FD))
         }
     }
     private static func rgb(_ hex: Int) -> NSColor {
