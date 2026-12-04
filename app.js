@@ -1054,6 +1054,7 @@ function render(){
   // Redrawing the same screen keeps your place: lists refill a moment later, and without this the page
   // would shrink for that moment and snap to the top (very visible on a phone with the keyboard up).
   const sameView = keepShell && app.dataset.screen === state.view;
+  const keepReportFocus = sameView && state.view === 'history' && document.activeElement?.id === 'reportOpen';
   const box0 = scrollBox(), keepTop = sameView ? box0.scrollTop : null;
   if(sameView) app.querySelector('.content').style.minHeight = app.querySelector('.content').scrollHeight + 'px';
   if(keepShell){
@@ -1076,6 +1077,7 @@ function render(){
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
   attach();
+  if(keepReportFocus) document.getElementById('reportOpen')?.focus({preventScroll:true});
   rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
   updateRicoBadge();
@@ -3570,7 +3572,8 @@ function renderHistory(){
 }
 function renderOrderHistory(){
   const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
-  const tools = wipeBanner() + renderReportCard() + `<div class="hist-tools">
+  const tools = wipeBanner() + `<div class="hist-tools">
+    <button type="button" class="btn btn-ghost hist-report-btn" id="reportOpen" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V6"/></svg><span>${esc(t('reportOpen'))}</span></button>
     <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
     ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
   </div>`;
@@ -3589,7 +3592,7 @@ function attachHistoryEvents(){
   if(state.histMode === 'days' && (state.views.includes('receipts') || state.views.includes('transfers'))) return attachDaysHistory();
   if(state.views.includes('receipts') && state.histMode === 'receipts') return attachReceiptHistory();
   if(state.views.includes('transfers') && state.histMode === 'transfers') return attachTransferHistory();
-  document.getElementById('reportOpen')?.addEventListener('click', openReportSheet);
+  document.getElementById('reportOpen')?.addEventListener('click', e=>openReportSheet(e.currentTarget));
   document.getElementById('monthsBtn')?.addEventListener('click', openMonthsSheet);
   document.getElementById('ricoOrdersBtn')?.addEventListener('click', e=>withBusy(e.currentTarget, openRicoOrdersSheet));
   document.querySelectorAll('[data-undohist]').forEach(b=>b.onclick=()=>withBusy(b, ()=>undoOrder(b.dataset.undohist)));
