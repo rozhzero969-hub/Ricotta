@@ -124,8 +124,7 @@ final class SideRail: NSObject {
     var onUnfold: (() -> Void)?
     private(set) var isShown = false
     private let panel: NSPanel
-    private let pill = NSVisualEffectView()
-    private let content = FlippedView()
+    private let pill = FlippedEffectView()
     private let marker = NSView()
     private var tabs: [Tab] = []
     private var buttons: [String: NSButton] = [:]
@@ -150,8 +149,6 @@ final class SideRail: NSObject {
         pill.layer?.masksToBounds = true
         pill.layer?.borderWidth = 1
         panel.contentView = pill
-        content.autoresizingMask = [.width, .height]
-        pill.addSubview(content)
         marker.wantsLayer = true
         marker.layer?.cornerRadius = 1.5
     }
@@ -245,25 +242,26 @@ final class SideRail: NSObject {
         }
     }
     private func rebuild() {
-        content.subviews.forEach { $0.removeFromSuperview() }
+        // The pill counts from its top (flipped), so every button sits where its frame says
+        // whatever height the window leaves for it.
+        pill.subviews.forEach { $0.removeFromSuperview() }
         buttons = [:]
-        content.frame = NSRect(x: 0, y: 0, width: SideRail.width, height: height)
         let unfold = roundButton(symbol: "sidebar.left", label: String(localized: "Show the sidebar"), size: 34)
         unfold.frame.origin = NSPoint(x: (SideRail.width - 34) / 2, y: 22)
         unfold.target = self; unfold.action = #selector(unfoldTapped)
-        content.addSubview(unfold)
+        pill.addSubview(unfold)
         let line = NSBox(frame: NSRect(x: 21, y: 66, width: SideRail.width - 42, height: 1))
         line.boxType = .separator
-        content.addSubview(line)
+        pill.addSubview(line)
         for (i, tab) in tabs.enumerated() {
             let b = roundButton(symbol: SideRail.symbols[tab.id] ?? "circle", label: tab.label, size: 44)
             b.frame.origin = NSPoint(x: (SideRail.width - 44) / 2, y: 77 + CGFloat(i) * 52)
             b.identifier = NSUserInterfaceItemIdentifier(tab.id)
             b.target = self; b.action = #selector(tabTapped(_:))
-            content.addSubview(b)
+            pill.addSubview(b)
             buttons[tab.id] = b
         }
-        content.addSubview(marker)
+        pill.addSubview(marker)
     }
     private func roundButton(symbol: String, label: String, size: CGFloat) -> NSButton {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
@@ -314,4 +312,4 @@ final class SideRail: NSObject {
 }
 
 /// Top-down coordinates for the pill's contents.
-final class FlippedView: NSView { override var isFlipped: Bool { true } }
+final class FlippedEffectView: NSVisualEffectView { override var isFlipped: Bool { true } }

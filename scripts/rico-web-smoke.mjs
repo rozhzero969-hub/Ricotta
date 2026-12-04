@@ -57,6 +57,27 @@ assert.equal(web.imageKind(JPEG), 'image/jpeg'); assert.equal(web.imageKind(new 
 assert.equal(web.previewImageOf('<meta content="https://cdn.example.com/a.jpg" property="og:image">', 'https://x.com/'), 'https://cdn.example.com/a.jpg');
 assert.equal(web.previewImageOf('<meta property="og:image" content="http://cdn.example.com/a.jpg">', 'https://x.com/'), null, 'http pictures are skipped');
 
+/* ---------- source icons (2026-12-04): a plain host name, asked only of Google's icon service ---------- */
+{
+  const asked = [];
+  const iconFetch = async (url, opts) => {
+    asked.push(url);
+    assert.equal(opts.redirect, 'manual');
+    const u = new URL(url);
+    if (u.hostname === 'www.google.com' && u.searchParams.get('domain') === 'gone.example') return new Response('no', { status: 404 });
+    if (u.hostname === 'www.google.com') return new Response(null, { status: 302, headers: { location: 'https://t0.gstatic.com/faviconV2?d=' + u.searchParams.get('domain') } });
+    if (u.hostname === 't0.gstatic.com') return new Response(PNG, { headers: { 'content-type': 'image/png' } });
+    return new Response('no', { status: 404 });
+  };
+  const ok = await web.siteIcon({ site: 'www.Example.com' }, iconFetch);
+  assert.equal(ok.status, 200); assert.equal(ok.body.type, 'image/png', 'the icon is served as a picture');
+  assert.ok(asked[0].startsWith('https://www.google.com/s2/favicons?domain=example.com&'), 'only the icon service is asked, with the bare host');
+  for (const bad of ['', 'localhost', '127.0.0.1', 'https://example.com/x', 'a b.com', 'printer.local', 'x'.repeat(300) + '.com', 'example.com/../x', 'evil.com?x=1'])
+    assert.equal((await web.siteIcon({ site: bad }, iconFetch)).status, 400, JSON.stringify(bad) + ' is not a site name');
+  assert.equal((await web.siteIcon({ site: 'gone.example' }, iconFetch)).status, 404, 'no icon: the letter stays');
+  assert.ok(asked.every((u) => /^https:\/\/(www\.google\.com|t0\.gstatic\.com)\//.test(u)), 'nothing else is ever requested');
+}
+
 /* ---------- the picture route ---------- */
 const signed = await web.signImage('https://shop.example.com/good.jpg');
 let r = await web.imageProxy(signed, fakeFetch);

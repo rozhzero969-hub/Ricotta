@@ -250,6 +250,30 @@ export async function imageProxy(b: any, fetcher: typeof fetch = fetch): Promise
   return { status: 200, body: { type: kind, data: btoa(bin) } };
 }
 
+/* POST assistant/icon {site}: a website's small icon for the sources under an answer (2026-12-04), as
+   {type, data}. The app names only a plain host name; this server asks Google's public icon service about
+   it (one fixed address, so it is never an open proxy), with the same https-only, public-address,
+   real-image checks as photos and a small size cap. Sites without an icon get 404 and keep their letter. */
+const ICON_MAX_BYTES = 64 * 1024;
+export function iconHost(raw: unknown): string | null {
+  const host = String(raw ?? "").trim().toLowerCase().replace(/^www\./, "");
+  if (host.length < 4 || host.length > 253) return null;
+  if (!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return null;
+  if (/\.(localhost|local|internal|lan|home|corp|intranet|arpa)$/.test(host)) return null;
+  return host;
+}
+export async function siteIcon(b: any, fetcher: typeof fetch = fetch): Promise<{ status: number; body: Record<string, unknown> }> {
+  const host = iconHost(b?.site);
+  if (!host) return { status: 400, body: { error: "bad_site" } };
+  const r = await safeGet(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`, (t) => IMAGE_TYPES.includes(t), ICON_MAX_BYTES, fetcher);
+  if (!r.ok) return { status: r.reason === "status" ? 404 : 502, body: { error: r.reason } };
+  const kind = imageKind(r.bytes);
+  if (!kind) return { status: 415, body: { error: "not_an_image" } };
+  let bin = "";
+  for (let i = 0; i < r.bytes.length; i += 0x8000) bin += String.fromCharCode(...r.bytes.subarray(i, i + 0x8000));
+  return { status: 200, body: { type: kind, data: btoa(bin) } };
+}
+
 export const WEB_MANUAL = `WEB (only when web_search is in your tools)
 - You can search the web (web_search) and read a page someone pastes or one you found (web_fetch). Use it for the outside world: market or supplier prices online, a product's details, a recipe idea, "what is X", a technique, exchange-rate news, weather or news when asked. Never for the restaurant's own data: the app's tools know that better.
 - Today's date is in CONTEXT. Search for anything that changes (prices, rules, news, "latest") instead of trusting memory, and put "Erbil" or "Iraq" in the query when the answer depends on place.

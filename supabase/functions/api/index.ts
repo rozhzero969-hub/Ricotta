@@ -34,6 +34,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   PUT    rico-chats/:id/pin {pinned}                           pin a chat to the top (own; Rozh any)
 //   POST   assistant/title {question, answer, lang}              a short topic name for a new chat
 //   POST   assistant/image {url, exp, sig}                       a web photo Ricotta Assistant found, as {type, data} (signed links only)
+//   POST   assistant/icon {site}                                 a source website's small icon, as {type, data} (Google's icon service only)
 //   GET    rico-routines | POST rico-routines {kind,text,time,days,supplierIds,runAt}   Ricotta Assistant's routines (runAt: a one-off reminder)
 //   PUT    rico-routines/:id {enabled} or edited timing and text | DELETE rico-routines/:id                  switch one on or off, delete
 //   GET    activity                                             the Record
@@ -77,7 +78,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   rico/check-now             (receipts or transfers)   Ricotta Assistant reads Ricotta Restaurant's lists now
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminAi, chatTitle, handleChat, orderSuggestion, whatsappReady } from "./assistant.ts";
-import { imageProxy } from "./rico-web.ts";
+import { imageProxy, siteIcon } from "./rico-web.ts";
 import { sameWords, saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
 import { reminderWords } from "./routine-words.ts";
 import { cleanRoutine } from "../_shared/routines.ts";
@@ -1120,6 +1121,7 @@ Deno.serve(async (req) => {
     if(path.startsWith("rico-chats") && M!=="GET"){keys.push(`account:${s.account}:chats`);limits.push(40);}
     if(path==="assistant/title"){keys.push(`account:${s.account}:title`);limits.push(30);}
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
+    if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
     const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
@@ -1661,6 +1663,7 @@ Deno.serve(async (req) => {
     // A photo Ricotta Assistant found on the web, read here for the app (its page only allows its own pictures). Only
     // pictures this server signed in a chat, https, public addresses, real images, 3 MB (rico-web.ts).
     if (M === "POST" && path === "assistant/image") { const r = await imageProxy(b); return json(r.body, r.status); }
+    if (M === "POST" && path === "assistant/icon") { const r = await siteIcon(b); return json(r.body, r.status); }
 
     // Ricotta Assistant, the assistant
     if (M === "POST" && path === "assistant/chat") {
