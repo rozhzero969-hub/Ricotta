@@ -7,7 +7,7 @@ const root=process.env.UI_SITE_DIR?path.resolve(process.env.UI_SITE_DIR):path.re
 const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.json':'application/json'})[path.extname(file)]||'application/octet-stream');res.end(data);});});
 const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','assistant','suppliers','itemsAdmin','units','record','admin','settings'],
  suppliers:[{id:'d',name:'Dairy',phone:''}],units:[{id:'kg',en:'kg'}],items:[{id:'milk',name:'Milk',unit:'kg',supplierId:'d'}],pins:[],history:[{id:'report-fixture',date:new Date().toISOString(),entries:[{supplierId:'d',items:[{name:'Milk',qty:3,unit:'kg'},{name:'Yogurt',qty:2,unit:'kg'}]}]}],devices:[],activity:[],inbox:[]};
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port;try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH || undefined});const url='http://127.0.0.1:'+server.address().port;try{
  async function open(flags, options = {}){
   const ctx=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block',...options});
   await ctx.addInitScript(flags=>{Object.assign(window,flags);window.__posted=[];window.webkit={messageHandlers:{ricotta:{postMessage:w=>window.__posted.push(w)}}};
@@ -27,6 +27,47 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   return {ctx,page,errors,cls:()=>page.evaluate(()=>[...document.documentElement.classList].filter(c=>/^(mac-|see-through|theme-)/.test(c)).sort())};
  }
  const settingsRows=page=>page.evaluate(()=>{goView('settings');return ['seeThroughSwitch'].map(id=>!!document.getElementById(id)).concat(document.querySelectorAll('[data-mac-picker]').length);});
+
+ // The real History launcher opens the new report on desktops and an RTL phone.
+ for(const [lang, width, colorScheme] of [['en', 1280, 'light'], ['ar', 375, 'dark']]){
+  const {ctx,page,errors}=await open({demoLang:lang},{viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  const previous = await page.evaluate(()=>{
+    const month=prevMonthKey();
+    state.history.push({id:'previous-report-fixture',date:month+'-01T12:00:00Z',by:'rozha',entries:[]});
+    state.months=[{month,orders:9,activeDays:3,lines:12,byWeekday:[0,4,2,0,1,2,0],topItems:[{name:'Archive item',times:5}],suppliers:[],byPerson:{rozha:9}}];
+    return month;
+  });
+  await page.locator('.navbtn[data-view=history]').filter({visible:true}).first().click();
+  const openButton=page.locator('#reportOpen');
+  await openButton.click();
+  const report=page.getByRole('dialog').filter({has:page.locator('#reportHeading')});
+  await report.waitFor();
+  assert.equal(await report.locator('.report-overview-metrics dd').count(),3);
+  assert.equal(await report.locator('.report-grade, .pulse-ring, .pulse-days').count(),0);
+  assert.equal(await report.locator('.report-overview-compare').count(),1);
+  assert.ok(await report.locator('.report-overview-activity li').count()>=1,'order activity is summarized');
+  await report.locator('.report-overview-daily summary').click();
+  assert.ok(await report.locator('.report-overview-daily li').first().isVisible(),'exact-day counts are still accessible');
+  await report.locator('select').selectOption(previous);
+  assert.deepEqual(await report.locator('.report-overview-metrics dd').allTextContents(),['9','3','12']);
+  assert.equal(await report.locator('.report-overview-bars li').count(),7,'archive charts use available weekday totals');
+  assert.equal(await report.getByText('Archive item',{exact:true}).count(),1);
+  assert.equal(await report.locator('[data-report-file=excel]').count(),0);
+  assert.equal(await report.locator('[data-report-file=pdf]').count(),1);
+  await report.locator('select').selectOption('all');
+  assert.deepEqual(await report.locator('.report-overview-metrics dd').allTextContents(),['10','4','14']);
+  assert.equal(await report.locator('[data-report-file]').count(),0);
+  assert.equal(await page.locator('html').getAttribute('dir'),lang === 'ar' ? 'rtl' : 'ltr');
+  assert.equal(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'no horizontal scrolling on either layout');
+  await report.locator('[data-report-close]').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await report.locator('select').evaluate(el=>el===document.activeElement),true,'focus stays within the report');
+  await page.keyboard.press('Escape');
+  await report.waitFor({state:'detached'});
+  assert.equal(await openButton.evaluate(el=>el===document.activeElement),true,'the History launcher regains focus');
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+ }
 
  // A browser, a phone, the iPhone app, or someone setting only the other flags: nothing changes.
  for(const flags of [{}, {RICOTTA_NATIVE_SHELL:true}, {RICOTTA_SEE_THROUGH:true, RICOTTA_THEME:'pink', RICOTTA_APP_ICON:'dark'}, {RICOTTA_MAC_SHELL:'yes', RICOTTA_SEE_THROUGH:true}]){

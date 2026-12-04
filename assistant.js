@@ -689,16 +689,14 @@ function ricoHowHelp(){
   return `${esc(a)}<em>${esc(word)}</em>${esc(b)}`;
 }
 function renderRicoIntro(){
-  // A calm first screen, like ChatGPT's on a phone (2026-11-15): Ricotta Assistant's latest note at the top, then near
-  // the message box a greeting and small pill-shaped questions to tap, which scroll smoothly when there are
-  // more than fit.
+  // A greeting and role-specific quick questions, with icons kept separate from the labels.
   const list = ricoStarterChips();
   const sub = !canOpen('order') && canOpen('recipes') ? t('ricoIntroSubRecipes') : isRozha() ? t('ricoIntroSub') : t('ricoIntroSubOrders');
   return `<div class="rico-intro">
     ${renderRicoInbox()}
     <div class="rico-hello">${ricoFace('', 'rico-lg')}<p class="rico-hi">${esc(ricoGreeting())}</p><h2>${ricoHowHelp()}</h2><p class="rico-hello-sub">${esc(sub)}</p></div>
     <div class="rico-comp-spot" id="ricoCompSpot"></div>
-    <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}">${RICO_TILE_ICONS[icon] || ''}</span><span dir="auto">${esc(text)}</span></button>`).join('')}</div>
+    <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}" aria-hidden="true">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-label" dir="auto">${esc(text)}</span></button>`).join('')}</div>
   </div>`;
 }
 /* The questions fade out at the edge that has more to scroll to (and not at an edge that has none). */
@@ -1387,7 +1385,7 @@ function ricoPaintToolsMenu(){
   if(menu && menu.dataset.mode !== ricoTM.mode){ menu.remove(); menu = null; }
   if(!menu){
     form.insertAdjacentHTML('beforeend', `<div class="rico-tools-menu" id="ricoToolsMenu" data-mode="${ricoTM.mode}" role="dialog" aria-label="${esc(t('ricoTools'))}">
-      ${ricoTM.mode === 'menu' ? `<div class="rico-tools-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><label class="sr-only" for="ricoToolsQ">${esc(t('ricoToolsSearch'))}</label><input id="ricoToolsQ" class="rico-tools-q" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(t('ricoToolsSearch'))}" dir="auto"></div>` : ''}
+      ${ricoTM.mode === 'menu' ? `<div class="rico-tools-head"><div class="rico-tools-title" aria-hidden="true"><span>${ICON_RICO_TOOLS}</span><strong>${esc(t('ricoTools'))}</strong></div><div class="rico-tools-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><label class="sr-only" for="ricoToolsQ">${esc(t('ricoToolsSearch'))}</label><input id="ricoToolsQ" class="rico-tools-q" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(t('ricoToolsSearch'))}" dir="auto"></div></div>` : ''}
       <div class="rico-tools-list" id="ricoToolsList" role="listbox" aria-label="${esc(t('ricoTools'))}"></div>
       <p class="rico-tools-hint">${esc(t('ricoToolsHint'))}</p></div>`);
     menu = document.getElementById('ricoToolsMenu');
@@ -1414,9 +1412,9 @@ function ricoPaintToolsList(){
   const grouped = ricoTM.mode === 'menu' && !String(ricoTM.q || '').trim();
   let last = '';
   list.innerHTML = found.length ? found.map((x, n)=>{ const on = rico.tools.includes(x.id);
-    const head = grouped && x.group !== last ? `<div class="rico-tools-group" role="presentation">${esc(RICO_TOOL_GROUPS[x.group]())}</div>` : '';
+    const head = grouped && x.group !== last ? `<div class="rico-tools-group" data-tool-group="${esc(x.group)}" role="presentation">${esc(RICO_TOOL_GROUPS[x.group]())}</div>` : '';
     last = x.group;
-    return `${head}<button type="button" role="option" class="rico-tool-row${n === ricoTM.i ? ' hl' : ''}${on ? ' picked' : ''}" data-tool="${esc(x.id)}" aria-selected="${on}"><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b><small dir="auto">${esc(x.sub())}</small></span><span class="rico-tool-on" aria-hidden="true">${ICON_CHECK_SM}</span></button>`; }).join('')
+    return `${head}<button type="button" role="option" class="rico-tool-row${n === ricoTM.i ? ' hl' : ''}${on ? ' picked' : ''}" data-tool="${esc(x.id)}" data-tool-group="${esc(x.group)}" aria-selected="${on}"><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b><small dir="auto">${esc(x.sub())}</small></span><span class="rico-tool-on" aria-hidden="true">${ICON_CHECK_SM}</span></button>`; }).join('')
     : `<div class="rico-tools-none">${esc(t('ricoToolsNone'))}</div>`;
   list.querySelectorAll('[data-tool]').forEach(row=>{
     row.onpointerdown = e=>e.preventDefault();   // keeps the typing place in the message
@@ -1468,7 +1466,7 @@ function renderRicoComposer(){
     <button type="button" id="ricoJumpLatest" class="rico-jump-latest" aria-label="${esc(t('ricoJumpLatest'))}" title="${esc(t('ricoJumpLatest'))}" hidden><span aria-hidden="true">↓</span></button>
     ${ricoPhotoChip()}
     <button type="button" class="rico-attach" id="ricoAttachBtn" aria-label="${esc(t('ricoAddPhoto'))}" title="${esc(t('ricoAddPhoto'))}" ${rico.streaming ? 'disabled' : ''}>${ICON_CAMERA}</button>
-    <button type="button" class="rico-tools-btn" id="ricoToolsBtn" aria-haspopup="dialog" aria-expanded="false" title="${esc(t('ricoToolsHint'))}">${ICON_RICO_TOOLS}<span>${esc(t('ricoTools'))}</span></button>
+    <button type="button" class="rico-tools-btn" id="ricoToolsBtn" aria-label="${esc(t('ricoTools'))}" aria-haspopup="dialog" aria-expanded="false" title="${esc(t('ricoToolsHint'))}">${ICON_RICO_TOOLS}<span>${esc(t('ricoTools'))}</span></button>
     <div class="rico-tool-pills" id="ricoToolPills">${ricoToolPills()}</div>
     <label class="sr-only" for="ricoInput">${esc(t('ricoPlaceholder'))}</label>
     <textarea id="ricoInput" rows="1" maxlength="2000" enterkeyhint="send" placeholder="${esc(appOffline() ? t('offlineRicoShort') : t('ricoPlaceholder'))}" dir="auto"></textarea>
