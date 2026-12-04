@@ -3570,7 +3570,8 @@ function renderHistory(){
 }
 function renderOrderHistory(){
   const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
-  const tools = wipeBanner() + renderReportCard() + `<div class="hist-tools">
+  const tools = wipeBanner() + `<div class="hist-tools">
+    <button type="button" class="btn btn-ghost hist-report-btn" id="reportOpen" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V6"/></svg><span>${esc(t('reportOpen'))}</span></button>
     <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
     ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
   </div>`;

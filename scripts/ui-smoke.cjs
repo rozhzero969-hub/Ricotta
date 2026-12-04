@@ -343,6 +343,17 @@ const server=http.createServer((req,res)=>{
     await page.waitForFunction(()=>window.installPromptCalled===true);
     assert.equal(await page.locator('#installPrompt').count(),0,'desktop install uses and closes the real browser prompt');
     await openView(page,'history');
+    const reportLauncher=page.locator('.hist-tools #reportOpen');
+    assert.equal(await page.locator('.report-card.pulse').count(),0,'no report banner in History');
+    assert.equal(await reportLauncher.getAttribute('aria-haspopup'),'dialog','the report button announces its dialog');
+    const reportButtonSize=await reportLauncher.boundingBox();
+    assert.ok(reportButtonSize.width<230 && reportButtonSize.height>=44,'report button is compact but easy to hit');
+    await reportLauncher.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#reportFull[role="dialog"]').waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
+    await page.locator('#reportFull').waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),'reportOpen','closing the report returns keyboard focus');
     assert.match(await page.locator('.hist-date').textContent(),/AM|PM/,'history uses the 12-hour Iraq clock');
     assert.match(await page.locator('.hist-date').textContent(),/Yunis/,'history says who sent it');
     assert.equal(await page.locator('.hist-lines li').count(),1,'each item has its own line');
@@ -630,6 +641,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(await hp.evaluate(()=>document.querySelector('.page-ghost > .content')?.scrollTop),400,'the leaving page slides away from where it was');
     await settle(hp);
     assert.equal(await hp.evaluate(()=>document.querySelector('.content').scrollTop),0,'a new screen starts at its top');
+    await hp.locator('#reportOpen').tap();
+    await hp.locator('#reportFull[role="dialog"]').waitFor({state:'visible'});
+    await hp.locator('[data-report-close]').tap();
+    await hp.locator('#reportFull').waitFor({state:'detached'});
     // The keyboard takes 330px: the whole frame fits above it.
     await hp.evaluate(()=>{ const r=document.documentElement.style; r.setProperty('--vv-height','514px'); });
     const shrunk=await hp.evaluate(()=>({app:Math.round(document.getElementById('app').getBoundingClientRect().bottom), nav:Math.round(document.querySelector('.bottom-stack').getBoundingClientRect().bottom)}));
