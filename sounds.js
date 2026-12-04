@@ -60,7 +60,7 @@ function soundTone(f, dur, gain, at = 0, type = 'sine'){
      or double-click on an empty part of the top bar or sidebar, which moves or zooms the window, and the
      Dock icon and colour theme chosen in Settings (icon:ricotta-mark, theme:beauty). Ricotta Assistant's reminders and
      the monthly report for the desktop widget go as small objects that the app checks field by field. */
-const MAC_THEMES = ['ricotta','cosmetic','beauty','glass'];
+const MAC_THEMES = ['ricotta','cosmetic','beauty','glass','blue'];
 // The Dock icons in their groups (Ricotta, Shayda Cosmetic, Shayda Beauty), in the same order as the Mac
 // app's View > App Icon menu (Choices.swift). The first is the default.
 // Ricotta R (ricotta-mark) was removed on 2026-12-03; a Mac still set to it switches to the default.

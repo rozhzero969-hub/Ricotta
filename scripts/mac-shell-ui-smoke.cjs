@@ -37,12 +37,12 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(await cls(),[],'the app\'s words do nothing outside the Mac app');
   assert.deepEqual(errors,[]);await ctx.close();
  }
- // Only the native Mac wrapper shows four themes and the default plus nine supplied icons.
+ // Only the native Mac wrapper shows five themes and the default plus nine supplied icons.
  {const {ctx,page,errors,cls}=await open({RICOTTA_NATIVE_SHELL:true,RICOTTA_MAC_SHELL:true,RICOTTA_SEE_THROUGH:true,RICOTTA_THEME:'cosmetic',RICOTTA_APP_ICON:'discord'},{reducedMotion:'reduce'});
   assert.deepEqual(await cls(),['mac-shell','see-through','theme-cosmetic']);
   assert.deepEqual(await settingsRows(page),[true,1]);
   await page.locator('[data-mac-picker]').click();
-  assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty','glass']);
+  assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty','glass','blue']);
   assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
   assert.equal(await page.locator('.mac-theme-preview .rico-ic-orb').count(),1,'and Ricotta Assistant in the theme');
   assert.equal(await page.locator('[data-mac-icon]').count(),9);
@@ -111,7 +111,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(errors,[]);await ctx.close();}
  // Brand themes stay readable: dark fields are dark (not the light theme's box), Cosmetic's "on" switch has a
  // black knob in dark, and a card button keeps the card's ink in light (Check now was white on white).
- for(const theme of ['cosmetic','beauty','glass']) for(const colorScheme of ['light','dark']){
+ for(const theme of ['cosmetic','beauty','glass','blue']) for(const colorScheme of ['light','dark']){
   const {ctx,page,errors}=await open({RICOTTA_NATIVE_SHELL:true,RICOTTA_MAC_SHELL:true,RICOTTA_THEME:theme},{colorScheme});
   const look = await page.evaluate(()=>{
    goView('settings');
@@ -192,5 +192,5 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(errors,[]);
   await ctx.close();
  }
- console.log('Mac shell and Settings UI PASS: four Mac themes, nine Mac icons, native reminder handoff, widget link, scheduled task edit, desktop and touch tutorials, reduced motion, native messages');
+ console.log('Mac shell and Settings UI PASS: five Mac themes, nine Mac icons, native reminder handoff, widget link, scheduled task edit, desktop and touch tutorials, reduced motion, native messages');
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});

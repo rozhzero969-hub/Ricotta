@@ -708,7 +708,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await tp.locator('.login-map .rmap-pin b').isVisible(),true,'the map shows Ricotta');
     assert.equal(await tp.locator('.login-map .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
     assert.match(await tp.locator('.login-map .map-credit').textContent(),/Esri/,'the picture is credited');
-    assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),'#14382C','the status bar is green above the map');
+    assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),'#0B2B26','the status bar is green above the map');
     await tp.evaluate(()=>window.originalKey=document.querySelector('[data-key="1"]'));
     await tp.locator('[data-key="1"]').click();
     assert.equal(await tp.evaluate(()=>originalKey===document.querySelector('[data-key="1"]')),true,'PIN keypad remains mounted');
