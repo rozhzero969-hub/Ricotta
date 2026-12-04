@@ -38,7 +38,8 @@ if there is no Open button: try to open it once, then go to **System Settings > 
 - **Always See-Through** (View menu, Option-Command-T, and in Ricotta's Settings > Look). Off by default: see-through
   only while loading, then solid like the website. On: the page background and the sidebar stay see-through; cards,
   lists, sheets and buttons stay solid. Only the person's own choice is ever saved, so a choice made before the default
-  changed is kept.
+  changed is kept. The floating sidebar keeps a clear center and a subtle glass edge when
+  enabled; turning it off restores the regular frosted pill.
 - **Theme**: Ricotta (the app's normal green look, the default), Shayda Cosmetic or Shayda Beauty, from View > Theme
   or Ricotta's Settings > Look > Theme and app icon. The choice stays on this Mac; browsers, phones and the iPhone app
   always use the Ricotta look.
