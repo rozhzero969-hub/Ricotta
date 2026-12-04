@@ -62,4 +62,17 @@ enum RicottaNavigation {
         (1...64).contains(id.utf8.count) && id.utf8.allSatisfy { ("0"..."9").contains(Character(UnicodeScalar($0))) ||
             ("a"..."z").contains(Character(UnicodeScalar($0))) || ("A"..."Z").contains(Character(UnicodeScalar($0))) || $0 == UInt8(ascii: "-") }
     }
+    /// The folded sidebar's tabs as the page sends them for the floating pill: at most 16, each a view id of
+    /// letters only (at most 20) and a label of at most 40 characters. Anything else drops the whole list.
+    static func railTabs(_ value: Any?) -> [(id: String, label: String)]? {
+        guard let list = value as? [[String: Any]], (1...16).contains(list.count) else { return nil }
+        var out: [(id: String, label: String)] = []
+        for item in list {
+            guard let id = item["id"] as? String, let label = item["label"] as? String,
+                  (1...20).contains(id.count), id.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("A"..."Z").contains($0) }),
+                  (1...40).contains(label.count) else { return nil }
+            out.append((id, label))
+        }
+        return out
+    }
 }

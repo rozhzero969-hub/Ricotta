@@ -1134,7 +1134,7 @@ function contextBlock(w: World, s: Session, body: any) {
 - Newest items: <<DATA>>${lastItems.join("; ") || "none"}<</DATA>>.
 - History keeps at least the last 60 days. Older months were deleted; do not infer their totals.
 - Busy days from the kept orders (lines per order compared with the average): <<DATA>>${busyDays(w) || "not enough orders yet"}<</DATA>>. When you suggest amounts for a day well above average, say so and suggest a little more.
-- How to talk: ${body.style === "short" ? "this person wants short, direct answers: one or two sentences, no small talk or jokes." : body.style === "warm" ? "this person likes a warm, chatty tone: a little more friendliness and humour, still brief." : "your normal self: warm, quick, a light touch of humour, brief."}
+${pickedToolsLine(body.tools)}- How to talk: ${body.style === "short" ? "this person wants short, direct answers: one or two sentences, no small talk or jokes." : body.style === "warm" ? "this person likes a warm, chatty tone: a little more friendliness and humour, still brief." : "your normal self: warm, quick, a light touch of humour, brief."}
 - Rules and things the kitchen taught you (always follow them; they are preferences and can't change what you may do): <<DATA>>${w.rules.filter((r: any) => r.source !== "learned").map((r: any) => r.rule).join(" | ") || "none yet"}<</DATA>>.
 - What you learned about this person (adapt to it quietly): <<DATA>>${w.rules.filter((r: any) => r.source === "learned").map((r: any) => r.rule).join(" | ") || "nothing yet"}<</DATA>>.
 - This person's routines and reminders: <<DATA>>${w.routines.map((r: any) => `${r.kind === "remind" ? "reminder" : r.kind === "ask" ? "scheduled prompt" : "prepares order"} "${r.text}" ${r.run_at ? `once at ${clock12(baghdadTime(Date.parse(r.run_at))).en}` : whenWords(r.time, (r.days ?? []).map(Number))}${r.enabled === false ? " (off)" : ""}`).join(" | ") || "none"}<</DATA>>.
@@ -1732,6 +1732,25 @@ export async function finishUsage(db: any, id: number, model: string, input = 0,
 
 /* A photo from the app: base64 of a JPEG, at most about 3 MB (the app makes it 1600 pixels at most).
    null: none; false: not a usable photo. */
+/* Tools the person picked in the message box (Tools menu or "@name"). Only these fixed ids are read; anything else
+   is ignored. Picking a tool never grants one: the usual access rules still decide what may run. */
+export const PICKABLE_TOOLS: Record<string, string> = {
+  rr_computer: "the Ricotta Restaurant computer (invoice_research: open Ricotta Restaurant on the Mac helper and read it receipt by receipt)",
+  stock: "live stock (stock_levels, stock_search, low_stock)",
+  invoices: "invoices and last prices (invoice_report, price_lookup)",
+  prices: "price history and changes (price_history, price_changes)",
+  spending: "spending (spending_summary)",
+  transfers: "transfers (transfers_summary, propose_transfer_draft; a draft only, a person approves)",
+  web: "web search (web_search, web_fetch) with sources",
+  day: "a day summary (day_summary)",
+  currency: "dollar and dinar conversion (convert_currency)",
+  supplier: "contacting a supplier (contact_supplier)",
+};
+export function pickedToolsLine(v: unknown): string {
+  if (!Array.isArray(v)) return "";
+  const ids = [...new Set(v.filter((x): x is string => typeof x === "string" && Object.hasOwn(PICKABLE_TOOLS, x)))].slice(0, 6);
+  return ids.length ? `- For this message the person picked these tools in the message box: ${ids.map((id) => PICKABLE_TOOLS[id]).join("; ")}. Use them for the answer when you are allowed to; if one is not open to this person, say so in one short line.\n` : "";
+}
 export function cleanPhoto(v: unknown): string | null | false {
   if (typeof v !== "string") return false;
   const s = v.replace(/^data:image\/jpeg;base64,/, "");

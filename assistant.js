@@ -27,6 +27,7 @@ const ICON_RR_OPEN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none
 const ICON_NEW_CHAT = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 
 const rico = {
+  tools: [],            // tools picked in the message box for the next message (Tools menu or "@name")
   epoch: 0,             // invalidates work from a closed chat or previous sign-in
   chatRequest: 0,
   messages: [],
@@ -696,6 +697,7 @@ function renderRicoIntro(){
   return `<div class="rico-intro">
     ${renderRicoInbox()}
     <div class="rico-hello">${ricoFace('', 'rico-lg')}<p class="rico-hi">${esc(ricoGreeting())}</p><h2>${ricoHowHelp()}</h2><p class="rico-hello-sub">${esc(sub)}</p></div>
+    <div class="rico-comp-spot" id="ricoCompSpot"></div>
     <div class="rico-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}">${RICO_TILE_ICONS[icon] || ''}</span><span dir="auto">${esc(text)}</span></button>`).join('')}</div>
   </div>`;
 }
@@ -726,7 +728,8 @@ function renderRicoMessage(m, i){
     const photo = m.photoThumb && /^data:image\/jpeg;base64,/.test(m.photoThumb)
       ? `<div class="rico-photo"><img src="${esc(m.photoThumb)}" alt="${esc(t('ricoPhotoLabel'))}"></div>`
       : m.photo ? `<span class="rico-photo-tag">${ICON_CAMERA}${esc(t('ricoPhotoLabel'))}</span>` : '';
-    return `<div class="rico-msg me" id="rico-m-${i}">${photo}<div class="rico-bubble" dir="auto">${esc(m.text)}</div></div>`;
+    const tools = Array.isArray(m.tools) && m.tools.length ? `<div class="rico-msg-tools" aria-label="${esc(t('ricoToolsUsed'))}">${m.tools.map(id=>ricoToolById(id)).filter(Boolean).map(x=>`<span class="rico-tool-pill sm">${x.icon}<span dir="auto">${esc(x.name())}</span></span>`).join('')}</div>` : '';
+    return `<div class="rico-msg me" id="rico-m-${i}">${photo}${tools}<div class="rico-bubble" dir="auto">${esc(m.text)}</div></div>`;
   }
   const body = m.text ? ricoFormat(m.text) : '';
   const steps = m.steps || [];
@@ -1293,6 +1296,129 @@ function ricoCard(icon, title, body, actions, p){
 }
 
 /* ---------- Composer (lives in the bottom stack above the tab bar) ---------- */
+/* ---------- Tools in the message box (2026-12-04), like Claude's and ChatGPT's ----------
+   Tools opens a list to browse or search; typing "@" and a name in the message does the same. A picked tool
+   shows as a small pill in the box and goes with that one message only. Picking a tool never grants one:
+   the server still decides what this person may use. */
+const ICON_RICO_TOOLS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`;
+const RT_SVG = d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const RICO_TOOLS = [
+  {id:'rr_computer', name:()=>t('ricoToolRr'), sub:()=>t('ricoToolRrSub'), words:'computer mac restaurant rr', icon:RT_SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')},
+  {id:'stock', name:()=>t('ricoToolStock'), sub:()=>t('ricoToolStockSub'), words:'stock storage low', icon:RT_SVG('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>')},
+  {id:'invoices', name:()=>t('ricoToolInvoices'), sub:()=>t('ricoToolInvoicesSub'), words:'invoice price last', icon:RT_SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')},
+  {id:'prices', name:()=>t('ricoToolPrices'), sub:()=>t('ricoToolPricesSub'), words:'price change history', icon:RT_SVG('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>')},
+  {id:'spending', name:()=>t('ricoToolSpending'), sub:()=>t('ricoToolSpendingSub'), words:'spend money cost', icon:RT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')},
+  {id:'transfers', name:()=>t('ricoToolTransfers'), sub:()=>t('ricoToolTransfersSub'), words:'transfer move storage', icon:RT_SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')},
+  {id:'web', name:()=>t('ricoToolWeb'), sub:()=>t('ricoToolWebSub'), words:'web internet search online', icon:RT_SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>')},
+  {id:'day', name:()=>t('ricoToolDay'), sub:()=>t('ricoToolDaySub'), words:'day today summary week', icon:RT_SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')},
+  {id:'currency', name:()=>t('ricoToolCurrency'), sub:()=>t('ricoToolCurrencySub'), words:'dollar dinar usd iqd currency rate', icon:RT_SVG('<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.6 4 3 4 1.4 4 3.2-1.8 3-4 3-4-1.3-4-3"/>')},
+  {id:'supplier', name:()=>t('ricoToolSupplier'), sub:()=>t('ricoToolSupplierSub'), words:'supplier call whatsapp contact', icon:RT_SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>')},
+];
+const ICON_CHECK_SM = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const ricoToolById = id=>RICO_TOOLS.find(x=>x.id === id);
+let ricoTM = null;   // the open tools list: {mode:'menu'|'mention', q, i}
+function ricoToolsFor(q){
+  // A word in the name (or a few English words) that starts with what was typed: "@st" finds Live stock.
+  const w = String(q || '').trim().toLowerCase();
+  if(!w) return RICO_TOOLS;
+  const starts = x=>`${x.name()} ${x.words}`.toLowerCase().split(/[\s_-]+/).some(p=>p.startsWith(w));
+  return RICO_TOOLS.filter(starts);
+}
+function ricoToolPills(){
+  return (rico.tools || []).map(id=>{ const x = ricoToolById(id); if(!x) return '';
+    return `<span class="rico-tool-pill">${x.icon}<span dir="auto">${esc(x.name())}</span><button type="button" data-tool-x="${esc(id)}" aria-label="${esc(t('ricoToolRemove')(x.name()))}">${ICON_CLOSE_SM}</button></span>`; }).join('');
+}
+function ricoRepaintTools(){
+  const box = document.getElementById('ricoToolPills');
+  if(box){ box.innerHTML = ricoToolPills(); box.querySelectorAll('[data-tool-x]').forEach(b=>b.onclick = ()=>{ rico.tools = rico.tools.filter(id=>id !== b.dataset.toolX); ricoRepaintTools(); document.getElementById('ricoInput')?.focus({preventScroll:true}); }); }
+  document.getElementById('ricoComposer')?.classList.toggle('has-tools', !!rico.tools.length);
+}
+function ricoOpenTools(mode, q = ''){
+  ricoTM = {mode, q, i:0};
+  ricoPaintToolsMenu();
+  if(mode === 'menu') document.getElementById('ricoToolsQ')?.focus({preventScroll:true});
+}
+function ricoCloseTools(){
+  if(!ricoTM) return;
+  ricoTM = null; ricoPaintToolsMenu();
+}
+function ricoPaintToolsMenu(){
+  const form = document.getElementById('ricoComposer'), btn = document.getElementById('ricoToolsBtn');
+  let menu = document.getElementById('ricoToolsMenu');
+  btn?.setAttribute('aria-expanded', String(!!ricoTM && ricoTM.mode === 'menu'));
+  if(!ricoTM || !form){ menu?.remove(); return; }
+  if(menu && menu.dataset.mode !== ricoTM.mode){ menu.remove(); menu = null; }
+  if(!menu){
+    form.insertAdjacentHTML('beforeend', `<div class="rico-tools-menu" id="ricoToolsMenu" data-mode="${ricoTM.mode}" role="dialog" aria-label="${esc(t('ricoTools'))}">
+      ${ricoTM.mode === 'menu' ? `<label class="sr-only" for="ricoToolsQ">${esc(t('ricoToolsSearch'))}</label><input id="ricoToolsQ" class="rico-tools-q" type="search" autocomplete="off" placeholder="${esc(t('ricoToolsSearch'))}" dir="auto">` : ''}
+      <div class="rico-tools-list" id="ricoToolsList" role="listbox" aria-label="${esc(t('ricoTools'))}"></div>
+      <p class="rico-tools-hint">${esc(t('ricoToolsHint'))}</p></div>`);
+    menu = document.getElementById('ricoToolsMenu');
+    // Opens on the side of the box with more room, and never runs off the window.
+    const r = form.getBoundingClientRect(), top = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+    const above = r.top - top - 16, below = innerHeight - r.bottom - 16, down = below > above;
+    menu.classList.toggle('down', down);
+    menu.style.maxHeight = Math.max(180, Math.min(440, down ? below : above)) + 'px';
+    const q = document.getElementById('ricoToolsQ');
+    if(q){
+      q.oninput = ()=>{ if(!ricoTM) return; ricoTM.q = q.value; ricoTM.i = 0; ricoPaintToolsList(); };
+      q.onkeydown = e=>ricoToolsKey(e);
+    }
+  }
+  ricoPaintToolsList();
+}
+function ricoPaintToolsList(){
+  const list = document.getElementById('ricoToolsList');
+  if(!list || !ricoTM) return;
+  const found = ricoToolsFor(ricoTM.q);
+  ricoTM.i = Math.max(0, Math.min(ricoTM.i, found.length - 1));
+  list.innerHTML = found.length ? found.map((x, n)=>{ const on = rico.tools.includes(x.id);
+    return `<button type="button" role="option" class="rico-tool-row${n === ricoTM.i ? ' hl' : ''}${on ? ' picked' : ''}" data-tool="${esc(x.id)}" aria-selected="${on}"><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b><small dir="auto">${esc(x.sub())}</small></span><span class="rico-tool-on" aria-hidden="true">${on ? ICON_CHECK_SM : ''}</span></button>`; }).join('')
+    : `<div class="rico-tools-none">${esc(t('ricoToolsNone'))}</div>`;
+  list.querySelectorAll('[data-tool]').forEach(row=>{
+    row.onpointerdown = e=>e.preventDefault();   // keeps the typing place in the message
+    row.onclick = ()=>ricoPickTool(row.dataset.tool);
+  });
+  list.querySelector('.hl')?.scrollIntoView?.({block:'nearest'});
+}
+function ricoPickTool(id){
+  if(!ricoToolById(id) || !ricoTM) return;
+  const input = document.getElementById('ricoInput'), mode = ricoTM.mode;
+  if(mode === 'mention' && input){
+    // "@sto" before the typing place becomes the pill.
+    const at = input.selectionStart ?? input.value.length, before = input.value.slice(0, at).replace(/(^|\s)@[^\s@]{0,24}$/, '$1');
+    input.value = before + input.value.slice(at);
+    input.setSelectionRange(before.length, before.length);
+    input.dispatchEvent(new Event('input'));
+  }
+  if(mode === 'menu' && rico.tools.includes(id)) rico.tools = rico.tools.filter(x=>x !== id);
+  else if(!rico.tools.includes(id)) rico.tools = [...rico.tools, id].slice(-6);
+  ricoCloseTools(); ricoRepaintTools();
+  input?.focus({preventScroll:true});
+}
+/* Arrow keys move in the list, Enter or Tab picks, Escape closes. Returns true when the key was used. */
+function ricoToolsKey(e){
+  if(!ricoTM) return false;
+  const found = ricoToolsFor(ricoTM.q);
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if(found.length){ ricoTM.i = (ricoTM.i + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length; ricoPaintToolsList(); } return true; }
+  if((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing && found.length){ e.preventDefault(); ricoPickTool(found[ricoTM.i].id); return true; }
+  if(e.key === 'Escape'){ e.preventDefault(); ricoCloseTools(); document.getElementById('ricoInput')?.focus({preventScroll:true}); return true; }
+  return false;
+}
+document.addEventListener('pointerdown', e=>{ if(ricoTM && !e.target.closest?.('#ricoToolsMenu,#ricoToolsBtn')) ricoCloseTools(); });
+/* On a computer a new chat has the message box right under "How can I help today?" (Rozh, 2026-12-04, like
+   her photo); once the chat starts it sits at the bottom. On a phone it always stays at the bottom. */
+function ricoDockComposer(down = false){
+  const form = document.getElementById('ricoComposer'), spot = document.getElementById('ricoCompSpot'), stack = document.querySelector('.bottom-stack');
+  if(!form) return;
+  const mid = !down && spot && !isPhoneLayout() && !rico.messages.length && !rico.viewing;
+  const home = mid ? spot : stack;
+  if(!home || form.parentElement === home) return;
+  const focused = document.activeElement === document.getElementById('ricoInput');
+  if(mid) home.append(form); else home.prepend(form);
+  if(focused) document.getElementById('ricoInput')?.focus({preventScroll:true});
+}
+addEventListener('resize', ()=>{ if(state.view === 'assistant') ricoDockComposer(); });
 function renderRicoComposer(){
   if(rico.viewing) return `<div class="rico-composer rico-composer-viewing"><button type="button" class="btn btn-primary" data-rico-mine>${esc(t('ricoBackToMine'))}</button></div>`;
   return `<form class="rico-composer${rico.photo ? ' has-photo has-text' : ''}" id="ricoComposer" autocomplete="off">
@@ -1300,6 +1426,8 @@ function renderRicoComposer(){
     <div class="rico-comp-status" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>${esc(t('ricoReadsAll'))}</span></div>
     ${ricoPhotoChip()}
     <button type="button" class="rico-attach" id="ricoAttachBtn" aria-label="${esc(t('ricoAddPhoto'))}" title="${esc(t('ricoAddPhoto'))}" ${rico.streaming ? 'disabled' : ''}>${ICON_CAMERA}</button>
+    <button type="button" class="rico-tools-btn" id="ricoToolsBtn" aria-haspopup="dialog" aria-expanded="false" title="${esc(t('ricoToolsHint'))}">${ICON_RICO_TOOLS}<span>${esc(t('ricoTools'))}</span></button>
+    <div class="rico-tool-pills" id="ricoToolPills">${ricoToolPills()}</div>
     <label class="sr-only" for="ricoInput">${esc(t('ricoPlaceholder'))}</label>
     <textarea id="ricoInput" rows="1" maxlength="2000" enterkeyhint="send" placeholder="${esc(appOffline() ? t('offlineRicoShort') : t('ricoPlaceholder'))}" dir="auto"></textarea>
     <button type="submit" class="rico-send ${rico.streaming?'stop':''}" id="ricoSendBtn" aria-label="${esc(rico.streaming?t('ricoStop'):t('ricoSend'))}">${rico.streaming?ICON_STOP:ICON_SEND_UP}</button>
@@ -1407,7 +1535,14 @@ function attachAssistantEvents(){
     const grow = ()=>{ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; form?.classList.toggle('has-text', !!input.value.trim() || !!rico.photo); };
     input.addEventListener('input', grow);
     input.addEventListener('keydown', e=>{
+      if(ricoToolsKey(e)) return;
       if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); form.requestSubmit(); }
+    });
+    // "@" and a name opens the tools list right where you type.
+    input.addEventListener('input', ()=>{
+      const m = /(^|\s)@([^\s@]{0,24})$/.exec(input.value.slice(0, input.selectionStart ?? input.value.length));
+      if(m){ if(ricoTM?.mode === 'mention'){ ricoTM.q = m[2]; ricoTM.i = 0; ricoPaintToolsList(); } else ricoOpenTools('mention', m[2]); }
+      else if(ricoTM?.mode === 'mention') ricoCloseTools();
     });
     input.addEventListener('focus', ()=>document.body.classList.add('rico-composing'));
     // Leaving the box gives the page more room at the bottom: stay at the newest message if we were there.
@@ -1417,7 +1552,10 @@ function attachAssistantEvents(){
     input.addEventListener('input', ()=>{ if(state.account === draftAccount) lset(ricoDraftKey(draftAccount), input.value || null); });
   }
   document.getElementById('ricoAttachBtn')?.addEventListener('click', ricoPickPhoto);
-  ricoRepaintPhoto();
+  document.getElementById('ricoToolsBtn')?.addEventListener('click', ()=>ricoTM?.mode === 'menu' ? ricoCloseTools() : ricoOpenTools('menu'));
+  ricoTM = null;
+  ricoRepaintPhoto(); ricoRepaintTools();
+  ricoDockComposer();
   if(form) form.onsubmit = async e=>{
     e.preventDefault();
     if(rico.streaming){ ricoStop(); return; }
@@ -1426,10 +1564,11 @@ function attachAssistantEvents(){
     // A photo alone asks what is in it.
     const photo = rico.photo, text = input.value.trim() || (photo ? t('ricoPhotoAsk') : '');
     if(!text) return;
-    const context = ricoContext();
+    const context = ricoContext(), tools = (rico.tools || []).slice();
     const clearComposer=()=>{
       input.value = ''; input.style.height = 'auto'; form.classList.remove('has-text'); lset(ricoDraftKey(), null);
       rico.photo = null; ricoRepaintPhoto();
+      if(rico.tools?.length){ rico.tools = []; ricoCloseTools(); ricoRepaintTools(); }
     };
     if(ricoReviewSendIntent(text)){
       // Do not feed commands/results to the AI or retry them through chat history.
@@ -1439,7 +1578,7 @@ function attachAssistantEvents(){
     }
     if(!(await aiConsent()) || !ricoContextCurrent(context)) return;   // the message stays in the box
     clearComposer();
-    ricoAsk(text, photo ? {photo} : {});
+    ricoAsk(text, {...(photo ? {photo} : {}), ...(tools.length ? {tools} : {})});
   };
   document.getElementById('ricoNewBtn')?.addEventListener('click', ()=>ricoNewChat());
   document.querySelectorAll('[data-rico-mine]').forEach(b=>b.onclick=()=>ricoNewChat());
@@ -1577,6 +1716,7 @@ function ricoShowNewTurns(count = 2){
   const start = rico.messages.length - count;
   if(start === 0){
     thread.closest('.rico-page')?.classList.remove('empty');
+    ricoDockComposer(true);   // the message box goes back down before the welcome is cleared
     thread.insertAdjacentHTML('beforebegin', renderRicoInbox());
     thread.replaceChildren();
   }
@@ -1634,7 +1774,8 @@ async function ricoAsk(text, options = {}){
     options = {quickAction:'prepare_order', supplierIds:named};
   }
   const previousView = state.view;
-  rico.messages.push(photo ? {role:'user', text, ts:Date.now(), photo:true, photoThumb:photo.thumb, photoData:photo.data} : {role:'user', text, ts:Date.now()});
+  const picked = Array.isArray(options.tools) ? options.tools.filter(id=>ricoToolById(id)).slice(0, 6) : [];
+  rico.messages.push({...(photo ? {role:'user', text, ts:Date.now(), photo:true, photoThumb:photo.thumb, photoData:photo.data} : {role:'user', text, ts:Date.now()}), ...(picked.length ? {tools:picked} : {})});
   const bot = {role:'assistant', text:'', proposals:[], steps:[], streaming:true, statusKey:'thinking', ts:Date.now()};
   rico.messages.push(bot);
   ricoSaveSoon();
@@ -1651,6 +1792,7 @@ async function ricoAsk(text, options = {}){
     autoOrder: ricoAutoOrder(), cart: Object.fromEntries(Object.entries(state.cart).filter(([,q])=>q>0)),
     quickAction: options.quickAction || undefined, supplierIds: options.supplierIds || undefined, style: typeof ricoStyle === 'function' ? ricoStyle() : undefined,
     image: photo ? photo.data : undefined,
+    tools: picked.length ? picked : undefined,
   };
   await apiStream('assistant/chat', body, ev=>{
     if(!ricoContextCurrent(context)) return;
