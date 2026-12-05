@@ -66,18 +66,15 @@ const server=http.createServer((req,res)=>{
       await page.goto(url); await start();
       return page;
     };
-    // Tap a supplier's WhatsApp link: WhatsApp really opens (not cancelled by the redraw). Opening WhatsApp
-    // is not the message going out, so the card waits for "Yes, it is sent" before it shows sent.
+    // Tap a supplier's WhatsApp link: WhatsApp really opens (not cancelled by the redraw) and the card shows sent
+    // straight away, with no extra confirmation step.
     const sendTo=async(p,name)=>{
       const before=opened.length;
-      const c=()=>p.locator('.queue-card',{hasText:name});
-      await c().locator('[data-send]').first().click();
+      await p.locator('.queue-card',{hasText:name}).locator('[data-send]').click();
+      await p.waitForFunction(n=>[...document.querySelectorAll('.queue-card.sent')].some(c=>c.textContent.includes(n)),name);
       for(let i=0;i<50&&opened.length===before;i++) await new Promise(r=>setTimeout(r,100));
       assert.equal(opened.length,before+1,'WhatsApp opens for '+name);
-      await p.waitForFunction(n=>[...document.querySelectorAll('.queue-card.opened')].some(c=>c.textContent.includes(n)),name);
-      assert.equal(await c().evaluate(el=>el.classList.contains('sent')),false,name+' is not sent just because WhatsApp opened');
-      await c().locator('[data-marksent]').click();
-      await p.waitForFunction(n=>[...document.querySelectorAll('.queue-card.sent')].some(c=>c.textContent.includes(n)),name);
+      assert.equal(await p.locator('.queue-card',{hasText:name}).locator('[data-marksent]').count(),0,'no extra "Yes, it is sent" step for '+name);
       return opened[opened.length-1];
     };
     return {ctx,page,saved,history,server,start,relaunch,sendTo,opened};

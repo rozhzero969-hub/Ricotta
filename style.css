@@ -700,8 +700,7 @@ html.rtl .queue-back svg{transform:scaleX(-1)}
 .wa-btn svg{width:18px;height:18px}
 a.wa-btn{text-decoration:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:transform 150ms var(--ease)}
 a.wa-btn:active{transform:scale(.97)}
-.wa-btn.done,.wa-btn.again{background:var(--fill);color:var(--tint)}
-.queue-card.opened .queue-note{color:var(--ink);font-weight:600}
+.wa-btn.done{background:var(--fill);color:var(--tint)}
 .sync-stuck{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
 .sync-stuck li{display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
 .sync-stuck b{color:var(--ink);font-weight:600;white-space:nowrap}
