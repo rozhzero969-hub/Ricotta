@@ -229,7 +229,7 @@ async function typed(d: any, chat: number, who: string, text: string) {
   if (i.do === "receipts") { await receiptsNow(d, chat); return true; }
   if (i.do === "ask") {
     const h = helperView(await helperRow(d));
-    if (h.online) await say(chat, `Ricotta Assistant is already on${h.mode === "practice" ? " in practice mode" : ""}.`, [[{ text: "Stop Ricotta Assistant", data: "rc:stop" }, { text: "What is he doing?", data: "rw" }]]);
+    if (h.online) await say(chat, `Ricotta Assistant is already on${h.mode === "practice" ? " in practice mode" : ""}.`, [[{ text: "Stop Ricotta Assistant", data: "rc:stop" }, { text: "What is it doing?", data: "rw" }]]);
     else await say(chat, "Which mode?", [[{ text: "Real (saves receipts)", data: "rc:real" }], [{ text: "Practice (nothing is saved)", data: "rc:practice" }]]);
     return true;
   }
@@ -504,7 +504,7 @@ async function onButton(d: any, chat: number, who: string, cb: any) {
 async function ricoPanel(d: any, chat: number) {
   const h = helperView(await helperRow(d));
   const state = h.online ? `Ricotta Assistant is on${h.mode === "practice" ? " in practice mode (nothing is saved)" : ""}${h.signedIn ? ", signed in to Ricotta Restaurant" : ""}.`
-    : h.launcher.online ? "Ricotta Assistant is off. The Mac is on, so you can start him." : "The Mac is off, or Ricotta Assistant's launcher isn't set up on it.";
+    : h.launcher.online ? "Ricotta Assistant is off. The Mac is on, so you can start it." : "The Mac is off, or Ricotta Assistant's launcher isn't set up on it.";
   await say(chat, state, [[{ text: "Start Ricotta Assistant", data: "rc:real" }, { text: "Practice mode", data: "rc:practice" }], [{ text: "Stop Ricotta Assistant", data: "rc:stop" }],
     [{ text: "What is Ricotta Assistant doing?", data: "rw" }, { text: "Live screenshot", data: "rs" }]]);
 }
@@ -512,24 +512,24 @@ const STEP: Record<string, string> = { queued: "sent to Ricotta Assistant", fill
   saved: "saved", problem: "stopped", cancelled: "cancelled", moving: "moving", moved: "moved" };
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit" });
 function eventLine(e: any) {
-  const who = e.by === "rozha" ? "Rozh" : e.by === "yunis" ? "Yunis" : e.by === "telegram" ? "Telegram" : e.by === "auto" ? "himself" : null;
+  const who = e.by === "rozha" ? "Rozh" : e.by === "yunis" ? "Yunis" : e.by === "telegram" ? "Telegram" : e.by === "auto" ? "itself" : null;
   if (e.kind === "command") return `${timeOf(e.at)} ${e.status === "stop" ? "Stop" : e.status === "practice" ? "Practice mode" : "Start"} pressed${who ? " on " + who : ""}`;
   if (e.kind === "launch") return `${timeOf(e.at)} ${esc(e.text)}`;
   const practice = e.mode === "practice" || /^Practice run/.test(e.text ?? "");
   return `${timeOf(e.at)} <b>${esc(e.supplier ?? "")}</b>${e.invoice ? " #" + esc(e.invoice) : ""}: ${practice && e.status === "problem" ? "practice run done, nothing saved" : STEP[e.status] ?? e.status}${practice && e.status !== "problem" ? " (practice)" : ""}${e.status === "approved" && who ? " by " + who : ""}`;
 }
-/* What Ricotta Assistant is doing right now, and what he did last. */
+/* What Ricotta Assistant is doing right now, and what it did last. */
 async function ricoDoing(d: any, chat: number) {
   const h = helperView(await helperRow(d));
   let now = !h.online ? (h.launcher.online ? "Ricotta Assistant is off. The Mac is on." : "Ricotta Assistant is off, and the Mac looks off too.")
-    : h.stopped ? "Ricotta Assistant is on but stopped in Settings, so he takes no receipts."
+    : h.stopped ? "Ricotta Assistant is on but stopped in Settings, so it takes no receipts."
     : `Ricotta Assistant is on${h.mode === "practice" ? " in practice mode" : ""}${h.signedIn ? ", signed in to Ricotta Restaurant" : ", not signed in yet"}.`;
   if (h.online && h.busyWith) {
     const { data: r } = await d.from("app_rr_receipts").select("supplier,invoice,status,log").eq("id", h.busyWith).maybeSingle();
     if (r) now += `\n\nWorking on <b>${esc(r.supplier)}</b> #${esc(r.invoice)} (${STEP[r.status] ?? r.status}):\n` + (r.log ?? []).slice(-4).map((x: any) => `• ${esc(x.text)}`).join("\n");
   } else if (h.online) now += " Nothing to do right now.";
   const { count } = await d.from("app_rr_receipts").select("id", { count: "exact", head: true }).eq("status", "queued");
-  if (count) now += `\n${count} receipt(s) waiting for him.`;
+  if (count) now += `\n${count} receipt(s) waiting for it.`;
   const last = await ricoEvents(d, 8);
   if (last.length) now += "\n\n<b>Lately</b>\n" + last.map(eventLine).join("\n");
   await say(chat, now, h.online ? [[{ text: "Live screenshot", data: "rs" }, { text: "Refresh", data: "rw" }]] : [[{ text: "Ricotta Assistant on the Mac", data: "rico" }]]);
@@ -538,11 +538,11 @@ async function ricoCmd(d: any, chat: number, who: string, action: string) {
   if (who !== "rozha") { await say(chat, "Only Rozh can start or stop Ricotta Assistant."); return; }
   const res = await ricoCommand(d, action, "telegram");
   await say(chat, res.error === "launcher_off" ? "The Mac is off, or Ricotta Assistant's launcher isn't set up on it, so Ricotta Assistant can't be started from here."
-    : action === "stop" ? "Stopping Ricotta Assistant on the Mac..." : `Starting Ricotta Assistant${action === "practice" ? " in practice mode (nothing is saved)" : ""} on the Mac... I'll tell you when he's ready.`);
+    : action === "stop" ? "Stopping Ricotta Assistant on the Mac..." : `Starting Ricotta Assistant${action === "practice" ? " in practice mode (nothing is saved)" : ""} on the Mac... I'll tell you when it's ready.`);
 }
 async function ricoShot(d: any, chat: number) {
   const res = await requestShot(d, chat);
-  await say(chat, res.error ? "Ricotta Assistant is off, so there is nothing to see. Start him first." : "Taking a screenshot of Ricotta Assistant's screen...");
+  await say(chat, res.error ? "Ricotta Assistant is off, so there is nothing to see. Start it first." : "Taking a screenshot of Ricotta Assistant's screen...");
 }
 onShot(async (_d, chat, url, caption) => { if (telegramReady() && url) await tg("sendPhoto", { chat_id: chat, photo: url, caption: tr(langOf(chat), caption || "Ricotta Assistant's screen right now") }); });
 onLaunchEvent(async (d, text) => { if (!telegramReady()) return; const chat = await chatOf(d); if (chat) await say(chat, esc(text)); });
@@ -589,7 +589,7 @@ async function receiptEvent(d: any, r: any, event: string) {
     if (st.macOffAt && Date.now() - Date.parse(st.macOffAt) < 30 * 60_000) return;
     st.macOffAt = new Date().toISOString(); await saveState(d, chat, st);
     const { count } = await d.from("app_rr_receipts").select("id", { count: "exact", head: true }).eq("status", "queued");
-    await say(chat, h.stopped ? `Ricotta Assistant is stopped (Settings). ${count ?? 1} receipt(s) waiting.` : `Your Mac is off, so Ricotta Assistant can't work. ${count ?? 1} receipt(s) waiting; he'll do them as soon as the Mac and Ricotta Assistant are on.`);
+    await say(chat, h.stopped ? `Ricotta Assistant is stopped (Settings). ${count ?? 1} receipt(s) waiting.` : `Your Mac is off, so Ricotta Assistant can't work. ${count ?? 1} receipt(s) waiting; it'll do them as soon as the Mac and Ricotta Assistant are on.`);
     return;
   }
   if (event === "review") {

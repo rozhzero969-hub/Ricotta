@@ -433,7 +433,7 @@ function tfSmartPanel(r, ready){
         const item = tfItem(line.item);
         const routeNote = item && TF().usualFor(cat, item.name, r.from, r.to).never ? tfUsualNote(item,r) : '';
         return `<li><button type="button" class="tf-smart-review-line" data-tf-review-line="${i}">
-          <bdi>${esc(line.item)}</bdi><bdi>${line.qty > 0 && line.unit ? esc(tfQty(line.qty) + ' ' + line.unit) : '—'}</bdi></button>${routeNote}</li>`;
+          <bdi>${esc(line.item)}</bdi><bdi>${line.qty > 0 && line.unit ? esc(tfQty(line.qty) + ' ' + line.unit) : ''}</bdi></button>${routeNote}</li>`;
       }).join('')}</ul>` : ''}
     </aside></div></section>`;
 }

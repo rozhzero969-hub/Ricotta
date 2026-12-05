@@ -27,7 +27,7 @@
    the tint for buttons, switches and the chosen tab. Light and dark mode follow the phone unless
    Settings says otherwise. Text sizes are in rem, so they follow the iPhone's text size (boot.js).
    Motion uses Apple's soft curves, the same on every phone and computer (Reduce Motion included, as
-   Rozha chose). */
+   Rozh chose). */
 :root{
   /* Apple's system colours, with Ricotta's green. Dark mode changes them below. */
   --bg:#F2F2F7;                     /* the page: Apple's grouped background */
@@ -308,9 +308,10 @@ html.dark:has(.login-wrap){background:#000}
 .login-word i,.welcome-word i{display:inline-block;width:.2em;height:.2em;border-radius:50%;background:var(--accent);margin:0 0 .09em .07em}
 .login-date{margin:0;padding:7px 12px;border-radius:999px;font-size:.8125rem;font-weight:600;white-space:nowrap}
 .login-date-side,.map-recenter,.login-tagline,.login-place>span,.login-hint{display:none}
-.login-map-foot{position:absolute;inset-inline:20px;bottom:54px;pointer-events:none}
+.login-map-foot{position:absolute;inset-inline:20px;bottom:62px;pointer-events:none}
 .login-map-foot a{pointer-events:auto}
-.login-map .map-credit{bottom:35px}
+/* The picture's credit on its own small dark backing, so it stays readable over the street and clear of Directions. */
+.login-map .map-credit{bottom:36px;padding:2px 6px;border-radius:6px;background:rgba(10,30,22,.5);color:rgba(255,255,255,.86);text-shadow:none}
 .login-panel{position:relative;flex:1;display:flex;flex-direction:column;margin-top:-28px;border-radius:28px 28px 0 0;background:var(--l-bg);
   padding:26px 22px calc(var(--safe-bottom) + 8px);box-shadow:0 -10px 30px rgba(0,0,0,.18);animation:loginRise 700ms cubic-bezier(.2,.8,.2,1) 80ms both}
 #app.static-update .login-panel,#app.static-update .login-card,#app.static-update .login-map-foot,#app.static-update .login-map .rmap-world{animation:none}
@@ -369,7 +370,8 @@ html.rtl .login-title{letter-spacing:0}
   .map-directions{height:36px;padding:0 14px;font-size:.875rem}
   .login-map .map-credit{right:16px;bottom:10px;font-size:.65625rem}
   .login-panel{margin:0;border-radius:0;box-shadow:none;min-height:100dvh;padding:40px 56px 26px;animation:none}
-  .login-date-side{display:block;align-self:flex-end;padding:8px 14px;font-size:.875rem;background:var(--l-pill);color:var(--l-pill-ink)}
+  /* Lined up with the end of the PIN column (392px wide, centred), not the panel's edge. */
+  .login-date-side{display:block;align-self:flex-end;margin-inline-end:max(0px,calc((100% - 392px) / 2));padding:8px 14px;font-size:.875rem;background:var(--l-pill);color:var(--l-pill-ink)}
   .login-card{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:392px;margin:0 auto;animation:loginRise 700ms cubic-bezier(.2,.8,.2,1) 120ms both}
   .login-title{font-size:2.125rem}
   .login-sub{margin:8px 0 0;font-size:1rem}
@@ -698,7 +700,12 @@ html.rtl .queue-back svg{transform:scaleX(-1)}
 .wa-btn svg{width:18px;height:18px}
 a.wa-btn{text-decoration:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:transform 150ms var(--ease)}
 a.wa-btn:active{transform:scale(.97)}
-.wa-btn.done{background:var(--fill);color:var(--tint)}
+.wa-btn.done,.wa-btn.again{background:var(--fill);color:var(--tint)}
+.queue-card.opened .queue-note{color:var(--ink);font-weight:600}
+.sync-stuck{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.sync-stuck li{display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
+.sync-stuck b{color:var(--ink);font-weight:600;white-space:nowrap}
+.sync-stuck b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-inline-end:6px;vertical-align:middle}
 .queue-done{display:flex;align-items:center;gap:14px;padding:18px;border-radius:var(--r-card);margin-bottom:14px;color:#fff;background:var(--hero)}
 .queue-done .tick{width:40px;height:40px;border-radius:50%;background:var(--on-dark);color:var(--deep-dark);display:grid;place-items:center;flex-shrink:0;animation:tickIn 420ms var(--spring-soft) both}
 /* All sent: the circle grows in, then the check draws itself. */
@@ -1236,23 +1243,8 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 .report-head{display:flex;align-items:center;gap:12px;padding:6px 2px 10px}
 .report-head{justify-content:space-between}
 .report-head .sel-title{padding:0 0 4px;text-align:start}
-.report-sub{font-size:.8125rem;color:var(--ink-soft);font-weight:400}
 
 /* ---------- Rico's monthly report card ---------- */
-.report-grade{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;font-family:var(--font-round);font-size:1.25rem;font-weight:700;color:#fff;background:var(--hero)}
-.report-sheet .report-grade.big{animation:gradeLand 520ms var(--spring) 260ms both}
-@keyframes gradeLand{0%{transform:scale(.4) rotate(-8deg);opacity:0}70%{transform:scale(1.08) rotate(2deg);opacity:1}100%{transform:none}}
-/* The month report: bars grow one after another as the sheet arrives. */
-.report-sheet .chart-bars>*{transform-origin:bottom;animation:barGrow 520ms cubic-bezier(.32,.72,0,1) both;animation-delay:calc(200ms + var(--bi,0) * 18ms)}
-@keyframes barGrow{from{transform:scaleY(0)}}
-.report-sheet .report-bar i::after{transform-origin:left;animation:barGrowX 620ms cubic-bezier(.32,.72,0,1) 300ms both}
-html.rtl .report-sheet .report-bar i::after{transform-origin:right}
-@keyframes barGrowX{from{transform:scaleX(0)}}
-.report-grade.big{width:62px;height:62px;font-size:1.75rem;border-radius:18px}
-.grade-Ap,.grade-A{background:linear-gradient(150deg,#2FB36D,#1E7A47)}
-.grade-B{background:linear-gradient(150deg,#3FA7EA,#1F5F99)}
-.grade-C{background:linear-gradient(150deg,#F2A93B,#A86300)}
-.grade-D{background:linear-gradient(150deg,#EF6F6C,#A13E35)}
 .report-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}
 .report-stats > div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:14px;background:var(--fill);text-align:center}
 .report-stats b{font-family:var(--font-round);font-size:1.375rem;font-weight:700;display:flex;align-items:center;gap:3px}
@@ -1261,13 +1253,6 @@ html.rtl .report-sheet .report-bar i::after{transform-origin:right}
 .report-sec{margin:12px 2px}
 .report-sec-title{font-size:.8125rem;font-weight:400;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
 [dir=rtl] .report-sec-title{letter-spacing:0}
-.report-bar{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) auto;align-items:center;gap:10px;margin:6px 0;font-size:.8125rem;font-weight:500}
-.report-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.report-bar i{display:block;height:8px;border-radius:4px;background:var(--fill);position:relative;overflow:hidden}
-.report-bar i::after{content:'';position:absolute;inset:0;width:var(--w);border-radius:4px;background:var(--accent)}
-.report-bar b{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-size:.8125rem}
-.report-chips{display:flex;flex-wrap:wrap;gap:6px}
-.report-chips span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;background:var(--fill);font-size:.8125rem;font-weight:400}
 .report-two{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
 .report-day{font-size:1.0625rem}
 .report-who{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--fill)}
@@ -1820,10 +1805,6 @@ html.rtl .p-eyebrow{letter-spacing:0}
 .status-line{min-height:1.3em;margin-top:8px;font-size:.875rem;color:var(--ink-soft)}
 
 /* Reports */
-.chart-bars{display:flex;align-items:flex-end;gap:2px;height:72px}
-.chart-bar{flex:1;min-width:0;height:var(--h);min-height:3px;border-radius:3px 3px 0 0;background:var(--accent)}
-.chart-bar.none{background:var(--line);height:3px}
-.chart-axis{display:flex;justify-content:space-between;margin-top:3px;font-size:.6875rem;color:var(--ink-soft)}
 .trend-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:.9375rem}
 .trend-row small{display:block;font-size:.75rem;color:var(--ink-soft)}
 .spark{flex:none;color:var(--tint)}
@@ -2293,7 +2274,6 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 
 /* Calm, consistent look (no "AI made" feel): flat colours instead of gradients, and rounded-square
    action buttons everywhere (the tab bar and segmented switches keep their shape). */
-.grade-Ap,.grade-A{background:#1F8A52}.grade-B{background:#2873B8}.grade-C{background:#C27A12}.grade-D{background:#C2483F}
 .account-btn,.account-mono{background:#6B7280}
 .streak-bar i{background:#F2780F}
 .modal-symbol{background:rgba(var(--accent-rgb),.12)!important;box-shadow:none!important}
@@ -4843,6 +4823,7 @@ html.rtl .rico-tools-menu{transform-origin:bottom right}
 .rico-tools-none{padding:14px 12px;color:var(--ink-soft);font-size:.9rem}
 .rico-tools-hint{margin:6px 10px 2px;font-size:.74rem;color:var(--ink-faint)}
 .rico-tools-menu[data-mode="mention"] .rico-tools-hint{display:none}
+.rico-tools-menu.tight .rico-tools-hint{display:none}
 
 /* A new chat on a computer: the message box sits right under the greeting, cards below it. */
 .rico-comp-spot{order:2;display:none}

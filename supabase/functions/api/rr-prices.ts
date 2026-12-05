@@ -1,8 +1,8 @@
 // "Check all last prices": the last price paid for every item, from Ricotta Restaurant's invoices.
 //
 // Cloud Ricotta Assistant (rr-reader.ts) reads the invoices on the server once Rozh's PIN is set up. Until then Ricotta Assistant
-// on the Mac does it with his own sign-in: this month's invoices every 15 minutes, last month's once a
-// day, and both at once when someone presses the button in Recipes. He reads the list, asks which
+// on the Mac does it with its own sign-in: this month's invoices every 15 minutes, last month's once a
+// day, and both at once when someone presses the button in Recipes. It reads the list, asks which
 // receipts are new or changed, reads only their lines and sends them here; they are kept in
 // app_rr_invoices, exactly as Cloud Ricotta Assistant keeps them, so recipe costs and Ricotta Assistant's price lookups use them.
 // Nothing is written in Ricotta Restaurant.
@@ -14,7 +14,7 @@
 // The app (session, whoever sees Recipes, Receipts or Transfers), in rr-reader-route.ts:
 //   GET  rico-prices    when the prices were last read and whether a read is asked or running
 //   POST rico-prices    read them now (Cloud Ricotta Assistant when set up, otherwise Ricotta Assistant on the Mac)
-import { planInvoiceMonth, saveInvoices, baseOfFrom, readerConfig } from "./rr-reader.ts";
+import { planInvoiceMonth, finishInvoiceMonth, saveInvoices, baseOfFrom, readerConfig } from "./rr-reader.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { catalogResult } from "./catalog.ts";
 
@@ -88,7 +88,10 @@ export async function pricesHelperRoute(db: any, M: string, path: string, b: any
     if (!Array.isArray(b.rows) || b.rows.length > 2000) return fail("invalid_rows", 400);
     try {
       const plan = await planInvoiceMonth(db, String(b.month ?? ""), b.rows);
-      return json({ receipts: plan.rows.length, removed: plan.removed, need: plan.todo.map((p: any) => p.row.id) });
+      // Every new or changed receipt is already kept: cancelled ones go and the month is marked complete.
+      // Otherwise that waits for the next plan, after the Mac has sent their lines.
+      const done = plan.must ? { removed: 0 } : await finishInvoiceMonth(db, plan);
+      return json({ receipts: plan.rows.length, removed: done.removed, need: plan.todo.map((p: any) => p.row.id) });
     } catch (e) { return fail((e as Error).message.slice(0, 200), 400); }
   }
   if (path === "helper/invoices/save") {

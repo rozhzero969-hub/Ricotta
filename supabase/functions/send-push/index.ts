@@ -60,7 +60,7 @@ const CHEER_WINDOW_MIN = 2 * 60;        // still sent if the tick was missed, un
 const ACCOUNTS = ["rozha", "yunis", "ahmad"];
 /* Each name in the script of each language. */
 const NAMES: Record<string, Record<"en" | "ku" | "ar", string>> = {
-  rozha: { en: "Rozh", ku: "ڕۆژا", ar: "روژا" },
+  rozha: { en: "Rozh", ku: "ڕۆژ", ar: "روژ" },
   ahmad: { en: "Ahmad", ku: "ئەحمەد", ar: "أحمد" },
   yunis: { en: "Yunis", ku: "یونس", ar: "يونس" },
 };
@@ -455,8 +455,8 @@ async function minibarTick() {
   const key = `minibar|${now.date}`;
   const words = {
     en: "Hey Ahmad, Rozh is waiting for you. Go to Main Storage and get your minibar supplies for today.",
-    ku: "سڵاو ئەحمەد، ڕۆژا چاوەڕێتە. بڕۆ بۆ کۆگای سەرەکی و پێداویستییەکانی مینیبارەکەت بۆ ئەمڕۆ وەربگرە.",
-    ar: "مرحبًا أحمد، روژا بانتظارك. اذهب إلى المخزن الرئيسي وخذ مستلزمات الميني بار لليوم.",
+    ku: "سڵاو ئەحمەد، ڕۆژ چاوەڕێتە. بڕۆ بۆ کۆگای سەرەکی و پێداویستییەکانی مینیبارەکەت بۆ ئەمڕۆ وەربگرە.",
+    ar: "مرحبًا أحمد، روژ بانتظارك. اذهب إلى المخزن الرئيسي وخذ مستلزمات الميني بار لليوم.",
   };
   return await saysOnce(key, "minibar", null, async () => {
     const { error } = await sb.from("app_rico_inbox").upsert([{ account: "ahmad", kind: "minibar", mood: RICO_MOOD,
@@ -505,17 +505,21 @@ async function healthTick() {
   const copy = must(await sb.from("app_backups").select("day").order("day", { ascending: false }).limit(1), "backups") as any[];
   const ai = must(await sb.from("app_ai_status").select("provider,state"), "ai") as any[];
   const subs = must(await sb.from("app_push_subscriptions").select("endpoint").limit(1), "subs") as any[];
+  // Cloud Ricotta Assistant (the server's reader of Ricotta Restaurant), once it has run at all: having
+  // trouble when it has a problem now or the stock was last read over 30 minutes ago.
+  const { data: reader } = await sb.from("app_rr_reader").select("problem,catalog_ok_at,last_run_at").eq("id", true).maybeSingle();
+  const cloud = reader?.last_run_at ? !reader.problem && !!reader.catalog_ok_at && Date.now() - Date.parse(reader.catalog_ok_at) <= 30 * 60_000 : null;
   const yesterday = new Date(Date.parse(`${now.date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
   const backupOk = !!copy?.[0] && String(copy[0].day) >= yesterday;
   const aiOk = (ai ?? []).some((a: any) => a.state === "working");
   const pushOk = (subs ?? []).length > 0;
-  const allOk = backupOk && aiOk && pushOk;
+  const allOk = backupOk && aiOk && pushOk && cloud !== false;
   const say = (ok: boolean, good: string, bad: string) => ok ? good : bad;
   const { error } = await sb.from("app_rico_inbox").upsert([{
     account: "rozha", kind: "health", mood: RICO_MOOD, dedupe_key: `health|${now.date}|rozha`,
-    body_en: `Daily check: backup ${say(backupOk, "OK", "missing")}, Ricotta Assistant ${say(aiOk, "OK", "having trouble")}, notifications ${say(pushOk, "OK", "no phones signed up")}.`,
-    body_ku: `پشکنینی ڕۆژانە: پاشەکەوت ${say(backupOk, "باشە", "نییە")}، یاریدەدەری ریکۆتا ${say(aiOk, "باشە", "کێشەی هەیە")}، ئاگادارکردنەوەکان ${say(pushOk, "باشە", "هیچ ئامێرێک تۆمار نەکراوە")}.`,
-    body_ar: `الفحص اليومي: النسخة الاحتياطية ${say(backupOk, "سليمة", "غير موجودة")}، مساعد ريكوتا ${say(aiOk, "سليم", "به مشكلة")}، الإشعارات ${say(pushOk, "سليمة", "لا أجهزة مسجلة")}.`,
+    body_en: `Daily check: backup ${say(backupOk, "OK", "missing")}, Ricotta Assistant ${say(aiOk, "OK", "having trouble")}${cloud === null ? "" : `, Cloud Ricotta Assistant ${say(cloud, "OK", "having trouble")}`}, notifications ${say(pushOk, "OK", "no phones signed up")}.`,
+    body_ku: `پشکنینی ڕۆژانە: پاشەکەوت ${say(backupOk, "باشە", "نییە")}، یاریدەدەری ریکۆتا ${say(aiOk, "باشە", "کێشەی هەیە")}${cloud === null ? "" : `، یاریدەدەری ریکۆتای هەور ${say(cloud, "باشە", "کێشەی هەیە")}`}، ئاگادارکردنەوەکان ${say(pushOk, "باشە", "هیچ ئامێرێک تۆمار نەکراوە")}.`,
+    body_ar: `الفحص اليومي: النسخة الاحتياطية ${say(backupOk, "سليمة", "غير موجودة")}، مساعد ريكوتا ${say(aiOk, "سليم", "به مشكلة")}${cloud === null ? "" : `، مساعد ريكوتا السحابي ${say(cloud, "سليم", "به مشكلة")}`}، الإشعارات ${say(pushOk, "سليمة", "لا أجهزة مسجلة")}.`,
   }], { onConflict: "dedupe_key", ignoreDuplicates: true });
   if (error) throw error;
   return { ok: allOk };

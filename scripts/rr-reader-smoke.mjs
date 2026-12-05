@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
-import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, saveInvoices, planInvoiceMonth, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
-import { lastPrices, priceLookup, invoiceReport, reportTotals } from '../supabase/functions/api/rico-invoices.ts';
+import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, saveInvoices, planInvoiceMonth, finishInvoiceMonth, invoiceChanged, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
+import { lastPrices, priceLookup, invoiceReport, reportTotals, monthState, invoicesFor } from '../supabase/functions/api/rico-invoices.ts';
 
 const PIN = '7391', TOKEN = 'fake-token-';   // test values only
 const rrCount = (u) => u.startsWith('https://pos.shaydattendance.com/api/v1');
@@ -22,18 +22,25 @@ function fakeDb(tables = {}) {
     const run = () => {
       if (op === 'upsert') {
         for (const row of Array.isArray(patch) ? patch : [patch]) {
-          const key = 'id' in row ? 'id' : null, at = key ? list.findIndex((r) => r[key] === row[key]) : -1;
+          const key = 'id' in row ? 'id' : 'month' in row ? 'month' : null, at = key ? list.findIndex((r) => r[key] === row[key]) : -1;
           if (at >= 0) list[at] = { ...list[at], ...row }; else list.push({ ...row });
         }
         return { data: null, error: null };
       }
       if (op === 'insert') { list.push(...[].concat(patch)); return { data: null, error: null }; }
       const hit = list.filter((r) => f.every((x) => x(r)));
+      if (op === 'update') { hit.forEach((r) => Object.assign(r, patch)); return { data: hit.map((r) => structuredClone(r)), error: null }; }
       if (op === 'delete') { tables[t] = list.filter((r) => !hit.includes(r)); return { data: null, error: null }; }
       return { data: hit.map((r) => structuredClone(r)), error: null };
     };
     const q = {
       select() { return q; }, upsert(p) { op = 'upsert'; patch = p; return q; }, insert(p) { op = 'insert'; patch = p; return q; }, delete() { op = 'delete'; return q; },
+      update(p) { op = 'update'; patch = p; return q; },
+      // Only the shape the reader's hold uses: "col.is.null,col.lt.\"time\"".
+      or(expr) {
+        const parts = expr.split(',').map((x) => x.match(/^([a-z_]+)\.(is|lt)\.(.*)$/)).map(([, k, o, v]) => [k, o, v.replace(/^"|"$/g, '')]);
+        f.push((r) => parts.some(([k, o, v]) => o === 'is' ? r[k] == null : r[k] != null && String(r[k]) < v)); return q;
+      },
       eq(k, v) { f.push((r) => r[k] === v); return q; }, in(k, v) { f.push((r) => v.includes(r[k])); return q; },
       gte(k, v) { f.push((r) => String(r[k]) >= v); return q; }, lte(k, v) { f.push((r) => String(r[k]) <= v); return q; },
       order() { return q; }, limit() { return q; },
@@ -46,7 +53,7 @@ function fakeDb(tables = {}) {
 }
 
 /* Ricotta Restaurant, faked: answers the GETs the reader makes, and counts sign-ins. */
-function fakeRR({ expireOnce = false, pinOk = true, down = false } = {}) {
+function fakeRR({ expireOnce = false, pinOk = true, down = false, failLines = [], failSummary = false, failMoves = false } = {}) {
   const calls = [];
   let issued = 0, expired = !expireOnce;
   const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -68,13 +75,15 @@ function fakeRR({ expireOnce = false, pinOk = true, down = false } = {}) {
       { name: 'Never Bought', is_active: true, has_purchase_history: false, usage_unit_id: 'u-p' }] });
     if (path === '/purchasing/suppliers') return res(200, { suppliers: [{ name: 'Dairy Co', is_active: true }, { name: 'Gone Co', is_active: false }] });
     if (path === '/inventory/zones') return res(200, { zones: [{ name: 'Main Storage' }, { name: 'Pizza' }, { name: 'Breakfast' }] });
-    if (path.startsWith('/inventory/movements')) return res(200, { rows: [], movements: [] });
+    if (path.startsWith('/inventory/movements')) return failMoves ? res(500, {}) : res(200, { rows: [], movements: [] });
+    if (failSummary && path.startsWith('/purchasing/receipts/summary')) throw new DOMException('slow', 'TimeoutError');
     // Rows in the month asked for, so the tick's "this month" read works whatever today's date is.
     const mon = path.match(/date_from=(\d{4}-\d{2})/)?.[1] ?? '2026-11';
     if (path.startsWith('/purchasing/receipts/summary')) return res(200, { rows: [
       { id: 'r1', entry_date: mon + '-03', invoice_number: '2601', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '120000', delivery_fee: 0, currency_code: 'IQD', line_count: 1, paid: true },
       { id: 'r2', entry_date: mon + '-09', invoice_number: '2602', supplier_id: 's1', supplier_name: 'Dairy Co', status: 'open', total_amount: '26000', delivery_fee: 5000, currency_code: 'IQD', line_count: 1, paid: false }] });
     const m = path.match(/^\/purchasing\/receipts\/(r\d)\/lines$/);
+    if (m && failLines.includes(m[1])) return res(503, {});
     if (m) return res(200, m[1] === 'r1'
       ? [{ inventory_item_id: 'i1', item_name: 'Mozzarella - پەنیری مۆزارێلا', unit_label: 'کارتۆن', quantity: 1, unit_cost: 120000, line_total: 120000 }]
       : [{ inventory_item_id: 'i1', item_name: 'Mozzarella - پەنیری مۆزارێلا', unit_label: null, quantity: 2000, unit_cost: 12, line_total: 24000 }]);
@@ -129,6 +138,71 @@ const secrets = (extra = {}) => (k) => ({ RR_PIN: PIN, RR_BRANCH: 'ricotta erbil
   assert.equal(kept.find((r) => r.id === 'r2').lines[0].unit, 'غرام', 'no unit label: the base unit');
   const again = await readInvoiceMonth(db, client.get, '2026-11', () => 'غرام');
   assert.equal(again.read, 0, 'unchanged receipts are not read again');
+  assert.ok(db.tables.app_rr_invoice_months.find((x) => x.month === '2026-11').complete_at, 'the month is recorded as read through');
+}
+
+// 4b. A refresh that fails halfway keeps every kept invoice (even one no longer listed) and the month
+// is not marked complete; the next good read removes it.
+{
+  const db = fakeDb({ app_rr_invoices: [{ id: 'gone', entry_date: '2026-11-01', total: 1, line_count: 1, status: 'open', paid: true, delivery_fee: 0, lines: [{ item: 'x' }] }] });
+  const client = rrClient({ pin: PIN, branch: 'b-1', device: 'd' }, { fetch: fakeRR({ failLines: ['r2'] }).fetch });
+  await assert.rejects(readInvoiceMonth(db, client.get, '2026-11', () => 'غرام'));
+  assert.ok(db.tables.app_rr_invoices.some((r) => r.id === 'gone'), 'a failed read never removes kept invoices');
+  assert.ok(!(db.tables.app_rr_invoice_months ?? []).some((x) => x.complete_at), 'not marked complete');
+  const ok = rrClient({ pin: PIN, branch: 'b-1', device: 'd' }, { fetch: fakeRR().fetch });
+  const r = await readInvoiceMonth(db, ok.get, '2026-11', () => 'غرام');
+  assert.equal(r.removed, 1);
+  assert.ok(!db.tables.app_rr_invoices.some((r) => r.id === 'gone'));
+}
+
+// 4c. Corrections: a changed supplier, number, date, currency or returned value is read again, and a few
+// receipts read longest ago (over a day) are read again too, for a same-total correction.
+{
+  const row = invoiceRow({ id: 'k1', entry_date: '2026-11-03', invoice_number: '10', supplier_id: 's1', supplier_name: 'A', status: 'open', total_amount: 5, currency_code: 'IQD', line_count: 1, paid: true });
+  const kept = { ...row };
+  assert.equal(invoiceChanged(kept, row), false);
+  for (const [k, v] of [['supplier_name', 'B'], ['invoice_number', '11'], ['entry_date', '2026-11-04'], ['currency', 'USD'], ['returned_value', 3], ['supplier_id', 's2'], ['wasted_value', 1]])
+    assert.equal(invoiceChanged({ ...kept, [k]: v }, row), true, k + ' changed');
+  const old = new Date(Date.now() - 2 * 86400_000).toISOString(), fresh = new Date().toISOString();
+  const list = Array.from({ length: 6 }, (_, i) => ({ id: 'k' + i, entry_date: '2026-11-03', invoice_number: String(i), supplier_name: 'A', status: 'open', total_amount: 5, currency_code: 'IQD', line_count: 1, paid: true }));
+  const db = fakeDb({ app_rr_invoices: list.map((x, i) => ({ ...invoiceRow(x), lines: [{ item: 'x' }], read_at: i === 5 ? fresh : old })) });
+  const plan = await planInvoiceMonth(db, '2026-11', list);
+  assert.equal(plan.must, 0, 'nothing new or changed');
+  assert.equal(plan.todo.length, 4, 'four read longest ago are read again');
+  assert.ok(!plan.todo.some((p) => p.row.id === 'k5'), 'not one read just now');
+}
+
+// 4d. Many receipts vanishing at once (a list cut short) are kept until the next read shows the same.
+{
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: 'v' + i, entry_date: '2026-11-03', total: 1, line_count: 0, status: 'open', paid: true, delivery_fee: 0, lines: [] }));
+  const db = fakeDb({ app_rr_invoices: rows });
+  const list = rows.slice(0, 2).map((r) => ({ id: r.id, entry_date: r.entry_date, total_amount: 1, line_count: 0, status: 'open', paid: true }));
+  const one = await finishInvoiceMonth(db, await planInvoiceMonth(db, '2026-11', list));
+  assert.deepEqual(one, { removed: 0, held: 8 });
+  assert.equal(db.tables.app_rr_invoices.length, 10, 'kept the first time');
+  assert.ok(!db.tables.app_rr_invoice_months[0].complete_at, 'and not complete');
+  const two = await finishInvoiceMonth(db, await planInvoiceMonth(db, '2026-11', list));
+  assert.deepEqual(two, { removed: 8, held: 0 });
+  assert.ok(db.tables.app_rr_invoice_months[0].complete_at);
+}
+
+// 4e. How complete a month is: read through recently, as of a time, partial, or unavailable.
+{
+  const now = Date.parse('2026-11-20T12:00:00Z'), today = '2026-11-20';
+  assert.equal(monthState('2026-11', { complete_at: '2026-11-20T11:30:00Z' }, 5, now, today).state, 'complete');
+  assert.deepEqual(monthState('2026-11', { complete_at: '2026-11-20T08:00:00Z' }, 5, now, today), { state: 'stale', asOf: '2026-11-20T08:00:00Z' });
+  assert.equal(monthState('2026-10', { complete_at: '2026-11-01T01:00:00Z' }, 5, now, today).state, 'complete', 'a past month read after it ended');
+  assert.equal(monthState('2026-10', { complete_at: '2026-10-25T10:00:00Z' }, 5, now, today).state, 'stale', 'read before it ended');
+  assert.equal(monthState('2026-10', null, 5, now, today).state, 'partial');
+  assert.equal(monthState('2026-10', null, 0, now, today).state, 'unavailable');
+  // A month not read through: read first; when that fails, said to be partial (never complete).
+  const month = new Date().toISOString().slice(0, 7);
+  const db = fakeDb({ app_rr_invoices: [{ id: 'p1', entry_date: month + '-02', supplier_name: 'A', total: 1, currency: 'IQD', lines: [] }] });
+  const got = await invoicesFor(db, [month], async () => ({ error: 'timeout' }));
+  assert.deepEqual(got.partialMonths, [month]);
+  assert.equal(got.rows.length, 1);
+  const none = await invoicesFor(fakeDb(), [month], async () => ({ error: 'timeout' }));
+  assert.deepEqual(none.unavailableMonths, [month], 'nothing kept and not readable: unavailable, not "no invoices"');
 }
 
 // A partial or wrongly dated provider reply cannot erase the kept invoice or replace valid lines.
@@ -234,7 +308,50 @@ for (const k of ['log', 'error', 'warn', 'info']) { const o = console[k]; consol
   assert.equal(st.problem, null); assert.equal(st.alerted, null);
   assert.ok(st.log.length <= 50 && st.log.some((e) => !e.ok && e.cause));
   for (let i = 0; i < 60; i++) { down = true; await readerTick({ ...deps(Date.now()), force: 'all' }); }
-  assert.equal(db.tables.app_rr_reader[0].log.length, 50, 'a rolling log of 50 runs');
+  const log = db.tables.app_rr_reader[0].log;
+  assert.ok(log.length <= 50, 'a rolling log of 50 runs');
+  assert.equal(log[0].count, 60, 'the same problem again and again is one line with how many times');
+  assert.ok(log[0].first && log[0].first <= log[0].at, 'and since when');
+  assert.ok(log.some((e) => e.ok), 'earlier runs are not pushed out');
+  assert.equal(db.tables.app_rr_reader[0].running_until, null, 'the hold is let go after each run');
+}
+
+// 9b. Down for 10+ minutes: tried every 5 minutes, not every minute (Read now still tries at once).
+{
+  const db = fakeDb(), rr = fakeRR({ down: true });
+  const deps = (now) => ({ db, fetch: rr.fetch, now, get: secrets(), saveCatalog: async () => ({ ok: true }), catalogOf: async () => ({ titems: [] }), alert: async () => {} });
+  await readerTick(deps(Date.now()));
+  const st = db.tables.app_rr_reader[0];
+  st.problem.since = new Date(Date.now() - 12 * 60_000).toISOString();
+  const calls = rr.calls.length;
+  const w = await readerTick(deps(Date.now() + 60_000));
+  assert.equal(w.waiting, true); assert.equal(rr.calls.length, calls, 'no call a minute later');
+  await readerTick(deps(Date.now() + 5 * 60_000));
+  assert.ok(rr.calls.length > calls, 'tried again after 5 minutes');
+}
+
+// 9c. One run at a time: while another run holds the reader, a tick does nothing.
+{
+  const rr = fakeRR(), db = fakeDb({ app_rr_reader: [{ id: true, log: [], running_until: new Date(Date.now() + 60_000).toISOString() }] });
+  const r = await readerTick({ db, fetch: rr.fetch, get: secrets(), saveCatalog: async () => ({ ok: true }), catalogOf: async () => ({ titems: [] }), alert: async () => {} });
+  assert.equal(r.busy, true); assert.equal(rr.calls.length, 0);
+  db.tables.app_rr_reader[0].running_until = new Date(Date.now() - 1000).toISOString();
+  const r2 = await readerTick({ db, fetch: rr.fetch, get: secrets(), saveCatalog: async () => ({ ok: true }), catalogOf: async () => ({ titems: [] }), alert: async () => {} });
+  assert.deepEqual(r2.did, ['catalog', 'invoices'], 'an old hold (a run that died) is taken over');
+}
+
+// 9d. The stock is saved and its time kept even when the usual amounts or the invoices fail, and the
+// problem names the step.
+{
+  const rr = fakeRR({ failMoves: true, failSummary: true }), db = fakeDb(), saves = [];
+  const r = await readerTick({ db, fetch: rr.fetch, get: secrets(), saveCatalog: async (_d, b) => { saves.push(b); return { ok: true }; }, catalogOf: async () => ({ titems: [] }), alert: async () => {} });
+  assert.deepEqual(r.did, ['catalog'], 'stock saved though the movements failed');
+  assert.equal(saves.length, 1); assert.equal(saves[0].history, undefined);
+  assert.equal(r.problem.kind, 'timeout');
+  assert.match(r.problem.cause, /^Reading this month's invoices: /);
+  const st = db.tables.app_rr_reader[0];
+  assert.ok(st.catalog_ok_at, 'the stock time is kept although the invoices failed');
+  assert.ok(st.history_at && Date.parse(st.history_at) < Date.now(), 'the usual amounts wait (an hour), not every run');
 }
 
 // 10. A wrong PIN is tried again every 10 minutes, not every minute (it could lock the PIN there).
@@ -303,4 +420,4 @@ const inv = [
   assert.equal(v.receipts, 1); assert.equal(rep[0].proposal.kind, 'invoice_report'); assert.equal(rep[0].proposal.supplier, 'dairy');
 }
 
-console.log('Cloud Ricotta Assistant smoke: PASS (Mac helper shape, invoices with units, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN back-off, rolling log of 50, last price wins, storage moves vs names)');
+console.log('Cloud Ricotta Assistant smoke: PASS (Mac helper shape, invoices with units, failed refresh keeps invoices, corrections and rolling re-reads, held mass removals, month coverage, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN and slow back-off, one run at a time, stock kept when later steps fail, repeated problems on one line, last price wins, storage moves vs names)');

@@ -7,13 +7,12 @@
 //   GET  rr-invoices?month=YYYY-MM[&supplier=]   whoever makes receipts or transfers: that month's invoices
 //   GET  fx                      everyone signed in: Ricotta Restaurant's dollar rate, its change and last 7 days (rr-fx.ts)
 import { saveCatalog, catalogOf } from "./receipts.ts";
-import { readerTick, readerView, readMonthNow, erbilDay, readerConfig } from "./rr-reader.ts";
+import { readerTick, readerView, erbilDay, readerConfig } from "./rr-reader.ts";
+import { invoicesFor } from "./rico-invoices.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { autoCheckNames } from "./stock-names.ts";
 import { pricesView, askPrices } from "./rr-prices.ts";
 import { fxView, saveFx } from "./rr-fx.ts";
-import "../_shared/recipe-cost.js";
-const RC = (globalThis as any).RicottaRecipeCost;
 
 type Ctx = { db: any; json: (b: unknown, s?: number) => Response; fail: (e: string, s?: number) => Response };
 type Who = { account: string; rozha: boolean; can: (role: string) => boolean } | null;
@@ -90,23 +89,14 @@ export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: str
     if (!who.can("receipts") && !who.can("transfers")) return fail("forbidden", 403);
     const q = new URL(req.url).searchParams;
     const month = /^\d{4}-\d{2}$/.test(q.get("month") ?? "") ? q.get("month")! : erbilDay().slice(0, 7);
-    const rows = await monthInvoices(db, month);
-    if (!rows.length && month <= erbilDay().slice(0, 7)) {
-      const read = await readMonthNow(db, month, { catalogOf });
-      if ((read as any).error === "not_set_up") return json({ month, invoices: [], notSetUp: true });
-    }
-    const all = rows.length ? rows : await monthInvoices(db, month);
+    // The same rule as Ricotta Assistant's answers (rico-invoices.ts): a month not read through is read
+    // first; when that fails the answer says so (partial, or unavailable when nothing is kept), never a
+    // plain empty list that looks like "no invoices".
+    const { rows: all, notSetUp, unavailableMonths, partialMonths, staleMonths } = await invoicesFor(db, [month]);
+    if (notSetUp) return json({ month, invoices: [], notSetUp: true });
     const supplier = String(q.get("supplier") ?? "").trim().toLowerCase();
-    return json({ month, invoices: supplier ? all.filter((r: any) => String(r.supplier_name).toLowerCase().includes(supplier)) : all });
+    return json({ month, invoices: supplier ? all.filter((r: any) => String(r.supplier_name).toLowerCase().includes(supplier)) : all,
+      ...(unavailableMonths.length ? { unavailable: true } : {}), ...(partialMonths.length ? { partial: true } : {}), ...(staleMonths.length ? { asOf: staleMonths[0].asOf } : {}) });
   }
   return null;
-}
-export async function monthInvoices(db: any, month: string) {
-  const [y, m] = month.split("-").map(Number);
-  const to = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
-  const { data, error } = await db.from("app_rr_invoices").select("id,entry_date,invoice_number,supplier_name,status,currency,rate,total,delivery_fee,paid,lines")
-    .gte("entry_date", `${month}-01`).lte("entry_date", to).order("entry_date").order("invoice_number").limit(3000);
-  if (error) throw error;
-  // Every amount in IQD, as Ricotta Restaurant keeps them (a USD receipt is marked paid_in USD).
-  return RC ? RC.invoicesInIqd(data ?? []) : data ?? [];
 }

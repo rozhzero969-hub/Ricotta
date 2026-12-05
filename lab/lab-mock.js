@@ -14,7 +14,7 @@
   const can = (account, role) => account === 'rozha' || (rolesOf(account).includes(role) && (role !== 'catalog' || rolesOf(account).includes('manage')));
   const viewsFor = a => [...(a === 'ahmad' ? [] : ['order']), ...(a !== 'yunis' ? ['recipes'] : []), ...(can(a,'assistant') ? ['assistant'] : []), ...(can(a,'history') ? ['history'] : []),
     ...(can(a,'manage') ? ['manage','suppliers','itemsAdmin','units'] : []), ...(can(a,'receipts') ? ['receipts'] : []), ...(can(a,'transfers') ? ['transfers'] : []), ...(can(a,'transfers') || can(a,'receipts') ? ['stock'] : []), ...(can(a,'record') ? ['record'] : []), ...(a === 'rozha' ? ['admin'] : []), 'settings'];
-  const NAMES = {rozha:{en:'Rozh',ku:'ڕۆژا',ar:'روژا'}, yunis:{en:'Yunis',ku:'یونس',ar:'يونس'}, ahmad:{en:'Ahmad',ku:'ئەحمەد',ar:'أحمد'}};
+  const NAMES = {rozha:{en:'Rozh',ku:'ڕۆژ',ar:'روژ'}, yunis:{en:'Yunis',ku:'یونس',ar:'يونس'}, ahmad:{en:'Ahmad',ku:'ئەحمەد',ar:'أحمد'}};
 
   const lsGet = k => { try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(_){ return null; } };
   const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(_){} };
@@ -337,7 +337,7 @@
       events.push({type:'proposal', proposal:{id:pid('o'), kind:'order', mode:'add', note:'', why:'2 a day over the last 8 weeks, for 5 days, minus the 8 in Main Storage.', lines:[{itemId:it.id, name:it.name, unitId:it.unit, supplierId:it.supplierId, supplier:'Erbil Veg Market', qty:2}]}});
     } else if(/\bcall\b|whatsapp|message the|پەیوەندی|نامە بنێرە|اتصل|راسل/.test(q) && !isAhmad){
       const s2 = sup || db.suppliers[0];
-      if(!(can(account, 'manage') || can(account, 'send'))) say('calm', 'You can\'t see suppliers\' numbers. Rozh can give that in Admin.', 'ژمارەی دابینکەرەکان بۆ تۆ دیار نییە. ڕۆژا دەتوانێت لە ئەدمین ڕێگەت بدات.', 'لا تظهر لك أرقام المورّدين. يمكن لروژا منحك ذلك من الإدارة.');
+      if(!(can(account, 'manage') || can(account, 'send'))) say('calm', 'You can\'t see suppliers\' numbers. Rozh can give that in Admin.', 'ژمارەی دابینکەرەکان بۆ تۆ دیار نییە. ڕۆژ دەتوانێت لە ئەدمین ڕێگەت بدات.', 'لا تظهر لك أرقام المورّدين. يمكن لروژ منحك ذلك من الإدارة.');
       else {
         const msg = /early|زوو|مبكر/.test(q) ? ({en:'Hello, can you bring tomorrow\'s order early, before 9 AM? Thank you.', ku:'سڵاو، دەتوانن داواکاریی سبەی زوو بهێنن، پێش کاتژمێر 9ی بەیانی؟ سوپاس.', ar:'مرحبًا، هل يمكنكم إحضار طلب الغد مبكرًا، قبل 9 صباحًا؟ شكرًا.'})[L] : '';
         say('calm', `Here is ${s2.name}. ${msg ? 'WhatsApp opens with the message typed in; you press send there.' : 'Tap Call or WhatsApp.'}`, `ئەمە ${s2.name}ە. ${msg ? 'واتسئاپ بە نامەکەوە دەکرێتەوە؛ لەوێ ناردن دابگرە.' : 'پەیوەندی یان واتسئاپ دابگرە.'}`, `هذا ${s2.name}. ${msg ? 'يفتح واتساب والرسالة مكتوبة؛ اضغط إرسال هناك.' : 'اضغط اتصال أو واتساب.'}`);

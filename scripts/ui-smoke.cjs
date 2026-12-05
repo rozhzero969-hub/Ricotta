@@ -725,6 +725,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(await tp.locator('.login-map .rmap-pin b').isVisible(),true,'the map shows Ricotta');
     assert.equal(await tp.locator('.login-map .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
     assert.match(await tp.locator('.login-map .map-credit').textContent(),/Esri/,'the picture is credited');
+    // The credit sits on its own row, clear of Directions and above the sheet.
+    const phoneRows=await tp.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {dir:r('.login-map .map-directions'),credit:r('.login-map .map-credit'),panel:r('.login-panel')};});
+    assert.ok(phoneRows.credit.top>=phoneRows.dir.bottom+6,'the map credit is clear of Directions');
+    assert.ok(phoneRows.credit.bottom<=phoneRows.panel.top,'the map credit is above the sheet');
     assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),'#0B2B26','the status bar is green above the map');
     await tp.evaluate(()=>window.originalKey=document.querySelector('[data-key="1"]'));
     await tp.locator('[data-key="1"]').click();
@@ -752,6 +756,8 @@ const server=http.createServer((req,res)=>{
     const login=await context({loggedIn:false});
     assert.equal(await login.page.locator('.login-hint').isVisible(),true,'computers are told they can type the PIN');
     assert.equal(await login.page.locator('.keypad').isVisible(),false,'computers have no number pad');
+    const dateEdge=await login.page.evaluate(()=>{const d=document.querySelector('.login-date-side').getBoundingClientRect(),c=document.querySelector('.login-card').getBoundingClientRect();return Math.abs(d.right-c.right);});
+    assert.ok(dateEdge<=1,'the date lines up with the end of the PIN column');
     assert.equal(await login.page.evaluate(()=>document.activeElement?.id),'pinInput','typing goes straight into the PIN');
     await login.page.keyboard.press('1');
     assert.equal(await login.page.locator('.pin-box.filled').count(),1,'a typed digit fills the first box');

@@ -173,6 +173,17 @@ try {
       assert.equal(tables.app_rico_routines[0].whatsapp_review,false,'pausing clears the separate WhatsApp opt-in');
       assert.equal((await call('rico-routines/'+routineId+'/whatsapp-review',{enabled:true},'PUT')).status,409);
       assert.equal(providerCalls,2);
+      // An expense item in the cart is left out of the review copy; it never fails the review.
+      outcome="ok";
+      tables.app_items.push({id:"bags",name:"Bin bags",supplier_id:"supplier",unit_id:"kg",available:true,kind:"expense"});
+      tables.app_order_drafts[0]={account:"rozha",cart:{tomato:2,bags:1},revision:5};
+      const mixed=await call('rico/orders/review-send',{cart:{tomato:2,bags:1},revision:5,language:"en"});
+      assert.equal(mixed.status,200);
+      assert.equal((await mixed.json()).results[0].status,'sent','sent with the food line only (the text check above)');
+      assert.equal(providerCalls,3);
+      tables.app_order_drafts[0]={account:"rozha",cart:{bags:1},revision:6};
+      assert.equal((await call('rico/orders/review-send',{cart:{bags:1},revision:6,language:"en"})).status,422,'only expenses: nothing to review');
+      assert.equal(providerCalls,3);
 
     } finally {
       globalThis.fetch=originalFetch;
@@ -353,6 +364,22 @@ try {
   reset(); match=null;
   assert.equal((await call('login',{pin:'432198'},'POST',false)).status,401);
   assert.equal(tables.app_login_attempts.every(row=>!row.succeeded),true,'wrong PINs retain their failed reservations');
+
+  // A device that signed in within 30 days is not held by the lock on everyone: its own limit instead.
+  const loginFrom=(device)=>handler(new Request('https://example.supabase.co/functions/v1/api/login',{method:'POST',headers:{'content-type':'application/json',...(device?{'x-device-id':device}:{})},body:JSON.stringify({pin:'432198'})}));
+  const reserveArgs=()=>calls.filter(c=>c.name==='app_internal_reserve_login').pop().args;
+  reset();await loginFrom(null);
+  const globalPrint=reserveArgs().p_fingerprints[1];
+  assert.equal(reserveArgs().p_global_limit,40,'an unknown phone counts toward the lock on everyone');
+  reset();tables.app_devices[0].last_login=new Date(Date.now()-86400000).toISOString();tables.app_devices[0].last_seen=new Date().toISOString();
+  await loginFrom('device-1');
+  assert.notEqual(reserveArgs().p_fingerprints[1],globalPrint,'a trusted device has its own count');
+  assert.equal(reserveArgs().p_global_limit,8);
+  reset();tables.app_devices[0].last_login=new Date(Date.now()-40*86400000).toISOString();tables.app_devices[0].last_seen=tables.app_devices[0].last_login;
+  await loginFrom('device-1');
+  assert.equal(reserveArgs().p_fingerprints[1],globalPrint,'not used for 30 days: the lock on everyone again');
+  reset();await loginFrom('never-signed-in');
+  assert.equal(reserveArgs().p_fingerprints[1],globalPrint,'a made-up device id gets nothing');
 
   reset();tables.app_devices[0].account='yunis';
   assert.equal((await call('devices',null,'GET')).status,401,'a session cannot control a device currently bound to another account');

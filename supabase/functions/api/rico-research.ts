@@ -11,7 +11,7 @@
 //   - The card has Download PDF and Download Excel (made in the app from the result).
 // Only reads Ricotta Restaurant. Never invents a number: what is not in the invoices is said so.
 import "../_shared/search.js";
-import { invoicesFor } from "./rico-invoices.ts";
+import { invoicesFor, coverageNote } from "./rico-invoices.ts";
 import { erbilDay } from "./rr-reader.ts";
 import { explicitResearchDates, isResearchDay, researchRange } from "./rico-research-dates.ts";
 import { helperRow, helperView, ricoCommand, poll } from "./receipts.ts";
@@ -227,7 +227,8 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
   const { from, to, months } = dates;
   const q = { suppliers: scope.supplier ? [scope.supplier] : list(a?.suppliers ?? a?.supplier),
     items: scope.item ? [scope.item] : list(a?.items ?? a?.item, 20), invoices: list(a?.invoices, 30), from, to };
-  const { rows, notSetUp, unavailableMonths } = await invoicesFor(db, months, deps.read);
+  const got = await invoicesFor(db, months, deps.read), { rows, notSetUp, unavailableMonths } = got;
+  const cover = coverageNote(got);
   if (notSetUp && !rows.length) return { error: "not_set_up", from, to, note: "The server can't read Ricotta Restaurant yet: Rozh needs to add the Ricotta Restaurant PIN in Supabase secrets (RR_PIN, RR_BRANCH). Say so in one line." };
   if (unavailableMonths.length) return { error: "period_unavailable", from, to, months_unavailable: unavailableMonths,
     note: "Ricotta Restaurant could not be read for part of this period. Say which months were unavailable; do not report an empty result or present a partial total as complete." };
@@ -239,7 +240,7 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
     note: "Those item or supplier names were not verified in the selected period. Say which names did not match and ask for the exact label or invoice number as appropriate; do not retry with a broader item or different supplier without asking, never guess, and do not say zero was bought." };
   if (!res.receipts.length) {
     const what = [q.suppliers.length ? `from ${q.suppliers.join(", ")}` : "", q.items.length ? `with ${q.items.join(", ")}` : ""].filter(Boolean).join(" ");
-    return { receipts: 0, from, to, note: `No receipts ${what} between ${from} and ${to}. Say so plainly; never guess. If a name may be spelled differently in Ricotta Restaurant, say which names you tried.` };
+    return { receipts: 0, from, to, note: `No receipts ${what} between ${from} and ${to}. Say so plainly; never guess. If a name may be spelled differently in Ricotta Restaurant, say which names you tried.` + (cover ? " " + cover : "") };
   }
   // Ricotta Assistant on the Mac goes through them while she watches, when he can.
   const intent = receiptWatchIntent(w.latestReceiptRequest);
@@ -264,9 +265,9 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
   }
   emit({ type: "proposal", proposal: { id: job.id, kind: "invoice_research", research: job.id, live, from, to, suppliers: q.suppliers, items: q.items,
     receipts: res.totals.receipts, ...(live ? { receiptsToCheck: plan.length } : {}), IQD: res.totals.IQD, USD: res.totals.USD } });
-  if (!live) return { ...forRico(res), ...(intent === true ? { mac: "unavailable" } : {}), note: intent === true
+  if (!live) return { ...forRico(res), ...(intent === true ? { mac: "unavailable" } : {}), note: (intent === true
     ? "Ricotta Assistant Live is unavailable on the Mac, so no live window opened and none of these invoices was checked there. Say that clearly. These figures are from the kept Ricotta Restaurant invoices for the requested dates; the card has the report."
-    : "A card shows every receipt with Download PDF and Download Excel. Answer the question in a few lines with the real numbers (per receipt when asked). Never list more than 10 receipts in text." };
+    : "A card shows every receipt with Download PDF and Download Excel. Answer the question in a few lines with the real numbers (per receipt when asked). Never list more than 10 receipts in text.") + (cover ? " " + cover : "") };
   // Waits a while for the Mac, so the answer comes after Ricotta Assistant really went through them.
   const done = await poll(deps.wait ?? WAIT_MS, async () => {
     const { data } = await db.from("app_rico_research").select("status,result").eq("id", job.id).maybeSingle();
@@ -276,11 +277,11 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
     note: `Ricotta Assistant checked ${plan.length} of ${done.result.receipts.length} receipts in Ricotta Restaurant on the Mac (she watched in the card). Anything beyond the live limit came from the kept invoice records, not the live check. Answer in a few lines with the real numbers. The card has Download PDF and Excel.` };
   // Not done yet: no numbers now. The card shows Ricotta Assistant on the Mac live, then the answer with a summary.
   return { mac: mac.start ? "starting" : "checking", receipts_to_check: plan.length, from, to,
-    note: `${mac.start ? "Ricotta Assistant on the Mac is starting now (about a minute), then he" : "Ricotta Assistant on the Mac"} goes through ${plan.length} receipt(s) in Ricotta Restaurant one by one; she can watch in the card below, and the card shows the answer with Excel and PDF when he is done. Say that in one or two short lines, in her language. Do NOT give any numbers, totals or counts of items yet: they are not checked.` };
+    note: `${mac.start ? "Ricotta Assistant on the Mac is starting now (about a minute), then it" : "Ricotta Assistant on the Mac"} goes through ${plan.length} receipt(s) in Ricotta Restaurant one by one; she can watch in the card below, and the card shows the answer with Excel and PDF when he is done. Say that in one or two short lines, in her language. Do NOT give any numbers, totals or counts of items yet: they are not checked.` };
 }
 
 export const RESEARCH_TOOLS = [
-  { name: "invoice_research", description: "Answers questions that need Ricotta Restaurant's invoices receipt by receipt: which receipts a supplier (or several, or all) had in a month, a date range or a day; how many of an item was on each receipt, at what price, each receipt's total and date, and everything added up. Example: \"November's invoices from Corner Cake: how many receipts, how many Sebastian cheesecakes on each, each receipt's total\" -> suppliers [\"Corner Cake\"], items [\"Sebastian\"], month 2026-11. When Rozh's Mac can, Ricotta Assistant also goes through the receipts in Ricotta Restaurant one by one while she watches in the chat (he starts and stops Ricotta Assistant on the Mac himself). Shows a card with every receipt and Download PDF and Excel.",
+  { name: "invoice_research", description: "Answers questions that need Ricotta Restaurant's invoices receipt by receipt: which receipts a supplier (or several, or all) had in a month, a date range or a day; how many of an item was on each receipt, at what price, each receipt's total and date, and everything added up. Example: \"November's invoices from Corner Cake: how many receipts, how many Sebastian cheesecakes on each, each receipt's total\" -> suppliers [\"Corner Cake\"], items [\"Sebastian\"], month 2026-11. When Rozh's Mac can, Ricotta Assistant also goes through the receipts in Ricotta Restaurant one by one while she watches in the chat (it starts and stops Ricotta Assistant on the Mac itself). Shows a card with every receipt and Download PDF and Excel.",
     input_schema: { type: "object", properties: {
       suppliers: { type: "array", items: { type: "string" }, description: "Supplier names as said (any spelling); empty = all suppliers" },
       items: { type: "array", items: { type: "string" }, description: "Only these items (part of the name is fine); empty = every line" },

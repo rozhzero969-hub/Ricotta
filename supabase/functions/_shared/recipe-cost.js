@@ -71,18 +71,32 @@
     }
     return rate;
   }
+  /* The rate for a USD receipt without its own: the one on the newest USD receipt that has one (by
+     receipt date, then the one read last, then the higher number, the same whatever order they come in),
+     else DEFAULT_RATE. It is an estimate, and prices worked out with it say so (rate_estimated). */
+  function fallbackRate(invoices) {
+    let best = null;
+    for (const r of invoices || []) {
+      if (!r || r.currency !== 'USD' || !(Number(r.rate) > 0)) continue;
+      const newer = !best || String(r.entry_date).localeCompare(String(best.entry_date)) || String(r.read_at ?? '').localeCompare(String(best.read_at ?? ''))
+        || String(r.invoice_number ?? '').localeCompare(String(best.invoice_number ?? ''), undefined, { numeric: true });
+      if (!best || newer > 0) best = r;
+    }
+    return best ? Number(best.rate) : DEFAULT_RATE;
+  }
   /* Invoices with every amount in IQD. Ricotta Restaurant keeps a USD receipt's total (and delivery) in
      IQD; its lines too, normally (iqdFactor checks and turns USD lines into IQD at the rate). The copy says
-     currency 'IQD' and paid_in 'USD', so reports, Ricotta Assistant and price lists never show dinars as dollars. */
+     currency 'IQD' and paid_in 'USD', so reports, Ricotta Assistant and price lists never show dinars as
+     dollars. A receipt whose lines were turned into IQD at an estimated rate (it has none of its own) is
+     marked rate_estimated, so it is never shown as a recorded price. */
   function invoicesInIqd(invoices) {
     const list = invoices || [];
-    const known = list.find((r) => r && r.currency === 'USD' && Number(r.rate) > 0);
-    const fallback = known ? Number(known.rate) : DEFAULT_RATE;
+    const fallback = fallbackRate(list);
     return list.map((r) => {
       if (!r || r.currency !== 'USD') return r;
-      const f = iqdFactor(r, fallback);
+      const f = iqdFactor(r, fallback), own = Number(r.rate) > 0;
       const lines = (r.lines || []).map((l) => (l && f !== 1 ? { ...l, unit_cost: (Number(l.unit_cost) || 0) * f, line_total: (Number(l.line_total) || 0) * f } : l));
-      return { ...r, currency: 'IQD', paid_in: 'USD', rate: Number(r.rate) > 0 ? Number(r.rate) : fallback, lines };
+      return { ...r, currency: 'IQD', paid_in: 'USD', rate: own ? Number(r.rate) : fallback, ...(!own && f !== 1 ? { rate_estimated: true } : {}), lines };
     });
   }
   /* The newest invoice line of each stock item, from invoices {entry_date, read_at, invoice_number,
@@ -94,9 +108,8 @@
     const sorted = [...(invoices || [])].sort((a, b) => String(b.entry_date).localeCompare(String(a.entry_date))
       || String(b.read_at ?? '').localeCompare(String(a.read_at ?? ''))
       || String(b.invoice_number ?? '').localeCompare(String(a.invoice_number ?? ''), undefined, { numeric: true }));
-    // A USD receipt without its own rate uses the newest rate on another USD receipt.
-    const known = sorted.find((r) => r && r.currency === 'USD' && Number(r.rate) > 0);
-    const fallback = known ? Number(known.rate) : DEFAULT_RATE;
+    // A USD receipt without its own rate uses the newest rate on another USD receipt (an estimate).
+    const fallback = fallbackRate(sorted);
     const by = new Map();
     for (const r of sorted) {
       if (!r) continue;
@@ -106,7 +119,8 @@
         if (!l || !l.item || by.has(l.item) || (keep && !keep.has(l.item)) || !(Number(l.unit_cost) > 0)) continue;
         if (f === null) f = iqdFactor(r, fallback);
         const p = { item: l.item, unit: String(l.unit || ''), cost: Number(l.unit_cost) * f, currency: 'IQD', day: String(r.entry_date || '').slice(0, 10), supplier: r.supplier_name || '' };
-        if (usd) { p.paid = 'USD'; p.rate = Number(r.rate) > 0 ? Number(r.rate) : fallback; }
+        if (usd) { p.paid = 'USD'; p.rate = Number(r.rate) > 0 ? Number(r.rate) : fallback; if (!(Number(r.rate) > 0) && f !== 1) p.rateEstimated = true; }
+        else if (r.rate_estimated) p.rateEstimated = true;
         by.set(l.item, p);
       }
     }
@@ -120,6 +134,7 @@
     const f = titem ? factor(titem, last.unit || titem.base) : null;
     const out = { base: titem ? titem.base : '', currency: last.currency, day: last.day, supplier: last.supplier, unit: last.unit, cost: last.cost };
     if (last.paid === 'USD') { out.paid = 'USD'; out.rate = last.rate; }
+    if (last.rateEstimated) out.rateEstimated = true;
     if (!(f > 0)) return { ...out, error: 'unit' };
     return { ...out, perBase: last.cost / f };
   }
@@ -173,7 +188,7 @@
     if (!p) return { ...out, status: 'price', base: titem.base, baseQty };
     if (p.currency !== 'IQD') return { ...out, status: 'price', base: titem.base, baseQty };
     if (p.error) return { ...out, status: 'buyUnit', base: titem.base, baseQty, boughtIn: p.unit };
-    return { ...out, status: 'ok', base: titem.base, baseQty, cost: round(baseQty * p.perBase), currency: 'IQD', perBase: p.perBase, day: p.day, ...(p.paid === 'USD' ? { paid: 'USD' } : {}) };
+    return { ...out, status: 'ok', base: titem.base, baseQty, cost: round(baseQty * p.perBase), currency: 'IQD', perBase: p.perBase, day: p.day, ...(p.paid === 'USD' ? { paid: 'USD' } : {}), ...(p.rateEstimated ? { rateEstimated: true } : {}) };
   }
 
   /* A recipe's cost in IQD. One recipe is one dish: its menu price (data.price) is compared with the cost
@@ -227,5 +242,5 @@
     return lowNames && lowNames.has(titem.name) ? 'low' : 'ok';
   }
 
-  globalThis.RicottaRecipeCost = Object.freeze({ MARGIN_MIN, SUGGEST_TIMES, ROUND_TO, CURRENCIES, DEFAULT_RATE, MAIN, measure, factor, iqdFactor, invoicesInIqd, lastPrices, priceOf, lineCost, recipeCost, context, stockState, roundMoney, roundCost, unitPrices });
+  globalThis.RicottaRecipeCost = Object.freeze({ MARGIN_MIN, SUGGEST_TIMES, ROUND_TO, CURRENCIES, DEFAULT_RATE, MAIN, measure, factor, iqdFactor, fallbackRate, invoicesInIqd, lastPrices, priceOf, lineCost, recipeCost, context, stockState, roundMoney, roundCost, unitPrices });
 })();

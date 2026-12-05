@@ -4,13 +4,16 @@ import { catalogResult } from "./catalog.ts";
    Whenever Ricotta Assistant writes new lists (every 10 minutes, and Check now), and when a level or a link is saved,
    the items with a level are checked: one that has dropped to its level or below gets one alert for Rozh
    and Yunis (Ricotta Assistant's inbox, and a notification on their signed-in phones), and low_alerted_at keeps it
-   from repeating until the stock is back above the level. Never fails the work that called it: before
+   from repeating until the stock is back above the level. Stock read more than 30 minutes ago is never
+   used. Never fails the work that called it: before
    the low stock migration, or with the database busy, it does nothing. Needs RicottaStockLink
    (_shared/stock-link.js) loaded first. */
 
 const env = (k: string) => (globalThis as any).Deno?.env?.get?.(k) ?? "";
 const ACCOUNTS = ["rozha", "yunis"];
 const MAX_NAMED = 4;
+// Stock read longer ago than this is not trusted for an alert (Ricotta Restaurant could not be read since).
+const STOCK_FRESH = 30 * 60_000;
 
 const num = (n: number) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 /* An item name kept as one piece inside a sentence of another script. */
@@ -48,6 +51,9 @@ export async function checkLowStock(db: any, opts: { ids?: string[] } = {}): Pro
     const { data: cat, error: catError } = await catalogResult(db);
     const titems = cat?.data?.titems;
     if (catError || !Array.isArray(titems) || !titems.length) return 0;
+    // Old stock never alerts (or clears an alert): it waits for the next good read.
+    const readAt = Date.parse(String(cat?.data?.stockAt ?? cat?.updated_at ?? ""));
+    if (!Number.isFinite(readAt) || Date.now() - readAt > STOCK_FRESH) return 0;
     const { alert, clear } = L.lowChanges(rows, titems);
     // Every write to app_items wakes every open app, so nothing is written when nothing changed.
     if (clear.length) await db.from("app_items").update({ low_alerted_at: null }).in("id", clear);

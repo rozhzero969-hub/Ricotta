@@ -1,13 +1,5 @@
 /* The big update: charts, trends, month comparison and the year in the kitchen. */
 
-/* Orders per day this month, as simple bars. */
-function monthChartHtml(){
-  const {orders, daily:counts, elapsed} = monthReportSummary();
-  if(!orders) return '';
-  const last = counts.length;
-  const max = Math.max(1, ...counts);
-  return `<div class="report-sec"><div class="report-sec-title">${esc(t('chartPerDay'))}</div><div class="chart-bars" role="img" aria-label="${esc(t('chartPerDayAlt')(orders, elapsed))}">${counts.map((n, i)=>`<span class="chart-bar${n ? '' : ' none'}" style="--h:${Math.round(n / max * 100)}%;--bi:${i}" title="${i + 1}: ${n}"></span>`).join('')}</div><div class="chart-axis"><span>1</span><span>${last}</span></div></div>`;
-}
 /* One item's amount per order over the orders kept, as a small line. */
 function sparkline(values, w = 120, h = 32){
   if(values.length < 2) return '';

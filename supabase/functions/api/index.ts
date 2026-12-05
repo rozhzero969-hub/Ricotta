@@ -28,7 +28,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   DELETE orders/:id                 {pin?} rozha: her own within 15 minutes, any with her PIN
 //   GET    streak                                               the kitchen streak
 //   POST   streak/recover                                       Ricotta Assistant brings a broken kitchen streak back
-//   GET    rico-chats                                           one shared list of both accounts' Ricotta Assistant chats
+//   GET    rico-chats                                           one shared list of every account's Ricotta Assistant chats
 //   DELETE rico-chats[/:id][?account=all]                       delete one chat, or all of them
 //   PUT    rico-chats/:id/title {title}                          rename a chat (own; Rozh any)
 //   PUT    rico-chats/:id/pin {pinned}                           pin a chat to the top (own; Rozh any)
@@ -63,7 +63,6 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   PUT    push/subscription          {endpoint,p256dh,auth,lang}
 //   DELETE push/subscription          {endpoint}
 //   PUT    push/lang                  {endpoint, lang}
-//   PUT    reminder                   {enabled, time}           daily reminder settings
 //   POST   push/send                  {type, ...}               forwarded to send-push
 //   POST   assistant/chat             {messages, lang, image?, ...} Ricotta Assistant's reply, streamed (see assistant.ts); image: one JPEG (base64) with the latest message
 //   GET    assistant/suggestion                                 today's "Ricotta Assistant suggests" card (no AI call)
@@ -87,6 +86,7 @@ import { recipesRoute } from "./recipes.ts";
 import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
 import { catalogResult } from "./catalog.ts";
+import { keptRead } from "./kept.ts";
 import { stockView, transfersRoute } from "./transfers.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
@@ -238,7 +238,7 @@ const accountName = (a: string) => (a === "rozha" ? "Rozh" : a === "yunis" ? "Yu
 /* Each name in the script of each language, for Ricotta Assistant's messages. */
 const LOCAL_NAMES: Record<string, { en: string; ku: string; ar: string }> = {
   ahmad: { en: "Ahmad", ku: "ئەحمەد", ar: "أحمد" },
-  rozha: { en: "Rozh", ku: "ڕۆژا", ar: "روژا" },
+  rozha: { en: "Rozh", ku: "ڕۆژ", ar: "روژ" },
   yunis: { en: "Yunis", ku: "یونس", ar: "يونس" },
 };
 
@@ -390,13 +390,22 @@ async function stockSuppliers() {
    people without Receipts or Transfers see just this). A link whose stock item is gone says so. */
 /* With each amount comes its level for the colour on the Order screen (empty, low, ok), worked out here
    from moved transfers so phones without Receipts or Transfers need nothing more. */
-/* The moved transfers out of Main Storage in the last USE_DAYS days, newest first (read alongside the catalog). */
+/* The moved transfers out of Main Storage in the last USE_DAYS days, newest first (read alongside the catalog).
+   Up to 1500 transfers with their lines, read on every sign-in and item list, so the copy this server
+   keeps (kept.ts) is used until a new transfer is moved or the day changes (the window moves daily). */
 async function stockMoves() {
   const L = (globalThis as any).RicottaStockLink;
-  const since = new Date(Date.now() - L.USE_DAYS * 86400_000).toISOString();
-  const { data, error } = await db.from("app_rr_transfers").select("from_zone,lines,mode").eq("status", "moved").eq("from_zone", L.MAIN)
-    .gte("moved_at", since).order("moved_at", { ascending: false }).limit(1500);
-  return error ? null : (data ?? []);
+  return await keptRead(db, "stock_moves", async () => {
+    const { data, error } = await db.from("app_rr_transfers").select("moved_at").eq("status", "moved").eq("from_zone", L.MAIN)
+      .order("moved_at", { ascending: false }).limit(1);
+    return error ? null : `${data?.[0]?.moved_at ?? "none"}|${baghdadDay()}`;
+  }, async () => {
+    const since = new Date(Date.now() - L.USE_DAYS * 86400_000).toISOString();
+    const { data, error } = await db.from("app_rr_transfers").select("from_zone,lines,mode").eq("status", "moved").eq("from_zone", L.MAIN)
+      .gte("moved_at", since).order("moved_at", { ascending: false }).limit(1500);
+    if (error) throw error;
+    return data ?? [];
+  }).catch(() => null);
 }
 async function stockUsage(titems: any[], moves?: any[] | null) {
   const L = (globalThis as any).RicottaStockLink;
@@ -449,7 +458,8 @@ async function bootstrap(s: Session) {
     can(s, "record") ? listActivity() : Promise.resolve([]),
     can(s, "assistant") ? listInbox(s) : Promise.resolve([]),
     (can(s,"order") || historyAccess) ? readStreak() : Promise.resolve(null),
-    historyAccess ? listMonths(12) : Promise.resolve([]),
+    // Every archived month (one small row each), so "All time" in the report never leaves older ones out.
+    historyAccess ? listMonths(240) : Promise.resolve([]),
     can(s,"order") ? readDraft(s.account) : Promise.resolve(null),
     app("wipe").select("next_wipe").eq("id", true).maybeSingle(),
   ]);
@@ -495,11 +505,13 @@ async function reviewDraftOrder(s: Session, b: any) {
   const matches = (d: Awaited<ReturnType<typeof readDraft>>) => d.revision === b.revision &&
     Object.keys(d.cart).length === ids.length && ids.every((id) => Object.hasOwn(d.cart, id) && d.cart[id] === cart[id]);
   if (!matches(await readDraft(s.account))) return fail("draft_changed", 409);
-  const { data: items, error: itemError } = await app("items").select("id,name,supplier_id,unit_id,available,kind,note").in("id", ids);
+  const { data: found, error: itemError } = await app("items").select("id,name,supplier_id,unit_id,available,kind,note").in("id", ids);
   if (itemError) return fail("catalog_unavailable", 503);
-  if (!items || items.length !== ids.length || items.some((i: any) => !i.supplier_id || !i.unit_id || i.available === false || i.kind === "expenses")) {
-    return fail("invalid_catalog", 422);
-  }
+  if (!found || found.length !== ids.length) return fail("invalid_catalog", 422);
+  // Expense items (kind "expense") are never sent to a supplier: left out of the review copy.
+  const items = found.filter((i: any) => i.kind !== "expense");
+  if (!items.length) return fail("nothing_to_review", 422);
+  if (items.some((i: any) => !i.supplier_id || !i.unit_id || i.available === false)) return fail("invalid_catalog", 422);
   const suppliers = [...new Set(items.map((i: any) => i.supplier_id))];
   if (suppliers.length > 5) return fail("invalid_order", 422);
   const units = [...new Set(items.map((i: any) => i.unit_id))];
@@ -530,7 +542,7 @@ async function reviewDraftOrder(s: Session, b: any) {
 }
 
 /* The archive: one summary per finished month, newest first. */
-async function listMonths(limit = 24) {
+async function listMonths(limit = 240) {
   const { data, error } = await app("month_summaries").select("month,data").order("month", { ascending: false }).limit(limit);
   if (error) throw error;
   return (data ?? []).map((m: any) => ({ month: m.month, ...m.data }));
@@ -549,12 +561,24 @@ async function loginFingerprints(req: Request) {
     || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   return [await hash(`ip|${ip}`), await hash("global-login-lock")];
 }
-async function reserveLogin(prints: string[]): Promise<number[] | null> {
+/* A phone or computer that signed in here and was used in the last 30 days (its own random id, kept on
+   it) is not stopped by the lock on everyone, so the team's own phones still get in while someone else
+   is guessing. It keeps the per-network limit and gets its own: 8 wrong tries per 10 minutes. */
+const TRUSTED_FOR_MS = 30 * 86400_000;
+async function trustedDevicePrint(req: Request): Promise<string | null> {
+  const id = text(req.headers.get("x-device-id"), 120);
+  if (!id) return null;
+  const { data, error } = await app("devices").select("last_login,last_seen").eq("id", id).maybeSingle();
+  if (error || !data?.last_login) return null;
+  const used = Math.max(Date.parse(data.last_seen ?? "") || 0, Date.parse(data.last_login) || 0);
+  return Date.now() - used <= TRUSTED_FOR_MS ? await hash(`device|${id}`) : null;
+}
+async function reserveLogin(prints: string[], device: string | null = null): Promise<number[] | null> {
   // The database locks, checks, and reserves the attempt before bcrypt runs.
   // Parallel guesses count as failed until they are proven successful.
   const { data, error } = await db.rpc("app_internal_reserve_login", {
-    p_fingerprints: prints, p_window_seconds: LOGIN_WINDOW_MS / 1000,
-    p_ip_limit: MAX_FAILED_LOGINS, p_global_limit: MAX_GLOBAL_FAILED_LOGINS,
+    p_fingerprints: device ? [prints[0], device] : prints, p_window_seconds: LOGIN_WINDOW_MS / 1000,
+    p_ip_limit: MAX_FAILED_LOGINS, p_global_limit: device ? MAX_FAILED_LOGINS : MAX_GLOBAL_FAILED_LOGINS,
   });
   if (error) throw new Error("login_limit_unavailable");
   if (data === null) return null;
@@ -583,7 +607,7 @@ async function login(req: Request) {
   // Do not truncate an untrusted value before verifying it: otherwise a
   // valid PIN followed by extra characters could be accepted.
   if (!/^\d{6}$/.test(String(pin ?? ""))) return fail("invalid_credentials", 401);
-  const attempt = await reserveLogin(prints);
+  const attempt = await reserveLogin(prints, await trustedDevicePrint(req).catch(() => null));
   // A lock is written to the security log once per phone per lock, not once per refused try.
   if (!attempt) { await securityEvent(req, "locked", null, {}, LOGIN_WINDOW_MS / 1000); return fail("too_many_attempts", 429); }
 
@@ -742,7 +766,7 @@ async function cheerAfterOrder(s: Session) {
   if (error) throw error;
 }
 
-/* Ricotta Assistant's congratulations when the kitchen streak reaches 7, 14, 30, 60, 100... days (both accounts). */
+/* Ricotta Assistant's congratulations when the kitchen streak reaches 7, 14, 30, 60, 100... days (every account that orders). */
 async function streakMilestone(count: number) {
   const day = baghdadDay();
   // Only people who have Ricotta Assistant get his message.
@@ -857,8 +881,8 @@ async function sendCommand(b: any) {
 }
 
 /* ---------- Push ----------
-   A test of the daily reminder needs the reminders role, a test of a supplier's reminder the catalog
-   role, and a notification written through Ricotta Assistant the notify role (Rozh has all three). */
+   A test of a supplier's reminder needs the catalog role, and a notification written through Ricotta
+   Assistant the notify role (Rozh has both). */
 const PUSH_ROLES: Record<string, string> = { "supplier-test": "catalog", "assistant": "notify" };
 async function forwardPush(s: Session, b: any) {
   const type = text(b.type, 30);
@@ -1329,7 +1353,7 @@ Deno.serve(async (req) => {
       return error ? fail("save_failed",503) : json(data,data?.error?409:200);
     }
 
-    // Catalog (both accounts)
+    // Catalog (every account with the catalog role)
     if (M === "PUT" && (m = path.match(/^supplier-order\/([^/]{1,120})$/))) {
       const supplierId = decodeURIComponent(m[1]);
       const itemIds = Array.isArray(b.itemIds) ? b.itemIds.map((id: unknown) => text(id, 120)) : null;
@@ -1523,7 +1547,7 @@ Deno.serve(async (req) => {
       const saved = await saveMemory(db, s.account, rule, "taught");
       return saved.error === "too_many" ? fail("too_many", 409) : saved.error === "secret" ? fail("secret", 422) : saved.error ? fail("save_failed", 500) : ok();
     }
-    // Routines: reminders and orders Ricotta Assistant prepares by himself (see _shared/routines.ts). Each person
+    // Routines: reminders and orders Ricotta Assistant prepares by itself (see _shared/routines.ts). Each person
     // manages their own; Rozh sees and can change all.
     if (path.startsWith("rico-routines") && !can(s, "assistant")) return fail("forbidden", 403);
     if (path === "rico-routines" && M === "GET") {

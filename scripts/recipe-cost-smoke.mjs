@@ -168,6 +168,19 @@ assert.equal(C.lastPrices([usdInv('23', '2026-11-13', 1500, [{ item: 'Milk - ش�
 // No rate of its own: the newest rate on another USD receipt.
 const fb = C.lastPrices([usdInv('24', '2026-11-14', null, [{ item: 'Milk - شیر', unit: 'لیتر', unit_cost: 2 }], 0), usdInv('25', '2026-11-02', 1600, [{ item: 'Eggs - هێلکە', unit: 'کارتۆن', unit_cost: 1 }], 0)]);
 assert.equal(fb.get('Milk - شیر').cost, 3200); assert.equal(fb.get('Milk - شیر').rate, 1600);
+// A rate taken from another receipt is an estimate, and says so; its own rate is not.
+assert.equal(fb.get('Milk - شیر').rateEstimated, true, 'estimated rate is marked');
+assert.equal(fb.get('Eggs - هێلکە').rateEstimated, undefined, 'its own rate is not an estimate');
+assert.equal(vanilla.rateEstimated, true, 'the usual 1,500 is an estimate too');
+assert.equal(withUsd.lines[1].rateEstimated, true, 'the recipe line carries it');
+// The fallback is the same whatever order the receipts come in: newest receipt date, then read last.
+const fbA = usdInv('30', '2026-11-10', 1550, [], 0), fbB = usdInv('31', '2026-11-12', 1580, [], 0), fbC = { ...usdInv('32', '2026-11-12', 1590, [], 0), read_at: '2026-11-13T00:00:00Z' };
+for (const order of [[fbA, fbB, fbC], [fbC, fbB, fbA], [fbB, fbA, fbC]]) assert.equal(C.fallbackRate(order), 1590);
+assert.equal(C.fallbackRate([]), C.DEFAULT_RATE);
+const inIqdList = C.invoicesInIqd([usdInv('33', '2026-11-14', null, [{ item: 'Milk - شیر', unit: 'لیتر', unit_cost: 2, qty: 1, line_total: 2 }], 3100), fbA]);
+assert.equal(inIqdList[0].rate_estimated, true, 'invoicesInIqd marks the estimate');
+assert.equal(inIqdList[0].rate, 1550); assert.equal(inIqdList[0].lines[0].unit_cost, 3100);
+assert.equal(inIqdList[1].rate_estimated, undefined);
 assert.equal(C.iqdFactor({ currency: 'IQD', lines: [] }), 1);
 // The newest receipt wins whatever it was paid in.
 const both = C.lastPrices([inv('2026-11-12', '2026-11-12T10:00:00Z', '16', 'USD', [{ item: 'Milk - شیر', unit: 'لیتر', unit_cost: 1 }]), ...invoices]);

@@ -76,7 +76,7 @@ function start(m) {
     if (finish()) report(`${label} couldn't start: ${error.message}`);
   });
   me.on("exit", (code) => {
-    if (finish()) report(`Ricotta Assistant stopped by himself${code ? ` (${lastLine.slice(0, 200)})` : ""}.`);
+    if (finish()) report(`Ricotta Assistant stopped by itself${code ? ` (${lastLine.slice(0, 200)})` : ""}.`);
   });
 }
 function stop() {

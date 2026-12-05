@@ -275,20 +275,35 @@ function thisMonthOrders(){
   const month = erbilDate(new Date().toISOString()).slice(0, 7);
   return state.history.filter(h=>erbilDate(h.date).startsWith(month));
 }
-function monthLines(){
-  const lines = [];
-  thisMonthOrders().forEach(h=>(h.entries||[]).forEach(e=>(e.items||[]).forEach(it=>lines.push({...it, supplierId:e.supplierId, supplierName:e.supplierName, date:h.date, by:h.by}))));
-  return lines;
-}
+/* This month's items: in how many orders each was (times, as the archived months count it) and how much. */
 function itemTally(){
   const by = new Map();
-  monthLines().forEach(l=>{
-    const k = l.itemId || l.name;
-    const x = by.get(k) || {name:l.name, unit:l.unit, times:0, qty:0};
-    x.times++; x.qty += Number(l.qty) || 0;
-    by.set(k, x);
+  thisMonthOrders().forEach(h=>{
+    const seen = new Set();
+    (h.entries || []).forEach(e=>(e.items || []).forEach(l=>{
+      const k = l.itemId || l.name;
+      const x = by.get(k) || {id:l.itemId || null, name:l.name, unit:l.unit, times:0, qty:0};
+      if(!seen.has(k)){ seen.add(k); x.times++; }
+      x.qty += Number(l.qty) || 0;
+      by.set(k, x);
+    }));
   });
   return [...by.values()].sort((a, b)=>b.times - a.times || b.qty - a.qty);
+}
+/* This month's suppliers: how many orders went to each (an order counts once), as the archive counts them. */
+function supplierTally(){
+  const sup = new Map();
+  thisMonthOrders().forEach(h=>{
+    const seen = new Set();
+    (h.entries || []).forEach(e=>{
+      const k = e.supplierId || e.supplierName || '';
+      if(!(e.items || []).length || seen.has(k)) return;
+      seen.add(k);
+      const x = sup.get(k) || {id:e.supplierId || null, name:e.supplierId ? supplierName(e.supplierId) : (e.supplierName || t('noSupplier')), n:0};
+      x.n++; sup.set(k, x);
+    });
+  });
+  return [...sup.values()].sort((a, b)=>b.n - a.n);
 }
 function weekdayName(d){ return formatIraqDateTime(new Date(Date.UTC(2026, 0, 4 + d, 9)), {weekday:'long'}); }
 function busiestWeekday(){
@@ -360,12 +375,11 @@ function reportData(){
   const orders = thisMonthOrders();
   const summary = monthReportSummary();
   const tally = itemTally();
-  const sup = new Map();
-  monthLines().forEach(l=>{ const k = l.supplierId || l.supplierName || ''; const x = sup.get(k) || {name:l.supplierId ? supplierName(l.supplierId) : (l.supplierName || t('noSupplier')), n:0}; x.n++; sup.set(k, x); });
-  const who = {rozha:0, yunis:0};
-  orders.forEach(h=>{ if(h.by in who) who[h.by]++; });
+  // Every account that sent orders (not only the first two), as in the archived months' byPerson.
+  const who = {};
+  orders.forEach(h=>{ if(h.by) who[h.by] = (who[h.by] || 0) + 1; });
   return {...summary, top:tally.slice(0, 5),
-    suppliers:[...sup.values()].sort((a, b)=>b.n - a.n).slice(0, 4), who, busiest:busiestWeekday()};
+    suppliers:supplierTally().slice(0, 4), who, busiest:busiestWeekday()};
 }
 /* Current month insights from live History, with a like-for-like previous month comparison. */
 function monthPulse(){
@@ -389,7 +403,7 @@ function reportPeriod(key){
     const d = m.data || m, wd = Array.isArray(d.byWeekday) ? d.byWeekday : [];
     const busiest = wd.length && Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1;
     return {orders:d.orders || 0, days:d.activeDays || 0, lines:d.lines || 0, byWeekday:wd, busiest,
-      top:(d.topItems || []).map(x=>({name:x.name, times:x.times})), suppliers:(d.suppliers || []).map(x=>({name:x.name === '-' ? t('noSupplier') : x.name, n:x.orders})), who:d.byPerson || {}};
+      top:(d.topItems || []).map(x=>({id:x.id || null, name:x.name, times:x.times})), suppliers:(d.suppliers || []).map(x=>({id:x.id || null, name:x.name === '-' ? t('noSupplier') : x.name, n:x.orders})), who:d.byPerson || {}};
   };
   if(key === 'now'){
     const d = reportData();
@@ -398,15 +412,23 @@ function reportPeriod(key){
   if(key === 'all'){
     const now = reportData(), list = months.map(fromSummary);
     const sum = f=>list.reduce((a, m)=>a + f(m), 0);
-    const add = (map, name, n)=>map.set(name, (map.get(name) || 0) + n);
+    // Items and suppliers are added up by their id (so a renamed one stays one row), with today's name;
+    // older archived months have no ids, so theirs are matched by name. This month counts all of its
+    // items and suppliers, not only its top few.
+    const add = (map, x, known, n)=>{
+      const id = x.id || known.find(i=>i.name === x.name)?.id || null;
+      const k = id ? 'id:' + id : 'name:' + x.name;
+      const y = map.get(k) || {name:(id && known.find(i=>i.id === id)?.name) || x.name, n:0};
+      y.n += Number(n) || 0; map.set(k, y);
+    };
     const top = new Map(), sup = new Map(), who = {}, wd = Array(7).fill(0);
-    list.forEach(m=>{ m.top.forEach(x=>add(top, x.name, x.times)); m.suppliers.forEach(x=>add(sup, x.name, x.n)); Object.entries(m.who).forEach(([k, n])=>{ who[k] = (who[k] || 0) + n; }); m.byWeekday.forEach((n, i)=>{ wd[i] += n; }); });
-    now.top.forEach(x=>add(top, x.name, x.times)); now.suppliers.forEach(x=>add(sup, x.name, x.n)); Object.entries(now.who).forEach(([k, n])=>{ who[k] = (who[k] || 0) + n; });
+    list.forEach(m=>{ m.top.forEach(x=>add(top, x, state.items, x.times)); m.suppliers.forEach(x=>add(sup, x, state.suppliers, x.n)); Object.entries(m.who).forEach(([k, n])=>{ who[k] = (who[k] || 0) + n; }); m.byWeekday.forEach((n, i)=>{ wd[i] += n; }); });
+    itemTally().forEach(x=>add(top, x, state.items, x.times)); supplierTally().forEach(x=>add(sup, x, state.suppliers, x.n)); Object.entries(now.who).forEach(([k, n])=>{ who[k] = (who[k] || 0) + n; });
     thisMonthOrders().forEach(h=>{ wd[new Date(erbilDate(h.date) + 'T12:00:00Z').getUTCDay()]++; });
     const days = sum(m=>m.days) + now.days, orders = sum(m=>m.orders) + now.orders;
     return {key, title:t('reportAllTime'), hint:t('reportAllHint')(days, months.length + 1), orders, days, lines:sum(m=>m.lines) + now.lines, byWeekday:wd,
-      top:[...top].sort((a, b)=>b[1] - a[1]).slice(0, 8).map(([name, times])=>({name, times})),
-      suppliers:[...sup].sort((a, b)=>b[1] - a[1]).slice(0, 6).map(([name, n])=>({name, n})), who, busiest:Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1};
+      top:[...top.values()].sort((a, b)=>b.n - a.n).slice(0, 8).map(x=>({name:x.name, times:x.n})),
+      suppliers:[...sup.values()].sort((a, b)=>b.n - a.n).slice(0, 6).map(x=>({name:x.name, n:x.n})), who, busiest:Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1};
   }
   const m = months.find(x=>x.month === key);
   if(!m) return reportPeriod('now');
@@ -497,7 +519,7 @@ function openReportSheet(opener = document.activeElement){
   const paint = ()=>{
     const d = reportPeriod(reportKey), p = d.live ? monthPulse() : null;
     const metrics = [[t('reportOrders'), d.orders], [t('reportDays'), d.days], [t('reportLines'), d.lines]];
-    const people = Object.entries(d.who || {}).filter(([k, n])=>n > 0 && accountLabel(k)).sort((a, b)=>b[1] - a[1]).map(([k, n])=>[accountLabel(k), n]);
+    const people = Object.entries(d.who || {}).map(([k, n])=>[whoLabel(k), n]).filter(([name, n])=>n > 0 && name).sort((a, b)=>b[1] - a[1]);
     const trends = d.live ? trendsHtml() : '';
     layer.innerHTML = `<div class="report-full-in">
       <header class="report-full-top"><span class="report-overview-brand">${ICON_CALENDAR}${esc(t('reportOpen'))}</span>
@@ -561,14 +583,10 @@ function erbilClock(){
 const sentTodayTo = (supplierId, today)=>state.history.some(h=>erbilDate(h.date) === today && (h.entries || []).some(e=>e.supplierId === supplierId));
 
 /* ---------- The month archive ----------
-   History is cleared at the start of each month; the server keeps a summary of every finished month. */
+   History keeps 60 to 120 days (one wipe day every 60 days); the server keeps a summary of every finished month. */
 const monthKeyOf = d=>d.toISOString().slice(0, 7);
 function prevMonthKey(){ const [y, m] = erbilClock().date.split('-').map(Number); return monthKeyOf(new Date(Date.UTC(y, m - 2, 15))); }
 function monthLabel(key){ const [y, m] = key.split('-').map(Number); return formatIraqDateTime(new Date(Date.UTC(y, m - 1, 15, 9)).toISOString(), {month:'long', year:'numeric'}); }
-function lastMonthLine(){
-  const m = (state.months || []).find(x=>x.month === prevMonthKey());
-  return m ? t('monthsLastLine')(m.orders || 0, m.activeDays || 0) : '';
-}
 function openMonthsSheet(){
   const list = state.months || [];
   const card = (m, i)=>{

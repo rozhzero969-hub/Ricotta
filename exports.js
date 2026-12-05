@@ -560,7 +560,7 @@ async function exportMonth(format){
       accountLabel(h.by) || '', e.supplierId ? supplierName(e.supplierId) : (e.supplierName || t('noSupplier')), it.name, Number(it.qty), unitLabel(it.unit)]))));
     const summary = [[t('reportOrders'), d.orders], [t('reportDays'), d.days], [t('reportLines'), d.lines], [t('reportGrade'), d.grade],
       ...d.top.map((x, i)=>[i ? '' : t('reportTop'), `${x.name} · ${t('reportTimes')(x.times)}`]), ...(d.busiest >= 0 ? [[t('reportBusiest'), weekdayName(d.busiest)]] : []),
-      [t('reportWho'), `${accountLabel('rozha')} ${d.who.rozha} · ${accountLabel('yunis')} ${d.who.yunis}`]];
+      [t('reportWho'), Object.entries(d.who || {}).map(([k, n])=>[whoLabel(k), n]).filter(([name, n])=>n > 0 && name).sort((a, b)=>b[1] - a[1]).map(([name, n])=>`${name} ${n}`).join(' · ') || '0']];
     return deliverExcel(brandedWorkbook({title, subtitle, at, sheets:[
       {name:t('fileOrdersSheet'), columns:[{label:t('fileDate'), width:12}, {label:t('fileTime'), width:8}, {label:t('fileSentBy'), width:10}, {label:t('supplier'), width:24}, {label:t('fileItem'), width:30}, {label:t('fileQty'), width:10, type:'number'}, {label:t('unit'), width:12}], rows},
       {name:t('fileSummarySheet'), title:t('fileSummarySheet'), columns:[{label:t('fileWhat'), width:24}, {label:t('fileValue'), width:44}], rows:summary.map(([a, b])=>[a, typeof b === 'number' ? b : String(b)])},
@@ -584,7 +584,11 @@ async function exportInvoices(month, supplier, format){
   const r = await api(`rr-invoices?month=${encodeURIComponent(month)}${supplier ? '&supplier=' + encodeURIComponent(supplier) : ''}`);
   if(!r.ok || !Array.isArray(r.data?.invoices)){ toast(t('loadFailed'), 'error'); return false; }
   const rows = r.data.invoices, at = new Date();
+  // Ricotta Restaurant could not be read: never shown as "no invoices".
+  if(r.data.unavailable){ toast(t('invUnavailable'), 'error'); return false; }
   if(!rows.length){ toast(t('invNone'), 'warn'); return false; }
+  if(r.data.partial) toast(t('invPartial'), 'warn');
+  else if(r.data.asOf) toast(t('invAsOf')(formatIraqDateTime(r.data.asOf, {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'})), 'warn');
   const monthLabel = invMonthName(month);
   const title = supplier ? t('invCardSupplier')(supplier, monthLabel) : t('invCardTitle')(monthLabel);
   const sup = new Map(), tot = {IQD:0, USD:0, unpaid:0};

@@ -422,7 +422,7 @@ export async function priceChanges(db: any, w: any, a: any, emit: Emit = noEmit)
 const RUNNING_R = ["queued", "filling", "approved", "saving"], RUNNING_T = ["queued", "filling", "approved", "moving"];
 function attentionReason(r: any, running: string[], who: string) {
   const mins = minutesSince(r.updated_at) ?? 0, practice = r.mode === "practice" ? " (practice run)" : "";
-  if (r.status === "problem") return `Stopped${practice}: ${str(r.problem, 160) || "Ricotta Assistant stopped. See his notes."}`;
+  if (r.status === "problem") return `Stopped${practice}: ${str(r.problem, 160) || "Ricotta Assistant stopped. See its notes."}`;
   if (r.status === "review") return `Waiting for a person to check Ricotta Assistant's photo and approve it${practice} (${mins} min).`;
   if (running.includes(r.status) && mins > STUCK_MINUTES) return `${r.status === "queued" ? "Waiting for Ricotta Assistant to start it" : `Ricotta Assistant is on it (${r.status})`} for ${mins} min${practice}, longer than usual. Check that Ricotta Assistant is running on the Mac.`;
   if (r.status === "draft" && r.created_by === who && Date.now() - Date.parse(r.created_at) > 86400_000 && (r.lines ?? []).some((l: any) => l?.item))
@@ -550,7 +550,7 @@ export async function proposeTransferDraft(db: any, w: any, a: any, emit: Emit) 
   return {
     prepared: true, transfer_id: row.id, status: "draft", from: row.from_zone, to: row.to_zone, lines: draft.lines.map((l: any) => `${l.item}: ${l.qty} ${l.unit}`),
     warnings, stock_read_at: erbilTime(cat.stockAt ?? cat.at),
-    what_happens: "A draft is saved in Transfers, for this person only. Nothing moves until they open it, check it, send it to Ricotta Assistant and approve his photo. The card has an Open in Transfers button. Mention any warnings in one line.",
+    what_happens: "A draft is saved in Transfers, for this person only. Nothing moves until they open it, check it, send it to Ricotta Assistant and approve its photo. The card has an Open in Transfers button. Mention any warnings in one line.",
   };
 }
 

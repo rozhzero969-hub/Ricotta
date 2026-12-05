@@ -939,7 +939,7 @@ function renderAdminCloud(){
   const setup = !c.ready ? `<div class="form-card cl-setup"><b>${esc(t('adCloudHowTitle'))}</b><ol>${['adCloudHow1', 'adCloudHow2', 'adCloudHow3'].map(k=>`<li>${esc(t(k))}</li>`).join('')}</ol>
       <div class="cl-secrets">${['RR_PIN', 'RR_BRANCH', 'RR_DEVICE_ID'].map(n=>`<code class="${c.missing.includes(n) ? 'miss' : ''}">${n}</code>`).join('')}</div><p class="ad-foot">${esc(t('adCloudHowFoot'))}</p></div>` : '';
   const log = c.log.length ? `<div class="section-title">${esc(t('adCloudLog'))}</div><div class="form-card cl-log">${c.log.slice(0, 50).map(e=>`<div class="cl-row ${e.ok ? 'ok' : 'bad'}"><i class="cl-dot" aria-hidden="true"></i>
-      <div class="cl-main"><b>${esc(e.ok ? (e.did || []).map(k=>t('adCloudDid_' + k)).join(' · ') || t('adCloudNothing') : t('adCloudKind_' + (e.kind || 'changed')))}</b>${e.ok ? '' : `<small dir="auto">${esc(e.cause || '')}</small>`}</div>
+      <div class="cl-main"><b>${esc(e.ok ? (e.did || []).map(k=>t('adCloudDid_' + k)).join(' · ') || t('adCloudNothing') : t('adCloudKind_' + (e.kind || 'changed')))}</b>${e.ok ? '' : `<small dir="auto">${esc(e.cause || '')}${e.count > 1 && e.first ? ' · ' + esc(t('adCloudRepeat')(e.count, formatIraqDateTime(e.first, {hour:'numeric', minute:'2-digit'}))) : ''}</small>`}</div>
       <span class="cl-when">${esc(formatIraqDateTime(e.at, {hour:'numeric', minute:'2-digit'}))}<small>${esc(t('adCloudMs')(e.ms))}</small></span></div>`).join('')}</div>` : '';
   return `${adminHeading()}
     <section class="ad-status ${tone}">${adminTile(tone === 'good' ? ICON_CHECK : ADMIN_ICONS.cloud, tone === 'good' ? 'green' : 'gray')}
