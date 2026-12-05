@@ -40,15 +40,18 @@ import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { checkLowStock } from "./low-stock.ts";
 import { pricesHelperRoute, takePrices } from "./rr-prices.ts";
 import { keep } from "./kept.ts";
-import { CATALOG, catalogRow, catalogStamp } from "./catalog.ts";
+import { CATALOG, catalogRow, catalogStamp, catalogVersion } from "./catalog.ts";
+import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 export { catalogResult } from "./catalog.ts";
 const R = (globalThis as any).RicottaReceipts;
 
 type Ctx = {
   db: any; json: (b: unknown, s?: number) => Response; fail: (e: string, s?: number) => Response;
-  account: "rozha" | "yunis" | "ahmad" | null; rozha: boolean;
+  account: "rozha" | "yunis" | "ahmad" | null; rozha: boolean; q?: URLSearchParams;
 };
 export const BUCKET = "receipt-photos";
+/* A photo's file never changes (a new photo is a new file), so a browser may keep it for a week. */
+export const PHOTO_CACHE = "604800";
 const PHOTO_KINDS = ["before", "after", "invoices", "problem"];
 const t = (v: unknown, max = 200) => String(v ?? "").slice(0, max);
 const now = () => new Date().toISOString();
@@ -325,11 +328,16 @@ export async function cancelReceipt(db: any, r: any, who: string): Promise<Done>
   }).eq("id", r.id).eq("version", r.version).select("*").maybeSingle();
   return error || !data ? { error: "changed_elsewhere" } : { row: data };
 }
-export async function photoLinks(db: any, r: any, kinds?: string[]) {
+/* Links to a receipt's photos. The app's links last a day (APP_PHOTO_LINK_LIFE): the app keeps them and
+   uses the same link again, so a photo seen again comes from the browser's own copy instead of being
+   downloaded again (a new link every time meant every photo came down again on every visit). Telegram's
+   links last an hour. */
+export const APP_PHOTO_LINK_LIFE = 86400;
+export async function photoLinks(db: any, r: any, kinds?: string[], life = 3600) {
   const out = [];
   for (const p of receiptPhotos(r)) {
     if (kinds && !kinds.includes(p.kind)) continue;
-    const { data: s } = await db.storage.from(BUCKET).createSignedUrl(p.path, 3600);
+    const { data: s } = await db.storage.from(BUCKET).createSignedUrl(p.path, life);
     if (s?.signedUrl) out.push({ kind: p.kind, at: p.at, url: s.signedUrl });
   }
   return out;
@@ -340,12 +348,17 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
   let m: RegExpMatchArray | null;
   if (M === "GET" && path === "receipts") {
     const since = new Date(Date.now() - 60 * 86400_000).toISOString();
-    const [{ data, error }, h, catalog, last] = await Promise.all([
-      rr(db, "receipts").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(500),
-      helperRow(db), catalogOf(db), lastPrices(db),
+    // The parts the app already has (its tags still match) are left out: see rr-versions.ts.
+    const tags = rrTags(await rrVersions(db), "receipts", ctx.account), have = rrHave(tags, ctx.q);
+    const [list, h, catalog, last] = await Promise.all([
+      have.list ? null : rr(db, "receipts").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(500),
+      helperRow(db), have.cat ? catalogAt(db) : catalogOf(db), have.list ? null : lastPrices(db),
     ]);
-    if (error) throw error;
-    return json({ receipts: (data ?? []).filter((r: any) => r.status !== "draft" || r.created_by === ctx.account).map((r: any) => view(r)), catalog, helper: helperView(h), last });
+    if (list?.error) throw list.error;
+    return json({
+      ...(list ? { receipts: (list.data ?? []).filter((r: any) => r.status !== "draft" || r.created_by === ctx.account).map((r: any) => view(r)), last } : {}),
+      ...(have.cat ? { catalogAt: catalog } : { catalog }), helper: helperView(h), tags,
+    });
   }
   if (M === "GET" && path === "receipts-activity") return json({ events: await ricoEvents(db) });
   if (M === "POST" && path === "receipts-settings/rico") {
@@ -394,7 +407,7 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
       const { error: e2 } = await rr(db, "receipts").delete().eq("id", id).eq("status", "draft");
       return e2 ? fail("delete_failed", 503) : json({ ok: true });
     }
-    if (M === "GET" && action === "photos") return json({ photos: await photoLinks(db, r) });
+    if (M === "GET" && action === "photos") return json({ photos: await photoLinks(db, r, undefined, APP_PHOTO_LINK_LIFE) });
     if (M !== "POST" || !action) return fail("not_found", 404);
     const who = ctx.account ?? "rozha";
     if (action === "send" && b.retry === true && b.version !== r.version) return fail("changed_elsewhere", 409);
@@ -447,7 +460,7 @@ export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok
   const { error } = await rr(db, "catalog").upsert({ id: true, data, updated_at: savedAt });
   if (error) return { error: "save_failed" };
   // Just written: the alerts and reads that follow use this copy without reading 200 KB back.
-  keep(db, CATALOG, catalogStamp(savedAt)!, { data, updated_at: savedAt });
+  keep(db, CATALOG, (await catalogVersion(db)) ?? catalogStamp(savedAt)!, { data, updated_at: savedAt });
   // New stock: items that dropped to their low stock level alert Rozh and Yunis (once per drop).
   // Done after the answer, so Ricotta Assistant never waits for it.
   // The recipes using that stock may change too (recipe-alerts.ts: Ahmad hears once per change).
@@ -526,7 +539,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     const bytes = typeof b.image === "string" && b.image.length < 4_200_000 ? Uint8Array.from(atob(b.image), (c) => c.charCodeAt(0)) : null;
     if (!Number.isSafeInteger(chat) || !bytes || !(bytes[0] === 0xff && bytes[1] === 0xd8)) return fail("invalid_photo");
     const p = `shots/${Date.now()}.jpg`;
-    const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: "image/jpeg", upsert: false });
+    const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: "image/jpeg", upsert: false, cacheControl: PHOTO_CACHE });
     if (up) return fail("upload_failed", 503);
     const { data: s } = await db.storage.from(BUCKET).createSignedUrl(p, 3600);
     try { await shotNotify(db, chat, s?.signedUrl ?? "", t(b.caption, 300)); } catch (e) { console.error("shot notify", e); }
@@ -627,7 +640,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       const png = !!bytes && bytes[0] === 0x89 && bytes[1] === 0x50, jpeg = !!bytes && bytes[0] === 0xff && bytes[1] === 0xd8;
       if (!kind || !bytes || !(png || jpeg)) return fail("invalid_photo");
       const p = `${id}/${kind}-${Date.now()}.${png ? "png" : "jpg"}`;
-      const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: png ? "image/png" : "image/jpeg", upsert: false });
+      const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: png ? "image/png" : "image/jpeg", upsert: false, cacheControl: PHOTO_CACHE });
       if (up) return fail("upload_failed", 503);
       const { error: e2 } = await rr(db, "receipts").update({ photos: [...(r.photos ?? []), { kind, path: p, at: now() }], updated_at: now() }).eq("id", id);
       return e2 ? fail("save_failed", 503) : json({ ok: true });

@@ -17,10 +17,11 @@
 //   POST   helper/transfers/:id/photo  {kind, image}
 import "../_shared/transfers.js";
 import "../_shared/recipe-cost.js";
-import { BUCKET, catalogOf, helperRow, helperView, logEntry, nameOf, poll, waitFor } from "./receipts.ts";
+import { APP_PHOTO_LINK_LIFE, BUCKET, catalogOf, helperRow, helperView, logEntry, nameOf, PHOTO_CACHE, poll, waitFor } from "./receipts.ts";
+import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 const T = (globalThis as any).RicottaTransfers;
 
-type Ctx = { db: any; json: (b: unknown, s?: number) => Response; fail: (e: string, s?: number) => Response; account: "rozha" | "yunis" | "ahmad" | null; rozha: boolean };
+type Ctx = { db: any; json: (b: unknown, s?: number) => Response; fail: (e: string, s?: number) => Response; account: "rozha" | "yunis" | "ahmad" | null; rozha: boolean; q?: URLSearchParams };
 type Done = { row?: any; error?: string; status?: number; extra?: Record<string, unknown> };
 const tx = (v: unknown, max = 200) => String(v ?? "").slice(0, max);
 const now = () => new Date().toISOString();
@@ -142,11 +143,12 @@ export async function cancelTransfer(db: any, r: any, who: string): Promise<Done
   }).eq("id", r.id).eq("version", r.version).select("*").maybeSingle();
   return error || !data ? { error: "changed_elsewhere" } : { row: data };
 }
-export async function transferPhotoLinks(db: any, r: any, kinds?: string[]) {
+/* As photoLinks (receipts.ts): the app's links last a day, Telegram's an hour. */
+export async function transferPhotoLinks(db: any, r: any, kinds?: string[], life = 3600) {
   const out = [];
   for (const p of transferPhotos(r)) {
     if (kinds && !kinds.includes(p.kind)) continue;
-    const { data: s } = await db.storage.from(BUCKET).createSignedUrl(p.path, 3600);
+    const { data: s } = await db.storage.from(BUCKET).createSignedUrl(p.path, life);
     if (s?.signedUrl) out.push({ kind: p.kind, at: p.at, url: s.signedUrl });
   }
   return out;
@@ -228,13 +230,20 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
   if (M === "GET" && path === "transfers/suppliers") return json(await transferSuppliers(db));
   if (M === "GET" && path === "transfers") {
     const since = new Date(Date.now() - 60 * 86400_000).toISOString();
-    const [{ data, error }, h, cat, usual] = await Promise.all([
-      tt(db).select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(500), helperRow(db), catalogOf(db), usualAmounts(db),
+    // The parts the app already has (its tags still match) are left out: see rr-versions.ts. The usual
+    // amounts come from the moved transfers and the lists' units, so they are sent when either changed.
+    const tags = rrTags(await rrVersions(db), "transfers", ctx.account), have = rrHave(tags, ctx.q);
+    const [list, h, cat, usual] = await Promise.all([
+      have.list ? null : tt(db).select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(500), helperRow(db),
+      have.cat ? catalogAt(db) : catalogOf(db), have.list && have.cat ? null : usualAmounts(db),
     ]);
-    if (error) throw error;
+    if (list?.error) throw list.error;
     const c = cat as any;
-    return json({ transfers: (data ?? []).filter((r: any) => r.status !== "draft" || r.created_by === ctx.account).map((r: any) => tview(r)),
-      catalog: { zones: T.zonesOf(c), titems: c.titems ?? [], history: (c as any).history ?? null, at: c.at }, helper: helperView(h), usual, today: erbilDay() });
+    return json({
+      ...(list ? { transfers: (list.data ?? []).filter((r: any) => r.status !== "draft" || r.created_by === ctx.account).map((r: any) => tview(r)) } : {}),
+      ...(have.cat ? { catalogAt: c } : { catalog: { zones: T.zonesOf(c), titems: c.titems ?? [], history: (c as any).history ?? null, at: c.at } }),
+      ...(usual ? { usual } : {}), helper: helperView(h), today: erbilDay(), tags,
+    });
   }
   if ((m = path.match(/^transfers\/([0-9a-f-]{36})(?:\/(send|approve|cancel|photos))?$/))) {
     const id = m[1], action = m[2] ?? null;
@@ -267,7 +276,7 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
       if (e2) return fail("delete_failed", 503);
       return gone?.length ? json({ ok: true }) : fail("not_a_draft", 409);
     }
-    if (M === "GET" && action === "photos") return json({ photos: await transferPhotoLinks(db, r) });
+    if (M === "GET" && action === "photos") return json({ photos: await transferPhotoLinks(db, r, undefined, APP_PHOTO_LINK_LIFE) });
     if (M !== "POST" || !action || action === "photos") return fail("not_found", 404);
     const who = ctx.account ?? "rozha";
     const res = action === "send" ? await sendTransfer(db, r, who, b.confirm, undefined, b.auto) : action === "approve" ? await approveTransfer(db, r, who, b.version) : await cancelTransfer(db, r, who);
@@ -306,7 +315,7 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
     const png = !!bytes && bytes[0] === 0x89 && bytes[1] === 0x50, jpeg = !!bytes && bytes[0] === 0xff && bytes[1] === 0xd8;
     if (!kind || !bytes || !(png || jpeg)) return fail("invalid_photo");
     const p = `${id}/${kind}-${Date.now()}.${png ? "png" : "jpg"}`;
-    const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: png ? "image/png" : "image/jpeg", upsert: false });
+    const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: png ? "image/png" : "image/jpeg", upsert: false, cacheControl: PHOTO_CACHE });
     if (up) return fail("upload_failed", 503);
     const { error: e2 } = await tt(db).update({ photos: [...(r.photos ?? []), { kind, path: p, at: now() }], updated_at: now() }).eq("id", id);
     return e2 ? fail("save_failed", 503) : json({ ok: true });

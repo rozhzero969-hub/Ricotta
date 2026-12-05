@@ -5,10 +5,15 @@ import assert from 'node:assert/strict';
 import { keep, keptRead } from '../supabase/functions/api/kept.ts';
 import { catalogRow, catalogStamp, CATALOG } from '../supabase/functions/api/catalog.ts';
 
-function fakeDb(row) {
+// version: the lists' change counter (app_rr_versions 'catalog'); undefined: no counter (time only).
+function fakeDb(row, version) {
   const reads = [];
-  const db = { row, reads, from(table) {
+  const db = { row, reads, version, from(table) {
     let cols = '';
+    if (table === 'app_rr_versions') {
+      const v = { select() { return v; }, eq() { return v; }, async maybeSingle() { return { data: db.version === undefined ? null : { n: db.version }, error: null }; } };
+      return v;
+    }
     const q = { select(c) { cols = c; return q; }, eq() { return q; },
       async maybeSingle() { reads.push(cols); return { data: db.row ? Object.fromEntries(cols.split(',').map((k) => [k, db.row[k]])) : null, error: null }; } };
     assert.equal(table, 'app_rr_catalog');
@@ -44,6 +49,21 @@ const bare = fakeDb({ data: { items: [] } });
 await catalogRow(bare); await catalogRow(bare);
 assert.deepEqual(bare.reads, ['updated_at', 'data,updated_at', 'updated_at', 'data,updated_at']);
 
+// With the change counter: the same stock read again (a new time, the same counter) is not read again;
+// the kept copy gets the new time. A new counter reads again.
+const vdb = fakeDb({ data: { items: [{ name: 'Cups' }], stockAt: '2026-11-30T09:00:00.000Z' }, updated_at: '2026-11-30T09:00:00+00:00' }, 4);
+await catalogRow(vdb);
+vdb.row = { data: { items: [{ name: 'Cups' }], stockAt: '2026-11-30T09:05:00.000Z' }, updated_at: '2026-11-30T09:05:00+00:00' };
+vdb.reads.length = 0;
+const again = await catalogRow(vdb);
+assert.deepEqual(vdb.reads, ['updated_at'], 'only the time moved: the kept copy is used');
+assert.equal(again.updated_at, '2026-11-30T09:05:00+00:00', 'with the newest read time');
+assert.equal(again.data.stockAt, '2026-11-30T09:05:00.000Z');
+vdb.version = 5; vdb.row = { data: { items: [] }, updated_at: '2026-11-30T09:10:00+00:00' };
+vdb.reads.length = 0;
+assert.equal((await catalogRow(vdb)).data.items.length, 0, 'the lists changed: read again');
+assert.deepEqual(vdb.reads, ['updated_at', 'data,updated_at']);
+
 // A failed read throws as before and is read again next time; a stamp that can't be read means a full read.
 const other = {};
 let n = 0;
@@ -52,4 +72,4 @@ assert.equal(await keptRead(other, 'k', async () => 's', async () => { n++; retu
 assert.equal(n, 2);
 assert.equal(await keptRead(other, 'k', async () => { throw new Error('x'); }, async () => 8), 8);
 
-console.log('Kept reads PASS: big lists read once while unchanged, copy just saved used, callers get their own copy, failed reads not kept, no time means no copy');
+console.log('Kept reads PASS: big lists read once while unchanged, the same stock read again not read again, copy just saved used, callers get their own copy, failed reads not kept, no time means no copy');

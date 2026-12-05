@@ -553,6 +553,26 @@ try {
   assert.deepEqual((await supplierReply.json()).suppliers, [
     {name:'Produce',items:['Cups']}, {name:'Other',items:[]}, {name:'Local Dairy',items:['Milk']},
   ]);
+  // Lists the app already has (its tags still match) are left out: a few bytes instead of the whole list.
+  tables.app_rr_versions = [{kind:'receipts',n:3},{kind:'transfers',n:5},{kind:'catalog',n:7}];
+  tables.app_rr_receipts = []; tables.app_rr_transfers = [];
+  const listCtx = {db,account:'rozha',json:(v,status)=>Response.json(v,{status}),fail:(error,status)=>Response.json({error},{status})};
+  for(const [kind, route] of [['receipts', receiptsRoute], ['transfers', transfersRoute]]){
+    const get = q=>route({...listCtx, q:new URLSearchParams(q)}, 'GET', kind, {}).then(r=>r.json());
+    const whole = await get('');
+    assert.ok(whole.tags && Array.isArray(whole[kind]) && whole.catalog, kind+': the whole answer with its tags');
+    const ask = {list:whole.tags.list, cat:whole.tags.cat};
+    const same = await get(ask);
+    assert.equal(same[kind], undefined, kind+': an unchanged list is left out');
+    assert.equal(same.catalog, undefined, kind+': unchanged Ricotta Restaurant lists are left out');
+    assert.ok('catalogAt' in same && same.helper !== undefined, kind+': the small parts still come');
+    tables.app_rr_versions.find(v=>v.kind===kind).n++;
+    const moved = await get(ask);
+    assert.ok(Array.isArray(moved[kind]) && moved.catalog === undefined, kind+': only the changed list comes again');
+    const other = await route({...listCtx, account:'yunis', q:new URLSearchParams({list:moved.tags.list, cat:moved.tags.cat})}, 'GET', kind, {}).then(r=>r.json());
+    assert.ok(Array.isArray(other[kind]), kind+': another account (its own drafts) never uses these tags');
+  }
+  delete tables.app_rr_versions;
   reset();
   const receiptId = '8f9a713e-183c-470b-9e55-8ba6e7ed1ecc';
   const wasSent = new Date(Date.now()-60000).toISOString();

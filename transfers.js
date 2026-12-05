@@ -5,11 +5,11 @@
    then moved). Storages, items and units are named exactly as there; the rules are shared with the API
    and Ricotta Assistant (RicottaTransfers). Stock is Ricotta Restaurant's, as Ricotta Assistant last read it, and Ricotta Assistant checks the
    live stock again on their page right before moving. */
-const tf = {data:null, loading:false, page:'edit', id:null, formId:null, filter:{src:'all'}, gen:0, saveTimer:0, sending:false, fresh:false, failed:false};
+const tf = {data:null, base:null, loading:false, page:'edit', id:null, formId:null, filter:{src:'all'}, gen:0, saveTimer:0, sending:false, fresh:false, failed:false};
 /* Signing out keeps nothing of that account on the screen (see rrReset). */
 function tfReset(){
   clearTimeout(tf.saveTimer);
-  Object.assign(tf, {data:null, loading:false, loadAgain:false, page:'edit', id:null, formId:null, filter:{src:'all'}, saveTimer:0, gen:tf.gen + 1, sending:false, fresh:false,
+  Object.assign(tf, {data:null, base:null, loading:false, loadAgain:false, stale:false, page:'edit', id:null, formId:null, filter:{src:'all'}, saveTimer:0, gen:tf.gen + 1, sending:false, fresh:false,
     failed:false, copyAt:null, netDown:false, asking:false, smartMode:false, smartYesterdayFallback:null});
 }
 const TF = ()=> globalThis.RicottaTransfers;
@@ -158,11 +158,14 @@ function tfRefreshBlankYesterday(r){
 const tfPickedYesterdayText = r=> t('tfYesterdayOn')(tfDayLabel(tfDraftDay(r)));
 const tfSmartDateText = r=> r.yesterday ? t('tfForDay')(tfDayLabel(tfDraftDay(r))) : '';
 
+const tfShown = ()=> state.view === 'transfers' || (state.view === 'history' && ['transfers', 'days'].includes(state.histMode));
+function tfFreshen(){ if(tf.stale && tf.data && !tf.loading){ tf.stale = false; tfLoad(true); } }
 async function tfLoad(quiet = false){
-  // Asked again while one is on its way: read once more after it (see rrLoad).
+  // Asked again while one is on its way: read once more after it (see rrLoad). Only what changed is
+  // sent (rrAsk, rrFill in receipts.js).
   if(tf.loading){ tf.loadAgain = true; return; }
-  tf.loading = true;
-  const gen = tf.gen, r = await api('transfers', {quiet});
+  tf.loading = true; tf.stale = false;
+  const gen = tf.gen, base = tf.base, r = await api(rrAsk('transfers', base), {quiet});
   if(gen !== tf.gen) return;
   tf.loading = false;
   if(tf.loadAgain){
@@ -170,11 +173,14 @@ async function tfLoad(quiet = false){
     setTimeout(()=>{ if(gen === tf.gen) tfLoad(true); }, 0);
   }
   if(r.stale) return;
-  if(r.ok && r.data && Array.isArray(r.data.transfers)){
+  const full = r.ok ? rrFill(base, r.data, 'transfers', ['usual']) : null;
+  if(r.ok && !full && base){ tf.base = null; tfLoad(true); return; }   // could not be filled in: ask for everything
+  if(full && Array.isArray(full.transfers)){
+    tf.base = full.tags ? full : null;
     // A draft being typed keeps what is on the screen until it is saved.
     const editing = tfFind(tf.formId)?.status === 'draft' ? tfFind(tf.formId) : null;
     const mine = tf.data?.transfers || [];
-    tf.data = r.data;
+    tf.data = rrClone(full);
     tf.data.transfers = rrNewest(mine, tf.data.transfers);
     if(editing && !tfFind(editing.id)) tf.data.transfers.unshift(editing);
     // Sent or cancelled elsewhere: the server's copy shows (saving over it would only fail).
@@ -220,6 +226,7 @@ const tfRoute = r=> `${r.from || t('tfNoFrom')} → ${r.to || t('tfNoTo')}`;
 /* ---------- The tab: a new transfer straight away (like Ricotta Restaurant's Move between storages),
    Ricotta Assistant's switch above it, and what needs you, drafts and today's transfers below it. ---------- */
 function renderTransfers(){
+  tfFreshen();
   if(tf.page === 'view') return renderTransferView();
   if(!tf.data){ if(!tf.loading && !tf.failed) tfLoad(); return tf.failed ? emptyState(t('loadFailed')) : loadingLines(4); }
   if(!tf.data.catalog?.titems?.length) return `<div class="rr-page">${rrRicoBar(tf.data.helper)}${emptyState(t('tfNoStock'))}${tfBelow()}</div>`;
@@ -1322,7 +1329,7 @@ async function tfLoadPhotos(r){
   rr.photos[r.id] = {count:r.photos.length, list:rr.photos[r.id]?.list || []};
   const res = await api(`transfers/${r.id}/photos`, {quiet:true});
   // Only this send's photos (a server from before 2026-11-30 also sends older ones, from before a Retry).
-  if(res.ok && Array.isArray(res.data?.photos)){ rr.photos[r.id].list = res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt)); if(state.view === 'transfers' && tf.page === 'view' && tf.id === r.id) render(); else tfPaintPhotos(r); }
+  if(res.ok && Array.isArray(res.data?.photos)){ rr.photos[r.id].list = keepPhotoLinks(res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt))); if(state.view === 'transfers' && tf.page === 'view' && tf.id === r.id) render(); else tfPaintPhotos(r); }
 }
 function tfPhotos(r){
   if(!r.photos.length) return '';
@@ -1412,6 +1419,7 @@ async function tfRetry(r){
    Every transfer (not drafts), newest first by the day it counts on, each with its items and photos;
    each day can be saved as a PDF or an Excel file. */
 function renderTransferHistory(){
+  tfFreshen();
   if(!tf.data){ if(!tf.loading && !tf.failed) tfLoad(); return tf.failed ? emptyState(t('loadFailed')) : loadingLines(3); }
   // Practice runs are not part of the record.
   const every = tf.data.transfers.filter(r=>r.status !== 'draft' && !tfIsPractice(r));
@@ -1497,6 +1505,8 @@ async function dayExport(day, format){
    (Record for yesterday puts it on the day before); a receipt to the day it was saved (or sent). */
 function renderDaysHistory(){
   const withR = state.views.includes('receipts'), withT = state.views.includes('transfers');
+  if(withR) rrFreshen();
+  if(withT) tfFreshen();
   if(withR && !rr.data && !rr.loading && !rr.failed) rrLoad(true);
   if(withT && !tf.data && !tf.loading && !tf.failed) tfLoad(true);
   if((withR && !rr.data) || (withT && !tf.data)) return (withR && rr.failed) || (withT && tf.failed) ? emptyState(t('loadFailed')) : loadingLines(3);
@@ -1579,7 +1589,7 @@ async function photoFiles(list, kind){
     const res = await api(`${kind}/${r.id}/photos`, {quiet:true});
     const folder = safeFileName(kind === 'receipts' ? `${r.supplier} #${r.invoice || ''}` : `${r.from} to ${r.to} ${r.sentAt ? FILE_TIME.format(new Date(r.sentAt)).replace(':', '') : ''}`);
     let n = 0;
-    for(const p of res.data?.photos || []){
+    for(const p of keepPhotoLinks(res.data?.photos || [])){
       try{ const b = await (await fetch(p.url)).arrayBuffer(); out.push([`${folder}/${p.kind}-${++n}.jpg`, new Uint8Array(b)]); }catch(_){}
     }
   }
