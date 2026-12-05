@@ -168,8 +168,23 @@ const secrets = (extra = {}) => (k) => ({ RR_PIN: PIN, RR_BRANCH: 'ricotta erbil
   const db = fakeDb({ app_rr_invoices: list.map((x, i) => ({ ...invoiceRow(x), lines: [{ item: 'x' }], read_at: i === 5 ? fresh : old })) });
   const plan = await planInvoiceMonth(db, '2026-11', list);
   assert.equal(plan.must, 0, 'nothing new or changed');
-  assert.equal(plan.todo.length, 4, 'four read longest ago are read again');
-  assert.ok(!plan.todo.some((p) => p.row.id === 'k5'), 'not one read just now');
+  assert.equal(plan.todo.length, 4, 'four are read again in turn');
+  assert.equal(new Set(plan.todo.map((p) => p.row.id)).size, 4, 'four different ones');
+  assert.equal(plan.same.size, 4, 'kept copies to compare with');
+  assert.ok(!plan.todo.some((p) => p.row.id === 'k5'), 'one read less than a day ago is not read again');
+  assert.ok(plan.todo.every((p) => Array.isArray(plan.same.get(p.row.id)?.lines)), 'compared with its kept lines');
+  // One that comes back exactly the same is not written: its read_at (and the copies kept elsewhere) stay.
+  const first = plan.todo[0], keptRow = db.tables.app_rr_invoices.find((r) => r.id === first.row.id);
+  const before = keptRow.read_at;
+  const rawLines = [{ item_name: 'x', quantity: 1 }];
+  const fresh2 = await saveInvoices(db, [{ row: first.raw, lines: rawLines }], () => undefined);
+  assert.equal(fresh2, 1, 'a plain save writes');
+  const saved = db.tables.app_rr_invoices.find((r) => r.id === first.row.id);
+  const again = await saveInvoices(db, [{ row: first.raw, lines: rawLines }], () => undefined, new Map([[first.row.id, { ...saved }]]));
+  assert.equal(again, 0, 'the same receipt read again is not written');
+  const changedLines = await saveInvoices(db, [{ row: first.raw, lines: [{ item_name: 'y', quantity: 2 }] }], () => undefined, new Map([[first.row.id, { ...saved }]]));
+  assert.equal(changedLines, 1, 'changed lines are written');
+  assert.ok(before, 'had a read time');
 }
 
 // 4d. Many receipts vanishing at once (a list cut short) are kept until the next read shows the same.

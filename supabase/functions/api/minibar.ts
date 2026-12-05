@@ -1,4 +1,5 @@
 import { catalogResult } from "./catalog.ts";
+import { keptRead } from "./kept.ts";
 // Ahmad's Stock tab (the minibar): how much of each item Rozh picked for him is in Main Storage, so he
 // knows what he can take before he goes down. Rozh picks the items from the ordering items (Order), and
 // only she can change the list; Ahmad sees it, A to Z, with a search box and nothing else.
@@ -45,6 +46,26 @@ export function minibarHints(history: any, ingredients: any[]) {
   return { moved, recipes };
 }
 
+/* The moved transfers out of Main Storage in the last USE_DAYS days, newest first (read alongside the
+   catalog), for how fast each item goes. Up to 1500 transfers with their lines (about 170 KB), read on
+   every sign-in, item list and Stock tab visit, so the copy this server keeps (kept.ts) is used until a
+   new transfer is moved or the day changes (the window moves daily). Used by index.ts too. */
+const baghdadDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export function mainMoves(db: any): Promise<any[]> {
+  const L = SL();
+  return keptRead(db, "stock_moves", async () => {
+    const { data, error } = await db.from("app_rr_transfers").select("moved_at").eq("status", "moved").eq("from_zone", L.MAIN)
+      .order("moved_at", { ascending: false }).limit(1);
+    return error ? null : `${data?.[0]?.moved_at ?? "none"}|${baghdadDay()}`;
+  }, async () => {
+    const since = new Date(Date.now() - L.USE_DAYS * 86400_000).toISOString();
+    const { data, error } = await db.from("app_rr_transfers").select("from_zone,lines,mode").eq("status", "moved").eq("from_zone", L.MAIN)
+      .gte("moved_at", since).order("moved_at", { ascending: false }).limit(1500);
+    if (error) throw error;
+    return data ?? [];
+  });
+}
+
 /* Each picked item with how much is in Main Storage (one link as on the Order screen; several added
    together), its level (empty, low, ok) and when Ricotta Assistant last read the stock. Items that were deleted
    from the ordering list since are left out. */
@@ -57,11 +78,10 @@ export async function minibarStock(db: any, opts: { hints?: boolean } = {}) {
     hints = minibarHints(cat.data?.data?.history, ing.error ? [] : ing.data ?? []);
   }
   if (!ids.length) return { items: [], at: null, picked: 0, ...(hints ? { hints } : {}) };
-  const since = new Date(Date.now() - L.USE_DAYS * 86400_000).toISOString();
   const [items, cat, moves] = await Promise.all([
     db.from("app_items").select("id,name,stock_item,stock_items").in("id", ids),
     catalogResult(db),
-    db.from("app_rr_transfers").select("from_zone,lines,mode").eq("status", "moved").eq("from_zone", L.MAIN).gte("moved_at", since).order("moved_at", { ascending: false }).limit(1500),
+    mainMoves(db).then((data) => ({ data, error: null }), (error) => ({ data: null, error })),
   ]);
   if (items.error || cat.error) throw new Error("load_failed");
   const titems: any[] = cat.data?.data?.titems ?? [], at = cat.data?.updated_at ?? null;

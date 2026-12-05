@@ -83,10 +83,9 @@ import { reminderWords } from "./routine-words.ts";
 import { cleanRoutine } from "../_shared/routines.ts";
 import { sendOrderReview, whatsAppReviewReady, type ReviewOrderLine } from "../_shared/whatsapp-review.ts";
 import { recipesRoute } from "./recipes.ts";
-import { MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
+import { mainMoves, MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts";
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
 import { catalogResult } from "./catalog.ts";
-import { keptRead } from "./kept.ts";
 import { stockView, transfersRoute } from "./transfers.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
@@ -390,23 +389,8 @@ async function stockSuppliers() {
    people without Receipts or Transfers see just this). A link whose stock item is gone says so. */
 /* With each amount comes its level for the colour on the Order screen (empty, low, ok), worked out here
    from moved transfers so phones without Receipts or Transfers need nothing more. */
-/* The moved transfers out of Main Storage in the last USE_DAYS days, newest first (read alongside the catalog).
-   Up to 1500 transfers with their lines, read on every sign-in and item list, so the copy this server
-   keeps (kept.ts) is used until a new transfer is moved or the day changes (the window moves daily). */
-async function stockMoves() {
-  const L = (globalThis as any).RicottaStockLink;
-  return await keptRead(db, "stock_moves", async () => {
-    const { data, error } = await db.from("app_rr_transfers").select("moved_at").eq("status", "moved").eq("from_zone", L.MAIN)
-      .order("moved_at", { ascending: false }).limit(1);
-    return error ? null : `${data?.[0]?.moved_at ?? "none"}|${baghdadDay()}`;
-  }, async () => {
-    const since = new Date(Date.now() - L.USE_DAYS * 86400_000).toISOString();
-    const { data, error } = await db.from("app_rr_transfers").select("from_zone,lines,mode").eq("status", "moved").eq("from_zone", L.MAIN)
-      .gte("moved_at", since).order("moved_at", { ascending: false }).limit(1500);
-    if (error) throw error;
-    return data ?? [];
-  }).catch(() => null);
-}
+// The moved transfers out of Main Storage in the last USE_DAYS days: mainMoves (minibar.ts), kept while unchanged.
+const stockMoves = async () => { try { return await mainMoves(db); } catch { return null; } };
 async function stockUsage(titems: any[], moves?: any[] | null) {
   const L = (globalThis as any).RicottaStockLink;
   const rows = moves === undefined ? await stockMoves() : moves;
@@ -1209,7 +1193,7 @@ Deno.serve(async (req) => {
     }
     if (path === "receipts" || path === "receipts-settings" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/")) {
       if (!can(s, "receipts")) return fail("forbidden", 403);
-      return (await receiptsRoute({ db, json, fail, account: s.account, rozha }, M, path, b)) ?? fail("not_found", 404);
+      return (await receiptsRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }
     // Stock (read only): for whoever makes receipts or transfers.
     if (M === "GET" && path === "stock") {
@@ -1218,7 +1202,7 @@ Deno.serve(async (req) => {
     }
     if (path === "transfers" || path.startsWith("transfers/")) {
       if (!can(s, "transfers")) return fail("forbidden", 403);
-      return (await transfersRoute({ db, json, fail, account: s.account, rozha }, M, path, b)) ?? fail("not_found", 404);
+      return (await transfersRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }
     if (M === "POST" && path === "rico/orders/review-send") {
       if (!isRozha(s)) return fail("forbidden", 403);

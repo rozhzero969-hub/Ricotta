@@ -511,8 +511,10 @@ function liveChanged(kinds, reset){
   if(moved('devices')) checkCommands();
   if(moved('admin') && state.view === 'admin' && isRozha()) ['security','problems'].forEach(k=>adminFetch(k, true));
   if(moved('inbox')) ricoRefreshInbox();
-  if(moved('receipts') && rr.data) rrLoad(true);
-  if(moved('receipts') && tf.data) tfLoad(true);
+  // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
+  // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
+  if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
+  if(moved('receipts') && tf.data){ if(tfShown()) tfLoad(true); else tf.stale = true; }
   // New lists from Ricotta Restaurant (Check now, or Ricotta Assistant's own read) or Ricotta Assistant's state changed: the Stock
   // list reloads at once too.
   if(moved('receipts') && stk.data && state.view === 'stock') stockLoad();   // opening Stock reloads it anyway
@@ -693,7 +695,7 @@ function signOut(reason, {preserveSession = false} = {}){
     lset('bootCache:' + state.account, null);
     if(typeof offlineForget === 'function') offlineForget(state.account);
     for(const k of [...(typeof offlineReads === 'undefined' ? [] : offlineReads.keys())]) if(k.startsWith(state.account + '|')) offlineReads.delete(k);
-    lset('rrCopy:' + state.account, null); lset('tfCopy:' + state.account, null);
+    lset('rrCopy:' + state.account, null); lset('tfCopy:' + state.account, null); lset('photoLinks:' + state.account, null);
   }
   resetSharedDraft(); state.sharedDraft=null;
   ricoReset();

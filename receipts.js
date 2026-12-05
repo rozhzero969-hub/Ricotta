@@ -4,13 +4,13 @@
    Restaurant's own New receipt page: Receipt details, then Items received, then the total) and one
    that was sent (Ricotta Assistant's photo to approve, or the saved receipt with its finance number). Names are the
    exact ones Ricotta Assistant read from Ricotta Restaurant; the rules are shared with the API (RicottaReceipts). */
-const rr = {data:null, loading:false, page:'edit', id:null, formId:null, saveTimer:0, photos:{}, sending:false, filter:{src:'all'}, gen:0, fresh:false};
+const rr = {data:null, base:null, loading:false, page:'edit', id:null, formId:null, saveTimer:0, photos:{}, sending:false, filter:{src:'all'}, gen:0, fresh:false};
 /* Signing out keeps nothing of that account on the screen: its drafts stay on this device under its own
    name (rrKeepDrafts) and come back when it signs in again, never into the next person's list. */
 function rrReset(){
   rrCloseWatch?.(); rrWatchPosition = null;
   clearTimeout(rr.saveTimer);
-  Object.assign(rr, {data:null, loading:false, loadAgain:false, page:'edit', id:null, formId:null, saveTimer:0, gen:rr.gen + 1, photos:{}, sending:false, filter:{src:'all'}, fresh:false,
+  Object.assign(rr, {data:null, base:null, loading:false, loadAgain:false, stale:false, page:'edit', id:null, formId:null, saveTimer:0, gen:rr.gen + 1, photos:{}, sending:false, filter:{src:'all'}, fresh:false,
     copyAt:null, failed:false, netDown:false, asking:false, typingLine:null, tg:null, tgLoading:false});
 }
 const rrNum = (n, d = 0)=> Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:d});
@@ -21,12 +21,41 @@ const rrRico = ()=> `<span class="rr-rico" aria-hidden="true">${ICON_ORB}</span>
 function rrFind(id){ return rr.data?.receipts.find(r=>r.id === id) || null; }
 function rrLimits(){ return rr.data?.helper?.limits || {}; }
 
+/* Saving data: the app says which copy it already has (the tags of its last answer) and the server
+   leaves out what has not changed since (api/rr-versions.ts). rrFill puts the copy back in. The copy is
+   base: the server's last answer exactly as it came (rr.data is a separate copy that this device changes:
+   drafts being typed, drafts kept on this device, a copy kept for no connection). */
+function rrAsk(path, base){
+  const g = base?.tags;
+  return g?.list && g?.cat ? `${path}?list=${encodeURIComponent(g.list)}&cat=${encodeURIComponent(g.cat)}` : path;
+}
+function rrFill(base, d, listKey, keepKeys){
+  if(!d || typeof d !== 'object') return null;
+  const out = {...d};
+  if(!Array.isArray(d[listKey])){
+    if(!Array.isArray(base?.[listKey])) return null;   // nothing to fill in from: not a usable answer
+    out[listKey] = base[listKey];
+  }
+  for(const k of keepKeys) if(!(k in d) && base && k in base) out[k] = base[k];
+  if(!d.catalog){
+    if(!base?.catalog) return null;
+    out.catalog = {...base.catalog, at: d.catalogAt ?? base.catalog.at ?? null};
+  }
+  delete out.catalogAt;
+  return out;
+}
+const rrClone = v=> typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v));
+/* A change came in while the page that shows it is closed: it is read again when that page opens
+   (rrFreshen), not at once. Reading whole lists for a page nobody is looking at was most of the
+   project's data traffic. */
+const rrShown = ()=> state.view === 'receipts' || (state.view === 'settings' && isRozha()) || (state.view === 'history' && ['receipts', 'days'].includes(state.histMode));
+function rrFreshen(){ if(rr.stale && rr.data && !rr.loading){ rr.stale = false; rrLoad(true); } }
 async function rrLoad(quiet = false){
   // Asked again while one is on its way (a save or a send just happened): read once more after it,
   // so an answer from before the change never stays on the screen.
   if(rr.loading){ rr.loadAgain = true; return; }
-  rr.loading = true;
-  const gen = rr.gen, r = await api('receipts', {quiet});
+  rr.loading = true; rr.stale = false;
+  const gen = rr.gen, base = rr.base, r = await api(rrAsk('receipts', base), {quiet});
   if(gen !== rr.gen) return;
   rr.loading = false;
   if(rr.loadAgain){
@@ -34,11 +63,14 @@ async function rrLoad(quiet = false){
     setTimeout(()=>{ if(gen === rr.gen) rrLoad(true); }, 0);
   }
   if(r.stale) return;
-  if(r.ok && r.data && Array.isArray(r.data.receipts)){
+  const full = r.ok ? rrFill(base, r.data, 'receipts', ['last']) : null;
+  if(r.ok && !full && base){ rr.base = null; rrLoad(true); return; }   // could not be filled in: ask for everything
+  if(full && Array.isArray(full.receipts)){
+    rr.base = full.tags ? full : null;
     // A draft being typed keeps what is on the screen until it is saved.
     const editing = rrFind(rr.formId)?.status === 'draft' ? rrFind(rr.formId) : null;
     const mine = rr.data?.receipts || [];
-    rr.data = r.data;
+    rr.data = rrClone(full);
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
     if(editing && !rrFind(editing.id)) rr.data.receipts.unshift(editing);
     // Sent, cancelled or taken by Ricotta Assistant elsewhere: the server's copy shows (saving over it would only fail).
@@ -162,6 +194,7 @@ function rrWaitingHtml(list, row, kind){
 /* ---------- The tab: a new receipt straight away (like Ricotta Restaurant's New receipt page), with
    Ricotta Assistant's switch above it and what needs you, drafts and today's receipts below it. ---------- */
 function renderReceipts(){
+  rrFreshen();
   if(rr.page === 'view') return renderReceiptView();
   if(!rr.data){ if(!rr.loading && !rr.failed) rrLoad(); return rr.failed ? emptyState(t('loadFailed')) : loadingLines(4); }
   if(!rr.data.catalog?.items?.length) return `<div class="rr-page">${rrRicoBar(rr.data.helper)}${emptyState(t('rrNoCatalog'))}${rrBelow()}</div>`;
@@ -1487,6 +1520,36 @@ function renderReceiptView(){
     ${actFirst ? '' : actions}
   </div>`;
 }
+/* Photo links are kept on this device and used again while they work (the server gives the app links
+   that last a day), so a photo seen again comes from the browser's own copy. Before, every visit asked
+   for new links and every photo was downloaded again: most of the project's photo data. Kept per account
+   (removed on sign-out), by photo, until an hour before the link stops working. */
+const photoLinkKey = ()=>'photoLinks:' + (state.account || '');
+function photoLinkUntil(url){
+  try{
+    const tok = new URL(url).searchParams.get('token') || '';
+    const exp = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp;
+    return Number.isFinite(exp) ? exp * 1000 : 0;
+  }catch(_){ return 0; }
+}
+function keepPhotoLinks(list){
+  if(!Array.isArray(list) || !state.account) return list;
+  const kept = lget(photoLinkKey()) || {}, now = Date.now(), soon = now + 3600_000;
+  let changed = false;
+  const out = list.map(p=>{
+    let key; try{ key = new URL(p.url).pathname; }catch(_){ return p; }
+    const k = kept[key];
+    if(k && k.until > soon) return {...p, url:k.url};
+    const until = photoLinkUntil(p.url);
+    if(until > soon){ kept[key] = {url:p.url, until}; changed = true; }
+    return p;
+  });
+  for(const [k, v] of Object.entries(kept)) if(!(v?.until > now)){ delete kept[k]; changed = true; }
+  const keys = Object.keys(kept);
+  if(keys.length > 1500){ for(const k of keys.slice(0, keys.length - 1500)) delete kept[k]; changed = true; }
+  if(changed) lset(photoLinkKey(), kept);
+  return out;
+}
 function rrReceiptPhotos(r){
   const cached = rr.photos[r.id];
   if(!r.photos.length) return null;
@@ -1495,7 +1558,7 @@ function rrReceiptPhotos(r){
   rr.photos[r.id] = photos;
   void api(`receipts/${r.id}/photos`, {quiet:true}).then(res=>{
     if(rr.photos[r.id] !== photos || !res.ok || !Array.isArray(res.data?.photos)) return;
-    photos.list = res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt));
+    photos.list = keepPhotoLinks(res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt)));
     rrPaintPhotos(r);
   });
   return photos;
@@ -1576,6 +1639,7 @@ function renderRicoReceiptSettings(){
   if(!isRozha() || !canOpen('receipts')) return '';
   const h = rr.data?.helper;
   // While it loads, the section keeps its place (nothing below it jumps when it arrives).
+  rrFreshen();
   if(!h){ if(!rr.loading) rrLoad(true); return `<div class="section-title">${esc(t('rrSettingsTitle'))}</div><div class="form-card rs-card rs-loading">${loadingLines(4)}</div>`; }
   if(!rr.tg && !rr.tgLoading){ rr.tgLoading = true; api('receipts-settings/telegram', {quiet:true}).then(r=>{ rr.tgLoading = false; if(r.ok){ rr.tg = r.data; if(state.view === 'settings') render(); } }); }
   const L = h.limits;
@@ -1729,6 +1793,7 @@ function rrHistCard(r){
   </article>`;
 }
 function renderReceiptHistory(){
+  rrFreshen();
   if(!rr.data){ if(!rr.loading && !rr.failed) rrLoad(); return rr.failed ? emptyState(t('loadFailed')) : loadingLines(3); }
   // Practice runs are not part of the record.
   const all = rr.data.receipts.filter(r=>r.status !== 'draft' && !rrIsPractice(r));
