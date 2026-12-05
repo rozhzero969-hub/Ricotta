@@ -1267,7 +1267,7 @@ function renderRicoData(p){
     if(!canOpen('receipts') && !canOpen('transfers')) return '';
     const money = r=>[r.IQD ? `${ricoNum(r.IQD)} IQD` : '', r.USD ? `${ricoNum(r.USD)} USD` : ''].filter(Boolean).join(' · ') || '0 IQD';
     const total = `<div class="rico-data-total"><b dir="ltr">${esc(money(p))}</b><small>${esc(t('ricoReceiptsN')(p.receipts || 0))}${p.unpaid ? ' · ' + esc(t('invUnpaidN')(p.unpaid)) : ''}</small></div>`;
-    const body = total + (p.suppliers || []).map(r=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(r.name)}<small>${esc(t('ricoReceiptsN')(r.receipts || 0))}</small></span><b dir="ltr">${esc(money(r))}</b></div>`).join('');
+    const body = total + (p.suppliers || []).map(r=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(r.name)}<small>${esc(t('ricoReceiptsN')(r.receipts || 0))}</small></span><b dir="ltr">${esc(money(r))}</b></div>`).join('') + invCoverLine(p);
     const foot = `<button type="button" class="btn btn-ghost" data-inv-file="excel" data-inv-card="${esc(p.id)}">${esc(t('invExcel'))}</button><button type="button" class="btn btn-primary" data-inv-file="pdf" data-inv-card="${esc(p.id)}">${esc(t('invPdf'))}</button>`;
     return card(RICO_TILE_ICONS.reports, p.supplier ? t('invCardSupplier')(p.supplier, invMonthName(p.month)) : t('invCardTitle')(invMonthName(p.month)), '', body, foot);
   }
@@ -1297,10 +1297,17 @@ function renderRicoData(p){
   // The last price paid per item, with the unit it was bought in; items moved to the storage first.
   if(p.kind === 'price_lookup'){
     if(!canOpen('receipts') && !canOpen('transfers')) return '';
-    const body = rows.map(r=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(r.supplier)} · ${esc(invDay(r.day))} · ${esc(t('invTimes')(r.times))}${p.storage ? ' · ' + esc(r.source === 'moved' ? t('invMovedTo')(p.storage) : t('invByName')) : ''}</small></span><b dir="ltr">${esc(ricoNum(r.price))} ${esc(r.currency)}<small class="inv-per"> / <bdi>${esc(r.unit)}</bdi></small></b></div>`).join('');
+    const body = rows.map(r=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(r.supplier)} · ${esc(invDay(r.day))} · ${esc(t('invTimes')(r.times))}${p.storage ? ' · ' + esc(r.source === 'moved' ? t('invMovedTo')(p.storage) : t('invByName')) : ''}</small></span><b dir="ltr">${esc(ricoNum(r.price))} ${esc(r.currency)}<small class="inv-per"> / <bdi>${esc(r.unit)}</bdi></small></b></div>`).join('') + invCoverLine(p);
     const foot = `<button type="button" class="btn btn-ghost" data-inv-file="excel" data-inv-card="${esc(p.id)}">${esc(t('invExcel'))}</button><button type="button" class="btn btn-primary" data-inv-file="pdf" data-inv-card="${esc(p.id)}">${esc(t('invPdf'))}</button>`;
     return card(RICO_TILE_ICONS.price, p.storage && !p.query ? t('invPricesFor')(p.storage) : t('invPricesTitle'), (p.months || []).map(invMonthName).join(' · '), body, foot);
   }
+  return '';
+}
+/* Under an invoice card: some receipts may be missing (Ricotta Restaurant was not read through), or the
+   figures are as of the last full read. */
+function invCoverLine(p){
+  if(p.partial) return `<div class="rico-data-more">${esc(t('invPartial'))}</div>`;
+  if(p.asOf) return `<div class="rico-data-more">${esc(t('invAsOf')(formatIraqDateTime(p.asOf, {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'})))}</div>`;
   return '';
 }
 /* compare_periods: one row: the name with the earlier value under it, the newer value, and the change. */
@@ -1350,9 +1357,12 @@ const RICO_TOOL_GROUPS = {rr:()=>t('ricoToolsGroupRr'), money:()=>t('ricoToolsGr
 function ricoToolsFor(q, deep = false){
   // A word in the name (or a few English words) that starts with what was typed: "@st" finds Live stock.
   // The search box also looks in each tool's line, after the names (2026-12-04).
-  const w = String(q || '').trim().toLowerCase();
-  if(!w) return RICO_TOOLS;
-  const starts = text=>String(text).toLowerCase().split(/[\s_,.-]+/).some(p=>p.startsWith(w));
+  // Several words ("Live stock", "dollars and dinars") match when each one starts a word of the text, in any
+  // order; letters are compared the way the rest of the app searches (Kurdish and Arabic forms, case).
+  const norm = text=>{ const S = globalThis.RicottaSearch; return S?.normalize ? S.normalize(text) : String(text || '').toLowerCase().replace(/[\s_,.-]+/g, ' ').trim(); };
+  const want = norm(q).split(' ').filter(Boolean);
+  if(!want.length) return RICO_TOOLS;
+  const starts = text=>{ const parts = norm(text).split(' ').filter(Boolean); return want.every(w=>parts.some(p=>p.startsWith(w))); };
   // Best first: the shown name, then the few English words, then (search box only) the line under it.
   const byName = RICO_TOOLS.filter(x=>starts(x.name()));
   const byWord = RICO_TOOLS.filter(x=>!byName.includes(x) && starts(x.words));
@@ -1394,6 +1404,17 @@ function ricoPaintToolsMenu(){
     const above = r.top - top - 16, below = innerHeight - r.bottom - 16, down = below > above;
     menu.classList.toggle('down', down);
     menu.style.maxHeight = Math.max(180, Math.min(440, down ? below : above)) + 'px';
+    // A short window (a laptop with the window made small): neither side has room for a useful list, so the
+    // menu covers the message box instead, from under the top bar to near the bottom of the window.
+    if(Math.max(above, below) < 300){
+      const from = top + 8;
+      menu.classList.add('down', 'tight');
+      menu.style.top = (from - r.top) + 'px'; menu.style.bottom = 'auto';
+      menu.style.maxHeight = Math.max(180, Math.min(440, innerHeight - from - 8)) + 'px';
+    }
+    // Never past a side of the screen (a narrow phone in Arabic or Kurdish): moved back inside, 8px in.
+    const mr = menu.getBoundingClientRect(), fit = Math.min(Math.max(8, mr.left), Math.max(8, innerWidth - 8 - mr.width));
+    if(Math.abs(fit - mr.left) > .5){ menu.style.left = (fit - r.left) + 'px'; menu.style.right = 'auto'; }
     const q = document.getElementById('ricoToolsQ');
     if(q){
       q.oninput = ()=>{ if(!ricoTM) return; ricoTM.q = q.value; ricoTM.i = 0; ricoPaintToolsList(); };

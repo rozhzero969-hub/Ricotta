@@ -303,8 +303,21 @@ async function sendOrQueue(path, method, body){
   // An unavailable/full device store cannot promise an offline retry. The
   // caller still has the original record and can show the save-failed state.
   if(retryableApiReply(r)) return job.persisted ? 'queued' : 'failed';
+  // An order from a month that has ended can never be saved: it stays on this device, with its own date
+  // and id, marked for export (Settings, Orders waiting to sync), and is not sent again.
+  if(needsExport(job, r) && job.persisted){ markExportRequired(job, r); return 'export'; }
   removeOutboxJob(job.id);
   return 'failed';
+}
+/* The server refuses an order dated in a month that has ended (409 order_outside_current_month): sending it
+   again will never work, so it waits for an export instead of being retried. */
+function needsExport(job, r){ return !job.kind && r?.status === 409 && r?.data?.error === 'order_outside_current_month'; }
+function markExportRequired(job, r){
+  const stored = lget(OUTBOX_PREFIX+job.id) || job;
+  return lset(OUTBOX_PREFIX+job.id, {...stored, exportRequired:true, lastError:r?.data?.error || String(r?.status || '')});
+}
+function exportRequiredOrders(account = (typeof state === 'undefined' ? null : state?.account)){
+  return outbox().filter(j=>!j.kind && j.exportRequired && outboxJobAccount(j) === account);
 }
 /* ============ Changes kept for later (offline) ============
    Besides orders, a few changes are safe to send later: they set a whole value (a setting, an item's low
@@ -355,11 +368,16 @@ async function flushOutbox(){
     for(const job of outbox()){
       if(!apiSessionMatches(session)) break;
       if(outboxJobAccount(job) && outboxJobAccount(job)!==session.account) continue;
-      // A kept change refused for good waits for the person (Send again or Discard); orders keep trying.
+      // A kept change refused for good waits for the person (Send again or Discard); orders keep trying,
+      // except one from a month that has ended, which waits for its export.
       if(job.kind && job.lastError) continue;
+      if(!job.kind && job.exportRequired) continue;
       const r=await sendOutboxJob(job);
       if(r.ok){ outboxDone(job, r.data); if(job.kind) done.push({job, data:r.data}); }
       else if(retryableApiReply(r)) break;
+      else if(needsExport(job, r)){
+        if(lget(OUTBOX_PREFIX+job.id)){ markExportRequired(job, r); failed.push({job:lget(OUTBOX_PREFIX+job.id), reply:r}); }
+      }
       else{
         // A refusal can mean the change is already there (its first answer was lost on the way).
         let saved = null;

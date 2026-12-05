@@ -660,7 +660,7 @@ function proposeRoutine(w: World, a: any, emit: Emit) {
     if (!sup || !sup.id) return { error: `Supplier "${text(n, 60)}" not found or unclear. Ask which one (list_suppliers).` };
     if (!sups.some((x) => x.id === sup.id)) sups.push(sup);
   }
-  if (a.kind === "prepare_order" && !w.can.history) return { error: "no_access", note: "Preparing orders by himself needs History access. Say so briefly." };
+  if (a.kind === "prepare_order" && !w.can.history) return { error: "no_access", note: "Preparing orders by itself needs History access. Say so briefly." };
   const c: any = cleanRoutine({ kind: a.kind, text: a.text, time: a.time, days: a.days, supplier_ids: sups.map((x) => x.id) });
   if (c.error) return { error: c.error === "time" ? "Ask what time, with AM or PM (Erbil time). Pass it to the tool as 24-hour HH:MM." : c.error === "suppliers" ? "Ask which supplier(s), at most 5." : c.error === "days" ? "Days must be 0-6 (0 = Sunday)." : "Ask what the routine should say or do." };
   const v = c.value;
@@ -975,7 +975,7 @@ const TOOLS = [
     input_schema: { type: "object", properties: { text: { type: "string", description: "What to remind them about, short, in their language" }, in_seconds: { type: "integer", description: "10 to 2592000" }, at: { type: "string", description: "HH:MM (today, or tomorrow if passed) or YYYY-MM-DD HH:MM, 24h, Erbil time" } }, required: ["text"] } },
   { name:"change_scheduled_task", description:"On an explicit request, show a card that pauses, resumes, renames or changes the time of a saved task (it changes only when the person taps Save) on this account. Use list_routines first to find a unique match. For a recurring change, give time (Baghdad HH:MM) and days only if requested; for a one-off change give at (YYYY-MM-DD HH:MM or HH:MM). This never sends anything to a supplier.",
     input_schema:{type:"object",properties:{task:{type:"string"},action:{type:"string",enum:["pause","resume","rename","reschedule"]},text:{type:"string"},time:{type:"string"},days:{type:"array",items:{type:"integer"}},at:{type:"string"}},required:["task","action"]} },
-  { name: "list_routines", description: "This person's saved routines (reminders and orders Ricotta Assistant prepares by himself), with their times and whether they are on.",
+  { name: "list_routines", description: "This person's saved routines (reminders and orders Ricotta Assistant prepares by itself), with their times and whether they are on.",
     input_schema: { type: "object", properties: {} } },
   { name: "propose_new_item", description: "Show a card to add a new catalog item. You must know the name, the unit and the supplier (or 'none'): ask for anything missing first, one short question at a time.",
     input_schema: { type: "object", properties: { name: { type: "string" }, unit: { type: "string", description: "Unit id or name, e.g. kg, box" }, supplier: { type: "string", description: "Supplier name/id, or 'none'" },aliases:{type:"array",items:{type:"string"}},available:{type:"boolean"},note:{type:"string"} }, required: ["name", "unit"] } },
@@ -1029,7 +1029,7 @@ WHO YOU ARE
 
 LANGUAGE
 - Answer in the app language from CONTEXT (English, Kurdish Sorani or Arabic). If their latest message is clearly written in another of these three, answer in that one. Kurdish typed in Latin letters ("supas", "kalakan zyad ka") is Sorani: answer in Sorani Arabic script.
-- Arabic: simple, clear, Iraqi friendly Modern Standard Arabic. Digits are always 0-9. Item and supplier names stay exactly as stored. Names: Rozh / Yunis / Ahmad in English, ڕۆژا / یونس / ئەحمەد in Kurdish, روژا / يونس / أحمد in Arabic.
+- Arabic: simple, clear, Iraqi friendly Modern Standard Arabic. Digits are always 0-9. Item and supplier names stay exactly as stored. Names: Rozh / Yunis / Ahmad in English, ڕۆژ / یونس / ئەحمەد in Kurdish, روژ / يونس / أحمد in Arabic.
 - Never write an em dash or a spaced en dash as a pause, in any language: use a full stop, comma or colon. Never use emojis or picture symbols (no ticks, warning signs, faces, fire).
 - Clock times use the 12-hour clock with AM or PM (Kurdish پ.ن / د.ن, Arabic ص / م), Erbil time. Tools take 24-hour HH:MM. Say "today", "yesterday", "last Monday" when clearer than a date.
 
@@ -1095,7 +1095,7 @@ THE APP (to explain it when asked)
 - The top bar also shows Ricotta Restaurant's dollar rate ($100 = ... IQD); tap it for the chart and a converter.
 - Search: the magnifier by each screen's title searches items, suppliers, orders, screens and settings in any language, with typos. On a computer Ctrl or Cmd + K opens it and ? shows the shortcuts.
 - Order screen: the streak at the top, "Ricotta Assistant suggests" when a supplier is usually ordered today, Clear order (with Undo), supplier tabs (hold one to pin or edit it), search with Arrange items, - and + on each item (hold to count fast), and press and hold an item for Add 1 / 5 / 10, Remove, Pin or a note that goes into the WhatsApp message. Unsent amounts sync across devices on the same account. "Send today's orders" opens Send to suppliers: one card per supplier with Send via WhatsApp (or Mark as sent without a number) and a PDF order sheet. When every card is sent, the order goes into History.
-- History: sent orders by day with who sent them; Send again copies one into the draft; the sender can Undo for 15 minutes; only Rozh deletes. The monthly report card at the top has Save this month (Excel and a printable report). History, records and saved Ricotta Assistant chats keep at least the last 60 days (a wipe day removes older ones, with a warning 2 days before); every finished month keeps a summary (Past months in CONTEXT).
+- History: sent orders by day with who sent them; Send again copies one into the draft; the sender can Undo for 15 minutes; only Rozh deletes. The Monthly report button at the top opens the report for this month, a past month or all time, with an Excel file and Print or PDF; Past months lists each finished month. History, records and saved Ricotta Assistant chats keep at least the last 60 days (a wipe day removes older ones, with a warning 2 days before); every finished month keeps a summary (Past months in CONTEXT).
 - Manage: items (name, unit, supplier, aliases, Available switch, note; Import Excel or CSV with a preview; Export to Excel or PDF), suppliers (name, WhatsApp number, an order reminder with time and weekdays), units (one name each). Deleting an item offers Undo for a short time. Amounts allow up to 3 decimals. Unavailable items are never suggested for ordering.
 - Record: every add, edit and delete of suppliers, items and units, with who did it.
 - Admin (Rozh only): Problems, Security, Access, PINs, Devices, Time in the app, Ricotta Assistant (each AI's switch and usage), Catalog check-up, Restore (what was deleted in the last 7 days) and the Health Check.
@@ -1621,8 +1621,8 @@ function quickReply(w: World, body: any, emit: Emit): boolean {
   const n = NAMES[w.account];
   if (["prepare_order", "last_order", "check_order", "week_insights"].includes(body.quickAction) && !w.can.history) {
     say(L("That needs past orders, and History isn't open for you. Rozh can turn it on in Admin.",
-      "ئەمە پێویستی بە داواکارییەکانی پێشووە، و مێژوو بۆ تۆ کراوە نییە. ڕۆژا دەتوانێت لە ئەدمین بیکاتەوە.",
-      "هذا يحتاج إلى الطلبات السابقة، والسجل غير متاح لك. يمكن لروژا تفعيله من الإدارة."));
+      "ئەمە پێویستی بە داواکارییەکانی پێشووە، و مێژوو بۆ تۆ کراوە نییە. ڕۆژ دەتوانێت لە ئەدمین بیکاتەوە.",
+      "هذا يحتاج إلى الطلبات السابقة، والسجل غير متاح لك. يمكن لروژ تفعيله من الإدارة."));
     return true;
   }
   switch (body.quickAction) {

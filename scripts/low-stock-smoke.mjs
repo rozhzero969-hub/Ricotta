@@ -46,11 +46,13 @@ const rows = {
     { id: 'off', name: 'Tissues', stock_item: 'Paper Cups - کوپی کاغەز', low_alert: null, low_alerted_at: null },
     { id: 'unlinked', name: 'Towels', stock_item: null, low_alert: 3, low_alerted_at: null },
   ],
-  app_rr_catalog: [{ id: true, data: { titems: [cups(500), banana(5000)] } }],
+  app_rr_catalog: [{ id: true, data: { titems: [cups(500), banana(5000)] }, updated_at: new Date().toISOString() }],
   app_rico_inbox: [],
 };
 const db = fakeDb(rows), item = (id) => rows.app_items.find((r) => r.id === id);
-const setStock = (c, b) => { rows.app_rr_catalog[0].data.titems = [cups(c), banana(b)]; };
+let stamp = Date.now() - 60_000;
+// Each new read has a new time, as when the lists are saved.
+const setStock = (c, b) => { rows.app_rr_catalog[0].data.titems = [cups(c), banana(b)]; rows.app_rr_catalog[0].updated_at = new Date(stamp += 1000).toISOString(); };
 
 // Plenty: nothing happens and nothing is written.
 assert.equal(await checkLowStock(db), 0);
@@ -101,6 +103,14 @@ const words = lowStockWords(many);
 assert.match(words.en, /Item 0.*none left/);
 assert.match(words.en, /and 2 more\.$/);
 assert.ok(!words.en.includes('Item 5'));
+
+// Stock read over 30 minutes ago (Ricotta Restaurant not read since): no alert from it.
+item('cups').low_alerted_at = null; item('banana').low_alerted_at = null;
+const before = pushes.length;
+rows.app_rr_catalog[0].data.titems = [cups(10), banana(100)];
+rows.app_rr_catalog[0].updated_at = new Date(Date.now() - 31 * 60_000).toISOString();
+assert.equal(await checkLowStock(db), 0, 'old stock never alerts');
+assert.equal(pushes.length, before);
 
 // A database that can't do it (before the migration): no alert, no crash.
 const broken = { from: () => { throw new Error('column app_items.low_alert does not exist'); } };

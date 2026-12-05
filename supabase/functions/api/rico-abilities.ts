@@ -12,7 +12,7 @@
 //                     Ricotta Assistant's CONTEXT, so he says plainly when something is old or missing
 // Nothing here writes anything. Access follows the same roles as the rest of Ricotta Assistant.
 import "../_shared/search.js";
-import { invoicesFor } from "./rico-invoices.ts";
+import { invoicesFor, coverageNote } from "./rico-invoices.ts";
 import { readMonthNow } from "./rr-reader.ts";
 
 type Emit = (event: Record<string, unknown>) => void;
@@ -188,8 +188,9 @@ export function compareOrders(w: any, A: Period, B: Period, a: any) {
 export async function compareSpending(db: any, A: Period, B: Period, a: any, read = readMonthNow) {
   const months = new Set<string>();
   for (const p of [A, B]) for (let m = p.from.slice(0, 7); m <= p.to.slice(0, 7); m = m.slice(5) === "12" ? `${Number(m.slice(0, 4)) + 1}-01` : `${m.slice(0, 5)}${String(Number(m.slice(5)) + 1).padStart(2, "0")}`) months.add(m);
-  const { rows, notSetUp } = await invoicesFor(db, [...months].sort(), read);
+  const got = await invoicesFor(db, [...months].sort(), read), { rows, notSetUp } = got;
   if (notSetUp) return { error: "not_set_up", note: "The server can't read Ricotta Restaurant's invoices yet (RR_PIN and RR_BRANCH in Supabase secrets). Say so in one line; the orders part still counts." };
+  const cover = coverageNote({ partialMonths: [...got.partialMonths, ...got.unavailableMonths], staleMonths: got.staleMonths });
   const wantSup = str(a?.supplier, 120), wantItem = str(a?.item, 120);
   const supOk = (n: string) => !wantSup || search.normalize(n).includes(search.normalize(wantSup)) || Number.isFinite(search.score(wantSup, [n], true));
   const itemOk = (n: string) => !wantItem || search.normalize(n).includes(search.normalize(wantItem)) || Number.isFinite(search.score(wantItem, [n], true));
@@ -235,6 +236,7 @@ export async function compareSpending(db: any, A: Period, B: Period, a: any, rea
     by,
     totals: { IQD: { a: money(x.tot.IQD, "IQD"), b: money(y.tot.IQD, "IQD"), change_pct: pct(x.tot.IQD, y.tot.IQD) }, USD: { a: money(x.tot.USD, "USD"), b: money(y.tot.USD, "USD"), change_pct: pct(x.tot.USD, y.tot.USD) }, invoices: { a: x.tot.invoices, b: y.tot.invoices } },
     rows: rowsOut,
+    ...(cover ? { coverage: cover } : {}),
   };
 }
 

@@ -15,6 +15,14 @@ type Fetch = typeof fetch;
 const RR = "https://pos.shaydattendance.com/api/v1";
 const CATALOG_EVERY = 5 * 60_000, INVOICES_EVERY = 15 * 60_000, HISTORY_EVERY = 20 * 3600_000;
 const HISTORY_DAYS = 28, ALERT_AFTER = 15 * 60_000, LOG_KEEP = 50, LINES_AT_ONCE = 4, PIN_RETRY = 10 * 60_000;
+// While Ricotta Restaurant is down or too slow for 10+ minutes, it is tried every 5 minutes, not every minute.
+const SLOW_AFTER = 10 * 60_000, SLOW_EVERY = 5 * 60_000;
+// One run at a time: a run holds the reader for up to 4 minutes (running_until), so a slow run and the
+// next minute's tick (or Read now) never read and write the same lists together.
+const LEASE = 4 * 60_000;
+// Each read also reads again the lines of a few receipts read longest ago (over a day), so a correction in
+// Ricotta Restaurant that keeps the same total and number of lines still arrives.
+const REFRESH_AFTER = 24 * 3600_000, REFRESH_AT_ONCE = 4;
 const env = (k: string) => (globalThis as any).Deno?.env?.get?.(k) ?? "";
 const nowIso = () => new Date().toISOString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -181,10 +189,15 @@ export function invoiceLines(lines: any[], baseOf: (item: string) => string | un
     };
   }).filter((l) => l.item);
 }
-/* Whether a kept receipt must be read again (new, or changed in Ricotta Restaurant). */
+/* Whether a kept receipt must be read again (new, or changed in Ricotta Restaurant): its amounts, status,
+   supplier, number, date or currency. */
+const sameText = (a: unknown, b: unknown) => String(a ?? "") === String(b ?? "");
 export const invoiceChanged = (kept: any, row: any) => !kept || Number(kept.total) !== row.total || Number(kept.line_count) !== row.line_count
   || kept.status !== row.status || kept.paid !== row.paid || Number(kept.delivery_fee) !== row.delivery_fee
-  || (row.rate !== null && Number(kept.rate) !== row.rate);
+  || (row.rate !== null && Number(kept.rate) !== row.rate)
+  || !sameText(kept.supplier_name, row.supplier_name) || !sameText(kept.supplier_id, row.supplier_id) || !sameText(kept.invoice_number, row.invoice_number)
+  || !sameText(String(kept.entry_date ?? "").slice(0, 10), row.entry_date) || !sameText(kept.currency ?? "IQD", row.currency)
+  || Number(kept.returned_value ?? 0) !== row.returned_value || Number(kept.wasted_value ?? 0) !== row.wasted_value;
 const monthRange = (month: string) => {
   const [y, m] = month.split("-").map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -193,8 +206,10 @@ const monthRange = (month: string) => {
 export const prevMonth = (day: string) => { const [y, m] = day.split("-").map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7); };
 
 /* One month's invoice list compared with what is kept: the receipts whose lines must be read (new or
-   changed) and the ones no longer there (cancelled), which are removed. Used by Cloud Ricotta Assistant here and by
-   Ricotta Assistant on the Mac (helper/invoices/plan), who reads the list and the lines with his own sign-in. */
+   changed, then a few read longest ago) and the ones no longer there (gone). Nothing is removed here:
+   finishInvoiceMonth removes the gone ones only after every needed line was read, so a read that fails
+   halfway never loses kept invoices. Used by Cloud Ricotta Assistant here and by Ricotta Assistant on the
+   Mac (helper/invoices/plan), which reads the list and the lines with its own sign-in. */
 export async function planInvoiceMonth(db: any, month: string, list: any) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new ReaderError("changed", "That is not a month.");
   if (!Array.isArray(list)) throw new ReaderError("changed", "Ricotta Restaurant's invoice list came back in a shape Ricotta Assistant does not know (its API may have changed).");
@@ -206,7 +221,9 @@ export async function planInvoiceMonth(db: any, month: string, list: any) {
   }
   const pairs = list.map((raw: any) => ({ raw, row: invoiceRow(raw) }));
   const rows = pairs.map((p) => p.row);
-  const { data: kept, error } = await db.from("app_rr_invoices").select("id,total,line_count,status,paid,delivery_fee,rate,lines").gte("entry_date", from).lte("entry_date", to);
+  const { data: kept, error } = await db.from("app_rr_invoices")
+    .select("id,total,line_count,status,paid,delivery_fee,rate,lines,supplier_id,supplier_name,invoice_number,entry_date,returned_value,wasted_value,currency,read_at")
+    .gte("entry_date", from).lte("entry_date", to);
   if (error) throw new ReaderError("write", "Could not read the kept invoices from the app's database.");
   const keptBy = new Map((kept ?? []).map((k: any) => [k.id, k]));
   if (!rows.length && (kept ?? []).length) {
@@ -216,10 +233,39 @@ export async function planInvoiceMonth(db: any, month: string, list: any) {
     const existing = keptBy.get(p.row.id) as any;
     return invoiceChanged(existing, p.row) || (p.row.line_count > 0 && (!Array.isArray(existing?.lines) || existing.lines.length < p.row.line_count));
   });
+  const must = todo.length, inTodo = new Set(todo.map((p) => p.row.id));
+  const readAt = (p: any) => Date.parse((keptBy.get(p.row.id) as any)?.read_at ?? "");
+  const old = Date.now() - REFRESH_AFTER;
+  const refresh = pairs.filter((p) => !inTodo.has(p.row.id) && p.row.line_count > 0 && readAt(p) < old)
+    .sort((a, b) => readAt(a) - readAt(b)).slice(0, REFRESH_AT_ONCE);
   const ids = new Set(rows.map((r) => r.id));
   const gone = (kept ?? []).map((k: any) => k.id).filter((id: string) => !ids.has(id));
-  if (gone.length) await db.from("app_rr_invoices").delete().in("id", gone);
-  return { month, rows, todo, removed: gone.length };
+  return { month, rows, todo: [...todo, ...refresh], must, gone, kept: (kept ?? []).length };
+}
+/* After every needed receipt was read: receipts no longer in Ricotta Restaurant's list (cancelled there)
+   are removed and the month is recorded as fully read (app_rr_invoice_months), which is how reports know
+   a month is complete. Many receipts vanishing at once looks like a list cut short, so they are kept until
+   the next read shows the same ones gone. */
+export async function finishInvoiceMonth(db: any, plan: { month: string; rows: any[]; gone: string[]; kept: number }) {
+  let removed = 0, held: string[] = [];
+  if (plan.gone.length) {
+    let sure = plan.gone.length <= Math.max(3, Math.ceil(plan.kept * 0.25));
+    if (!sure) {
+      const { data } = await db.from("app_rr_invoice_months").select("held").eq("month", plan.month).maybeSingle();
+      const before = new Set(Array.isArray(data?.held) ? data.held : []);
+      sure = plan.gone.every((id) => before.has(id));
+    }
+    if (sure) {
+      const { error } = await db.from("app_rr_invoices").delete().in("id", plan.gone);
+      if (error) throw new ReaderError("write", "Could not remove cancelled invoices from the app's database.");
+      removed = plan.gone.length;
+    } else held = plan.gone.slice(0, 2000);
+  }
+  const row: any = { month: plan.month, receipts: plan.rows.length, held, checked_at: nowIso() };
+  if (!held.length) row.complete_at = row.checked_at;
+  const { error } = await db.from("app_rr_invoice_months").upsert(row);
+  if (error) throw new ReaderError("write", "Could not record the month's invoices in the app's database.");
+  return { removed, held: held.length };
 }
 /* Saves receipts with their lines (each: the summary row from Ricotta Restaurant and its lines). */
 export async function saveInvoices(db: any, got: { row: any; lines: any }[], baseOf: (item: string) => string | undefined) {
@@ -238,8 +284,8 @@ export async function saveInvoices(db: any, got: { row: any; lines: any }[], bas
   return rows.length;
 }
 
-/* Reads one month of invoices: the list, then the lines of receipts that are new or changed; receipts
-   no longer in the list (cancelled) are removed. Returns counts. */
+/* Reads one month of invoices: the list, then the lines of receipts that are new or changed; then
+   receipts no longer in the list (cancelled) are removed and the month is marked complete. Returns counts. */
 export async function readInvoiceMonth(db: any, get: (p: string, ms?: number) => Promise<any>, month: string, baseOf: (item: string) => string | undefined) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new ReaderError("changed", "That is not a month.");
   const { from, to } = monthRange(month);
@@ -251,17 +297,18 @@ export async function readInvoiceMonth(db: any, get: (p: string, ms?: number) =>
     const got = await Promise.all(batch.map(async (p) => ({ row: p.raw, lines: await get(`/purchasing/receipts/${encodeURIComponent(p.row.id)}/lines`) })));
     read += await saveInvoices(db, got, baseOf);
   }
-  return { month, receipts: plan.rows.length, read, removed: plan.removed };
+  const done = await finishInvoiceMonth(db, plan);
+  return { month, receipts: plan.rows.length, read, removed: done.removed, ...(done.held ? { held: done.held } : {}) };
 }
 
 /* ---------- The tick ---------- */
 type Status = { id?: boolean; token?: string | null; last_run_at?: string | null; catalog_ok_at?: string | null; invoices_ok_at?: string | null;
-  prev_month_day?: string | null; history_at?: string | null; problem?: any; alerted?: string | null; log?: any[]; counts?: any };
+  prev_month_day?: string | null; history_at?: string | null; problem?: any; alerted?: string | null; log?: any[]; counts?: any; running_until?: string | null };
 
 async function status(db: any): Promise<Status> {
   const { data, error } = await db.from("app_rr_reader").select("*").eq("id", true).maybeSingle();
   if (error) throw new ReaderError("write", "Could not read Cloud Ricotta Assistant's state from the app's database.");
-  return data ?? { id: true, log: [] };
+  return data ?? { log: [] };   // no row yet (the first run): no id, nothing to hold
 }
 async function setStatus(db: any, patch: Partial<Status>) {
   await db.from("app_rr_reader").upsert({ id: true, ...patch, updated_at: nowIso() });
@@ -288,35 +335,58 @@ export async function readerTick(d: TickDeps) {
   if (!d.force && st.problem && ["pin", "branch"].includes(st.problem.kind) && st.last_run_at && t0 - Date.parse(st.last_run_at) < PIN_RETRY) {
     return { did: [], problem: st.problem, waiting: true };
   }
+  // Down or too slow for 10+ minutes: tried every 5 minutes until it answers (Read now still tries at once).
+  if (!d.force && st.problem && ["down", "timeout"].includes(st.problem.kind) && st.problem.since && t0 - Date.parse(st.problem.since) >= SLOW_AFTER
+      && st.last_run_at && t0 - Date.parse(st.last_run_at) < SLOW_EVERY - 20_000) {
+    return { did: [], problem: st.problem, waiting: true };
+  }
+  // One run at a time (see LEASE). Before the first run there is no row to hold yet.
+  if (st.id) {
+    const { data: held, error } = await d.db.from("app_rr_reader").update({ running_until: new Date(t0 + LEASE).toISOString() })
+      .eq("id", true).or(`running_until.is.null,running_until.lt."${new Date(t0).toISOString()}"`).select("id");
+    if (!error && !held?.length) return { did: [], problem: st.problem ?? null, busy: true };
+  }
   const done: string[] = [];
   let problem: { kind: string; cause: string } | null = null;
   const due = (at: string | null | undefined, every: number) => !at || t0 - Date.parse(at) >= every - 20_000;
   const counts: any = { ...(st.counts ?? {}) };
+  // A problem names the step it happened in ("Reading this month's invoices: ... took too long").
+  const step = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
+    try { return await run(); }
+    catch (e) { throw e instanceof ReaderError ? new ReaderError(e.kind, `${what}: ${e.message}`) : e; }
+  };
   try {
     const client = rrClient(cfg, { fetch: d.fetch, token: st.token ?? null, onToken: (tok) => { st.token = tok; } });
-    const patch: Partial<Status> = {};
     if (d.force === "catalog" || d.force === "all" || due(st.catalog_ok_at, CATALOG_EVERY)) {
-      const [units, items, suppliers, zones] = [await client.get("/inventory/units"), await client.get("/inventory/items", 30_000), await client.get("/purchasing/suppliers"), await client.get("/inventory/zones")];
-      const body: any = catalogBody({ units, items, suppliers, zones });
-      if (!body.items.length || !body.zones.length || !body.suppliers.length) throw new ReaderError("changed", "Ricotta Restaurant sent empty lists (its API may have changed).");
+      const body: any = await step("Reading the stock and lists", async () => {
+        const [units, items, suppliers, zones] = [await client.get("/inventory/units"), await client.get("/inventory/items", 30_000), await client.get("/purchasing/suppliers"), await client.get("/inventory/zones")];
+        const b: any = catalogBody({ units, items, suppliers, zones });
+        if (!b.items.length || !b.zones.length || !b.suppliers.length) throw new ReaderError("changed", "Ricotta Restaurant sent empty lists (its API may have changed).");
+        return b;
+      });
+      // What usually moves: any failure here only waits (an hour), never stops the stock from being saved.
       if (due(st.history_at, HISTORY_EVERY)) {
-        try { body.history = await readHistory(client.get); patch.history_at = nowIso(); }
-        catch (e) { if (e instanceof ReaderError && e.kind !== "changed") throw e; }   // the usual amounts wait for tomorrow
+        try { body.history = await readHistory(client.get); st.history_at = nowIso(); }
+        catch { st.history_at = new Date(t0 - HISTORY_EVERY + 3600_000).toISOString(); }
       }
       const saved = await d.saveCatalog(d.db, body);
-      if (saved?.error) throw new ReaderError("write", "Could not save the lists in the app's database.");
-      patch.catalog_ok_at = nowIso(); counts.items = body.titems.length; counts.zones = body.zones.length;
+      if (saved?.error) throw new ReaderError("write", "Saving the stock and lists: could not save them in the app's database.");
+      // Kept at once, so a later step that fails never makes the stock look old.
+      st.catalog_ok_at = nowIso(); counts.items = body.titems.length; counts.zones = body.zones.length;
       done.push("catalog");
     }
     if (d.force === "invoices" || d.force === "all" || due(st.invoices_ok_at, INVOICES_EVERY)) {
       const baseOf = baseOfFrom(await d.catalogOf(d.db));
       const today = erbilDay(new Date(t0));
-      const r = await readInvoiceMonth(d.db, client.get, today.slice(0, 7), baseOf);
+      const r = await step("Reading this month's invoices", () => readInvoiceMonth(d.db, client.get, today.slice(0, 7), baseOf));
       counts.invoices = r.receipts; counts.invoicesRead = r.read;
       // Last month once a night (after 02:00 Erbil), for corrections made there later.
       const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Baghdad", hour: "2-digit", hourCycle: "h23" }).format(new Date(t0)));
-      if (st.prev_month_day !== today && hour >= 2) { await readInvoiceMonth(d.db, client.get, prevMonth(today), baseOf); patch.prev_month_day = today; }
-      patch.invoices_ok_at = nowIso();
+      if (st.prev_month_day !== today && hour >= 2) {
+        await step("Reading last month's invoices", () => readInvoiceMonth(d.db, client.get, prevMonth(today), baseOf));
+        st.prev_month_day = today;
+      }
+      st.invoices_ok_at = nowIso();
       done.push("invoices");
     }
     // The dollar rate Ricotta Restaurant shows ($100 = …), with the lists (every 5 minutes). A rate that
@@ -324,14 +394,17 @@ export async function readerTick(d: TickDeps) {
     if (d.saveFx && (done.includes("catalog") || d.force)) {
       try { const fx = await client.get("/fx/usd-iqd"); if ((await d.saveFx(d.db, fx))?.saved) done.push("fx"); } catch { /* next time */ }
     }
-    Object.assign(st, patch);
   } catch (e) {
     problem = e instanceof ReaderError ? { kind: e.kind, cause: e.message } : { kind: "changed", cause: "Something unexpected went wrong while reading Ricotta Restaurant." };
   }
-  // The record: the problem and since when (kept while it is the same kind), the last 50 runs.
+  // The record: the problem and since when (kept while it is the same kind), the last 50 runs. The same
+  // problem again and again is one line with how many times and since when, so it never pushes out the rest.
   const since = problem && st.problem?.kind === problem.kind ? st.problem.since : nowIso();
-  const entry = { at: nowIso(), ms: Date.now() - started, did: done, ok: !problem, ...(problem ? { kind: problem.kind, cause: problem.cause } : {}) };
-  const log = done.length || problem ? [entry, ...(st.log ?? [])].slice(0, LOG_KEEP) : (st.log ?? []);
+  const entry: any = { at: nowIso(), ms: Date.now() - started, did: done, ok: !problem, ...(problem ? { kind: problem.kind, cause: problem.cause } : {}) };
+  const last = (st.log ?? [])[0];
+  const repeat = problem && !done.length && last && !last.ok && last.kind === problem.kind && last.cause === problem.cause && !(last.did ?? []).length;
+  const log = repeat ? [{ ...entry, count: (Number(last.count) || 1) + 1, first: last.first ?? last.at }, ...(st.log ?? []).slice(1)]
+    : done.length || problem ? [entry, ...(st.log ?? [])].slice(0, LOG_KEEP) : (st.log ?? []);
   let alerted = st.alerted ?? null;
   const failingFor = problem ? t0 - Date.parse(since) : 0;
   if (problem && failingFor >= ALERT_AFTER && alerted !== problem.kind) {
@@ -344,7 +417,7 @@ export async function readerTick(d: TickDeps) {
   await setStatus(d.db, {
     token: st.token ?? null, last_run_at: nowIso(), catalog_ok_at: st.catalog_ok_at ?? null, invoices_ok_at: st.invoices_ok_at ?? null,
     prev_month_day: st.prev_month_day ?? null, history_at: st.history_at ?? null, counts,
-    problem: problem ? { ...problem, since } : null, alerted, log,
+    problem: problem ? { ...problem, since } : null, alerted, log, running_until: null,
   });
   return { did: done, problem: problem ? { kind: problem.kind, cause: problem.cause, since } : null };
 }

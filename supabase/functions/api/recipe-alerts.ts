@@ -36,7 +36,8 @@ export function alertInputs(book: any, now = Date.now()) {
     const t = book.ctx.titem(name);
     if (t) items.push({ k: `stock:${name}`, v: RC().stockState(t, book.lowNames) });
   }
-  if (book.titems.length) for (const i of book.ingredients) items.push({ k: `link:${i.id}`, v: book.ctx.titem(i.stock_item) ? "ok" : "gone" });
+  // Only ingredients linked to a stock item: one never linked has no link to lose (it is "missing", not "gone").
+  if (book.titems.length) for (const i of book.ingredients) if (i.stock_item) items.push({ k: `link:${i.id}`, v: book.ctx.titem(i.stock_item) ? "ok" : "gone" });
   for (const r of live) {
     const cost = RC().recipeCost(r, book.ctx);
     items.push({ k: `margin:${r.id}`, v: cost.state });

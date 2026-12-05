@@ -18,7 +18,7 @@ const state = {
   name: '',             // "Rozh" / "Yunis"
   tabs: ['order','history','manage'],   // the tab-bar screens (at most four; the rest go into More)
   views: [],            // every screen this account may open
-  roles: [],            // what this account may do (Rozha: everything)
+  roles: [],            // what this account may do (Rozh: everything)
   adminPage: null,      // the Admin page that is open ('problems', 'security', ...), or its list
   view: 'order',
   pinBuffer: '',
@@ -540,6 +540,8 @@ window.addEventListener('offline', ()=> setApiHealth(false));
 /* ============ Session ============ */
 /* An account's name written in the current language's script. */
 function accountLabel(a){ return ['rozha','yunis','ahmad'].includes(a) ? t('accountName')(a) : ''; }
+/* Who sent an order, in the reports: the account's name, or its id for any other account ('unknown': not recorded). */
+function whoLabel(a){ return accountLabel(a) || (a && a !== 'unknown' ? String(a) : ''); }
 /* Screens each account may open. The server sends the real list with every
    start (bootstrap.views) and checks every request; this copy only covers
    an offline start before that answer arrives. */
@@ -2288,6 +2290,13 @@ function openLangMenu(anchor){
   // Opened near the bottom of the screen (the phone sign-in), the menu opens upwards.
   const menu = layer.querySelector('.lang-menu'), h = menu.offsetHeight;
   if(r.bottom + 8 + h > window.innerHeight - 8){ menu.style.top = Math.max(8, r.top - 8 - h)+'px'; menu.classList.add('up'); }
+  // Never past an edge of the screen (the phone sign-in has the button near one side): it then lines up
+  // with the button's own near edge instead, and stays 10px inside the screen.
+  const mr = menu.getBoundingClientRect(), vw = window.innerWidth, gap = 10, w = mr.width;
+  if(mr.left < gap || mr.right > vw - gap){
+    const left = Math.min(Math.max(gap, mr.left < gap ? r.left : r.right - w), Math.max(gap, vw - gap - w));
+    menu.style.left = left + 'px'; menu.style.right = 'auto';
+  }
   // One tap switches, as in an iPhone menu: the check moves, then the app changes language.
   const paint = ()=>layer.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('sel', b.dataset.pick === pick));
   paint();
@@ -3402,15 +3411,21 @@ function renderQueue(){
     const name = sup ? sup.name : t('noSupplier');
     const itemsLine = sortedSupplierItems(e.items).map(i=>`${esc(i.name)} × ${i.qty} ${esc(unitLabel(i.unit))}`).join(' · ');
     const canWhatsApp = !!(sup && sup.phone);
+    // Opened in WhatsApp but not confirmed yet: WhatsApp opening is not the message going out (the
+    // person may back out), so the supplier counts as sent only after "Yes, it's sent".
+    const opened = canWhatsApp && !e.sent && !!e.opened;
+    // A plain link, not window.open: the iPhone always hands a tapped wa.me link to WhatsApp, while
+    // opening it from script could fail on one iPhone and work on another.
+    const waLinkHtml = (cls, label)=>`<a class="wa-btn ${cls}" data-send="${idx}" href="${canWhatsApp ? esc(waLink(sup.phone, buildMessage(e))) : ''}"${waOpensApp() ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_CHAT}${label}</a>`;
     const sendBtn = canWhatsApp
-      // A plain link, not window.open: the iPhone always hands a tapped wa.me link to WhatsApp, while
-      // opening it from script could fail on one iPhone and work on another.
-      ? `<a class="wa-btn ${e.sent?'done':''}" data-send="${idx}" href="${esc(waLink(sup.phone, buildMessage(e)))}"${waOpensApp() ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_CHAT}${e.sent?t('sentSendAgain'):t('sendVia')}</a>`
+      ? (opened
+        ? `<button class="wa-btn" data-marksent="${idx}">${ICON_CHECK}${esc(t('waConfirmSent'))}</button>${waLinkHtml('again', esc(t('waOpenAgain')))}`
+        : waLinkHtml(e.sent ? 'done' : '', e.sent ? t('sentSendAgain') : t('sendVia')))
       : `<button class="wa-btn ${e.sent?'done':''}" data-marksent="${idx}" ${e.sent?'disabled':''}>${e.sent?t('sent'):t('markSent')}</button>`;
-    return `<div class="queue-card ${e.sent?'sent':''}">
+    return `<div class="queue-card ${e.sent?'sent':''}${opened?' opened':''}">
       <div class="queue-top"><span class="queue-name">${esc(name)}</span>${e.sent?`<span class="queue-badge">${ICON_CHECK}${t('sent')}</span>`:`<span class="queue-count">${t('itemCount')(e.items.length)}</span>`}</div>
       <div class="queue-items">${itemsLine}</div>
-      ${canWhatsApp ? '' : `<div class="queue-note">${esc(!sup ? t('noSupplier') : t('noPhoneOnFile'))} · ${esc(t('markSentHint'))}</div>`}
+      ${canWhatsApp ? (opened ? `<div class="queue-note" role="status">${esc(t('waOpenedHint'))}</div>` : '') : `<div class="queue-note">${esc(!sup ? t('noSupplier') : t('noPhoneOnFile'))} · ${esc(t('markSentHint'))}</div>`}
       <div class="queue-actions">${sendBtn}<button class="pdf-btn" data-pdf="${idx}" aria-label="${esc(t('orderSheet'))}">${NAV_ICONS.record}<span>PDF</span></button></div>
     </div>`;
   }).join('');
@@ -3446,16 +3461,18 @@ function attachQueueEvents(){
     try{ await orderSheetPdf(entry, supplier); }
     catch(e){ console.error('Order sheet failed', e); await showAlert(esc(t('exportFailed'))); }
   }));
-  // The link opens WhatsApp by itself. The supplier is marked sent (and saved on this phone) right away, since
-  // the iPhone may pause or close the app as WhatsApp opens; the screen is redrawn a moment later, because
-  // removing the link while it is being followed would cancel opening WhatsApp.
+  // The link opens WhatsApp by itself. The supplier is only marked "opened" (and saved on this phone) right
+  // away, since the iPhone may pause or close the app as WhatsApp opens; it counts as sent when the person
+  // comes back and taps "Yes, it's sent", so backing out of WhatsApp never moves the order to History or
+  // the streak. The screen is redrawn a moment later, because removing the link while it is being followed
+  // would cancel opening WhatsApp.
   document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>{
     const entry = state.queue && state.queue[parseInt(b.dataset.send)];
-    if(!entry) return;
-    entry.sent = true;
+    if(!entry || entry.sent) return;
+    entry.opened = true;
     state.queue.at = Date.now();
     persistQueue();
-    setTimeout(()=>{ if(state.view === 'queue') render(); maybeFinishQueue(); }, 0);
+    setTimeout(()=>{ if(state.view === 'queue') render(); }, 0);
   });
   // Suppliers without a WhatsApp number (or items with no supplier) are sent
   // some other way; without this the queue could never finish and the order
@@ -3492,7 +3509,9 @@ async function maybeFinishQueue(){
     }
     queue.saveState = 'saved';
     lset('sendQueue:'+state.account, null);   // saved (or waiting in the outbox): nothing left to resume
-    if(!state.history.some(h=>h.id===record.id)) state.history.push(record);
+    // An order the server will never take (its month has ended) is kept on this phone for export, not shown
+    // in History as if it were saved.
+    if(result !== 'export' && !state.history.some(h=>h.id===record.id)) state.history.push(record);
     // The Catalog check-up knows these items were just ordered (nothing here may stop the save finishing).
     try{ record.entries.forEach(e=>e.items.forEach(it=>{ const item = state.items?.find(i=>i.id === it.itemId); if(item) item.lastOrderedAt = record.date; })); }catch(_){}
     ricoSuggestion.at = 0;
@@ -3510,7 +3529,7 @@ async function maybeFinishQueue(){
       toast(t('orderSavedToHistory'), 'ok', isRozha() ? {undo:()=>undoOrder(record.id)} : {});
       try{ refreshStreak({celebrate:true, before:streakBefore}); }
       catch(error){ console.error('After-order extras failed', error); }   // the order is already saved
-    } else toast(result === 'queued' ? t('orderSavedOffline') : t('saveFailed'), 'warn');
+    } else toast(result === 'queued' ? t('orderSavedOffline') : result === 'export' ? t('orderExportToast')(1) : t('saveFailed'), 'warn');
   }catch(error){
     // Never leave the order stuck on "saving": offer Retry instead.
     console.error('Saving the order failed', error);
@@ -4822,7 +4841,12 @@ function currentOutbox(){ return outbox().filter(j=>!j.kind && outboxJobAccount(
 function renderPendingSync(){
  const jobs=currentOutbox();
  if(!jobs.length) return '';
- return `<div class="section-title">${esc(t('pendingSync'))}: ${jobs.length}</div><div class="form-card"><p>${esc(t('pendingSyncHint'))}</p><div class="form-actions"><button class="btn btn-primary" id="syncRetryBtn">${esc(t('syncRetry'))}</button><button class="btn btn-ghost" id="syncExportBtn">${esc(t('syncExport'))}</button></div></div>`;
+ // Orders from a month that has ended can't be saved any more: listed by their own date, marked
+ // "Export needed", and never retried. The rest are still being sent.
+ const stuck=jobs.filter(j=>j.exportRequired), waiting=jobs.length-stuck.length;
+ const when=j=>{ const d=Date.parse(j.body?.date); return Number.isFinite(d) ? formatIraqDateTime(new Date(d), {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : ''; };
+ const stuckList=stuck.length ? `<ul class="sync-stuck">${stuck.map(j=>`<li><span>${esc(when(j))}</span><b>${esc(t('orderExportRequired'))}</b></li>`).join('')}</ul>` : '';
+ return `<div class="section-title">${esc(t('pendingSync'))}: ${jobs.length}</div><div class="form-card"><p>${esc(stuck.length ? t('orderExportHint') : t('pendingSyncHint'))}</p>${stuckList}<div class="form-actions">${waiting ? `<button class="btn btn-primary" id="syncRetryBtn">${esc(t('syncRetry'))}</button>` : ''}<button class="btn ${waiting ? 'btn-ghost' : 'btn-primary'}" id="syncExportBtn">${esc(t('syncExport'))}</button>${stuck.length ? `<button class="btn btn-ghost" id="syncDropBtn">${esc(t('orderExportDrop'))}</button>` : ''}</div></div>`;
 }
 /* App versions look like 2026-10-09.2: compared number by number, so .10 comes after .9. */
 function versionCmp(a, b){
@@ -4939,7 +4963,14 @@ function attachSettingsEvents(){
  const retry=document.getElementById('syncRetryBtn');
  if(retry) retry.onclick=async()=>{retry.disabled=true;await flushOutbox();await loadData();render();};
  const exp=document.getElementById('syncExportBtn');
- if(exp) exp.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(currentOutbox(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ricotta-pending-orders.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ if(exp) exp.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(currentOutbox(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ricotta-pending-orders.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exp.dataset.exported='1';};
+ // Removing the orders that can't be saved: only after saying it can't be undone (export first).
+ const drop=document.getElementById('syncDropBtn');
+ if(drop) drop.onclick=async()=>{
+   if(!(await showConfirm(esc(t('orderExportDropAsk')), {okLabel:t('orderExportDrop')}))) return;
+   exportRequiredOrders().forEach(j=>removeOutboxJob(j.id));
+   render();
+ };
   bindAppearance();
   attachFeatureSettings();
   addSettingHelpButtons(document.getElementById('mainContent') || document);

@@ -335,7 +335,7 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
       if (!autoMove && !(NEXT[r.status] ?? []).includes(to2!)) return fail("bad_status", 409);
       if (to2 === "moved" && !r.pressed_at) return fail("bad_status", 409);
       patch.status = to2;
-      if (to2 === "problem") patch.problem = tx(b.problem || "Ricotta Assistant stopped. See his notes.", 500);
+      if (to2 === "problem") patch.problem = tx(b.problem || "Ricotta Assistant stopped. See its notes.", 500);
       if (to2 === "moved") { patch.moved_at = now(); patch.result = b.result && typeof b.result === "object" ? { checked: b.result.checked === true, note: b.result.note ? tx(b.result.note, 300) : null } : null; }
     }
     if (["moved", "problem", "cancelled"].includes(String(patch.status ?? r.status))) await db.from("app_rr_helper").update({ busy_with: null }).eq("id", true);

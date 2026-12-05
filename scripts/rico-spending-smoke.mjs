@@ -50,7 +50,7 @@ const pos = await send(db,'How much did we spend last month?',{period:'month',so
 assert.equal(pos.source,'restaurant'); assert.equal(pos.total_IQD,650);
 assert.equal(pos.period,'2026-11-01 to 2026-11-30');
 assert.equal(pos.unpaid,1); assert.match(pos.note,/not a payments ledger/);
-assert.ok(db.accessed.every(x=>x==='app_rr_invoices'),'never reads the Orders ledger to calculate POS spending');
+assert.ok(db.accessed.every(x=>x==='app_rr_invoices'||x==='app_rr_invoice_months'),'never reads the Orders ledger to calculate POS spending');
 assert.equal(cards[0].proposal.source,'restaurant');
 assert.match(cards[0].proposal.period,/Ricotta Restaurant invoices/);
 const exact = await send(db,'What did we spend in the POS on 17 November 2026?',{period:'month',supplier:'Fixture Supplies',by:'item'},()=>{});

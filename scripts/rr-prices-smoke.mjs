@@ -46,15 +46,15 @@ const db = fakeDb({
   app_rr_invoices: [{ id: 'gone', entry_date: '2026-11-03', total: 5, line_count: 1, status: 'open', paid: false, delivery_fee: 0 }],
 });
 
-// 1. The month's list: every new receipt is asked for, the cancelled one is removed.
+// 1. The month's list: every new receipt is asked for; the cancelled one stays until they are saved.
 const wrongPeriod = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1000), rr('b', '2026-11-10', 2000), rr('old', '2026-10-30', 9)] });
 assert.equal(wrongPeriod.status,400);
 assert.ok(db.tables.app_rr_invoices.some((x)=>x.id==='gone'),'a mixed-date POS response cannot erase kept invoices');
 let r = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1000), rr('b', '2026-11-10', 2000)] });
 assert.equal(r.status, 200);
 assert.deepEqual(r.body.need.sort(), ['a', 'b']);
-assert.equal(r.body.removed, 1);
-assert.ok(!db.tables.app_rr_invoices.some((x) => x.id === 'gone'));
+assert.equal(r.body.removed, 0);
+assert.ok(db.tables.app_rr_invoices.some((x) => x.id === 'gone'), 'kept while new receipts still wait for their lines');
 
 // 2. Saved with their lines: the unit it was bought in, or the item's base unit when it has none.
 r = await route(db, 'helper/invoices/save', { invoices: [
@@ -66,9 +66,13 @@ const a = db.tables.app_rr_invoices.find((x) => x.id === 'a');
 assert.equal(a.lines[0].unit, 'مل');
 assert.equal(db.tables.app_rr_invoices.find((x) => x.id === 'b').lines[0].unit, 'کارتۆن');
 
-// 3. The same list again: nothing to read. A changed total: only that one.
+// 3. The same list again: nothing to read, so the cancelled one goes and the month is complete.
+// A changed total: only that one.
 r = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1000), rr('b', '2026-11-10', 2000)] });
 assert.deepEqual(r.body.need, []);
+assert.equal(r.body.removed, 1);
+assert.ok(!db.tables.app_rr_invoices.some((x) => x.id === 'gone'));
+assert.ok(db.tables.app_rr_invoice_months.some((m) => m.month === '2026-11' && m.complete_at));
 r = await route(db, 'helper/invoices/plan', { month: '2026-11', rows: [rr('a', '2026-11-02', 1500), rr('b', '2026-11-10', 2000)] });
 assert.deepEqual(r.body.need, ['a']);
 

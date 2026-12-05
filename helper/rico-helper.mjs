@@ -525,7 +525,7 @@ async function rrInvoiceRows() {
    (Save pressed, then Ricotta Assistant stopped) its stock record must not show the same delivery since then. If
    either can't be read, Ricotta Assistant stops rather than guess. */
 async function checkNotInRestaurant(r, when) {
-  const rows = await rrInvoiceRows().catch((e) => stop(`Ricotta Assistant couldn't read Ricotta Restaurant's invoice list ${when} (${e.message}), so he can't be sure invoice #${r.invoice} isn't there already. Nothing was saved.`));
+  const rows = await rrInvoiceRows().catch((e) => stop(`Ricotta Assistant couldn't read Ricotta Restaurant's invoice list ${when} (${e.message}), so it can't be sure invoice #${r.invoice} isn't there already. Nothing was saved.`));
   const hit = invoiceInList(rows, r);
   if (hit) stop(`Ricotta Restaurant already has invoice #${r.invoice} from ${r.supplier}${hit.entry_date ? ` (dated ${String(hit.entry_date).slice(0, 10)})` : ""}. Ricotta Assistant stopped ${when} so it isn't saved twice. Nothing was saved.`);
   if (!r.priorPressedAt) return "Invoice list checked: this invoice isn't in Ricotta Restaurant yet";

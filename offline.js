@@ -108,8 +108,12 @@ document.addEventListener('click', async e=>{
 function onOutboxSettled(done, failed){
   const kinds = new Set([...done, ...failed].map(x=>x.job.kind));
   for(const kind of kinds){ try{ OUTBOX_KINDS[kind]?.settled?.(done.filter(x=>x.job.kind === kind), failed.filter(x=>x.job.kind === kind)); }catch(e){ console.warn('offline settle', e); } }
-  if(failed.length) toast(t('chgFailedToast')(failed.length), 'error', {ms:5000});
+  // An order from a month that has ended waits for its export (Settings), not for another try.
+  const orders = failed.filter(x=>!x.job.kind), changes = failed.filter(x=>x.job.kind);
+  if(orders.length) toast(t('orderExportToast')(orders.length), 'error', {ms:7000});
+  else if(changes.length) toast(t('chgFailedToast')(changes.length), 'error', {ms:5000});
   else if(done.some(x=>x.job.meta?.offline)) toast(t('offlineSent'));
+  if(orders.length && typeof state !== 'undefined' && state.view === 'settings'){ try{ render(); }catch(_){ /* the note still shows */ } }
   paintOfflineNote();
 }
 

@@ -509,7 +509,7 @@ function recipeWhySheet(r){
     return `<div class="rc-why-card">
       <div class="rc-why-top"><b dir="auto">${esc(l.name || rt('missing'))}</b>${l.status === 'ok' ? (l.free ? recipeFreeTag() : `<span class="rc-why-cost">${esc(recipeExact(l.cost))}</span>`) : `<em class="rc-why">${esc(recipeWhy(l))}</em>`}</div>
       ${used ? `<p class="rc-why-math"><bdi dir="ltr">${esc(used)}</bdi>${ok && sizes.length ? ` × <bdi dir="ltr">${esc(sizes[sizes.length - 1])}</bdi>` : ''}</p>` : ''}
-      ${ok ? `<p class="rc-why-paid">${esc(rt('paidLine')(recipeExact(p.cost), p.unit || p.base, recipeDay(p.day), p.supplier || ''))}${p.paid === 'USD' && p.rate ? ' ' + esc(rt('paidUsdAt')(recipeLtr(Number(p.rate).toLocaleString('en-US')))) : ''}</p>` : ''}</div>`;
+      ${ok ? `<p class="rc-why-paid">${esc(rt('paidLine')(recipeExact(p.cost), p.unit || p.base, recipeDay(p.day), p.supplier || ''))}${p.paid === 'USD' && p.rate ? ' ' + esc(rt(p.rateEstimated ? 'paidUsdEst' : 'paidUsdAt')(recipeLtr(Number(p.rate).toLocaleString('en-US')))) : ''}</p>` : ''}</div>`;
   }).join('') || `<p class="rc-quiet">${esc(rt('noLines'))}</p>`;
   const step = (k, v, cls = '')=>`<div class="rc-sum-row ${cls}"><span>${esc(k)}</span><b dir="auto">${v}</b></div>`;
   const sum = c.complete ? `<div class="rc-sum">${step(rt('total'), esc(recipeExact(c.total)))}${step(rt('rounded'), esc(recipeMoney(c.cost)), 'strong')}

@@ -1,6 +1,6 @@
 // Spending means supplier invoice value in Ricotta Restaurant unless explicitly scoped to
 // the smaller Ricotta Orders saved-receipt ledger. They can overlap; never add the two.
-import { invoicesFor } from "./rico-invoices.ts";
+import { invoicesFor, coverageNote } from "./rico-invoices.ts";
 import { explicitResearchDates, researchRange } from "./rico-research-dates.ts";
 import { resolveReceiptSupplier } from "./rico-research.ts";
 
@@ -112,6 +112,7 @@ export async function restaurantSpending(db: any, window: Window, by: Grouping, 
     ...(by !== "none" ? { ["by_" + by]: groups.slice(0, 15).map(g => ({ [by]: g.name, receipts: g.receipts, IQD: g.IQD, USD: g.USD, ...("qty" in g ? { qty: g.qty } : {}) })), more: groups.length > 15 || undefined } : {}),
     cardRows: groups.slice(0, 6),
     note: "Label the amount as Ricotta Restaurant invoice value by invoice date, including unpaid invoices, not a payments ledger. Do not add Orders saved receipts or combine currencies." +
-      (by === "item" ? " Item rows are invoice line values; invoice-level charges need not be in those rows." : ""),
+      (by === "item" ? " Item rows are invoice line values; invoice-level charges need not be in those rows." : "") +
+      (coverageNote(invoices) ? " " + coverageNote(invoices) : ""),
   };
 }

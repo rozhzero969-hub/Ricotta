@@ -649,7 +649,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
         if (to === "review" && !freshPhoto(r)) return fail("fresh_photo_required", 409);
         if (to === "saved" && !r.pressed_at) return fail("bad_status", 409);
         patch.status = to;
-        if (to === "problem") patch.problem = t(b.problem || "Ricotta Assistant stopped. See his notes.", 500);
+        if (to === "problem") patch.problem = t(b.problem || "Ricotta Assistant stopped. See its notes.", 500);
         if (to === "saved") { patch.saved_at = now(); patch.finance = b.finance && typeof b.finance === "object" ? { tab: t(b.finance.tab, 80), month: t(b.finance.month, 7), no: Number.isSafeInteger(b.finance.no) ? b.finance.no : null, checked: b.finance.checked !== false } : null; }
       }
       if (["saved", "problem", "cancelled"].includes(String(patch.status ?? r.status))) await rr(db, "helper").update({ busy_with: null }).eq("id", true);

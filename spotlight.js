@@ -44,7 +44,7 @@ function spotCommands(){
     {id:'add-unit', icon:ICON_PLUS, label:t('addUnit'), words:['new unit add'], when:()=>canDo('catalog'), run:()=>{ goView('units'); openUnitModal(null); }},
     {id:'export-items', icon:ICON_SHEET, label:t('exportItemsTitle'), words:['export excel pdf items download'], when:()=>canDo('exports'), run:()=>openExportSheet('items')},
     {id:'export-suppliers', icon:ICON_SHEET, label:t('exportSuppliersTitle'), words:['export excel pdf suppliers download'], when:()=>canDo('exports'), run:()=>openExportSheet('suppliers')},
-    {id:'month', icon:ICON_CALENDAR, label:t('reportOpen'), words:['report card month'], when:()=>canOpen('history') && thisMonthOrders().length, run:()=>{ goView('history'); openReportSheet(); }},
+    {id:'month', icon:ICON_CALENDAR, label:t('reportOpen'), words:['report monthly month summary past months all time'], when:()=>canOpen('history') && (thisMonthOrders().length > 0 || (state.months || []).length > 0), run:()=>{ goView('history'); openReportSheet(); }},
     {id:'clear', icon:ICON_DELETE, label:t('clearOrder'), words:['clear order empty'], when:()=>cartCount() > 0, run:()=>{ goView('order'); requestAnimationFrame(()=>document.getElementById('clearOrderBtn')?.click()); }},
     {id:'new-chat', icon:ICON_ORB, label:t('ricoNewChat'), words:['rico new chat'], when:()=>canOpen('assistant'), run:()=>{ goView('assistant'); ricoNewChat(); }},
     ...[['on','darkOn','dark mode night'], ['off','darkOff','light mode day'], ['auto','darkAuto','automatic appearance system']].map(([v, k, w])=>({id:'dark-' + v, icon:NAV_ICONS.settings, label:`${t('darkLabel')}: ${t(k)}`, words:[w], run:()=>{ setSetting('darkMode', v).then(()=>{ applyPrefs(); syncAppearance(); }); applyPrefs(); syncAppearance(); render(); }})),
