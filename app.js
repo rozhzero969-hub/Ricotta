@@ -1161,11 +1161,11 @@ function syncNavCounts(){
   });
 }
 function renderBottomNav(){
-  const button=id=>`<button type="button" class="navbtn" data-view="${id}">${NAV_ICONS[id]||ICON_MORE}<span>${esc(viewLabel(id))}</span></button>`;
+  const button=id=>`<button type="button" class="navbtn" data-view="${id}">${NAV_ICONS[id]||ICON_MORE}${NAV_FILL[id] || ''}<span>${esc(viewLabel(id))}</span></button>`;
   const more = moreViews();
   // On a computer the tab bar is the sidebar, with the ricotta mark at its top. More exists only when
   // there are more than four screens.
-  return `<nav class="bottomnav" style="--n:${state.tabs.length + (more.length ? 1 : 0)}" aria-label="${esc(t('workspaceLabel'))}"><div class="brand nav-brand" aria-hidden="true"><span class="brand-mark">${'ricotta'}</span><span class="dot"></span></div><button type="button" class="side-toggle side-fold" data-side-toggle aria-label="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))}" title="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))} (${sideKeysText()})">${ICON_SIDE_CHEV}</button><span class="nav-indicator" aria-hidden="true"></span>${state.tabs.map(button).join('')}${more.length ? `<button type="button" class="navbtn nav-more-btn" id="navMoreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMore">${ICON_MORE}<span>${esc(t('more'))}</span></button><div class="nav-more" id="navMore" role="group" aria-label="${esc(t('more'))}">${more.map(button).join('')}</div>` : ''}</nav>`;
+  return `<nav class="bottomnav" style="--n:${state.tabs.length + (more.length ? 1 : 0)}" aria-label="${esc(t('workspaceLabel'))}"><div class="brand nav-brand" aria-hidden="true"><span class="brand-mark">${'ricotta'}</span><span class="dot"></span></div><button type="button" class="side-toggle side-fold" data-side-toggle aria-label="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))}" title="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))} (${sideKeysText()})">${ICON_SIDE_CHEV}</button><span class="nav-indicator" aria-hidden="true"></span>${state.tabs.map(button).join('')}${more.length ? `<button type="button" class="navbtn nav-more-btn" id="navMoreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMore">${ICON_MORE}${NAV_FILL.more}<span>${esc(t('more'))}</span></button><div class="nav-more" id="navMore" role="group" aria-label="${esc(t('more'))}">${more.map(button).join('')}</div>` : ''}</nav>`;
 }
 function renderManageNav(){
   return `<div class="manage-nav"><nav class="manage-sections" aria-label="${esc(t('catalog'))}">${[['manage','items'],['suppliers','suppliers'],['units','units']].filter(([v])=>canOpen(v)).map(([v,k])=>`<button type="button" class="manage-section ${(state.view==='itemsAdmin'?'manage':state.view)===v?'active':''}" data-manage-view="${v}" aria-current="${(state.view==='itemsAdmin'?'manage':state.view)===v?'page':'false'}">${esc(t(k))}</button>`).join('')}</nav></div>`;
@@ -1295,7 +1295,7 @@ function setLensPosition(pos){
   btns.forEach((x,k)=>x.classList.toggle('lens-over', k===Math.round(p)));
 }
 /* Hold the tab bar and slide (phones), like iOS 26: the pill lifts into clear glass a little bigger
-   than a tab, follows the finger exactly and stays inside the bar; each tab it passes opens behind it.
+   than a tab, follows the finger exactly and stays inside the bar; the tab under it opens when the finger lets go.
    Letting go settles it back into the pill in 100 ms. Letting go on More opens More. Tuned by Rozh
    in the Tab Motion Lab (2026-11-03); GLASS_SCALE matches .bottomnav.held .nav-indicator. */
 const GLASS_SCALE = 1.2;
@@ -1326,7 +1326,9 @@ const GLASS_SCALE = 1.2;
       d.frame = 0;
       const btns = barButtons(bar), s = slotAt(btns, d.x);
       setLensPosition(s.pos);
-      if(s.index !== d.last){ d.last = s.index; open(btns[s.index]); }
+      // Like the iPhone's own tab bar (2026-12-07): sliding only moves the glass, with a tick on each tab;
+      // the tab under the finger opens when it lets go.
+      if(s.index !== d.last){ d.last = s.index; haptic('selection'); }
     });
   });
   const end = e=>{
@@ -2073,10 +2075,18 @@ const updateTopbarOnScroll = ()=> updateTopbar(true);
    beside it (the streak, Offline, Ricotta Assistant, the account) take that room, it moves into the free space
    between them instead of sliding under them. */
 function placeTopbarTitle(bar, title){
-  const b = bar.getBoundingClientRect(), a = bar.querySelector('.topbar-actions')?.getBoundingClientRect();
-  if(!a || !b.width) return;
+  const b = bar.getBoundingClientRect();
+  if(!b.width) return;
   const pad = 16, gap = 10;
-  const lo = isRtl() ? a.right - b.left + gap : pad, hi = isRtl() ? b.width - pad : a.left - b.left - gap;
+  // The free space runs from the end of whatever sits on the left (the glass capsule or, in Kurdish and
+  // Arabic, the buttons) to the start of whatever sits on the right.
+  let lo = pad, hi = b.width - pad;
+  bar.querySelectorAll('.topbar-lead, .topbar-actions, .brand-slot').forEach(el=>{
+    const r = el.getBoundingClientRect();
+    if(!r.width || getComputedStyle(el).display === 'none' || !el.querySelector(':scope > :not([hidden])')) return;
+    const l = r.left - b.left, rt = r.right - b.left;
+    if(l + rt < b.width) lo = Math.max(lo, rt + gap); else hi = Math.min(hi, l - gap);
+  });
   const mid = b.width / 2, half = Math.min(mid - lo, hi - mid);
   const centered = half * 2 >= Math.min(title.scrollWidth, 150);
   // Written only when it moved: writing it on every scroll made the browser lay the whole page out again
@@ -2133,24 +2143,21 @@ function setSeeThrough(on){
   const box = document.getElementById('seeThroughSwitch');
   if(box) box.checked = on;
 }
-/* The colour theme (style.css, html.theme-<name>) and the Dock icon, chosen in Settings or the Mac app's View menu. */
+/* One look for everyone (2026-12-07, Rozh): the default Ricotta theme and Dock icon only. The Mac app may
+   still remember another theme or icon from before, or offer them in its View menu: the page stays Ricotta,
+   and the app is told once to go back to the defaults. */
 let pendingMacWidget = null;
-let macIcon = MAC_ICONS.includes(window.RICOTTA_APP_ICON) ? window.RICOTTA_APP_ICON : MAC_ICONS[0];   // a removed icon reads as the default
-const macTheme = ()=>MAC_THEMES.find(n=>document.documentElement.classList.contains('theme-' + n)) || 'ricotta';
 try{localStorage.removeItem('ricottaOrders:colorPalette');}catch{}
-function setMacTheme(name){
-  if(!macShell() || !MAC_THEMES.includes(name)) return;
-  MAC_THEMES.forEach(n=>document.documentElement.classList.toggle('theme-' + n, n === name));
-  syncAppearance();
-  const status = document.querySelector('[data-mac-current=theme]');
-  if(status) status.textContent = t('macTheme_' + name);
+function setMacTheme(){
+  MAC_THEMES.forEach(n=>document.documentElement.classList.remove('theme-' + n));
 }
-function setMacIcon(name){
-  if(!MAC_ICONS.includes(name)) return;
-  macIcon = name;
-  const image = document.querySelector('[data-mac-current=icon]');
-  if(image) image.src = 'mac-icons/' + name + '.png';
+function resetMacLook(){
+  if(!macShell()) return;
+  setMacTheme();
+  if(window.RICOTTA_THEME && window.RICOTTA_THEME !== MAC_THEMES[0]) tellApp('theme:' + MAC_THEMES[0]);
+  if(window.RICOTTA_APP_ICON && window.RICOTTA_APP_ICON !== MAC_ICONS[0]) tellApp('icon:' + MAC_ICONS[0]);
 }
+resetMacLook();
 function focusAppSearch(){
   const box = [...document.querySelectorAll('.content .search-input, .content input[type=search], .rico-side-search input')].find(el=>el.offsetParent && !el.disabled);
   if(box){ box.focus(); box.select?.(); return; }
@@ -2166,8 +2173,7 @@ window.addEventListener('ricotta-mac', e=>{
   else if(word === 'rail-out' || word === 'rail-in') document.documentElement.classList.toggle('rail-outside', word === 'rail-out' && document.documentElement.classList.contains('side-hidden'));
   else if(/^rail-go:[A-Za-z]{1,20}$/.test(word)){ const view = word.slice(8); if(state.account && canOpen(view) && navOrder().includes(view)) goView(view); }
   else if(word === 'side-show') setSidebarHidden(false);
-  else if(/^theme:/.test(word) && MAC_THEMES.includes(word.slice(6))) setMacTheme(word.slice(6));
-  else if(/^icon:/.test(word) && MAC_ICONS.includes(word.slice(5))) setMacIcon(word.slice(5));
+  else if(/^theme:/.test(word)) setMacTheme();
   else if(/^widget:(order|recipes|assistant|report)$/.test(word)){
     const view = word.split(':')[1];
     if(view === 'report' && state.account && canOpen('history')){ goView('history'); openReportSheet(); }
@@ -2253,18 +2259,21 @@ function renderPushBanner(){
 }
 
 /* ============ Top bar ============
-   A translucent bar over the page, like an iPhone app's: the ricotta mark,
-   the streak, "Offline" only while the connection is down, and the account
-   button (the person's initial) that holds the language and Sign Out. */
+   Like an iPhone app's navigation bar (2026-12-07, Drivn): the dollar rate and the streak share one glass
+   capsule on the left, the screen's name appears in the middle once the page scrolls, and on the right
+   "Offline" (only while the connection is down), Ricotta Assistant and the account button (the person's
+   initial, which holds the language and Sign Out). Computers keep the ricotta mark at the start. */
 const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
 function renderTopbar(){
   return `
   <header class="topbar">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    <span class="topbar-title" aria-hidden="true"></span>
-    <div class="topbar-actions">
+    <div class="topbar-lead tb-glass">
       ${renderFxChip()}
       ${state.account !== 'ahmad' || canOpen('order') || canOpen('history') ? renderStreakChip() : ''}
+    </div>
+    <span class="topbar-title" aria-hidden="true"></span>
+    <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button>
@@ -4761,100 +4770,8 @@ function renderAppearanceRow(){
    remembers it; View > Always See-Through is the same switch). */
 function renderSeeThroughRow(){
   if(!macShell()) return '';
-  return `<label class="check-row preference-row has-ico"><input type="checkbox" id="seeThroughSwitch" ${document.documentElement.classList.contains('see-through') ? 'checked' : ''}>${setIcon('seeThrough')}<span>${esc(t('seeThrough'))}<small>${esc(t('seeThroughHint'))}</small></span></label>
-    <button type="button" class="mac-picker-trigger" data-mac-picker aria-haspopup="dialog">
-      <span class="set-head">${setIcon('macTheme')}<span>${esc(t('macAppearance'))}<small data-mac-current="theme">${esc(t('macTheme_' + macTheme()))}</small></span></span>
-      <img data-mac-current="icon" src="mac-icons/${macIcon}.png" width="40" height="40" alt="" draggable="false">
-    </button>`;
+  return `<label class="check-row preference-row has-ico"><input type="checkbox" id="seeThroughSwitch" ${document.documentElement.classList.contains('see-through') ? 'checked' : ''}>${setIcon('seeThrough')}<span>${esc(t('seeThrough'))}<small>${esc(t('seeThroughHint'))}</small></span></label>`;
 }
-/* Settings > Theme and app icon, full screen (2026-12-03): themes on the left as large cards, a real-size
-   preview of the app in the chosen theme in the middle (sidebar, top bar, the order card, a supplier with
-   items, the Send bar), and the Dock icons on the right. Light and Dark above the preview only change the
-   preview, and say so. Cancel and Apply sit in the top bar. */
-function openMacPicker(trigger){
-  let theme = macTheme(), icon = macIcon;
-  const thumb = name=>`<span class="mac-thumb" data-thumb="${name}" aria-hidden="true"><i class="mac-thumb-side"><b></b><b></b><b></b></i><i class="mac-thumb-page"><b></b><b></b><b></b></i></span>`;
-  const option = (kind, name, art, label, selected)=>`<button type="button" role="radio" class="mac-choice mac-${kind}-choice" data-mac-${kind}="${name}" tabindex="${selected ? 0 : -1}" aria-checked="${selected}">${art}<span>${esc(label)}</span></button>`;
-  const iconArt = name=>`<img src="mac-icons/${name}.png" alt="" width="64" height="64" draggable="false" loading="eager" decoding="async">`;
-  const groupLabels = ['macTheme_ricotta','macTheme_cosmetic','macTheme_beauty'];
-  const title = t('macAppearance');
-  const {el, close} = openKitchenSheet('mac-picker-sheet mac-picker-full', `<header class="mac-full-top"><h2 class="mac-full-title">${esc(title)}</h2>
-      <div class="mac-full-acts"><button type="button" class="btn btn-ghost" data-picker-cancel>${esc(t('cancel'))}</button><button type="button" class="btn btn-primary" data-picker-done>${esc(t('apply'))}</button></div></header>
-    <div class="mac-picker-content">
-      <section class="mac-theme-controls"><h3>${esc(t('macThemeLabel'))}</h3>
-        <div class="mac-picks" role="radiogroup" aria-label="${esc(t('macThemeLabel'))}">${MAC_THEMES.map(name=>option('theme',name,thumb(name),t('macTheme_' + name),theme === name)).join('')}</div></section>
-      <section class="mac-preview-col">
-        <div class="mac-preview-controls"><h3>${esc(t('macPreview'))}</h3>
-          <div class="mac-preview-only"><span class="mac-preview-tag"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>${esc(t('macPreviewOnly'))}</span>
-            <div class="pill-seg" role="group" aria-label="${esc(t('macPreviewModeLabel'))}">
-              <button type="button" class="pill-seg-btn" data-preview-mode="light">${esc(t('darkOff'))}</button>
-              <button type="button" class="pill-seg-btn" data-preview-mode="dark">${esc(t('darkOn'))}</button></div></div></div>
-        <p class="mac-preview-note">${esc(t('macPreviewNote'))}</p>
-        <div class="mac-theme-preview mac-pv-window" data-palette="${theme}" inert aria-hidden="true"></div>
-      </section>
-      <section class="mac-icon-controls"><div class="mac-sec-head"><h3>${esc(t('macIconLabel'))}</h3><button type="button" class="mac-reset" data-reset-icon>${esc(t('macResetIcon'))}</button></div>
-        <div class="mac-icon-groups" role="radiogroup" aria-label="${esc(t('macIconLabel'))}">${MAC_ICON_GROUPS.map((names,i)=>`<div class="mac-icon-group"><b>${esc(t(groupLabels[i]))}</b><div class="mac-icon-tiles">${names.map(name=>option('icon',name,iconArt(name),t('macIcon_' + name),icon === name)).join('')}</div></div>`).join('')}</div>
-      </section>
-    </div>`, title, {returnFocus:trigger});
-  const preview = el.querySelector('.mac-theme-preview');
-  // The app itself, small: its sidebar with the real tabs, the top bar (dollar rate, streak, Ricotta Assistant), the order
-  // card, a supplier with two items, and the Send bar, all made of the app's own pieces.
-  const nav = ['order','history','receipts','transfers','stock','manage'].filter(v=>NAV_ICONS[v]);
-  preview.innerHTML = `<aside class="mac-pv-side"><span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span>
-      ${nav.map((v, i)=>`<span class="mac-pv-nav${i === 0 ? ' on' : ''}">${NAV_ICONS[v]}<span>${esc(viewLabel(v))}</span></span>`).join('')}</aside>
-    <div class="mac-pv-main">
-      <div class="mac-pv-bar"><b class="mac-pv-h">${esc(viewLabel('order'))}</b><span class="mac-pv-pill">$100 = 166,000</span><span class="mac-pv-pill mac-pv-streak lit tier-blaze"><span class="streak-coin">${renderStreakMark()}</span>54</span><span class="mac-pv-rico">${ICON_ORB}<span>Ricotta Assistant</span></span></div>
-      <div class="hero-card order-hero"><div class="hero-copy"><div class="hero-eyebrow">${esc(t('heroEyebrow'))}</div>
-        <div class="hero-stat"><span class="hero-count">3</span><span class="hero-word">${esc(t('heroStatWord')(3))}</span></div>
-        <div class="hero-sub">${esc(t('heroSub')(23, 5))}</div></div>
-        <div class="hero-footer"><span class="draft-state">${esc(t('heroNothingYet'))}</span></div></div>
-      ${settingPreview('showLastQty')}
-      <div class="send-btn mac-pv-send"><span class="send-text"><span class="send-label">${esc(t('sendOrders'))}</span><span class="send-meta">${esc(t('itemsSelected')(3))}</span></span><span class="send-go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span></div>
-    </div>`;
-  preview.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
-  const paintMode = mode=>{
-    preview.dataset.mode = mode;
-    el.querySelector('.mac-picker-content').dataset.mode = mode;
-    el.querySelectorAll('[data-preview-mode]').forEach(button=>{
-      const active = button.dataset.previewMode === mode;
-      button.classList.toggle('on', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-  };
-  paintMode(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-  el.querySelectorAll('[data-preview-mode]').forEach(button=>button.onclick = ()=>paintMode(button.dataset.previewMode));
-  const select = button=>{
-    const group = button.closest('[role=radiogroup]');
-    group.querySelectorAll('[role=radio]').forEach(radio=>{
-      radio.setAttribute('aria-checked', String(radio === button));
-      radio.tabIndex = radio === button ? 0 : -1;
-    });
-    if(button.dataset.macTheme){ theme = button.dataset.macTheme; preview.dataset.palette = theme; }
-    if(button.dataset.macIcon) icon = button.dataset.macIcon;
-  };
-  el.querySelectorAll('[role=radiogroup]').forEach(group=>{
-    const radios = [...group.querySelectorAll('[role=radio]')];
-    radios.forEach(button=>button.onclick = ()=>select(button));
-    group.onkeydown = event=>{
-      const index = radios.indexOf(event.target);
-      if(index < 0 || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
-      event.preventDefault();
-      const step = event.key === 'ArrowDown' || event.key === (isRtl() ? 'ArrowLeft' : 'ArrowRight') ? 1 : -1;
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? radios.length - 1 : (index + step + radios.length) % radios.length;
-      radios[next].focus(); select(radios[next]);
-    };
-  });
-  el.querySelector('[data-reset-icon]').onclick = ()=>select(el.querySelector('[data-mac-icon="ricotta"]'));
-  el.querySelector('[data-picker-cancel]').onclick = ()=>close();
-  el.querySelector('[data-picker-done]').onclick = ()=>{
-    if(theme !== macTheme()){ setMacTheme(theme); tellApp('theme:' + theme); }
-    if(icon !== macIcon){ setMacIcon(icon); tellApp('icon:' + icon); }
-    close();
-  };
-  el.querySelector('[aria-checked=true]')?.focus({preventScroll:true});
-}
-/* The Dock icons load before the picker opens (Settings is shown), so none is blank while it downloads. */
-function preloadMacIcons(){ if(preloadMacIcons.done || !macShell()) return; preloadMacIcons.done = true; MAC_ICONS.forEach(n=>{ const i = new Image(); i.decoding = 'async'; i.src = 'mac-icons/' + n + '.png'; }); }
 function currentOutbox(){ return outbox().filter(j=>!j.kind && outboxJobAccount(j)===state.account); }   // orders (kept changes show on their own screens)
 function renderPendingSync(){
  const jobs=currentOutbox();
@@ -4970,7 +4887,6 @@ async function withBusy(btn, fn){
 function bindAppearance(){
   const see = document.getElementById('seeThroughSwitch');
   if(see) see.onchange = ()=>{ setSeeThrough(see.checked); tellApp(see.checked ? 'see-through-on' : 'see-through-off'); };
-  document.querySelectorAll('[data-mac-picker]').forEach(button=>{ preloadMacIcons(); button.onclick = ()=>openMacPicker(button); });
   document.querySelectorAll('[data-dark]').forEach(b=>b.onclick=()=>{
     setSetting('darkMode',b.dataset.dark).then(()=>{applyPrefs();syncAppearance();});applyPrefs();syncAppearance();
     document.querySelectorAll('[data-dark]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.dark===darkMode())));

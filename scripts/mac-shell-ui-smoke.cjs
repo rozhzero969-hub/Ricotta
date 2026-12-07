@@ -1,7 +1,7 @@
-/* Browser checks for the Mac app's marks (macos/): html.mac-shell, html.see-through and html.theme-<name> apply
-   only when the Mac app's flag is present, never in a browser, on a phone or in the iPhone app; the Settings
-   rows for see-through, theme and app icon show only inside the Mac app and send only fixed words; the
-   app's own words switch them. API calls are fixtures. */
+/* Browser checks for the Mac app's marks (macos/): html.mac-shell and html.see-through apply only when the Mac
+   app's flag is present, never in a browser, on a phone or in the iPhone app; the see-through row shows only
+   inside the Mac app. Since 2026-12-07 there is one Ricotta look: no theme or icon picker, a theme the Mac app
+   remembers is ignored, and the app is told once to go back to the default theme and icon. API calls are fixtures. */
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=process.env.UI_SITE_DIR?path.resolve(process.env.UI_SITE_DIR):path.resolve(__dirname,'..');
 const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.json':'application/json'})[path.extname(file)]||'application/octet-stream');res.end(data);});});
@@ -78,42 +78,19 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(await cls(),[],'the app\'s words do nothing outside the Mac app');
   assert.deepEqual(errors,[]);await ctx.close();
  }
- // Only the native Mac wrapper shows five themes and the default plus nine supplied icons.
- {const {ctx,page,errors,cls}=await open({RICOTTA_NATIVE_SHELL:true,RICOTTA_MAC_SHELL:true,RICOTTA_SEE_THROUGH:true,RICOTTA_THEME:'cosmetic',RICOTTA_APP_ICON:'discord'},{reducedMotion:'reduce'});
-  assert.deepEqual(await cls(),['mac-shell','see-through','theme-cosmetic']);
-  assert.deepEqual(await settingsRows(page),[true,1]);
-  await page.locator('[data-mac-picker]').click();
-  assert.deepEqual(await page.locator('[data-mac-theme]').evaluateAll(xs=>xs.map(x=>x.dataset.macTheme)),['ricotta','cosmetic','beauty','glass','blue']);
-  assert.equal(await page.locator('.mac-theme-preview .order-hero').count(),1,'the preview shows the order card');
-  assert.equal(await page.locator('.mac-theme-preview .rico-ic-orb').count(),1,'and Ricotta Assistant in the theme');
-  assert.equal(await page.locator('[data-mac-icon]').count(),9);
-  assert.equal(await page.locator('[data-mac-icon=ricotta-mark]').count(),0,'Ricotta R is gone');
-  await page.locator('[data-mac-theme=beauty]').click();
-  await page.locator('[data-preview-mode=dark]').click();
-  assert.deepEqual(await cls(),['mac-shell','see-through','theme-cosmetic']);
-  assert.equal(await page.locator('.mac-theme-preview').getAttribute('data-palette'),'beauty');
-  assert.equal(await page.locator('.mac-theme-preview').getAttribute('data-mode'),'dark');
-  await page.locator('[data-mac-icon=beauty-feather]').click();
-  await page.locator('[data-picker-cancel]').click();
-  await page.locator('.mac-picker-sheet').waitFor({state:'detached'});
+ // The Mac app: see-through works, a remembered theme or icon is ignored and reset once, and there is no picker.
+ {const {ctx,page,errors,cls}=await open({RICOTTA_NATIVE_SHELL:true,RICOTTA_MAC_SHELL:true,RICOTTA_SEE_THROUGH:true,RICOTTA_THEME:'cosmetic',RICOTTA_APP_ICON:'beauty-gold'},{reducedMotion:'reduce'});
+  assert.deepEqual(await cls(),['mac-shell','see-through']);
+  assert.deepEqual(await settingsRows(page),[true,0]);
   const appearanceMessages = ()=>page.evaluate(()=>window.__posted.filter(w=>typeof w==='string' && /^(theme|icon):/.test(w)));
-  assert.deepEqual(await appearanceMessages(),[]);
-  await page.locator('[data-mac-picker]').click();
-  assert.equal(await page.locator('[data-mac-icon=ricotta]').getAttribute('aria-checked'),'true');
-  await page.locator('[data-mac-theme=beauty]').click();
-  await page.locator('[data-mac-icon=beauty-feather]').click();
-  await page.locator('[data-picker-done]').click();
-  await page.locator('.mac-picker-sheet').waitFor({state:'detached'});
-  assert.deepEqual(await cls(),['mac-shell','see-through','theme-beauty']);
+  assert.deepEqual(await appearanceMessages(),['theme:ricotta','icon:ricotta']);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('ricotta-mac',{detail:'theme:beauty'})));
+  assert.deepEqual(await cls(),['mac-shell','see-through'],'the app\'s theme words change nothing');
   await page.locator('[data-dark=on]').click();
   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
   await page.locator('[data-dark=off]').click();
   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
-  await page.locator('[data-mac-picker]').click();
-  await page.locator('[data-reset-icon]').click();
-  await page.locator('[data-picker-done]').click();
-  await page.locator('.mac-picker-sheet').waitFor({state:'detached'});
-  assert.deepEqual(await appearanceMessages(), ['theme:beauty','icon:beauty-feather','icon:ricotta']);
+  assert.deepEqual(await appearanceMessages(),['theme:ricotta','icon:ricotta'],'told only once');
   const report = await page.evaluate(()=>window.__posted.find(x=>x?.kind==='monthly-report').report);
   assert.equal(report.orders,1);
   assert.equal(report.lines,2);
@@ -150,24 +127,6 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await macSay('notifications-off');
   await page.locator('#macNotifOn').waitFor();
   assert.deepEqual(errors,[]);await ctx.close();}
- // Brand themes stay readable: dark fields are dark (not the light theme's box), Cosmetic's "on" switch has a
- // black knob in dark, and a card button keeps the card's ink in light (Check now was white on white).
- for(const theme of ['cosmetic','beauty','glass','blue']) for(const colorScheme of ['light','dark']){
-  const {ctx,page,errors}=await open({RICOTTA_NATIVE_SHELL:true,RICOTTA_MAC_SHELL:true,RICOTTA_THEME:theme},{colorScheme});
-  const look = await page.evaluate(()=>{
-   goView('settings');
-   const box = document.createElement('section'); box.className = 'hero-card'; box.innerHTML = '<button type="button" class="rr-ctl">Check now</button>';
-   document.getElementById('mainContent').appendChild(box);
-   const b = getComputedStyle(box.querySelector('.rr-ctl')), on = document.querySelector('.check-row input[type=checkbox]:checked');
-   return {dark:document.documentElement.classList.contains('dark'), box:getComputedStyle(document.documentElement).getPropertyValue('--rr-box').trim(),
-    btn:[b.color,b.backgroundColor], knob:on ? getComputedStyle(on,'::after').backgroundColor : null};
-  });
-  assert.equal(look.dark,colorScheme==='dark');
-  if(look.dark) assert.ok(!['#f2f2f2','#f6f0e2'].includes(look.box),theme+' dark fields use a dark box, not '+look.box);
-  else assert.notEqual(look.btn[1],'rgb(242, 242, 242)',theme+' card button is not a light field');
-  if(look.dark && theme==='cosmetic') assert.equal(look.knob,'rgb(11, 11, 12)','Cosmetic dark switch knob is black');
-  assert.deepEqual(errors,[]);await ctx.close();
- }
  // Desktop tooltip uses real Order controls, and all 22 scenes render without duplicate live IDs.
  {const {ctx,page,errors}=await open({});
   await settingsRows(page);
@@ -233,5 +192,5 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.deepEqual(errors,[]);
   await ctx.close();
  }
- console.log('Mac shell and Settings UI PASS: five Mac themes, nine Mac icons, native reminder handoff, widget link, scheduled task edit, desktop and touch tutorials, reduced motion, native messages');
+ console.log('Mac shell and Settings UI PASS: one Ricotta look (no theme or icon picker), native reminder handoff, widget link, scheduled task edit, desktop and touch tutorials, reduced motion, native messages');
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});

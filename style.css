@@ -5245,3 +5245,128 @@ html.dark .st-busy{background:rgba(10,132,255,.18);color:#7AB8FF}
 html.dark .st-bad{background:rgba(255,69,58,.18);color:#FF8A80}
 /* Avatars: initials on the green gradient, like Drivn's. */
 .account-btn,.account-mono,.who-badge s,.adh-avatar{background:var(--grad);font-family:var(--font-round);font-weight:600}
+
+/* ======================================================================================================
+   Native look (2026-12-07, second pass). Rozh: Ricotta should feel like an iPhone app, exactly like Drivn.
+   The iPhone's grouped style: a gray page with white rows and cards (a black page with dark gray at night),
+   big bold titles, the top bar's buttons sitting in round glass, a soft blur where the page scrolls under the
+   bar, and a floating glass tab bar with solid icons. Sliding along the tab bar only moves the glass; the tab
+   opens when the finger lets go (app.js). One look for everyone: no themes, no icon choices.
+   ====================================================================================================== */
+:root{
+  --bg:#F2F2F7;--surface:#FFFFFF;--card-solid:#FFFFFF;--sheet:#F2F2F7;--raised:#FFFFFF;
+  --well:rgba(118,118,128,.12);
+  --lg:rgba(255,255,255,.72);--lg-shadow:0 8px 24px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06);
+  --lg-hi:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 .5px rgba(0,0,0,.04);
+  --lg-blur:blur(18px) saturate(190%);
+  --bar:rgba(242,242,247,.82);
+  --r-card:24px}
+html.dark{
+  --bg:#000;--surface:#1C1C1E;--card-solid:#1C1C1E;--sheet:#1C1C1E;--raised:#2C2C2E;
+  --well:rgba(118,118,128,.24);
+  --lg:rgba(44,44,46,.66);--lg-shadow:0 8px 24px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3);
+  --lg-hi:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 .5px rgba(255,255,255,.06);
+  --bar:rgba(0,0,0,.78)}
+/* Sheets: the gray grouped page with white rows (dark gray rows at night). */
+:is(.modal-box,.sel-panel){--surface:#FFFFFF;--card-solid:#FFFFFF}
+html.dark :is(.modal-box,.sel-panel){--surface:#2C2C2E;--card-solid:#2C2C2E;--well:rgba(118,118,128,.28)}
+
+/* Anything that sits inside a white card or row is a soft gray well, never white on white. */
+:is(.rr-card,.form-card,.ad-card,.hist-card,.rec-card,.rc-photo-box,.rc-ask,.day-card,.nm-row,.rr-sum,.rr-line,.supplier-group,.sheet-group,.glass) :is(.rr-input,.sel-native,.sel-btn,.search-input,.field input:where(:not([type=checkbox]):not([type=radio]):not([type=range])),.field select,.field textarea){background-color:var(--well)}
+.rr-card .rr-line{background:var(--well)}
+html .rr-card .rr-line :is(.rr-input,.sel-native,.sel-btn){background-color:var(--surface)}
+.rico-suggest-x,kbd{background:var(--well)}
+.qty-input:focus,.rr-edit .rr-input:focus{background:var(--surface)}
+/* Search fields and plain buttons on the page are the system's soft gray, as on the iPhone; notes and
+   cards are white rows. */
+.search-input{border-radius:999px;background-color:var(--fill)}
+.wipe-banner,.fun-fact{background:var(--surface)}
+
+/* ---------- Top bar: see-through, the buttons in glass ----------
+   At the top of a page the bar is not there at all; once the page scrolls under it, a soft blur fades in
+   behind it (no line), and the screen's name shows small in the middle, like the iPhone's own bars. */
+.topbar{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;isolation:isolate}
+.topbar.scrolled{box-shadow:none}
+.topbar::before{content:"";position:absolute;z-index:-1;inset:0 0 -22px;pointer-events:none;opacity:0;transition:opacity .25s ease;
+  background:linear-gradient(to bottom,var(--bg) 0%,var(--bg) 42%,color-mix(in srgb,var(--bg) 72%,transparent) 72%,transparent 100%);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent)}
+.topbar.scrolled::before{opacity:1}
+/* Glass: a soft frosted capsule with a bright top edge. */
+.tb-glass,.topbar-actions{display:flex;align-items:center;gap:2px;height:44px;padding:4px;border-radius:999px;
+  background:var(--lg);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);box-shadow:var(--lg-hi),var(--lg-shadow)}
+.topbar-lead{flex:0 1 auto;min-width:0;margin-inline-end:auto}
+.topbar-lead:not(:has(>:not([hidden]))){display:none}
+.topbar-actions{flex:none}
+.topbar-actions:not(:has(>:not([hidden]))){display:none}
+.tb-glass .chip,.topbar-actions .chip{height:36px;background:transparent;box-shadow:none}
+.tb-glass .fx-chip{padding:0 10px 0 4px}
+.tb-glass .streak-chip{padding:0 10px 0 2px}
+.tb-glass>.chip+.chip{position:relative}
+.tb-glass>.chip:not([hidden])+.chip::before{content:"";position:absolute;inset-inline-start:-1px;top:10px;bottom:10px;width:1px;background:var(--line)}
+.topbar-actions .conn-chip{background:rgba(255,59,48,.12)}
+.topbar-actions .rico-top{width:36px;height:36px}
+.topbar-actions .rico-top .rico-bot{--size:30px}
+.topbar-actions .rico-badge{top:0;left:0;box-shadow:0 0 0 2px var(--surface)}
+.topbar-actions .account-btn{width:36px;height:36px;font-size:.9375rem}
+.topbar-title{font-size:1.0625rem;font-weight:600}
+/* Phones: no wordmark in the bar (the page's big title says where you are), like an iPhone app. */
+@media (max-width:959px){
+  .topbar{padding:calc(4px + var(--safe-top)) 16px 4px;min-height:calc(52px + var(--safe-top))}
+  .topbar .brand-slot{display:none}
+}
+
+/* ---------- Tab bar (phones): floating Liquid Glass with solid icons ----------
+   The chosen tab is green on a soft gray pill. Holding and sliding moves the glass over the tabs (it swells
+   a little); the tab under it opens when the finger lets go. */
+@media (max-width:959px){
+  .bottom-stack{padding:0 20px calc(6px + var(--safe-bottom))}
+  .bottomnav,.to-top{background:var(--lg);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);border:0;box-shadow:var(--lg-hi),var(--lg-shadow)}
+  html.dark .bottomnav,html.dark .to-top{background:var(--lg)}
+  .bottomnav{padding:4px}
+  .navbtn{height:54px;gap:1px;font-size:.625rem;font-weight:600;letter-spacing:.01em;color:var(--ink)}
+  .navbtn>svg:not(.ic-fill){display:none}
+  .navbtn>svg.ic-fill{width:26px;height:26px}
+  .navbtn.active,.navbtn.lens-over{color:var(--tint);font-weight:600}
+  .nav-indicator{background:var(--fill)}
+  html.dark .nav-indicator{background:rgba(255,255,255,.1)}
+  .bottomnav.compact>.navbtn{height:46px}
+  .nav-count{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:none}
+}
+@media (min-width:960px){.navbtn>svg.ic-fill{display:none}}
+/* Form fields: soft gray wells with no outline, green ring while typing. */
+:root,html.dark{--rr-box:var(--well)}
+.rr-edit .rr-input,.rr-edit .rr-field .sel-btn,.tf-smart-review,#tfSmartMatches{border-color:transparent}
+.rr-edit :is(.rr-card,.form-card) :is(.rr-input,.sel-btn){background-color:var(--well)}
+/* Page-wide switches stretch across, like the iPhone's segmented control. */
+.tf-modes,.hist-switch{display:flex;width:100%}
+.tf-modes .pill-seg-btn,.hist-switch .pill-seg-btn{flex:1 1 0;min-width:0}
+/* More: an iPhone menu rising from the button, one row per screen with its icon at the end. */
+@media (max-width:959px){
+  .nav-more{display:flex;flex-direction:column;gap:0;width:min(250px,100%);padding:6px;border-radius:24px;background:var(--menu);box-shadow:var(--lg-hi),0 18px 50px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08)}
+  .nav-more .navbtn{flex:none;height:48px;flex-direction:row-reverse;justify-content:space-between;gap:12px;padding:0 14px;border-radius:14px;font-size:1.0625rem;font-weight:400;letter-spacing:0;text-align:start;color:var(--ink)}
+  .nav-more .navbtn>svg.ic-fill{width:22px;height:22px;color:var(--ink)}
+  .nav-more .navbtn+.navbtn::before{content:"";position:absolute;top:0;left:14px;right:14px;height:.5px;background:var(--line)}
+  .nav-more .navbtn.active{background:transparent;color:var(--tint);font-weight:600}
+  .nav-more .navbtn.active>svg.ic-fill{color:var(--tint)}
+  .nav-more .navbtn:active{background:var(--fill)}
+  .nav-more .navbtn span{max-height:none;opacity:1}
+}
+
+/* ---------- Ricotta Assistant: plain like an iPhone app ----------
+   The page is the plain gray (black at night), no coloured wash. The big line is one colour. The quick
+   questions are white rows with no outline. */
+html.rico-mode:not(.see-through){background:var(--bg)}
+html .rico-hello h2 em{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:inherit}
+html .rico-intro .rico-chip{border:0;border-radius:16px;min-height:52px;padding:9px 12px;background:var(--surface);box-shadow:none}
+@media (hover:hover) and (pointer:fine){html .rico-intro .rico-chip:hover{background:var(--surface);border-color:transparent;filter:brightness(.97)}}
+html.dark .rico-intro .rico-chip-ic{background:rgba(var(--accent-rgb),.16)}
+/* The switch: Ricotta green when on, a clearer green at night. */
+html.dark .check-row input[type=checkbox]:checked{background:#3C8C6E}
+/* Sign in: the PIN boxes are soft gray wells like the keys (no outlines); the next one has a green ring. */
+.pin-box{border:0;background:var(--well);border-radius:14px}
+.pin-box.on{box-shadow:0 0 0 2px var(--l-accent)}
+.pin-boxes.err .pin-box{box-shadow:0 0 0 2px var(--clay)}
+.key:not(.plain):not(.down){background:var(--well)}
+/* Segmented controls look the same at night: the gray thumb slides under the chosen part (no green pill). */
+html.dark .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){background:transparent;color:var(--ink)}
