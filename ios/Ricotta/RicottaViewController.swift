@@ -127,7 +127,7 @@ final class RicottaViewController: UIViewController, WKNavigationDelegate, WKUID
         // text that can be read on it.
         case "page-splash": setLook(background: Self.launchBackground, statusBar: .lightContent)
         case "page-dark": setLook(background: .black, statusBar: .lightContent)
-        case "page-light": setLook(background: UIColor(red: 0.949, green: 0.949, blue: 0.969, alpha: 1), statusBar: .darkContent)
+        case "page-light": setLook(background: .white, statusBar: .darkContent)
         default: break
         }
     }

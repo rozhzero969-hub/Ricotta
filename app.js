@@ -946,8 +946,8 @@ let welcomeShownAt = 0;
 function showWelcome(name){
   document.getElementById('welcome')?.remove();
   const el = document.createElement('div');
-  el.id = 'welcome'; el.className = 'welcome rmap green'; el.setAttribute('role','status');
-  el.innerHTML = `${ricottaMapWorld()}<div class="welcome-shade" aria-hidden="true"></div>
+  el.id = 'welcome'; el.className = 'welcome welcome-hero'; el.setAttribute('role','status');
+  el.innerHTML = `<i class="hero-ring hero-ring-a" aria-hidden="true"></i><i class="hero-ring hero-ring-b" aria-hidden="true"></i>
     <div class="welcome-word" dir="ltr" aria-hidden="true">ricotta<i></i></div>
     <span class="sr-only">${esc(t('welcomeName')(name))}</span>
     <div class="welcome-text" aria-hidden="true">
@@ -1085,6 +1085,7 @@ function render(){
   rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
   updateRicoBadge();
+  syncNavCounts();
   // What adds to the page comes before what measures it, so the new page is laid out once here, not
   // again after each addition.
   enhanceSelects();
@@ -1139,6 +1140,26 @@ function viewIndex(v){ const i = navOrder().indexOf(v); return i >= 0 ? i : navO
    moves the same way everywhere. Kept as one switch in case that changes. */
 const reducedMotion = ()=> window.__ricottaStillForTests === true;   // only the automated screen tests set this
 
+/* A red count on Receipts and Transfers for what is waiting for a person (to approve, or that went wrong),
+   like an iPhone app's badge. It counts only what this phone already has loaded. */
+function navCount(id){
+  try{
+    const waiting = r=>r.status === 'review' || (r.status === 'problem' && r.mode !== 'practice' && !/^Practice run/.test(r.problem || ''));
+    if(id === 'receipts' && typeof rr !== 'undefined') return (rr.data?.receipts || []).filter(waiting).length;
+    if(id === 'transfers' && typeof tf !== 'undefined') return (tf.data?.transfers || []).filter(waiting).length;
+  }catch{ /* not loaded yet */ }
+  return 0;
+}
+function syncNavCounts(){
+  document.querySelectorAll('.bottomnav .navbtn[data-view]').forEach(b=>{
+    const n = navCount(b.dataset.view);
+    let el = b.querySelector('.nav-count');
+    if(!n){ el?.remove(); return; }
+    if(!el){ el = document.createElement('b'); el.className = 'nav-count'; b.appendChild(el); }
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.setAttribute('aria-label', t('waitingCount')(n));
+  });
+}
 function renderBottomNav(){
   const button=id=>`<button type="button" class="navbtn" data-view="${id}">${NAV_ICONS[id]||ICON_MORE}<span>${esc(viewLabel(id))}</span></button>`;
   const more = moreViews();
@@ -2090,7 +2111,7 @@ function syncAppearance(){
   // Green behind the loading screen, Welcome back and a phone's sign-in (its map reaches the top).
   const splash = document.documentElement.classList.contains('booting') || !!document.getElementById('welcome')
     || (!state.account && matchMedia('(max-width:959px)').matches);
-  const color = splash ? '#0B2B26' : dark ? '#000000' : '#EEF5F0';
+  const color = splash ? '#2F7A5F' : dark ? '#000000' : '#FFFFFF';
   // A Home Screen app can keep the colour it opened with when the tag only changes, so the tag is
   // replaced with a new one.
   if(meta && meta.content !== color){
@@ -2208,7 +2229,10 @@ function lastQtyMap(){
 /* A screen's large title, under the date, with Search beside it (it finds anything in the app). */
 function renderPageHeading(){
   const now = new Date(), date = formatIraqDateTime(now, {weekday:'long', day:'numeric', month:'long'});
-  return `<header class="page-heading">${state.view === 'order' ? `<time class="page-eyebrow page-date" datetime="${erbilDate(now)}">${esc(date)}</time>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></div></header>`;
+  // Order opens with a greeting above the date, like Drivn's "Good morning" line.
+  const hour = +new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Baghdad', hour:'2-digit', hourCycle:'h23'}).format(now), name = accountLabel(state.account);
+  const greet = name ? t(hour < 12 ? 'greetMorning' : hour < 17 ? 'greetAfternoon' : 'greetEvening')(name) : '';
+  return `<header class="page-heading">${state.view === 'order' ? `<p class="page-eyebrow page-greet">${greet ? `<span>${esc(greet)}</span>` : ''}<time class="page-date" datetime="${erbilDate(now)}">${esc(date)}</time></p>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></div></header>`;
 }
 
 /* ============ Notifications: banner ============ */
@@ -2406,19 +2430,20 @@ function renderLogin(){
   const key = k=>`<button type="button" class="key" data-key="${k}">${k}</button>`;
   return `
   <div class="login-wrap">
-    <section class="login-map rmap green" id="loginMap" aria-label="${esc(t('mapLabel'))}">
-      ${ricottaMapWorld({label:true})}
-      <div class="login-map-shade" aria-hidden="true"></div>
+    <section class="login-map login-hero" id="loginMap" aria-label="Ricotta">
+      <i class="hero-ring hero-ring-a" aria-hidden="true"></i><i class="hero-ring hero-ring-b" aria-hidden="true"></i>
       <div class="login-map-top">
-        <div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>
         <p class="login-date map-glass">${date}</p>
-        <button type="button" class="map-recenter map-glass" aria-label="${esc(t('mapRecenter'))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 3.5 3.7 10.6c-.8.3-.7 1.5.2 1.7l6.6 1.2 1.2 6.6c.2.9 1.4 1 1.7.2Z"/></svg></button>
       </div>
       <div class="login-map-foot">
+        <span class="login-symbol" aria-hidden="true">${ICON_FOOD}</span>
+        <div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>
         <h2 class="login-tagline">${esc(t('loginTagline'))}</h2>
-        <div class="login-place"><span>${esc(t('ricottaPlace'))}</span>${mapDirections('map-glass')}</div>
+        <ul class="login-features">
+          ${[[ICON_FOOD, 'welcomeF1'], [NAV_ICONS.receipts || ICON_NOTE, 'welcomeF2'], [ICON_SPARKLE, 'welcomeF3']].map(([ic, k])=>`<li><span aria-hidden="true">${ic}</span><div><b>${esc(t(k))}</b><small>${esc(t(k + 'Sub'))}</small></div></li>`).join('')}
+        </ul>
+        <div class="login-place">${mapDirections('map-glass')}</div>
       </div>
-      ${mapCredit()}
     </section>
     <main class="login-panel">
       <p class="login-date login-date-side">${date}</p>
@@ -2517,8 +2542,6 @@ function attachLoginEvents(){
     pin.oninput = ()=>{ const digits = pin.value.replace(/\D/g, ''); pin.value = ''; [...digits].forEach(d=>pressKey(d)); };
     if(pin.offsetParent && matchMedia('(hover:hover) and (pointer:fine)').matches) pin.focus({preventScroll:true});
   }
-  const wide = matchMedia('(min-width:960px)').matches;
-  attachMapDrag(document.getElementById('loginMap'), wide ? {limit:{x:140, y:110}, springBack:false} : {limit:{x:90, y:60}, springBack:true});
 }
 /* Physical keyboards (computers, tablets with a keyboard) type the PIN; the hidden field stays empty. */
 document.addEventListener('keydown', e=>{
