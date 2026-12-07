@@ -2180,7 +2180,7 @@ function renderPageHeading(){
   // Iraq keeps UTC+3 all year, so the hour needs no date formatter (they are shared and counted).
   const hour = (now.getUTCHours() + 3) % 24, name = state.view === 'order' ? accountLabel(state.account) : '';
   const greet = name ? t(hour < 12 ? 'greetMorning' : hour < 17 ? 'greetAfternoon' : 'greetEvening')(name) : '';
-  return `<header class="page-heading">${state.view === 'order' ? `<p class="page-eyebrow page-greet">${greet ? `<span>${esc(greet)}</span>` : ''}<time class="page-date" datetime="${erbilDate(now)}">${esc(date)}</time></p>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></div></header>`;
+  return `<header class="page-heading">${state.view === 'order' ? `<p class="page-eyebrow page-greet">${greet ? `<span>${esc(greet)}</span>` : ''}<time class="page-date" datetime="${erbilDate(now)}">${esc(date)}</time></p>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><span class="heading-actions">${state.view === 'recipes' && typeof recipeHeadingButton === 'function' ? recipeHeadingButton() : ''}<button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></span></div></header>`;
 }
 
 /* ============ Notifications: banner ============ */
