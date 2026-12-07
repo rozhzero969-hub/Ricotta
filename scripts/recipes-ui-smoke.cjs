@@ -79,7 +79,7 @@ try{for(const width of [390,1440])for(const lang of ['en','ku','ar']){
   await page.locator('#rcIngStockChange').click();await page.locator('#rcIngStockList').waitFor();await page.locator('#rcIngStockSearch').fill('fl');
   assert.deepEqual(await page.locator('#rcIngStockList [data-rc-stock]').evaluateAll(b=>b.map(x=>x.dataset.rcStock)),['Flour'],'searching finds any stock item');
   await page.locator('#rcIngStockSearch').fill('');await page.locator('#rcIngStockList [data-rc-stock="Milk"]').click();
-  assert.deepEqual(await page.locator('#rcIngUnit option:not([disabled])').evaluateAll(o=>o.map(x=>x.value)),['ml','pcs','g'],'the units Milk comes in first, then the rest');
+  assert.deepEqual(await page.locator('#rcIngUnit option:not([disabled])').evaluateAll(o=>o.map(x=>x.value)),['ml'],'only the units Milk comes in (2026-12-07)');
   assert.equal(await page.locator('#rcIngUnit').inputValue(),'ml');
   assert.equal(await page.locator('.rc-items-page .rc-irow .rc-letter-sm, .rc-items-page .rc-pic').count(),0,'items have no letter tiles');
   await shot('ingredient-form');

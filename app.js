@@ -1664,12 +1664,20 @@ function pagePeek(view, content){
 }
 (function initPageSwipe(){
   let g = null;
-  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('.order-quick-actions,input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
+  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('.order-quick-actions,input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,.rc-stack,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
   const dropPeek = s=>{ s.peek?.layer.remove(); s.peek = null; };
+  // A row that scrolls sideways (the Recipes category pills, any carousel) keeps its own swipe: the
+  // page doesn't go to the next tab from inside it (Rozh's video, 2026-12-07).
+  const sideScroller = (el, stop)=>{
+    for(let n = el; n && n !== stop; n = n.parentElement){
+      if(n.scrollWidth > n.clientWidth + 2){ const o = getComputedStyle(n).overflowX; if(o === 'auto' || o === 'scroll') return true; }
+    }
+    return false;
+  };
   document.addEventListener('pointerdown', e=>{
     if(!isPhoneLayout() || e.pointerType==='mouse' || !state.account) return;
     const content = e.target.closest('.content');
-    if(!content || blocked(e.target) || !state.tabs.includes(mainView(state.view)) || state.adminPage) return;
+    if(!content || blocked(e.target) || sideScroller(e.target, content) || !state.tabs.includes(mainView(state.view)) || state.adminPage) return;
     g = {x:e.clientX, y:e.clientY, id:e.pointerId, content, dx:0, mode:null, peek:null, moves:[{x:e.clientX, t:performance.now()}]};
   }, {passive:true});
   document.addEventListener('pointermove', e=>{
@@ -2263,13 +2271,17 @@ function renderPushBanner(){
    capsule on the left, the screen's name appears in the middle once the page scrolls, and on the right
    "Offline" (only while the connection is down), Ricotta Assistant and the account button (the person's
    initial, which holds the language and Sign Out). Computers keep the ricotta mark at the start. */
+/* Ahmad's account has no dollar rate: the capsule says "Ricotta's recipes" and opens Recipes. */
+function renderRecipeBrandChip(){
+  return `<button type="button" class="chip rc-brand-chip" id="rcBrandChip" aria-label="${esc(t('recipe_brand'))}"><span class="rc-brand-ic" aria-hidden="true">${NAV_ICONS.recipes || ''}</span><b>${esc(t('recipe_brand'))}</b></button>`;
+}
 const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
 function renderTopbar(){
   return `
   <header class="topbar">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
     <div class="topbar-lead tb-glass">
-      ${renderFxChip()}
+      ${state.account === 'ahmad' ? renderRecipeBrandChip() : renderFxChip()}
       ${state.account !== 'ahmad' || canOpen('order') || canOpen('history') ? renderStreakChip() : ''}
     </div>
     <span class="topbar-title" aria-hidden="true"></span>
@@ -2361,6 +2373,7 @@ function attachShellEvents(){
   }
   const streakChip=document.getElementById('streakChip');if(streakChip)streakChip.onclick = openStreakSheet;
   const fxChip=document.getElementById('fxChip');if(fxChip)fxChip.onclick = openFxSheet;
+  const rcBrand=document.getElementById('rcBrandChip');if(rcBrand)rcBrand.onclick = ()=>goView('recipes');
   if(!fxTimer && state.account) fxStart();
 }
 function attachNavEvents(){

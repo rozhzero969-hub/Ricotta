@@ -52,6 +52,95 @@
     return null;
   }
 
+  /* What Ahmad adds to an item himself (2026-12-07), kept in the item's category text as x:{...} until it
+     has its own column (an item never had a category of its own, so nothing else is lost):
+       p  a price he writes by hand, in IQD per the stock item's base unit. It counts only while Ricotta
+          Restaurant has no price for the item; once one is bought there, that price wins.
+       d  grams per millilitre, for an item that is bought by weight but used by volume (frozen mango is
+          blended and poured: 120 ml at 1.05 is 126 g, and the 126 g is what is paid for). The recipe
+          keeps saying 120 ml. It works the other way too: an item bought by volume used in grams. */
+  /* Allergy labels (2026-12-07): n nuts, d dairy (milk), g gluten (wheat), e eggs, s soy, f fish. Found
+     from an item's name and its stock item's name in English, Kurdish and Arabic; Ahmad can change them. */
+  const ALLERGENS = [
+    { id: 'n', words: ['walnut', 'nut', 'almond', 'pistach', 'hazel', 'cashew', 'pecan', 'peanut', 'nutella', 'praline', 'marzipan', 'gerdu', 'گوێز', 'گویز', 'بادەم', 'بادام', 'فستق', 'پستە', 'لوز', 'جوز', 'بندق', 'كاجو', 'فول سوداني', 'نوتيلا'] },
+    { id: 'd', words: ['milk', 'cream', 'cheese', 'butter', 'yogurt', 'yoghurt', 'mascarpone', 'ricotta cheese', 'mozzarella', 'whey', 'ghee', 'labneh', 'condensed', 'شیر', 'شير', 'پەنیر', 'پنیر', 'کەرە', 'ماست', 'حليب', 'قشطة', 'كريمة', 'جبن', 'زبدة', 'لبن', 'لبنة'] },
+    { id: 'g', words: ['flour', 'wheat', 'bread', 'biscuit', 'cookie', 'oreo', 'lotus', 'cake', 'croissant', 'pasta', 'barley', 'malt', 'ئارد', 'نان', 'دقيق', 'طحين', 'خبز', 'بسكويت', 'كيك', 'شعير'] },
+    { id: 'e', words: ['egg', 'mayonnaise', 'meringue', 'هێلکە', 'هیلکە', 'بيض', 'بيضة', 'مايونيز'] },
+    { id: 's', words: ['soy', 'soya', 'tofu', 'سویا', 'صويا'] },
+    { id: 'f', words: ['fish', 'tuna', 'salmon', 'shrimp', 'ماسی', 'سمك', 'تونة', 'روبيان'] },
+  ];
+  const ALLERGY_CODES = ALLERGENS.map((a) => a.id).join('');
+  // Words that hold "nut" but are not nuts (coconut is not counted as a tree nut here; Ahmad can add it).
+  const NOT_NUT = /coconut|nutmeg|doughnut|donut|nutri\w*|butternut|minute/g;
+  function allergyGuess(...names) {
+    const t = names.filter(Boolean).join(' ').toLowerCase(), plain = t.replace(NOT_NUT, ' ');
+    if (!t) return '';
+    // Plant milks and cocoa butter are not dairy.
+    const milkless = t.replace(/(coconut|almond|oat|soy|soya|rice|cashew|hazelnut)\s+(milk|cream)|cocoa butter|peanut butter|dairy[- ]free/g, ' ');
+    const text = { n: plain, d: milkless };
+    return ALLERGENS.filter((a) => a.words.some((w) => (text[a.id] ?? t).includes(w))).map((a) => a.id).join('');
+  }
+  /* An item's allergy letters: Ahmad's own when he set them, otherwise found from the names. */
+  function allergiesOf(ing) {
+    const x = extras(ing);
+    if (typeof x.allergy === 'string') return x.allergy;
+    if (!ing || !ing.stock_item && /^(water|ice|ئاو|سەهۆڵ|ماء|ثلج)$/i.test(String(ing && ing.name || '').trim())) return '';
+    return allergyGuess(ing && ing.name, ing && ing.stock_item);
+  }
+  /* Every price paid for each stock item in the invoices kept (60 days), oldest first:
+     {name: [[day, perBase], ...]}, one point a day (the last one read that day). For Cost over time. */
+  function priceHistory(invoices, titemsByName, want) {
+    const keep = want ? new Set(want) : null, out = {};
+    const sorted = [...(invoices || [])].filter(Boolean).sort((a, b) => String(a.entry_date).localeCompare(String(b.entry_date))
+      || String(a.read_at ?? '').localeCompare(String(b.read_at ?? '')));
+    const fallback = fallbackRate([...sorted].reverse());
+    for (const r of sorted) {
+      const day = String(r.entry_date || '').slice(0, 10);
+      if (!day) continue;
+      let f = null;
+      for (const l of r.lines || []) {
+        if (!l || !l.item || (keep && !keep.has(l.item)) || !(Number(l.unit_cost) > 0)) continue;
+        const ti = titemsByName.get(l.item), fu = ti ? factor(ti, String(l.unit || ti.base)) : 0;
+        if (!(fu > 0)) continue;
+        if (f === null) f = iqdFactor(r, fallback);
+        const per = Math.round(Number(l.unit_cost) * f / fu * 1000) / 1000, list = out[l.item] || (out[l.item] = []);
+        if (list.length && list[list.length - 1][0] === day) list[list.length - 1][1] = per; else list.push([day, per]);
+      }
+    }
+    return out;
+  }
+  function extras(ing) {
+    if (ing && ing.extras && typeof ing.extras === 'object') return clean(ing.extras);
+    const s = ing && typeof ing.category === 'string' ? ing.category.trim() : '';
+    if (!s.startsWith('x:')) return {};
+    try { return clean(JSON.parse(s.slice(2))); } catch (_) { return {}; }
+  }
+  function clean(o) {
+    const p = Number(o && o.p), d = Number(o && o.d);
+    // a: the allergy labels Ahmad set by hand ('' = none), as letters of ALLERGENS; missing = found from the name.
+    const a = o && typeof o.a === 'string' ? [...new Set(o.a.split('').filter((c) => ALLERGY_CODES.includes(c)))].join('') : null;
+    return { ...(p > 0 && p < 1e9 ? { price: p } : {}), ...(d >= 0.2 && d <= 5 ? { density: d } : {}), ...(a !== null ? { allergy: a } : {}) };
+  }
+  /* The text kept in the category field for {price, density} ('' when neither is set). */
+  function extrasText(x) {
+    const o = {};
+    if (Number(x && x.price) > 0) o.p = Number(Number(x.price).toPrecision(6));
+    if (Number(x && x.density) > 0) o.d = Math.round(Number(x.density) * 1000) / 1000;
+    if (x && typeof x.allergy === 'string') o.a = x.allergy;
+    return Object.keys(o).length ? 'x:' + JSON.stringify(o) : '';
+  }
+  /* factor() with the item's density: ml and l for an item kept in grams (and g and kg for one kept in
+     millilitres) when Ahmad has said how heavy it is. */
+  function factorFor(titem, unitName, density) {
+    const f = factor(titem, unitName);
+    if (f > 0 || !(density > 0)) return f;
+    const m = measure(unitName);
+    if (!m) return null;
+    if (m.kind === 'ml') { const g = factor(titem, 'g'); return g > 0 ? m.f * density * g : null; }
+    if (m.kind === 'g') { const ml = factor(titem, 'ml'); return ml > 0 ? (m.f / density) * ml : null; }
+    return null;
+  }
+
   /* How many IQD one unit of a receipt's line prices is. IQD receipts: 1. USD receipts: Ricotta
      Restaurant asks for "Today's rate (1 USD to IQD)" (its exchange_rate, kept as rate) and keeps the
      receipt's total in IQD; its own screens divide the line prices by the rate to show dollars again, so
@@ -181,14 +270,19 @@
     const titem = ctx.titem(ing.stock_item);
     if (!titem) return { ...out, status: ctx.catalog ? 'gone' : 'price' };
     if (!(Number(line.qty) > 0)) return { ...out, status: 'amount', base: titem.base };
-    const f = factor(titem, unitName);
+    const x = extras(ing), f = factorFor(titem, unitName, x.density);
     if (!(f > 0)) return { ...out, status: 'unit', base: titem.base };
     const baseQty = Number(line.qty) * f;
+    // Used by volume, kept by weight (or the other way): the line says how much that is in the base unit.
+    const byDensity = !(factor(titem, unitName) > 0) ? { density: x.density } : {};
     const p = ctx.price(ing.stock_item);
+    const ready = p && p.currency === 'IQD' && !p.error && p.perBase > 0;
+    // No price from Ricotta Restaurant: the price written by hand, when there is one.
+    if (!ready && x.price) return { ...out, ...byDensity, status: 'ok', base: titem.base, baseQty, cost: round(baseQty * x.price), currency: 'IQD', perBase: x.price, byHand: true };
     if (!p) return { ...out, status: 'price', base: titem.base, baseQty };
     if (p.currency !== 'IQD') return { ...out, status: 'price', base: titem.base, baseQty };
     if (p.error) return { ...out, status: 'buyUnit', base: titem.base, baseQty, boughtIn: p.unit };
-    return { ...out, status: 'ok', base: titem.base, baseQty, cost: round(baseQty * p.perBase), currency: 'IQD', perBase: p.perBase, day: p.day, ...(p.paid === 'USD' ? { paid: 'USD' } : {}), ...(p.rateEstimated ? { rateEstimated: true } : {}) };
+    return { ...out, ...byDensity, status: 'ok', base: titem.base, baseQty, cost: round(baseQty * p.perBase), currency: 'IQD', perBase: p.perBase, day: p.day, supplier: p.supplier || '', ...(p.paid === 'USD' ? { paid: 'USD', rate: p.rate } : {}), ...(p.rateEstimated ? { rateEstimated: true } : {}) };
   }
 
   /* A recipe's cost in IQD. One recipe is one dish: its menu price (data.price) is compared with the cost
@@ -242,5 +336,5 @@
     return lowNames && lowNames.has(titem.name) ? 'low' : 'ok';
   }
 
-  globalThis.RicottaRecipeCost = Object.freeze({ MARGIN_MIN, SUGGEST_TIMES, ROUND_TO, CURRENCIES, DEFAULT_RATE, MAIN, measure, factor, iqdFactor, fallbackRate, invoicesInIqd, lastPrices, priceOf, lineCost, recipeCost, context, stockState, roundMoney, roundCost, unitPrices });
+  globalThis.RicottaRecipeCost = Object.freeze({ MARGIN_MIN, SUGGEST_TIMES, ROUND_TO, CURRENCIES, DEFAULT_RATE, MAIN, measure, factor, factorFor, extras, extrasText, ALLERGENS, allergyGuess, allergiesOf, priceHistory, iqdFactor, fallbackRate, invoicesInIqd, lastPrices, priceOf, lineCost, recipeCost, context, stockState, roundMoney, roundCost, unitPrices });
 })();

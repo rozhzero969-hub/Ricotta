@@ -16,6 +16,8 @@ const SETTINGS = [
   {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Ricotta Assistant the helper
   {id:'tfAuto', group:'none', on:false},
   {id:'recipeAlerts', group:'none', on:true},                              // Ahmad's Settings, Recipes
+  {id:'recipeCompact', group:'none', on:false},                            // older switch, now Settings, Recipes: Recipe photos, Small rows
+  {id:'recipeStack', group:'none', on:false},                              // Ahmad's Settings, Recipes: one big card at a time
   {id:'simpleView', group:'look', on:false},
   {id:'tables', group:'look', on:false},
   {id:'kitchenMode', group:'look', on:false},
@@ -59,6 +61,8 @@ const SETTING_ICONS = {
   kitchenMode:['#5E5CE6', SF('<path d="M3.4 18.6 8.3 5.6h1.4l4.9 13M5.3 14h7.4"/><path d="M15.6 18.6l2.5-6.5h.8l2.5 6.5M16.6 16.2h3.8" stroke-width="1.7"/>')],
   report:['#FF3B30', SF('<path d="M5.4 21V4.4"/><path d="M5.4 4.6h11.4l-2.4 4 2.4 4H5.4" fill="#fff"/>')],
   recipeAlerts:['#FF9500', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
+  recipeStack:['#AF52DE', SF('<rect x="5" y="7.5" width="14" height="12.5" rx="2.6"/><path d="M7 4.8h10M9 2.6h6"/>')],
+  recipeCompact:['#34C759', SF('<rect x="4" y="4.6" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="10.8" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="17" width="4.4" height="2.6" rx="1"/><path d="M11.4 6.8h8.6M11.4 13h8.6M11.4 18.4h6"/>')],
   rcTour:['#FF9500', SF('<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17Z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>')],
   xtTour:['#5856D6', SF('<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>')],
   tour:['#34C759', SF('<path d="M12 3.2a6.2 6.2 0 0 0-3.6 11.3c.6.4.9 1 .9 1.7v.6h5.4v-.6c0-.7.3-1.3.9-1.7A6.2 6.2 0 0 0 12 3.2Z"/><path d="M9.5 19h5M10.3 21.2h3.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>', true)],
@@ -68,8 +72,11 @@ const SETTING_ICONS = {
 };
 const setIcon = id=>{ const i = SETTING_ICONS[id]; return i ? `<i class="set-ico" style="background:${i[0]}">${i[1]}</i>` : ''; };
 
+/* Kept on this phone only (the server's list of settings doesn't have them yet). */
+const DEVICE_SETTINGS = new Set(['recipeCompact', 'recipeStack']);
+const deviceSettingKey = id=>'dev:' + (state.account || '') + ':' + id;
 function featureOn(id){
-  const saved = state.settings?.[id];
+  const saved = DEVICE_SETTINGS.has(id) ? lget(deviceSettingKey(id)) : state.settings?.[id];
   return typeof saved === 'boolean' ? saved : !!SETTINGS.find(f=>f.id === id)?.on;
 }
 function choice(id){
@@ -81,6 +88,7 @@ function choice(id){
    a setting is one whole value, so sending it later is safe. A newer change of the same setting replaces
    the one waiting, and while one waits the next one waits behind it (never sent around it). */
 async function setSetting(id, value){
+  if(DEVICE_SETTINGS.has(id)){ lset(deviceSettingKey(id), value); applyFeatures(); return true; }
   const before = state.settings?.[id];
   state.settings = {...(state.settings || {}), [id]:value};
   applyFeatures();
@@ -140,6 +148,7 @@ function renderFeatureSettings(){
   }).join('');
 }
 function attachFeatureSettings(){
+  if(typeof attachRecipeLookRow === 'function') attachRecipeLookRow();
   document.querySelectorAll('[data-feature]').forEach(box=>box.onchange = async ()=>{
     if(!(await setFeature(box.dataset.feature, box.checked))) box.checked = !box.checked;
     if(box.dataset.feature === 'tables' && state.view !== 'settings') render();

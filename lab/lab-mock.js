@@ -550,9 +550,15 @@
         const day = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
         const prices = {}; for(const [name, cost, unit, supplier, rate] of LAB_PRICES){ const t = LAB_STOCK.find(x=>x.name === name); const p = RC.priceOf(t, {item:name, unit, cost, currency:'IQD', day, supplier, ...(rate ? {paid:'USD', rate} : {})}); if(p) prices[name] = p; }
         // The other names a stock item goes by: the ordering items linked to it and their search names.
+        // Cost over time: a made-up 60 days of prices paid, ending at today's (a few go up, one goes down).
+        const history = {};
+        LAB_PRICES.forEach(([name], k)=>{ const p = prices[name]; if(!p || !(p.perBase > 0)) return;
+          const drift = [0.82, 0.9, 1.08, 0.95, 0.88, 1][k % 6], list = [];
+          for(let w = 8; w >= 0; w--){ const at = new Date(Date.now() - (w * 7 + 2) * 86400000).toISOString().slice(0, 10); list.push([at, Math.round(p.perBase * (drift + (1 - drift) * (8 - w) / 8) * 1000) / 1000]); }
+          history[name] = list; });
         const aka = t=>[...new Set((db.items || []).filter(i=>i.stockItem === t.name || (i.stockItems || []).includes(t.name)).flatMap(i=>[i.name, ...(i.aliases || [])]))];
         return json({recipes:R.recipes, categories:R.categories, ingredients:R.ingredients, units:LAB_UNITS, stock:LAB_STOCK.map(t=>({name:t.name, base:t.base, count:t.count, buy:t.buy, state:RC.stockState(t, new Set()), ...(aka(t).length ? {aka:aka(t)} : {})})),
-          prices, pricesReady:true, stockAt:labStockAt(), marginMin:RC.MARGIN_MIN, covers:Object.fromEntries(Object.entries(R.photos).filter(([, l])=>l.length).map(([id, l])=>[id, l[0].url])), alerts:account === 'ahmad' ? R.alerts : []});
+          prices, history, pricesReady:true, stockAt:labStockAt(), marginMin:RC.MARGIN_MIN, covers:Object.fromEntries(Object.entries(R.photos).filter(([, l])=>l.length).map(([id, l])=>[id, l[0].url])), alerts:account === 'ahmad' ? R.alerts : []});
       }
       if(method === 'POST' && path === 'recipes/alerts/read'){ R.alerts.forEach(a=>{ a.read = true; }); save(); return ok(); }
       let m = path.match(/^recipes\/([^/]+)\/photos\/order$/);
