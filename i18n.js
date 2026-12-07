@@ -182,7 +182,7 @@ const T = {
     shortFind:'Search this page', shortCheckNow:'Check now (Receipts, Transfers, Stock)', shortRicoLive:'Hide or show Ricotta Assistant Live', shortLang:'Switch language (English, Kurdish, Arabic)', shortExport:'Export (Stock)',
     macNotifTitle:'Notifications on this Mac', macNotifChecking:'Checking with macOS…', macNotifOn:'Ricotta Assistant’s messages and reminders come as Mac alerts.', macNotifOff:'Off. Turn them on to get Ricotta Assistant’s reminders as Mac alerts.', switchOn:'On',
     rrWatchHide:'Close Ricotta Assistant Live',
-    recipe_brand:'Ricotta’s recipes',
+    recipe_brand:'Ricotta’s recipes', recipe_brandSub:'Recipes',
     feat_recipeLook:'Recipe photos', feat_recipeLook_hint:'How the recipe list looks on this phone.', recipe_look_big:'Big', recipe_look_two:'Two a row', recipe_look_rows:'Small rows',
     feat_recipeStack:'Card stack', feat_recipeStack_hint:'One big card at a time. Swipe it away to see the next recipe.',
     recipe_stackHint:'Swipe the card away to see the next one. Tap it to open.', recipe_stackCount:(i,n)=>i+' of '+n,
@@ -354,7 +354,7 @@ const T = {
     pinChangedSelf:'Your PIN is changed. Your other devices were signed out.', pinChangedOther:n=>n+'’s PIN is changed. '+n+' signs in again with the new one.',
     pinsInvalidLength:'A PIN is 6 digits.', pinsDuplicate:'Rozh and Yunis need different PINs.',
     pinsWeak:'Choose PINs that aren’t all the same digit or a simple run (like 123456).',
-    ricoName:'Ricotta Assistant', ricoTalkingWith:n=>'Talking with '+n, ricoWroteFirst:'Ricotta Assistant wrote',
+    ricoAsk:'Ask', ricoName:'Ricotta Assistant', ricoTalkingWith:n=>'Talking with '+n, ricoWroteFirst:'Ricotta Assistant wrote',
     ricoAutoOrderLabel:'Let Ricotta Assistant fill my order', ricoNewChat:'New chat',
     ricoLateSub:(time,h,m)=>'Due at '+time+' · not sent yet ('+[h?h+' h':'',m||!h?m+' min':''].filter(Boolean).join(' ')+')',
 
@@ -636,7 +636,7 @@ const T = {
     shortFind:'گەڕان لەم پەڕەیەدا', shortCheckNow:'ئێستا بپشکنە (وەسڵ، گواستنەوە، کۆگا)', shortRicoLive:'شاردنەوە یان پیشاندانی یاریدەدەری ریکۆتا ڕاستەوخۆ', shortLang:'گۆڕینی زمان (ئینگلیزی، کوردی، عەرەبی)', shortExport:'هەناردە (کۆگا)',
     macNotifTitle:'ئاگادارکردنەوە لەسەر ئەم ماکە', macNotifChecking:'پشکنین لەگەڵ macOS…', macNotifOn:'نامە و بیرخەرەوەکانی یاریدەدەری ریکۆتا وەک ئاگاداری ماک دێن.', macNotifOff:'کوژاوەیە. هەڵیبکە بۆ ئەوەی بیرخەرەوەکانی یاریدەدەری ریکۆتا وەک ئاگاداری ماک وەربگریت.', switchOn:'هەڵکراوە',
     rrWatchHide:'داخستنی یاریدەدەری ریکۆتا ڕاستەوخۆ',
-    recipe_brand:'ڕێسیپییەکانی ریکۆتا',
+    recipe_brand:'ڕێسیپییەکانی ریکۆتا', recipe_brandSub:'ڕێسیپی',
     feat_recipeLook:'وێنەی ڕێسیپییەکان', feat_recipeLook_hint:'لیستی ڕێسیپییەکان لەم مۆبایلەدا چۆن دەربکەوێت.', recipe_look_big:'گەورە', recipe_look_two:'دوو لە ڕیزێک', recipe_look_rows:'ڕیزی بچووک',
     feat_recipeStack:'کارتی سەریەک', feat_recipeStack_hint:'هەر جارە یەک کارتی گەورە. لای بدە بۆ بینینی ڕێسیپی دواتر.',
     recipe_stackHint:'کارتەکە لابدە بۆ بینینی دانەی دواتر. دەستی لێبدە بۆ کردنەوەی.', recipe_stackCount:(i,n)=>i+' لە '+n,
@@ -1309,7 +1309,7 @@ const T = {
     pinChangedSelf:'کۆدەکەت گۆڕدرا. ئامێرەکانی ترت چوونە دەرەوە.', pinChangedOther:n=>'کۆدی '+n+' گۆڕدرا. '+n+' بە کۆدە نوێیەکە دەچێتەوە ژوورەوە.',
     pinsInvalidLength:'کۆد دەبێت 6 ژمارە بێت.', pinsDuplicate:'ڕۆژ و یونس دەبێت کۆدی جیاوازیان هەبێت.',
     pinsWeak:'کۆدێک هەڵبژێرە کە هەموو ژمارەکانی وەک یەک نەبن یان زنجیرەیەکی سادە نەبێت (وەک 123456).',
-    ricoName:'یاریدەدەری ریکۆتا', ricoTalkingWith:n=>'قسەکردن لەگەڵ '+n, ricoWroteFirst:'یاریدەدەری ریکۆتا نووسی',
+    ricoAsk:'پرسیار', ricoName:'یاریدەدەری ریکۆتا', ricoTalkingWith:n=>'قسەکردن لەگەڵ '+n, ricoWroteFirst:'یاریدەدەری ریکۆتا نووسی',
     ricoAutoOrderLabel:'با یاریدەدەری ریکۆتا داواکارییەکەم پڕ بکاتەوە', ricoNewChat:'گفتوگۆی نوێ',
     ricoLateSub:(time,h,m)=>'کاتی '+time+' بوو · هێشتا نەنێردراوە ('+[h?h+' کاتژمێر':'',m||!h?m+' خولەک':''].filter(Boolean).join(' و ')+')',
 
@@ -1590,7 +1590,7 @@ const T = {
     shortFind:'البحث في هذه الصفحة', shortCheckNow:'تحقق الآن (الإيصالات، التحويلات، المخزون)', shortRicoLive:'إخفاء أو إظهار مساعد ريكوتا مباشر', shortLang:'تغيير اللغة (الإنجليزية، الكردية، العربية)', shortExport:'تصدير (المخزون)',
     macNotifTitle:'الإشعارات على هذا الماك', macNotifChecking:'جارٍ التحقق مع macOS…', macNotifOn:'تصل رسائل مساعد ريكوتا وتذكيراته كتنبيهات على الماك.', macNotifOff:'متوقفة. شغّلها لتصلك تذكيرات مساعد ريكوتا كتنبيهات على الماك.', switchOn:'مفعّل',
     rrWatchHide:'إغلاق مساعد ريكوتا مباشر',
-    recipe_brand:'وصفات ريكوتا',
+    recipe_brand:'وصفات ريكوتا', recipe_brandSub:'وصفات',
     feat_recipeLook:'صور الوصفات', feat_recipeLook_hint:'شكل قائمة الوصفات على هذا الهاتف.', recipe_look_big:'كبيرة', recipe_look_two:'اثنتان في الصف', recipe_look_rows:'صفوف صغيرة',
     feat_recipeStack:'كومة البطاقات', feat_recipeStack_hint:'بطاقة كبيرة واحدة في كل مرة. اسحبها لترى الوصفة التالية.',
     recipe_stackHint:'اسحب البطاقة لترى التالية. اضغط عليها لفتحها.', recipe_stackCount:(i,n)=>i+' من '+n,
@@ -1762,7 +1762,7 @@ const T = {
     pinChangedSelf:'تم تغيير رمزك. خرجت أجهزتك الأخرى.', pinChangedOther:n=>'تم تغيير رمز '+n+'. يسجّل '+n+' الدخول من جديد بالرمز الجديد.',
     pinsInvalidLength:'يجب أن يتكون الرمز من 6 أرقام.', pinsDuplicate:'يجب أن يكون لروژ ويونس رمزان مختلفان.',
     pinsWeak:'اختر رموزًا ليست كلها رقمًا واحدًا أو تسلسلًا بسيطًا (مثل 123456).',
-    ricoName:'مساعد ريكوتا', ricoTalkingWith:n=>'تتحدث مع '+n, ricoWroteFirst:'كتب مساعد ريكوتا',
+    ricoAsk:'اسأل', ricoName:'مساعد ريكوتا', ricoTalkingWith:n=>'تتحدث مع '+n, ricoWroteFirst:'كتب مساعد ريكوتا',
     ricoAutoOrderLabel:'دع مساعد ريكوتا يملأ طلبي', ricoNewChat:'محادثة جديدة',
     ricoLateSub:(time,h,m)=>'موعده '+time+' · لم يُرسل بعد ('+[h?h+' ساعة':'',m||!h?m+' دقيقة':''].filter(Boolean).join(' و')+')',
 
@@ -1845,7 +1845,7 @@ const AR_DAYS = n => AR_N(n, 'يوم واحد', 'يومان', 'أيام', 'يو�
 Object.assign(T.en, {
   darkLabel:'Light or Dark', darkHint:'Automatic follows your phone.', darkOff:'Light', darkOn:'Dark', darkAuto:'Automatic',
 
-  streakTitle:'Kitchen streak', streakDays:n=>n+' day'+(n===1?'':'s'), streakChip:n=>'Kitchen streak: '+n+' day'+(n===1?'':'s'),
+  tbStreak:'Streak',streakTitle:'Kitchen streak', streakDays:n=>n+' day'+(n===1?'':'s'), streakChip:n=>'Kitchen streak: '+n+' day'+(n===1?'':'s'),
   streakLit:'Today’s order is in. Your streak is active!', streakNotYet:'Send one order today to keep your streak going.',
   streakBroken:n=>'The '+n+'-day streak went out.', streakNone:'Send an order today to start a streak.',
   streakAskRico:'Ask Ricotta Assistant to bring it back', streakAskPrompt:'Please bring back our kitchen streak', streakBest:n=>'Best: '+n, streakNext:n=>'Next goal: '+n+' days',
@@ -1871,7 +1871,7 @@ Object.assign(T.en, {
 Object.assign(T.ku, {
   darkLabel:'ڕووناک یان تاریک', darkHint:'خۆکار وەک ڕێکخستنی مۆبایلەکەت دەبێت.', darkOff:'ڕووناک', darkOn:'تاریک', darkAuto:'خۆکار',
 
-  streakTitle:'زنجیرەی چێشتخانە', streakDays:n=>n+' ڕۆژ', streakChip:n=>'زنجیرەی چێشتخانە: '+n+' ڕۆژ',
+  tbStreak:'زنجیرە',streakTitle:'زنجیرەی چێشتخانە', streakDays:n=>n+' ڕۆژ', streakChip:n=>'زنجیرەی چێشتخانە: '+n+' ڕۆژ',
   streakLit:'داواکاریی ئەمڕۆ نێردرا. زنجیرەکەت بەردەوامە!', streakNotYet:'ئەمڕۆ یەک داواکاری بنێرە بۆ بەردەوامبوونی زنجیرەکەت.',
   streakBroken:n=>'زنجیرەی '+n+' ڕۆژە کوژایەوە.', streakNone:'ئەمڕۆ داواکارییەک بنێرە بۆ دەستپێکردنی زنجیرە.',
   streakAskRico:'داوا لە یاریدەدەری ریکۆتا بکە بیگەڕێنێتەوە', streakAskPrompt:'تکایە زنجیرەی چێشتخانەکەمان بگەڕێنەوە', streakBest:n=>'باشترین: '+n, streakNext:n=>'ئامانجی داهاتوو: '+n+' ڕۆژ',
@@ -1897,7 +1897,7 @@ Object.assign(T.ku, {
 Object.assign(T.ar, {
   darkLabel:'فاتح أو داكن', darkHint:'التلقائي يتبع إعداد هاتفك.', darkOff:'فاتح', darkOn:'داكن', darkAuto:'تلقائي',
 
-  streakTitle:'سلسلة المطبخ', streakDays:n=>AR_DAYS(n), streakChip:n=>'سلسلة المطبخ: '+AR_DAYS(n),
+  tbStreak:'السلسلة',streakTitle:'سلسلة المطبخ', streakDays:n=>AR_DAYS(n), streakChip:n=>'سلسلة المطبخ: '+AR_DAYS(n),
   streakLit:'أُرسل طلب اليوم. سلسلتك مستمرة!', streakNotYet:'أرسل طلبًا واحدًا اليوم لتستمر سلسلتك.',
   streakBroken:n=>'انطفأت السلسلة بعد '+AR_N(n,'يوم واحد','يومين','أيام','يومًا')+'.', streakNone:'أرسل طلبًا اليوم لبدء سلسلة.',
   streakAskRico:'اطلب من مساعد ريكوتا إعادتها', streakAskPrompt:'من فضلك أعد سلسلة مطبخنا', streakBest:n=>'الأفضل: '+n, streakNext:n=>'الهدف التالي: '+AR_DAYS(n),

@@ -49,7 +49,8 @@ const RICO_MOODS = ['happy','excited','grateful','calm','thinking','worried','sa
 /* Ricotta Assistant's face (2026-12-03): a glass orb. The colours are layered gradients in style.css
    (.rico-orb, in the theme's colours); the drawing only adds the light on the glass: a soft shine at the
    top, a bright rim at the bottom and a small glint. */
-function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb ${cls}" aria-hidden="true"><i class="orb-swirl"></i>${ORB_GLASS}</span>`; }
+// Look H (2026-12-08, Rozh's pick): a plain sparkle on a soft green circle instead of the glass orb.
+function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb rico-spark ${cls}" aria-hidden="true">${ICON_SPARK}</span>`; }
 
 /* Per account on this device: Rozh turning it on never turns it on for Yunis. Off unless turned on. */
 function ricoAutoOrder(){ return !!state.account && !!lget('ricoAutoOrder:' + state.account); }
@@ -1339,19 +1340,21 @@ function ricoCard(icon, title, body, actions, p){
 const ICON_RICO_TOOLS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`;
 const RT_SVG = d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const RICO_TOOLS = [
-  {id:'rr_computer', group:'rr', name:()=>t('ricoToolRr'), sub:()=>t('ricoToolRrSub'), words:'computer mac restaurant rr', icon:RT_SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')},
-  {id:'stock', group:'rr', name:()=>t('ricoToolStock'), sub:()=>t('ricoToolStockSub'), words:'stock storage low', icon:RT_SVG('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>')},
-  {id:'invoices', group:'rr', name:()=>t('ricoToolInvoices'), sub:()=>t('ricoToolInvoicesSub'), words:'invoice price last', icon:RT_SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')},
-  {id:'transfers', group:'rr', name:()=>t('ricoToolTransfers'), sub:()=>t('ricoToolTransfersSub'), words:'transfer move storage', icon:RT_SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')},
-  {id:'prices', group:'money', name:()=>t('ricoToolPrices'), sub:()=>t('ricoToolPricesSub'), words:'price change history', icon:RT_SVG('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>')},
-  {id:'spending', group:'money', name:()=>t('ricoToolSpending'), sub:()=>t('ricoToolSpendingSub'), words:'spend money cost', icon:RT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')},
+  {id:'rr_computer', can:()=>canOpen('receipts'), group:'rr', name:()=>t('ricoToolRr'), sub:()=>t('ricoToolRrSub'), words:'computer mac restaurant rr', icon:RT_SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')},
+  {id:'stock', can:()=>canOpen('stock') || canOpen('transfers'), group:'rr', name:()=>t('ricoToolStock'), sub:()=>t('ricoToolStockSub'), words:'stock storage low', icon:RT_SVG('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>')},
+  {id:'invoices', can:()=>canOpen('receipts') || canOpen('recipes'), group:'rr', name:()=>t('ricoToolInvoices'), sub:()=>t('ricoToolInvoicesSub'), words:'invoice price last', icon:RT_SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')},
+  {id:'transfers', can:()=>canOpen('transfers'), group:'rr', name:()=>t('ricoToolTransfers'), sub:()=>t('ricoToolTransfersSub'), words:'transfer move storage', icon:RT_SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')},
+  {id:'prices', can:()=>canOpen('order') || canOpen('recipes'), group:'money', name:()=>t('ricoToolPrices'), sub:()=>t('ricoToolPricesSub'), words:'price change history', icon:RT_SVG('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>')},
+  {id:'spending', can:()=>canOpen('history'), group:'money', name:()=>t('ricoToolSpending'), sub:()=>t('ricoToolSpendingSub'), words:'spend money cost', icon:RT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')},
   {id:'currency', group:'money', name:()=>t('ricoToolCurrency'), sub:()=>t('ricoToolCurrencySub'), words:'dollar dinar usd iqd currency rate', icon:RT_SVG('<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.6 4 3 4 1.4 4 3.2-1.8 3-4 3-4-1.3-4-3"/>')},
-  {id:'day', group:'more', name:()=>t('ricoToolDay'), sub:()=>t('ricoToolDaySub'), words:'day today summary week', icon:RT_SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')},
-  {id:'supplier', group:'more', name:()=>t('ricoToolSupplier'), sub:()=>t('ricoToolSupplierSub'), words:'supplier call whatsapp contact', icon:RT_SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>')},
+  {id:'day', can:()=>canOpen('order') || canOpen('history'), group:'more', name:()=>t('ricoToolDay'), sub:()=>t('ricoToolDaySub'), words:'day today summary week', icon:RT_SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')},
+  {id:'supplier', can:()=>canOpen('order'), group:'more', name:()=>t('ricoToolSupplier'), sub:()=>t('ricoToolSupplierSub'), words:'supplier call whatsapp contact', icon:RT_SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>')},
   {id:'web', group:'more', name:()=>t('ricoToolWeb'), sub:()=>t('ricoToolWebSub'), words:'web internet search online', icon:RT_SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>')},
 ];
 const ICON_CHECK_SM = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-const ricoToolById = id=>RICO_TOOLS.find(x=>x.id === id);
+// Only the tools this account can use (2026-12-08): Ahmad gets no Transfers or Ricotta Restaurant computer.
+const ricoToolsOpen = ()=>RICO_TOOLS.filter(x=>!x.can || x.can());
+const ricoToolById = id=>ricoToolsOpen().find(x=>x.id === id);
 let ricoTM = null;   // the open tools list: {mode:'menu'|'mention', q, i}
 const RICO_TOOL_GROUPS = {rr:()=>t('ricoToolsGroupRr'), money:()=>t('ricoToolsGroupMoney'), more:()=>t('ricoToolsGroupMore')};
 function ricoToolsFor(q, deep = false){
@@ -1360,13 +1363,14 @@ function ricoToolsFor(q, deep = false){
   // Several words ("Live stock", "dollars and dinars") match when each one starts a word of the text, in any
   // order; letters are compared the way the rest of the app searches (Kurdish and Arabic forms, case).
   const norm = text=>{ const S = globalThis.RicottaSearch; return S?.normalize ? S.normalize(text) : String(text || '').toLowerCase().replace(/[\s_,.-]+/g, ' ').trim(); };
+  const list = ricoToolsOpen();
   const want = norm(q).split(' ').filter(Boolean);
-  if(!want.length) return RICO_TOOLS;
+  if(!want.length) return list;
   const starts = text=>{ const parts = norm(text).split(' ').filter(Boolean); return want.every(w=>parts.some(p=>p.startsWith(w))); };
   // Best first: the shown name, then the few English words, then (search box only) the line under it.
-  const byName = RICO_TOOLS.filter(x=>starts(x.name()));
-  const byWord = RICO_TOOLS.filter(x=>!byName.includes(x) && starts(x.words));
-  const bySub = deep ? RICO_TOOLS.filter(x=>!byName.includes(x) && !byWord.includes(x) && starts(x.sub())) : [];
+  const byName = list.filter(x=>starts(x.name()));
+  const byWord = list.filter(x=>!byName.includes(x) && starts(x.words));
+  const bySub = deep ? list.filter(x=>!byName.includes(x) && !byWord.includes(x) && starts(x.sub())) : [];
   return [...byName, ...byWord, ...bySub];
 }
 function ricoToolPills(){

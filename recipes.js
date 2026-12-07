@@ -413,9 +413,11 @@ function recipeCard({r, c}){
   const tone = c.complete ? (c.state === 'loss' ? 'red' : c.state === 'low' ? 'amber' : c.state === 'ok' ? 'green' : '') : '';
   // The profit sits once, on the picture; the line under the name only shows what still needs doing.
   const badge = c.complete && c.margin !== null ? `<span class="rc-card-badge ${tone}">${esc(st.text)}</span>` : '';
-  return `<button type="button" class="rc-li rc-rrow rc-card" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}</span>
-    <span class="rc-li-main"><span class="rc-card-top"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span>
-      ${badge ? '' : `<small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>`}${recipePendingTag(r)}</span></button>`;
+  // The name and the menu price sit on the photo (2026-12-08, Rozh); only what still needs doing goes under it.
+  const under = `${badge ? '' : `<small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>`}${recipePendingTag(r)}`;
+  return `<button type="button" class="rc-li rc-rrow rc-card" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}
+    <span class="rc-card-top rc-card-over"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span></span>
+    ${under ? `<span class="rc-li-main">${under}</span>` : ''}</button>`;
 }
 /* The small list (Settings, Small recipe list): the look from before the photo cards, a small picture,
    the name, how it stands and the menu price in one row, so most recipes fit on one screen. */
@@ -532,7 +534,7 @@ function recipeBanner(r){
   return `<div class="rc-banner${url ? ' has-photo' : ''}">
     <div class="rc-banner-actions"><button type="button" class="rc-pill-btn" id="rcBack" aria-label="${esc(rt('backToRecipes'))}">${ICON_BACK}</button>
     <button type="button" class="rc-pill-btn" id="rcEdit">${ICON_EDIT}<span>${esc(rt('edit'))}</span></button></div>
-    ${url ? `<button type="button" id="rcHeroPhoto" class="rc-hero-photo" aria-label="${esc(rt('viewPhoto'))}"><img src="${esc(photoSrc(url))}" alt="" draggable="false" decoding="async"></button>` : `<div class="rc-hero-photo rc-hero-art" aria-hidden="true"><b>${esc(recipeLetter(r.name))}</b></div>`}</div>`;
+    ${url ? `<button type="button" id="rcHeroPhoto" class="rc-hero-photo has-img" aria-label="${esc(rt('viewPhoto'))}"><img class="rc-hero-back" src="${esc(photoSrc(url))}" alt="" aria-hidden="true" draggable="false" decoding="async"><img class="rc-hero-img" src="${esc(photoSrc(url))}" alt="" draggable="false" decoding="async"></button>` : `<div class="rc-hero-photo rc-hero-art" aria-hidden="true"><b>${esc(recipeLetter(r.name))}</b></div>`}</div>`;
 }
 
 /* ---------- How it adds up (Where do these numbers come from?) ----------
@@ -1410,64 +1412,91 @@ function recipeStackHtml(rows){
     return `<button type="button" class="rc-stack-card" data-rc-open="${esc(r.id)}" data-i="${i}" aria-haspopup="menu">${recipePic(r, 'rc-thumb')}
       <span class="rc-onphoto"><b dir="auto">${esc(r.name)}</b><span>${r.data.price ? `<b>${esc(recipeMoney(r.data.price))}</b>` : ''}<small>${esc(st.text)}</small></span></span></button>`;
   };
-  return `<div class="rc-stack" id="rcStack" style="--n:${rows.length}">${rows.map(card).join('')}</div>
+  // Frosted coverflow (2026-12-08, Rozh's pick C): the chosen recipe in the middle, the ones beside it
+  // turned away behind frosted glass, glass dots under it that stretch like a drop of water.
+  const dots = rows.length > 1 && rows.length <= 12 ? `<div class="rc-flow-dots" aria-hidden="true">${rows.map(()=>'<i></i>').join('')}<span class="rc-flow-blob"></span></div>` : '';
+  return `<div class="rc-flow"><div class="rc-stack" id="rcStack" style="--n:${rows.length}">${rows.map(card).join('')}</div>${dots}</div>
     <p class="rc-stack-count" id="rcStackCount" aria-live="polite"></p><p class="rc-hint">${esc(rt('stackHint'))}</p>`;
 }
 function recipeBindStack(root){
   const stack = (root.id === 'rcStack' ? root : root.querySelector('#rcStack'));
   if(!stack) return;
   const cards = [...stack.querySelectorAll('.rc-stack-card')], n = cards.length, count = document.getElementById('rcStackCount');
-  const lay = ()=>{
-    const top = recipeBook.stack.top;
+  const blob = stack.parentElement?.querySelector('.rc-flow-blob');
+  const rtl = document.documentElement.classList.contains('rtl') ? -1 : 1;
+  let p = recipeBook.stack.top, v = 0, target = p, raf = 0, drag = null, moved = false;
+  const paint = ()=>{
     cards.forEach((c, i)=>{
-      const d = (i - top + n) % n;
-      c.style.setProperty('--d', String(Math.min(d, 3)));
-      c.style.visibility = d > 2 ? 'hidden' : '';
-      c.tabIndex = d === 0 ? 0 : -1;
-      c.setAttribute('aria-hidden', String(d !== 0));
+      const d = i - p, a = Math.abs(d), turn = Math.max(-1, Math.min(1, d));
+      c.style.transform = `translateX(${d * 62 * rtl}%) rotateY(${-turn * 38 * rtl}deg) scale(${1 - Math.min(a, 1.5) * .14})`;
+      c.style.zIndex = String(50 - Math.round(a * 2));
+      c.style.filter = a > .01 ? `blur(${(Math.min(a, 1) * 2).toFixed(2)}px) saturate(${(1 - Math.min(a, 1) * .3).toFixed(2)})` : '';
+      c.style.visibility = a > 2.4 ? 'hidden' : '';
+      c.style.setProperty('--fog', Math.min(a, 1).toFixed(3));
     });
+    if(blob){
+      const q = Math.max(0, Math.min(n - 1, p)), lo = Math.min(n - 2, Math.floor(q)), fr = q - lo, step = 14, x0 = lo * step;
+      const start = x0 + Math.max(0, fr - .5) * 2 * step, end = x0 + 6 + Math.min(1, fr * 2) * step;
+      blob.style.insetInlineStart = (9 + start) + 'px'; blob.style.width = (end - start) + 'px';
+    }
+  };
+  const settle = ()=>{
+    const top = Math.round(target);
+    cards.forEach((c, i)=>{ c.tabIndex = i === top ? 0 : -1; c.setAttribute('aria-hidden', String(i !== top)); });
+    if(top !== recipeBook.stack.top) haptic('light');
+    recipeBook.stack.top = top;
     if(count) count.textContent = n > 1 ? rt('stackCount')(top + 1, n) : '';
   };
-  lay();
+  const tick = ()=>{
+    // A soft spring toward the chosen recipe.
+    v = (v + (target - p) * .085) * .74; p += v;
+    if(Math.abs(target - p) < .001 && Math.abs(v) < .001){ p = target; v = 0; raf = 0; paint(); return; }
+    paint(); raf = requestAnimationFrame(tick);
+  };
+  const go = t=>{
+    target = Math.max(0, Math.min(n - 1, t)); settle();
+    if(reducedMotion()){ p = target; paint(); return; }
+    if(!raf) raf = requestAnimationFrame(tick);
+  };
+  paint(); settle();
   if(n < 2) return;
-  let drag = null, moved = false;
-  stack.addEventListener('click', e=>{ if(moved){ e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-  cards.forEach((c, i)=>{
-    c.addEventListener('pointerdown', e=>{
-      if(i !== recipeBook.stack.top || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      drag = {x:e.clientX, y:e.clientY, id:e.pointerId, on:false}; moved = false;
-    });
-    c.addEventListener('pointermove', e=>{
-      if(!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if(!drag.on){
-        if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ drag = null; return; }
-        if(Math.abs(dx) < 8) return;
-        drag.on = true; moved = true; c.setPointerCapture?.(e.pointerId); c.classList.add('dragging');
-      }
-      c.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`;
-    });
-    const end = e=>{
-      if(!drag || e.pointerId !== drag.id) return;
-      const on = drag.on, dx = e.clientX - drag.x; drag = null;
-      if(!on) return;
-      c.classList.remove('dragging');
-      const w = stack.clientWidth || 300;
-      if(e.type === 'pointerup' && Math.abs(dx) > Math.min(90, w * 0.25)){
-        const out = (dx > 0 ? 1 : -1) * (w * 1.25), go = ()=>{
-          c.style.transition = 'none'; c.style.transform = '';
-          recipeBook.stack.top = (recipeBook.stack.top + 1) % n; lay();
-          void c.offsetWidth; c.style.transition = '';
-        };
-        haptic('light');
-        if(reducedMotion() || !c.animate) go();
-        else c.animate([{transform:c.style.transform}, {transform:`translateX(${out}px) rotate(${out / 22}deg)`, opacity:0}], {duration:220, easing:'cubic-bezier(.32,.72,0,1)'}).finished.then(go, go);
-        c.style.transform = `translateX(${out}px) rotate(${out / 22}deg)`;
-      } else c.style.transform = '';
-      setTimeout(()=>{ moved = false; }, 0);
-    };
-    c.addEventListener('pointerup', end);
-    c.addEventListener('pointercancel', end);
+  // A tap on a recipe beside the middle one brings it to the middle instead of opening it.
+  stack.addEventListener('click', e=>{
+    const c = e.target.closest('.rc-stack-card');
+    if(moved || (c && +c.dataset.i !== Math.round(target))){ e.stopPropagation(); e.preventDefault(); if(!moved && c) go(+c.dataset.i); }
+    moved = false;
+  }, true);
+  stack.addEventListener('pointerdown', e=>{
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    drag = {x:e.clientX, y:e.clientY, id:e.pointerId, p0:p, on:false, vx:0, last:e.clientX}; moved = false;
+  });
+  stack.addEventListener('pointermove', e=>{
+    if(!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if(!drag.on){
+      if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ drag = null; return; }
+      if(Math.abs(dx) < 8) return;
+      drag.on = true; moved = true; stack.setPointerCapture?.(e.pointerId); cancelAnimationFrame(raf); raf = 0; v = 0;
+    }
+    const w = (stack.clientWidth || 300) * .62;
+    let np = drag.p0 - dx * rtl / w;
+    if(np < 0) np *= .3; else if(np > n - 1) np = n - 1 + (np - n + 1) * .3;   // a little give at the ends
+    drag.vx = e.clientX - drag.last; drag.last = e.clientX;
+    p = np; paint();
+  });
+  const end = e=>{
+    if(!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if(!d.on) return;
+    const fling = d.vx * rtl < -4 ? 1 : d.vx * rtl > 4 ? -1 : 0;
+    go(fling ? Math.round(d.p0) + fling : Math.round(p));
+    setTimeout(()=>{ moved = false; }, 0);
+  };
+  stack.addEventListener('pointerup', end);
+  stack.addEventListener('pointercancel', end);
+  stack.addEventListener('keydown', e=>{
+    const k = e.key === 'ArrowRight' ? rtl : e.key === 'ArrowLeft' ? -rtl : 0;
+    if(k){ e.preventDefault(); go(Math.round(target) + k); cards[Math.round(target)]?.focus({preventScroll:true}); }
   });
 }
 
@@ -1551,16 +1580,34 @@ function recipeTrend(c){
   const top = events.filter(e=>Math.abs(e.effect) >= 10).sort((a, b)=>Math.abs(b.effect) - Math.abs(a.effect)).slice(0, 3).sort((a, b)=>b.day.localeCompare(a.day));
   return {points, events:top};
 }
-function recipeTrendSvg(points){
-  const W = 320, H = 96, pad = 6;
+function recipeTrendSvg(points, dir = 'flat'){
+  // Redesign (2026-12-08, Rozh): a calm Stocks-style chart. The line gets room above and below, a soft
+  // fade under it, a dashed line at the starting cost, and the dot is drawn outside the stretched SVG so it
+  // stays round. Red when the cost went up, green when it went down, the app's green when steady.
+  const W = 320, H = 100;
   const t0 = Date.parse(points[0][0]), t1 = Math.max(t0 + 86400000, Date.parse(points.at(-1)[0]));
-  const vs = points.map(p=>p[1]), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || Math.max(1, hi * 0.1);
-  const x = d=>pad + (Date.parse(d) - t0) / (t1 - t0) * (W - pad * 2), y = v=>H - pad - (v - lo + (hi === lo ? span / 2 : 0)) / span * (H - pad * 2);
-  let d = `M${x(points[0][0]).toFixed(1)},${y(points[0][1]).toFixed(1)}`;
-  for(let k = 1; k < points.length; k++) d += `H${x(points[k][0]).toFixed(1)}V${y(points[k][1]).toFixed(1)}`;
-  const last = points.at(-1);
-  return `<svg class="rc-trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="rc-trend-area" d="${d}V${H}H${pad}Z"/><path class="rc-trend-line" d="${d}" vector-effect="non-scaling-stroke"/><circle class="rc-trend-dot" cx="${x(last[0]).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="3.5"/></svg>`;
+  const vs = points.map(p=>p[1]), lo0 = Math.min(...vs), hi0 = Math.max(...vs);
+  const room = Math.max((hi0 - lo0) * 0.35, hi0 * 0.04, 1), lo = lo0 - room, hi = hi0 + room;
+  const x = d=>(Date.parse(d) - t0) / (t1 - t0) * W, y = v=>H - (v - lo) / (hi - lo) * H;
+  let d = `M0,${y(points[0][1]).toFixed(1)}`;
+  for(let k = 1; k < points.length; k++){
+    const px = x(points[k][0]), py = y(points[k][1]), qy = y(points[k - 1][1]);
+    // A price holds until it changes: flat, then a short smooth step (not a cliff).
+    const ease = Math.min(10, Math.max(0, px - x(points[k - 1][0])) / 2);
+    d += `L${Math.max(0, px - ease).toFixed(1)},${qy.toFixed(1)}C${(px - ease / 2).toFixed(1)},${qy.toFixed(1)} ${(px - ease / 2).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${py.toFixed(1)}`;
+  }
+  const lastY = y(points.at(-1)[1]);
+  d += `L${W},${lastY.toFixed(1)}`;
+  const base = y(points[0][1]).toFixed(1), gid = 'rcTrendFade' + (++recipeTrendSeq);
+  return `<div class="rc-trend-plot ${dir}"><svg class="rc-trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".18"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    <path class="rc-trend-grid" d="M0,.5H${W}M0,${H / 2}H${W}M0,${H - .5}H${W}" vector-effect="non-scaling-stroke"/>
+    ${dir === 'flat' ? '' : `<path class="rc-trend-base" d="M0,${base}H${W}" vector-effect="non-scaling-stroke"/>`}
+    <path d="${d}V${H}H0Z" fill="url(#${gid})"/>
+    <path class="rc-trend-line" d="${d}" vector-effect="non-scaling-stroke"/></svg>
+    <i class="rc-trend-dot" style="top:${(lastY / H * 100).toFixed(2)}%"></i></div>`;
 }
+let recipeTrendSeq = 0;
 function recipeTrendHtml(c){
   const tr = recipeTrend(c);
   if(!tr) return '';
@@ -1576,7 +1623,7 @@ function recipeTrendHtml(c){
   };
   return `<section class="rc-trend"><div class="rc-trend-head"><b>${esc(rt('costOverTime'))}</b></div>
     <div class="rc-trend-num"><b>${esc(recipeMoney(c.cost))}</b>${since}</div>
-    ${tr.points.length > 1 ? recipeTrendSvg(tr.points) + `<div class="rc-trend-axis"><span>${esc(recipeDay(first[0]))}</span>${mid ? `<span>${esc(recipeDay(mid))}</span>` : ''}<span>${esc(rt('today'))}</span></div>` : `<p class="rc-quiet">${esc(rt('historyFew'))}</p>`}
+    ${tr.points.length > 1 ? recipeTrendSvg(tr.points, change > 0 ? 'up' : change < 0 ? 'down' : 'flat') + `<div class="rc-trend-axis"><span>${esc(recipeDay(first[0]))}</span>${mid ? `<span>${esc(recipeDay(mid))}</span>` : ''}<span>${esc(rt('today'))}</span></div>` : `<p class="rc-quiet">${esc(rt('historyFew'))}</p>`}
     ${tr.events.length ? `<div class="rc-trend-why">${tr.events.map(ev).join('')}</div>` : ''}</section>`;
 }
 

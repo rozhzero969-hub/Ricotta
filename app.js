@@ -1238,12 +1238,13 @@ function notchGlide(ind, active, y0, h0, y1, h1){
   const lo = Math.min(y0, y1), hi = Math.max(y0 + h0, y1 + h1);
   ind.getAnimations?.().forEach(a=>a.cancel());
   // Softer (2026-12-04.3): rounded ends that never bulge, a gentle reach and a long, calm settle.
-  const far = Math.abs(y1 - y0), reach = Math.min(.36, .26 + far / 2400);
+  // Slower and softer (2026-12-08, Rozh): an easy start, a longer reach and a long glide in, so the stretch can be seen.
+  const far = Math.abs(y1 - y0), reach = Math.min(.42, .34 + far / 3000);
   ind.animate?.([
-    {...at(y0, y0 + h0), easing:'cubic-bezier(.45,0,.55,1)'},
-    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.16,1,.3,1)'},
+    {...at(y0, y0 + h0), easing:'cubic-bezier(.4,0,.6,1)'},
+    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.22,1,.36,1)'},
     at(y1, y1 + h1)
-  ], {duration:Math.round(Math.min(640, 520 + far / 6))});
+  ], {duration:Math.round(Math.min(900, 720 + far / 4))});
 }
 function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
@@ -2271,23 +2272,24 @@ function renderPushBanner(){
    capsule on the left, the screen's name appears in the middle once the page scrolls, and on the right
    "Offline" (only while the connection is down), Ricotta Assistant and the account button (the person's
    initial, which holds the language and Sign Out). Computers keep the ricotta mark at the start. */
-/* Ahmad's account has no dollar rate: the capsule says "Ricotta's recipes" and opens Recipes. */
-function renderRecipeBrandChip(){
-  return `<button type="button" class="chip rc-brand-chip" id="rcBrandChip" aria-label="${esc(t('recipe_brand'))}"><span class="rc-brand-ic" aria-hidden="true">${NAV_ICONS.recipes || ''}</span><b>${esc(t('recipe_brand'))}</b></button>`;
+/* Ahmad's account has no dollar rate: the top bar shows the wordmark instead, like the old Ricotta Orders
+   logo (ricotta. with a small spaced word after it), reading "ricotta. RECIPES". Not a button. */
+function renderRecipeWordmark(){
+  return `<div class="brand rc-wordmark" role="img" aria-label="${esc(t('recipe_brand'))}"><span class="brand-mark">ricotta</span><span class="dot"></span><span class="rc-wordmark-sub" dir="auto">${esc(t('recipe_brandSub'))}</span></div>`;
 }
 const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
 function renderTopbar(){
   return `
   <header class="topbar">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    <div class="topbar-lead tb-glass">
-      ${state.account === 'ahmad' ? renderRecipeBrandChip() : renderFxChip()}
-      ${state.account !== 'ahmad' || canOpen('order') || canOpen('history') ? renderStreakChip() : ''}
-    </div>
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : `<div class="topbar-lead tb-glass">
+      ${renderFxChip()}
+      ${renderStreakChip()}
+    </div>`}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
-      ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<i class="rico-badge" hidden></i></button>` : ''}
+      ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button>
     </div>
   </header>`;
@@ -2373,7 +2375,6 @@ function attachShellEvents(){
   }
   const streakChip=document.getElementById('streakChip');if(streakChip)streakChip.onclick = openStreakSheet;
   const fxChip=document.getElementById('fxChip');if(fxChip)fxChip.onclick = openFxSheet;
-  const rcBrand=document.getElementById('rcBrandChip');if(rcBrand)rcBrand.onclick = ()=>goView('recipes');
   if(!fxTimer && state.account) fxStart();
 }
 function attachNavEvents(){

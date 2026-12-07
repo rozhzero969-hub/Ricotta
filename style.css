@@ -4746,11 +4746,11 @@ html .rico-intro .rico-chip-ic svg{display:block;width:16px;height:16px;margin:0
   html:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#235347 0%,#163832 70%,#0B2B26 100%);--side-ink:#DAF1DE;--side-soft:#A9C9B4;--side-hover:rgba(218,241,222,.08);--notch-ink:#051F20}
   html.dark:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#163832,#0B2B26);--notch-ink:#FFF}
   html.dark:is(.theme-glass,.theme-blue){--side-bg:var(--surface)}
-  html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink)}
+  html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink);box-shadow:none}
   html:not(.see-through) .bottomnav .brand-mark{color:var(--side-ink)}
   html:not(.see-through) .bottomnav .navbtn{margin-inline-end:14px;height:44px;color:var(--side-ink)}
-  html:not(.see-through) .bottomnav .navbtn{transition:height 460ms var(--spring-soft),color .32s ease .06s}
-  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .32s ease .06s,transform 300ms var(--ease-out)}
+  html:not(.see-through) .bottomnav .navbtn{transition:height 460ms var(--spring-soft),color .45s ease .14s}
+  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .45s ease .14s,transform 300ms var(--ease-out)}
   html:not(.see-through) .bottomnav .navbtn.active,html:not(.see-through) .bottomnav .navbtn.active svg{color:var(--notch-ink)}
   @media (hover:hover){html:not(.see-through) .bottomnav .navbtn:not(.active):hover{background:var(--side-hover)}}
   html:not(.see-through) .bottomnav .nav-indicator{left:14px;right:0;background:var(--notch);border-radius:22px 0 0 22px;box-shadow:none;transition:none}
@@ -4889,7 +4889,7 @@ html.dark .rico-tools-menu{background:#1C1C1E;border-color:rgba(255,255,255,.12)
 .rico-tools-head{flex:none;display:grid;gap:8px;padding:4px 4px 8px;border-bottom:1px solid var(--line)}
 .rico-tools-title{display:flex;align-items:center;gap:8px;font-size:.95rem;line-height:1.3}
 .rico-tools-title>span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:8px;background:var(--accent-soft);color:var(--tint)}
-.rico-tools-title svg{display:block;width:15px;height:15px}
+.rico-tools-title svg{display:block;width:15px;height:15px;margin:0}
 .rico-tools-search{position:relative}
 .rico-tools-search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);display:block;width:17px;height:17px;color:var(--ink-soft);pointer-events:none}
 .rico-tools-search .rico-tools-q{-webkit-appearance:none;appearance:none;display:block;width:100%;height:38px;margin:0;padding:0 12px;padding-inline-start:38px;border:1px solid transparent;border-radius:11px}
@@ -5372,10 +5372,13 @@ html.dark .check-row input[type=checkbox]:checked{background:#3C8C6E}
 html.dark .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){background:transparent;color:var(--ink)}
 
 /* Ahmad's top bar: "Ricotta's recipes" where the dollar rate is for everyone else (2026-12-07). */
-.rc-brand-chip{gap:7px;padding:0 13px 0 5px;background:transparent;color:var(--ink);font-weight:650;letter-spacing:-.01em;white-space:nowrap}
-.rc-brand-ic{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent-soft,rgba(52,199,89,.14));color:var(--accent,#1f9d55)}
-.rc-brand-ic svg{width:15px;height:15px}
-.rc-brand-chip b{font-size:15px;font-weight:650}
+/* Ahmad's top bar: the wordmark, like the old Ricotta Orders logo (2026-12-08). */
+.rc-lead{display:flex;align-items:center;gap:10px}
+.rc-wordmark{align-items:flex-end;height:44px;padding:0 4px 11px;font-size:1.5rem;color:var(--deep);pointer-events:none;user-select:none;-webkit-user-select:none}
+.rc-wordmark-sub{margin-inline-start:9px;margin-bottom:.12em;font-family:var(--font);font-size:.6875rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
+body:is(.lang-ku,.lang-ar) .rc-wordmark-sub{letter-spacing:0;font-size:.8125rem;font-weight:700}
+html.dark .rc-wordmark{color:var(--ink)}
+@media (min-width:960px){.rc-wordmark{display:none}.rc-lead:not(:has(.tb-glass)){display:none}}
 /* The item form's extras: measured by volume, and a price written by hand. */
 .rc-extra{display:grid;gap:10px;margin:2px 0 6px}
 .rc-extra:empty{display:none}
@@ -5514,3 +5517,107 @@ html.dark .rc-trend-line{stroke:#8EB69B}html.dark .rc-trend-area,html.dark .rc-t
 .rc-wa:active{transform:scale(.97)}
 .rc-wa svg{width:20px;height:20px}
 @media (min-width:700px){.rc-wa{max-width:360px}}
+
+/* A recipe's photo at the top shows whole (2026-12-08): square on a phone, and on wider screens the whole
+   photo in the middle with a soft blurred copy of it filling the sides. */
+.rc-hero-photo.has-img{position:relative;isolation:isolate;height:auto;aspect-ratio:1}
+.rc-hero-photo.has-img .rc-hero-img{position:relative;width:100%;height:100%;object-fit:contain}
+.rc-hero-photo.has-img .rc-hero-back{position:absolute;inset:-8%;z-index:-1;width:116%;height:116%;object-fit:cover;filter:blur(28px) saturate(1.15);opacity:.9}
+@media (min-width:640px){.rc-hero-photo.has-img{aspect-ratio:auto;height:min(440px,60vh)}}
+
+/* ---------- Top-bar pill B (2026-12-08, Rozh's pick): a small grey label over each number, like an iPhone widget ---------- */
+.tb-glass{height:48px;padding:4px 6px}
+.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{height:40px;padding:0 12px;gap:0;background:transparent;border:0;box-shadow:none;border-radius:999px;color:var(--ink)}
+.tb-stack{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;line-height:1;min-width:0}
+.tb-stack>small{font-size:.6875rem;font-weight:600;letter-spacing:.01em;color:var(--ink-soft);line-height:1.1}
+.tb-line{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.tb-glass .fx-val,.tb-glass .streak-chip b{font-family:var(--font-round);font-size:1rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tb-glass .fx-delta{display:inline-flex;align-items:baseline;gap:2px;font-size:.75rem;font-weight:700;color:var(--fx-ink,var(--ink-soft));font-variant-numeric:tabular-nums}
+.tb-glass .fx-delta i{font-style:normal;font-size:.5625rem;position:relative;top:-.05em}
+.tb-glass .fx-chip.fx-flash .fx-val{animation:fxGlow 1.2s var(--ease-out)}
+@keyframes fxGlow{0%{color:var(--fx-ink,var(--ink))}100%{color:var(--ink)}}
+.tb-flame{display:inline-flex;align-self:center}
+.tb-flame .flame{width:12px;height:15px;margin:0}
+.streak-chip:not(.lit) .tb-flame .flame{--f1:var(--ink-faint);--f2:var(--ink-faint);--f3:var(--ink-faint)}
+.streak-chip.lit .tb-flame .flame{--f1:#FF7A1A;--f2:#FFB23F;--f3:#FFE08A}
+.tb-glass>.chip:not([hidden])+.chip::before{top:11px;bottom:11px;background:var(--line-strong);opacity:.7}
+body:is(.lang-ku,.lang-ar) .tb-stack>small{font-size:.75rem;letter-spacing:0}
+@media(max-width:480px){.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{padding:0 10px}.tb-glass .fx-val,.tb-glass .streak-chip b{font-size:.9375rem}}
+@media(max-width:400px){.tb-glass .fx-delta{display:none}}
+.tb-glass .fx-cur{display:block}
+
+/* ---------- Ricotta Assistant look H (2026-12-08): a word, not a picture ----------
+   A soft green circle with a dark sparkle everywhere the orb was; on a computer the top-bar button also says "Ask". */
+html{--spark-bg:#A9C9B0;--spark-ink:#0B2B26}
+html.dark{--spark-bg:#2F5D4C;--spark-ink:#DAF1DE}
+span.rico-bot.rico-orb.rico-spark{display:inline-grid;place-items:center;background:var(--spark-bg);color:var(--spark-ink);box-shadow:none;overflow:visible}
+span.rico-bot.rico-orb.rico-spark>svg.spark-ic{position:static;inset:auto;width:58%;height:58%;fill:currentColor;transform:none}
+html .rico-hello span.rico-bot.rico-orb.rico-spark{box-shadow:0 0 0 8px color-mix(in srgb,var(--spark-bg) 22%,transparent)}
+.rico-spark .spark-small{transform-origin:6.5px 6px}
+@media (prefers-reduced-motion:no-preference){
+  .rico-msg.bot.streaming .rico-spark .spark-small{animation:sparkTwinkle 1.2s ease-in-out infinite}
+  .rico-msg.bot.streaming .rico-spark .spark-big{transform-origin:14px 12px;animation:sparkTwinkle 1.6s ease-in-out infinite reverse}
+}
+@keyframes sparkTwinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.6}}
+.rico-top-word{display:none}
+.rico-top .rico-badge{z-index:2}
+@media (min-width:960px){
+  .topbar-actions .rico-top{width:auto;height:36px;padding:0 16px 0 12px;gap:7px;display:inline-flex;align-items:center;border-radius:18px;background:var(--spark-bg);color:var(--spark-ink)}
+  .topbar-actions .rico-top span.rico-bot.rico-orb.rico-spark{--size:22px;background:transparent}
+  .topbar-actions .rico-top span.rico-bot.rico-orb.rico-spark>svg.spark-ic{width:100%;height:100%}
+  .rico-top-word{display:inline;font-size:.9375rem;font-weight:700;letter-spacing:-.01em}
+  @media (hover:hover){.topbar-actions .rico-top:hover{background:color-mix(in srgb,var(--spark-bg) 88%,var(--spark-ink))}}
+}
+.topbar-actions{height:48px;padding:6px}
+
+/* Cost over time, redesigned (2026-12-08) */
+.rc-trend{padding:18px 18px 14px}
+.rc-trend-head b{font-size:.8125rem;font-weight:600;color:var(--ink-soft);letter-spacing:0}
+.rc-trend-num{margin:4px 0 14px}
+.rc-trend-num>b{font-size:1.75rem;font-weight:700;letter-spacing:-.02em}
+.rc-trend-chg{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;background:var(--fill);font-size:.75rem;font-weight:600}
+.rc-trend-chg.up{background:color-mix(in srgb,#D70015 10%,transparent)}.rc-trend-chg.down{background:color-mix(in srgb,#1F8A4C 12%,transparent)}
+.rc-trend-plot{position:relative;height:120px;color:var(--accent-strong,#235347)}
+.rc-trend-plot.up{color:#D70015}.rc-trend-plot.down{color:#1F8A4C}
+html.dark .rc-trend-plot{color:#8EB69B}html.dark .rc-trend-plot.up{color:#FF6961}html.dark .rc-trend-plot.down{color:#4CD98A}
+.rc-trend-plot .rc-trend-svg{width:100%;height:100%;overflow:visible}
+.rc-trend-plot .rc-trend-line{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.rc-trend-grid{fill:none;stroke:var(--line);stroke-width:1}
+.rc-trend-base{fill:none;stroke:var(--ink-faint);stroke-width:1;stroke-dasharray:2 4;opacity:.7}
+.rc-trend-plot .rc-trend-dot{position:absolute;right:-5px;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px var(--surface),0 0 0 7px color-mix(in srgb,currentColor 16%,transparent)}
+html.rtl .rc-trend-plot{transform:scaleX(-1)}
+.rc-trend-axis{margin-top:8px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.rc-trend-plot .rc-trend-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:rcTrendDraw 900ms cubic-bezier(.22,1,.36,1) 80ms forwards}.rc-trend-plot .rc-trend-dot{animation:rcTrendDot 300ms ease-out 800ms backwards}}
+@keyframes rcTrendDraw{to{stroke-dashoffset:0}}
+@keyframes rcTrendDot{from{transform:scale(0)}}
+
+/* Recipe swipe: Frosted coverflow (2026-12-08, Rozh's pick C) */
+.rc-flow{position:relative;overflow:hidden;margin:0 calc(var(--page-x,16px) * -1);padding:6px var(--page-x,16px) 0}
+.rc-flow .rc-stack{max-width:min(340px,72vw);margin:4px auto 0;perspective:1100px;touch-action:pan-y}
+.rc-flow .rc-stack-card{transition:none;transform-origin:50% 50%;will-change:transform}
+.rc-flow .rc-stack-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--fog,0);
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.2)}
+html.dark .rc-flow .rc-stack-card::after{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03))}
+.rc-flow .rc-stack-card .rc-thumb{box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
+.rc-flow-dots{position:relative;width:max-content;margin:16px auto 26px;height:24px;padding:0 9px;display:flex;align-items:center;gap:8px;border-radius:12px;
+  background:color-mix(in srgb,var(--surface) 60%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 .5px var(--line),0 4px 14px -6px rgba(0,0,0,.2)}
+.rc-flow-dots i{width:6px;height:6px;border-radius:3px;background:var(--ink-faint);opacity:.5}
+.rc-flow-blob{position:absolute;top:9px;height:6px;border-radius:3px;background:var(--accent-strong,#235347)}
+html.dark .rc-flow-dots{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px -6px rgba(0,0,0,.5)}
+html.dark .rc-flow-blob{background:#8EB69B}
+.rc-flow+.rc-stack-count{margin-top:-14px}
+
+/* Recipe cards: name and price on the photo (2026-12-08), no grey box on hover */
+.rc-card-art{overflow:hidden;border-radius:var(--r-photo,22px)}
+.rc-two .rc-card-art{border-radius:18px}
+.rc-card-over{position:absolute;inset:auto 0 0;z-index:1;align-items:flex-end;padding:56px 16px 14px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.18) 35%,rgba(0,0,0,.62));color:#fff;pointer-events:none}
+.rc-card-over .rc-rrow-name{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.35);overflow-wrap:anywhere}
+.rc-card-over .rc-card-price small{color:rgba(255,255,255,.82)}
+.rc-card-over .rc-card-price b{color:#fff}
+.rc-two .rc-card-over{padding:40px 10px 10px;flex-direction:column;align-items:flex-start;gap:0}
+.rc-card .rc-li-main:empty{display:none}
+@media (hover:hover){
+  button.rc-li.rc-card:hover{background:transparent}
+  .rc-card .rc-thumb{transition:transform .5s cubic-bezier(.22,1,.36,1),filter .3s ease}
+  button.rc-card:hover .rc-thumb{transform:scale(1.03);filter:brightness(1.04)}
+}

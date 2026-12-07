@@ -47,7 +47,7 @@ function streakRing(n, size, stroke){
 function streakNow(){ return state.streak || {count:0, best:0, lit:false, alive:false, recoverable:0}; }
 function renderStreakChip(s = streakNow()){
   const n = s.count;
-  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="streak-coin">${renderStreakMark()}</span><b>${n}</b></button>`;
+  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="tb-stack"><small>${esc(t('tbStreak'))}</small><span class="tb-line"><span class="tb-flame">${renderStreakMark()}</span><b>${n}</b></span></span></button>`;
 }
 function paintStreakChip(pop){
   const old = document.getElementById('streakChip');
@@ -78,7 +78,7 @@ function renderFxChip(){
   const ref = d.last ?? d.day, dir = fxDir(ref), ch = ref?.change || 0;
   const sign = dir === 'up' ? '+' : dir === 'down' ? '−' : '';
   return `<button type="button" class="chip fx-chip ${dir}${d.stale ? ' stale' : ''}" id="fxChip" dir="ltr" aria-label="${esc(t('fxChipLabel')(fxNum(d.rate), dir === 'flat' ? '' : sign + fxNum(Math.abs(ch))))}">
-    <span class="fx-badge" aria-hidden="true">${dir === 'flat' ? '–' : fxArrow(dir)}</span><span class="fx-cur">$100</span><span class="fx-sep" aria-hidden="true">=</span><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta">${sign}${esc(fxNum(Math.abs(ch)))}</span>` : ''}</button>`;
+    <span class="tb-stack"><small class="fx-cur">$100</small><span class="tb-line"><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta"><i aria-hidden="true">${dir === 'up' ? '▲' : '▼'}</i>${esc(fxNum(Math.abs(ch)))}</span>` : ''}</span></span></button>`;
 }
 function paintFxChip(changed){
   const old = document.getElementById('fxChip');
