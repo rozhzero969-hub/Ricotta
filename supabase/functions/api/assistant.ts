@@ -2177,7 +2177,8 @@ export function cleanTitle(raw: unknown): string | null {
   let s = String(raw ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
   s = s.replace(/^(title|name|عنوان|ناونیشان)\s*[:：]\s*/i, "").replace(/[\p{Extended_Pictographic}️]/gu, "")
     .replace(/[—–]/g, " ").replace(/^["'«»“”‘’`*#\s]+|["'«»“”‘’`*#\s.!?؟،,;:]+$/g, "").replace(/\s+/g, " ").trim();
-  if (!s || s.length > 48 || s.split(" ").length > 7) return null;
+  // Short enough for the sidebar beside a name tag (2026-12-08, Rozh): about 26 characters, 4 words.
+  if (!s || s.length > 28 || s.split(" ").length > 4) return null;
   return s;
 }
 export async function chatTitle(db: any, body: any) {
@@ -2185,7 +2186,14 @@ export async function chatTitle(db: any, body: any) {
   if (!question) return { title: null };
   const lang = body?.lang === "ku" ? "Kurdish (Sorani, Arabic script)" : body?.lang === "ar" ? "Arabic" : "English";
   const k = await config(db, true);
-  const prompt = `Name this chat like a chat app does: 2 to 5 words about its topic, in ${lang}. Only the name: no quotes, no full stop, no emoji.\n\nQuestion: ${question}\n\nAnswer: ${answer}`;
+  // Like ChatGPT and Claude (2026-12-08, Rozh): say what the chat is about, never repeat the message.
+  const prompt = `Give this chat a short title, like ChatGPT or Claude does in its sidebar.
+Rules: 1 to 3 words, at most 24 characters, in ${lang}. Describe the topic; never copy or translate the person's message word for word. A hello or small talk is a greeting. Only the title: no quotes, no full stop, no emoji.
+Examples: "hi" -> Greeting; "hi i miss u" -> Friendly hello; "ok" -> Quick reply; "how much cheese did we order this week" -> Cheese orders; "check the december invoices" -> December invoices; "چەند شیر ماوە" -> بڕی شیر; "سڵاو" -> سڵاوکردن.
+
+Question: ${question}
+
+Answer: ${answer}`;
   const tries: (() => Promise<string | null>)[] = [];
   if (k.geminiKey) tries.push(async () => {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODEL}:generateContent`, {

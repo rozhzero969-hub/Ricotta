@@ -19,7 +19,7 @@ function fixture() {
     ricoAsk:text=>asked.push(text),
     ricoStop(){ c.rico.abort?.abort(); },
     ricoOrderIntent:()=>false, ricoHistoryForServer:()=>[], ricoAutoOrder:()=>false,
-    ricoPaintMessage(){}, ricoPaintHeadFace(){}, ricoSaveSoon(){},
+    ricoPaintMessage(){}, ricoPaintHeadFace(){}, ricoSaveSoon(){}, ricoTitleCopied:()=>false, ricoRenameOld(){},
     requestAnimationFrame:()=>1, cancelAnimationFrame(){},
     apiCached:(...a)=>c.api(...a), offlineBlocked:()=>false, appOffline:()=>false,
   });

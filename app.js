@@ -1358,7 +1358,7 @@ const GLASS_SCALE = 1.2;
 /* ============ Switches you can slide ============
    Record's filters, Manage's sections and the small switches share one look: a highlight sits
    under the chosen part and glides to the next one you tap. */
-const SEG_ROWS = '.record-filters,.manage-sections,.pill-seg';
+const SEG_ROWS = '.manage-sections,.pill-seg';   // Record's filters are chips (2026-12-08)
 const segPills = seg=>[...seg.querySelectorAll('.tab-pill,.manage-section,.pill-seg-btn')];
 const segIsOn = el=>el.classList.contains('active') || el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true';
 const segs = ()=>[...document.querySelectorAll(SEG_ROWS)].filter(seg=>seg.classList.contains('seg'));
@@ -3564,7 +3564,8 @@ function renderHistory(){
 }
 function renderOrderHistory(){
   const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
-  const tools = wipeBanner() + `<div class="hist-tools">
+  // Header, 2026-12-08 (Rozh): three small chips in one row that scrolls, not three big buttons.
+  const tools = wipeBanner() + `<div class="hist-tools hist-chips">
     <button type="button" class="btn btn-ghost hist-report-btn" id="reportOpen" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V6"/></svg><span>${esc(t('reportOpen'))}</span></button>
     <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
     ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
@@ -3694,10 +3695,11 @@ function renderRecord(){
     ...(state.views.includes('recipes') ? [{id:'recipes', label:t('recipesTitle')}] : []),
     ...(state.views.includes('receipts') || state.views.includes('transfers') ? [{id:'rico', label:t('ricoName')}] : [])
   ];
-  const filterHtml = `<div class="record-filters glass" role="group">${filters.map(f=>`
+  const filterHtml = `<div class="record-filters rec-chips" role="group">${filters.map(f=>`
     <button class="tab-pill ${state.recordFilter===f.id?'active':''}" aria-pressed="${state.recordFilter===f.id}" data-recfilter="${f.id}">${f.label}</button>`).join('')}</div>`;
-  if(state.recordFilter === 'rico') return `<div class="action-row"><div class="section-title grow" id="recordCount">${esc(t('rrRicoActivity'))}</div>
-      <button class="btn btn-ghost" id="recRefreshBtn">${ICON_REFRESH} ${esc(t('refresh'))}</button></div>${filterHtml}<div id="recordResults">${renderRicoActivity()}</div>`;
+  // Header, 2026-12-08 (Rozh): filters as chips, the count small, Refresh a round button, nothing doubled.
+  const refreshBtn = `<button type="button" class="icon-btn list-tool-btn" id="recRefreshBtn" aria-label="${esc(t('refresh'))}" title="${esc(t('refresh'))}">${ICON_REFRESH}</button>`;
+  if(state.recordFilter === 'rico') return `${filterHtml}<div class="list-head"><span class="list-caption" id="recordCount">${esc(t('rrRicoActivity'))}</span>${refreshBtn}</div><div id="recordResults">${renderRicoActivity()}</div>`;
   const rows = state.activity
     .filter(a => (state.recordFilter==='all' || a.type===state.recordFilter || (state.recordFilter==='recipes' && (a.type==='recipe' || a.type==='ingredient'))) && catalogMatches(recordSearchFields(a)))
     .sort((a,b)=> new Date(b.ts) - new Date(a.ts));
@@ -3723,12 +3725,8 @@ function renderRecord(){
       <div class="rec-meta">${dt} \u00b7 ${who}</div>
     </div>`;
   }).join('');
-  return `
-    <div class="action-row">
-      <div class="section-title grow" id="recordCount">${esc(t('record'))} (${rows.length})</div>
-      <button class="btn btn-ghost" id="recRefreshBtn">${ICON_REFRESH} ${esc(t('refresh'))}</button>
-    </div>
-    ${wipeBanner()}${filterHtml}${renderCatalogSearch()}
+  return `${wipeBanner()}${filterHtml}<div class="list-toolbar">${renderCatalogSearch()}${refreshBtn}</div>
+    <div class="list-head"><span class="list-caption" id="recordCount">${esc(t('recordChangesN')(rows.length))}</span></div>
     <div id="recordResults">${cards || emptyState(t(state.catalogQuery?.trim()?'catalogNoResults':'recordEmpty'))}
     ${rows.length > state.recordLimit ? `<button class="btn btn-ghost" id="recMoreBtn">${esc(t('loadMoreRecord'))}</button>` : ''}</div>`;
 }
@@ -3976,14 +3974,14 @@ function renderItemsAdmin(){
   const sw = split ? `<div class="pill-seg manage-kind" role="radiogroup" aria-label="${esc(t('itemKindLabel'))}">${['food','expense'].map(k=>`<button type="button" class="pill-seg-btn" role="radio" aria-checked="${k === kind}" data-mkind="${k}">${k === 'expense' ? ICON_EXPENSE : ICON_FOOD}<span>${esc(t(k === 'expense' ? 'kindExpenses' : 'kindFood'))}</span><span class="seg-count">${count(k)}</span></button>`).join('')}</div>` : '';
   const toLink = state.items.filter(i=>!i.stockItem).length + (stockOptions ? state.items.filter(i=>stockDoubt(i)).length : 0);
   const more = [...(edit ? ['import'] : []), ...(canDo('exports') ? ['export'] : [])];
-  return `${sw}
-    <div class="action-row manage-actions">
-      ${edit ? `<button class="btn btn-primary add-btn" id="itemAddBtn">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>
-      <button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
+  // Header, 2026-12-08 (Rozh): search and Add on one line; Food / Expenses, Link stock items and More
+  // on a quieter line under it; no big full-width button.
+  const tools = `${edit ? `<button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
       ${more.length === 1 && more[0] === 'export' ? `<button class="btn btn-ghost" data-export="items">${ICON_SHEET}<span>${esc(t('exportBtn'))}</span></button>`
-        : more.length ? `<button class="btn btn-ghost manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}
-    </div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    ${renderCatalogSearch()}<div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
+        : more.length ? `<button class="icon-btn list-tool-btn manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}`;
+  return `<div class="list-toolbar">${renderCatalogSearch()}${edit ? `<button class="btn btn-primary add-btn list-add" id="itemAddBtn">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>` : ''}</div>
+    <div class="manage-sub">${sw}<span class="manage-sub-tools">${tools}</span></div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
+    <div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
 }
 /* More, in Manage, Items: Import from Excel / CSV and Export, in a small sheet. */
 function openItemsMore(){

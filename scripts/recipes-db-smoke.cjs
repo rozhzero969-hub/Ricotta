@@ -29,9 +29,9 @@ await db.exec("insert into app_recipe_ingredients(id,name,stock_item,unit) value
 await assert.rejects(db.exec("insert into app_recipe_ingredients(id,name,stock_item,unit) values('00000000-0000-4000-8000-0000000000f2','Ice','','ml')"));
 await db.exec("delete from app_recipe_ingredients where id='00000000-0000-4000-8000-0000000000f1'");
 await db.exec("insert into app_recipe_ingredients(id,name,stock_item,unit) values('00000000-0000-4000-8000-000000000003','Eggs','Eggs','pcs'); update app_recipes set data='{\"lines\":[{\"ingredient\":\"00000000-0000-4000-8000-000000000003\",\"qty\":1,\"unit\":\"pcs\"}]}' where id='00000000-0000-4000-8000-000000000002';");
-// Ingredients have a category (2026-11-16), empty unless Ahmad picks one, at most 60 letters.
+// Ingredients have a category (2026-11-16), empty unless Ahmad picks one; up to 300 letters since own-price items keep their buying format there (2026-12-08).
 assert.equal((await q("select category from app_recipe_ingredients where id='00000000-0000-4000-8000-000000000003'"))[0].category,'');
-await assert.rejects(()=>db.exec("update app_recipe_ingredients set category=repeat('x',61) where id='00000000-0000-4000-8000-000000000003';"));
+await assert.rejects(()=>db.exec("update app_recipe_ingredients set category=repeat('x',301) where id='00000000-0000-4000-8000-000000000003';"));
 // The clean-up migration runs again without harm (it only deletes the recipe book's own rows).
 await db.exec(fs.readFileSync('supabase/migrations/20261116220000_recipes_simple.sql','utf8'));
 assert.equal((await q("select count(*)::int as n from app_recipes"))[0].n,0);assert.equal((await q("select count(*)::int as n from app_recipe_ingredients"))[0].n,0);

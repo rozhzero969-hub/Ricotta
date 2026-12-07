@@ -436,26 +436,19 @@ function reportPeriod(key){
   return {...d, key, title:monthLabel(key), hint:t('reportGradeHint')(d.days, elapsed), past:m};
 }
 const reportCount = n=>Number(n).toLocaleString(intlLocale());
+/* Order activity (redesigned 2026-12-08, Rozh): a small column for every day so far this month (today
+   darker), or, for a past month, one for each weekday. The numbers sit in each column's label for screen readers. */
 function reportActivity(d){
   if(!d.orders) return '';
-  const segments = [];
-  if(d.live){
-    for(let start = 0; start < d.elapsed; start += 7){
-      const end = Math.min(start + 7, d.elapsed);
-      const count = d.daily.slice(start, end).reduce((sum, n)=>sum + n, 0);
-      segments.push([start + 1 === end ? reportCount(end) : reportCount(start + 1) + '–' + reportCount(end), count]);
-    }
-  }else{
-    (d.byWeekday || []).forEach((count, day)=>segments.push([weekdayName(day), count]));
-  }
-  if(!segments.some(([, n])=>n > 0)) return '';
-  const max = Math.max(...segments.map(([, n])=>n));
+  const cols = d.live ? d.daily.slice(0, d.elapsed).map((n, i)=>({n, label:reportCount(i + 1), tip:t('reportDailyOrders')(reportCount(i + 1), reportCount(n)), now:i === d.elapsed - 1}))
+    : (d.byWeekday || []).map((n, day)=>({n, label:weekdayName(day).slice(0, 3), tip:weekdayName(day) + ': ' + reportCount(n)}));
+  if(!cols.some(c=>c.n > 0)) return '';
+  const max = Math.max(...cols.map(c=>c.n)), many = cols.length > 10;
+  const axis = many ? [cols[0], cols[Math.floor((cols.length - 1) / 2)], cols.at(-1)].map(c=>`<span>${esc(c.label)}</span>`).join('') : '';
   return `<section class="report-overview-panel report-overview-activity" aria-labelledby="reportActivityTitle"><h3 id="reportActivityTitle">${esc(t('reportActivity'))}</h3>
-    <p class="report-overview-caption">${esc(t(d.live ? 'reportByDateRange' : 'reportByWeekday'))}</p>
-    <ul class="report-overview-bars" role="list">${segments.map(([label, n])=>`<li><bdi>${esc(label)}</bdi><i aria-hidden="true"><i style="--report-share:${Math.round(n / max * 100)}%"></i></i><b>${esc(reportCount(n))}</b></li>`).join('')}</ul>
-    ${d.live ? `<details class="report-overview-daily"><summary>${esc(t('reportDailyDetail'))}</summary>
-      <ul role="list">${d.daily.slice(0, d.elapsed).map((n, i)=>`<li>${esc(t('reportDailyOrders')(reportCount(i + 1), reportCount(n)))}</li>`).join('')}</ul>
-    </details>` : ''}
+    <p class="report-overview-caption">${esc(t(d.live ? 'reportEachDay' : 'reportByWeekday'))}</p>
+    <ul class="rp-cols${many ? ' many' : ''}" role="list">${cols.map(c=>`<li class="${c.n ? '' : 'zero'}${c.now ? ' now' : ''}" title="${esc(c.tip)}"><span class="sr-only">${esc(c.tip)}</span><i aria-hidden="true" style="--h:${c.n ? Math.max(8, Math.round(c.n / max * 100)) : 4}%">${!many && c.n ? `<b>${esc(reportCount(c.n))}</b>` : ''}</i>${many ? '' : `<small aria-hidden="true">${esc(c.label)}</small>`}</li>`).join('')}</ul>
+    ${many ? `<div class="rp-axis" aria-hidden="true">${axis}</div>` : ''}
   </section>`;
 }
 function reportObservations(d, pulse){
@@ -468,15 +461,16 @@ function reportObservations(d, pulse){
   const fact = d.live ? funFact() : '';
   if(!facts.length && !notes.length && !fact) return '';
   return `<section class="report-overview-panel report-overview-insights" aria-labelledby="reportInsightsTitle"><h3 id="reportInsightsTitle">${esc(t('reportWorth'))}</h3>
-    ${facts.length ? `<dl class="report-overview-values">${facts.map(([label, val])=>`<div><dt>${esc(label)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>` : ''}
+    ${facts.length ? `<dl class="report-overview-values rp-tiles">${facts.map(([label, val])=>`<div><dt>${esc(label)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>` : ''}
     ${notes.length ? `<ul class="report-overview-notes">${notes.map(note=>`<li dir="auto">${esc(note)}</li>`).join('')}</ul>` : ''}
     ${fact ? `<div class="report-overview-fact"><b>${esc(t('funFactTitle'))}</b><p dir="auto">${esc(fact)}</p></div>` : ''}
   </section>`;
 }
 function reportRanking(title, rows){
   if(!rows.length) return '';
-  return `<section class="report-overview-panel"><h3>${esc(t(title))}</h3><ol class="report-overview-ranking" role="list">
-    ${rows.map(([name, n], i)=>`<li><span class="report-overview-rank" aria-hidden="true">${esc(reportCount(i + 1))}</span><span dir="auto">${esc(name)}</span><b>${esc(reportCount(n))}</b></li>`).join('')}
+  const max = Math.max(1, ...rows.map(([, n])=>Number(n) || 0));
+  return `<section class="report-overview-panel"><h3>${esc(t(title))}</h3><ol class="report-overview-ranking rp-rank" role="list">
+    ${rows.map(([name, n], i)=>`<li style="--w:${Math.round((Number(n) || 0) / max * 100)}%"><span class="report-overview-rank" aria-hidden="true">${esc(reportCount(i + 1))}</span><span dir="auto">${esc(name)}</span><b>${esc(reportCount(n))}</b></li>`).join('')}
   </ol></section>`;
 }
 let reportKey = 'now';

@@ -1055,7 +1055,9 @@ function recipeMenu(row, actions){
   const rect = src.getBoundingClientRect(), layer = document.createElement('div');
   layer.id = 'ctxLayer'; layer.className = 'ctx-layer';
   const menuH = actions.length * 44 + 16, below = rect.bottom + 12 + menuH < window.innerHeight - 40;
-  const side = isRtl() ? `left:${Math.max(12, rect.left)}px` : `right:${Math.max(12, window.innerWidth - rect.right)}px`;
+  // Kept inside the window, even a narrow one beside another window (2026-12-08, Rozh).
+  const menuW = Math.min(250, window.innerWidth - 24), want = isRtl() ? rect.left : rect.right - menuW;
+  const side = `left:${Math.round(Math.max(12, Math.min(window.innerWidth - menuW - 12, want)))}px;width:${menuW}px`;
   layer.innerHTML = `<div class="ctx-scrim"></div>
     <div class="ctx-preview rc-ctx-preview" style="top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px"></div>
     <div class="ctx-menu ${below ? '' : 'up'}" role="menu" style="${below ? `top:${rect.bottom + 12}px` : `top:${Math.max(12, rect.top - 12 - menuH)}px`};${side}">
@@ -1194,9 +1196,26 @@ async function recipePhotoDelete(id){
   recipeBook.photos = null; recipeBook.raw = null;
   recipeLoad();
 }
+/* Copy image (2026-12-08, Rozh): the photo goes to the clipboard as a PNG, to paste in WhatsApp or a
+   document. The clipboard is asked at once, in the tap, with the picture still loading (Safari needs that). */
+function recipeCopyImage(url){
+  if(!url || !navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined'){ toast(rt('copyImageFailed'), 'error'); return; }
+  const png = (async()=>{
+    const res = await fetch(photoSrc(url), {mode:'cors'});
+    if(!res.ok) throw new Error('photo ' + res.status);
+    const bmp = await window.createImageBitmap(await res.blob());
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    return await new Promise((ok, no)=>c.toBlob(b=>b ? ok(b) : no(new Error('png')), 'image/png'));
+  })();
+  navigator.clipboard.write([new window.ClipboardItem({'image/png':png})])
+    .then(()=>{ haptic('success'); toast(rt('imageCopied')); })
+    .catch(e=>{ console.warn('Copy image failed', e); toast(rt('copyImageFailed'), 'error'); });
+}
+const recipePhotoUrl = id=>id ? recipeBook.photos?.list?.find(p=>p.id === id)?.url : (recipeBook.photos?.list?.[0]?.url || recipeBook.data?.covers?.[recipeBook.id]);
 function recipePhotoMenu(el){
   const id = el.dataset.rcPhoto;
-  recipeMenu(el, [['view', rt('viewPhoto'), ICON_SEARCH, false, ()=>recipePhotoView(id)], ['delete', t('delete'), ICON_DELETE, true, ()=>recipePhotoDelete(id)]]);
+  recipeMenu(el, [['view', rt('viewPhoto'), ICON_SEARCH, false, ()=>recipePhotoView(id)], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl(id))], ['delete', t('delete'), ICON_DELETE, true, ()=>recipePhotoDelete(id)]]);
 }
 /* Photos stay in their saved positions. Tap to view; right-click or hold for options. */
 function recipeBindPhotos(){
@@ -1209,7 +1228,7 @@ function recipeBindPhotos(){
   if(hero){
     const view = ()=>recipePhotoView();
     hero.onclick = view;
-    recipeHold(hero, el=>recipeMenu(el,[['view',rt('viewPhoto'),ICON_SEARCH,false,view]]));
+    recipeHold(hero, el=>recipeMenu(el,[['view',rt('viewPhoto'),ICON_SEARCH,false,view], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl())]]));
   }
 
 }

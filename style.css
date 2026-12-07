@@ -5683,3 +5683,112 @@ html.dark .rc-prow-keep{color:#FFB340}
 .rc-ppct.amber{background:rgba(255,149,0,.14);color:#B25000}
 .rc-ppct.red{background:rgba(255,59,48,.12);color:#D70015}
 html.dark .rc-ppct.green{color:#30D158}html.dark .rc-ppct.amber{color:#FFB340}html.dark .rc-ppct.red{color:#FF6961}
+
+/* Headers of Manage, Record and History, 2026-12-08 (Rozh): one calm toolbar per list. Search with its
+   main action beside it; filters as chips that scroll; the counts small and grey. Nothing slides. */
+.list-toolbar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.list-toolbar .list-search{flex:1 1 auto;min-width:0}
+.list-toolbar .catalog-search{margin:0}
+.list-toolbar .search-count:empty{display:none}
+.list-tool-btn{flex:none;width:var(--ctl-h,44px);height:var(--ctl-h,44px);border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--ink);border:0;padding:0}
+.list-tool-btn svg{width:18px;height:18px}
+.list-add{flex:none;min-height:var(--ctl-h,44px)!important;height:var(--ctl-h,44px);padding:0 18px;border-radius:999px;font-size:.9375rem;white-space:nowrap}
+.list-add svg{width:16px;height:16px}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 4px 12px}
+.list-caption{font-size:.8125rem;font-weight:500;color:var(--ink-soft);text-transform:none}
+.rec-chips,.hist-chips{display:flex;flex-wrap:nowrap;gap:8px;margin:0 0 12px;padding:0;overflow-x:auto;scrollbar-width:none;background:none;border-radius:0;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+html.rtl :is(.rec-chips,.hist-chips){-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(270deg,#000 calc(100% - 24px),transparent)}
+:is(.rec-chips,.hist-chips)::-webkit-scrollbar{display:none}
+.record-filters.rec-chips .tab-pill{flex:none;height:34px;min-width:0;padding:0 14px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;box-shadow:none}
+.record-filters.rec-chips .tab-pill.active{background:var(--accent-strong,#235347);color:#fff;font-weight:600}
+html.dark .record-filters.rec-chips .tab-pill.active{background:#8EB69B;color:#0B2B26}
+.hist-chips .btn{flex:none;height:34px;min-height:34px;padding:0 14px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;gap:6px}
+.hist-chips .btn svg,.hist-chips .btn .rico-orb{width:16px;height:16px;flex:none}
+.manage-sub{display:flex;align-items:center;gap:10px;margin:0 0 6px;flex-wrap:wrap}
+.manage-sub .manage-kind{width:auto;max-width:none;margin:0;flex:0 1 auto}
+.manage-sub .manage-kind .pill-seg-btn{flex:0 0 auto;min-width:0;height:30px;padding:0 12px;font-size:.8125rem}
+.manage-sub .manage-kind .pill-seg-btn svg{width:14px;height:14px}
+.manage-sub-tools{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+.manage-sub-tools .manage-link-btn{height:34px;min-height:34px;padding:0 12px;border-radius:999px;font-size:.8125rem;gap:6px;background:var(--surface)}
+.manage-sub-tools .manage-link-btn svg{width:15px;height:15px}
+.manage-sub-tools .btn-count{min-width:20px;height:20px;padding:0 6px;border-radius:10px;font-size:.75rem;display:inline-grid;place-items:center;background:var(--fill)}
+.manage-sub-tools .list-tool-btn{width:34px;height:34px;background:var(--surface)}
+.manage-sub-tools .list-tool-btn svg{width:16px;height:16px}
+@media (max-width:540px){
+  .list-add span{display:none}.list-add{width:var(--ctl-h,44px);padding:0;justify-content:center}
+  .manage-sub .manage-kind{width:auto}
+  .manage-sub .manage-kind .pill-seg-btn{flex:0 0 auto}
+}
+.manage-nav{margin:0 0 14px}
+.manage-nav+.list-toolbar,.manage-nav+*>.list-toolbar:first-child{margin-top:0}
+@media (max-width:540px){
+  .manage-sub{flex-wrap:nowrap}
+  .manage-sub-tools .manage-link-btn span:not(.btn-count){display:none}
+  .manage-sub-tools .manage-link-btn{padding:0 10px}
+}
+
+/* History order card, 2026-12-08 (Rozh): the time and who on top, each supplier's items in a soft inset
+   box (no deep indent), and Send again as a small pill at the end. */
+.hist-card{padding:16px 16px 14px}
+.hist-top{margin-bottom:6px}
+.hist-date b{font-size:1.125rem;font-weight:700;letter-spacing:-.01em}
+.hist-entry{padding:10px 0 0;border-top:0}
+.hist-supplier{font-size:.8125rem;font-weight:600;color:var(--ink-soft);margin:0 4px 6px}
+.hist-lines{margin:0;padding:2px 14px;padding-inline:14px;border-radius:14px;background:var(--bg,#F2F2F7)}
+html.dark .hist-lines{background:rgba(255,255,255,.06)}
+.hist-lines li{padding:10px 0;font-size:.9375rem}
+.hist-lines li+li{border-top:.5px solid var(--line)}
+.hist-lines b{font-weight:600}
+.hist-actions{margin-top:12px;padding-top:0;border-top:0;justify-content:flex-end}
+.hist-actions .icon-btn.danger{order:-1;margin-inline-start:0;margin-inline-end:auto;width:36px;height:36px;border-radius:50%;background:var(--bg,#F2F2F7);color:var(--red)}
+.hist-again,.hist-undo{min-height:36px;height:36px;padding:0 16px;border-radius:999px;font-size:.875rem;font-weight:600}
+.hist-again{background:var(--accent-soft,#E3EFE7);color:var(--accent-strong,#235347)}
+html.dark .hist-again{background:rgba(142,182,155,.16);color:#8EB69B}
+
+/* Monthly report, 2026-12-08 (Rozh: "redesign this"). Calm: no gradient or ruled grid, the month and its
+   three numbers as tiles, a column per day, ranked lists with a soft bar behind each name. */
+.report-full-in{width:min(100%,860px)}
+.report-full-top{border-bottom:0;padding-block:0 6px}
+.report-overview-brand{color:var(--ink);font-size:1.0625rem;font-weight:700}
+.report-overview-period select{height:40px;border:0;border-radius:999px;background:var(--surface);padding-inline:14px}
+.report-full-close{height:40px;width:40px;border:0;background:var(--surface)}
+.report-overview-summary{margin-block:14px 16px;border:0;border-radius:24px;background:var(--surface)}
+.report-overview-intro{padding:22px 22px 6px;background:none}
+[dir=rtl] .report-overview-intro{background:none}
+.report-full-title{font-size:clamp(1.75rem,6vw,2.6rem)}
+.report-overview-intro p{font-size:.9375rem}
+.report-overview-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px 16px;border-top:0}
+.report-overview-metrics>div{padding:12px 14px;border-radius:16px;background:var(--bg)}
+.report-overview-metrics>div+div{border-inline-start:0}
+.report-overview-metrics dd{font-size:clamp(1.4rem,5vw,1.9rem)}
+.report-overview-metrics dt{font-size:.8125rem;line-height:1.25}
+html.dark .report-overview-metrics>div{background:rgba(255,255,255,.06)}
+.report-overview-grid{gap:14px}
+.report-overview-panel{border:0;border-radius:22px;padding:18px 18px 16px}
+.report-overview-panel h3,.report-overview-panel .report-sec-title{font-size:1.0625rem;font-weight:700;margin:0;letter-spacing:-.005em}
+.report-overview-panel .report-sec{margin:0}
+.report-overview-panel .report-sec-title{margin-bottom:8px}
+.report-overview-activity{grid-column:1/-1}
+.rp-cols{display:flex;align-items:flex-end;gap:4px;height:132px;margin:16px 0 0;padding:0;list-style:none}
+.rp-cols li{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.rp-cols i{position:relative;display:block;width:100%;max-width:34px;height:var(--h);border-radius:6px;background:color-mix(in srgb,var(--accent-strong,#235347) 55%,transparent);transition:height .4s var(--ease-out)}
+.rp-cols.many i{max-width:none;border-radius:4px}
+.rp-cols li.zero i{background:var(--fill)}
+.rp-cols li.now i{background:var(--accent-strong,#235347)}
+html.dark .rp-cols i{background:rgba(142,182,155,.55)}html.dark .rp-cols li.now i{background:#8EB69B}html.dark .rp-cols li.zero i{background:var(--fill)}
+.rp-cols b{position:absolute;bottom:100%;inset-inline:0;margin-bottom:3px;text-align:center;font-size:.75rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rp-cols small{font-size:.75rem;color:var(--ink-soft)}
+.rp-axis{display:flex;justify-content:space-between;margin-top:6px;font-size:.75rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.rp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:12px 0 0}
+.rp-tiles div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:0;border-radius:14px;background:var(--bg)}
+html.dark .rp-tiles div{background:rgba(255,255,255,.06)}
+.rp-tiles dt{font-size:.75rem}
+.rp-tiles dd{order:2;text-align:start;font-size:.9375rem;font-weight:650}
+.report-overview-fact{background:none;padding:12px 2px 0;border-top:.5px solid var(--line);border-radius:0}
+.rp-rank li{position:relative;isolation:isolate;padding:9px 10px;border-radius:10px;align-items:center}
+.rp-rank li+li{border-top:0;margin-top:4px}
+.rp-rank li::before{content:"";position:absolute;z-index:-1;inset-block:0;inset-inline-start:0;width:var(--w);border-radius:10px;background:color-mix(in srgb,var(--accent-strong,#235347) 10%,transparent)}
+html.dark .rp-rank li::before{background:rgba(142,182,155,.14)}
+.report-overview-footer{border-top:0;padding:16px 18px;border-radius:22px;background:var(--surface)}
+.rp-cols b{font-style:normal}.rp-cols i{font-style:normal}

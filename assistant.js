@@ -2092,10 +2092,23 @@ function ricoUndo(mi, id){
    reopened chat can no longer be pressed: the data may have changed since. */
 let ricoSaveTimer = 0;
 const ricoWriting = new Map();
-function ricoChatTitle(){
-  const first = rico.messages.find(m=>m.role === 'user');
-  return first ? ricoClean(first.text).replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+/* Until the AI names a chat (or if it can't): a short guess, never the whole message (2026-12-08, Rozh).
+   A hello is "Greeting"; anything else keeps its first few words, short enough for the sidebar. */
+const RICO_HELLO = /^(h+i+|hello|hey+|hiya|yo|sup|salam|salaam|slaw|slm|good (morning|afternoon|evening|night)|سڵاو|سلاو|سلام|السلام عليكم|مرحبا|اهلا|أهلا|هلا|هلو|بەیانی باش|ئێوارە باش|صباح الخير|مساء الخير)[\s!.?؟,،]*$/i;
+const RICO_THANKS = /^(thanks?( you)?|thx|ty|سوپاس|زۆر سوپاس|شكرا|شكراً)[\s!.?؟,،]*$/i;
+function ricoGuessTitle(text){
+  const s = ricoClean(String(text || '')).replace(/\s+/g, ' ').trim();
+  if(!s) return '';
+  if(RICO_HELLO.test(s)) return t('ricoTitleGreeting');
+  if(RICO_THANKS.test(s)) return t('ricoTitleThanks');
+  let out = '';
+  for(const w of s.split(' ')){ if((out + ' ' + w).trim().length > 24 || out.split(' ').length >= 4) break; out = (out + ' ' + w).trim(); }
+  return (out || s.slice(0, 24)).replace(/[\s.,،!?؟:;]+$/, '');
 }
+const ricoFirstAsk = messages=>ricoClean((messages || []).find(m=>m.role === 'user')?.text || '').replace(/\s+/g, ' ').trim();
+/* A saved name that is only the first message copied (how chats were named before): not a real name. */
+const ricoTitleCopied = (title, messages)=>{ const q = ricoFirstAsk(messages), x = String(title || '').trim(); return !!x && !!q && (x === q.slice(0, 80) || x === q || x === ricoGuessTitle(q)); };
+function ricoChatTitle(){ return ricoGuessTitle(ricoFirstAsk(rico.messages)); }
 function ricoSerialize(){
   return rico.messages.filter(m=>!m.streaming && (m.role === 'user' || m.text || (m.proposals||[]).length || m.error || m.receipt)).slice(-200).map(m=>{
     const out = {role:m.role, text:m.text || '', ts:m.ts || Date.now()};
@@ -2147,6 +2160,35 @@ async function ricoNameChat(question, answer){
   if(state.view === 'assistant'){ syncRicoSide(); ricoRefreshHead(); }
   ricoSaveSoon();
 }
+/* Chats named before 2026-12-08 kept the first message as their name ("hi", "meow", a long question).
+   A few at a time, in the background, the AI gives them a short topic name instead; a name someone typed
+   (anything that is not the first message) is left alone, and each chat is looked at once per phone. */
+let ricoRenaming = false;
+async function ricoRenameOld(){
+  if(ricoRenaming || !navigator.onLine || !rico.chats?.length) return;
+  const account = state.account, seen = new Set(lget('ricoRenamed:' + account) || []);
+  const mine = c=>(c.account || account) === account || account === 'rozha';
+  const todo = rico.chats.filter(c=>mine(c) && !seen.has(c.id) && c.id !== rico.chatId).slice(0, 8);
+  if(!todo.length) return;
+  ricoRenaming = true;
+  try{
+    for(const c of todo){
+      if(state.account !== account) return;
+      seen.add(c.id); lset('ricoRenamed:' + account, [...seen].slice(-400));
+      const full = await api('rico-chats/' + c.id, {quiet:true});
+      const msgs = full.ok && Array.isArray(full.data?.messages) ? full.data.messages : null;
+      if(!msgs || !ricoTitleCopied(c.title, msgs)) continue;
+      const q = msgs.filter(m=>m.role === 'user').slice(0, 3).map(m=>m.text).join(' / '), a = msgs.find(m=>m.role !== 'user' && m.text)?.text || '';
+      const r = await api('assistant/title', {method:'POST', body:{question:String(q).slice(0, 500), answer:ricoClean(a).slice(0, 600), lang:state.lang}, quiet:true});
+      const title = (r.ok && typeof r.data?.title === 'string' && r.data.title.trim()) || ricoGuessTitle(ricoFirstAsk(msgs));
+      if(!title || title === c.title || state.account !== account) continue;
+      const put = await api('rico-chats/' + c.id + '/title', {method:'PUT', body:{title, keepTime:true}, quiet:true});
+      if(!put.ok) continue;
+      c.title = title;
+      if(state.view === 'assistant') syncRicoSide();
+    }
+  }finally{ ricoRenaming = false; }
+}
 async function ricoLoadChats(){
   if(rico.chatsBusy) return;
   rico.chatsBusy = true; rico.chatsFailed = false;
@@ -2155,7 +2197,7 @@ async function ricoLoadChats(){
     await ricoFlushLeftDelete();
     let r = await apiCached('rico-chats');   // offline: the list kept on this phone
     if(r.stale && state.account === account) r = await apiCached('rico-chats');   // a save happened at the same moment
-    if(r.ok && Array.isArray(r.data?.chats) && state.account === account) rico.chats = r.data.chats.filter(c=>c.id !== ricoPendingDelete?.id).sort(ricoRecentFirst);
+    if(r.ok && Array.isArray(r.data?.chats) && state.account === account){ rico.chats = r.data.chats.filter(c=>c.id !== ricoPendingDelete?.id).sort(ricoRecentFirst); if(!r.stale) setTimeout(ricoRenameOld, 1500); }
     // Offline or refused: say so instead of gray lines that never fill in (opening the list again retries).
     else if(state.account === account) rico.chatsFailed = true;
   }finally{ rico.chatsBusy = false; }
@@ -2195,7 +2237,9 @@ async function ricoOpenChat(id){
   rico.viewing = r.data.account && r.data.account !== state.account ? r.data.account : null;
   rico.chatId = rico.viewing ? null : id;
   rico.viewedId = rico.viewing ? id : null;
-  rico.chatTitle = r.data.title || null; rico.titleManual = !!r.data.title;   // a saved name stays
+  // A saved name stays, unless it is only the first message copied: then the AI may name it on the next answer.
+  const copied = ricoTitleCopied(r.data.title, r.data.messages);
+  rico.chatTitle = copied ? null : r.data.title || null; rico.titleManual = !!r.data.title && !copied; rico.titleTries = 0;
   rico.titleLoaded = true;   // saving this chat keeps the name the server has (a rename on another phone wins)
   rico.messages = ricoRestoredMessages(r.data.messages);
   if(state.view !== 'assistant') goView('assistant'); else render();
