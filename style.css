@@ -5060,12 +5060,11 @@ html.dark .alert-tag{background:var(--orange-soft);color:var(--orange-ink)}
 .hero-card{border-radius:var(--r-photo);padding:22px 20px 16px;background:var(--hero)}
 .hero-card::before{content:"";position:absolute;z-index:-1;width:300px;height:300px;top:-150px;inset-inline-end:-90px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
 .hero-card::after{content:"";position:absolute;z-index:-1;width:180px;height:180px;bottom:-110px;inset-inline-start:-40px;border-radius:50%;background:rgba(255,255,255,.05);pointer-events:none}
-.hero-card.hero-expenses{background:var(--hero-orange)}
+/* Expenses keeps the same green card as Food (her choice). */
 .hero-count{font-size:2.5rem;font-weight:800}
 .kind-thumb{background:var(--hero)}
-.kind-switch.expense .kind-thumb{background:var(--hero-orange)}
 .kind-switch{background:var(--surface)}
-.pull-label.ready[data-to="expense"]{background:var(--hero-orange);color:#fff}
+.pull-label.ready[data-to="expense"]{background:var(--hero);color:#fff}
 .send-btn{border-radius:var(--r-btn);background:var(--hero);border:0;box-shadow:0 14px 34px -14px rgba(19,49,42,.7)}
 .send-btn:not(:disabled):active{transform:scale(.97)}
 .send-go{background:rgba(255,255,255,.18);color:#fff;border-radius:12px}
