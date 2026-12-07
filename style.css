@@ -5621,3 +5621,68 @@ html.dark .rc-flow-blob{background:#8EB69B}
   .rc-card .rc-thumb{transition:transform .5s cubic-bezier(.22,1,.36,1),filter .3s ease}
   button.rc-card:hover .rc-thumb{transform:scale(1.03);filter:brightness(1.04)}
 }
+
+/* Own-price items (2026-12-08) */
+.rc-kind-seg{flex-wrap:wrap}
+.rc-manual-card{display:grid;gap:8px}
+.rc-man-label{font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.rc-man-label small{font-weight:500;color:var(--ink-faint);margin-inline-start:4px}
+.rc-manual-card .rc-extra-sum{margin-top:0}
+.rc-manual-sum{margin:4px 0 0;padding-top:10px;border-top:.5px solid var(--line);font-size:.875rem;color:var(--ink-soft)}
+.rc-manual-sum bdi{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.rc-manual-card .rc-extra-sum input{width:110px;height:40px;border-radius:12px;border:0;background:var(--surface);font:inherit;font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rc-manual-card .rc-extra-sum .sel-btn{flex:1 1 120px;width:auto;height:40px;min-width:110px}
+.rc-manual-sum{display:grid;gap:8px}
+.rc-man-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rc-man-chip{display:inline-flex;gap:4px;align-items:baseline;padding:5px 10px;border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:.8125rem}
+.rc-man-chip bdi{color:var(--ink);font-weight:700}
+
+/* Ricotta Assistant: how items are measured (2026-12-08) */
+.rico-mx-list{display:grid;gap:2px;max-height:360px;overflow:auto;margin:0 -4px}
+.rico-mx-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:.5px solid var(--line);cursor:pointer}
+.rico-mx-row:last-child{border-bottom:0}
+.rico-mx-row input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent-strong,#235347);flex:none}
+.rico-mx-row.off .rico-mx-main{opacity:.45}
+.rico-mx-main{display:grid;gap:2px;min-width:0}
+.rico-mx-main b{font-size:.9375rem}
+.rico-mx-change{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:.8125rem;color:var(--ink-soft)}
+.rico-mx-change strong{color:var(--ink)}
+.rico-mx-change i{font-style:normal;color:var(--ink-faint)}
+.rico-mx-main small{font-size:.75rem;color:var(--ink-faint)}
+
+/* Switches, 2026-12-08 (Rozh): tap only, no hold and slide. A quieter track that fits its words on wide
+   screens instead of stretching across the page; the chosen part is a crisp white chip, the others soft grey. */
+.seg{width:fit-content;max-width:100%;gap:0;padding:2px;border-radius:10px;background:var(--fill)}
+.seg :is(.manage-section,.tab-pill,.pill-seg-btn){flex:0 0 auto;min-width:108px;height:32px;padding:0 18px;border-radius:8px;font-size:.875rem;font-weight:500;color:var(--ink-soft);transition:color .2s ease}
+.seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){color:var(--ink);font-weight:600}
+@media (hover:hover){.seg :is(.manage-section,.tab-pill,.pill-seg-btn):not(:disabled):hover{color:var(--ink)}}
+.seg .seg-lens{top:2px;bottom:2px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.05)}
+html.dark .seg .seg-lens{box-shadow:none}
+.seg.held .seg-lens{scale:none}
+@media (max-width:540px){
+  .seg:not(.record-filters){width:100%}
+  .seg:not(.record-filters) :is(.manage-section,.pill-seg-btn){flex:1 1 0;min-width:0;padding:0 8px}
+  .record-filters.seg .tab-pill{min-width:0;padding:0 12px}
+}
+
+/* Margin board, 2026-12-08: a narrower page, the three numbers in one card, the percent on the name's line,
+   a thin bar with a mark where the goal is, and the price to ask as a small chip. */
+.rc-board-page{max-width:760px}
+.rc-board-sort{margin:0 0 16px}
+.rc-board-sort .pill-seg-btn{flex:0 0 auto}
+.rc-board-sum{display:flex;gap:0;padding:14px 0;border-radius:var(--r-card);background:var(--surface);margin-bottom:20px}
+.rc-board-sum div{flex:1;padding:0 18px;border-radius:0;background:none;gap:2px}
+.rc-board-sum div+div{border-inline-start:.5px solid var(--hair,rgba(0,0,0,.1))}
+.rc-board-sum b{font-size:1.375rem;font-weight:700;letter-spacing:-.01em}
+.rc-brow{padding-block:12px}
+.rc-brow .rc-li-main{gap:7px}
+.rc-brow-top{display:flex;align-items:baseline;gap:12px}
+.rc-brow-top .rc-rrow-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-brow .rc-bpct{min-width:0;font-weight:600}
+.rc-bar{position:relative;height:4px}
+.rc-bar::after{content:"";position:absolute;top:-2px;bottom:-2px;inset-inline-start:var(--min,60%);width:2px;border-radius:1px;background:var(--ink-soft);opacity:.45}
+.rc-bar{overflow:visible}
+.rc-bar i{max-width:100%}
+.rc-keep{align-self:flex-start;padding:3px 9px;border-radius:99px;background:rgba(255,149,0,.12);color:#B25000;font-size:.75rem;font-weight:500}
+html.dark .rc-keep{background:rgba(255,179,64,.16);color:#FFB340}
+html.dark .rc-board-sum div+div{border-color:rgba(255,255,255,.12)}

@@ -1307,7 +1307,8 @@ const GLASS_SCALE = 1.2;
   document.addEventListener('pointerdown', e=>{
     const bar = e.target.closest?.('.bottomnav');
     if(!bar || !isPhoneLayout() || e.button>0 || e.target.closest('.nav-more')) return;
-    d = {id:e.pointerId, x:e.clientX, moved:false, last:barButtons(bar).findIndex(b=>b.classList.contains('active'))};
+    // A tap on More while its menu is open closes it (2026-12-08), it never opens it again.
+    d = {id:e.pointerId, x:e.clientX, moved:false, last:barButtons(bar).findIndex(b=>b.classList.contains('active')), moreWasOpen:bar.classList.contains('more-open') && !!e.target.closest('#navMoreBtn')};
     // The glass lifts as soon as the bar is touched.
     lift(bar, e.pointerId);
   });
@@ -1341,7 +1342,7 @@ const GLASS_SCALE = 1.2;
     setTimeout(()=>{ if(!bar.classList.contains('held')) bar.classList.remove('letgo'); }, 140);
     open(btn);
     placeNavIndicator();
-    if(btn?.id === 'navMoreBtn') setMoreOpen(true);
+    if(btn?.id === 'navMoreBtn') setMoreOpen(!s.moreWasOpen);
     // The browser's own click after the slide must not press the tab again.
     const swallow = ev=>{
       if(!bar.contains(ev.target)) return;
@@ -1355,16 +1356,11 @@ const GLASS_SCALE = 1.2;
   document.addEventListener('pointercancel', end);
 })();
 /* ============ Switches you can slide ============
-   Record's filters, Manage's sections and the small switches (dark mode,
-   Ricotta Assistant's history) share one behaviour with the tab bar: a highlight sits
-   under the chosen part, and if you hold it and slide, it follows your finger
-   and each part it passes opens as it goes. A switch that changes a setting
-   (dark mode) waits until you let go. The drag is followed at document
-   level, so a row redrawn meanwhile continues it. */
+   Record's filters, Manage's sections and the small switches share one look: a highlight sits
+   under the chosen part and glides to the next one you tap. */
 const SEG_ROWS = '.record-filters,.manage-sections,.pill-seg';
 const segPills = seg=>[...seg.querySelectorAll('.tab-pill,.manage-section,.pill-seg-btn')];
 const segIsOn = el=>el.classList.contains('active') || el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true';
-const segLive = seg=>!seg.classList.contains('dark-seg');
 const segs = ()=>[...document.querySelectorAll(SEG_ROWS)].filter(seg=>seg.classList.contains('seg'));
 /* Where x falls along a row of buttons: the nearest one, and a fractional
    position (1.5 = halfway between the second and third). */
@@ -1376,16 +1372,6 @@ function slotAt(buttons, x){
   if(x <= order[0][0]) pos = order[0][1];
   else for(let k=0;k<order.length-1;k++){ const [c1,i1]=order[k],[c2,i2]=order[k+1]; if(x<=c2){ pos = i1+(i2-i1)*((x-c1)/(c2-c1)); break; } }
   return {index:best, pos};
-}
-const segSlot = (seg, x)=>slotAt(segPills(seg), x);
-function segLensTo(seg, pos){
-  const lens = seg.querySelector('.seg-lens'), b = segPills(seg); if(!lens || !b.length) return;
-  const p = Math.max(0, Math.min(b.length-1, pos)), i = Math.floor(p), f = p-i, a = b[i], n = b[Math.min(b.length-1, i+1)];
-  lens.style.opacity = '1';
-  lens.style.setProperty('--lx', (a.offsetLeft+(n.offsetLeft-a.offsetLeft)*f)+'px');
-  lens.style.setProperty('--lw', (a.offsetWidth+(n.offsetWidth-a.offsetWidth)*f)+'px');
-  const near = Math.round(p);
-  b.forEach((x,k)=>{ const on = k===near; if(x.classList.contains('lens-over') !== on) x.classList.toggle('lens-over', on); });
 }
 /* Measuring and moving are kept apart, so a page with several rows is laid out once for all of them
    (measuring one row after moving another's lens made the browser lay the page out again each time). */
@@ -1405,16 +1391,6 @@ function segApply(m){
   if(!seg.classList.contains('seg-ready')) seg.classList.add('seg-ready');
 }
 function segPlace(seg){ segApply(segMeasure(seg)); }
-let segDrag = null;   // {id, x0, x, moved, index (which row), last (part index)}
-/* A row redrawn in the middle of a drag continues it: held, with the lens already under the finger. */
-function segAdopt(seg){
-  if(!segDrag || !segDrag.moved) return;
-  const lens = seg.querySelector('.seg-lens');
-  seg.classList.add('held', 'seg-ready');
-  if(lens){ lens.style.transition = 'none'; }
-  segLensTo(seg, segSlot(seg, segDrag.x).pos);
-  if(lens) requestAnimationFrame(()=>requestAnimationFrame(()=>{ lens.style.transition = ''; }));
-}
 function enhanceSegments(){
   const fresh = [...document.querySelectorAll(SEG_ROWS)].filter(seg=>!seg.dataset.lens);
   if(!fresh.length) return;
@@ -1428,57 +1404,8 @@ function enhanceSegments(){
     new MutationObserver(list=>{ if(list.some(m=>m.target !== seg)) segPlace(seg); }).observe(seg, {subtree:true, attributes:true, attributeFilter:['class','aria-checked','aria-selected','aria-pressed']});
   }
   fresh.map(segMeasure).forEach(segApply);
-  for(const seg of fresh) if(segDrag && segDrag.moved && segs().indexOf(seg) === segDrag.index) segAdopt(seg);
 }
-document.addEventListener('pointerdown', e=>{
-  const seg = e.target.closest?.(SEG_ROWS);
-  if(!seg || !seg.classList.contains('seg') || e.button>0) return;
-  segDrag = {id:e.pointerId, x0:e.clientX, x:e.clientX, moved:false, index:segs().indexOf(seg), last:null};
-});
-document.addEventListener('pointermove', e=>{
-  if(!segDrag || e.pointerId!==segDrag.id) return;
-  segDrag.x = e.clientX;
-  if(!segDrag.moved && Math.abs(e.clientX-segDrag.x0) < 4) return;
-  const seg = segs()[segDrag.index]; if(!seg) return;
-  if(!segDrag.moved){
-    segDrag.moved = true; segDrag.last = segPills(seg).findIndex(segIsOn);
-    seg.classList.add('held'); try{ seg.setPointerCapture(e.pointerId); }catch(_){}
-  }
-  // The highlight follows the finger once per frame; a part opens as the highlight reaches it.
-  if(segDrag.frame) return;
-  segDrag.frame = requestAnimationFrame(()=>{
-    if(!segDrag) return;
-    segDrag.frame = 0;
-    const cur = segs()[segDrag.index]; if(!cur) return;
-    const s = segSlot(cur, segDrag.x);
-    segLensTo(cur, s.pos);
-    if(s.index === segDrag.last) return;
-    segDrag.last = s.index;
-    const part = segPills(cur)[s.index];
-    if(segLive(cur) && part && !segIsOn(part)) part.click();
-  });
-});
-const segEnd = e=>{
-  if(!segDrag || e.pointerId!==segDrag.id) return;
-  const d = segDrag; segDrag = null; cancelAnimationFrame(d.frame);
-  if(d.moved){                                         // let go: the part under the finger is the one that stays open
-    const cur = segs()[d.index], part = cur && segPills(cur)[segSlot(cur, e.clientX || d.x).index];
-    if(part && !segIsOn(part)) part.click();
-  }
-  const seg = segs()[d.index];
-  if(seg){ seg.classList.remove('held'); segPills(seg).forEach(x=>x.classList.remove('lens-over')); segPlace(seg); }
-  if(!d.moved) return;
-  // The browser's own click after a drag must not also press whatever is under the finger.
-  const swallow = ev=>{
-    if(!segs()[d.index]?.contains(ev.target)) return;
-    ev.stopPropagation(); ev.preventDefault();
-    document.removeEventListener('click',swallow,{capture:true});
-  };
-  document.addEventListener('click', swallow, {capture:true});
-  setTimeout(()=>document.removeEventListener('click', swallow, {capture:true}), 300);
-};
-document.addEventListener('pointerup', segEnd);
-document.addEventListener('pointercancel', segEnd);
+// Switches are tap only (Rozh, 2026-12-08): no hold and slide. The highlight still glides to the part you tap.
 window.addEventListener('resize', ()=>segs().forEach(segPlace));
 
 
@@ -1816,7 +1743,11 @@ function enhanceSelects(root = document){
     btn.addEventListener('pointerdown', e=>{ if(document.activeElement?.matches?.('input,textarea')) e.preventDefault(); });
     // A computer (and the unit of a receipt or transfer line anywhere): a neat menu right under the box,
     // like a Mac's. A phone gets the sheet from the bottom, easy to reach with a thumb.
-    btn.onclick = ()=>sel.hasAttribute('data-inline') || !isPhoneLayout() ? openSelPop(sel) : openSelSheet(sel);
+    // A second tap on the box while its menu is open closes the menu (2026-12-08), it never opens it again.
+    btn.onclick = ()=>{
+      if(btn.getAttribute('aria-expanded') === 'true'){ document.querySelector('.sel-pop')?._close?.(); closeSelSheet(); btn.setAttribute('aria-expanded', 'false'); return; }
+      sel.hasAttribute('data-inline') || !isPhoneLayout() ? openSelPop(sel) : openSelSheet(sel);
+    };
     sel.addEventListener('change', ()=>selSync(sel));
     new MutationObserver(()=>selSync(sel)).observe(sel, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled']});
     selSync(sel);
@@ -1897,6 +1828,7 @@ function openSelPop(sel, {followAnchor=false} = {}){
     // The mouse moves the same highlight as the keys (a Mac menu has one highlighted row).
     b.onpointermove = e=>{ if(e.pointerType === 'mouse' && at !== i){ at = i; mark(); } };
   });
+  pop._close = ()=>close(false);
   addEventListener('pointerdown', outside, true); addEventListener('keydown', keys, true); addEventListener('scroll', gone, true);
   mark();
 }

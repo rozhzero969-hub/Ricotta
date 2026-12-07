@@ -178,7 +178,7 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
     // stock_item null (or "") is a free item, like water: no stock link and no cost.
     const free = b.stock_item === null || b.stock_item === "";
     const id = ing[1], name = str(b.name, 120), stock = free ? null : str(b.stock_item, 200), unit = str(b.unit, 80);
-    const category = b.category === undefined || b.category === null ? "" : typeof b.category === "string" && b.category.trim().length <= 60 ? b.category.trim() : null;
+    const category = b.category === undefined || b.category === null ? "" : typeof b.category === "string" && b.category.trim().length <= 300 ? b.category.trim() : null;
     if (!uuid(id) || !name || (!free && !stock) || !unit || category === null || !Number.isInteger(b.version) || b.version < 0) return fail("invalid_input");
     const [cat, units] = await Promise.all([catalogOf(db), table("units").select("id").eq("id", unit).maybeSingle()]);
     if (units.error) return fail("load_failed", 503);
@@ -331,15 +331,20 @@ export async function ricoRecipes(db: any, a: any) {
   if (a?.action === "ingredients") {
     // Every item and ingredient: its stock item, last price paid (per kg, g, L, ml or piece) and the
     // recipes it is in. query narrows by name or stock item.
-    const list = book.ingredients.filter((i: any) => !q || fold(i.name + " " + (i.stock_item ?? "")).includes(q)).slice(0, 120).map((i: any) => {
+    const unitOf = (i: any) => book.units.find((u: any) => u.id === i.unit)?.en || i.unit;
+    // How each item is measured now, and the units it can be measured in (for propose_item_measures).
+    const measures = (i: any) => { const x = RC().extras(i), ti = i.stock_item ? book.titems.find((t: any) => t.name === i.stock_item) : null;
+      return { id: i.id, unit_now: unitOf(i), ...(x.density ? { grams_per_ml: x.density } : {}), ...(ti ? { stock_base: ti.base, fits: book.units.filter((u: any) => RC().factorFor(ti, u.en, x.density) > 0).map((u: any) => u.en) } : {}),
+        ...(x.manual ? { own_price: x.manual } : {}) }; };
+    const list = book.ingredients.filter((i: any) => !q || fold(i.name + " " + (i.stock_item ?? "")).includes(q)).slice(0, 200).map((i: any) => ({ ...measures(i), ...((): any => {
       // A free item (like water) has no stock item and costs nothing.
       if (!i.stock_item) return { name: i.name, stock_item: null, free: true, cost: "free, adds nothing to a recipe's cost", used_in: recipes.filter((r: any) => (r.data?.lines ?? []).some((l: any) => l?.ingredient === i.id)).map((r: any) => r.name) };
       const p = ctx.price(i.stock_item), ok = p && !p.error && p.currency === "IQD";
       return { name: i.name, stock_item: i.stock_item, last_price: ok ? { paid_iqd: p.cost, per: p.unit, day: p.day, supplier: p.supplier || null,
           price_per_unit: RC().unitPrices(p).map((u: any) => `${u.unit === "other" ? "1 " + u.name : unitWords[u.unit]} = ${Number(u.amount.toPrecision(6))} IQD`) } : null,
         no_price: ok ? null : "no purchase found yet", used_in: recipes.filter((r: any) => (r.data?.lines ?? []).some((l: any) => l?.ingredient === i.id)).map((r: any) => r.name) };
-    });
-    return { ingredients: list, total: book.ingredients.length, rules };
+    })() }));
+    return { ingredients: list, total: book.ingredients.length, units: book.units.map((u: any) => u.en), rules };
   }
   if (a?.action !== "read") {
     const list = recipes.filter((r: any) => !q || fold(r.name + " " + book.catName(r)).includes(q)
@@ -362,4 +367,43 @@ export async function ricoRecipes(db: any, a: any) {
   });
   return { name: r.name, category: book.catName(r) || null, ingredients: lines, steps: (r.data?.steps ?? []).filter((s: string) => s.trim()), notes: r.data?.notes || "",
     exact_cost_iqd: c.total, ...costWords(c), last_edited: r.updated_at, rules };
+}
+
+/* Ricotta Assistant chooses how items are measured (2026-12-08, Rozh): a card lists each item with its
+   unit now and the one suggested (and a weight per ml when it is used by volume but bought by weight).
+   The person ticks the ones to keep and saves; nothing changes before that. Units come only from Manage,
+   and only one the item's stock item can be measured in is accepted. */
+export async function ricoProposeMeasures(db: any, a: any, emit: (e: any) => void) {
+  let book;
+  try { book = await loadBook(db); } catch { return { error: "load_failed", note: "The recipe book could not be read just now. Say so briefly." }; }
+  const S = (globalThis as any).RicottaSearch;
+  const fold = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
+  const want = Array.isArray(a?.changes) ? a.changes.slice(0, 80) : [];
+  if (!want.length) return { error: "no_changes", note: "Give changes: [{item, unit, grams_per_ml?}]." };
+  const unitNames = book.units.map((u: any) => u.en);
+  const entries: any[] = [], problems: any[] = [];
+  for (const c of want) {
+    const key = fold(c?.item);
+    const ing = book.ingredients.find((i: any) => i.id === c?.item) || book.ingredients.find((i: any) => fold(i.name) === key)
+      || (S && key ? book.ingredients.find((i: any) => S.rank([i], key, (x: any) => [x.name]).length) : null);
+    if (!ing) { problems.push({ item: c?.item, error: "no item with that name; use recipes action ingredients" }); continue; }
+    const uName = typeof c?.unit === "string" ? (unitNames.find((n: string) => n === c.unit.trim()) || (S ? S.unit(unitNames, c.unit.trim()) : null)) : null;
+    const unit = uName && book.units.find((u: any) => u.en === uName);
+    if (!unit) { problems.push({ item: ing.name, error: "unknown unit", units: unitNames }); continue; }
+    const x = RC().extras(ing);
+    let density = x.density || 0;
+    if (c?.grams_per_ml !== undefined) { const d = Number(c.grams_per_ml); if (d === 0) density = 0; else if (d >= 0.2 && d <= 5) density = Math.round(d * 1000) / 1000; else { problems.push({ item: ing.name, error: "grams_per_ml must be 0.2 to 5, or 0 to remove" }); continue; } }
+    const titem = ing.stock_item ? book.titems.find((t: any) => t.name === ing.stock_item) : null;
+    if (titem && !(RC().factorFor(titem, unit.en, density) > 0)) {
+      problems.push({ item: ing.name, error: "its stock item can't be measured in that unit", fits: book.units.filter((u: any) => RC().factorFor(titem, u.en, density) > 0).map((u: any) => u.en), stock_base: titem.base });
+      continue;
+    }
+    const before = book.units.find((u: any) => u.id === ing.unit)?.en || ing.unit;
+    if (ing.unit === unit.id && (x.density || 0) === density) continue;
+    entries.push({ id: ing.id, name: ing.name, stock_item: ing.stock_item ?? null, version: ing.version, unitId: unit.id, unit: unit.en, before,
+      density: density || null, beforeDensity: x.density || null, category: RC().extrasText({ ...x, density }),
+      ...(typeof c?.why === "string" && c.why.trim() ? { why: c.why.trim().slice(0, 140) } : {}) });
+  }
+  if (entries.length) emit({ type: "proposal", proposal: { id: crypto.randomUUID(), kind: "item_measures", entries } });
+  return { shown: entries.length > 0, items: entries.length, problems, what_happens: entries.length ? "A card lists each item with its unit now and the suggested one, all ticked. The person unticks any to skip and saves; nothing is saved before that." : "Nothing to change." };
 }

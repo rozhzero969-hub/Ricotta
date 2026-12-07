@@ -6,7 +6,7 @@ const search = (globalThis as any).RicottaSearch;
 import { monthStart } from "../_shared/month.ts";
 import { asksStockWithoutPrice, stockWithoutPriceReply } from "./rico-stock-prices.ts";
 import { NO_RECEIPTS, NO_TRANSFERS, RICO_RR_MANUAL, RICO_RR_TOOLS, runRrTool } from "./rico-tools.ts";
-import { ricoRecipes } from "./recipes.ts";
+import { ricoRecipes, ricoProposeMeasures } from "./recipes.ts";
 import { minibarStock } from "./minibar.ts";
 import { RECIPE_CATEGORY_MANUAL, RECIPE_CATEGORY_TOOLS, RECIPE_CATEGORY_TOOL_NAMES, runRecipeCategoryTool } from "./recipe-categories.ts";
 import { baghdadTime, clock12, cleanRoutine, MAX_ROUTINES, whenOnce, whenWords } from "../_shared/routines.ts";
@@ -1005,6 +1005,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { screen: { type: "string" }, place: { type: "string", description: "An id from find_in_app" }, supplier_id: { type: "string" }, label: { type: "string" } } } },
   { name: "find_in_app", description: "Find where something is in the app: any tab, page, setting or thing to do (for example dark mode, bigger text, notifications, sounds, language, a PIN, who can open what, sign-in safety, restoring something deleted, Ricotta Assistant's settings, adding an item, downloading a list). It only finds what this person can use. Use it whenever someone asks where something is, how to change a setting or how to do something in the app, then show the match with open_screen and place.",
     input_schema: { type: "object", properties: { query: { type: "string", description: "What they are looking for, in their own words (any language)" } }, required: ["query"] } },
+  { name: "propose_item_measures", description: "Recipes items: choose how each item is measured (its usual unit, from Manage's units only, one its stock item can be measured in) and, for an item bought by weight but poured (milk, syrup, honey, oil, blended fruit), how many grams one ml weighs. Shows a card with every change ticked; the person unticks any and saves. Read the items first with recipes action 'ingredients' (it gives each item's unit now, the units it fits and its stock item's base). Pick what a recipe really uses: grams for powders, solids and ice cream by the scoop, ml for liquids, piece for counted things (an egg, a cookie, an Oreo). When a choice is not clear, ask the person about that item instead of guessing, and put only the clear ones on the card. When asked to fix many, ask how many first (for example 10, 25 or all) unless they said.",
+    input_schema: { type: "object", properties: { changes: { type: "array", maxItems: 80, items: { type: "object", properties: { item: { type: "string", description: "The item's name or id" }, unit: { type: "string", description: "A unit name from Manage" }, grams_per_ml: { type: "number", description: "Grams in one ml (water 1, milk 1.03, syrup 1.33, oil 0.92); 0 removes it" }, why: { type: "string", description: "A few words on why, shown on the card" } }, required: ["item", "unit"] } } }, required: ["changes"] } },
   { name: "recipes", description: "The recipe book (Recipes tab, written by Ahmad, who makes the minibar's cakes, smoothies and iced coffees). action 'list' (default): every recipe with its category (from the prepared list, like Cakes or Smoothies; see recipe_categories), how many ingredients, its cost to make, menu price, profit and margin, and the list of categories (query narrows by name, category or an ingredient in it). action 'read' with recipe (its name, any language, typos are fine): one recipe with each ingredient (its stock item, amount, unit, line cost, last price paid with the day and supplier, and the price per kg, gram, litre, ml or piece), the steps and notes. action 'ingredients': every item and ingredient with its stock item, last price paid and the recipes it is in (query narrows). Costs are already rounded the way the app shows them.",
     input_schema: { type: "object", properties: { action: { type: "string", enum: ["list", "read", "ingredients"] }, recipe: { type: "string" }, query: { type: "string" } } } },
   { name: "minibar_stock", description: "Ahmad's Stock tab: the items Rozh picked for the minibar and how much of each is in Main Storage now (empty, low or ok), with when the stock was last read. Use it when Ahmad asks what is in Main Storage, what he can take, or whether something is there.",
@@ -2100,13 +2102,14 @@ const TRANSFER_TOOLS = new Set(["low_stock", "stock_levels", "transfers_summary"
 const RR_TOOLS = new Set(RICO_RR_TOOLS.map((t) => t.name));
 // Ahmad's account is the recipe book: without Order or Manage he gets only the recipes, the app and his
 // own reminders and memories, never ordering, catalog, stock, invoices or files.
-const RECIPE_ONLY_TOOLS = new Set(["recipes", "recipe_categories", "minibar_stock", "save_rule", "remember", "set_reminder", "schedule_task", "change_scheduled_task", "list_routines", "open_screen", "find_in_app", "calculate", "convert_currency", "recipe_what_if", "show_web_photos"]);
+const RECIPE_ONLY_TOOLS = new Set(["recipes", "propose_item_measures", "recipe_categories", "minibar_stock", "save_rule", "remember", "set_reminder", "schedule_task", "change_scheduled_task", "list_routines", "open_screen", "find_in_app", "calculate", "convert_currency", "recipe_what_if", "show_web_photos"]);
 async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto: boolean): Promise<unknown> {
   // Photos from the pages the web search found in this reply (never a link from anywhere else).
   if (name === "show_web_photos") return w.web ? await showWebPhotos(w.webFound, a, emit, pid()) : { error: "no_web", note: "No web search in this reply. Do not mention photos." };
   if (!STATUS_TOOLS.has(name)) return { error: "Unknown tool." };
   if (w.catalog === false && !RECIPE_ONLY_TOOLS.has(name)) return { error: "no_access", note: "This account is the recipe book only. Say briefly that you can help with recipes here." };
   if (name === "recipes") return w.can.recipes ? await ricoRecipes(db, a) : { error: "no_access", note: "This person has no Recipes access. Say so briefly." };
+  if (name === "propose_item_measures") return w.can.recipes ? await ricoProposeMeasures(db, a, emit) : { error: "no_access", note: "This person has no Recipes access. Say so briefly." };
   if (RECIPE_CATEGORY_TOOL_NAMES.has(name)) return w.can.recipes ? await runRecipeCategoryTool(db, w.account, a, emit) : { error: "no_access", note: "This person has no Recipes access. Say so briefly." };
   if (name === "minibar_stock") {
     if (w.account !== "ahmad" && w.account !== "rozha") return { error: "no_access", note: "The minibar stock list is Ahmad's. Say so briefly." };

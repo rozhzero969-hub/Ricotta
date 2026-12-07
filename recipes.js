@@ -281,7 +281,8 @@ function recipeShow(){
   render();
   recipeTop();
 }
-function recipeTop(){ document.getElementById('mainContent')?.scrollTo?.({top:0}); window.scrollTo({top:0}); }
+// render() puts the old scroll back one frame later, so the move to the top runs again after it.
+function recipeTop(){ const go = ()=>{ const box = typeof scrollBox === 'function' ? scrollBox() : null; box?.scrollTo?.({top:0}); document.getElementById('mainContent')?.scrollTo?.({top:0}); window.scrollTo({top:0}); }; go(); requestAnimationFrame(()=>requestAnimationFrame(go)); }
 async function recipeSave(loud = false){
   if(recipeBook.saveJob){
     const session = recipeSession(), ok = await recipeBook.saveJob;
@@ -555,7 +556,7 @@ function recipeWhySheet(r){
     const used = Number(l.qty) > 0 ? recipeQty(l.qty) + ' ' + l.unit : '';
     const approx = ok && l.density ? ` (≈ ${recipeQty(l.baseQty)} ${l.base})` : '';
     const math = used ? `<p class="rc-why-math"><bdi dir="ltr">${esc(used + approx)}</bdi>${ok ? ` <span class="rc-x-sign">×</span> <bdi dir="ltr">${esc(recipeEach(l))}</bdi>` : ''}</p>` : '';
-    const from = l.byHand ? `<p class="rc-why-paid rc-hand-tag">${esc(rt('handTitle'))}</p>`
+    const from = l.byHand ? `<p class="rc-why-paid rc-hand-tag">${esc(rt(l.manual ? 'manualShort' : 'handTitle'))}</p>`
       : p ? `<p class="rc-why-paid">${esc(rt('lastBought')(recipeDay(p.day), recipeStockName(p.supplier || ''), recipeSizes(p)[0] || ''))}${p.paid === 'USD' && p.rate ? ' ' + esc(rt(p.rateEstimated ? 'paidUsdEst' : 'paidUsdAt')(recipeLtr(Number(p.rate).toLocaleString('en-US')))) : ''}</p>` : '';
     return `<div class="rc-why-card">
       <div class="rc-why-top"><b dir="auto">${esc(l.name || rt('missing'))}</b>${l.status === 'ok' ? (l.free ? recipeFreeTag() : `<span class="rc-why-cost">${esc(recipeExact(l.cost))}</span>`) : `<em class="rc-why">${esc(recipeWhy(l))}</em>`}</div>
@@ -693,7 +694,12 @@ const recipeUses = id=>recipeUsers(id).length;
 const recipeNameList = names=>{ const list = names.slice(0, 4).map(n=>recipeLtr(n)); const more = names.length - list.length;
   return (list.length === 1 ? list[0] : rt('and')(list.slice(0, -1).join(rt('comma')), list.at(-1))) + (more > 0 ? rt('andMore')(more) : ''); };
 function recipeIngredientPrice(i){
-  if(!i.stock_item) return {ok:true, free:true, text:rt('free')};
+  if(!i.stock_item){
+    const m = RC().extras(i).manual;
+    if(m){ const c = m.c && m.n ? m.c : m.b, each = c === m.b ? m.bp : m.bp / m.n;
+      return {ok:true, byHand:true, manual:true, text:recipeExact(Math.round(each * 100) / 100) + ' / ' + c}; }
+    return {ok:true, free:true, text:rt('free')};
+  }
   const d = recipeBook.data, s = recipeStock(i.stock_item), p = recipeCtx().price(i.stock_item);
   if(!s && d.stock.length) return {ok:false, text:rt('whyGone')};
   if(p && !p.error && p.currency === 'IQD' && p.perBase > 0) return {ok:true, p, usd:p.paid === 'USD', text:recipePriceShort(p)};
@@ -761,16 +767,19 @@ function recipeIngredientForm(id, onSaved){
   const d = recipeBook.data, old = recipeIngredient(id), stock = [...d.stock].sort((a, b)=>a.name.localeCompare(b.name));
   const users = old ? recipeUsers(old.id).map(r=>r.name) : [];
   let chosen = old?.stock_item || '', picking = !old, query = '', free = !!old && !old.stock_item;
+  // Own price (2026-12-08): no stock item, the price and how it comes written by us.
+  let manual = free ? {...(RC().extras(old).manual || {})} : null;
+  if(manual && !manual.b) manual = null;
   // What Ahmad adds himself: how heavy it is (for ml when it is kept in grams) and a price by hand.
   const x0 = RC().extras(old);
-  let density = x0.density || 0, densOther = false, hand = x0.price ? {perBase:x0.price} : null, readExtra = ()=>({});
+  let density = x0.density || 0, densOther = false, hand = x0.price ? {perBase:x0.price} : null, readExtra = ()=>({}), readManual = ()=>({});
   // Allergy labels: found from the names until Ahmad changes them (then his own are kept).
   let allergy = typeof x0.allergy === 'string' ? x0.allergy : null;
   showFormModal({title:esc(old ? rt('editIngredient') : rt('newIngredient')),
     bodyHtml:recipeField(rt('ingredientName'), `<input id="rcIngName" maxlength="120" value="${esc(old?.name || '')}" dir="auto" autocomplete="off" placeholder="${esc(rt('ingredientNameHint'))}">`)
       + `<div class="field rc-field rc-stock-field" id="rcIngStockBox"></div>`
       + recipeField(rt('usualUnit'), `<select id="rcIngUnit">${recipeItemUnitOptions(old?.unit || '', old?.stock_item, x0.density)}</select>`, esc(rt('unitsHint')))
-      + `<div class="rc-extra" id="rcIngExtra"></div>`
+      + `<div class="rc-extra" id="rcIngManual"></div><div class="rc-extra" id="rcIngExtra"></div>`
       + `<div class="field rc-field rc-allergy-field" id="rcIngAllergy"></div>`
       + (users.length ? `<p class="field-hint rc-used-note">${esc(rt('usedBy')(recipeNameList(users)))}</p>` : ''),
     okLabel:t('save'),
@@ -781,12 +790,18 @@ function recipeIngredientForm(id, onSaved){
         const r = await recipeDeleteIngredient(old);
         return r ? undefined : {keepOpen:true};
       }
-      const name = document.getElementById('rcIngName').value.trim(), unit = document.getElementById('rcIngUnit').value;
+      const name = document.getElementById('rcIngName').value.trim(); let unit = document.getElementById('rcIngUnit').value;
       if(!name) return {error:rt('needName')};
       if(!free && !chosen) return {error:rt('needStock')};
-      if(!unit) return {error:rt('needUnit')};
-      const extra = free ? {} : readExtra();
+      if(!unit && !manual) return {error:rt('needUnit')};
+      const extra = manual ? readManual() : free ? {} : readExtra();
+      // An own-price item without a usual unit takes the one it is counted in (or bought in).
+      if(manual && !unit && !extra.error){
+        const S2 = globalThis.RicottaSearch, us = recipeBook.data.units, pick = n=>n && (us.find(u=>u.en === n) || (S2 && us.find(u=>u.en === S2.unit(us.map(x=>x.en), n))));
+        const u = pick(manual.c) || pick(manual.b); if(u) unit = u.id;
+      }
       if(extra.error) return {error:extra.error};
+      if(!unit) return {error:rt('needUnit')};
       if(allergy !== null) extra.allergy = allergy;
       const ingId = old?.id || crypto.randomUUID(), body = {name, stock_item:free ? null : chosen, unit, category:RC().extrasText(extra), version:old?.version || 0};
       const later = ()=>{
@@ -880,6 +895,45 @@ function recipeIngredientForm(id, onSaved){
       if(hi) hi.oninput = ()=>{ hand.amount = numRead(hi.value) || null; };
       if(hu) hu.onchange = ()=>{ hand.unit = hu.value; };
     };
+    // Own price: "30,000 IQD for one carton. One carton has 24 pieces. One piece is 20 g." Units come
+    // from Manage, Units. Under it, what that works out to for each unit, as it is typed.
+    const manualEl = document.getElementById('rcIngManual');
+    const unitsAll = recipeBook.data.units, sizeUnits = unitsAll.filter(u=>{ const k = RC().measure(u.en)?.kind; return k === 'g' || k === 'ml'; });
+    const uSel = (id, val, list, blank)=>`<select id="${id}" data-inline>${blank ? `<option value="">${esc(blank)}</option>` : ''}${list.map(u=>`<option value="${esc(u.en)}"${u.en === val ? ' selected' : ''}>${esc(u.en)}</option>`).join('')}</select>`;
+    const manualSum = ()=>{
+      if(!manual?.b || !(manual.bp > 0)) return '';
+      const m = {b:manual.b, bp:manual.bp, ...(manual.n > 0 && manual.c ? {n:manual.n, c:manual.c} : {}), ...(manual.s > 0 && manual.k ? {s:manual.s, k:manual.k} : {})};
+      const want = [m.b, m.c].filter(Boolean), kinds = new Set(want.map(u=>RC().measure(u)?.kind).filter(Boolean));
+      for(const u of ['g', 'ml']) if(!kinds.has(u)) want.push(u);
+      const out = want.map(u=>{ const p = RC().manualUnitPrice(m, u, density); return p > 0 ? `<span class="rc-man-chip"><bdi dir="ltr">${esc(recipeExact(Math.round(p * 100) / 100))}</bdi> <span dir="auto">/ ${esc(u)}</span></span>` : ''; }).filter(Boolean);
+      return out.length ? `<div class="rc-manual-sum"><span>${esc(rt('manualEach'))}</span><div class="rc-man-chips">${out.join('')}</div></div>` : '';
+    };
+    const paintManual = ()=>{
+      if(!manualEl) return;
+      if(!manual){ manualEl.innerHTML = ''; return; }
+      const b = manual.b || '', c = manual.c || '';
+      manualEl.innerHTML = `<div class="rc-extra-card rc-manual-card">
+        <label class="rc-man-label" for="rcManPay">${esc(rt('manualPay'))}</label>
+        <div class="rc-extra-sum"><input id="rcManPay" type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-num="amount" placeholder="0" value="${esc(numShow(manual.bp || null))}"><b>IQD</b><span>${esc(rt('manualFor'))}</span>${uSel('rcManBuy', b, unitsAll, '…')}</div>
+        ${b ? `<label class="rc-man-label" for="rcManN">${esc(rt('manualHas')(b))} <small>${esc(rt('manualOptional'))}</small></label>
+        <div class="rc-extra-sum"><input id="rcManN" type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-num="amount" placeholder="24" value="${esc(numShow(manual.n || null))}">${uSel('rcManC', c, unitsAll.filter(u=>u.en !== b), '…')}</div>` : ''}
+        ${b && c && manual.n > 0 && RC().measure(c)?.kind !== 'g' && RC().measure(c)?.kind !== 'ml' ? `<label class="rc-man-label" for="rcManS">${esc(rt('manualIs')(c))} <small>${esc(rt('manualOptional'))}</small></label>
+        <div class="rc-extra-sum"><input id="rcManS" type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-num="amount" placeholder="20" value="${esc(numShow(manual.s || null))}">${uSel('rcManK', manual.k || 'g', sizeUnits)}</div>` : ''}
+        <div id="rcManSum">${manualSum()}</div></div>`;
+      const upd = ()=>{ const el = manualEl.querySelector('#rcManSum'); if(el) el.innerHTML = manualSum(); };
+      const num = (sel, key)=>{ const el = manualEl.querySelector(sel); if(el) el.oninput = ()=>{ manual[key] = numRead(el.value) || 0; if(key === 'n' && !!manual.n !== !!el.dataset.had){ el.dataset.had = manual.n ? '1' : ''; } upd(); }; };
+      num('#rcManPay', 'bp'); num('#rcManN', 'n'); num('#rcManS', 's');
+      const nEl = manualEl.querySelector('#rcManN'); if(nEl) nEl.addEventListener('change', ()=>setTimeout(paintManual, 0));
+      const sel = (id, key)=>{ const el = manualEl.querySelector(id); if(el) el.onchange = ()=>{ manual[key] = el.value; if(key === 'k' && !manual.k) manual.k = 'g'; setTimeout(paintManual, 0); }; };
+      sel('#rcManBuy', 'b'); sel('#rcManC', 'c'); sel('#rcManK', 'k');
+      if(manualEl.querySelector('#rcManK') && !manual.k) manual.k = manualEl.querySelector('#rcManK').value;
+    };
+    readManual = ()=>{
+      if(!manual?.b || !(manual.bp > 0)) return {error:rt('manualBad')};
+      const out = {manual:{b:manual.b, bp:manual.bp, n:manual.n, c:manual.c, s:manual.s, k:manual.k}};
+      if(density) out.density = density;
+      return out;
+    };
     paintAllergy();
     nameEl.addEventListener('input', paintAllergy);
     readExtra = ()=>{
@@ -924,9 +978,10 @@ function recipeIngredientForm(id, onSaved){
       // Linked to a stock item (its cost comes from the last price paid) or free (no cost, like water).
       const kind = `<div class="pill-seg rc-kind-seg" role="radiogroup" aria-label="${esc(rt('itemKind'))}">
           <button type="button" class="pill-seg-btn" role="radio" aria-checked="${!free}" data-rc-kind="linked">${esc(rt('kindLinked'))}</button>
-          <button type="button" class="pill-seg-btn" role="radio" aria-checked="${free}" data-rc-kind="free">${esc(rt('kindFree'))}</button></div>`;
-      paintExtra();
-      if(free){ box.innerHTML = `<span class="rc-label">${esc(rt('itemKind'))}</span>${kind}<p class="field-hint">${esc(rt('freeHint'))}</p>`; return; }
+          <button type="button" class="pill-seg-btn" role="radio" aria-checked="${!!manual}" data-rc-kind="manual">${esc(rt('kindManual'))}</button>
+          <button type="button" class="pill-seg-btn" role="radio" aria-checked="${free && !manual}" data-rc-kind="free">${esc(rt('kindFree'))}</button></div>`;
+      paintExtra(); paintManual();
+      if(free){ box.innerHTML = `<span class="rc-label">${esc(rt('itemKind'))}</span>${kind}<p class="field-hint">${esc(rt(manual ? 'manualHint' : 'freeHint'))}</p>`; return; }
       box.innerHTML = `<span class="rc-label">${esc(rt('itemKind'))}</span>${kind}<label for="${picking ? 'rcIngStockSearch' : 'rcIngStockChange'}">${esc(rt('stockItem'))}</label>
         ${chosen ? `<div class="stock-link-now"><span class="stock-link-name" dir="auto">${esc(chosen)}</span><small>${p.ok && !p.byHand ? `${esc(rt('lastPrice'))}: <b>${esc(p.text)}</b>${p.usd ? ` <span class="rc-usd">${esc(rt('paidUsd'))}</span>` : ''}` : recipePriceKnown(chosen) ? esc(rt('noRrPrice')) : esc(rt('priceOnSave'))}</small></div>` : ''}
         <p class="field-hint warn" id="rcIngWarn">${esc(warn)}</p>
@@ -946,7 +1001,8 @@ function recipeIngredientForm(id, onSaved){
     };
     box.addEventListener('click', e=>{
       const k = e.target.closest('[data-rc-kind]');
-      if(k){ const want = k.dataset.rcKind === 'free'; if(want !== free){ free = want; if(!free && !chosen) picking = true; paint(); fillUnits(); } return; }
+      if(k){ const kd = k.dataset.rcKind, wantFree = kd !== 'linked', wantManual = kd === 'manual';
+        if(wantFree !== free || wantManual !== !!manual){ free = wantFree; manual = wantManual ? (manual || {b:'', bp:0}) : null; if(!free && !chosen) picking = true; paint(); fillUnits(); if(wantManual) manualEl?.querySelector('#rcManPay')?.focus(); } return; }
       const b = e.target.closest('[data-rc-stock]');
       if(b){ chosen = b.dataset.rcStock; picking = false; query = ''; fillUnits(); paint(); haptic('light'); return; }
       if(e.target.closest('#rcIngStockChange')){ picking = true; paint(); box.querySelector('#rcIngStockSearch')?.focus(); }
@@ -1169,7 +1225,15 @@ async function recipeLeave(){
   recipeBook.editing = null; recipeBook.dirty = false;
   return true;
 }
+// Back from a recipe goes to the same place in the list (2026-12-08, Rozh); a recipe itself opens at its photo.
+const recipeScrollNow = ()=>{ const m = document.getElementById('mainContent'); return {m:m?.scrollTop || 0, w:window.scrollY || 0}; };
+function recipeScrollBack(at){
+  if(!at) return recipeTop();
+  const go = ()=>{ const m = document.getElementById('mainContent'); if(m) m.scrollTop = at.m; window.scrollTo({top:at.w}); };
+  go(); requestAnimationFrame(()=>requestAnimationFrame(go));
+}
 function recipeOpen(id){
+  recipeBook.listAt = {...(recipeBook.listAt || {}), [recipeBook.page === 'margins' ? 'margins' : 'list']:recipeScrollNow()};
   recipeBook.back = recipeBook.page === 'margins' ? 'margins' : 'list';
   recipeBook.id = id; recipeBook.page = 'detail';
   render();
@@ -1262,7 +1326,7 @@ function attachRecipeEvents(){
   on('rcNew', ()=>recipeNew(recipeBook.group));
   on('rcGoItems', ()=>goView('recipeItems'));
   on('rcPrices', recipePricesCheck);
-  on('rcBack', ()=>{ recipeBook.page = recipeBook.page === 'detail' && recipeBook.back === 'margins' ? 'margins' : 'list'; recipeBook.back = 'list'; render(); recipeTop(); });
+  on('rcBack', ()=>{ const from = recipeBook.page; recipeBook.page = from === 'detail' && recipeBook.back === 'margins' ? 'margins' : 'list'; recipeBook.back = 'list'; render(); recipeScrollBack(from === 'detail' ? recipeBook.listAt?.[recipeBook.page] : null); });
   on('rcMargins', ()=>{ recipeBook.page = 'margins'; render(); recipeTop(); });
   all('[data-rc-sort]', b=>b.onclick = ()=>{ recipeBook.boardSort = b.dataset.rcSort; haptic('light'); render(); });
   all('[data-rc-group]', b=>b.onclick = ()=>{
@@ -1523,8 +1587,7 @@ function recipeMarginsPage(){
   const row = ({r, c})=>{
     const keep = c.margin < s.min && c.cost > 0 && s.min < 100 ? rt('boardPriceFor')(recipeLtr(s.min + '%'), recipeMoney(menu(c.cost / (1 - s.min / 100)))) : '';
     return `<button type="button" class="rc-li rc-brow" data-rc-open="${esc(r.id)}" aria-haspopup="menu">${recipePic(r, 'rc-thumb rc-xs')}
-      <span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><span class="rc-bar ${tone(c)}"><i style="width:${Math.max(2, Math.min(100, c.margin))}%"></i></span>${keep ? `<small class="rc-li-sub">${esc(keep)}</small>` : ''}</span>
-      <b class="rc-bpct ${tone(c)}">${esc(recipeLtr(c.margin + '%'))}</b></button>`;
+      <span class="rc-li-main"><span class="rc-brow-top"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><b class="rc-bpct ${tone(c)}">${esc(recipeLtr(c.margin + '%'))}</b></span><span class="rc-bar ${tone(c)}" style="--min:${Math.max(0, Math.min(100, s.min))}%"><i style="width:${Math.max(2, Math.min(100, c.margin))}%"></i></span>${keep ? `<small class="rc-li-sub rc-keep">${esc(keep)}</small>` : ''}</span></button>`;
   };
   const list = rows=>`<div class="rc-list">${rows.map(row).join('')}</div>`;
   const body = sort === 'cat' ? recipeGroups(sorted).map(g=>`<h3 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h3>${list(g.rows)}`).join('') : list(sorted);

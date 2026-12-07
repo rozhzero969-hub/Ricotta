@@ -119,7 +119,48 @@
     const p = Number(o && o.p), d = Number(o && o.d);
     // a: the allergy labels Ahmad set by hand ('' = none), as letters of ALLERGENS; missing = found from the name.
     const a = o && typeof o.a === 'string' ? [...new Set(o.a.split('').filter((c) => ALLERGY_CODES.includes(c)))].join('') : null;
-    return { ...(p > 0 && p < 1e9 ? { price: p } : {}), ...(d >= 0.2 && d <= 5 ? { density: d } : {}), ...(a !== null ? { allergy: a } : {}) };
+    const manual = cleanManual(o && o.m);
+    return { ...(p > 0 && p < 1e9 ? { price: p } : {}), ...(d >= 0.2 && d <= 5 ? { density: d } : {}), ...(a !== null ? { allergy: a } : {}), ...(manual ? { manual } : {}) };
+  }
+  /* Own price (2026-12-08, Rozh): an item with no stock item whose price we write ourselves, with how it
+     comes. m: {b: the unit it is bought in, bp: IQD for one b, n: how many c one b has, c: the counting
+     unit, s: how much one c is, k: in which size (g, kg, ml, l)}. "One carton for 30,000 IQD, 24 pieces in a
+     carton, a piece is 20 g": a piece is 1,250 IQD and a gram 62.5 IQD. Only b and bp are needed. */
+  function cleanManual(m) {
+    if (!m || typeof m !== 'object') return null;
+    const txt = (v) => (typeof v === 'string' ? v.trim().slice(0, 40) : '');
+    const num = (v, max) => { const x = Number(v); return x > 0 && x < max ? x : 0; };
+    const b = txt(m.b), bp = num(m.bp, 1e9);
+    if (!b || !bp) return null;
+    const n = num(m.n, 1e5), c = n ? txt(m.c) : '', s = num(m.s, 1e6), k = s && measure(txt(m.k)) && measure(txt(m.k)).kind !== 'piece' ? txt(m.k) : '';
+    return { b, bp, ...(n && c ? { n, c } : {}), ...(s && k ? { s, k } : {}) };
+  }
+  /* IQD for one of unitName, for an own-price item, or null when it can't be told from what was written. */
+  function manualUnitPrice(m, unitName, density) {
+    if (!m || !(m.bp > 0)) return null;
+    const name = String(unitName ?? '').trim();
+    if (!name) return null;
+    const same = (a, w) => !!a && (a === w || !!S().unit([a], w));
+    if (same(m.b, name)) return m.bp;
+    const perCount = m.n > 0 ? m.bp / m.n : null;
+    if (perCount && same(m.c, name)) return perCount;
+    // The price of one gram (or millilitre), from the size of one counting unit, else from a buying or
+    // counting unit that is itself a size (bought by the kilo, counted in litres).
+    let kind = '', perOne = null;
+    const sz = m.s > 0 && m.k ? measure(m.k) : null;
+    const one = perCount ?? m.bp;
+    if (sz) { kind = sz.kind; perOne = one / (m.s * sz.f); }
+    else { const mb = measure(m.b), mc = m.c ? measure(m.c) : null;
+      if (mb && mb.kind !== 'piece') { kind = mb.kind; perOne = m.bp / mb.f; }
+      else if (mc && mc.kind !== 'piece' && perCount) { kind = mc.kind; perOne = perCount / mc.f; } }
+    const mu = measure(name);
+    if (!mu) return null;
+    if (mu.kind === 'piece') return perCount ?? (measure(m.b)?.kind === 'piece' ? m.bp : null);
+    if (!perOne) return null;
+    if (mu.kind === kind) return perOne * mu.f;
+    if (density > 0 && kind === 'g' && mu.kind === 'ml') return perOne * mu.f * density;
+    if (density > 0 && kind === 'ml' && mu.kind === 'g') return perOne * mu.f / density;
+    return null;
   }
   /* The text kept in the category field for {price, density} ('' when neither is set). */
   function extrasText(x) {
@@ -127,6 +168,8 @@
     if (Number(x && x.price) > 0) o.p = Number(Number(x.price).toPrecision(6));
     if (Number(x && x.density) > 0) o.d = Math.round(Number(x.density) * 1000) / 1000;
     if (x && typeof x.allergy === 'string') o.a = x.allergy;
+    const m = cleanManual(x && x.manual && { b: x.manual.b, bp: x.manual.bp, n: x.manual.n, c: x.manual.c, s: x.manual.s, k: x.manual.k });
+    if (m) o.m = m;
     return Object.keys(o).length ? 'x:' + JSON.stringify(o) : '';
   }
   /* factor() with the item's density: ml and l for an item kept in grams (and g and kg for one kept in
@@ -265,6 +308,17 @@
     const unitName = line ? ctx.unit(line.unit) || '' : '';
     const out = { ingredient: line ? line.ingredient : null, name: ing ? ing.name : '', stockItem: ing ? ing.stock_item : '', qty: line ? line.qty : null, unit: unitName };
     if (!ing) return { ...out, status: 'link' };
+    // An own-price item: the price we wrote, worked out for the recipe's unit.
+    if (!ing.stock_item) {
+      const xm = extras(ing);
+      if (xm.manual) {
+        const base = xm.manual.c || xm.manual.b;
+        if (!(Number(line.qty) > 0)) return { ...out, status: 'amount', manual: true, base };
+        const up = manualUnitPrice(xm.manual, unitName, xm.density);
+        if (!(up > 0)) return { ...out, status: 'unit', manual: true, base };
+        return { ...out, status: 'ok', manual: true, byHand: true, base: unitName, baseQty: Number(line.qty), perBase: up, cost: round(Number(line.qty) * up), currency: 'IQD' };
+      }
+    }
     // A free item (no stock item, like water) costs nothing, and still needs an amount.
     if (!ing.stock_item) return Number(line.qty) > 0 ? { ...out, status: 'ok', free: true, cost: 0, currency: 'IQD' } : { ...out, status: 'amount', free: true };
     const titem = ctx.titem(ing.stock_item);
@@ -336,5 +390,5 @@
     return lowNames && lowNames.has(titem.name) ? 'low' : 'ok';
   }
 
-  globalThis.RicottaRecipeCost = Object.freeze({ MARGIN_MIN, SUGGEST_TIMES, ROUND_TO, CURRENCIES, DEFAULT_RATE, MAIN, measure, factor, factorFor, extras, extrasText, ALLERGENS, allergyGuess, allergiesOf, priceHistory, iqdFactor, fallbackRate, invoicesInIqd, lastPrices, priceOf, lineCost, recipeCost, context, stockState, roundMoney, roundCost, unitPrices });
+  globalThis.RicottaRecipeCost = Object.freeze({ MARGIN_MIN, SUGGEST_TIMES, ROUND_TO, CURRENCIES, DEFAULT_RATE, MAIN, measure, factor, factorFor, extras, extrasText, manualUnitPrice, ALLERGENS, allergyGuess, allergiesOf, priceHistory, iqdFactor, fallbackRate, invoicesInIqd, lastPrices, priceOf, lineCost, recipeCost, context, stockState, roundMoney, roundCost, unitPrices });
 })();

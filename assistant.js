@@ -896,6 +896,13 @@ function renderRicoProposalCard(p, mi){
     body = ricoFields([row(t('name'), p.before.name, p.name), row(t('unit'), p.before.unit, p.unit), row(t('supplier'), p.before.supplier, p.supplier || t('noSupplier')), ...(p.aliases!==undefined?[row(t('searchAliases'),(p.before.aliases||[]).join(', '),p.aliases.join(', '))]:[]),...(p.available!==undefined?[row(t('availableToOrder'),String(p.before.available),String(p.available))]:[]),...(p.note!==undefined?[row(t('itemNoteLabel'),p.before.note||'',p.note)]:[])]);
     return ricoCard(icon, title, body, actions(t('save')), p);
   }
+  if(p.kind === 'item_measures'){
+    // How items are measured (2026-12-08): every change ticked; untick to skip, then save the rest.
+    const off = new Set(p.off || []), n = (p.entries||[]).filter(e=>!off.has(e.id)).length, live = !done && !gone && !blocked;
+    const dens = d=>d ? ' · ' + t('ricoMeasureWeighs')(d) : '';
+    body = `<div class="rico-mx-list">${(p.entries||[]).map(e=>`<label class="rico-mx-row${off.has(e.id)?' off':''}">${live?`<input type="checkbox" data-rico-mx="${mi}|${esc(p.id)}|${esc(e.id)}"${off.has(e.id)?'':' checked'}>`:''}<span class="rico-mx-main"><b dir="auto">${esc(e.name)}</b><span class="rico-mx-change"><bdi dir="auto">${esc(e.before || '-')}${esc(dens(e.beforeDensity))}</bdi><i aria-hidden="true">→</i><bdi dir="auto"><strong>${esc(e.unit)}</strong>${esc(dens(e.density))}</bdi></span>${e.why?`<small dir="auto">${esc(e.why)}</small>`:''}</span></label>`).join('')}</div>`;
+    return ricoCard(ICON_EDIT, `${esc(t('ricoMeasuresTitle'))} (${(p.entries||[]).length})`, body, actions(esc(t('ricoMeasuresSave')(n))), p);
+  }
   if(p.kind === 'item_aliases'){
     body=(p.entries||[]).map(e=>`<div class="rico-card-line"><span dir="auto">${esc(e.name)}</span><span dir="auto">${esc(e.aliases.join(', ')||t('noValue'))}</span></div>`).join('');
     return ricoCard(ICON_EDIT,`${esc(t('aliasChanges'))} (${p.entries.length})`,body,actions(t('save')),p);
@@ -1697,6 +1704,7 @@ function attachRicoThreadEvents(root){
     const s = state.suppliers.find(x=>x.id===b.dataset.ricoLate);
     if(s) ricoAsk(t('ricoPreparePrompt')(s.name));
   });
+  root.querySelectorAll('[data-rico-mx]').forEach(b=>b.onchange=()=>{ const [mi,id,eid]=b.dataset.ricoMx.split('|'), p=ricoFind(+mi,id); if(!p) return; const off=new Set(p.off||[]); if(b.checked) off.delete(eid); else off.add(eid); p.off=[...off]; ricoPaintMessage(+mi); });
   root.querySelectorAll('[data-rico-apply]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoApply.split('|'); ricoApply(+mi, id, b); });
   root.querySelectorAll('[data-rico-dismiss]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoDismiss.split('|'); ricoSetStatus(+mi, id, 'dismissed'); });
   root.querySelectorAll('[data-rico-undo]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoUndo.split('|'); ricoUndo(+mi, id); });
@@ -1978,6 +1986,19 @@ async function ricoApply(mi, id, btn){
   const run = async ()=>{
     if(!ricoContextCurrent(context))return false;
     if(p.kind === 'order')return ricoApplyOrder(p,false);
+    if(p.kind === 'item_measures'){
+      const off = new Set(p.off || []), list = (p.entries||[]).filter(e=>!off.has(e.id));
+      if(!list.length) return false;
+      let bad = 0;
+      for(const e of list){
+        const r = await api('recipe-ingredients/' + e.id, {method:'PUT', body:{name:e.name, stock_item:e.stock_item, unit:e.unitId, category:e.category, version:e.version}});
+        if(!r.ok) bad++;
+      }
+      if(typeof recipeLoad === 'function' && typeof recipeBook !== 'undefined' && recipeBook.data) recipeLoad();
+      if(bad === list.length){ await showAlert(t('saveFailed')); return false; }
+      p.doneLabel = t('ricoMeasuresDone')(list.length - bad, bad);
+      return true;
+    }
     if(p.kind === 'item_aliases'){
       const r=await api('items/aliases',{method:'PUT',body:{entries:p.entries.map(e=>({itemId:e.itemId,name:e.name,before:e.before,aliases:e.aliases}))}});
       if(!r.ok){await showAlert(t(r.status===409?'aliasConflict':'saveFailed'));return false;}
