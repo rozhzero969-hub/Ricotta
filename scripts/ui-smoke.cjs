@@ -715,21 +715,18 @@ const server=http.createServer((req,res)=>{
     await y.ctx.close();
 
     /* ---------- Sign in ---------- */
-    // A phone: Ricotta's street in green at the top, then six boxes and number keys low on the screen.
+    // A phone: the green welcome at the top, then six boxes and number keys low on the screen.
     const touchLogin=await context({loggedIn:false,touch:true});
     const tp=touchLogin.page;
     assert.equal(await tp.locator('.keypad').isVisible(),true,'phones get the number pad');
     assert.equal(await tp.locator('.login-hint').isVisible(),false,'phones are not told to type');
     assert.equal(await tp.locator('#pinInput').isVisible(),false,'phones never open the keyboard');
-    await tp.waitForFunction(()=>{ const img=document.querySelector('.login-map img'); return img && img.complete && img.naturalWidth===1792; });
-    assert.equal(await tp.locator('.login-map .rmap-pin b').isVisible(),true,'the map shows Ricotta');
-    assert.equal(await tp.locator('.login-map .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
-    assert.match(await tp.locator('.login-map .map-credit').textContent(),/Esri/,'the picture is credited');
-    // The credit sits on its own row, clear of Directions and above the sheet.
-    const phoneRows=await tp.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {dir:r('.login-map .map-directions'),credit:r('.login-map .map-credit'),panel:r('.login-panel')};});
-    assert.ok(phoneRows.credit.top>=phoneRows.dir.bottom+6,'the map credit is clear of Directions');
-    assert.ok(phoneRows.credit.bottom<=phoneRows.panel.top,'the map credit is above the sheet');
-    assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),'#0B2B26','the status bar is green above the map');
+    // A green welcome at the top (Drivn's look): the rounded wordmark, a line under it and Directions.
+    assert.equal(await tp.locator('.login-hero .login-word').isVisible(),true,'the welcome shows the wordmark');
+    assert.equal(await tp.locator('.login-hero .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
+    const phoneRows=await tp.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {dir:r('.login-hero .map-directions'),panel:r('.login-panel')};});
+    assert.ok(phoneRows.dir.bottom<=phoneRows.panel.top,'Directions is above the sheet');
+    assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),'#2F7A5F','the status bar is green above the welcome');
     await tp.evaluate(()=>window.originalKey=document.querySelector('[data-key="1"]'));
     await tp.locator('[data-key="1"]').click();
     assert.equal(await tp.evaluate(()=>originalKey===document.querySelector('[data-key="1"]')),true,'PIN keypad remains mounted');
@@ -752,7 +749,7 @@ const server=http.createServer((req,res)=>{
     }
     await snapshot(tp,'phone-login.png');
     await touchLogin.ctx.close();
-    // A computer: the map on one half, only the boxes on the other. The PIN is typed and Esc clears it.
+    // A computer: the green welcome on one half, only the boxes on the other. The PIN is typed and Esc clears it.
     const login=await context({loggedIn:false});
     assert.equal(await login.page.locator('.login-hint').isVisible(),true,'computers are told they can type the PIN');
     assert.equal(await login.page.locator('.keypad').isVisible(),false,'computers have no number pad');
@@ -764,14 +761,9 @@ const server=http.createServer((req,res)=>{
     assert.equal(await login.page.locator('#pinInput').inputValue(),'','the hidden field keeps no digits');
     await login.page.keyboard.press('Escape');
     assert.equal(await login.page.locator('.pin-box.filled').count(),0,'Escape clears the PIN');
-    // The map moves a little around Ricotta, no further than its limit, and the arrow brings it back.
-    const mapBox=await login.page.locator('#loginMap').boundingBox();
-    await login.page.mouse.move(mapBox.x+mapBox.width/2,mapBox.y+mapBox.height/2);await login.page.mouse.down();
-    await login.page.mouse.move(mapBox.x+mapBox.width/2+400,mapBox.y+mapBox.height/2,{steps:8});await login.page.mouse.up();
-    const mapAt=()=>login.page.locator('#loginMap .rmap-world').evaluate(el=>(el.style.translate+' 0').split(' ').slice(0,2).map(parseFloat));
-    assert.deepEqual(await mapAt(),[140,0],'the map stops at its limit');
-    await login.page.locator('.map-recenter').click();
-    assert.deepEqual(await mapAt(),[0,0],'the arrow brings Ricotta back');
+    // A computer: the welcome lists three things the app does.
+    assert.equal(await login.page.locator('.login-features li').count(),3,'three feature rows on a computer');
+    assert.equal(await login.page.locator('.login-features').isVisible(),true,'the feature rows show on a computer');
     for(const lang of LANGS){
       await login.page.evaluate(lang=>setLang(lang),lang);
       for(const width of viewportWidths){
@@ -792,7 +784,7 @@ const server=http.createServer((req,res)=>{
     await login.page.keyboard.type('358214');
     await login.page.waitForSelector('#welcome');
     assert.match(await login.page.locator('#welcome .sr-only').textContent(),/Welcome back, Yunis/,'welcome back says the name');
-    assert.equal(await login.page.locator('.welcome-name').textContent(),'Yunis','the name is large on the map');
+    assert.equal(await login.page.locator('.welcome-name').textContent(),'Yunis','the name is large on the welcome');
     await login.page.waitForSelector('#orderResults');
     assert.equal(await login.page.evaluate(()=>state.account),'yunis');
     // Sign Out signs out straight away, with no "Are you sure?".

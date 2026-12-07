@@ -4938,3 +4938,435 @@ html .rico-source-ic.has-img{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0
 .rico-tools-q::-webkit-search-cancel-button,.rico-tools-q::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 @media (max-width:959px){html .rico-composer textarea{font-size:1rem}html .rico-composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media (min-width:960px){.rico-tools-menu{width:min(390px,calc(100vw - 24px))}}
+
+/* ======================================================================================================
+   Drivn look (2026-12-07): Rozh's own Drivn app, carried over to Ricotta. A white (or black) page, gray
+   panels, one bold green, big bold titles, round shapes, gradient buttons that squish under a finger, and
+   springy entrances. Orange is the one second colour (Expenses). The other themes keep their own colours.
+   ====================================================================================================== */
+:root{
+  --bg:#FFFFFF;--surface:#F2F2F7;--card-solid:#F2F2F7;--sheet:#FFFFFF;--raised:#FFFFFF;
+  --surface-2:rgba(118,118,128,.1);--fill:rgba(118,118,128,.12);--fill-strong:rgba(118,118,128,.2);
+  --bar:rgba(255,255,255,.8);--menu:rgba(255,255,255,.94);--blur-strong:blur(20px) saturate(180%);
+  --seg-on:#FFFFFF;--glow-tl:transparent;--bubble:#E9E9EB;
+  --accent:#2F7A5F;--accent-rgb:47,122,95;--accent-strong:#235347;--tint:#235347;--accent-soft:rgba(47,122,95,.14);
+  --grad:linear-gradient(180deg,color-mix(in srgb,var(--accent-strong) 78%,#fff),var(--accent-strong));
+  --hero:linear-gradient(180deg,#2F7A5F 0%,#235347 48%,#13312A 100%);
+  --hero-orange:linear-gradient(180deg,#E07A12 0%,#C2620A 50%,#8A3F05 100%);
+  --orange:#FF9500;--orange-ink:#B25000;--orange-soft:rgba(255,149,0,.14);
+  --r-card:18px;--r-photo:22px;--r-btn:16px;--r:14px;
+  --font:-apple-system,BlinkMacSystemFont,system-ui,'SF Pro Text','Inter','Segoe UI',Roboto,'Noto Kufi Arabic',sans-serif;
+  --font-word:ui-rounded,'SF Pro Rounded',-apple-system,system-ui,sans-serif;
+  --snappy:cubic-bezier(.3,1.25,.5,1);   /* SwiftUI's .snappy: quick, with the smallest overshoot */
+  --t-eyebrow:rgba(255,255,255,.72);--t-word:rgba(255,255,255,.9);--t-sub:rgba(255,255,255,.78);--t-foot:rgba(255,255,255,.75);--on-dark:#BFE3CC}
+html.dark{
+  --bg:#000;--surface:#1C1C1E;--card-solid:#1C1C1E;--sheet:#1C1C1E;--raised:#2C2C2E;
+  --surface-2:rgba(118,118,128,.18);--fill:rgba(118,118,128,.24);--fill-strong:rgba(118,118,128,.32);
+  --bar:rgba(0,0,0,.72);--menu:rgba(30,30,32,.94);--seg-on:#636366;--bubble:#262628;
+  --accent:#8EB69B;--accent-rgb:142,182,155;--accent-strong:#2F7A5F;--tint:#8EB69B;--accent-soft:rgba(142,182,155,.16);
+  --grad:linear-gradient(180deg,#3C8C6E,#2F7A5F);
+  --hero:linear-gradient(180deg,#2F7A5F 0%,#1D4A3E 50%,#0E2621 100%);
+  --hero-orange:linear-gradient(180deg,#D9740F 0%,#A9540A 55%,#6B3104 100%);
+  --orange:#FF9F0A;--orange-ink:#FFB340;--orange-soft:rgba(255,159,10,.16)}
+/* Inside a sheet the panels are one step lighter in dark mode, as on the iPhone. */
+html.dark :is(.modal-box,.sel-panel){--surface:#2C2C2E;--fill:rgba(118,118,128,.28)}
+html{background:var(--bg)}
+
+/* ---------- Type: the system font, large bold titles, a gray line above them ---------- */
+.page-heading{margin:4px 2px 20px}
+.page-eyebrow{margin:0 0 4px;font-size:.9375rem;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink-soft)}
+.page-heading h1{font-size:2.125rem;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+html.rtl .page-heading h1{letter-spacing:0}
+.content .section-title{margin:28px 2px 12px;font-size:1.25rem;font-weight:700;letter-spacing:-.005em;text-transform:none;color:var(--ink)}
+.content .section-title:first-child,.content .section-title.flush{margin-top:0}
+.content .section-title.grow{margin:0}
+:is(.modal-box,.sel-panel) .section-title{margin:20px 2px 8px;font-size:1.0625rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)}
+.month-sub,.modal-banner-label,.hero-eyebrow,.rico-suggest-text b,.fun-fact b{text-transform:none;letter-spacing:0}
+/* The wordmark: rounded and heavy, like Drivn's. */
+.brand,.login-word,.welcome-word,.nav-brand .brand-mark,.brand-mark{font-family:var(--font-word);font-weight:800;letter-spacing:-.035em}
+.brand .dot,.login-word i,.welcome-word i{background:var(--accent)}
+.topbar-title{font-weight:600}
+/* Prices and totals: bold figures that line up. */
+.rr-hist-total,.hero-count,.price,.money,.rc-price,.stk-qty{font-variant-numeric:tabular-nums}
+
+/* ---------- Bars: frosted, thin, the page shows through blurred ---------- */
+.topbar{background:var(--bar);-webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong)}
+.topbar.scrolled{box-shadow:0 .5px 0 var(--line)}
+.bottomnav,.to-top{background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-color:rgba(0,0,0,.06);
+  box-shadow:0 10px 30px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.05)}
+html.dark .bottomnav,html.dark .to-top{background:rgba(28,28,30,.78)}
+.navbtn.active,.navbtn.lens-over{color:var(--tint)}
+.nav-indicator{background:var(--accent-soft)}
+/* A red count on a tab, like the iPhone's badge. */
+.nav-count{position:absolute;top:5px;inset-inline-start:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:700 .6875rem/18px var(--font);text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--bar)}
+.bottomnav.compact .nav-count{top:3px}
+
+/* ---------- Panels: gray on the white page, no borders or shadows ---------- */
+.glass,.supplier-group,.list-row,.hist-card,.rec-card,.dev-card,.queue-card,.form-card,.unit-chip,.rico-head,.rico-card,.rico-note,.rico-supplier-picker,.push-banner,.month-card{background:var(--surface);border-color:transparent;box-shadow:none}
+.form-card,.hist-card,.rec-card,.dev-card,.queue-card{padding:16px;margin-bottom:14px}
+.supplier-group{margin-bottom:20px}
+.list-row:not(:has(+.list-row)){margin-bottom:20px}
+/* Sheets and dialogs are white, with gray panels inside. */
+.modal-box,.sel-panel{background:var(--sheet)}
+.modal-box{border-radius:24px}
+.modal-box.modal-alert{border-radius:26px}
+.sel-panel{border-radius:28px}
+.help-pop,.rr-pop,.rc-tp-rows,.rico-tools-menu{background:var(--sheet)}
+.rico-suggest-x,kbd{background:var(--raised)}
+.qty-input:focus,.rr-edit .rr-input:focus{background:var(--raised)}
+.sheet-group{background:var(--surface);border-radius:16px}
+
+/* ---------- Buttons: the gradient button that squishes (0.97, 180 ms), gray and red ones beside it ---------- */
+.btn{min-height:48px;padding:0 20px;border-radius:var(--r-btn);font-size:1.0625rem;font-weight:600;
+  transition:transform 180ms var(--snappy),opacity 180ms ease,background-color 180ms ease,color 180ms ease}
+.btn-primary{background:var(--grad);color:#fff}
+.btn-ghost{background:var(--fill);color:var(--ink)}
+.btn-danger{background:rgba(255,59,48,.12);color:var(--clay-ink)}
+.btn:not(:disabled):active{transform:scale(.97);opacity:.85}
+.btn:disabled{opacity:.45}
+.btn-inverted{background:#fff;color:var(--accent-strong)}
+.btn-wide{width:100%}
+.modal-actions .btn{min-height:50px}
+.quick-btn,.pdf-btn,.item-sort-trigger{transition:transform 180ms var(--snappy),opacity 180ms ease,background-color 180ms ease}
+.quick-btn:not(:disabled):active,.pdf-btn:not(:disabled):active,.tab-pill:not(:disabled):active,.chip:not(:disabled):active{transform:scale(.95)}
+
+/* ---------- Chips: capsules, green when chosen ---------- */
+.tab-pill{height:36px;padding:0 14px;font-size:.9375rem;font-weight:500;background:var(--surface);transition:background-color 200ms var(--snappy),color 200ms ease,transform 180ms var(--snappy)}
+.tab-pill.active{background:var(--accent-strong);color:#fff;font-weight:500}
+html.dark .tab-pill.active{background:var(--accent-strong)}
+.record-filters .tab-pill,.record-filters .tab-pill.active{background:transparent}
+.chip{background:var(--surface)}
+.day-chip{background:var(--surface)}
+.day-chip.on{background:var(--accent-strong)}
+
+/* ---------- Status capsules: the colour at 14% behind its own text ---------- */
+.rec-badge,.dev-badge,.queue-badge{height:22px;padding:0 9px;border-radius:999px;font-size:.6875rem;font-weight:700;letter-spacing:.01em}
+.kind-tag,.availability-badge{padding:3px 8px;border-radius:999px;font-size:.6875rem;font-weight:700;background:var(--accent-soft);color:var(--tint)}
+.alert-tag{padding:3px 8px;font-size:.6875rem;font-weight:700;background:var(--orange-soft);color:var(--orange-ink)}
+html.dark .alert-tag{background:var(--orange-soft);color:var(--orange-ink)}
+.supplier-item-count{background:var(--accent-soft);color:var(--tint);font-weight:700}
+.kind-badge{background:var(--red)}
+
+/* ---------- Fields: gray, rounded, a green edge when typing ---------- */
+.field input:where(:not([type=checkbox]):not([type=radio])),.field select{min-height:50px;padding:0 16px;border-radius:var(--r)}
+.field textarea{padding:14px 16px;border-radius:var(--r)}
+.field label:not(.check-row){font-size:.875rem;font-weight:600;color:var(--ink-soft)}
+.search-input{min-height:46px;border-radius:var(--r);background:var(--surface)}
+
+/* ---------- Segmented controls: the system's gray track with a white thumb ---------- */
+.manage-sections,.record-filters,.pill-seg{background:var(--fill)}
+
+/* ---------- Order: the deep green card (orange for Expenses) and the switch above it ---------- */
+.hero-card{border-radius:var(--r-photo);padding:22px 20px 16px;background:var(--hero)}
+.hero-card::before{content:"";position:absolute;z-index:-1;width:300px;height:300px;top:-150px;inset-inline-end:-90px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.hero-card::after{content:"";position:absolute;z-index:-1;width:180px;height:180px;bottom:-110px;inset-inline-start:-40px;border-radius:50%;background:rgba(255,255,255,.05);pointer-events:none}
+/* Expenses keeps the same green card as Food (her choice). */
+.hero-count{font-size:2.5rem;font-weight:800}
+.kind-thumb{background:var(--hero)}
+.kind-switch{background:var(--surface)}
+.pull-label.ready[data-to="expense"]{background:var(--hero);color:#fff}
+.send-btn{border-radius:var(--r-btn);background:var(--hero);border:0;box-shadow:0 14px 34px -14px rgba(19,49,42,.7)}
+.send-btn:not(:disabled):active{transform:scale(.97)}
+.send-go{background:rgba(255,255,255,.18);color:#fff;border-radius:12px}
+.item-row::after{background:var(--accent)}
+.supplier-head{padding:16px 16px 6px;font-size:1.125rem;font-weight:700}
+
+/* ---------- Nothing here yet: a soft green tile with the symbol, the line, and a button ---------- */
+.empty{padding:44px 24px}
+.empty>svg:first-child,.empty>.empty-art{width:88px;height:88px;padding:24px;margin-bottom:16px;border-radius:26px;color:#fff;background:var(--hero);box-shadow:0 14px 30px -14px rgba(19,49,42,.55)}
+.empty-text{max-width:300px;font-size:1.0625rem;color:var(--ink-soft)}
+.empty-go{margin-top:18px}
+
+/* ---------- Photo cards (receipts, transfers, recipes): 22 round, the picture leads ---------- */
+.rr-hist-photo,.rr-photo{border-radius:var(--r-photo);border:0}
+/* Placeholder art when there is no photo: a gradient, a faint circle and a big symbol, never an empty gray box. */
+.ph-art{position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;background:var(--hero);color:#fff}
+.ph-art::before{content:"";position:absolute;z-index:-1;width:90%;aspect-ratio:1;top:-45%;inset-inline-end:-35%;border-radius:50%;background:rgba(255,255,255,.12)}
+.ph-art svg{width:34%;max-width:64px;height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.2))}
+.ph-art.orange{background:var(--hero-orange)}
+
+/* ---------- Motion: springy entrances, kept still when the phone asks for less motion ---------- */
+@keyframes drivnRise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes drivnPop{0%{opacity:0;transform:scale(.4) rotate(-8deg)}60%{opacity:1;transform:scale(1.08) rotate(2deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .btn:not(:disabled):active,.quick-btn:not(:disabled):active,.tab-pill:not(:disabled):active,.chip:not(:disabled):active,.send-btn:not(:disabled):active{transform:none}
+}
+
+/* ---------- Sign in: Drivn's welcome. A green gradient with two faint circles, the symbol springing in,
+   the rounded wordmark, a line under it, and (on a computer) three short feature rows. ---------- */
+.login-hero{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:calc(var(--safe-top) + 16px) 24px 50px;background:var(--hero);color:#fff;touch-action:auto;cursor:auto}
+html:has(.login-wrap),html.dark:has(.login-wrap){background:#FFF}
+html.dark:has(.login-wrap){background:#000}
+@media (max-width:959px){html:has(.login-wrap),html.dark:has(.login-wrap),html:has(#welcome){background:#2F7A5F}}
+.hero-ring{position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.hero-ring-a{width:420px;height:420px;top:-230px;inset-inline-end:-160px}
+.hero-ring-b{width:300px;height:300px;bottom:-150px;inset-inline-start:-170px;background:rgba(255,255,255,.06)}
+.login-hero .login-map-top{position:absolute;inset:0 0 auto;padding:calc(var(--safe-top) + 14px) 20px 0;justify-content:flex-end}
+.login-hero .login-date{background:rgba(255,255,255,.16);color:#fff}
+.login-hero .login-map-foot{position:relative;inset:auto;display:flex;flex-direction:column;align-items:flex-start;pointer-events:auto}
+.login-symbol{display:grid;place-items:center;width:56px;height:56px;margin-bottom:14px;border-radius:18px;background:rgba(255,255,255,.16);color:#fff}
+.login-symbol svg{width:32px;height:32px;stroke-width:1.8}
+.login-hero .login-word{font-size:2.75rem;line-height:1;color:#fff}
+.login-hero .login-tagline{display:block;margin:6px 0 0;max-width:440px;font-size:1.0625rem;font-weight:500;line-height:1.3;letter-spacing:0;color:rgba(255,255,255,.85)}
+.login-features{display:none;list-style:none;margin:36px 0 0;padding:0;flex-direction:column;gap:16px}
+.login-features li{display:flex;align-items:center;gap:14px}
+.login-features li>span{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:#fff;color:#235347}
+.login-features li>span svg{width:20px;height:20px}
+.login-features b{display:block;font-size:1.0625rem;font-weight:600;color:#fff}
+.login-features small{display:block;margin-top:2px;font-size:.9375rem;line-height:1.35;color:rgba(255,255,255,.75)}
+.login-hero .login-place{margin-top:14px}
+.login-hero .map-directions{background:rgba(255,255,255,.16);color:#fff}
+.login-panel{border-radius:26px 26px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.12)}
+.login-title{font-size:1.75rem;font-weight:700}
+.pin-box{border-radius:14px}
+.key{border-radius:16px}
+.key.down{background:var(--accent-strong)}
+@media (max-width:959px){
+  .login-map.login-hero{height:clamp(230px,calc(100dvh - 480px),380px)}
+}
+@media (max-width:959px) and (max-height:760px){.login-symbol{display:none}}
+@media (max-width:959px) and (max-height:690px){.login-hero .login-tagline{display:none}.login-hero .login-word{font-size:2.25rem}}
+@media (min-width:960px){
+  .login-hero{justify-content:center;min-height:100dvh;padding:48px 64px}
+  .login-hero .login-map-top{padding:40px 48px 0}
+  .login-hero .login-map-foot{max-width:520px;animation:none}
+  .login-symbol{width:72px;height:72px;margin-bottom:22px;border-radius:22px}
+  .login-symbol svg{width:42px;height:42px}
+  .login-hero .login-word{font-size:3.25rem}
+  .login-hero .login-tagline{font-size:1.25rem;margin-top:8px;color:rgba(255,255,255,.85)}
+  .login-features{display:flex}
+  .login-hero .login-place{margin-top:32px}
+  .login-panel{border-radius:0;box-shadow:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  .login-symbol{animation:heroSymbolIn 800ms cubic-bezier(.34,1.45,.64,1) 100ms both}
+  html.rtl .login-symbol{animation-name:heroSymbolInRtl}
+  .login-hero .login-word,.login-hero .login-tagline{animation:drivnRise 600ms cubic-bezier(.2,.8,.2,1) 180ms both}
+  .login-features li{animation:drivnRise 600ms cubic-bezier(.2,.8,.2,1) both}
+  .login-features li:nth-child(1){animation-delay:260ms}.login-features li:nth-child(2){animation-delay:330ms}.login-features li:nth-child(3){animation-delay:400ms}
+}
+@keyframes heroSymbolIn{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes heroSymbolInRtl{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+#app.static-update .login-symbol,#app.static-update .login-hero *{animation:none}
+
+/* Welcome back: the same green, the name large, a white bar filling while the workspace loads. */
+.welcome.welcome-hero{position:fixed;inset:0;z-index:9000;overflow:hidden;isolation:isolate;background:var(--hero);color:#fff;
+  animation:fadeIn 260ms ease backwards;transition:opacity 600ms ease,transform 700ms cubic-bezier(.2,.8,.2,1)}
+.welcome-hero .welcome-word{font-size:2rem}
+.welcome-hero .welcome-line{color:rgba(255,255,255,.75)}
+.welcome-hero .welcome-name{font-weight:800;letter-spacing:-.02em}
+.welcome-hero .welcome-bar i{background:#fff}
+.welcome-hero .welcome-sub{color:rgba(255,255,255,.7)}
+.login-hero .login-word i,.welcome-hero .welcome-word i{background:#34C27A}
+/* The greeting and the date share the gray line above the title. */
+.page-greet{display:flex;flex-wrap:wrap;gap:0 6px;white-space:normal}
+.page-greet>span::after{content:"\00B7";margin-inline-start:6px;color:var(--ink-faint)}
+
+/* Fields inside a gray panel are white (dark gray at night), like an iPhone form's rows. */
+:is(.rr-card,.form-card,.ad-card,.hist-card,.rec-card,.rc-photo-box,.rc-ask,.day-card,.nm-row,.rr-sum,.rr-line,.supplier-group) :is(.rr-input,.sel-native,.sel-btn,.search-input,.field input:where(:not([type=checkbox]):not([type=radio]):not([type=range])),.field select,.field textarea){background-color:var(--raised)}
+.rr-input,.sel-btn{border-radius:var(--r)}
+.rr-input{height:48px;padding:0 14px}
+.rr-line{border:0;border-radius:var(--r-card);background:var(--surface)}
+.rr-card .rr-line{background:var(--raised)}
+html .rr-card .rr-line :is(.rr-input,.sel-native,.sel-btn){background-color:var(--fill)}
+.rr-line .rr-field>label,.rr-total>span{letter-spacing:0;text-transform:none;font-size:.75rem}
+.rr-field>label,.rr-label{font-size:.875rem}
+.rr-card,.rr-list,.rr-state,.rr-sum,.rr-done,.day-card,.stk-list,.rc-list,.rc-money,.adh-list,.adh-card,.ad-group,.ad-card,.table-list,.plain-list{border-radius:var(--r-card)}
+
+/* No small capitals: group names are bold titles (title3 on pages, headline inside panels). */
+.hist-day,.rico-hist-day,.report-sec-title,.mb-sec,.rc-ask-title{margin:28px 2px 12px;font-size:1.25rem;font-weight:700;letter-spacing:-.005em;text-transform:none;color:var(--ink)}
+.hist-day:first-child{margin-top:4px}
+.rico-hist-day{font-size:1.0625rem;font-weight:600;margin:18px 4px 8px}
+.month-sub,.ad-day,.rc-pick-head,.day-sub,.rc-cat,.p-eyebrow,.spot-group-title,.fx-head,.rr-edit .rr-line .rr-field>label,.rr-edit .rr-total>span{text-transform:none;letter-spacing:0}
+.ad-day,.day-sub,.month-sub,.rc-pick-head{font-size:.9375rem;font-weight:600;color:var(--ink)}
+html.rtl :is(.hist-day,.content .section-title,.page-heading h1){letter-spacing:0}
+/* Smaller buttons in tool rows; the big ones are the main action of a form or a sheet. */
+.btn{font-size:.9375rem;min-height:44px}
+.btn-primary,.modal-actions .btn,.form-actions .btn,.btn-wide,.action-row .add-btn{font-size:1.0625rem;min-height:50px}
+.hist-tools .btn,.ad-status .btn,.rico-suggest-add{min-height:44px;font-size:.9375rem}
+
+/* ---------- Recipes: photo cards (1 column on a phone, 2 or 3 on wider screens) ---------- */
+.rc-list.rc-cards{display:grid;grid-template-columns:1fr;gap:24px;background:transparent;border-radius:0;overflow:visible}
+.rc-card.rc-rrow{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-height:0;padding:0;background:transparent;border-radius:0;text-align:start;
+  transition:transform 180ms var(--snappy),opacity 180ms ease}
+.rc-card.rc-rrow::before{content:none}
+.rc-card:not(:disabled):active{transform:scale(.97);opacity:.9}
+.rc-card-art{position:relative;display:block}
+.rc-card .rc-thumb{display:grid;width:100%;height:180px;border-radius:var(--r-photo)}
+.rc-card .rc-pic:not(.has-image){position:relative;overflow:hidden;isolation:isolate;background:var(--hero);color:#fff}
+.rc-card .rc-pic:not(.has-image)::before{content:"";position:absolute;z-index:-1;width:90%;aspect-ratio:1;top:-55%;inset-inline-end:-30%;border-radius:50%;background:rgba(255,255,255,.12)}
+.rc-card .rc-pic:not(.has-image) b{font-family:var(--font-word);font-size:4rem;font-weight:800;color:#fff;text-shadow:0 6px 18px rgba(0,0,0,.25)}
+.rc-card-badge{position:absolute;top:12px;inset-inline-start:12px;padding:5px 10px;border-radius:999px;font-size:.75rem;font-weight:700;color:#fff;background:var(--accent-strong);font-variant-numeric:tabular-nums}
+.rc-card-badge.amber{background:#B25000}
+.rc-card-badge.red{background:#D70015}
+.rc-card .rc-li-main{display:flex;flex-direction:column;gap:3px;padding:0 4px}
+.rc-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.rc-card .rc-rrow-name{font-size:1.25rem;font-weight:700;line-height:1.25}
+.rc-card-price{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:end}
+.rc-card-price b{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-card-price small{font-size:.75rem;color:var(--ink-soft)}
+.rc-card .rc-tile-state{font-size:.9375rem}
+@media (min-width:600px){.rc-list.rc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1200px){.rc-list.rc-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.content .rc-group .section-title{margin:34px 2px 14px}
+.content .rc-group:first-child .section-title{margin-top:14px}
+.rc-card-badge{max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(255,255,255,.92);color:#235347;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.rc-card-badge.amber{background:rgba(255,255,255,.92);color:#B25000}
+.rc-card-badge.red{background:rgba(255,255,255,.92);color:#D70015}
+html.dark .rc-card-badge{background:rgba(28,28,30,.85);color:#8EB69B}
+html.dark .rc-card-badge.amber{background:rgba(28,28,30,.85);color:#FFB340}
+html.dark .rc-card-badge.red{background:rgba(28,28,30,.85);color:#FF6961}
+
+/* A recipe's page: the picture (or green art) across the top with Back and Edit floating on it. */
+.rc-banner{position:relative;display:block}
+.rc-banner-actions{position:absolute;z-index:2;top:12px;inset-inline:12px}
+html .rc-banner .rc-pill-btn{background:rgba(255,255,255,.88);color:#1C1C1E;-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4)}
+html.dark .rc-banner .rc-pill-btn{background:rgba(28,28,30,.78);color:#fff}
+.rc-hero-photo{aspect-ratio:auto;height:260px;border-radius:24px}
+@media (min-width:640px){.rc-hero-photo{aspect-ratio:auto;height:320px}}
+.rc-hero-art{position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;background:var(--hero);cursor:default}
+.rc-hero-art::before{content:"";position:absolute;z-index:-1;width:80%;max-width:520px;aspect-ratio:1;top:-50%;inset-inline-end:-20%;border-radius:50%;background:rgba(255,255,255,.12)}
+.rc-hero-art b{font-family:var(--font-word);font-size:6rem;font-weight:800;line-height:1;color:#fff;text-shadow:0 8px 24px rgba(0,0,0,.25)}
+.rc-head-text{padding:18px 4px 0}
+.rc-cat{display:inline-block;margin:0 0 8px;padding:5px 10px;border-radius:999px;background:var(--accent-soft);color:var(--tint);font-size:.75rem;font-weight:700}
+.rc-head h2{font-size:1.75rem;font-weight:700}
+.rc-head p{font-size:1.0625rem}
+
+/* Status capsules: the colour at 14% behind its own text, bold and small (Drivn's StatusBadge). */
+.st{height:22px;padding:0 9px;border-radius:999px;font-size:.6875rem;font-weight:700;letter-spacing:.01em}
+.st-ok{background:rgba(47,122,95,.14);color:#1E5E48}
+.st-wait,.st-check{background:rgba(255,149,0,.14);color:#A04800}
+.st-busy{background:rgba(0,122,255,.12);color:#0055C8}
+.st-bad{background:rgba(255,59,48,.13);color:#C4170C}
+html.dark .st-ok{background:rgba(142,182,155,.16);color:#A8D5B7}
+html.dark .st-wait,html.dark .st-check{background:rgba(255,159,10,.16);color:#FFB340}
+html.dark .st-busy{background:rgba(10,132,255,.18);color:#7AB8FF}
+html.dark .st-bad{background:rgba(255,69,58,.18);color:#FF8A80}
+/* Avatars: initials on the green gradient, like Drivn's. */
+.account-btn,.account-mono,.who-badge s,.adh-avatar{background:var(--grad);font-family:var(--font-round);font-weight:600}
+
+/* ======================================================================================================
+   Native look (2026-12-07, second pass). Rozh: Ricotta should feel like an iPhone app, exactly like Drivn.
+   The iPhone's grouped style: a gray page with white rows and cards (a black page with dark gray at night),
+   big bold titles, the top bar's buttons sitting in round glass, a soft blur where the page scrolls under the
+   bar, and a floating glass tab bar with solid icons. Sliding along the tab bar only moves the glass; the tab
+   opens when the finger lets go (app.js). One look for everyone: no themes, no icon choices.
+   ====================================================================================================== */
+:root{
+  --bg:#F2F2F7;--surface:#FFFFFF;--card-solid:#FFFFFF;--sheet:#F2F2F7;--raised:#FFFFFF;
+  --well:rgba(118,118,128,.12);
+  --lg:rgba(255,255,255,.72);--lg-shadow:0 8px 24px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06);
+  --lg-hi:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 .5px rgba(0,0,0,.04);
+  --lg-blur:blur(18px) saturate(190%);
+  --bar:rgba(242,242,247,.82);
+  --r-card:24px}
+html.dark{
+  --bg:#000;--surface:#1C1C1E;--card-solid:#1C1C1E;--sheet:#1C1C1E;--raised:#2C2C2E;
+  --well:rgba(118,118,128,.24);
+  --lg:rgba(44,44,46,.66);--lg-shadow:0 8px 24px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3);
+  --lg-hi:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 .5px rgba(255,255,255,.06);
+  --bar:rgba(0,0,0,.78)}
+/* Sheets: the gray grouped page with white rows (dark gray rows at night). */
+:is(.modal-box,.sel-panel){--surface:#FFFFFF;--card-solid:#FFFFFF}
+html.dark :is(.modal-box,.sel-panel){--surface:#2C2C2E;--card-solid:#2C2C2E;--well:rgba(118,118,128,.28)}
+
+/* Anything that sits inside a white card or row is a soft gray well, never white on white. */
+:is(.rr-card,.form-card,.ad-card,.hist-card,.rec-card,.rc-photo-box,.rc-ask,.day-card,.nm-row,.rr-sum,.rr-line,.supplier-group,.sheet-group,.glass) :is(.rr-input,.sel-native,.sel-btn,.search-input,.field input:where(:not([type=checkbox]):not([type=radio]):not([type=range])),.field select,.field textarea){background-color:var(--well)}
+.rr-card .rr-line{background:var(--well)}
+html .rr-card .rr-line :is(.rr-input,.sel-native,.sel-btn){background-color:var(--surface)}
+.rico-suggest-x,kbd{background:var(--well)}
+.qty-input:focus,.rr-edit .rr-input:focus{background:var(--surface)}
+/* Search fields and plain buttons on the page are the system's soft gray, as on the iPhone; notes and
+   cards are white rows. */
+.search-input{border-radius:999px;background-color:var(--fill)}
+.wipe-banner,.fun-fact{background:var(--surface)}
+
+/* ---------- Top bar: see-through, the buttons in glass ----------
+   At the top of a page the bar is not there at all; once the page scrolls under it, a soft blur fades in
+   behind it (no line), and the screen's name shows small in the middle, like the iPhone's own bars. */
+.topbar{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;isolation:isolate}
+.topbar.scrolled{box-shadow:none}
+.topbar::before{content:"";position:absolute;z-index:-1;inset:0 0 -22px;pointer-events:none;opacity:0;transition:opacity .25s ease;
+  background:linear-gradient(to bottom,var(--bg) 0%,var(--bg) 42%,color-mix(in srgb,var(--bg) 72%,transparent) 72%,transparent 100%);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent)}
+.topbar.scrolled::before{opacity:1}
+/* Glass: a soft frosted capsule with a bright top edge. */
+.tb-glass,.topbar-actions{display:flex;align-items:center;gap:2px;height:44px;padding:4px;border-radius:999px;
+  background:var(--lg);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);box-shadow:var(--lg-hi),var(--lg-shadow)}
+.topbar-lead{flex:0 1 auto;min-width:0;margin-inline-end:auto}
+.topbar-lead:not(:has(>:not([hidden]))){display:none}
+.topbar-actions{flex:none}
+.topbar-actions:not(:has(>:not([hidden]))){display:none}
+.tb-glass .chip,.topbar-actions .chip{height:36px;background:transparent;box-shadow:none}
+.tb-glass .fx-chip{padding:0 10px 0 4px}
+.tb-glass .streak-chip{padding:0 10px 0 2px}
+.tb-glass>.chip+.chip{position:relative}
+.tb-glass>.chip:not([hidden])+.chip::before{content:"";position:absolute;inset-inline-start:-1px;top:10px;bottom:10px;width:1px;background:var(--line)}
+.topbar-actions .conn-chip{background:rgba(255,59,48,.12)}
+.topbar-actions .rico-top{width:36px;height:36px}
+.topbar-actions .rico-top .rico-bot{--size:30px}
+.topbar-actions .rico-badge{top:0;left:0;box-shadow:0 0 0 2px var(--surface)}
+.topbar-actions .account-btn{width:36px;height:36px;font-size:.9375rem}
+.topbar-title{font-size:1.0625rem;font-weight:600}
+/* Phones: no wordmark in the bar (the page's big title says where you are), like an iPhone app. */
+@media (max-width:959px){
+  .topbar{padding:calc(4px + var(--safe-top)) 16px 4px;min-height:calc(52px + var(--safe-top))}
+  .topbar .brand-slot{display:none}
+}
+
+/* ---------- Tab bar (phones): floating Liquid Glass with solid icons ----------
+   The chosen tab is green on a soft gray pill. Holding and sliding moves the glass over the tabs (it swells
+   a little); the tab under it opens when the finger lets go. */
+@media (max-width:959px){
+  .bottom-stack{padding:0 20px calc(6px + var(--safe-bottom))}
+  .bottomnav,.to-top{background:var(--lg);-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);border:0;box-shadow:var(--lg-hi),var(--lg-shadow)}
+  html.dark .bottomnav,html.dark .to-top{background:var(--lg)}
+  .bottomnav{padding:4px}
+  .navbtn{height:54px;gap:1px;font-size:.625rem;font-weight:600;letter-spacing:.01em;color:var(--ink)}
+  .navbtn>svg:not(.ic-fill){display:none}
+  .navbtn>svg.ic-fill{width:26px;height:26px}
+  .navbtn.active,.navbtn.lens-over{color:var(--tint);font-weight:600}
+  .nav-indicator{background:var(--fill)}
+  html.dark .nav-indicator{background:rgba(255,255,255,.1)}
+  .bottomnav.compact>.navbtn{height:46px}
+  .nav-count{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:none}
+}
+@media (min-width:960px){.navbtn>svg.ic-fill{display:none}}
+/* Form fields: soft gray wells with no outline, green ring while typing. */
+:root,html.dark{--rr-box:var(--well)}
+.rr-edit .rr-input,.rr-edit .rr-field .sel-btn,.tf-smart-review,#tfSmartMatches{border-color:transparent}
+.rr-edit :is(.rr-card,.form-card) :is(.rr-input,.sel-btn){background-color:var(--well)}
+/* Page-wide switches stretch across, like the iPhone's segmented control. */
+.tf-modes,.hist-switch{display:flex;width:100%}
+.tf-modes .pill-seg-btn,.hist-switch .pill-seg-btn{flex:1 1 0;min-width:0}
+/* More: an iPhone menu rising from the button, one row per screen with its icon at the end. */
+@media (max-width:959px){
+  .nav-more{display:flex;flex-direction:column;gap:0;width:min(250px,100%);padding:6px;border-radius:24px;background:var(--menu);box-shadow:var(--lg-hi),0 18px 50px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08)}
+  .nav-more .navbtn{flex:none;height:48px;flex-direction:row-reverse;justify-content:space-between;gap:12px;padding:0 14px;border-radius:14px;font-size:1.0625rem;font-weight:400;letter-spacing:0;text-align:start;color:var(--ink)}
+  .nav-more .navbtn>svg.ic-fill{width:22px;height:22px;color:var(--ink)}
+  .nav-more .navbtn+.navbtn::before{content:"";position:absolute;top:0;left:14px;right:14px;height:.5px;background:var(--line)}
+  .nav-more .navbtn.active{background:transparent;color:var(--tint);font-weight:600}
+  .nav-more .navbtn.active>svg.ic-fill{color:var(--tint)}
+  .nav-more .navbtn:active{background:var(--fill)}
+  .nav-more .navbtn span{max-height:none;opacity:1}
+}
+
+/* ---------- Ricotta Assistant: plain like an iPhone app ----------
+   The page is the plain gray (black at night), no coloured wash. The big line is one colour. The quick
+   questions are white rows with no outline. */
+html.rico-mode:not(.see-through){background:var(--bg)}
+html .rico-hello h2 em{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:inherit}
+html .rico-intro .rico-chip{border:0;border-radius:16px;min-height:52px;padding:9px 12px;background:var(--surface);box-shadow:none}
+@media (hover:hover) and (pointer:fine){html .rico-intro .rico-chip:hover{background:var(--surface);border-color:transparent;filter:brightness(.97)}}
+html.dark .rico-intro .rico-chip-ic{background:rgba(var(--accent-rgb),.16)}
+/* The switch: Ricotta green when on, a clearer green at night. */
+html.dark .check-row input[type=checkbox]:checked{background:#3C8C6E}
+/* Sign in: the PIN boxes are soft gray wells like the keys (no outlines); the next one has a green ring. */
+.pin-box{border:0;background:var(--well);border-radius:14px}
+.pin-box.on{box-shadow:0 0 0 2px var(--l-accent)}
+.pin-boxes.err .pin-box{box-shadow:0 0 0 2px var(--clay)}
+.key:not(.plain):not(.down){background:var(--well)}
+/* Segmented controls look the same at night: the gray thumb slides under the chosen part (no green pill). */
+html.dark .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){background:transparent;color:var(--ink)}

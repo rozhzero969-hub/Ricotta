@@ -59,6 +59,26 @@ const NAV_ICONS = {recipeItems:`<svg width="18" height="18" viewBox="0 0 24 24" 
   admin: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 8.4-7 10-4.1-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`,
   settings: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>`
 };
+/* Solid tab icons for the iPhone tab bar, like the iPhone's own (Drivn, 2026-12-07). The details inside an
+   icon are cut out with a mask, so the glass of the bar shows through them. The computer sidebar keeps the
+   outline icons above. */
+const navFill = (id, body, cut = '')=>`<svg class="ic-fill" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${cut ? `<mask id="nvf-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${cut}</g></mask>` : ''}<g fill="currentColor"${cut ? ` mask="url(#nvf-${id})"` : ''}>${body}</g></svg>`;
+const NAV_FILL = {
+  order: navFill('order', '<path d="M4.6 8.2h14.8l-1.3 10.9A2.4 2.4 0 0 1 15.7 21H8.3a2.4 2.4 0 0 1-2.4-1.9Z"/><path d="M8.6 9.4V7.2a3.4 3.4 0 0 1 6.8 0v2.2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>'),
+  history: navFill('history', '<circle cx="12" cy="12" r="10"/>', '<path d="M12 6.6V12l3.4 2.6"/>'),
+  receipts: navFill('receipts', '<path d="M6.2 2.5h11.6a1.2 1.2 0 0 1 1.2 1.2v17.6l-3.4-2.1-3.6 2.1-3.6-2.1L5 21.3V3.7a1.2 1.2 0 0 1 1.2-1.2Z"/>', '<path d="M9 8h6M9 11.8h6M9 15.6h3.4"/>'),
+  transfers: navFill('transfers', '<path d="M3.8 8h14.4M14.6 4.2 18.4 8l-3.8 3.8M20.2 16H5.8M9.4 12.2 5.6 16l3.8 3.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
+  more: navFill('more', '<rect x="3.2" y="3.2" width="7.8" height="7.8" rx="2.3"/><rect x="13" y="3.2" width="7.8" height="7.8" rx="2.3"/><rect x="3.2" y="13" width="7.8" height="7.8" rx="2.3"/><rect x="13" y="13" width="7.8" height="7.8" rx="2.3"/>'),
+  recipes: navFill('recipes', '<path d="M5 2.6h11.2A3.2 3.2 0 0 1 19.4 5.8V21.4H7a3.4 3.4 0 0 1-3.4-3.4V4a1.4 1.4 0 0 1 1.4-1.4Z"/>', '<path d="M5.4 17.6h12.4M8 7.6h7M8 11h5"/>'),
+  recipeItems: navFill('items', '<path d="M3.2 8.2h17.6l-1.9 11.2A2 2 0 0 1 16.9 21H7.1a2 2 0 0 1-2-1.6Z"/><path d="M8.8 9.2V7.4a3.2 3.2 0 0 1 6.4 0v1.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>'),
+  stock: navFill('stock', '<rect x="3.4" y="3.4" width="17.2" height="6" rx="1.8"/><rect x="3.4" y="10.6" width="17.2" height="6" rx="1.8"/><rect x="3.4" y="17.8" width="17.2" height="2.8" rx="1.4"/>'),
+  record: navFill('record', '<rect x="5" y="2" width="14" height="20" rx="2.6"/>', '<path d="M8.8 7h6.4M8.8 11h6.4M8.8 15h4"/>'),
+  manage: navFill('manage', '<path d="M12 2.4 21.2 7.5v9L12 21.6 2.8 16.5v-9Z"/>', '<path d="m3.4 7.8 8.6 4.8 8.6-4.8M12 12.6v8.6"/>'),
+  admin: navFill('admin', '<path d="M12 2.4 19.6 5.6v5.4c0 4.9-3.1 8.9-7.6 10.6-4.5-1.7-7.6-5.7-7.6-10.6V5.6Z"/>', '<path d="m8.8 12 2.2 2.2 4.2-4.4"/>'),
+  settings: navFill('settings', '<path d="M10.3 2.2h3.4l.6 2.7a7.6 7.6 0 0 1 1.9 1.1l2.6-.9 1.7 2.9-2 1.8a7.6 7.6 0 0 1 0 2.2l2 1.8-1.7 2.9-2.6-.9a7.6 7.6 0 0 1-1.9 1.1l-.6 2.7h-3.4l-.6-2.7a7.6 7.6 0 0 1-1.9-1.1l-2.6.9-1.7-2.9 2-1.8a7.6 7.6 0 0 1 0-2.2l-2-1.8 1.7-2.9 2.6.9a7.6 7.6 0 0 1 1.9-1.1Z"/>', '<circle cx="12" cy="12" r="2.6" fill="#000" stroke="none"/>'),
+  minibar: navFill('minibar', '<path d="M12 2.8 21 8.4v10.8a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 19.2V8.4Z"/>', '<path d="M9.4 21v-5.4h5.2V21"/>')
+};
+
 /* A note on an item, saving a file, pinning an item, a calendar. */
 const ICON_NOTE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>`;
 const ICON_EDIT_ITEM = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 8 16l1.2-4z"/></svg>`;

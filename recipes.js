@@ -388,18 +388,24 @@ function recipeRowsFor(){
   return recipeBook.data.recipes.filter(r=>(!g || r.data.category === g)
     && (!q || foldText(r.name + ' ' + (recipeCat(r.data.category)?.name || '')).includes(q))).map(r=>({r, c:recipeCostOf(r)}));
 }
-/* One recipe in the list: its picture, its name, how it stands in one line, and a chevron. */
+/* One recipe in the list, as a photo card (Drivn's look): the picture on top (or green placeholder art with
+   the letter), how much it keeps as a capsule on the picture, then the name and the menu price, and how it
+   stands in one line. */
 function recipeCard({r, c}){
   const st = recipeState(c), stock = recipeStockIssues(r).length;
-  return `<button type="button" class="rc-li rc-rrow" data-rc-open="${esc(r.id)}" aria-haspopup="menu">${recipePic(r, 'rc-thumb')}
-    <span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>${recipePendingTag(r)}
-      ${stock ? `<small class="rc-tile-state red">${esc(rt('stockIssues')(stock))}</small>` : ''}</span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+  const tone = c.complete ? (c.state === 'loss' ? 'red' : c.state === 'low' ? 'amber' : c.state === 'ok' ? 'green' : '') : '';
+  // The profit sits once, on the picture; the line under the name only shows what still needs doing.
+  const badge = c.complete && c.margin !== null ? `<span class="rc-card-badge ${tone}">${esc(st.text)}</span>` : '';
+  return `<button type="button" class="rc-li rc-rrow rc-card" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}</span>
+    <span class="rc-li-main"><span class="rc-card-top"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span>
+      ${badge ? '' : `<small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>`}${recipePendingTag(r)}
+      ${stock ? `<small class="rc-tile-state red">${esc(rt('stockIssues')(stock))}</small>` : ''}</span></button>`;
 }
 function recipeListHtml(){
   const rows = recipeRowsFor();
   if(!rows.length) return recipeEmpty(rt('noMatch'), rt('noMatchHint'));
   return recipeGroups(rows).map(g=>`<section class="rc-group"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
-    <div class="rc-list">${g.rows.map(recipeCard).join('')}</div></section>`).join('');
+    <div class="rc-list rc-cards">${g.rows.map(recipeCard).join('')}</div></section>`).join('');
 }
 /* The categories that have recipes, as the app's pills (All first), when there are two or more. */
 function recipeCatPills(){
@@ -494,7 +500,7 @@ function recipeBanner(r){
   return `<div class="rc-banner${url ? ' has-photo' : ''}">
     <div class="rc-banner-actions"><button type="button" class="rc-pill-btn" id="rcBack" aria-label="${esc(rt('backToRecipes'))}">${ICON_BACK}</button>
     <button type="button" class="rc-pill-btn" id="rcEdit">${ICON_EDIT}<span>${esc(rt('edit'))}</span></button></div>
-    ${url ? `<button type="button" id="rcHeroPhoto" class="rc-hero-photo" aria-label="${esc(rt('viewPhoto'))}"><img src="${esc(photoSrc(url))}" alt="" draggable="false" decoding="async"></button>` : ''}</div>`;
+    ${url ? `<button type="button" id="rcHeroPhoto" class="rc-hero-photo" aria-label="${esc(rt('viewPhoto'))}"><img src="${esc(photoSrc(url))}" alt="" draggable="false" decoding="async"></button>` : `<div class="rc-hero-photo rc-hero-art" aria-hidden="true"><b>${esc(recipeLetter(r.name))}</b></div>`}</div>`;
 }
 
 /* ---------- How it adds up (Where do these numbers come from?) ----------

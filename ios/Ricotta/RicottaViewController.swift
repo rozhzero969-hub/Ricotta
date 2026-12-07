@@ -10,7 +10,7 @@ final class RicottaViewController: UIViewController, WKNavigationDelegate, WKUID
     private var downloadFiles: [ObjectIdentifier: URL] = [:]
     /// The app opens on the page's loading screen, the app's dark green in light and dark alike, like the
     /// launch screen (LaunchBackground); the page then reports its look (see `userContentController(_:didReceive:)`).
-    private static let launchBackground = UIColor(named: "LaunchBackground") ?? UIColor(red: 0.078, green: 0.220, blue: 0.173, alpha: 1)
+    private static let launchBackground = UIColor(named: "LaunchBackground") ?? UIColor(red: 0.137, green: 0.325, blue: 0.278, alpha: 1)
     private var statusBarStyle: UIStatusBarStyle = .lightContent
     private var pageReported = false
     private let selectionFeedback = UISelectionFeedbackGenerator()
@@ -127,7 +127,7 @@ final class RicottaViewController: UIViewController, WKNavigationDelegate, WKUID
         // text that can be read on it.
         case "page-splash": setLook(background: Self.launchBackground, statusBar: .lightContent)
         case "page-dark": setLook(background: .black, statusBar: .lightContent)
-        case "page-light": setLook(background: UIColor(red: 0.949, green: 0.949, blue: 0.969, alpha: 1), statusBar: .darkContent)
+        case "page-light": setLook(background: .white, statusBar: .darkContent)
         default: break
         }
     }
