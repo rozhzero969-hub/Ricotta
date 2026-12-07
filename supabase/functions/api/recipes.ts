@@ -111,6 +111,7 @@ export async function loadBook(db: any) {
   const ctx = RC().context({ ingredients: i.data, titems, units: u.data, invoices: inv.error ? [] : inv.data });
   const catNames = new Map<string, string>(categories.map((c: any) => [c.id, c.name]));
   return { recipes: (r.data ?? []).map(shapeRecipe), categories, catName: (x: any) => catNames.get(x?.data?.category) ?? "", ingredients: i.data ?? [], units: u.data ?? [], titems, stockAt: cat?.at ?? null, ctx,
+    invoices: inv.error ? [] : inv.data,
     pricesReady: !inv.error, lowNames: lowStockNames(low.error ? [] : low.data, titems) };
 }
 
@@ -157,11 +158,13 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
     const used = new Set(book.ingredients.map((x: any) => x.stock_item));
     const prices: Record<string, unknown> = {};
     for (const [name, p] of book.ctx.prices) if (used.has(name)) prices[name] = p;
+    // Cost over time: every price paid in the 60 days kept, per stock item the items use.
+    const history = RC().priceHistory(book.invoices, new Map(book.titems.map((t: any) => [t.name, t])), used);
     return json({
       recipes: book.recipes, categories: book.categories, ingredients: book.ingredients, units: book.units,
       // Ricotta Restaurant's items for linking: names, units, and how each stands in Main Storage.
       stock: book.titems.map((t: any) => ({ name: t.name, base: t.base, count: t.count ?? null, buy: t.buy ?? null, state: RC().stockState(t, book.lowNames), ...(aka.has(t.name) ? { aka: [...aka.get(t.name)!] } : {}) })),
-      prices, pricesReady: book.pricesReady, stockAt: book.stockAt, marginMin: RC().MARGIN_MIN,
+      prices, history, pricesReady: book.pricesReady, stockAt: book.stockAt, marginMin: RC().MARGIN_MIN,
       covers,
       alerts: alerts.error ? [] : (alerts.data ?? []).map((a: any) => ({ id: a.id, en: a.body_en, ku: a.body_ku, ar: a.body_ar, at: a.created_at, read: !!a.read_at })),
     });

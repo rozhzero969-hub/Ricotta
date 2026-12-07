@@ -662,7 +662,7 @@ function ricoAskScheduled(id){
 function ricoStarterChips(){
   const q = t('ricoChips');
   if(!canOpen('order') && canOpen('recipes'))
-    return [['', q.mbProfit, 'reports'], ['', q.mbSell, 'price'], ['', q.mbCost, 'needs'], ['', q.mbNoPrice, 'check'], ...(canOpen('minibar') ? [['', q.mbStock, 'stock']] : [])];
+    return [['', q.mbLow, 'reports'], ['', q.mbUp, 'price'], ['', q.mbSell, 'add'], ['', q.mbNoPrice, 'check'], ['', q.mbDaily, 'late'], ...(canOpen('minibar') ? [['', q.mbStock, 'stock']] : [])];
   const receipts = canOpen('receipts'), stock = canOpen('transfers') || canOpen('stock');
   const past = canOpen('history');
   if(isRozha()) return [
