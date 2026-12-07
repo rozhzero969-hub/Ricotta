@@ -394,10 +394,11 @@ function recipeRowsFor(){
 function recipeCard({r, c}){
   const st = recipeState(c), stock = recipeStockIssues(r).length;
   const tone = c.complete ? (c.state === 'loss' ? 'red' : c.state === 'low' ? 'amber' : c.state === 'ok' ? 'green' : '') : '';
-  const badge = c.complete && c.margin !== null ? `<span class="rc-card-badge ${tone}">${esc(recipeLtr(c.margin + '%'))}</span>` : '';
+  // The profit sits once, on the picture; the line under the name only shows what still needs doing.
+  const badge = c.complete && c.margin !== null ? `<span class="rc-card-badge ${tone}">${esc(st.text)}</span>` : '';
   return `<button type="button" class="rc-li rc-rrow rc-card" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}</span>
     <span class="rc-li-main"><span class="rc-card-top"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span>
-      <small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>${recipePendingTag(r)}
+      ${badge ? '' : `<small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>`}${recipePendingTag(r)}
       ${stock ? `<small class="rc-tile-state red">${esc(rt('stockIssues')(stock))}</small>` : ''}</span></button>`;
 }
 function recipeListHtml(){
