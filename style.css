@@ -5703,7 +5703,9 @@ html.rtl :is(.rec-chips,.hist-chips){-webkit-mask-image:linear-gradient(270deg,#
 .record-filters.rec-chips .tab-pill{flex:none;height:34px;min-width:0;padding:0 14px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;box-shadow:none}
 .record-filters.rec-chips .tab-pill.active{background:var(--accent-strong,#235347);color:#fff;font-weight:600}
 html.dark .record-filters.rec-chips .tab-pill.active{background:#8EB69B;color:#0B2B26}
-.hist-chips .btn{flex:none;height:34px;min-height:34px;padding:0 14px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;gap:6px}
+/* The chip looks 34px tall, but a clear 5px band above and below keeps the tap target at 44px. */
+.hist-chips{margin-bottom:7px}
+.hist-chips .btn{flex:none;height:44px;min-height:44px;padding:0 14px;border:5px solid transparent;border-inline-width:0;background-clip:padding-box!important;border-radius:999px;background-color:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;gap:6px}
 .hist-chips .btn svg,.hist-chips .btn .rico-orb{width:16px;height:16px;flex:none}
 .manage-sub{display:flex;align-items:center;gap:10px;margin:0 0 6px;flex-wrap:wrap}
 .manage-sub .manage-kind{width:auto;max-width:none;margin:0;flex:0 1 auto}
