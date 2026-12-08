@@ -433,7 +433,7 @@ function recipeListHtml(){
   if(!rows.length) return recipeEmpty(rt('noMatch'), rt('noMatchHint'));
   if(featureOn('recipeStack')) return recipeStackHtml(recipeGroups(rows).flatMap(g=>g.rows));
   const small = look === 'rows', cls = small ? '' : look === 'two' ? ' rc-cards rc-two' : ' rc-cards';
-  return recipeGroups(rows).map(g=>`<section class="rc-group"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
+  return recipeGroups(rows).map(g=>`<section class="rc-group" data-rc-cat="${esc(g.cat?.id || '')}"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
     <div class="rc-list${cls}">${g.rows.map(small ? recipeRow : recipeCard).join('')}</div></section>`).join('');
 }
 /* The categories that have recipes, as the app's pills (All first), when there are two or more. */
@@ -1094,9 +1094,137 @@ function recipeHold(row, open){
 }
 function recipeRowMenu(row){
   const r = recipeBook.data.recipes.find(x=>x.id === row.dataset.rcOpen);
-  if(!r) return;
+  if(!r || row.classList.contains('rc-dragging')) return;
   recipeMenu(row, [['edit', rt('edit'), ICON_EDIT, false, ()=>{ recipeBook.id = r.id; recipeEdit(r); }],
+    ...(recipeCats().length ? [['move', rt('moveTo'), ICON_RC_MOVE, false, ()=>recipeMoveSheet(r)]] : []),
     ['delete', t('delete'), ICON_DELETE, true, ()=>recipeDelete(r)]]);
+}
+
+/* ---------- Moving a recipe to another category (2026-12-08, Rozh) ----------
+   Drag it onto a category (its heading, its recipes or its pill at the top), pick one from "Move to" in
+   its menu, or ask Ricotta Assistant. On a computer: press and drag. On a phone: hold until the menu
+   opens, then drag without lifting the finger. */
+const ICON_RC_MOVE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>`;
+async function recipeMoveTo(r, cat, {quiet = false} = {}){
+  const from = r.data.category || '';
+  cat = cat || '';
+  if(from === cat) return;
+  const session = recipeSession(), name = recipeCats().find(c=>c.id === cat)?.name;
+  r.data.category = cat;
+  render();
+  haptic('light');
+  const res = await api('recipes/move', {method:'PUT', body:{ids:[r.id], category:cat}});
+  if(recipeStale(session)) return;
+  if(!res.ok){
+    r.data.category = from; render();
+    toast(t('saveFailed'), 'error');
+    return;
+  }
+  for(const x of res.data?.recipes || []){
+    const i = recipeBook.data.recipes.findIndex(y=>y.id === x.id);
+    if(i >= 0) recipeBook.data.recipes[i] = {...recipeBook.data.recipes[i], ...x, data:{...recipeBook.data.recipes[i].data, ...x.data}};
+  }
+  if(!quiet) toast(cat ? rt('moved')(r.name, name || '') : rt('movedNone')(r.name), 'ok', {undo:()=>recipeMoveTo(r, from, {quiet:true})});
+}
+function recipeMoveSheet(r){
+  const cur = r.data.category || '';
+  const opt = (id, label)=>`<button type="button" class="sel-opt rc-move-opt${id === cur ? ' on' : ''}" data-rc-move="${esc(id)}" ${id === cur ? 'aria-current="true"' : ''}><span dir="auto">${esc(label)}</span>${id === cur ? `<small>${esc(rt('moveSame'))}</small>` : ''}</button>`;
+  const sheet = openKitchenSheet('rc-move-sheet', `<div class="sel-title" dir="auto">${esc(rt('moveTitle')(r.name))}</div>
+    <div class="sel-list rc-move-list">${recipeCats().map(c=>opt(c.id, c.name)).join('')}${opt('', rt('noCategory'))}</div>`, rt('moveTo'));
+  sheet.el.querySelectorAll('[data-rc-move]').forEach(b=>b.onclick = ()=>{ sheet.close(); recipeMoveTo(r, b.dataset.rcMove); });
+}
+/* The category under a point: a category's section in the list, or its pill (not "All"). */
+function recipeDropAt(x, y){
+  const el = document.elementFromPoint(x, y)?.closest?.('#rcList .rc-group[data-rc-cat], .rc-pills [data-rc-group]');
+  if(!el || el.dataset.rcGroup === '') return null;
+  return {el, cat:el.dataset.rcCat ?? el.dataset.rcGroup ?? ''};
+}
+function recipeDragStart(row){
+  const r = recipeBook.data.recipes.find(v=>v.id === row.dataset.rcOpen);
+  if(!r) return null;
+  const ghost = document.createElement('div');
+  ghost.className = 'rc-drag-ghost'; ghost.setAttribute('aria-hidden', 'true');
+  ghost.innerHTML = `${recipePic(r, 'rc-thumb')}<span dir="auto">${esc(r.name)}</span>`;
+  document.body.appendChild(ghost);
+  row.classList.add('rc-dragging');
+  document.documentElement.classList.add('rc-drag-on');
+  haptic('medium');
+  let over = null, px = 0, py = 0, raf = 0;
+  const box = document.getElementById('mainContent');
+  const scroller = ()=>box && box.scrollHeight > box.clientHeight + 4 ? box : null;
+  // Near the top or bottom edge the list scrolls, so a far category can be reached.
+  const edge = ()=>{
+    const h = window.innerHeight, zone = 70, s = py < zone ? -(zone - py) / 4 : py > h - zone ? (py - (h - zone)) / 4 : 0;
+    if(s){ const el = scroller(); if(el) el.scrollTop += s; else window.scrollBy(0, s); mark(); }
+    raf = requestAnimationFrame(edge);
+  };
+  const mark = ()=>{
+    const hit = recipeDropAt(px, py), el = hit && hit.cat !== (r.data.category || '') ? hit.el : null;
+    if(el === over) return;
+    over?.classList.remove('rc-drop');
+    over = el;
+    if(el){ el.classList.add('rc-drop'); haptic('light'); }
+  };
+  raf = requestAnimationFrame(edge);
+  return {
+    move(x, y){ px = x; py = y; ghost.style.transform = `translate3d(${x}px,${y}px,0)`; mark(); },
+    end(drop){
+      cancelAnimationFrame(raf);
+      const cat = drop && over ? (over.dataset.rcCat ?? over.dataset.rcGroup ?? '') : null;
+      over?.classList.remove('rc-drop');
+      ghost.remove(); row.classList.remove('rc-dragging');
+      document.documentElement.classList.remove('rc-drag-on');
+      if(cat !== null) recipeMoveTo(r, cat);
+    },
+  };
+}
+/* Drag only in the grouped list (the card stack swipes; its menu has "Move to"). */
+function recipeBindDrag(row){
+  if(!row.closest('.rc-group') || !recipeCats().length) return;
+  row.addEventListener('dragstart', e=>e.preventDefault());
+  // Computer: press and move a little.
+  row.addEventListener('pointerdown', e=>{
+    if(e.pointerType !== 'mouse' || e.button !== 0) return;
+    const sx = e.clientX, sy = e.clientY;
+    let drag = null;
+    const move = ev=>{
+      if(!drag && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      if(!drag){ drag = recipeDragStart(row); if(!drag) return up(); }
+      ev.preventDefault();
+      drag.move(ev.clientX, ev.clientY);
+    };
+    const up = ev=>{
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('keydown', key, true);
+      if(!drag) return;
+      drag.end(ev?.type === 'pointerup'); drag = null;
+      // The click at the end of a drag does not open the recipe.
+      const eat = c=>{ c.preventDefault(); c.stopImmediatePropagation(); };
+      window.addEventListener('click', eat, {capture:true, once:true});
+      setTimeout(()=>window.removeEventListener('click', eat, true), 300);
+    };
+    const key = ev=>{ if(ev.key === 'Escape' && drag){ ev.preventDefault(); drag.end(false); drag = null; up(); } };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('keydown', key, true);
+  });
+  // Phone: hold until the menu opens, then drag without lifting the finger.
+  let t0 = 0, sx = 0, sy = 0, tdrag = null;
+  row.addEventListener('touchstart', e=>{ if(e.touches.length !== 1) return; t0 = Date.now(); sx = e.touches[0].clientX; sy = e.touches[0].clientY; tdrag = null; }, {passive:true});
+  row.addEventListener('touchmove', e=>{
+    const p = e.touches[0];
+    if(!p) return;
+    if(!tdrag){
+      if(Date.now() - t0 < 470 || !document.getElementById('ctxLayer') || Math.hypot(p.clientX - sx, p.clientY - sy) < 10) return;
+      if(typeof closeContextMenu === 'function') closeContextMenu(); else document.getElementById('ctxLayer')?.remove();
+      tdrag = recipeDragStart(row);
+      if(!tdrag) return;
+    }
+    e.preventDefault();
+    tdrag.move(p.clientX, p.clientY);
+  }, {passive:false});
+  const tend = (e, drop)=>{ if(!tdrag) return; if(e.cancelable) e.preventDefault(); tdrag.end(drop); tdrag = null; };
+  row.addEventListener('touchend', e=>tend(e, true));
+  row.addEventListener('touchcancel', e=>tend(e, false));
 }
 function recipeIngredientMenu(row){
   const ing = recipeIngredient(row.dataset.rcIngredient);
@@ -1109,7 +1237,7 @@ function recipeIngredientMenu(row){
     }]]);
 }
 function recipeBindRows(root){
-  root.querySelectorAll('[data-rc-open]').forEach(b=>{ b.onclick = ()=>recipeOpen(b.dataset.rcOpen); recipeHold(b, recipeRowMenu); });
+  root.querySelectorAll('[data-rc-open]').forEach(b=>{ b.onclick = ()=>recipeOpen(b.dataset.rcOpen); recipeHold(b, recipeRowMenu); recipeBindDrag(b); });
   root.querySelectorAll('[data-rc-ingredient]').forEach(b=>{ b.onclick = ()=>recipeIngredientForm(b.dataset.rcIngredient); recipeHold(b, recipeIngredientMenu); });
   root.querySelectorAll('[data-rc-ask]').forEach(b=>b.onclick = ()=>{ goView('assistant'); setTimeout(()=>ricoAsk(b.dataset.rcAsk), 60); });
   recipeBindThumbs(root);

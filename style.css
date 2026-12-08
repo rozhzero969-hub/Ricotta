@@ -5794,3 +5794,17 @@ html.dark .rp-tiles div{background:rgba(255,255,255,.06)}
 html.dark .rp-rank li::before{background:rgba(142,182,155,.14)}
 .report-overview-footer{border-top:0;padding:16px 18px;border-radius:22px;background:var(--surface)}
 .rp-cols b{font-style:normal}.rp-cols i{font-style:normal}
+
+/* Moving a recipe to another category (2026-12-08): the recipe follows the pointer as a small chip,
+   and the category under it gets a soft outline. */
+.rc-drag-ghost{position:fixed;left:0;top:0;z-index:10000;pointer-events:none;display:flex;align-items:center;gap:10px;max-width:240px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;font-size:.9375rem;box-shadow:0 12px 36px rgba(0,0,0,.2);margin:-26px 0 0 -30px;will-change:transform}
+.rc-drag-ghost .rc-thumb{width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden}
+.rc-drag-ghost .rc-thumb img{width:100%;height:100%;object-fit:cover}
+.rc-drag-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.rc-drag-on,html.rc-drag-on *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.rc-dragging{opacity:.35;transition:opacity 160ms ease}
+.rc-group{border-radius:var(--r-card);transition:background-color 160ms ease,box-shadow 160ms ease}
+.rc-group.rc-drop{background:color-mix(in srgb,var(--accent-strong) 8%,transparent);box-shadow:0 0 0 2px var(--accent-strong)}
+.tab-pill.rc-drop{box-shadow:0 0 0 2px var(--accent-strong);transform:scale(1.06)}
+.rc-move-opt small{color:var(--ink-soft);font-size:.8125rem;font-weight:400}
+@media (prefers-reduced-motion:reduce){.tab-pill.rc-drop{transform:none}}

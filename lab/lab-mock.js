@@ -573,6 +573,14 @@
         if(method === 'POST'){ if(R.photos[m[1]].length >= 8) return fail('too_many_photos', 422); R.photos[m[1]].push({id:crypto.randomUUID(), caption:null, url:body.image, created_at:new Date().toISOString()}); save(); return ok(); }
         if(method === 'DELETE'){ R.photos[m[1]] = R.photos[m[1]].filter(x=>x.id !== m[2]); save(); return ok(); }
       }
+      // Moving recipes to another category (or none), as the server does.
+      if(path === 'recipes/move' && method === 'PUT'){
+        const want = String(body.category || '').trim(), cat = want ? R.categories.find(c=>c.id === want) : null;
+        if(want && !cat) return fail('unknown_category', 422);
+        const ids = Array.isArray(body.ids) ? body.ids : [], moved = R.recipes.filter(r=>ids.includes(r.id) && (r.data.category || '') !== (cat?.id || ''));
+        moved.forEach(r=>{ r.data.category = cat?.id || ''; r.updated_by = account; r.updated_at = new Date().toISOString(); });
+        save(); return json({recipes:moved, moved:moved.map(r=>r.name)});
+      }
       m = path.match(/^recipes\/([^/]+)$/);
       if(m && method === 'PUT'){
         const i = R.recipes.findIndex(x=>x.id === m[1]), old = R.recipes[i];

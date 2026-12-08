@@ -31,12 +31,30 @@ const WHO: Record<string, string> = { rozha: "Rozh", yunis: "Yunis", ahmad: "Ahm
 /* One line in the Record. Never fails the save that called it. A new recipe's line uses the recipe's own
    id, so its name follows the next saves (it is saved as it is typed, and its first save can hold half
    a name). */
-async function audit(c: Ctx, action: "add" | "delete", type: "recipe" | "ingredient", name: string, fields: { k: string; from?: string; to?: string }[] = [], id?: string) {
+async function audit(c: Ctx, action: "add" | "edit" | "delete", type: "recipe" | "ingredient", name: string, fields: { k: string; from?: string; to?: string }[] = [], id?: string) {
   try {
     const { error } = await c.db.from("app_audit_events").insert({ id: id ?? crypto.randomUUID(), actor: c.account, device_id: c.device ?? null, action, entity_type: type, entity_name: name,
       payload: { by: WHO[c.account] ?? c.account, fields, source: "server" } });
     if (error) console.error("recipe_audit_failed");
   } catch { console.error("recipe_audit_failed"); }
+}
+/* Moving recipes to another category (2026-12-08, Rozh): dragged in the app or asked of Ricotta Assistant.
+   Only the category changes, so the version stays and a recipe open on another phone keeps saving. One
+   Record line for each recipe that really moved. categoryId null: no category. */
+export async function moveRecipes(db: any, account: string, device: string | null, ids: string[], categoryId: string | null) {
+  const want = [...new Set((ids ?? []).filter((x) => uuid(x)))].slice(0, 200);
+  if (!want.length) return { error: "invalid_input" as const };
+  const [cats, before] = await Promise.all([db.from("app_recipe_categories").select("id,name").limit(200), db.from("app_recipes").select("id,name,category_id").in("id", want)]);
+  if (cats.error || before.error) return { error: "load_failed" as const };
+  const names = new Map((cats.data ?? []).map((x: any) => [x.id, x.name]));
+  if (categoryId && !names.has(categoryId)) return { error: "unknown_category" as const };
+  const moving = (before.data ?? []).filter((r: any) => (r.category_id ?? null) !== (categoryId ?? null));
+  if (!moving.length) return { recipes: [], moved: [] as string[] };
+  const r = await db.from("app_recipes").update({ category_id: categoryId ?? null, updated_by: account, updated_at: new Date().toISOString() }).in("id", moving.map((x: any) => x.id)).select(RECIPE_COLUMNS);
+  if (r.error) return { error: "save_failed" as const };
+  const c = { db, account, device } as unknown as Ctx;
+  for (const m of moving) await audit(c, "edit", "recipe", m.name, [{ k: "recipeGroup", from: names.get(m.category_id) ?? "", to: names.get(categoryId ?? "") ?? "" }]);
+  return { recipes: (r.data ?? []).map(shapeRecipe), moved: moving.map((x: any) => x.name) };
 }
 const RC = () => (globalThis as any).RicottaRecipeCost;
 const SL = () => (globalThis as any).RicottaStockLink;
@@ -203,6 +221,12 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
     if (r.error) return fail("save_failed", 503);
     if (old.data) await audit(c, "delete", "ingredient", old.data.name, [{ k: "stock", from: old.data.stock_item ?? "free" }]);
     return json({ ok: true });
+  }
+  if (path === "recipes/move" && M === "PUT") {
+    const cat = typeof b.category === "string" && b.category.trim() ? b.category.trim() : null;
+    const out = await moveRecipes(db, c.account, c.device ?? null, Array.isArray(b.ids) ? b.ids : [], cat);
+    if ("error" in out) return fail(out.error!, out.error === "unknown_category" ? 422 : out.error === "invalid_input" ? 400 : 503);
+    return json(out);
   }
   const match = path.match(/^recipes\/([0-9a-f-]+)(?:\/(photos)(?:\/([0-9a-f-]+))?)?$/i);
   if (!match || !uuid(match[1])) return fail("not_found", 404);
