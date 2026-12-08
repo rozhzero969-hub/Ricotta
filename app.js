@@ -2221,7 +2221,7 @@ function renderTopbar(){
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
-      ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
+      ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ICON_GSPARK}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button>
     </div>
   </header>`;

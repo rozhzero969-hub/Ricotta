@@ -5531,10 +5531,9 @@ html.dark{--spark-bg:#2F5D4C;--spark-ink:#DAF1DE}
 span.rico-bot.rico-orb.rico-spark{display:inline-grid;place-items:center;background:var(--spark-bg);color:var(--spark-ink);box-shadow:none;overflow:visible}
 span.rico-bot.rico-orb.rico-spark>svg.spark-ic{position:static;inset:auto;width:58%;height:58%;fill:currentColor;transform:none}
 html .rico-hello span.rico-bot.rico-orb.rico-spark{box-shadow:0 0 0 8px color-mix(in srgb,var(--spark-bg) 22%,transparent)}
-.rico-spark .spark-small{transform-origin:6.5px 6px}
+.rico-spark .spark-big{transform-origin:12px 12px}
 @media (prefers-reduced-motion:no-preference){
-  .rico-msg.bot.streaming .rico-spark .spark-small{animation:sparkTwinkle 1.2s ease-in-out infinite}
-  .rico-msg.bot.streaming .rico-spark .spark-big{transform-origin:14px 12px;animation:sparkTwinkle 1.6s ease-in-out infinite reverse}
+  .rico-msg.bot.streaming .rico-spark .spark-big{animation:sparkTwinkle 1.4s ease-in-out infinite}
 }
 @keyframes sparkTwinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.6}}
 .rico-top-word{display:none}
@@ -5808,3 +5807,38 @@ html.rc-drag-on,html.rc-drag-on *{cursor:grabbing!important;user-select:none;-we
 .tab-pill.rc-drop{box-shadow:0 0 0 2px var(--accent-strong);transform:scale(1.06)}
 .rc-move-opt small{color:var(--ink-soft);font-size:.8125rem;font-weight:400}
 @media (prefers-reduced-motion:reduce){.tab-pill.rc-drop{transform:none}}
+
+/* Profit by recipe, P1 bars (2026-12-08, Rozh's pick) */
+.rc-psum2{background:var(--surface);border-radius:var(--r-card);padding:20px 22px 18px;margin-bottom:16px;display:grid;gap:12px}
+.rc-psum-big b{display:block;font-size:3.25rem;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rc-psum-big span{display:block;margin-top:6px;color:var(--ink-soft);font-size:.9375rem}
+.rc-pstrip{display:flex;gap:3px;height:12px;border-radius:999px;overflow:hidden}
+.rc-pstrip i,.rc-plegend i{display:block;background:#34C759}
+.rc-pstrip i.low,.rc-plegend i.low{background:#FF9F0A}
+.rc-pstrip i.mid,.rc-plegend i.mid{background:#A7DCB5}
+.rc-plegend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.8125rem;color:var(--ink-soft)}
+.rc-plegend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rc-plegend i{width:9px;height:9px;border-radius:50%}
+.rc-plist .rc-prow{align-items:flex-start;padding-block:14px}
+.rc-prow-main{flex:1;min-width:0;display:grid;gap:7px}
+.rc-prow-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.rc-prow-top .rc-rrow-name{font-weight:600}
+.rc-plist .rc-ppct{background:none!important;padding:0;min-width:0;font-size:.9375rem}
+.rc-pbar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--fill)}
+.rc-pbar i{display:block;height:100%}
+.rc-pbar-cost{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.rc-pbar-keep.green{background:#34C759}.rc-pbar-keep.amber{background:#FF9F0A}.rc-pbar-keep.red{background:#FF3B30}
+.rc-prow-meta{display:flex;justify-content:space-between;gap:10px;font-size:.8125rem;color:var(--ink-soft);white-space:nowrap}
+.rc-prow-meta span{overflow:hidden;text-overflow:ellipsis}
+
+/* Top bar Ask button, T1 (2026-12-08): a white pill, one rainbow sparkle centred, dark "Ask". A white
+   circle with the sparkle on narrow screens. */
+.rico-top.rico-top-g{background:#fff;color:#1F1F1F;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06)}
+.rico-top.rico-top-g .gspark{width:20px;height:20px;display:block;flex:none}
+html.dark .rico-top.rico-top-g{background:#2A2B2E;color:#F1F3F4;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+@media (min-width:960px){
+  .topbar-actions .rico-top.rico-top-g{background:#fff;color:#1F1F1F;padding:0 16px 0 12px;gap:8px;height:36px;border-radius:18px}
+  html.dark .topbar-actions .rico-top.rico-top-g{background:#2A2B2E;color:#F1F3F4}
+  .rico-top.rico-top-g .rico-top-word{font-weight:600}
+  @media (hover:hover){.topbar-actions .rico-top.rico-top-g:hover{background:#F1F3F4}html.dark .topbar-actions .rico-top.rico-top-g:hover{background:#333438}}
+}

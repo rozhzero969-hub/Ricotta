@@ -1735,28 +1735,32 @@ function recipeBoardLink(){
   if(s.known.length < 2) return '';
   return `<button type="button" class="heading-search rc-profit-btn" id="rcMargins" aria-label="${esc(rt('marginsTitle'))}" title="${esc(rt('marginsTitle'))}">${ICON_PROFIT}${s.under ? `<i class="rc-profit-dot" aria-hidden="true"></i>` : ''}</button>`;
 }
-/* Profit by recipe (redesigned 2026-12-08): a ring with the average, then one calm row per recipe with
-   its cost and menu price and a coloured percent; the ones under the goal say the price that would reach it. */
+/* Profit by recipe (Rozh's pick P1, 2026-12-08): a big average with one strip of how many recipes are
+   under the goal, near it and well over it; then one row per recipe with a bar (grey is the cost, green
+   or orange is what is kept), its cost and menu price, and the price that would reach the goal. */
 function recipeMarginsPage(){
   const s = recipeBoardStats(), sort = recipeBook.boardSort || 'low', menu = n=>Math.ceil(n / 500) * 500;
   const tone = c=>c.margin < 0 ? 'red' : c.margin < s.min ? 'amber' : 'green';
   const sorted = [...s.known].sort((a, b)=>sort === 'high' ? b.c.margin - a.c.margin : a.c.margin - b.c.margin);
+  const pct = n=>recipeLtr(n + '%');
   const row = ({r, c})=>{
-    const keep = c.margin < s.min && c.cost > 0 && s.min < 100 ? rt('boardPriceFor')(recipeLtr(s.min + '%'), recipeMoney(menu(c.cost / (1 - s.min / 100)))) : '';
-    const sub = c.cost > 0 && r.data.price ? rt('costSells')(recipeMoney(Math.round(c.cost)), recipeMoney(r.data.price)) : '';
+    const keep = c.margin < s.min && c.cost > 0 && s.min < 100 ? rt('boardPriceFor')(pct(s.min), recipeMoney(menu(c.cost / (1 - s.min / 100)))) : '';
+    const kept = Math.max(0, Math.min(100, c.margin));
     return `<button type="button" class="rc-li rc-prow" data-rc-open="${esc(r.id)}" aria-haspopup="menu">${recipePic(r, 'rc-thumb rc-xs')}
-      <span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${sub ? `<small class="rc-li-sub">${esc(sub)}</small>` : ''}${keep ? `<small class="rc-prow-keep">${esc(keep)}</small>` : ''}</span>
-      <b class="rc-ppct ${tone(c)}">${esc(recipeLtr(c.margin + '%'))}</b></button>`;
+      <span class="rc-prow-main"><span class="rc-prow-top"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><b class="rc-ppct ${tone(c)}">${esc(pct(c.margin))}</b></span>
+      <span class="rc-pbar" aria-hidden="true"><i class="rc-pbar-cost" style="width:${100 - kept}%"></i><i class="rc-pbar-keep ${tone(c)}" style="width:${kept}%"></i></span>
+      ${c.cost > 0 && r.data.price ? `<span class="rc-prow-meta"><span>${esc(rt('costOnly')(recipeMoney(Math.round(c.cost))))}</span><span>${esc(rt('sellsOnly')(recipeMoney(r.data.price)))}</span></span>` : ''}
+      ${keep ? `<small class="rc-prow-keep">${esc(keep)}</small>` : ''}</span></button>`;
   };
-  const list = rows=>`<div class="rc-list">${rows.map(row).join('')}</div>`;
+  const list = rows=>`<div class="rc-list rc-plist">${rows.map(row).join('')}</div>`;
   const body = sort === 'cat' ? recipeGroups(sorted).map(g=>`<h3 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h3>${list(g.rows)}`).join('') : list(sorted);
-  const none = s.none.length ? `<h3 class="section-title">${esc(rt('boardNoCost'))}</h3><div class="rc-list">${s.none.map(({r, c})=>`<button type="button" class="rc-li rc-prow" data-rc-open="${esc(r.id)}">${recipePic(r, 'rc-thumb rc-xs')}<span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><small class="rc-tile-state ${recipeState(c).tone}">${esc(recipeState(c).text)}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>` : '';
-  const avg = s.avg === null ? 0 : Math.max(0, Math.min(100, s.avg)), R = 34, L = 2 * Math.PI * R;
-  const ring = `<svg class="rc-ring ${s.avg !== null && s.avg < s.min ? 'amber' : 'green'}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${R}" class="rc-ring-bg"/><circle cx="40" cy="40" r="${R}" class="rc-ring-on" stroke-dasharray="${(L * avg / 100).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 40 40)"/></svg>`;
+  const none = s.none.length ? `<h3 class="section-title">${esc(rt('boardNoCost'))}</h3><div class="rc-list">${s.none.map(({r, c})=>`<button type="button" class="rc-li rc-prow rc-prow-none" data-rc-open="${esc(r.id)}">${recipePic(r, 'rc-thumb rc-xs')}<span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><small class="rc-tile-state ${recipeState(c).tone}">${esc(recipeState(c).text)}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>` : '';
+  const hi = s.min + 10, low = s.known.filter(x=>x.c.margin < s.min).length, high = s.known.filter(x=>x.c.margin >= hi).length, mid = s.known.length - low - high;
+  const bands = [['low', low, rt('bandLow')(low, pct(s.min))], ['mid', mid, rt('bandMid')(mid, pct(s.min), pct(hi))], ['high', high, rt('bandHigh')(high, pct(hi))]];
   return `<div class="rc-subhead"><button type="button" class="rc-pill-btn" id="rcBack" aria-label="${esc(rt('backToRecipes'))}">${ICON_BACK}</button><h2>${esc(rt('marginsTitle'))}</h2></div>
-    <section class="rc-psum"><div class="rc-psum-ring">${ring}<b>${s.avg === null ? '–' : esc(recipeLtr(s.avg + '%'))}</b></div>
-      <div class="rc-psum-text"><span class="rc-psum-label">${esc(rt('avgProfit'))}</span><span class="rc-psum-line">${s.known.length} ${esc(rt('boardRecipes'))}</span>
-      <span class="rc-psum-line ${s.under ? 'amber' : 'green'}">${esc(s.under ? rt('boardUnderN')(s.under, recipeLtr(s.min + '%')) : rt('allOver')(recipeLtr(s.min + '%')))}</span></div></section>
+    <section class="rc-psum2"><div class="rc-psum-big"><b>${s.avg === null ? '–' : esc(pct(s.avg))}</b><span>${esc(rt('avgKept')(s.known.length))}</span></div>
+      <div class="rc-pstrip" aria-hidden="true">${bands.filter(b=>b[1]).map(([k, n])=>`<i class="${k}" style="flex:${n}"></i>`).join('')}</div>
+      <div class="rc-plegend">${bands.filter(b=>b[1]).map(([k, , label])=>`<span><i class="${k}"></i>${esc(label)}</span>`).join('')}</div></section>
     <div class="pill-seg rc-board-sort" role="radiogroup" aria-label="${esc(rt('marginsTitle'))}">${['low', 'high', 'cat'].map(v=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${sort === v}" data-rc-sort="${v}">${esc(rt('sort_' + v))}</button>`).join('')}</div>
     ${body}${none}`;
 }
