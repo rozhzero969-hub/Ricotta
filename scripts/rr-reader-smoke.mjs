@@ -447,6 +447,9 @@ const inv = [
   const same = keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], kept);
   assert.equal(same[0].unit, '?دانە', 'not converted: the unit is unknown, so no price');
   assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], same)[0].unit, '?دانە', 'a later re-read keeps it unknown');
+  const g = () => 'غرام';
+  assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'پاکەت', qty: 3, unit_cost: 4250 }], same, g)[0].unit, 'پاکەت', 'set to packet there later: taken');
+  assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], kept, g)[0].unit, '?دانە');
   const db = fakeDb({ app_rr_invoices: [{ id: 'r1', entry_date: new Date().toISOString().slice(0, 10), lines: kept }, { id: 'r2', entry_date: new Date().toISOString().slice(0, 10), lines: [{ item: 'Other', unit: 'g', qty: 1, unit_cost: 1 }] }] });
   const asked = [];
   const n = await rereadItems(db, async (path) => { asked.push(path); return [{ item_name: 'Mac', inventory_item_id: 'm', unit_label: null, quantity: 1200, unit_cost: 10.625, line_total: 12750 }]; }, ['Mac'], () => 'غرام');

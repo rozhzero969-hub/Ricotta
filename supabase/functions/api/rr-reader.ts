@@ -200,11 +200,14 @@ export function unitsChanged(before: any[], after: any[]) {
   const old = new Map((Array.isArray(before) ? before : []).map((i: any) => [i?.name, key(i)]));
   return (Array.isArray(after) ? after : []).filter((i: any) => i?.name && old.has(i.name) && old.get(i.name) !== key(i)).map((i: any) => i.name as string);
 }
-export function keepUnknownUnits(fresh: any[], kept: any) {
+// Only a line Ricotta Restaurant gives without a unit (meaning "the item's base unit", now a new one) is
+// in doubt; a line it names a unit for (set there later, e.g. packet) is taken as it says.
+export function keepUnknownUnits(fresh: any[], kept: any, baseOf?: (item: string) => string | undefined) {
   const before: any[] = Array.isArray(kept) ? kept : [];
   return fresh.map((f, i) => {
     const k = before[i]?.item === f.item ? before[i] : before.find((x) => x?.item === f.item && (x?.item_id ?? null) === f.item_id);
     if (!k || Number(k.qty) !== f.qty || Number(k.unit_cost) !== f.unit_cost) return f;
+    if (baseOf && f.unit !== baseOf(f.item)) return f;
     const was = String(k.unit ?? "");
     if (was.startsWith("?")) return was.slice(1) === f.unit || !f.unit ? f : { ...f, unit: was };
     return was && f.unit && was !== f.unit ? { ...f, unit: ("?" + was).slice(0, 40) } : f;
@@ -223,7 +226,7 @@ export async function rereadItems(db: any, get: (p: string, ms?: number) => Prom
     for (const { r, raw } of got) {
       const list = Array.isArray(raw) ? raw : Array.isArray(raw?.lines) ? raw.lines : null;
       if (!list || list.some((l: any) => !l?.item_name || !Number.isFinite(Number(l.quantity)))) throw new ReaderError("changed", "Ricotta Restaurant did not return a complete, readable set of invoice lines.");
-      const lines = keepUnknownUnits(invoiceLines(list, baseOf), r.lines);
+      const lines = keepUnknownUnits(invoiceLines(list, baseOf), r.lines, baseOf);
       if (JSON.stringify(lines) === JSON.stringify(r.lines)) continue;
       const { error: e } = await db.from("app_rr_invoices").update({ lines, read_at: nowIso() }).eq("id", r.id);
       if (e) throw new ReaderError("write", "Could not save the invoices in the app's database.");
@@ -341,7 +344,7 @@ export async function saveInvoices(db: any, got: { row: any; lines: any }[], bas
       throw new ReaderError("changed", "Ricotta Restaurant did not return a complete, readable set of invoice lines.");
     }
     const fresh = invoiceLines(raw, baseOf), k = same?.get(normalized.id);
-    return { ...normalized, lines: k?.lines ? keepUnknownUnits(fresh, k.lines) : fresh, read_at: nowIso() };
+    return { ...normalized, lines: k?.lines ? keepUnknownUnits(fresh, k.lines, baseOf) : fresh, read_at: nowIso() };
   }).filter((r) => r.id && r.entry_date).filter((r) => {
     const k = same?.get(r.id);
     return !k || invoiceChanged(k, r) || JSON.stringify(k.lines ?? null) !== JSON.stringify(r.lines);
