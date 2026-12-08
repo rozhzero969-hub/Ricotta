@@ -67,6 +67,9 @@ async function verifyComposer(page,phone){
 async function verifyPicker(page){
   const menu = page.locator('#ricoToolsMenu'), tools = page.locator('#ricoToolsBtn');
   const search = page.locator('#ricoToolsQ');
+  // Tools follow the account's screens: without Receipts, Stock or Transfers the Ricotta Restaurant group is left out.
+  assert.equal(await page.evaluate(()=>ricoToolsOpen().some(x=>x.group==='rr')),false,'no Ricotta Restaurant tools without those screens');
+  await page.evaluate(()=>{state.views.push('receipts','stock','transfers');});
   const open = async()=>{await tools.click(); await menu.waitFor();};
   await open();
   await menu.locator('.rico-tools-title').waitFor();
