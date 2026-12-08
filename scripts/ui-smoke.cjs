@@ -530,7 +530,7 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>{state.cart={};persistCartDraft();refreshOrderView();});
     await page.locator('[data-inc]').first().click();
     assert.equal(await page.locator('#ricoTopBtn.reacting').count(),0,'Gemini stays still when an item is added');
-    assert.equal(await page.locator('#ricoTopBtn .rico-bot.rico-plain').count(),1,'the top bar shows the plain sparkle');
+    assert.equal(await page.locator('#ricoTopBtn.rico-top-g > svg').count(),1,'the top bar shows the Gemini sparkle (one, centred)');
     await page.evaluate(()=>{state.cart={};persistCartDraft();refreshOrderView();});
     const q5=page.locator('[data-qty="i5"]');
     await q5.focus();

@@ -5975,6 +5975,8 @@ html.dark .rico-composer#ricoComposer,html.dark .rico-intro.g-intro .rico-comp-s
   html .rico-composer#ricoComposer .rico-photo-chip{grid-area:pills}
 }
 html .rico-composer .rico-send{width:40px;height:40px;border-radius:50%}
+/* Phone: the box lines its buttons up at the bottom, so the smaller + is lifted to share Send's middle */
+@media (max-width:959px){html .rico-composer#ricoComposer .rico-plus-btn{margin-bottom:2px}}
 /* The + popup: like Gemini's, rows with outline icons, a tick column, thin lines between groups */
 html .rico-tools-menu.rico-plus-menu{background:var(--g-pop);border:1px solid var(--g-line);border-radius:20px;padding:8px 6px;box-shadow:0 12px 40px rgba(0,0,0,.28);width:min(300px,calc(100vw - 16px))!important}
 html .rico-plus-menu .rico-tools-list{max-height:none;overflow-y:auto}

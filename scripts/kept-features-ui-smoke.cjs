@@ -89,7 +89,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(await page.locator('[data-health-retry]').count(),0,'Retry Saving shows only when something is waiting');
 
  // Gemini in the top bar: his spark (no face); his order cards show before and after.
- assert.equal(await page.locator('#ricoTopBtn .rico-bot').count(),1);assert.equal(await page.locator('#ricoTopBtn svg').count(),1);
+ assert.equal(await page.locator('#ricoTopBtn.rico-top-g > svg').count(),1);assert.equal(await page.locator('#ricoTopBtn svg').count(),1);
  await page.evaluate(()=>{state.cart={};rico.messages=[{role:'assistant',text:'Review these quantities.',proposals:[{id:'proposal',kind:'order',mode:'add',status:'pending',draftBefore:{},lines:[{itemId:'tom',qty:3}]}]}];});
  await page.locator('#ricoTopBtn').click();await page.waitForFunction(()=>document.getElementById('app').dataset.screen==='assistant');
  assert.equal(await page.locator('#ricoTopBtn.active').count(),1,'Gemini lights up while his screen is open');

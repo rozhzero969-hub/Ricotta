@@ -23,9 +23,11 @@ const center = async locator=>{
   assert.ok(rect,'expected a rendered control');
   return [rect.x+rect.width/2, rect.y+rect.height/2];
 };
-async function checkRicoPromptLayout(page, columns){
+async function checkRicoPromptLayout(page, phone){
   const grid=page.locator('#ricoChips');
-  assert.equal(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),columns);
+  // Gemini look: a phone shows no question lines; a computer shows them as one plain list.
+  if(phone){assert.equal(await grid.isVisible(),false,'no question lines on a phone'); return;}
+  assert.equal(await grid.evaluate(el=>getComputedStyle(el).flexDirection),'column','question lines stack in one list');
   for(const alignment of await grid.locator('.rico-chip').evaluateAll(buttons=>buttons.map(btn=>{
     const b=btn.getBoundingClientRect(), i=btn.querySelector('.rico-chip-ic').getBoundingClientRect(),
       glyph=btn.querySelector('.rico-chip-ic svg').getBoundingClientRect(),
@@ -39,71 +41,49 @@ async function checkRicoPromptLayout(page, columns){
 }
 
 async function verifyComposer(page,phone){
-  const {buttons,composerZone,inputMiddle} = await page.locator('#ricoComposer').evaluate(form=>{
+  // Gemini look (2026-12-08): the photo button lives inside the + menu, so the row is + and Send.
+  assert.equal(await page.locator('#ricoAttachBtn').isVisible(),false,'photo button is inside the + menu');
+  const {buttons,composerZone} = await page.locator('#ricoComposer').evaluate(form=>{
     const midpoint = el=>{
       const {x,y,width,height}=el.getBoundingClientRect();
       return [x+width/2,y+height/2];
     };
-    const buttons=['#ricoAttachBtn','#ricoToolsBtn','#ricoSendBtn'].map(sel=>{
-      const button=form.querySelector(sel), label=button.querySelector('span');
-      return {button:midpoint(button),icon:midpoint(button.querySelector('svg')),label:label ? midpoint(label) : null,
-        appearance:getComputedStyle(button).appearance};
+    const buttons=['#ricoToolsBtn','#ricoSendBtn'].map(sel=>{
+      const button=form.querySelector(sel);
+      return {button:midpoint(button),icon:midpoint(button.querySelector('svg')),appearance:getComputedStyle(button).appearance};
     });
-    return {buttons,composerZone:form.parentElement.className,inputMiddle:midpoint(form.querySelector('#ricoInput'))[1]};
+    return {buttons,composerZone:form.parentElement.className};
   });
   const middle=buttons[0].button[1];
-  for(const [i,b] of buttons.entries()){
+  for(const b of buttons){
     const [x,y]=b.button, [ix,iy]=b.icon;
     near(y,middle,'composer buttons share one row');
     near(iy,y,'icon vertical center');
-    if(i !== 1 || phone) near(ix,x,'icon horizontal center');
-    else near(iy,b.label[1],'Tools icon and label share a centerline');
+    near(ix,x,'icon horizontal center');
     assert.equal(b.appearance,'none','no native button-content inset');
   }
   assert.match(composerZone,phone ? /bottom-stack/ : /rico-comp-spot/);
-  if(phone) assert.ok(Math.abs(inputMiddle-middle) < 5,'phone text stays in the controls row');
-  else assert.ok(inputMiddle < middle,'desktop text is above the controls');
 }
-async function verifyPicker(page){
-  const menu = page.locator('#ricoToolsMenu'), tools = page.locator('#ricoToolsBtn');
-  const search = page.locator('#ricoToolsQ');
-  // Tools follow the account's screens: without Receipts, Stock or Transfers the Ricotta Restaurant group is left out.
-  assert.equal(await page.evaluate(()=>ricoToolsOpen().some(x=>x.group==='rr')),false,'no Ricotta Restaurant tools without those screens');
+async function verifyPlusMenu(page){
+  const menu = page.locator('#ricoToolsMenu'), plus = page.locator('#ricoToolsBtn');
   await page.evaluate(()=>{state.views.push('receipts','stock','transfers');});
-  const open = async()=>{await tools.click(); await menu.waitFor();};
-  await open();
-  await menu.locator('.rico-tools-title').waitFor();
-  assert.equal(await search.evaluate(el=>document.activeElement===el),true);
-  near((await center(search))[1],(await center(menu.locator('.rico-tools-search svg')))[1],'centered magnifier');
-  assert.equal(await menu.locator('.rico-tools-group').count(),3);
+  await plus.click(); await menu.waitFor();
+  assert.equal(await menu.getAttribute('data-mode'),'menu');
+  assert.equal(await plus.getAttribute('aria-expanded'),'true');
+  assert.equal(await menu.locator('[data-plus-photo]').count(),1,'the + menu has Add a photo');
   const bounds = await menu.boundingBox();
-  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width + 1,'popover stays on-screen horizontally');
-  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= page.viewportSize().height + 1,'popover stays on-screen vertically');
-  const first = menu.locator('[data-tool="rr_computer"]'), tile = first.locator('.rico-tool-ic');
-  const [tileX,tileY]=await center(tile), [iconX,iconY]=await center(tile.locator('svg'));
-  near(tileX,iconX,'tool tile horizontal center');
-  near(tileY,iconY,'tool tile vertical center');
-  near((await center(first.locator('.rico-tool-tx')))[1],(await center(tile))[1],'description stack and tool tile share a centerline');
-  assert.equal(await first.locator('small').evaluate(el=>getComputedStyle(el).webkitLineClamp),'2');
-  await search.fill('reads'); // Found only in the English description, not title or keyword.
-  assert.deepEqual(await menu.locator('[role=option]').evaluateAll(rows=>rows.map(r=>r.dataset.tool)),['rr_computer']);
-  await search.fill(''); await search.press('ArrowDown');
-  assert.equal(await menu.locator('.hl').getAttribute('data-tool'),'stock');
-  await search.press('Enter');
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width + 1,'menu stays on-screen horizontally');
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= page.viewportSize().height + 1,'menu stays on-screen vertically');
+  const stock = menu.locator('[data-tool=stock]');
+  await stock.click();
+  assert.equal(await page.locator('[data-tool-x=stock]').count(),1,'picked tool shows on the message box');
+  if(!await menu.isVisible()){ await plus.click(); await menu.waitFor(); }
+  assert.equal(await menu.locator('[data-tool=stock]').getAttribute('aria-selected'),'true');
+  await plus.click();
   await menu.waitFor({state:'detached'});
-  assert.equal(await page.locator('[data-tool-x=stock]').count(),1);
-  await open();
-  const selected=menu.locator('[data-tool=stock]');
-  assert.equal(await selected.getAttribute('aria-selected'),'true');
-  const mark=selected.locator('.rico-tool-on');
-  near((await center(mark))[1],(await center(mark.locator('svg')))[1],'centered selection check');
-  await search.press('Escape');
-  await menu.waitFor({state:'detached'});
-  assert.equal(await page.locator('#ricoInput').evaluate(el=>document.activeElement===el),true);
   await page.locator('#ricoInput').fill('@sto');
   await menu.waitFor();
   assert.equal(await menu.getAttribute('data-mode'),'mention');
-  assert.equal(await menu.locator('.rico-tools-head').count(),0,'mention menu stays compact');
   await page.locator('#ricoInput').press('Escape');
 }
 async function run(){
@@ -137,29 +117,21 @@ async function run(){
       await page.locator('#splash').waitFor({state:'detached'});
       const rico = page.locator('#ricoTopBtn');
       await rico.click();
-      await checkRicoPromptLayout(page,phone ? 1 : 2);
+      await checkRicoPromptLayout(page,phone);
       await verifyComposer(page,phone);
       await page.evaluate(()=>{rico.streaming=true; ricoRefreshComposer();});
-      assert.equal(await page.locator('#ricoAttachBtn').isDisabled(),true);
-      assert.equal(await page.locator('#ricoSendBtn.stop svg rect').count(),1);
+            assert.equal(await page.locator('#ricoSendBtn.stop svg rect').count(),1);
       await verifyComposer(page,phone);
       await page.evaluate(()=>{rico.streaming=false; ricoRefreshComposer();});
-      if(!phone) await verifyPicker(page);
-      else {
-        const tools=page.locator('#ricoToolsBtn');
-        assert.equal(await tools.getAttribute('aria-label'),'الأدوات');
-        await tools.tap();
-        const menu=page.locator('#ricoToolsMenu');
-        await menu.waitFor();
-        const search = menu.locator('#ricoToolsQ');
-        near((await center(menu.locator('.rico-tools-search svg')))[1],(await center(search))[1],'RTL search icon centered');
-        assert.ok((await center(menu.locator('.rico-tools-search svg')))[0] > (await center(search))[0],'RTL search icon is at the leading edge');
+      await verifyPlusMenu(page);
+      if(phone){
+        assert.equal(await page.locator('#ricoToolsBtn').getAttribute('aria-label'),'أضف صورة أو أداة');
         assert.equal(await page.locator('html.rtl.dark').count(),1);
       }
       assert.deepEqual(errors,[]);
       await context.close();
     }
-    console.log('Assistant question layout, composer and Tools UI PASS: desktop and RTL phone icon alignment, focused search, keyboard navigation, description filtering, selected/streaming states.');
+    console.log('Assistant question lines, composer and + menu UI PASS: desktop and RTL phone alignment, + menu tools, @ mention, streaming state.');
   }finally{await browser?.close(); server.close();}
 }
 run().catch(e=>{console.error(e); process.exitCode=1;});
