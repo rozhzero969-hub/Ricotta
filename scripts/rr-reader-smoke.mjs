@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
 import { unitsChanged, keepUnknownUnits, rereadItems, readOldPrices } from '../supabase/functions/api/rr-reader.ts';
-import { oldMonths, withOldPrices } from '../supabase/functions/api/rr-old-prices.ts';
+import { oldMonths, withOldPrices, markOldUnits } from '../supabase/functions/api/rr-old-prices.ts';
 import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, saveInvoices, planInvoiceMonth, finishInvoiceMonth, invoiceChanged, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
 import { lastPrices, priceLookup, invoiceReport, reportTotals, monthState, invoicesFor } from '../supabase/functions/api/rico-invoices.ts';
 
@@ -481,6 +481,8 @@ const inv = [
   const C = globalThis.RicottaRecipeCost, last = C.lastPrices(all);
   assert.equal(last.get('M Blue Curacao Syrup 70cl').cost, 18000, 'an item not bought in 60 days gets its older price');
   assert.equal(last.get('Lime').cost, 700, 'a newer kept invoice wins');
+  await markOldUnits(db, [{ name: 'Lime', base: 'ml' }], [{ name: 'Lime', base: 'g' }], ['Lime']);
+  assert.equal(db.tables.app_rr_old_prices.find((r) => r.item === 'Lime').unit, '?ml', 'base unit changed later: the old price is unknown, not wrong');
 }
 
 console.log('Cloud Ricotta Assistant smoke: PASS (Mac helper shape, invoices with units, failed refresh keeps invoices, corrections and rolling re-reads, held mass removals, month coverage, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN and slow back-off, one run at a time, stock kept when later steps fail, repeated problems on one line, last price wins, storage moves vs names)');

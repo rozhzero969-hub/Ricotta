@@ -10,7 +10,7 @@
 // minutes of failing, Rozh gets one alert per kind of problem, and one when it works again.
 // Called every minute by send-push's tick (POST rr-reader/tick with the cron secret); it decides here
 // what is due. Never logs or returns the PIN or the sign-in token.
-import { nextOldWork, oldMonths, foldOldPrices, OLD_DAYS, OLD_AT_ONCE, type OldState } from "./rr-old-prices.ts";
+import { nextOldWork, oldMonths, foldOldPrices, markOldUnits, OLD_DAYS, OLD_AT_ONCE, type OldState } from "./rr-old-prices.ts";
 
 type Fetch = typeof fetch;
 const RR = "https://pos.shaydattendance.com/api/v1";
@@ -475,7 +475,10 @@ export async function readerTick(d: TickDeps) {
       st.catalog_ok_at = nowIso(); counts.items = body.titems.length; counts.zones = body.zones.length;
       done.push("catalog");
       const changed = unitsChanged(before?.titems, body.titems);
-      if (changed.length) counts.reread = [...new Set([...(Array.isArray(counts.reread) ? counts.reread : []), ...changed])].slice(0, 100);
+      if (changed.length) {
+        counts.reread = [...new Set([...(Array.isArray(counts.reread) ? counts.reread : []), ...changed])].slice(0, 100);
+        await markOldUnits(d.db, before?.titems, body.titems, changed).catch(() => {});
+      }
     }
     if (Array.isArray(counts.reread) && counts.reread.length) {
       const baseOf = baseOfFrom(await d.catalogOf(d.db));

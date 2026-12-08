@@ -79,3 +79,15 @@ export async function withOldPrices(db: any, invoices: any[] | null | undefined)
   const old = await oldPriceInvoices(db);
   return [...(invoices ?? []), ...old];
 }
+
+/* An item whose base unit changed in Ricotta Restaurant (rr-reader.ts unitsChanged): an old price kept in
+   the old base unit can't be read in the new one, so it is marked unknown ("?unit", no price) rather than
+   giving a wrong one (the same rule as the invoices kept). */
+export async function markOldUnits(db: any, before: any[], after: any[], names: string[]) {
+  const was = new Map((before ?? []).map((i: any) => [i?.name, i?.base])), now = new Map((after ?? []).map((i: any) => [i?.name, i?.base]));
+  for (const name of names) {
+    const oldBase = was.get(name);
+    if (!oldBase || oldBase === now.get(name)) continue;
+    await db.from(TABLE).update({ unit: ("?" + oldBase).slice(0, 40), read_at: new Date().toISOString() }).eq("item", name).eq("unit", oldBase);
+  }
+}
