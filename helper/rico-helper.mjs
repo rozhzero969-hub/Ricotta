@@ -1110,7 +1110,8 @@ async function researchOnce(job, attempt) {
       await native?.close().catch(() => {});
       native = null;
       await paintResearchReceipt(page, RR, visual);
-      if (month !== monthOnScreen) { monthOnScreen = month; supplierOnScreen = null; }
+      const newMonth = month !== monthOnScreen;
+      if (newMonth) { monthOnScreen = month; supplierOnScreen = null; }
       if (!rowsByMonth.has(month)) {
         const found = await rrGet(researchSummary(range));
         if (!Array.isArray(found?.rows)) throw new Error("Ricotta Restaurant didn't return a valid invoice list for the requested dates.");
@@ -1132,6 +1133,7 @@ async function researchOnce(job, attempt) {
         supplierOnScreen = r.supplier;
       }
       // Switching tabs may reload the list with its own default filters; prove identity before any click.
+      if (newMonth) await paintResearchReceipt(page, RR, { ...visual, opening: month });
       const monthCommitted = await setResearchDate(page, RR, range).catch(() => false);
       native = await openResearchReceipt(page, RR, r, { waitMs: changedTab && monthCommitted ? 2600 : 0 }).catch(() => null);
       if (!native && ownTab) {

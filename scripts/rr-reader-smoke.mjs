@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
+import { unitsChanged, keepUnknownUnits, rereadItems, readOldPrices } from '../supabase/functions/api/rr-reader.ts';
+import { oldMonths, withOldPrices, markOldUnits } from '../supabase/functions/api/rr-old-prices.ts';
 import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, saveInvoices, planInvoiceMonth, finishInvoiceMonth, invoiceChanged, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
 import { lastPrices, priceLookup, invoiceReport, reportTotals, monthState, invoicesFor } from '../supabase/functions/api/rico-invoices.ts';
 
@@ -22,7 +24,7 @@ function fakeDb(tables = {}) {
     const run = () => {
       if (op === 'upsert') {
         for (const row of Array.isArray(patch) ? patch : [patch]) {
-          const key = 'id' in row ? 'id' : 'month' in row ? 'month' : null, at = key ? list.findIndex((r) => r[key] === row[key]) : -1;
+          const key = 'id' in row ? 'id' : 'month' in row ? 'month' : 'item' in row ? 'item' : null, at = key ? list.findIndex((r) => r[key] === row[key]) : -1;
           if (at >= 0) list[at] = { ...list[at], ...row }; else list.push({ ...row });
         }
         return { data: null, error: null };
@@ -269,7 +271,7 @@ for (const k of ['log', 'error', 'warn', 'info']) { const o = console[k]; consol
   const rr = fakeRR(), db = fakeDb(), saves = [], alerts = [];
   const deps = { db, fetch: rr.fetch, get: secrets(), saveCatalog: async (_db, body) => { saves.push(body); return { ok: true }; }, catalogOf: async () => ({ titems: saves[0]?.titems ?? [] }), alert: async (k, w) => { alerts.push([k, w]); } };
   const r = await readerTick(deps);
-  assert.deepEqual(r.did, ['catalog', 'invoices']);
+  assert.deepEqual(r.did, ['catalog', 'invoices', 'old_prices']);
   assert.equal(r.problem, null);
   assert.equal(saves.length, 1);
   assert.deepEqual(saves[0].zones, ['Main Storage', 'Pizza']);
@@ -278,7 +280,7 @@ for (const k of ['log', 'error', 'warn', 'info']) { const o = console[k]; consol
   assert.ok(st.token.startsWith(TOKEN), 'token kept for the next run');
   assert.equal(st.log.length, 1); assert.equal(st.log[0].ok, true);
   const again = await readerTick(deps);
-  assert.deepEqual(again.did, [], 'nothing due a minute later');
+  assert.deepEqual(again.did.filter((x) => x !== 'old_prices'), [], 'nothing due a minute later (older prices go on a slice at a time)');
   assert.equal(rr.signIns(), 1, 'the kept token is used');
   const view = await readerView(db, secrets());
   const shown = JSON.stringify(view);
@@ -352,7 +354,7 @@ for (const k of ['log', 'error', 'warn', 'info']) { const o = console[k]; consol
   assert.equal(r.busy, true); assert.equal(rr.calls.length, 0);
   db.tables.app_rr_reader[0].running_until = new Date(Date.now() - 1000).toISOString();
   const r2 = await readerTick({ db, fetch: rr.fetch, get: secrets(), saveCatalog: async () => ({ ok: true }), catalogOf: async () => ({ titems: [] }), alert: async () => {} });
-  assert.deepEqual(r2.did, ['catalog', 'invoices'], 'an old hold (a run that died) is taken over');
+  assert.deepEqual(r2.did.filter((x) => x !== 'old_prices'), ['catalog', 'invoices'], 'an old hold (a run that died) is taken over');
 }
 
 // 9d. The stock is saved and its time kept even when the usual amounts or the invoices fail, and the
@@ -433,6 +435,54 @@ const inv = [
   const rep = [];
   const v = await invoiceReport(db, w, { supplier: 'dairy' }, (e) => rep.push(e), async () => ({}));
   assert.equal(v.receipts, 1); assert.equal(rep[0].proposal.kind, 'invoice_report'); assert.equal(rep[0].proposal.supplier, 'dairy');
+}
+
+// An item's units changed in Ricotta Restaurant after it was bought (Mac Hot Chocolate, 2026-12-08):
+// its receipts are read again; converted lines are taken, unconverted ones give no price, never a wrong one.
+{
+  const was = { name: 'Mac', base: 'دانە', count: null, buy: null }, now = { name: 'Mac', base: 'غرام', count: { name: 'دانە', factor: 20 }, buy: { name: 'پاکەت', factor: 400 } };
+  assert.deepEqual(unitsChanged([was, { name: 'Same', base: 'g' }], [now, { name: 'Same', base: 'g' }, { name: 'New', base: 'g' }]), ['Mac']);
+  const kept = [{ item: 'Mac', item_id: 'm', unit: 'دانە', qty: 3, unit_cost: 4250 }];
+  const conv = keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 1200, unit_cost: 10.625 }], kept);
+  assert.equal(conv[0].unit, 'غرام', 'converted in Ricotta Restaurant: taken as it is');
+  const same = keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], kept);
+  assert.equal(same[0].unit, '?دانە', 'not converted: the unit is unknown, so no price');
+  assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], same)[0].unit, '?دانە', 'a later re-read keeps it unknown');
+  const g = () => 'غرام';
+  assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'پاکەت', qty: 3, unit_cost: 4250 }], same, g)[0].unit, 'پاکەت', 'set to packet there later: taken');
+  assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], kept, g)[0].unit, '?دانە');
+  const db = fakeDb({ app_rr_invoices: [{ id: 'r1', entry_date: new Date().toISOString().slice(0, 10), lines: kept }, { id: 'r2', entry_date: new Date().toISOString().slice(0, 10), lines: [{ item: 'Other', unit: 'g', qty: 1, unit_cost: 1 }] }] });
+  const asked = [];
+  const n = await rereadItems(db, async (path) => { asked.push(path); return [{ item_name: 'Mac', inventory_item_id: 'm', unit_label: null, quantity: 1200, unit_cost: 10.625, line_total: 12750 }]; }, ['Mac'], () => 'غرام');
+  assert.equal(n, 1); assert.deepEqual(asked, ['/purchasing/receipts/r1/lines'], 'only the receipts with that item are read');
+  assert.equal(db.tables.app_rr_invoices[0].lines[0].unit, 'غرام'); assert.equal(db.tables.app_rr_invoices[0].lines[0].qty, 1200);
+}
+
+// Items bought only every few months (M Blue Curacao Syrup): their last price from the 6 months before
+// the 60 days kept, read a slice at a time, newest wins, a newer kept invoice still wins over it.
+{
+  const today = '2026-12-08';
+  assert.deepEqual(oldMonths(today), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10']);
+  const db = fakeDb({ app_rr_old_prices: [] }), asked = [];
+  const summary = { '2026-06': [], '2026-07': [{ id: 'j1', entry_date: '2026-07-20', invoice_number: '7', supplier_name: 'Bar Supplies', total_amount: 30000, currency_code: 'IQD', line_count: 1 }],
+    '2026-08': [{ id: 'a1', entry_date: '2026-08-03', invoice_number: '8', supplier_name: 'Bar Supplies', total_amount: 36000, currency_code: 'IQD', line_count: 1 }], '2026-09': [], '2026-10': [] };
+  const lines = { j1: [{ item_name: 'M Blue Curacao Syrup 70cl', unit_label: 'دانە', quantity: 2, unit_cost: 15000, line_total: 30000 }],
+    a1: [{ item_name: 'M Blue Curacao Syrup 70cl', unit_label: 'دانە', quantity: 2, unit_cost: 18000, line_total: 36000 }, { item_name: 'Lime', unit_label: null, quantity: 1, unit_cost: 500 }] };
+  lines.a1[0].x = 1;
+  const get = async (path) => { asked.push(path); const m = path.match(/date_from=(\d{4}-\d{2})/); if (m) return { rows: summary[m[1]] }; return lines[path.split('/')[3]]; };
+  let st = {};
+  for (let n = 0; n < 10; n++) { const r = await readOldPrices(db, get, st, today, () => 'ml'); st = r.state; if (!st.cur && Object.keys(st.done).length === 5) break; }
+  assert.equal(Object.values(st.done).filter((v) => v === 'final').length, 4, 'months fully older than the 60 days are final');
+  assert.ok(asked.every((p) => !/POST|PUT|DELETE/.test(p)), 'read only');
+  const kept = db.tables.app_rr_old_prices.find((r) => r.item === 'M Blue Curacao Syrup 70cl');
+  assert.equal(kept.cost, 18000); assert.equal(kept.day, '2026-08-03'); assert.equal(kept.unit, 'دانە', 'the newest of the 6 months wins');
+  assert.equal(db.tables.app_rr_old_prices.find((r) => r.item === 'Lime').unit, 'ml', 'no unit there: the base unit');
+  const all = await withOldPrices(db, [{ entry_date: '2026-11-20', read_at: '2026-11-21T00:00:00Z', supplier_name: 'X', currency: 'IQD', lines: [{ item: 'Lime', unit: 'ml', unit_cost: 700 }] }]);
+  const C = globalThis.RicottaRecipeCost, last = C.lastPrices(all);
+  assert.equal(last.get('M Blue Curacao Syrup 70cl').cost, 18000, 'an item not bought in 60 days gets its older price');
+  assert.equal(last.get('Lime').cost, 700, 'a newer kept invoice wins');
+  await markOldUnits(db, [{ name: 'Lime', base: 'ml' }], [{ name: 'Lime', base: 'g' }], ['Lime']);
+  assert.equal(db.tables.app_rr_old_prices.find((r) => r.item === 'Lime').unit, '?ml', 'base unit changed later: the old price is unknown, not wrong');
 }
 
 console.log('Cloud Ricotta Assistant smoke: PASS (Mac helper shape, invoices with units, failed refresh keeps invoices, corrections and rolling re-reads, held mass removals, month coverage, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN and slow back-off, one run at a time, stock kept when later steps fail, repeated problems on one line, last price wins, storage moves vs names)');
