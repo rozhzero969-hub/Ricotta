@@ -16,7 +16,7 @@ const server = createServer((req,res) => {
       // Model the site's controlled input: Playwright fill changes the property but does not
       // commit the month or replace the table. Only a real keyboard change commits.
       picker.oninput=e=>{
-        if(window.ignoreDate || !e.isTrusted) return;
+        if(window.ignoreDate || (!e.isTrusted && !window.reactLike)) return;
         picker.setAttribute('value',picker.value);
         const day=picker.value+'-06';
         setTimeout(()=>{ tbody.innerHTML='<tr class="cursor-pointer"><td>1</td><td>'+day+'<span># 9017001</span></td><td>River Bakery · نانوایی ڕووبار3 items</td></tr>'; },250);
@@ -51,6 +51,14 @@ try {
   assert.equal(await page.getByRole("columnheader",{name:"Unit price"}).count(),0,"close only presses the same receipt row");
   assert.equal(await page.evaluate(()=>window.wrongAction),undefined,"never press an action in the expanded lines");
   assert.equal(await setResearchDate(page,origin,{from:"2024-12-06",to:"2024-12-06"}),true,"another year and the December increment path commit");
+
+  // Like the real page (React state): the month is set through the input's own setter and an input event.
+  await page.goto(origin+"/inventory/invoices");
+  await page.evaluate(()=>window.reactLike=true);
+  assert.equal(await setResearchDate(page,origin,{from:"2026-09-03",to:"2026-09-03"}),true,"a React-style month change commits");
+  assert.equal(await page.getByLabel("Month").getAttribute("value"),"2026-09");
+  await paintResearchReceipt(page,origin,{...plan,number:1,total:2,opening:"2026-09"});
+  assert.match(await page.locator("#rico-research-preview").innerText(),/Opening September 2026 in Ricotta Restaurant/);
 
   await page.goto(origin+"/inventory/invoices");
   await page.evaluate(()=>window.ignoreDate=true);

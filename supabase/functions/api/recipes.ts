@@ -25,6 +25,7 @@ import "../_shared/stock-link.js";
 import "../_shared/recipe-cost.js";
 import { catalogOf } from "./receipts.ts";
 import { keptRead } from "./kept.ts";
+import { withOldPrices } from "./rr-old-prices.ts";
 
 type Ctx = { db: any; json: (v: unknown, s?: number) => Response; fail: (v: string, s?: number) => Response; account: string; device?: string | null };
 const WHO: Record<string, string> = { rozha: "Rozh", yunis: "Yunis", ahmad: "Ahmad" };
@@ -126,10 +127,12 @@ export async function loadBook(db: any) {
   ]);
   if (r.error || i.error || u.error) throw new Error("load_failed");
   const titems = (cat?.titems ?? []).filter((t: any) => t?.name && String(t.name).trim() !== "-");
-  const ctx = RC().context({ ingredients: i.data, titems, units: u.data, invoices: inv.error ? [] : inv.data });
+  // With the last prices of the 6 months before (rr-old-prices.ts) for items not bought in the 60 days kept.
+  const invoices = inv.error ? [] : await withOldPrices(db, inv.data);
+  const ctx = RC().context({ ingredients: i.data, titems, units: u.data, invoices });
   const catNames = new Map<string, string>(categories.map((c: any) => [c.id, c.name]));
   return { recipes: (r.data ?? []).map(shapeRecipe), categories, catName: (x: any) => catNames.get(x?.data?.category) ?? "", ingredients: i.data ?? [], units: u.data ?? [], titems, stockAt: cat?.at ?? null, ctx,
-    invoices: inv.error ? [] : inv.data,
+    invoices,
     pricesReady: !inv.error, lowNames: lowStockNames(low.error ? [] : low.data, titems) };
 }
 

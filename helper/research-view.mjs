@@ -54,7 +54,31 @@ export async function setResearchDate(page, origin, range) {
   const month = range.from.slice(0, 7);
   if (!researchDay(month + "-01") || range.to.slice(0, 7) !== month) return false;
   const committed = async () => onInvoices(page, origin) && await picker.inputValue() === month && await picker.getAttribute("value") === month;
+  const settle = async (ms) => {
+    for (const end = Date.now() + ms; Date.now() < end;) { if (await committed()) return true; await new Promise(r => setTimeout(r, 80)); }
+    return committed();
+  };
+  // The list reloads after a month change ("Loading…"): wait for it, so the next row is the new month's.
+  const loaded = async () => {
+    const busy = page.getByText(/^Loading/);
+    for (const end = Date.now() + 5000; Date.now() < end;) { if (!(await busy.count().catch(() => 0))) return; await new Promise(r => setTimeout(r, 120)); }
+  };
   if (await committed()) return true;
+  // Shown, so whoever watches sees the month being changed (2026-12-08, Rozh: it stayed on this month).
+  await picker.scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});
+  await picker.evaluate((el) => { el.style.outline = "3px solid #a16a12"; el.style.outlineOffset = "2px"; setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; }, 1600); }).catch(() => {});
+  // The page keeps the month in React state (onChange). React takes a change when the value is set the
+  // way the browser itself sets it (the input's own value setter) followed by an input event.
+  const set = await picker.evaluate((el, value) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!setter) return false;
+    el.focus();
+    setter.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }, month).catch(() => false);
+  if (set && await settle(900)) { await loaded(); return true; }
   const n = Number(month.slice(5)), forward = n === 12;
   const neighbor = month.slice(0, 5) + String(n + (forward ? -1 : 1)).padStart(2, "0");
   try {
@@ -62,10 +86,7 @@ export async function setResearchDate(page, origin, range) {
     await picker.press("ArrowLeft", { timeout: 1000 });
     await picker.press("ArrowLeft", { timeout: 1000 });
     await picker.press(forward ? "ArrowUp" : "ArrowDown", { timeout: 1000 });
-    for(let i=0;i<8;i++){
-      if (await committed()) return true;
-      await new Promise(resolve=>setTimeout(resolve, 80));
-    }
+    if (await settle(700)) { await loaded(); return true; }
   } catch {}
   return false;
 }
@@ -133,6 +154,10 @@ export async function paintResearchReceipt(page, origin, info = null) {
     card.replaceChildren();
     const add = (tag, text) => { const el = document.createElement(tag); el.textContent = text; card.appendChild(el); return el; };
     add("strong", info.native ? "Gemini Live · verified receipt" : "Gemini Live · read-only receipt preview");
+    if (info.opening) {
+      const [y, m] = String(info.opening).split("-").map(Number);
+      add("div", "Opening " + new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) + " in Ricotta Restaurant…");
+    }
     add("div", info.supplier + " · #" + info.invoice + " · " + info.date);
     add("div", info.lines ? "Receipt " + info.number + " of " + info.total : "Reading receipt " + info.number + " of " + info.total + "…");
     if (info.lines) {

@@ -17,6 +17,7 @@
 //   POST   helper/transfers/:id/photo  {kind, image}
 import "../_shared/transfers.js";
 import "../_shared/recipe-cost.js";
+import { withOldPrices } from "./rr-old-prices.ts";
 import { APP_PHOTO_LINK_LIFE, BUCKET, catalogOf, helperRow, helperView, logEntry, nameOf, PHOTO_CACHE, poll, waitFor } from "./receipts.ts";
 import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 const T = (globalThis as any).RicottaTransfers;
@@ -208,7 +209,7 @@ export async function stockView(db: any, { strictPrices = false } = {}) {
     entry_date: erbilDay(new Date(r.saved_at)), read_at: r.saved_at, supplier_name: r.supplier,
     currency: r.currency, rate: r.rate, lines: (r.lines ?? []).map((l: any) => ({ item: l.item, unit: l.unit, unit_cost: l.cost })),
   }));
-  const invoicePrices = C.lastPrices(invoices.data ?? []);
+  const invoicePrices = C.lastPrices(await withOldPrices(db, invoices.data));
   const receiptPrices = C.lastPrices(fromReceipts);
   // A receipt entered here can be newer than the invoice reader's copy. Prefer the invoice on a tie.
   const items = (c.titems ?? []).map((i: any) => {

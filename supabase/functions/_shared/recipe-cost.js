@@ -264,7 +264,9 @@
   function priceOf(titem, last) {
     if (!last) return null;
     const f = titem ? factor(titem, last.unit || titem.base) : null;
-    const out = { base: titem ? titem.base : '', currency: last.currency, day: last.day, supplier: last.supplier, unit: last.unit, cost: last.cost };
+    const out = { base: titem ? titem.base : '', currency: last.currency, day: last.day, supplier: last.supplier, unit: String(last.unit || '').replace(/^\?/, ''), cost: last.cost };
+    // "?unit": bought before the item's units changed in Ricotta Restaurant, and not converted there (rr-reader.ts).
+    if (String(last.unit || '').startsWith('?')) return { ...out, error: 'unit' };
     if (last.paid === 'USD') { out.paid = 'USD'; out.rate = last.rate; }
     if (last.rateEstimated) out.rateEstimated = true;
     if (!(f > 0)) return { ...out, error: 'unit' };

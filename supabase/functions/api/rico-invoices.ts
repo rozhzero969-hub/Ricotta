@@ -5,6 +5,7 @@
 //   price_lookup: the last price paid for items found by name (any language, typos) or for a storage's
 //     items (moved there in the last 60 days, plus name matches), with the unit it was bought in.
 // Only reads. Never invents a price: what is not in the invoices is said so.
+import { withOldPrices } from "./rr-old-prices.ts";
 import "../_shared/search.js";
 import "../_shared/recipe-cost.js";
 import { catalogOf } from "./receipts.ts";
@@ -176,7 +177,8 @@ export async function priceLookup(db: any, w: any, a: any, emit: Emit, read = re
   }
   const words = query ? query.split(/[,،]+/).map((x) => x.trim()).filter(Boolean) : [];
   const byName = (item: string) => words.some((q) => search.normalize(item).includes(search.normalize(q)) || Number.isFinite(search.score(q, [item], true)));
-  const found = lastPrices(rows, (item) => moved.has(item) || byName(item))
+  // Items bought before these months: their last price from the 6 months before (rr-old-prices.ts).
+  const found = lastPrices(await withOldPrices(db, rows), (item) => moved.has(item) || byName(item))
     .map((r) => ({ ...r, source: moved.has(r.item) ? "moved" : "name" }))
     .sort((x, y) => (x.source === y.source ? 0 : x.source === "moved" ? -1 : 1) || x.item.localeCompare(y.item));
   const neverBought = storage ? [...moved].filter((i) => !found.some((f) => f.item === i)).slice(0, 20) : [];
