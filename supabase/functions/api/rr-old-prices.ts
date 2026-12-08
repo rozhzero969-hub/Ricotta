@@ -36,13 +36,11 @@ export function nextOldWork(st: OldState, today: string) {
 export async function foldOldPrices(db: any, invoices: any[], since: string) {
   const prices: Map<string, any> = RC().lastPrices(invoices.filter((r) => String(r.entry_date).slice(0, 10) >= since));
   if (!prices.size) return 0;
-  const names = [...prices.keys()];
+  // One row per item (a few hundred): read whole. Asking for the names took too long a link (2026-12-08).
   const have = new Map<string, string>();
-  for (let i = 0; i < names.length; i += 200) {
-    const { data, error } = await db.from(TABLE).select("item,day").in("item", names.slice(i, i + 200));
-    if (error) throw new Error("old_prices_read");
-    for (const r of data ?? []) have.set(r.item, String(r.day).slice(0, 10));
-  }
+  const { data, error } = await db.from(TABLE).select("item,day").limit(5000);
+  if (error) throw new Error("old_prices_read");
+  for (const r of data ?? []) have.set(r.item, String(r.day).slice(0, 10));
   const inv = new Map<string, string>();
   for (const r of invoices) for (const l of r.lines ?? []) if (l?.item && !inv.has(l.item + "|" + r.entry_date)) inv.set(l.item + "|" + r.entry_date, String(r.invoice_number ?? ""));
   const rows = [...prices.values()].filter((p) => !have.has(p.item) || p.day >= have.get(p.item)!).map((p) => ({
