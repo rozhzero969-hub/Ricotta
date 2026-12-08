@@ -188,7 +188,7 @@ const server=http.createServer((req,res)=>{
       await page.evaluate(lang=>{state.lang=lang;render();},lang);
       await openView(page,'record');
       assert.equal(await page.locator('.rec-card').count(),30,'Record initially paints one batch');
-      assert.ok((await page.locator('.action-row .section-title').textContent()).includes('500'),'total includes older records');
+      assert.ok((await page.locator('#recordCount').textContent()).includes('500'),'total includes older records');
       assert.equal(await page.locator('.rec-card').first().locator('.rec-name').textContent(),'Audit entry 0','newest entry first');
       const allocations=await page.evaluate(()=>{
         dateFormatters.clear();

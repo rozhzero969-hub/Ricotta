@@ -164,7 +164,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#catalogSearchClear').click();
   assert.ok(await page.locator('.rec-card:visible').count()>1);
   assert.equal(await page.evaluate(()=>{
-    const seg=document.querySelector('.record-filters.seg'),buttons=seg.querySelectorAll('.tab-pill');
+    const seg=document.querySelector('.record-filters'),buttons=seg.querySelectorAll('.tab-pill');
     const start=buttons[0].getBoundingClientRect(),end=buttons[1].getBoundingClientRect();
     const x=start.left+start.width/2,y=start.top+start.height/2,to=end.left+end.width/2;
     buttons[0].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:21,pointerType:'touch',clientX:x,clientY:y}));
