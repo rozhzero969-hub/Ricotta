@@ -48,8 +48,8 @@ export async function foldOldPrices(db: any, invoices: any[], since: string) {
     invoice: (inv.get(p.item + "|" + p.day) ?? "").slice(0, 80), paid_usd: p.paid === "USD", rate: Number(p.rate) > 0 ? Number(p.rate) : null, read_at: new Date().toISOString(),
   })).filter((r) => r.cost > 0 && r.day);
   if (!rows.length) return 0;
-  const { error } = await db.from(TABLE).upsert(rows);
-  if (error) throw new Error("old_prices_write");
+  const saved = await db.from(TABLE).upsert(rows);
+  if (saved.error) throw new Error("old_prices_write");
   return rows.length;
 }
 
