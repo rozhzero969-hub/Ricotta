@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
+import { unitsChanged, keepUnknownUnits, rereadItems } from '../supabase/functions/api/rr-reader.ts';
 import { catalogBody, invoiceRow, invoiceLines, readInvoiceMonth, saveInvoices, planInvoiceMonth, finishInvoiceMonth, invoiceChanged, readerConfig, readerTick, readerView, rrClient, ReaderError } from '../supabase/functions/api/rr-reader.ts';
 import { lastPrices, priceLookup, invoiceReport, reportTotals, monthState, invoicesFor } from '../supabase/functions/api/rico-invoices.ts';
 
@@ -433,6 +434,24 @@ const inv = [
   const rep = [];
   const v = await invoiceReport(db, w, { supplier: 'dairy' }, (e) => rep.push(e), async () => ({}));
   assert.equal(v.receipts, 1); assert.equal(rep[0].proposal.kind, 'invoice_report'); assert.equal(rep[0].proposal.supplier, 'dairy');
+}
+
+// An item's units changed in Ricotta Restaurant after it was bought (Mac Hot Chocolate, 2026-12-08):
+// its receipts are read again; converted lines are taken, unconverted ones give no price, never a wrong one.
+{
+  const was = { name: 'Mac', base: 'دانە', count: null, buy: null }, now = { name: 'Mac', base: 'غرام', count: { name: 'دانە', factor: 20 }, buy: { name: 'پاکەت', factor: 400 } };
+  assert.deepEqual(unitsChanged([was, { name: 'Same', base: 'g' }], [now, { name: 'Same', base: 'g' }, { name: 'New', base: 'g' }]), ['Mac']);
+  const kept = [{ item: 'Mac', item_id: 'm', unit: 'دانە', qty: 3, unit_cost: 4250 }];
+  const conv = keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 1200, unit_cost: 10.625 }], kept);
+  assert.equal(conv[0].unit, 'غرام', 'converted in Ricotta Restaurant: taken as it is');
+  const same = keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], kept);
+  assert.equal(same[0].unit, '?دانە', 'not converted: the unit is unknown, so no price');
+  assert.equal(keepUnknownUnits([{ item: 'Mac', item_id: 'm', unit: 'غرام', qty: 3, unit_cost: 4250 }], same)[0].unit, '?دانە', 'a later re-read keeps it unknown');
+  const db = fakeDb({ app_rr_invoices: [{ id: 'r1', entry_date: new Date().toISOString().slice(0, 10), lines: kept }, { id: 'r2', entry_date: new Date().toISOString().slice(0, 10), lines: [{ item: 'Other', unit: 'g', qty: 1, unit_cost: 1 }] }] });
+  const asked = [];
+  const n = await rereadItems(db, async (path) => { asked.push(path); return [{ item_name: 'Mac', inventory_item_id: 'm', unit_label: null, quantity: 1200, unit_cost: 10.625, line_total: 12750 }]; }, ['Mac'], () => 'غرام');
+  assert.equal(n, 1); assert.deepEqual(asked, ['/purchasing/receipts/r1/lines'], 'only the receipts with that item are read');
+  assert.equal(db.tables.app_rr_invoices[0].lines[0].unit, 'غرام'); assert.equal(db.tables.app_rr_invoices[0].lines[0].qty, 1200);
 }
 
 console.log('Cloud Ricotta Assistant smoke: PASS (Mac helper shape, invoices with units, failed refresh keeps invoices, corrections and rolling re-reads, held mass removals, month coverage, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN and slow back-off, one run at a time, stock kept when later steps fail, repeated problems on one line, last price wins, storage moves vs names)');

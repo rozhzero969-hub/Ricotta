@@ -189,6 +189,49 @@ export function invoiceLines(lines: any[], baseOf: (item: string) => string | un
     };
   }).filter((l) => l.item);
 }
+/* An item's units can change in Ricotta Restaurant after it was bought (2026-12-08: Mac Hot Chocolate went
+   from "piece" to grams, 1 piece = 20 g, 1 packet = 400 g). A receipt kept from before said "3 دانە at
+   4,250", which then read as 3 x 20 g and gave 212,500 a kilo instead of 10,625. So the receipts of such an
+   item are read again: Ricotta Restaurant gives their lines in the new units. When a line comes back in a
+   different unit with the very same amount and price, it was not converted there, and which unit it means
+   is unknown: it is kept with a "?" in front, so it gives no price at all rather than a wrong one. */
+export function unitsChanged(before: any[], after: any[]) {
+  const key = (i: any) => JSON.stringify([i?.base ?? "", i?.count?.name ?? "", Number(i?.count?.factor) || 0, i?.buy?.name ?? "", Number(i?.buy?.factor) || 0]);
+  const old = new Map((Array.isArray(before) ? before : []).map((i: any) => [i?.name, key(i)]));
+  return (Array.isArray(after) ? after : []).filter((i: any) => i?.name && old.has(i.name) && old.get(i.name) !== key(i)).map((i: any) => i.name as string);
+}
+export function keepUnknownUnits(fresh: any[], kept: any) {
+  const before: any[] = Array.isArray(kept) ? kept : [];
+  return fresh.map((f, i) => {
+    const k = before[i]?.item === f.item ? before[i] : before.find((x) => x?.item === f.item && (x?.item_id ?? null) === f.item_id);
+    if (!k || Number(k.qty) !== f.qty || Number(k.unit_cost) !== f.unit_cost) return f;
+    const was = String(k.unit ?? "");
+    if (was.startsWith("?")) return was.slice(1) === f.unit || !f.unit ? f : { ...f, unit: was };
+    return was && f.unit && was !== f.unit ? { ...f, unit: ("?" + was).slice(0, 40) } : f;
+  });
+}
+const KEPT_DAYS = 75;
+export async function rereadItems(db: any, get: (p: string, ms?: number) => Promise<any>, names: string[], baseOf: (item: string) => string | undefined) {
+  const want = new Set(names);
+  const since = new Date(Date.now() - KEPT_DAYS * 86400_000).toISOString().slice(0, 10);
+  const { data, error } = await db.from("app_rr_invoices").select("id,lines").gte("entry_date", since);
+  if (error) throw new ReaderError("write", "Could not read the kept invoices from the app's database.");
+  const hits = (data ?? []).filter((r: any) => Array.isArray(r.lines) && r.lines.some((l: any) => want.has(l?.item)));
+  let n = 0;
+  for (let i = 0; i < hits.length; i += LINES_AT_ONCE) {
+    const got = await Promise.all(hits.slice(i, i + LINES_AT_ONCE).map(async (r: any) => ({ r, raw: await get(`/purchasing/receipts/${encodeURIComponent(r.id)}/lines`) })));
+    for (const { r, raw } of got) {
+      const list = Array.isArray(raw) ? raw : Array.isArray(raw?.lines) ? raw.lines : null;
+      if (!list || list.some((l: any) => !l?.item_name || !Number.isFinite(Number(l.quantity)))) throw new ReaderError("changed", "Ricotta Restaurant did not return a complete, readable set of invoice lines.");
+      const lines = keepUnknownUnits(invoiceLines(list, baseOf), r.lines);
+      if (JSON.stringify(lines) === JSON.stringify(r.lines)) continue;
+      const { error: e } = await db.from("app_rr_invoices").update({ lines, read_at: nowIso() }).eq("id", r.id);
+      if (e) throw new ReaderError("write", "Could not save the invoices in the app's database.");
+      n++;
+    }
+  }
+  return n;
+}
 /* Whether a kept receipt must be read again (new, or changed in Ricotta Restaurant): its amounts, status,
    supplier, number, date or currency. */
 const sameText = (a: unknown, b: unknown) => String(a ?? "") === String(b ?? "");
@@ -297,7 +340,8 @@ export async function saveInvoices(db: any, got: { row: any; lines: any }[], bas
         raw.length < normalized.line_count) {
       throw new ReaderError("changed", "Ricotta Restaurant did not return a complete, readable set of invoice lines.");
     }
-    return { ...normalized, lines: invoiceLines(raw, baseOf), read_at: nowIso() };
+    const fresh = invoiceLines(raw, baseOf), k = same?.get(normalized.id);
+    return { ...normalized, lines: k?.lines ? keepUnknownUnits(fresh, k.lines) : fresh, read_at: nowIso() };
   }).filter((r) => r.id && r.entry_date).filter((r) => {
     const k = same?.get(r.id);
     return !k || invoiceChanged(k, r) || JSON.stringify(k.lines ?? null) !== JSON.stringify(r.lines);
@@ -393,11 +437,20 @@ export async function readerTick(d: TickDeps) {
         try { body.history = await readHistory(client.get); st.history_at = nowIso(); }
         catch { st.history_at = new Date(t0 - HISTORY_EVERY + 3600_000).toISOString(); }
       }
+      const before = await d.catalogOf(d.db).catch(() => null);
       const saved = await d.saveCatalog(d.db, body);
       if (saved?.error) throw new ReaderError("write", "Saving the stock and lists: could not save them in the app's database.");
       // Kept at once, so a later step that fails never makes the stock look old.
       st.catalog_ok_at = nowIso(); counts.items = body.titems.length; counts.zones = body.zones.length;
       done.push("catalog");
+      const changed = unitsChanged(before?.titems, body.titems);
+      if (changed.length) counts.reread = [...new Set([...(Array.isArray(counts.reread) ? counts.reread : []), ...changed])].slice(0, 100);
+    }
+    if (Array.isArray(counts.reread) && counts.reread.length) {
+      const baseOf = baseOfFrom(await d.catalogOf(d.db));
+      counts.reread_done = await step("Reading again the receipts of items whose units changed", () => rereadItems(d.db, client.get, counts.reread, baseOf));
+      counts.reread = [];
+      done.push("reread");
     }
     if (d.force === "invoices" || d.force === "all" || due(st.invoices_ok_at, INVOICES_EVERY)) {
       const baseOf = baseOfFrom(await d.catalogOf(d.db));
