@@ -54,7 +54,7 @@ export async function moveRecipes(db: any, account: string, device: string | nul
   const r = await db.from("app_recipes").update({ category_id: categoryId ?? null, updated_by: account, updated_at: new Date().toISOString() }).in("id", moving.map((x: any) => x.id)).select(RECIPE_COLUMNS);
   if (r.error) return { error: "save_failed" as const };
   const c = { db, account, device } as unknown as Ctx;
-  for (const m of moving) await audit(c, "edit", "recipe", m.name, [{ k: "recipeGroup", from: names.get(m.category_id) ?? "", to: names.get(categoryId ?? "") ?? "" }]);
+  for (const m of moving) await audit(c, "edit", "recipe", m.name, [{ k: "recipeGroup", from: String(names.get(m.category_id) ?? ""), to: String(names.get(categoryId ?? "") ?? "") }]);
   return { recipes: (r.data ?? []).map(shapeRecipe), moved: moving.map((x: any) => x.name) };
 }
 const RC = () => (globalThis as any).RicottaRecipeCost;
