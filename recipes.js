@@ -1326,8 +1326,8 @@ async function recipePhotoDelete(id){
 }
 /* Copy image (2026-12-08, Rozh): the photo goes to the clipboard as a PNG, to paste in WhatsApp or a
    document. The clipboard is asked at once, in the tap, with the picture still loading (Safari needs that). */
-function recipeCopyImage(url){
-  if(!url || !navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined'){ toast(rt('copyImageFailed'), 'error'); return; }
+function recipeCopyImage(url, name = ''){
+  if(!url){ toast(rt('copyImageFailed'), 'error'); return; }
   const png = (async()=>{
     const res = await fetch(photoSrc(url), {mode:'cors'});
     if(!res.ok) throw new Error('photo ' + res.status);
@@ -1336,14 +1336,47 @@ function recipeCopyImage(url){
     c.getContext('2d').drawImage(bmp, 0, 0);
     return await new Promise((ok, no)=>c.toBlob(b=>b ? ok(b) : no(new Error('png')), 'image/png'));
   })();
-  navigator.clipboard.write([new window.ClipboardItem({'image/png':png})])
-    .then(()=>{ haptic('success'); toast(rt('imageCopied')); })
-    .catch(e=>{ console.warn('Copy image failed', e); toast(rt('copyImageFailed'), 'error'); });
+  const done = ()=>{ haptic('success'); toast(rt('imageCopied')); };
+  const failed = e=>{ console.warn('Copy image failed', e); toast(rt('copyImageFailed'), 'error'); };
+  // In the Mac app the page can't put pictures on the clipboard: the app does it (2026-12-08).
+  const mac = window.webkit?.messageHandlers?.ricotta;
+  if(mac && document.documentElement.classList.contains('mac-shell')){
+    png.then(b=>new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); }))
+      .then(b64=>{ mac.postMessage({kind:'copy-image', png:b64}); done(); }).catch(failed);
+    return;
+  }
+  // A phone that can't copy pictures gets the share sheet with the photo (it has Copy and Save Image).
+  const share = e=>png.then(b=>{
+    const file = new File([b], (name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'recipe') + '.png', {type:'image/png'});
+    if(!navigator.canShare?.({files:[file]})) throw e;
+    return navigator.share({files:[file]});
+  }).catch(err=>{ if(err?.name !== 'AbortError') failed(err); });
+  if(!navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined'){ share(new Error('no clipboard')); return; }
+  navigator.clipboard.write([new window.ClipboardItem({'image/png':png})]).then(done).catch(share);
+}
+/* The same copy without its own messages (used before WhatsApp opens); true when the photo was copied. */
+async function recipeCopyImageQuiet(url){
+  try{
+    const res = await fetch(photoSrc(url), {mode:'cors'});
+    if(!res.ok) return false;
+    const bmp = await window.createImageBitmap(await res.blob());
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+    const b = await new Promise(ok=>c.toBlob(ok, 'image/png'));
+    if(!b) return false;
+    const mac = window.webkit?.messageHandlers?.ricotta;
+    if(mac && document.documentElement.classList.contains('mac-shell')){
+      const b64 = await new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
+      mac.postMessage({kind:'copy-image', png:b64}); return true;
+    }
+    if(!navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined') return false;
+    await navigator.clipboard.write([new window.ClipboardItem({'image/png':b})]);
+    return true;
+  }catch(_){ return false; }
 }
 const recipePhotoUrl = id=>id ? recipeBook.photos?.list?.find(p=>p.id === id)?.url : (recipeBook.photos?.list?.[0]?.url || recipeBook.data?.covers?.[recipeBook.id]);
 function recipePhotoMenu(el){
   const id = el.dataset.rcPhoto;
-  recipeMenu(el, [['view', rt('viewPhoto'), ICON_SEARCH, false, ()=>recipePhotoView(id)], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl(id))], ['delete', t('delete'), ICON_DELETE, true, ()=>recipePhotoDelete(id)]]);
+  recipeMenu(el, [['view', rt('viewPhoto'), ICON_SEARCH, false, ()=>recipePhotoView(id)], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl(id), recipeCurrent()?.name || '')], ['delete', t('delete'), ICON_DELETE, true, ()=>recipePhotoDelete(id)]]);
 }
 /* Photos stay in their saved positions. Tap to view; right-click or hold for options. */
 function recipeBindPhotos(){
@@ -1811,30 +1844,31 @@ function recipeTrend(c){
   return {points, events:top};
 }
 function recipeTrendSvg(points, dir = 'flat'){
-  // Redesign (2026-12-08, Rozh): a calm Stocks-style chart. The line gets room above and below, a soft
-  // fade under it, a dashed line at the starting cost, and the dot is drawn outside the stretched SVG so it
-  // stays round. Red when the cost went up, green when it went down, the app's green when steady.
+  // Redone (2026-12-08, Rozh: "the chart doesn't look good"): a price holds until it changes, so the
+  // line is flat steps joined by straight risers (no wobbly curves stretched across the card); a small
+  // dot marks each change, the last one is bigger. Soft fade under it, one faint line at the bottom.
   const W = 320, H = 100;
   const t0 = Date.parse(points[0][0]), t1 = Math.max(t0 + 86400000, Date.parse(points.at(-1)[0]));
   const vs = points.map(p=>p[1]), lo0 = Math.min(...vs), hi0 = Math.max(...vs);
-  const room = Math.max((hi0 - lo0) * 0.35, hi0 * 0.04, 1), lo = lo0 - room, hi = hi0 + room;
-  const x = d=>(Date.parse(d) - t0) / (t1 - t0) * W, y = v=>H - (v - lo) / (hi - lo) * H;
+  const room = Math.max((hi0 - lo0) * 0.5, hi0 * 0.05, 1), lo = lo0 - room, hi = hi0 + room * .6;
+  const x = d=>Math.min(W, Math.max(0, (Date.parse(d) - t0) / (t1 - t0) * W)), y = v=>H - (v - lo) / (hi - lo) * H;
   let d = `M0,${y(points[0][1]).toFixed(1)}`;
+  const marks = [];
   for(let k = 1; k < points.length; k++){
-    const px = x(points[k][0]), py = y(points[k][1]), qy = y(points[k - 1][1]);
-    // A price holds until it changes: flat, then a short smooth step (not a cliff).
-    const ease = Math.min(10, Math.max(0, px - x(points[k - 1][0])) / 2);
-    d += `L${Math.max(0, px - ease).toFixed(1)},${qy.toFixed(1)}C${(px - ease / 2).toFixed(1)},${qy.toFixed(1)} ${(px - ease / 2).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${py.toFixed(1)}`;
+    if(points[k][1] === points[k - 1][1]) continue;
+    const px = x(points[k][0]).toFixed(1);
+    d += `H${px}V${y(points[k][1]).toFixed(1)}`;
+    marks.push([px / W * 100, y(points[k][1]) / H * 100]);
   }
   const lastY = y(points.at(-1)[1]);
-  d += `L${W},${lastY.toFixed(1)}`;
-  const base = y(points[0][1]).toFixed(1), gid = 'rcTrendFade' + (++recipeTrendSeq);
+  d += `H${W}`;
+  const gid = 'rcTrendFade' + (++recipeTrendSeq);
   return `<div class="rc-trend-plot ${dir}"><svg class="rc-trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".18"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-    <path class="rc-trend-grid" d="M0,.5H${W}M0,${H / 2}H${W}M0,${H - .5}H${W}" vector-effect="non-scaling-stroke"/>
-    ${dir === 'flat' ? '' : `<path class="rc-trend-base" d="M0,${base}H${W}" vector-effect="non-scaling-stroke"/>`}
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".14"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    <path class="rc-trend-grid" d="M0,${H - .5}H${W}" vector-effect="non-scaling-stroke"/>
     <path d="${d}V${H}H0Z" fill="url(#${gid})"/>
     <path class="rc-trend-line" d="${d}" vector-effect="non-scaling-stroke"/></svg>
+    ${marks.slice(0, -1).map(([l, t])=>`<i class="rc-trend-mark" style="left:${l.toFixed(2)}%;top:${t.toFixed(2)}%"></i>`).join('')}
     <i class="rc-trend-dot" style="top:${(lastY / H * 100).toFixed(2)}%"></i></div>`;
 }
 let recipeTrendSeq = 0;
@@ -1849,7 +1883,8 @@ function recipeTrendHtml(c){
   const ev = e=>{
     const a = recipePriceShort({perBase:e.from, base:e.base}), b = recipePriceShort({perBase:e.to, base:e.base});
     const eff = (e.effect > 0 ? '+' : '−') + recipeMoney(Math.abs(Math.round(e.effect)));
-    return `<p><i class="${e.to > e.from ? 'up' : 'down'}" aria-hidden="true"></i><span>${esc(rt(e.to > e.from ? 'wentUp' : 'wentDown')(recipeDay(e.day), recipeLtr(e.name), a, b) + rt('effect')(eff))}</span></p>`;
+    const up = e.to > e.from;
+    return `<div class="rc-tr-row"><span class="rc-tr-day">${esc(recipeDay(e.day))}</span><span class="rc-tr-main"><b dir="auto">${esc(rt(up ? 'trUp' : 'trDown')(recipeLtr(e.name)))}</b><small>${esc(rt('trFromTo')(a, b))}</small></span><span class="rc-tr-eff ${up ? 'up' : 'down'}">${esc(rt('trEffect')(eff))}</span></div>`;
   };
   return `<section class="rc-trend"><div class="rc-trend-head"><b>${esc(rt('costOverTime'))}</b></div>
     <div class="rc-trend-num"><b>${esc(recipeMoney(c.cost))}</b>${since}</div>
@@ -1862,15 +1897,16 @@ function recipeTrendHtml(c){
    costs or prices. With a photo (on a phone that can share files) the share sheet sends the photo with
    the text under it; otherwise the link opens WhatsApp with the text, ready to pick who gets it. */
 function recipeShareText(r){
+  // Easy to read on a phone (2026-12-08, Rozh): the name in bold, the category under it, then short
+  // headed parts with a blank line between them. No brackets, no symbols, no costs or prices.
   const d = r.data, c = recipeCostOf(r), al = recipeAllergiesFor(r), cat = recipeCat(d.category);
-  const need = c.lines.map(l=>`• ${l.name || rt('missing')}${Number(l.qty) > 0 ? ': ' + recipeQty(l.qty) + ' ' + l.unit : ''}`);
+  const need = c.lines.map(l=>`• ${l.name || rt('missing')}${Number(l.qty) > 0 ? ' - ' + recipeQty(l.qty) + ' ' + l.unit : ''}`);
   const steps = (d.steps || []).map(x=>x.trim()).filter(Boolean).map((x, i)=>`${i + 1}. ${x}`);
-  return [`*${r.name.trim()}*${cat ? ' (' + cat.name + ')' : ''}`,
+  return [`*${r.name.trim()}*`, ...(cat ? [cat.name] : []),
     ...(need.length ? ['', `*${rt('shareNeed')}*`, ...need] : []),
     ...(steps.length ? ['', `*${rt('shareSteps')}*`, ...steps] : []),
-    ...(d.notes?.trim() ? ['', d.notes.trim()] : []),
-    ...(al ? ['', '⚠ ' + rt('shareAllergy')([...al].map(x=>rt('al_' + x)).join(', '))] : []),
-    '', '_' + t('recipe_brand') + '_'].join('\n');
+    ...(d.notes?.trim() ? ['', `*${rt('shareNotes')}*`, d.notes.trim()] : []),
+    ...(al ? ['', `*${rt('shareAllergy')([...al].map(x=>rt('al_' + x)).join(', '))}*`] : [])].join('\n');
 }
 function recipeShareLink(text){ return (typeof waOpensApp === 'function' && waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(text); }
 function recipeShareButton(r){
@@ -1893,7 +1929,12 @@ function recipeBindShare(r){
   recipeShareFilePrepare(r);
   a.addEventListener('click', e=>{
     const f = recipeBook.shareFile?.id === r.id ? recipeBook.shareFile.file : null, text = recipeShareText(r);
-    if(!f || !navigator.canShare?.({files:[f], text})) return;   // the link opens WhatsApp
+    if(!f || !navigator.canShare?.({files:[f], text})){
+      // A computer: the photo goes to the clipboard first, so it can be pasted into the WhatsApp chat.
+      const cover = recipeBook.data.covers?.[r.id];
+      if(cover) recipeCopyImageQuiet(cover).then(ok=>{ if(ok) toast(rt('sharePhotoCopied')); });
+      return;   // the link opens WhatsApp with the text
+    }
     e.preventDefault();
     navigator.share({files:[f], text}).catch(err=>{ if(err?.name !== 'AbortError') location.href = recipeShareLink(text); });
   });

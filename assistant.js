@@ -371,12 +371,14 @@ function ricoSideRows(){
 }
 function renderRicoSide(){
   return `<aside class="rico-side" id="ricoSide" aria-label="${esc(t('ricoChats'))}">
-      <button type="button" class="rico-back" data-rico-leave aria-label="${esc(t('ricoBack'))}" title="${esc(t('ricoBack'))}">${ICON_RS_BACK}<span class="brand"><span class="brand-mark">ricotta</span><span class="dot"></span></span></button>
-      <button type="button" class="side-toggle" data-side-toggle aria-label="${esc(t('sideHide'))}" title="${esc(t('sideHide'))}">${ICON_SIDEBAR}</button>
+      <div class="g-side-head">
+        <button type="button" class="rico-back g-side-brand" data-rico-leave aria-label="${esc(t('ricoBack'))}" title="${esc(t('ricoBack'))}">${ICON_RS_BACK}${gspark()}<span>Gemini</span></button>
+        <button type="button" class="g-side-ic" data-side-find aria-label="${esc(t('ricoSearchChats'))}" title="${esc(t('ricoSearchChats'))}">${ICON_RS_SEARCH}</button>
+        <button type="button" class="side-toggle g-side-ic" data-side-toggle aria-label="${esc(t('sideHide'))}" title="${esc(t('sideHide'))}">${ICON_SIDEBAR}</button>
+      </div>
       <div class="rico-side-actions">
-        <button type="button" class="rico-side-item" data-side-new>${ICON_RS_NEW}<span>${esc(t('ricoNewChat'))}</span></button>
-        ${rico.sideSearch ? `<label class="rico-side-search">${ICON_RS_SEARCH}<input type="search" data-side-search value="${esc(rico.sideQuery || '')}" placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off"></label>`
-          : `<button type="button" class="rico-side-item" data-side-find>${ICON_RS_SEARCH}<span>${esc(t('spotTitle'))}</span></button>`}
+        ${rico.sideSearch ? `<label class="rico-side-search">${ICON_RS_SEARCH}<input type="search" data-side-search value="${esc(rico.sideQuery || '')}" placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off"></label>` : ''}
+        <button type="button" class="rico-side-item${rico.messages.length || rico.viewing ? '' : ' on'}" data-side-new>${ICON_G_NEW}<span>${esc(t('ricoNewChat'))}</span></button>
         <button type="button" class="rico-side-item" data-side-scheduled>${ICON_RD_SCHEDULED}<span>${esc(t('schedTitle'))}</span></button>
       </div>
       <div class="rico-side-list" id="ricoSideList">${ricoSideRows()}</div>
@@ -1572,8 +1574,8 @@ function ricoReadDraft(){
 let ricoReviewSendBusy = null;
 function ricoReviewSendIntent(text){
   const command=String(text).normalize('NFC').trim().toLowerCase().replace(/[ \t]+/g,' ').replace(/[.!؟]$/,'');
-  return /^(?:(?:rico|ricotta assistant),? )?send this order$/.test(command) || /^(?:(?:ریکۆ|Gemini)[،,]? )?ئەم داواکارییە بنێرە$/.test(command)
-    || /^(?:(?:ريكو|Gemini)[،,]? )?[أا]رسل هذا الطلب$/.test(command);
+  return /^(?:(?:rico|ricotta assistant|gemini),? )?send this order$/.test(command) || /^(?:(?:ریکۆ|یاریدەدەری ریکۆتا|gemini|جێمینای)[،,]? )?ئەم داواکارییە بنێرە$/.test(command)
+    || /^(?:(?:ريكو|مساعد ريكوتا|gemini|جيميني)[،,]? )?[أا]رسل هذا الطلب$/.test(command);
 }
 async function ricoSendDraftForReview(context, photo){
   const show=message=>showAlert(message,{title:t('ricoReviewSendTitle')});
@@ -2143,7 +2145,7 @@ function ricoCornerHtml(){
 }
 document.addEventListener('click', e=>{
   if(e.target.closest?.('#ricoCornerNew')){ ricoNewChat(); return; }
-  if(e.target.closest?.('#ricoTempBtn')){ const on = !rico.temp; ricoNewChat(); rico.temp = on; render(); if(on) toast(t('ricoTempOn')); }
+  if(e.target.closest?.('#ricoTempBtn')){ const on = !rico.temp; ricoNewChat(); rico.temp = on; render(); const b = document.getElementById('ricoTempBtn'); b?.classList.toggle('on', on); b?.setAttribute('aria-pressed', String(on)); if(on) toast(t('ricoTempOn')); }
 });
 function ricoSaveSoon(){
   clearTimeout(ricoSaveTimer); ricoSaveTimer = 0;

@@ -367,6 +367,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             }
             return
         }
+        // Copy image (2026-12-08): the page's clipboard can't hold pictures inside the app, so it sends the
+        // photo as PNG and the Mac puts it on the clipboard. Only PNG, at most 16 MB.
+        if let event = message.body as? [String: Any], event["kind"] as? String == "copy-image",
+           let text = event["png"] as? String, text.count < 22_000_000,
+           let data = Data(base64Encoded: text), data.starts(with: [0x89, 0x50, 0x4E, 0x47]) {
+            let board = NSPasteboard.general
+            board.clearContents()
+            board.setData(data, forType: .png)
+            return
+        }
         if let event = message.body as? [String: Any], event["kind"] as? String == "side-rail" {
             sideRail(event)
             return
