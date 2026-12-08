@@ -587,7 +587,7 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>{ setLang('en'); rico.messages=[]; render(); });
     assert.equal(await page.locator('#ricoTopbar').isVisible(),true,'Gemini has his own top bar on a phone');
     assert.equal(await page.locator('.topbar:not(.rico-topbar)').isVisible(),false,'the app bar steps aside for it');
-    assert.equal(await page.locator('#ricoChips').evaluate(el=>getComputedStyle(el).overflowY),'auto','the chips scroll');
+    assert.equal(await page.locator('#ricoChips').isVisible(),false,'Gemini look: no question chips on a phone');
     await snapshot(page,'phone-rico-en.png');
     // The two-line button slides out a side menu of recent chats, like ChatGPT's; Escape puts it away.
     await page.locator('#ricoTopbar [data-rt-chats]').click();
