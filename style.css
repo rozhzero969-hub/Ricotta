@@ -4746,11 +4746,11 @@ html .rico-intro .rico-chip-ic svg{display:block;width:16px;height:16px;margin:0
   html:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#235347 0%,#163832 70%,#0B2B26 100%);--side-ink:#DAF1DE;--side-soft:#A9C9B4;--side-hover:rgba(218,241,222,.08);--notch-ink:#051F20}
   html.dark:not(.theme-cosmetic):not(.theme-beauty):not(.theme-glass):not(.theme-blue){--side-bg:linear-gradient(180deg,#163832,#0B2B26);--notch-ink:#FFF}
   html.dark:is(.theme-glass,.theme-blue){--side-bg:var(--surface)}
-  html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink)}
+  html:not(.see-through) .bottomnav{background:var(--side-bg);border-inline-end:0;padding-inline:14px 0;color:var(--side-ink);box-shadow:none}
   html:not(.see-through) .bottomnav .brand-mark{color:var(--side-ink)}
   html:not(.see-through) .bottomnav .navbtn{margin-inline-end:14px;height:44px;color:var(--side-ink)}
-  html:not(.see-through) .bottomnav .navbtn{transition:height 460ms var(--spring-soft),color .32s ease .06s}
-  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .32s ease .06s,transform 300ms var(--ease-out)}
+  html:not(.see-through) .bottomnav .navbtn{transition:height 460ms var(--spring-soft),color .45s ease .14s}
+  html:not(.see-through) .bottomnav .navbtn svg{color:var(--side-soft);transition:color .45s ease .14s,transform 300ms var(--ease-out)}
   html:not(.see-through) .bottomnav .navbtn.active,html:not(.see-through) .bottomnav .navbtn.active svg{color:var(--notch-ink)}
   @media (hover:hover){html:not(.see-through) .bottomnav .navbtn:not(.active):hover{background:var(--side-hover)}}
   html:not(.see-through) .bottomnav .nav-indicator{left:14px;right:0;background:var(--notch);border-radius:22px 0 0 22px;box-shadow:none;transition:none}
@@ -4889,7 +4889,7 @@ html.dark .rico-tools-menu{background:#1C1C1E;border-color:rgba(255,255,255,.12)
 .rico-tools-head{flex:none;display:grid;gap:8px;padding:4px 4px 8px;border-bottom:1px solid var(--line)}
 .rico-tools-title{display:flex;align-items:center;gap:8px;font-size:.95rem;line-height:1.3}
 .rico-tools-title>span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:8px;background:var(--accent-soft);color:var(--tint)}
-.rico-tools-title svg{display:block;width:15px;height:15px}
+.rico-tools-title svg{display:block;width:15px;height:15px;margin:0}
 .rico-tools-search{position:relative}
 .rico-tools-search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);display:block;width:17px;height:17px;color:var(--ink-soft);pointer-events:none}
 .rico-tools-search .rico-tools-q{-webkit-appearance:none;appearance:none;display:block;width:100%;height:38px;margin:0;padding:0 12px;padding-inline-start:38px;border:1px solid transparent;border-radius:11px}
@@ -5372,10 +5372,13 @@ html.dark .check-row input[type=checkbox]:checked{background:#3C8C6E}
 html.dark .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){background:transparent;color:var(--ink)}
 
 /* Ahmad's top bar: "Ricotta's recipes" where the dollar rate is for everyone else (2026-12-07). */
-.rc-brand-chip{gap:7px;padding:0 13px 0 5px;background:transparent;color:var(--ink);font-weight:650;letter-spacing:-.01em;white-space:nowrap}
-.rc-brand-ic{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent-soft,rgba(52,199,89,.14));color:var(--accent,#1f9d55)}
-.rc-brand-ic svg{width:15px;height:15px}
-.rc-brand-chip b{font-size:15px;font-weight:650}
+/* Ahmad's top bar: the wordmark, like the old Ricotta Orders logo (2026-12-08). */
+.rc-lead{display:flex;align-items:center;gap:10px}
+.rc-wordmark{align-items:flex-end;height:44px;padding:0 4px 11px;font-size:1.5rem;color:var(--deep);pointer-events:none;user-select:none;-webkit-user-select:none}
+.rc-wordmark-sub{margin-inline-start:9px;margin-bottom:.12em;font-family:var(--font);font-size:.6875rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
+body:is(.lang-ku,.lang-ar) .rc-wordmark-sub{letter-spacing:0;font-size:.8125rem;font-weight:700}
+html.dark .rc-wordmark{color:var(--ink)}
+@media (min-width:960px){.rc-wordmark{display:none}.rc-lead:not(:has(.tb-glass)){display:none}}
 /* The item form's extras: measured by volume, and a price written by hand. */
 .rc-extra{display:grid;gap:10px;margin:2px 0 6px}
 .rc-extra:empty{display:none}
@@ -5464,32 +5467,10 @@ html.dark .rc-allergy{background:rgba(255,149,0,.16);color:#FFB340}
 html.dark .rc-allergy-opt[aria-pressed="true"]{background:rgba(255,149,0,.16);color:#FFB340}
 
 /* Margin board */
-.rc-board-link{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 18px;padding:12px 14px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
-.rc-board-link .rc-li-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.rc-board-link b{font-size:1rem;font-weight:600}
-.rc-board-link small{font-size:.8125rem;color:var(--ink-soft)}
-.rc-board-link small.amber{color:#B25000}
-.rc-board-ic{flex:none;display:flex;align-items:flex-end;gap:3px;width:34px;height:34px;padding:7px 8px;border-radius:10px;background:var(--accent-soft,#E8F2EC);box-sizing:border-box}
-.rc-board-ic i{flex:1;border-radius:2px;background:var(--accent-strong,#235347)}
 .rc-subhead{display:flex;align-items:center;gap:12px;margin:0 0 14px}
 .rc-subhead h2{margin:0;font-size:1.5rem;letter-spacing:-.02em}
 .rc-subhead .rc-pill-btn{background:var(--fill);-webkit-backdrop-filter:none;backdrop-filter:none}
-.rc-board-sort{display:flex;margin:0 0 14px}
-.rc-board-sort .pill-seg-btn{flex:1}
-.rc-board-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
-.rc-board-sum div{display:flex;flex-direction:column;padding:12px;border-radius:18px;background:var(--surface)}
-.rc-board-sum b{font-size:1.5rem;font-variant-numeric:tabular-nums}
-.rc-board-sum b.amber{color:#B25000}
-.rc-board-sum small{font-size:.8125rem;color:var(--ink-soft)}
-.rc-brow{align-items:center}
-.rc-brow .rc-li-main{display:flex;flex-direction:column;gap:4px}
 .rc-thumb.rc-xs{width:44px;height:44px;border-radius:11px}
-.rc-bar{display:block;height:6px;border-radius:99px;background:var(--fill);overflow:hidden}
-.rc-bar i{display:block;height:100%;border-radius:99px;background:#34C759}
-.rc-bar.amber i{background:#FF9500}.rc-bar.red i{background:#FF3B30}
-.rc-bpct{flex:none;min-width:46px;text-align:end;font-size:.9375rem;font-variant-numeric:tabular-nums}
-.rc-bpct.green{color:#1F8A4C}.rc-bpct.amber{color:#B25000}.rc-bpct.red{color:#D70015}
-html.dark .rc-bpct.green{color:#30D158}html.dark .rc-bpct.amber,html.dark .rc-board-sum b.amber,html.dark .rc-board-link small.amber{color:#FFB340}html.dark .rc-bpct.red{color:#FF6961}
 
 /* Cost over time */
 .rc-trend{margin:12px 0 4px;padding:16px;border-radius:var(--r-card);background:var(--surface)}
@@ -5514,3 +5495,302 @@ html.dark .rc-trend-line{stroke:#8EB69B}html.dark .rc-trend-area,html.dark .rc-t
 .rc-wa:active{transform:scale(.97)}
 .rc-wa svg{width:20px;height:20px}
 @media (min-width:700px){.rc-wa{max-width:360px}}
+
+/* A recipe's photo at the top shows whole (2026-12-08): square on a phone, and on wider screens the whole
+   photo in the middle with a soft blurred copy of it filling the sides. */
+.rc-hero-photo.has-img{position:relative;isolation:isolate;height:auto;aspect-ratio:1}
+.rc-hero-photo.has-img .rc-hero-img{position:relative;width:100%;height:100%;object-fit:contain}
+.rc-hero-photo.has-img .rc-hero-back{position:absolute;inset:-8%;z-index:-1;width:116%;height:116%;object-fit:cover;filter:blur(28px) saturate(1.15);opacity:.9}
+@media (min-width:640px){.rc-hero-photo.has-img{aspect-ratio:auto;height:min(440px,60vh)}}
+
+/* ---------- Top-bar pill B (2026-12-08, Rozh's pick): a small grey label over each number, like an iPhone widget ---------- */
+.tb-glass{height:48px;padding:4px 6px}
+.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{height:40px;padding:0 12px;gap:0;background:transparent;border:0;box-shadow:none;border-radius:999px;color:var(--ink)}
+.tb-stack{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;line-height:1;min-width:0}
+.tb-stack>small{font-size:.6875rem;font-weight:600;letter-spacing:.01em;color:var(--ink-soft);line-height:1.1}
+.tb-line{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.tb-glass .fx-val,.tb-glass .streak-chip b{font-family:var(--font-round);font-size:1rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tb-glass .fx-delta{display:inline-flex;align-items:baseline;gap:2px;font-size:.75rem;font-weight:700;color:var(--fx-ink,var(--ink-soft));font-variant-numeric:tabular-nums}
+.tb-glass .fx-delta i{font-style:normal;font-size:.5625rem;position:relative;top:-.05em}
+.tb-glass .fx-chip.fx-flash .fx-val{animation:fxGlow 1.2s var(--ease-out)}
+@keyframes fxGlow{0%{color:var(--fx-ink,var(--ink))}100%{color:var(--ink)}}
+.tb-flame{display:inline-flex;align-self:center}
+.tb-flame .flame{width:12px;height:15px;margin:0}
+.streak-chip:not(.lit) .tb-flame .flame{--f1:var(--ink-faint);--f2:var(--ink-faint);--f3:var(--ink-faint)}
+.streak-chip.lit .tb-flame .flame{--f1:#FF7A1A;--f2:#FFB23F;--f3:#FFE08A}
+.tb-glass>.chip:not([hidden])+.chip::before{top:11px;bottom:11px;background:var(--line-strong);opacity:.7}
+body:is(.lang-ku,.lang-ar) .tb-stack>small{font-size:.75rem;letter-spacing:0}
+@media(max-width:480px){.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{padding:0 10px}.tb-glass .fx-val,.tb-glass .streak-chip b{font-size:.9375rem}}
+@media(max-width:400px){.tb-glass .fx-delta{display:none}}
+.tb-glass .fx-cur{display:block}
+
+/* ---------- Ricotta Assistant look H (2026-12-08): a word, not a picture ----------
+   A soft green circle with a dark sparkle everywhere the orb was; on a computer the top-bar button also says "Ask". */
+html{--spark-bg:#A9C9B0;--spark-ink:#0B2B26}
+html.dark{--spark-bg:#2F5D4C;--spark-ink:#DAF1DE}
+span.rico-bot.rico-orb.rico-spark{display:inline-grid;place-items:center;background:var(--spark-bg);color:var(--spark-ink);box-shadow:none;overflow:visible}
+span.rico-bot.rico-orb.rico-spark>svg.spark-ic{position:static;inset:auto;width:58%;height:58%;fill:currentColor;transform:none}
+html .rico-hello span.rico-bot.rico-orb.rico-spark{box-shadow:0 0 0 8px color-mix(in srgb,var(--spark-bg) 22%,transparent)}
+.rico-spark .spark-small{transform-origin:6.5px 6px}
+@media (prefers-reduced-motion:no-preference){
+  .rico-msg.bot.streaming .rico-spark .spark-small{animation:sparkTwinkle 1.2s ease-in-out infinite}
+  .rico-msg.bot.streaming .rico-spark .spark-big{transform-origin:14px 12px;animation:sparkTwinkle 1.6s ease-in-out infinite reverse}
+}
+@keyframes sparkTwinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.6}}
+.rico-top-word{display:none}
+.rico-top .rico-badge{z-index:2}
+@media (min-width:960px){
+  .topbar-actions .rico-top{width:auto;height:36px;padding:0 16px 0 12px;gap:7px;display:inline-flex;align-items:center;border-radius:18px;background:var(--spark-bg);color:var(--spark-ink)}
+  .topbar-actions .rico-top span.rico-bot.rico-orb.rico-spark{--size:22px;background:transparent}
+  .topbar-actions .rico-top span.rico-bot.rico-orb.rico-spark>svg.spark-ic{width:100%;height:100%}
+  .rico-top-word{display:inline;font-size:.9375rem;font-weight:700;letter-spacing:-.01em}
+  @media (hover:hover){.topbar-actions .rico-top:hover{background:color-mix(in srgb,var(--spark-bg) 88%,var(--spark-ink))}}
+}
+.topbar-actions{height:48px;padding:6px}
+
+/* Cost over time, redesigned (2026-12-08) */
+.rc-trend{padding:18px 18px 14px}
+.rc-trend-head b{font-size:.8125rem;font-weight:600;color:var(--ink-soft);letter-spacing:0}
+.rc-trend-num{margin:4px 0 14px}
+.rc-trend-num>b{font-size:1.75rem;font-weight:700;letter-spacing:-.02em}
+.rc-trend-chg{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;background:var(--fill);font-size:.75rem;font-weight:600}
+.rc-trend-chg.up{background:color-mix(in srgb,#D70015 10%,transparent)}.rc-trend-chg.down{background:color-mix(in srgb,#1F8A4C 12%,transparent)}
+.rc-trend-plot{position:relative;height:120px;color:var(--accent-strong,#235347)}
+.rc-trend-plot.up{color:#D70015}.rc-trend-plot.down{color:#1F8A4C}
+html.dark .rc-trend-plot{color:#8EB69B}html.dark .rc-trend-plot.up{color:#FF6961}html.dark .rc-trend-plot.down{color:#4CD98A}
+.rc-trend-plot .rc-trend-svg{width:100%;height:100%;overflow:visible}
+.rc-trend-plot .rc-trend-line{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.rc-trend-grid{fill:none;stroke:var(--line);stroke-width:1}
+.rc-trend-base{fill:none;stroke:var(--ink-faint);stroke-width:1;stroke-dasharray:2 4;opacity:.7}
+.rc-trend-plot .rc-trend-dot{position:absolute;right:-5px;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px var(--surface),0 0 0 7px color-mix(in srgb,currentColor 16%,transparent)}
+html.rtl .rc-trend-plot{transform:scaleX(-1)}
+.rc-trend-axis{margin-top:8px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.rc-trend-plot .rc-trend-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:rcTrendDraw 900ms cubic-bezier(.22,1,.36,1) 80ms forwards}.rc-trend-plot .rc-trend-dot{animation:rcTrendDot 300ms ease-out 800ms backwards}}
+@keyframes rcTrendDraw{to{stroke-dashoffset:0}}
+@keyframes rcTrendDot{from{transform:scale(0)}}
+
+/* Recipe swipe: Frosted coverflow (2026-12-08, Rozh's pick C) */
+.rc-flow{position:relative;overflow:hidden;margin:0 calc(var(--page-x,16px) * -1);padding:6px var(--page-x,16px) 0}
+.rc-flow .rc-stack{max-width:min(340px,72vw);margin:4px auto 0;perspective:1100px;touch-action:pan-y}
+.rc-flow .rc-stack-card{transition:none;transform-origin:50% 50%;will-change:transform}
+.rc-flow .rc-stack-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--fog,0);
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.2)}
+html.dark .rc-flow .rc-stack-card::after{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03))}
+.rc-flow .rc-stack-card .rc-thumb{box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
+.rc-flow-dots{position:relative;width:max-content;margin:16px auto 26px;height:24px;padding:0 9px;display:flex;align-items:center;gap:8px;border-radius:12px;
+  background:color-mix(in srgb,var(--surface) 60%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 .5px var(--line),0 4px 14px -6px rgba(0,0,0,.2)}
+.rc-flow-dots i{width:6px;height:6px;border-radius:3px;background:var(--ink-faint);opacity:.5}
+.rc-flow-blob{position:absolute;top:9px;height:6px;border-radius:3px;background:var(--accent-strong,#235347)}
+html.dark .rc-flow-dots{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px -6px rgba(0,0,0,.5)}
+html.dark .rc-flow-blob{background:#8EB69B}
+.rc-flow+.rc-stack-count{margin-top:-14px}
+
+/* Recipe cards: name and price on the photo (2026-12-08), no grey box on hover */
+.rc-card-art{overflow:hidden;border-radius:var(--r-photo,22px)}
+.rc-two .rc-card-art{border-radius:18px}
+.rc-card-over{position:absolute;inset:auto 0 0;z-index:1;align-items:flex-end;padding:56px 16px 14px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.18) 35%,rgba(0,0,0,.62));color:#fff;pointer-events:none}
+.rc-card-over .rc-rrow-name{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.35);overflow-wrap:anywhere}
+.rc-card-over .rc-card-price small{color:rgba(255,255,255,.82)}
+.rc-card-over .rc-card-price b{color:#fff}
+.rc-two .rc-card-over{padding:40px 10px 10px;flex-direction:column;align-items:flex-start;gap:0}
+.rc-card .rc-li-main:empty{display:none}
+@media (hover:hover){
+  button.rc-li.rc-card:hover{background:transparent}
+  .rc-card .rc-thumb{transition:transform .5s cubic-bezier(.22,1,.36,1),filter .3s ease}
+  button.rc-card:hover .rc-thumb{transform:scale(1.03);filter:brightness(1.04)}
+}
+
+/* Own-price items (2026-12-08) */
+.rc-kind-seg{flex-wrap:wrap}
+.rc-manual-card{display:grid;gap:8px}
+.rc-man-label{font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.rc-man-label small{font-weight:500;color:var(--ink-faint);margin-inline-start:4px}
+.rc-manual-card .rc-extra-sum{margin-top:0}
+.rc-manual-sum{margin:4px 0 0;padding-top:10px;border-top:.5px solid var(--line);font-size:.875rem;color:var(--ink-soft)}
+.rc-manual-sum bdi{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.rc-manual-card .rc-extra-sum input{width:110px;height:40px;border-radius:12px;border:0;background:var(--surface);font:inherit;font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rc-manual-card .rc-extra-sum .sel-btn{flex:1 1 120px;width:auto;height:40px;min-width:110px}
+.rc-manual-sum{display:grid;gap:8px}
+.rc-man-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rc-man-chip{display:inline-flex;gap:4px;align-items:baseline;padding:5px 10px;border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:.8125rem}
+.rc-man-chip bdi{color:var(--ink);font-weight:700}
+
+/* Ricotta Assistant: how items are measured (2026-12-08) */
+.rico-mx-list{display:grid;gap:2px;max-height:360px;overflow:auto;margin:0 -4px}
+.rico-mx-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:.5px solid var(--line);cursor:pointer}
+.rico-mx-row:last-child{border-bottom:0}
+.rico-mx-row input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent-strong,#235347);flex:none}
+.rico-mx-row.off .rico-mx-main{opacity:.45}
+.rico-mx-main{display:grid;gap:2px;min-width:0}
+.rico-mx-main b{font-size:.9375rem}
+.rico-mx-change{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:.8125rem;color:var(--ink-soft)}
+.rico-mx-change strong{color:var(--ink)}
+.rico-mx-change i{font-style:normal;color:var(--ink-faint)}
+.rico-mx-main small{font-size:.75rem;color:var(--ink-faint)}
+
+/* Switches, 2026-12-08 (Rozh): tap only, no hold and slide. A quieter track that fits its words on wide
+   screens instead of stretching across the page; the chosen part is a crisp white chip, the others soft grey. */
+.seg{width:fit-content;max-width:100%;gap:0;padding:2px;border-radius:10px;background:var(--fill)}
+.seg :is(.manage-section,.tab-pill,.pill-seg-btn){flex:0 0 auto;min-width:108px;height:32px;padding:0 18px;border-radius:8px;font-size:.875rem;font-weight:500;color:var(--ink-soft);transition:color .2s ease}
+.seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){color:var(--ink);font-weight:600}
+@media (hover:hover){.seg :is(.manage-section,.tab-pill,.pill-seg-btn):not(:disabled):hover{color:var(--ink)}}
+.seg .seg-lens{top:2px;bottom:2px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.05)}
+html.dark .seg .seg-lens{box-shadow:none}
+.seg.held .seg-lens{scale:none}
+@media (max-width:540px){
+  .seg:not(.record-filters){width:100%}
+  .seg:not(.record-filters) :is(.manage-section,.pill-seg-btn){flex:1 1 0;min-width:0;padding:0 8px}
+  .record-filters.seg .tab-pill{min-width:0;padding:0 12px}
+}
+
+/* Hold or right-click menus, 2026-12-08 (Rozh: it lagged): a plain dim behind the menu instead of blurring
+   the whole screen, which phones redraw slowly. A photo card's preview is just its photo. */
+.ctx-scrim{background:rgba(0,0,0,.28);-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dark .ctx-scrim{background:rgba(0,0,0,.5)}
+.rc-ctx-preview>.rc-card-art{display:block;width:100%;height:100%;border-radius:var(--r-photo,22px);overflow:hidden;background:var(--surface);box-shadow:0 18px 50px -12px rgba(0,0,0,.45)}
+.rc-ctx-preview>.rc-card-art .rc-thumb{width:100%;height:100%}
+.rc-ctx-preview,.ctx-preview{will-change:transform}
+
+/* Profit by recipe, 2026-12-08 (Rozh did not like the board or where it sat). */
+.heading-actions{display:flex;align-items:center;gap:10px;flex:none}
+.rc-profit-btn{position:relative}
+.rc-profit-btn svg{width:19px;height:19px}
+.rc-profit-dot{position:absolute;top:3px;inset-inline-end:3px;width:9px;height:9px;border-radius:50%;background:#FF9500;box-shadow:0 0 0 2px var(--bg,#F2F2F7)}
+.rc-prow .rc-li-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-board-page{max-width:720px}
+.rc-psum{display:flex;align-items:center;gap:18px;margin:0 0 16px;padding:18px 20px;border-radius:var(--r-card);background:var(--surface)}
+.rc-psum-ring{position:relative;flex:none;width:84px;height:84px;display:grid;place-items:center}
+.rc-psum-ring svg{position:absolute;inset:0;width:100%;height:100%}
+.rc-psum-ring b{position:relative;font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.rc-ring circle{fill:none;stroke-width:8;stroke-linecap:round}
+.rc-ring-bg{stroke:var(--fill)}
+.rc-ring.green .rc-ring-on{stroke:#34C759}.rc-ring.amber .rc-ring-on{stroke:#FF9500}
+.rc-psum-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rc-psum-label{font-size:1.0625rem;font-weight:600;color:var(--ink)}
+.rc-psum-line{font-size:.875rem;color:var(--ink-soft)}
+.rc-psum-line.amber{color:#B25000}.rc-psum-line.green{color:#1F8A4C}
+html.dark .rc-psum-line.amber{color:#FFB340}html.dark .rc-psum-line.green{color:#30D158}
+.rc-board-sort{margin:0 0 14px}
+.rc-prow{align-items:center;padding-block:12px}
+.rc-prow .rc-li-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rc-prow .rc-rrow-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-prow .rc-li-sub{font-size:.8125rem;color:var(--ink-soft)}
+.rc-prow-keep{font-size:.8125rem;color:#B25000}
+html.dark .rc-prow-keep{color:#FFB340}
+.rc-thumb.rc-xs{width:44px;height:44px;border-radius:11px}
+.rc-ppct{flex:none;min-width:58px;padding:5px 10px;border-radius:999px;text-align:center;font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rc-ppct.green{background:rgba(52,199,89,.14);color:#1F8A4C}
+.rc-ppct.amber{background:rgba(255,149,0,.14);color:#B25000}
+.rc-ppct.red{background:rgba(255,59,48,.12);color:#D70015}
+html.dark .rc-ppct.green{color:#30D158}html.dark .rc-ppct.amber{color:#FFB340}html.dark .rc-ppct.red{color:#FF6961}
+
+/* Headers of Manage, Record and History, 2026-12-08 (Rozh): one calm toolbar per list. Search with its
+   main action beside it; filters as chips that scroll; the counts small and grey. Nothing slides. */
+.list-toolbar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.list-toolbar .list-search{flex:1 1 auto;min-width:0}
+.list-toolbar .catalog-search{margin:0}
+.list-toolbar .search-count:empty{display:none}
+.list-tool-btn{flex:none;width:var(--ctl-h,44px);height:var(--ctl-h,44px);border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--ink);border:0;padding:0}
+.list-tool-btn svg{width:18px;height:18px}
+.list-add{flex:none;min-height:var(--ctl-h,44px)!important;height:var(--ctl-h,44px);padding:0 18px;border-radius:999px;font-size:.9375rem;white-space:nowrap}
+.list-add svg{width:16px;height:16px}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 4px 12px}
+.list-caption{font-size:.8125rem;font-weight:500;color:var(--ink-soft);text-transform:none}
+.rec-chips,.hist-chips{display:flex;flex-wrap:nowrap;gap:8px;margin:0 0 12px;padding:0;overflow-x:auto;scrollbar-width:none;background:none;border-radius:0;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+html.rtl :is(.rec-chips,.hist-chips){-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(270deg,#000 calc(100% - 24px),transparent)}
+:is(.rec-chips,.hist-chips)::-webkit-scrollbar{display:none}
+.record-filters.rec-chips .tab-pill{flex:none;height:34px;min-width:0;padding:0 14px;border-radius:999px;background:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;box-shadow:none}
+.record-filters.rec-chips .tab-pill.active{background:var(--accent-strong,#235347);color:#fff;font-weight:600}
+html.dark .record-filters.rec-chips .tab-pill.active{background:#8EB69B;color:#0B2B26}
+/* The chip looks 34px tall, but a clear 5px band above and below keeps the tap target at 44px. */
+.hist-chips{margin-bottom:7px}
+.hist-chips .btn{flex:none;height:44px;min-height:44px;padding:0 14px;border:5px solid transparent;border-inline-width:0;background-clip:padding-box!important;border-radius:999px;background-color:var(--surface);color:var(--ink);font-size:.875rem;font-weight:500;gap:6px}
+.hist-chips .btn svg,.hist-chips .btn .rico-orb{width:16px;height:16px;flex:none}
+.manage-sub{display:flex;align-items:center;gap:10px;margin:0 0 6px;flex-wrap:wrap}
+.manage-sub .manage-kind{width:auto;max-width:none;margin:0;flex:0 1 auto}
+.manage-sub .manage-kind .pill-seg-btn{flex:0 0 auto;min-width:0;height:30px;padding:0 12px;font-size:.8125rem}
+.manage-sub .manage-kind .pill-seg-btn svg{width:14px;height:14px}
+.manage-sub-tools{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+.manage-sub-tools .manage-link-btn{height:34px;min-height:34px;padding:0 12px;border-radius:999px;font-size:.8125rem;gap:6px;background:var(--surface)}
+.manage-sub-tools .manage-link-btn svg{width:15px;height:15px}
+.manage-sub-tools .btn-count{min-width:20px;height:20px;padding:0 6px;border-radius:10px;font-size:.75rem;display:inline-grid;place-items:center;background:var(--fill)}
+.manage-sub-tools .list-tool-btn{width:34px;height:34px;background:var(--surface)}
+.manage-sub-tools .list-tool-btn svg{width:16px;height:16px}
+@media (max-width:540px){
+  .list-add span{display:none}.list-add{width:var(--ctl-h,44px);padding:0;justify-content:center}
+  .manage-sub .manage-kind{width:auto}
+  .manage-sub .manage-kind .pill-seg-btn{flex:0 0 auto}
+}
+.manage-nav{margin:0 0 14px}
+.manage-nav+.list-toolbar,.manage-nav+*>.list-toolbar:first-child{margin-top:0}
+@media (max-width:540px){
+  .manage-sub{flex-wrap:nowrap}
+  .manage-sub-tools .manage-link-btn span:not(.btn-count){display:none}
+  .manage-sub-tools .manage-link-btn{padding:0 10px}
+}
+
+/* History order card, 2026-12-08 (Rozh): the time and who on top, each supplier's items in a soft inset
+   box (no deep indent), and Send again as a small pill at the end. */
+.hist-card{padding:16px 16px 14px}
+.hist-top{margin-bottom:6px}
+.hist-date b{font-size:1.125rem;font-weight:700;letter-spacing:-.01em}
+.hist-entry{padding:10px 0 0;border-top:0}
+.hist-supplier{font-size:.8125rem;font-weight:600;color:var(--ink-soft);margin:0 4px 6px}
+.hist-lines{margin:0;padding:2px 14px;padding-inline:14px;border-radius:14px;background:var(--bg,#F2F2F7)}
+html.dark .hist-lines{background:rgba(255,255,255,.06)}
+.hist-lines li{padding:10px 0;font-size:.9375rem}
+.hist-lines li+li{border-top:.5px solid var(--line)}
+.hist-lines b{font-weight:600}
+.hist-actions{margin-top:12px;padding-top:0;border-top:0;justify-content:flex-end}
+.hist-actions .icon-btn.danger{order:-1;margin-inline-start:0;margin-inline-end:auto;width:36px;height:36px;border-radius:50%;background:var(--bg,#F2F2F7);color:var(--red)}
+.hist-again,.hist-undo{min-height:36px;height:36px;padding:0 16px;border-radius:999px;font-size:.875rem;font-weight:600}
+.hist-again{background:var(--accent-soft,#E3EFE7);color:var(--accent-strong,#235347)}
+html.dark .hist-again{background:rgba(142,182,155,.16);color:#8EB69B}
+
+/* Monthly report, 2026-12-08 (Rozh: "redesign this"). Calm: no gradient or ruled grid, the month and its
+   three numbers as tiles, a column per day, ranked lists with a soft bar behind each name. */
+.report-full-in{width:min(100%,860px)}
+.report-full-top{border-bottom:0;padding-block:0 6px}
+.report-overview-brand{color:var(--ink);font-size:1.0625rem;font-weight:700}
+.report-overview-period select{height:40px;border:0;border-radius:999px;background:var(--surface);padding-inline:14px}
+.report-full-close{height:40px;width:40px;border:0;background:var(--surface)}
+.report-overview-summary{margin-block:14px 16px;border:0;border-radius:24px;background:var(--surface)}
+.report-overview-intro{padding:22px 22px 6px;background:none}
+[dir=rtl] .report-overview-intro{background:none}
+.report-full-title{font-size:clamp(1.75rem,6vw,2.6rem)}
+.report-overview-intro p{font-size:.9375rem}
+.report-overview-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px 16px;border-top:0}
+.report-overview-metrics>div{padding:12px 14px;border-radius:16px;background:var(--bg)}
+.report-overview-metrics>div+div{border-inline-start:0}
+.report-overview-metrics dd{font-size:clamp(1.4rem,5vw,1.9rem)}
+.report-overview-metrics dt{font-size:.8125rem;line-height:1.25}
+html.dark .report-overview-metrics>div{background:rgba(255,255,255,.06)}
+.report-overview-grid{gap:14px}
+.report-overview-panel{border:0;border-radius:22px;padding:18px 18px 16px}
+.report-overview-panel h3,.report-overview-panel .report-sec-title{font-size:1.0625rem;font-weight:700;margin:0;letter-spacing:-.005em}
+.report-overview-panel .report-sec{margin:0}
+.report-overview-panel .report-sec-title{margin-bottom:8px}
+.report-overview-activity{grid-column:1/-1}
+.rp-cols{display:flex;align-items:flex-end;gap:4px;height:132px;margin:16px 0 0;padding:0;list-style:none}
+.rp-cols li{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.rp-cols i{position:relative;display:block;width:100%;max-width:34px;height:var(--h);border-radius:6px;background:color-mix(in srgb,var(--accent-strong,#235347) 55%,transparent);transition:height .4s var(--ease-out)}
+.rp-cols.many i{max-width:none;border-radius:4px}
+.rp-cols li.zero i{background:var(--fill)}
+.rp-cols li.now i{background:var(--accent-strong,#235347)}
+html.dark .rp-cols i{background:rgba(142,182,155,.55)}html.dark .rp-cols li.now i{background:#8EB69B}html.dark .rp-cols li.zero i{background:var(--fill)}
+.rp-cols b{position:absolute;bottom:100%;inset-inline:0;margin-bottom:3px;text-align:center;font-size:.75rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rp-cols small{font-size:.75rem;color:var(--ink-soft)}
+.rp-axis{display:flex;justify-content:space-between;margin-top:6px;font-size:.75rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.rp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:12px 0 0}
+.rp-tiles div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:0;border-radius:14px;background:var(--bg)}
+html.dark .rp-tiles div{background:rgba(255,255,255,.06)}
+.rp-tiles dt{font-size:.75rem}
+.rp-tiles dd{order:2;text-align:start;font-size:.9375rem;font-weight:650}
+.report-overview-fact{background:none;padding:12px 2px 0;border-top:.5px solid var(--line);border-radius:0}
+.rp-rank li{position:relative;isolation:isolate;padding:9px 10px;border-radius:10px;align-items:center}
+.rp-rank li+li{border-top:0;margin-top:4px}
+.rp-rank li::before{content:"";position:absolute;z-index:-1;inset-block:0;inset-inline-start:0;width:var(--w);border-radius:10px;background:color-mix(in srgb,var(--accent-strong,#235347) 10%,transparent)}
+html.dark .rp-rank li::before{background:rgba(142,182,155,.14)}
+.report-overview-footer{border-top:0;padding:16px 18px;border-radius:22px;background:var(--surface)}
+.rp-cols b{font-style:normal}.rp-cols i{font-style:normal}

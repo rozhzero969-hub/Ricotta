@@ -1652,11 +1652,12 @@ Deno.serve(async (req) => {
     if ((m = path.match(/^rico-chats\/([0-9a-f-]{36})\/title$/)) && M === "PUT") {
       const title = plain(b?.title, 80);
       if (!title) return fail("invalid_input");
-      const updatedAt = nowIso();
-      let q = db.from("app_rico_chats").update({ title, updated_at: updatedAt }).eq("id", m[1]);
+      // keepTime: a chat named again in the background keeps its place in the list.
+      const updatedAt = nowIso(), keepTime = b?.keepTime === true;
+      let q = db.from("app_rico_chats").update(keepTime ? { title } : { title, updated_at: updatedAt }).eq("id", m[1]);
       if (!isRozha(s)) q = q.eq("account", s.account);
       const { data: done, error } = await q.select("id");
-      return error ? fail("save_failed", 500) : !done?.length ? fail("not_found", 404) : json({ ok: true, updatedAt });
+      return error ? fail("save_failed", 500) : !done?.length ? fail("not_found", 404) : json({ ok: true, updatedAt: keepTime ? null : updatedAt });
     }
     // Pinning a chat (it stays at the top of the list): the person's own (Rozh: any).
     if ((m = path.match(/^rico-chats\/([0-9a-f-]{36})\/pin$/)) && M === "PUT") {

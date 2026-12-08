@@ -597,7 +597,7 @@
         const i = R.ingredients.findIndex(x=>x.id === m[1]), old = R.ingredients[i];
         const freeItem = body.stock_item === null || body.stock_item === '';
         if(!freeItem && !LAB_STOCK.some(x=>x.name === body.stock_item)) return fail('stock_item_unknown', 422);
-        const saved = {id:m[1], name:String(body.name || '').slice(0, 120), stock_item:freeItem ? null : body.stock_item, unit:body.unit, category:String(body.category || '').trim().slice(0, 60), version:(old?.version || 0) + 1};
+        const saved = {id:m[1], name:String(body.name || '').slice(0, 120), stock_item:freeItem ? null : body.stock_item, unit:body.unit, category:String(body.category || '').trim().slice(0, 300), version:(old?.version || 0) + 1};
         if(i < 0) R.ingredients.push(saved); else R.ingredients[i] = saved; save();
         return json(saved);
       }

@@ -49,7 +49,8 @@ const RICO_MOODS = ['happy','excited','grateful','calm','thinking','worried','sa
 /* Ricotta Assistant's face (2026-12-03): a glass orb. The colours are layered gradients in style.css
    (.rico-orb, in the theme's colours); the drawing only adds the light on the glass: a soft shine at the
    top, a bright rim at the bottom and a small glint. */
-function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb ${cls}" aria-hidden="true"><i class="orb-swirl"></i>${ORB_GLASS}</span>`; }
+// Look H (2026-12-08, Rozh's pick): a plain sparkle on a soft green circle instead of the glass orb.
+function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb rico-spark ${cls}" aria-hidden="true">${ICON_SPARK}</span>`; }
 
 /* Per account on this device: Rozh turning it on never turns it on for Yunis. Off unless turned on. */
 function ricoAutoOrder(){ return !!state.account && !!lget('ricoAutoOrder:' + state.account); }
@@ -895,6 +896,13 @@ function renderRicoProposalCard(p, mi){
     body = ricoFields([row(t('name'), p.before.name, p.name), row(t('unit'), p.before.unit, p.unit), row(t('supplier'), p.before.supplier, p.supplier || t('noSupplier')), ...(p.aliases!==undefined?[row(t('searchAliases'),(p.before.aliases||[]).join(', '),p.aliases.join(', '))]:[]),...(p.available!==undefined?[row(t('availableToOrder'),String(p.before.available),String(p.available))]:[]),...(p.note!==undefined?[row(t('itemNoteLabel'),p.before.note||'',p.note)]:[])]);
     return ricoCard(icon, title, body, actions(t('save')), p);
   }
+  if(p.kind === 'item_measures'){
+    // How items are measured (2026-12-08): every change ticked; untick to skip, then save the rest.
+    const off = new Set(p.off || []), n = (p.entries||[]).filter(e=>!off.has(e.id)).length, live = !done && !gone && !blocked;
+    const dens = d=>d ? ' · ' + t('ricoMeasureWeighs')(d) : '';
+    body = `<div class="rico-mx-list">${(p.entries||[]).map(e=>`<label class="rico-mx-row${off.has(e.id)?' off':''}">${live?`<input type="checkbox" data-rico-mx="${mi}|${esc(p.id)}|${esc(e.id)}"${off.has(e.id)?'':' checked'}>`:''}<span class="rico-mx-main"><b dir="auto">${esc(e.name)}</b><span class="rico-mx-change"><bdi dir="auto">${esc(e.before || '-')}${esc(dens(e.beforeDensity))}</bdi><i aria-hidden="true">→</i><bdi dir="auto"><strong>${esc(e.unit)}</strong>${esc(dens(e.density))}</bdi></span>${e.why?`<small dir="auto">${esc(e.why)}</small>`:''}</span></label>`).join('')}</div>`;
+    return ricoCard(ICON_EDIT, `${esc(t('ricoMeasuresTitle'))} (${(p.entries||[]).length})`, body, actions(esc(t('ricoMeasuresSave')(n))), p);
+  }
   if(p.kind === 'item_aliases'){
     body=(p.entries||[]).map(e=>`<div class="rico-card-line"><span dir="auto">${esc(e.name)}</span><span dir="auto">${esc(e.aliases.join(', ')||t('noValue'))}</span></div>`).join('');
     return ricoCard(ICON_EDIT,`${esc(t('aliasChanges'))} (${p.entries.length})`,body,actions(t('save')),p);
@@ -1339,19 +1347,21 @@ function ricoCard(icon, title, body, actions, p){
 const ICON_RICO_TOOLS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`;
 const RT_SVG = d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const RICO_TOOLS = [
-  {id:'rr_computer', group:'rr', name:()=>t('ricoToolRr'), sub:()=>t('ricoToolRrSub'), words:'computer mac restaurant rr', icon:RT_SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')},
-  {id:'stock', group:'rr', name:()=>t('ricoToolStock'), sub:()=>t('ricoToolStockSub'), words:'stock storage low', icon:RT_SVG('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>')},
-  {id:'invoices', group:'rr', name:()=>t('ricoToolInvoices'), sub:()=>t('ricoToolInvoicesSub'), words:'invoice price last', icon:RT_SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')},
-  {id:'transfers', group:'rr', name:()=>t('ricoToolTransfers'), sub:()=>t('ricoToolTransfersSub'), words:'transfer move storage', icon:RT_SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')},
-  {id:'prices', group:'money', name:()=>t('ricoToolPrices'), sub:()=>t('ricoToolPricesSub'), words:'price change history', icon:RT_SVG('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>')},
-  {id:'spending', group:'money', name:()=>t('ricoToolSpending'), sub:()=>t('ricoToolSpendingSub'), words:'spend money cost', icon:RT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')},
+  {id:'rr_computer', can:()=>canOpen('receipts'), group:'rr', name:()=>t('ricoToolRr'), sub:()=>t('ricoToolRrSub'), words:'computer mac restaurant rr', icon:RT_SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')},
+  {id:'stock', can:()=>canOpen('stock') || canOpen('transfers'), group:'rr', name:()=>t('ricoToolStock'), sub:()=>t('ricoToolStockSub'), words:'stock storage low', icon:RT_SVG('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>')},
+  {id:'invoices', can:()=>canOpen('receipts') || canOpen('recipes'), group:'rr', name:()=>t('ricoToolInvoices'), sub:()=>t('ricoToolInvoicesSub'), words:'invoice price last', icon:RT_SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')},
+  {id:'transfers', can:()=>canOpen('transfers'), group:'rr', name:()=>t('ricoToolTransfers'), sub:()=>t('ricoToolTransfersSub'), words:'transfer move storage', icon:RT_SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')},
+  {id:'prices', can:()=>canOpen('order') || canOpen('recipes'), group:'money', name:()=>t('ricoToolPrices'), sub:()=>t('ricoToolPricesSub'), words:'price change history', icon:RT_SVG('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>')},
+  {id:'spending', can:()=>canOpen('history'), group:'money', name:()=>t('ricoToolSpending'), sub:()=>t('ricoToolSpendingSub'), words:'spend money cost', icon:RT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')},
   {id:'currency', group:'money', name:()=>t('ricoToolCurrency'), sub:()=>t('ricoToolCurrencySub'), words:'dollar dinar usd iqd currency rate', icon:RT_SVG('<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.6 4 3 4 1.4 4 3.2-1.8 3-4 3-4-1.3-4-3"/>')},
-  {id:'day', group:'more', name:()=>t('ricoToolDay'), sub:()=>t('ricoToolDaySub'), words:'day today summary week', icon:RT_SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')},
-  {id:'supplier', group:'more', name:()=>t('ricoToolSupplier'), sub:()=>t('ricoToolSupplierSub'), words:'supplier call whatsapp contact', icon:RT_SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>')},
+  {id:'day', can:()=>canOpen('order') || canOpen('history'), group:'more', name:()=>t('ricoToolDay'), sub:()=>t('ricoToolDaySub'), words:'day today summary week', icon:RT_SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')},
+  {id:'supplier', can:()=>canOpen('order'), group:'more', name:()=>t('ricoToolSupplier'), sub:()=>t('ricoToolSupplierSub'), words:'supplier call whatsapp contact', icon:RT_SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>')},
   {id:'web', group:'more', name:()=>t('ricoToolWeb'), sub:()=>t('ricoToolWebSub'), words:'web internet search online', icon:RT_SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>')},
 ];
 const ICON_CHECK_SM = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-const ricoToolById = id=>RICO_TOOLS.find(x=>x.id === id);
+// Only the tools this account can use (2026-12-08): Ahmad gets no Transfers or Ricotta Restaurant computer.
+const ricoToolsOpen = ()=>RICO_TOOLS.filter(x=>!x.can || x.can());
+const ricoToolById = id=>ricoToolsOpen().find(x=>x.id === id);
 let ricoTM = null;   // the open tools list: {mode:'menu'|'mention', q, i}
 const RICO_TOOL_GROUPS = {rr:()=>t('ricoToolsGroupRr'), money:()=>t('ricoToolsGroupMoney'), more:()=>t('ricoToolsGroupMore')};
 function ricoToolsFor(q, deep = false){
@@ -1360,13 +1370,14 @@ function ricoToolsFor(q, deep = false){
   // Several words ("Live stock", "dollars and dinars") match when each one starts a word of the text, in any
   // order; letters are compared the way the rest of the app searches (Kurdish and Arabic forms, case).
   const norm = text=>{ const S = globalThis.RicottaSearch; return S?.normalize ? S.normalize(text) : String(text || '').toLowerCase().replace(/[\s_,.-]+/g, ' ').trim(); };
+  const list = ricoToolsOpen();
   const want = norm(q).split(' ').filter(Boolean);
-  if(!want.length) return RICO_TOOLS;
+  if(!want.length) return list;
   const starts = text=>{ const parts = norm(text).split(' ').filter(Boolean); return want.every(w=>parts.some(p=>p.startsWith(w))); };
   // Best first: the shown name, then the few English words, then (search box only) the line under it.
-  const byName = RICO_TOOLS.filter(x=>starts(x.name()));
-  const byWord = RICO_TOOLS.filter(x=>!byName.includes(x) && starts(x.words));
-  const bySub = deep ? RICO_TOOLS.filter(x=>!byName.includes(x) && !byWord.includes(x) && starts(x.sub())) : [];
+  const byName = list.filter(x=>starts(x.name()));
+  const byWord = list.filter(x=>!byName.includes(x) && starts(x.words));
+  const bySub = deep ? list.filter(x=>!byName.includes(x) && !byWord.includes(x) && starts(x.sub())) : [];
   return [...byName, ...byWord, ...bySub];
 }
 function ricoToolPills(){
@@ -1693,6 +1704,7 @@ function attachRicoThreadEvents(root){
     const s = state.suppliers.find(x=>x.id===b.dataset.ricoLate);
     if(s) ricoAsk(t('ricoPreparePrompt')(s.name));
   });
+  root.querySelectorAll('[data-rico-mx]').forEach(b=>b.onchange=()=>{ const [mi,id,eid]=b.dataset.ricoMx.split('|'), p=ricoFind(+mi,id); if(!p) return; const off=new Set(p.off||[]); if(b.checked) off.delete(eid); else off.add(eid); p.off=[...off]; ricoPaintMessage(+mi); });
   root.querySelectorAll('[data-rico-apply]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoApply.split('|'); ricoApply(+mi, id, b); });
   root.querySelectorAll('[data-rico-dismiss]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoDismiss.split('|'); ricoSetStatus(+mi, id, 'dismissed'); });
   root.querySelectorAll('[data-rico-undo]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoUndo.split('|'); ricoUndo(+mi, id); });
@@ -1974,6 +1986,19 @@ async function ricoApply(mi, id, btn){
   const run = async ()=>{
     if(!ricoContextCurrent(context))return false;
     if(p.kind === 'order')return ricoApplyOrder(p,false);
+    if(p.kind === 'item_measures'){
+      const off = new Set(p.off || []), list = (p.entries||[]).filter(e=>!off.has(e.id));
+      if(!list.length) return false;
+      let bad = 0;
+      for(const e of list){
+        const r = await api('recipe-ingredients/' + e.id, {method:'PUT', body:{name:e.name, stock_item:e.stock_item, unit:e.unitId, category:e.category, version:e.version}});
+        if(!r.ok) bad++;
+      }
+      if(typeof recipeLoad === 'function' && typeof recipeBook !== 'undefined' && recipeBook.data) recipeLoad();
+      if(bad === list.length){ await showAlert(t('saveFailed')); return false; }
+      p.doneLabel = t('ricoMeasuresDone')(list.length - bad, bad);
+      return true;
+    }
     if(p.kind === 'item_aliases'){
       const r=await api('items/aliases',{method:'PUT',body:{entries:p.entries.map(e=>({itemId:e.itemId,name:e.name,before:e.before,aliases:e.aliases}))}});
       if(!r.ok){await showAlert(t(r.status===409?'aliasConflict':'saveFailed'));return false;}
@@ -2067,10 +2092,23 @@ function ricoUndo(mi, id){
    reopened chat can no longer be pressed: the data may have changed since. */
 let ricoSaveTimer = 0;
 const ricoWriting = new Map();
-function ricoChatTitle(){
-  const first = rico.messages.find(m=>m.role === 'user');
-  return first ? ricoClean(first.text).replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+/* Until the AI names a chat (or if it can't): a short guess, never the whole message (2026-12-08, Rozh).
+   A hello is "Greeting"; anything else keeps its first few words, short enough for the sidebar. */
+const RICO_HELLO = /^(h+i+|hello|hey+|hiya|yo|sup|salam|salaam|slaw|slm|good (morning|afternoon|evening|night)|سڵاو|سلاو|سلام|السلام عليكم|مرحبا|اهلا|أهلا|هلا|هلو|بەیانی باش|ئێوارە باش|صباح الخير|مساء الخير)[\s!.?؟,،]*$/i;
+const RICO_THANKS = /^(thanks?( you)?|thx|ty|سوپاس|زۆر سوپاس|شكرا|شكراً)[\s!.?؟,،]*$/i;
+function ricoGuessTitle(text){
+  const s = ricoClean(String(text || '')).replace(/\s+/g, ' ').trim();
+  if(!s) return '';
+  if(RICO_HELLO.test(s)) return t('ricoTitleGreeting');
+  if(RICO_THANKS.test(s)) return t('ricoTitleThanks');
+  let out = '';
+  for(const w of s.split(' ')){ if((out + ' ' + w).trim().length > 24 || out.split(' ').length >= 4) break; out = (out + ' ' + w).trim(); }
+  return (out || s.slice(0, 24)).replace(/[\s.,،!?؟:;]+$/, '');
 }
+const ricoFirstAsk = messages=>ricoClean((messages || []).find(m=>m.role === 'user')?.text || '').replace(/\s+/g, ' ').trim();
+/* A saved name that is only the first message copied (how chats were named before): not a real name. */
+const ricoTitleCopied = (title, messages)=>{ const q = ricoFirstAsk(messages), x = String(title || '').trim(); return !!x && !!q && (x === q.slice(0, 80) || x === q || x === ricoGuessTitle(q)); };
+function ricoChatTitle(){ return ricoGuessTitle(ricoFirstAsk(rico.messages)); }
 function ricoSerialize(){
   return rico.messages.filter(m=>!m.streaming && (m.role === 'user' || m.text || (m.proposals||[]).length || m.error || m.receipt)).slice(-200).map(m=>{
     const out = {role:m.role, text:m.text || '', ts:m.ts || Date.now()};
@@ -2122,6 +2160,35 @@ async function ricoNameChat(question, answer){
   if(state.view === 'assistant'){ syncRicoSide(); ricoRefreshHead(); }
   ricoSaveSoon();
 }
+/* Chats named before 2026-12-08 kept the first message as their name ("hi", "meow", a long question).
+   A few at a time, in the background, the AI gives them a short topic name instead; a name someone typed
+   (anything that is not the first message) is left alone, and each chat is looked at once per phone. */
+let ricoRenaming = false;
+async function ricoRenameOld(){
+  if(ricoRenaming || !navigator.onLine || !rico.chats?.length) return;
+  const account = state.account, seen = new Set(lget('ricoRenamed:' + account) || []);
+  const mine = c=>(c.account || account) === account || account === 'rozha';
+  const todo = rico.chats.filter(c=>mine(c) && !seen.has(c.id) && c.id !== rico.chatId).slice(0, 8);
+  if(!todo.length) return;
+  ricoRenaming = true;
+  try{
+    for(const c of todo){
+      if(state.account !== account) return;
+      seen.add(c.id); lset('ricoRenamed:' + account, [...seen].slice(-400));
+      const full = await api('rico-chats/' + c.id, {quiet:true});
+      const msgs = full.ok && Array.isArray(full.data?.messages) ? full.data.messages : null;
+      if(!msgs || !ricoTitleCopied(c.title, msgs)) continue;
+      const q = msgs.filter(m=>m.role === 'user').slice(0, 3).map(m=>m.text).join(' / '), a = msgs.find(m=>m.role !== 'user' && m.text)?.text || '';
+      const r = await api('assistant/title', {method:'POST', body:{question:String(q).slice(0, 500), answer:ricoClean(a).slice(0, 600), lang:state.lang}, quiet:true});
+      const title = (r.ok && typeof r.data?.title === 'string' && r.data.title.trim()) || ricoGuessTitle(ricoFirstAsk(msgs));
+      if(!title || title === c.title || state.account !== account) continue;
+      const put = await api('rico-chats/' + c.id + '/title', {method:'PUT', body:{title, keepTime:true}, quiet:true});
+      if(!put.ok) continue;
+      c.title = title;
+      if(state.view === 'assistant') syncRicoSide();
+    }
+  }finally{ ricoRenaming = false; }
+}
 async function ricoLoadChats(){
   if(rico.chatsBusy) return;
   rico.chatsBusy = true; rico.chatsFailed = false;
@@ -2130,7 +2197,7 @@ async function ricoLoadChats(){
     await ricoFlushLeftDelete();
     let r = await apiCached('rico-chats');   // offline: the list kept on this phone
     if(r.stale && state.account === account) r = await apiCached('rico-chats');   // a save happened at the same moment
-    if(r.ok && Array.isArray(r.data?.chats) && state.account === account) rico.chats = r.data.chats.filter(c=>c.id !== ricoPendingDelete?.id).sort(ricoRecentFirst);
+    if(r.ok && Array.isArray(r.data?.chats) && state.account === account){ rico.chats = r.data.chats.filter(c=>c.id !== ricoPendingDelete?.id).sort(ricoRecentFirst); if(!r.stale) setTimeout(ricoRenameOld, 1500); }
     // Offline or refused: say so instead of gray lines that never fill in (opening the list again retries).
     else if(state.account === account) rico.chatsFailed = true;
   }finally{ rico.chatsBusy = false; }
@@ -2170,7 +2237,9 @@ async function ricoOpenChat(id){
   rico.viewing = r.data.account && r.data.account !== state.account ? r.data.account : null;
   rico.chatId = rico.viewing ? null : id;
   rico.viewedId = rico.viewing ? id : null;
-  rico.chatTitle = r.data.title || null; rico.titleManual = !!r.data.title;   // a saved name stays
+  // A saved name stays, unless it is only the first message copied: then the AI may name it on the next answer.
+  const copied = ricoTitleCopied(r.data.title, r.data.messages);
+  rico.chatTitle = copied ? null : r.data.title || null; rico.titleManual = !!r.data.title && !copied; rico.titleTries = 0;
   rico.titleLoaded = true;   // saving this chat keeps the name the server has (a rename on another phone wins)
   rico.messages = ricoRestoredMessages(r.data.messages);
   if(state.view !== 'assistant') goView('assistant'); else render();

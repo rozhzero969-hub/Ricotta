@@ -873,7 +873,7 @@ try {
   assert.equal((await call('recipes/'+rid,{name:'Cake',version:2,data:{category:'',price:9000,lines:[{ingredient:iid,qty:null,unit:'pcs'}],steps:[''],notes:''}},'PUT')).status,200,'no Ready check: a line without its amount yet is fine');
   assert.equal((await call('recipe-ingredients/'+iid,{name:'Eggs',stock_item:'Eggs',unit:'pcs',category:'Dairy',version:1},'PUT')).status,200,'an ingredient keeps its category');
   assert.equal(tables.app_recipe_ingredients[0].category,'Dairy');
-  assert.equal((await call('recipe-ingredients/'+iid,{name:'Eggs',stock_item:'Eggs',unit:'pcs',category:'x'.repeat(61),version:2},'PUT')).status,400);
+  assert.equal((await call('recipe-ingredients/'+iid,{name:'Eggs',stock_item:'Eggs',unit:'pcs',category:'x'.repeat(301),version:2},'PUT')).status,400);
   // Deleting a recipe takes its photos with it (the files in the bucket, then the rows).
   const removed=[];db.storage={from:bucket=>({remove:async paths=>{removed.push(bucket+':'+paths.join(','));return {error:null};}})};
   tables.app_recipe_photos=[{id:'00000000-0000-4000-8000-000000000020',recipe_id:rid,path:rid+'/p.jpg'}];

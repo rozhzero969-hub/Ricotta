@@ -1238,12 +1238,13 @@ function notchGlide(ind, active, y0, h0, y1, h1){
   const lo = Math.min(y0, y1), hi = Math.max(y0 + h0, y1 + h1);
   ind.getAnimations?.().forEach(a=>a.cancel());
   // Softer (2026-12-04.3): rounded ends that never bulge, a gentle reach and a long, calm settle.
-  const far = Math.abs(y1 - y0), reach = Math.min(.36, .26 + far / 2400);
+  // Slower and softer (2026-12-08, Rozh): an easy start, a longer reach and a long glide in, so the stretch can be seen.
+  const far = Math.abs(y1 - y0), reach = Math.min(.42, .34 + far / 3000);
   ind.animate?.([
-    {...at(y0, y0 + h0), easing:'cubic-bezier(.45,0,.55,1)'},
-    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.16,1,.3,1)'},
+    {...at(y0, y0 + h0), easing:'cubic-bezier(.4,0,.6,1)'},
+    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.22,1,.36,1)'},
     at(y1, y1 + h1)
-  ], {duration:Math.round(Math.min(640, 520 + far / 6))});
+  ], {duration:Math.round(Math.min(900, 720 + far / 4))});
 }
 function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
@@ -1306,7 +1307,8 @@ const GLASS_SCALE = 1.2;
   document.addEventListener('pointerdown', e=>{
     const bar = e.target.closest?.('.bottomnav');
     if(!bar || !isPhoneLayout() || e.button>0 || e.target.closest('.nav-more')) return;
-    d = {id:e.pointerId, x:e.clientX, moved:false, last:barButtons(bar).findIndex(b=>b.classList.contains('active'))};
+    // A tap on More while its menu is open closes it (2026-12-08), it never opens it again.
+    d = {id:e.pointerId, x:e.clientX, moved:false, last:barButtons(bar).findIndex(b=>b.classList.contains('active')), moreWasOpen:bar.classList.contains('more-open') && !!e.target.closest('#navMoreBtn')};
     // The glass lifts as soon as the bar is touched.
     lift(bar, e.pointerId);
   });
@@ -1340,7 +1342,7 @@ const GLASS_SCALE = 1.2;
     setTimeout(()=>{ if(!bar.classList.contains('held')) bar.classList.remove('letgo'); }, 140);
     open(btn);
     placeNavIndicator();
-    if(btn?.id === 'navMoreBtn') setMoreOpen(true);
+    if(btn?.id === 'navMoreBtn') setMoreOpen(!s.moreWasOpen);
     // The browser's own click after the slide must not press the tab again.
     const swallow = ev=>{
       if(!bar.contains(ev.target)) return;
@@ -1354,16 +1356,11 @@ const GLASS_SCALE = 1.2;
   document.addEventListener('pointercancel', end);
 })();
 /* ============ Switches you can slide ============
-   Record's filters, Manage's sections and the small switches (dark mode,
-   Ricotta Assistant's history) share one behaviour with the tab bar: a highlight sits
-   under the chosen part, and if you hold it and slide, it follows your finger
-   and each part it passes opens as it goes. A switch that changes a setting
-   (dark mode) waits until you let go. The drag is followed at document
-   level, so a row redrawn meanwhile continues it. */
-const SEG_ROWS = '.record-filters,.manage-sections,.pill-seg';
+   Record's filters, Manage's sections and the small switches share one look: a highlight sits
+   under the chosen part and glides to the next one you tap. */
+const SEG_ROWS = '.manage-sections,.pill-seg';   // Record's filters are chips (2026-12-08)
 const segPills = seg=>[...seg.querySelectorAll('.tab-pill,.manage-section,.pill-seg-btn')];
 const segIsOn = el=>el.classList.contains('active') || el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true';
-const segLive = seg=>!seg.classList.contains('dark-seg');
 const segs = ()=>[...document.querySelectorAll(SEG_ROWS)].filter(seg=>seg.classList.contains('seg'));
 /* Where x falls along a row of buttons: the nearest one, and a fractional
    position (1.5 = halfway between the second and third). */
@@ -1375,16 +1372,6 @@ function slotAt(buttons, x){
   if(x <= order[0][0]) pos = order[0][1];
   else for(let k=0;k<order.length-1;k++){ const [c1,i1]=order[k],[c2,i2]=order[k+1]; if(x<=c2){ pos = i1+(i2-i1)*((x-c1)/(c2-c1)); break; } }
   return {index:best, pos};
-}
-const segSlot = (seg, x)=>slotAt(segPills(seg), x);
-function segLensTo(seg, pos){
-  const lens = seg.querySelector('.seg-lens'), b = segPills(seg); if(!lens || !b.length) return;
-  const p = Math.max(0, Math.min(b.length-1, pos)), i = Math.floor(p), f = p-i, a = b[i], n = b[Math.min(b.length-1, i+1)];
-  lens.style.opacity = '1';
-  lens.style.setProperty('--lx', (a.offsetLeft+(n.offsetLeft-a.offsetLeft)*f)+'px');
-  lens.style.setProperty('--lw', (a.offsetWidth+(n.offsetWidth-a.offsetWidth)*f)+'px');
-  const near = Math.round(p);
-  b.forEach((x,k)=>{ const on = k===near; if(x.classList.contains('lens-over') !== on) x.classList.toggle('lens-over', on); });
 }
 /* Measuring and moving are kept apart, so a page with several rows is laid out once for all of them
    (measuring one row after moving another's lens made the browser lay the page out again each time). */
@@ -1404,16 +1391,6 @@ function segApply(m){
   if(!seg.classList.contains('seg-ready')) seg.classList.add('seg-ready');
 }
 function segPlace(seg){ segApply(segMeasure(seg)); }
-let segDrag = null;   // {id, x0, x, moved, index (which row), last (part index)}
-/* A row redrawn in the middle of a drag continues it: held, with the lens already under the finger. */
-function segAdopt(seg){
-  if(!segDrag || !segDrag.moved) return;
-  const lens = seg.querySelector('.seg-lens');
-  seg.classList.add('held', 'seg-ready');
-  if(lens){ lens.style.transition = 'none'; }
-  segLensTo(seg, segSlot(seg, segDrag.x).pos);
-  if(lens) requestAnimationFrame(()=>requestAnimationFrame(()=>{ lens.style.transition = ''; }));
-}
 function enhanceSegments(){
   const fresh = [...document.querySelectorAll(SEG_ROWS)].filter(seg=>!seg.dataset.lens);
   if(!fresh.length) return;
@@ -1427,57 +1404,8 @@ function enhanceSegments(){
     new MutationObserver(list=>{ if(list.some(m=>m.target !== seg)) segPlace(seg); }).observe(seg, {subtree:true, attributes:true, attributeFilter:['class','aria-checked','aria-selected','aria-pressed']});
   }
   fresh.map(segMeasure).forEach(segApply);
-  for(const seg of fresh) if(segDrag && segDrag.moved && segs().indexOf(seg) === segDrag.index) segAdopt(seg);
 }
-document.addEventListener('pointerdown', e=>{
-  const seg = e.target.closest?.(SEG_ROWS);
-  if(!seg || !seg.classList.contains('seg') || e.button>0) return;
-  segDrag = {id:e.pointerId, x0:e.clientX, x:e.clientX, moved:false, index:segs().indexOf(seg), last:null};
-});
-document.addEventListener('pointermove', e=>{
-  if(!segDrag || e.pointerId!==segDrag.id) return;
-  segDrag.x = e.clientX;
-  if(!segDrag.moved && Math.abs(e.clientX-segDrag.x0) < 4) return;
-  const seg = segs()[segDrag.index]; if(!seg) return;
-  if(!segDrag.moved){
-    segDrag.moved = true; segDrag.last = segPills(seg).findIndex(segIsOn);
-    seg.classList.add('held'); try{ seg.setPointerCapture(e.pointerId); }catch(_){}
-  }
-  // The highlight follows the finger once per frame; a part opens as the highlight reaches it.
-  if(segDrag.frame) return;
-  segDrag.frame = requestAnimationFrame(()=>{
-    if(!segDrag) return;
-    segDrag.frame = 0;
-    const cur = segs()[segDrag.index]; if(!cur) return;
-    const s = segSlot(cur, segDrag.x);
-    segLensTo(cur, s.pos);
-    if(s.index === segDrag.last) return;
-    segDrag.last = s.index;
-    const part = segPills(cur)[s.index];
-    if(segLive(cur) && part && !segIsOn(part)) part.click();
-  });
-});
-const segEnd = e=>{
-  if(!segDrag || e.pointerId!==segDrag.id) return;
-  const d = segDrag; segDrag = null; cancelAnimationFrame(d.frame);
-  if(d.moved){                                         // let go: the part under the finger is the one that stays open
-    const cur = segs()[d.index], part = cur && segPills(cur)[segSlot(cur, e.clientX || d.x).index];
-    if(part && !segIsOn(part)) part.click();
-  }
-  const seg = segs()[d.index];
-  if(seg){ seg.classList.remove('held'); segPills(seg).forEach(x=>x.classList.remove('lens-over')); segPlace(seg); }
-  if(!d.moved) return;
-  // The browser's own click after a drag must not also press whatever is under the finger.
-  const swallow = ev=>{
-    if(!segs()[d.index]?.contains(ev.target)) return;
-    ev.stopPropagation(); ev.preventDefault();
-    document.removeEventListener('click',swallow,{capture:true});
-  };
-  document.addEventListener('click', swallow, {capture:true});
-  setTimeout(()=>document.removeEventListener('click', swallow, {capture:true}), 300);
-};
-document.addEventListener('pointerup', segEnd);
-document.addEventListener('pointercancel', segEnd);
+// Switches are tap only (Rozh, 2026-12-08): no hold and slide. The highlight still glides to the part you tap.
 window.addEventListener('resize', ()=>segs().forEach(segPlace));
 
 
@@ -1815,7 +1743,11 @@ function enhanceSelects(root = document){
     btn.addEventListener('pointerdown', e=>{ if(document.activeElement?.matches?.('input,textarea')) e.preventDefault(); });
     // A computer (and the unit of a receipt or transfer line anywhere): a neat menu right under the box,
     // like a Mac's. A phone gets the sheet from the bottom, easy to reach with a thumb.
-    btn.onclick = ()=>sel.hasAttribute('data-inline') || !isPhoneLayout() ? openSelPop(sel) : openSelSheet(sel);
+    // A second tap on the box while its menu is open closes the menu (2026-12-08), it never opens it again.
+    btn.onclick = ()=>{
+      if(btn.getAttribute('aria-expanded') === 'true'){ document.querySelector('.sel-pop')?._close?.(); closeSelSheet(); btn.setAttribute('aria-expanded', 'false'); return; }
+      sel.hasAttribute('data-inline') || !isPhoneLayout() ? openSelPop(sel) : openSelSheet(sel);
+    };
     sel.addEventListener('change', ()=>selSync(sel));
     new MutationObserver(()=>selSync(sel)).observe(sel, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled']});
     selSync(sel);
@@ -1896,6 +1828,7 @@ function openSelPop(sel, {followAnchor=false} = {}){
     // The mouse moves the same highlight as the keys (a Mac menu has one highlighted row).
     b.onpointermove = e=>{ if(e.pointerType === 'mouse' && at !== i){ at = i; mark(); } };
   });
+  pop._close = ()=>close(false);
   addEventListener('pointerdown', outside, true); addEventListener('keydown', keys, true); addEventListener('scroll', gone, true);
   mark();
 }
@@ -2247,7 +2180,7 @@ function renderPageHeading(){
   // Iraq keeps UTC+3 all year, so the hour needs no date formatter (they are shared and counted).
   const hour = (now.getUTCHours() + 3) % 24, name = state.view === 'order' ? accountLabel(state.account) : '';
   const greet = name ? t(hour < 12 ? 'greetMorning' : hour < 17 ? 'greetAfternoon' : 'greetEvening')(name) : '';
-  return `<header class="page-heading">${state.view === 'order' ? `<p class="page-eyebrow page-greet">${greet ? `<span>${esc(greet)}</span>` : ''}<time class="page-date" datetime="${erbilDate(now)}">${esc(date)}</time></p>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></div></header>`;
+  return `<header class="page-heading">${state.view === 'order' ? `<p class="page-eyebrow page-greet">${greet ? `<span>${esc(greet)}</span>` : ''}<time class="page-date" datetime="${erbilDate(now)}">${esc(date)}</time></p>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><span class="heading-actions">${state.view === 'recipes' && typeof recipeHeadingButton === 'function' ? recipeHeadingButton() : ''}<button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></span></div></header>`;
 }
 
 /* ============ Notifications: banner ============ */
@@ -2271,23 +2204,24 @@ function renderPushBanner(){
    capsule on the left, the screen's name appears in the middle once the page scrolls, and on the right
    "Offline" (only while the connection is down), Ricotta Assistant and the account button (the person's
    initial, which holds the language and Sign Out). Computers keep the ricotta mark at the start. */
-/* Ahmad's account has no dollar rate: the capsule says "Ricotta's recipes" and opens Recipes. */
-function renderRecipeBrandChip(){
-  return `<button type="button" class="chip rc-brand-chip" id="rcBrandChip" aria-label="${esc(t('recipe_brand'))}"><span class="rc-brand-ic" aria-hidden="true">${NAV_ICONS.recipes || ''}</span><b>${esc(t('recipe_brand'))}</b></button>`;
+/* Ahmad's account has no dollar rate: the top bar shows the wordmark instead, like the old Ricotta Orders
+   logo (ricotta. with a small spaced word after it), reading "ricotta. RECIPES". Not a button. */
+function renderRecipeWordmark(){
+  return `<div class="brand rc-wordmark" role="img" aria-label="${esc(t('recipe_brand'))}"><span class="brand-mark">ricotta</span><span class="dot"></span><span class="rc-wordmark-sub" dir="auto">${esc(t('recipe_brandSub'))}</span></div>`;
 }
 const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
 function renderTopbar(){
   return `
   <header class="topbar">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    <div class="topbar-lead tb-glass">
-      ${state.account === 'ahmad' ? renderRecipeBrandChip() : renderFxChip()}
-      ${state.account !== 'ahmad' || canOpen('order') || canOpen('history') ? renderStreakChip() : ''}
-    </div>
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : `<div class="topbar-lead tb-glass">
+      ${renderFxChip()}
+      ${renderStreakChip()}
+    </div>`}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
-      ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<i class="rico-badge" hidden></i></button>` : ''}
+      ${canOpen('assistant') ? `<button type="button" class="rico-top" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${ricoFace('', 'rico-top-face')}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button>
     </div>
   </header>`;
@@ -2373,7 +2307,6 @@ function attachShellEvents(){
   }
   const streakChip=document.getElementById('streakChip');if(streakChip)streakChip.onclick = openStreakSheet;
   const fxChip=document.getElementById('fxChip');if(fxChip)fxChip.onclick = openFxSheet;
-  const rcBrand=document.getElementById('rcBrandChip');if(rcBrand)rcBrand.onclick = ()=>goView('recipes');
   if(!fxTimer && state.account) fxStart();
 }
 function attachNavEvents(){
@@ -3631,7 +3564,8 @@ function renderHistory(){
 }
 function renderOrderHistory(){
   const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
-  const tools = wipeBanner() + `<div class="hist-tools">
+  // Header, 2026-12-08 (Rozh): three small chips in one row that scrolls, not three big buttons.
+  const tools = wipeBanner() + `<div class="hist-tools hist-chips">
     <button type="button" class="btn btn-ghost hist-report-btn" id="reportOpen" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V6"/></svg><span>${esc(t('reportOpen'))}</span></button>
     <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
     ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
@@ -3761,10 +3695,11 @@ function renderRecord(){
     ...(state.views.includes('recipes') ? [{id:'recipes', label:t('recipesTitle')}] : []),
     ...(state.views.includes('receipts') || state.views.includes('transfers') ? [{id:'rico', label:t('ricoName')}] : [])
   ];
-  const filterHtml = `<div class="record-filters glass" role="group">${filters.map(f=>`
+  const filterHtml = `<div class="record-filters rec-chips" role="group">${filters.map(f=>`
     <button class="tab-pill ${state.recordFilter===f.id?'active':''}" aria-pressed="${state.recordFilter===f.id}" data-recfilter="${f.id}">${f.label}</button>`).join('')}</div>`;
-  if(state.recordFilter === 'rico') return `<div class="action-row"><div class="section-title grow" id="recordCount">${esc(t('rrRicoActivity'))}</div>
-      <button class="btn btn-ghost" id="recRefreshBtn">${ICON_REFRESH} ${esc(t('refresh'))}</button></div>${filterHtml}<div id="recordResults">${renderRicoActivity()}</div>`;
+  // Header, 2026-12-08 (Rozh): filters as chips, the count small, Refresh a round button, nothing doubled.
+  const refreshBtn = `<button type="button" class="icon-btn list-tool-btn" id="recRefreshBtn" aria-label="${esc(t('refresh'))}" title="${esc(t('refresh'))}">${ICON_REFRESH}</button>`;
+  if(state.recordFilter === 'rico') return `${filterHtml}<div class="list-head"><span class="list-caption" id="recordCount">${esc(t('rrRicoActivity'))}</span>${refreshBtn}</div><div id="recordResults">${renderRicoActivity()}</div>`;
   const rows = state.activity
     .filter(a => (state.recordFilter==='all' || a.type===state.recordFilter || (state.recordFilter==='recipes' && (a.type==='recipe' || a.type==='ingredient'))) && catalogMatches(recordSearchFields(a)))
     .sort((a,b)=> new Date(b.ts) - new Date(a.ts));
@@ -3790,12 +3725,8 @@ function renderRecord(){
       <div class="rec-meta">${dt} \u00b7 ${who}</div>
     </div>`;
   }).join('');
-  return `
-    <div class="action-row">
-      <div class="section-title grow" id="recordCount">${esc(t('record'))} (${rows.length})</div>
-      <button class="btn btn-ghost" id="recRefreshBtn">${ICON_REFRESH} ${esc(t('refresh'))}</button>
-    </div>
-    ${wipeBanner()}${filterHtml}${renderCatalogSearch()}
+  return `${wipeBanner()}${filterHtml}<div class="list-toolbar">${renderCatalogSearch()}${refreshBtn}</div>
+    <div class="list-head"><span class="list-caption" id="recordCount">${esc(t('recordChangesN')(rows.length))}</span></div>
     <div id="recordResults">${cards || emptyState(t(state.catalogQuery?.trim()?'catalogNoResults':'recordEmpty'))}
     ${rows.length > state.recordLimit ? `<button class="btn btn-ghost" id="recMoreBtn">${esc(t('loadMoreRecord'))}</button>` : ''}</div>`;
 }
@@ -4043,14 +3974,14 @@ function renderItemsAdmin(){
   const sw = split ? `<div class="pill-seg manage-kind" role="radiogroup" aria-label="${esc(t('itemKindLabel'))}">${['food','expense'].map(k=>`<button type="button" class="pill-seg-btn" role="radio" aria-checked="${k === kind}" data-mkind="${k}">${k === 'expense' ? ICON_EXPENSE : ICON_FOOD}<span>${esc(t(k === 'expense' ? 'kindExpenses' : 'kindFood'))}</span><span class="seg-count">${count(k)}</span></button>`).join('')}</div>` : '';
   const toLink = state.items.filter(i=>!i.stockItem).length + (stockOptions ? state.items.filter(i=>stockDoubt(i)).length : 0);
   const more = [...(edit ? ['import'] : []), ...(canDo('exports') ? ['export'] : [])];
-  return `${sw}
-    <div class="action-row manage-actions">
-      ${edit ? `<button class="btn btn-primary add-btn" id="itemAddBtn">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>
-      <button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
+  // Header, 2026-12-08 (Rozh): search and Add on one line; Food / Expenses, Link stock items and More
+  // on a quieter line under it; no big full-width button.
+  const tools = `${edit ? `<button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
       ${more.length === 1 && more[0] === 'export' ? `<button class="btn btn-ghost" data-export="items">${ICON_SHEET}<span>${esc(t('exportBtn'))}</span></button>`
-        : more.length ? `<button class="btn btn-ghost manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}
-    </div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    ${renderCatalogSearch()}<div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
+        : more.length ? `<button class="icon-btn list-tool-btn manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}`;
+  return `<div class="list-toolbar">${renderCatalogSearch()}${edit ? `<button class="btn btn-primary add-btn list-add" id="itemAddBtn" aria-label="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}" title="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>` : ''}</div>
+    <div class="manage-sub">${sw}<span class="manage-sub-tools">${tools}</span></div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
+    <div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
 }
 /* More, in Manage, Items: Import from Excel / CSV and Export, in a small sheet. */
 function openItemsMore(){

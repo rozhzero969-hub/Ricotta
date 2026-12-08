@@ -46,11 +46,11 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   assert.equal(await report.locator('.report-grade, .pulse-ring, .pulse-days').count(),0);
   assert.equal(await report.locator('.report-overview-compare').count(),1);
   assert.ok(await report.locator('.report-overview-activity li').count()>=1,'order activity is summarized');
-  await report.locator('.report-overview-daily summary').click();
-  assert.ok(await report.locator('.report-overview-daily li').first().isVisible(),'exact-day counts are still accessible');
+  assert.ok(await report.locator('.rp-cols li').count()>=1,'order activity shows a column for each day so far');
+  assert.ok((await report.locator('.rp-cols li .sr-only').first().textContent()).trim().length>0,'exact-day counts are still accessible');
   await report.locator('select').selectOption(previous);
   assert.deepEqual(await report.locator('.report-overview-metrics dd').allTextContents(),['9','3','12']);
-  assert.equal(await report.locator('.report-overview-bars li').count(),7,'archive charts use available weekday totals');
+  assert.equal(await report.locator('.rp-cols li').count(),7,'archive charts use available weekday totals');
   assert.equal(await report.getByText('Archive item',{exact:true}).count(),1);
   assert.equal(await report.locator('[data-report-file=excel]').count(),0);
   assert.equal(await report.locator('[data-report-file=pdf]').count(),1);

@@ -6,7 +6,7 @@ const search = (globalThis as any).RicottaSearch;
 import { monthStart } from "../_shared/month.ts";
 import { asksStockWithoutPrice, stockWithoutPriceReply } from "./rico-stock-prices.ts";
 import { NO_RECEIPTS, NO_TRANSFERS, RICO_RR_MANUAL, RICO_RR_TOOLS, runRrTool } from "./rico-tools.ts";
-import { ricoRecipes } from "./recipes.ts";
+import { ricoRecipes, ricoProposeMeasures } from "./recipes.ts";
 import { minibarStock } from "./minibar.ts";
 import { RECIPE_CATEGORY_MANUAL, RECIPE_CATEGORY_TOOLS, RECIPE_CATEGORY_TOOL_NAMES, runRecipeCategoryTool } from "./recipe-categories.ts";
 import { baghdadTime, clock12, cleanRoutine, MAX_ROUTINES, whenOnce, whenWords } from "../_shared/routines.ts";
@@ -1005,6 +1005,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { screen: { type: "string" }, place: { type: "string", description: "An id from find_in_app" }, supplier_id: { type: "string" }, label: { type: "string" } } } },
   { name: "find_in_app", description: "Find where something is in the app: any tab, page, setting or thing to do (for example dark mode, bigger text, notifications, sounds, language, a PIN, who can open what, sign-in safety, restoring something deleted, Ricotta Assistant's settings, adding an item, downloading a list). It only finds what this person can use. Use it whenever someone asks where something is, how to change a setting or how to do something in the app, then show the match with open_screen and place.",
     input_schema: { type: "object", properties: { query: { type: "string", description: "What they are looking for, in their own words (any language)" } }, required: ["query"] } },
+  { name: "propose_item_measures", description: "Recipes items: choose how each item is measured (its usual unit, from Manage's units only, one its stock item can be measured in) and, for an item bought by weight but poured (milk, syrup, honey, oil, blended fruit), how many grams one ml weighs. Shows a card with every change ticked; the person unticks any and saves. Read the items first with recipes action 'ingredients' (it gives each item's unit now, the units it fits and its stock item's base). Pick what a recipe really uses: grams for powders, solids and ice cream by the scoop, ml for liquids, piece for counted things (an egg, a cookie, an Oreo). When a choice is not clear, ask the person about that item instead of guessing, and put only the clear ones on the card. When asked to fix many, ask how many first (for example 10, 25 or all) unless they said.",
+    input_schema: { type: "object", properties: { changes: { type: "array", maxItems: 80, items: { type: "object", properties: { item: { type: "string", description: "The item's name or id" }, unit: { type: "string", description: "A unit name from Manage" }, grams_per_ml: { type: "number", description: "Grams in one ml (water 1, milk 1.03, syrup 1.33, oil 0.92); 0 removes it" }, why: { type: "string", description: "A few words on why, shown on the card" } }, required: ["item", "unit"] } } }, required: ["changes"] } },
   { name: "recipes", description: "The recipe book (Recipes tab, written by Ahmad, who makes the minibar's cakes, smoothies and iced coffees). action 'list' (default): every recipe with its category (from the prepared list, like Cakes or Smoothies; see recipe_categories), how many ingredients, its cost to make, menu price, profit and margin, and the list of categories (query narrows by name, category or an ingredient in it). action 'read' with recipe (its name, any language, typos are fine): one recipe with each ingredient (its stock item, amount, unit, line cost, last price paid with the day and supplier, and the price per kg, gram, litre, ml or piece), the steps and notes. action 'ingredients': every item and ingredient with its stock item, last price paid and the recipes it is in (query narrows). Costs are already rounded the way the app shows them.",
     input_schema: { type: "object", properties: { action: { type: "string", enum: ["list", "read", "ingredients"] }, recipe: { type: "string" }, query: { type: "string" } } } },
   { name: "minibar_stock", description: "Ahmad's Stock tab: the items Rozh picked for the minibar and how much of each is in Main Storage now (empty, low or ok), with when the stock was last read. Use it when Ahmad asks what is in Main Storage, what he can take, or whether something is there.",
@@ -1272,6 +1274,7 @@ async function streamGemini(db: any, w: World, cfg: ProviderCfg,
   const declarations = TOOLS.map((tool) => ({
     name: tool.name, description: tool.description, parameters: tool.input_schema,
   }));
+  const mustUse: string[] = ((w as any).mustUse ?? []).filter((n: string) => declarations.some((d) => d.name === n));
   const call = new AbortController();
   if (signal.aborted) call.abort();
   else signal.addEventListener("abort", () => call.abort(), { once: true });
@@ -1284,6 +1287,7 @@ async function streamGemini(db: any, w: World, cfg: ProviderCfg,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instruction }] }, contents,
         tools: [{ functionDeclarations: declarations }],
+        ...(turn === 0 && mustUse.length ? { toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: mustUse } } } : {}),
         generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: "minimal" } },
       }),
     }).catch((e) => { if (turn === 0 && call.signal.aborted && !signal.aborted) return null; if (call.signal.aborted) throw e; return "network" as const; })
@@ -1391,6 +1395,10 @@ async function streamAnthropic(db: any, w: World, key: string,
   // One retry per reply for a passing problem (busy, overloaded, a dropped connection, or a thinking block
   // Anthropic no longer accepts), before the backup AIs are asked.
   let retries = 1, toldToAnswer = false, pauses = 0;
+  // Tools picked in the message box must run on the first round (2026-12-08). If Anthropic refuses a forced
+  // tool choice (it can't be combined with thinking), that round runs again without it; the note in the
+  // person's message still asks for the tools.
+  let force = ((w as any).mustUse ?? []).length > 0;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     // The last round is told to answer now. It is added to the end of the conversation, never to the
     // system prompt: changing anything before the newest message makes Anthropic refuse the thinking
@@ -1407,6 +1415,7 @@ async function streamAnthropic(db: any, w: World, key: string,
       body: JSON.stringify({
         model: ANTHROPIC_MODEL, max_tokens: MAX_OUTPUT_TOKENS, stream: true,
         system: blocks, tools, messages: conversation, output_config: { effort: ANTHROPIC_EFFORT },
+        ...(turn === 0 && force ? { tool_choice: { type: "any" } } : {}),
       }),
     }).catch((e) => {
       if (turn === 0 && call.signal.aborted && !signal.aborted) return null;
@@ -1434,6 +1443,7 @@ async function streamAnthropic(db: any, w: World, key: string,
       if (res.status === 400 && !webRefused && WEB_ERROR.test(message) && !usedWeb()) {
         webRefused = true; w.web = false; tools = own; turn--; continue;
       }
+      if (res.status === 400 && force && turn === 0 && /tool_choice|thinking/i.test(message)) { force = false; turn--; continue; }
       // A thinking block Anthropic won't take back: the same round again without the thinking blocks.
       if (res.status === 400 && /thinking|signature/i.test(message) && retries-- > 0) {
         for (const m of conversation) if (m.role === "assistant" && Array.isArray(m.content)) m.content = m.content.filter((b: any) => b?.type !== "thinking" && b?.type !== "redacted_thinking");
@@ -1558,7 +1568,7 @@ async function streamGroq(db: any, w: World, cfg: ProviderCfg,
       method: "POST", signal,
       headers: { "authorization": `Bearer ${cfg.key}`, "content-type": "application/json" },
       body: JSON.stringify({
-        model: cfg.model, messages: conversation, tools, tool_choice: "auto",
+        model: cfg.model, messages: conversation, tools, tool_choice: turn === 0 && ((w as any).mustUse ?? []).some((n: string) => TOOLS.some((t) => t.name === n)) ? "required" : "auto",
         parallel_tool_calls: false, stream: true, reasoning_effort: "low", reasoning_format: "hidden",
         max_completion_tokens: MAX_OUTPUT_TOKENS,
       }),
@@ -1746,10 +1756,24 @@ export const PICKABLE_TOOLS: Record<string, string> = {
   currency: "dollar and dinar conversion (convert_currency)",
   supplier: "contacting a supplier (contact_supplier)",
 };
+/* The real tools behind each pick in the Tools menu (2026-12-08): a picked tool is run first, not just hinted at. */
+export const PICKABLE_REAL: Record<string, string[]> = {
+  rr_computer: ["invoice_research"], stock: ["stock_levels", "stock_search", "low_stock"],
+  invoices: ["invoice_report", "price_lookup"], prices: ["price_history", "price_changes"],
+  spending: ["spending_summary"], transfers: ["transfers_summary", "propose_transfer_draft"],
+  web: ["web_search", "web_fetch"], day: ["day_summary"], currency: ["convert_currency"], supplier: ["contact_supplier"],
+};
+export function pickedIds(v: unknown): string[] {
+  return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && Object.hasOwn(PICKABLE_TOOLS, x)))].slice(0, 6) : [];
+}
+/* Added to the person's newest message (never the system prompt, which is cached): the order to use the tools. */
+export function pickedNudge(ids: string[]): string {
+  return ids.length ? `[I picked these tools for this message: ${ids.map((id) => PICKABLE_TOOLS[id]).join("; ")}. Run them now, before you answer, and answer from what they return, never from memory. If my message gives no details, run them with sensible defaults (this month, all storages, everything low) and show the result.]` : "";
+}
 export function pickedToolsLine(v: unknown): string {
   if (!Array.isArray(v)) return "";
   const ids = [...new Set(v.filter((x): x is string => typeof x === "string" && Object.hasOwn(PICKABLE_TOOLS, x)))].slice(0, 6);
-  return ids.length ? `- For this message the person picked these tools in the message box: ${ids.map((id) => PICKABLE_TOOLS[id]).join("; ")}. Use them for the answer when you are allowed to; if one is not open to this person, say so in one short line.\n` : "";
+  return ids.length ? `- For this message the person picked these tools in the message box: ${ids.map((id) => PICKABLE_TOOLS[id]).join("; ")}. You must call them before answering and base the answer on their results; if one is not open to this person, say so in one short line.\n` : "";
 }
 export function cleanPhoto(v: unknown): string | null | false {
   if (typeof v !== "string") return false;
@@ -1779,9 +1803,11 @@ export async function handleChat(db: any, s: Session, body: any, cors: Record<st
   // only Claude Haiku and Gemini answer one.
   const photo = body.image === undefined || body.image === null || body.quickAction ? null : cleanPhoto(body.image);
   if (photo === false) return errorStream("bad_photo", 400);
+  const picked = body.quickAction ? [] : pickedIds(body.tools);
+  if (picked.length) messages[messages.length - 1].content += "\n\n" + pickedNudge(picked);
 
   // A read-only Stock lookup can answer this direct question without credentials, model fallback, or quota.
-  if (!photo && !body.quickAction && !body.autoOrder && asksStockWithoutPrice(messages[messages.length - 1].content)) {
+  if (!photo && !body.quickAction && !body.autoOrder && !picked.length && asksStockWithoutPrice(messages[messages.length - 1].content)) {
     const events: Record<string, unknown>[] = [];
     const can = { receipts: s.roles?.includes("receipts"), transfers: s.roles?.includes("transfers") };
     await stockWithoutPriceReply(db, { account: s.account, can }, body.lang, (e) => events.push(e));
@@ -1825,6 +1851,7 @@ export async function handleChat(db: any, s: Session, body: any, cors: Record<st
   catch { return errorStream("failed", 503); }
   if (usageId === null) return errorStream("rate_limited", 429);
   const w = world ?? await load();
+  (w as any).mustUse = picked.flatMap((id) => PICKABLE_REAL[id] ?? []);
   w.photo = !!photo;
   const system = [{ text: MANUAL }, { text: contextBlock(w, s, body) }];
   // The free backups cannot browse: they are told so, and never get the web tools.
@@ -2075,13 +2102,14 @@ const TRANSFER_TOOLS = new Set(["low_stock", "stock_levels", "transfers_summary"
 const RR_TOOLS = new Set(RICO_RR_TOOLS.map((t) => t.name));
 // Ahmad's account is the recipe book: without Order or Manage he gets only the recipes, the app and his
 // own reminders and memories, never ordering, catalog, stock, invoices or files.
-const RECIPE_ONLY_TOOLS = new Set(["recipes", "recipe_categories", "minibar_stock", "save_rule", "remember", "set_reminder", "schedule_task", "change_scheduled_task", "list_routines", "open_screen", "find_in_app", "calculate", "convert_currency", "recipe_what_if", "show_web_photos"]);
+const RECIPE_ONLY_TOOLS = new Set(["recipes", "propose_item_measures", "recipe_categories", "minibar_stock", "save_rule", "remember", "set_reminder", "schedule_task", "change_scheduled_task", "list_routines", "open_screen", "find_in_app", "calculate", "convert_currency", "recipe_what_if", "show_web_photos"]);
 async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto: boolean): Promise<unknown> {
   // Photos from the pages the web search found in this reply (never a link from anywhere else).
   if (name === "show_web_photos") return w.web ? await showWebPhotos(w.webFound, a, emit, pid()) : { error: "no_web", note: "No web search in this reply. Do not mention photos." };
   if (!STATUS_TOOLS.has(name)) return { error: "Unknown tool." };
   if (w.catalog === false && !RECIPE_ONLY_TOOLS.has(name)) return { error: "no_access", note: "This account is the recipe book only. Say briefly that you can help with recipes here." };
   if (name === "recipes") return w.can.recipes ? await ricoRecipes(db, a) : { error: "no_access", note: "This person has no Recipes access. Say so briefly." };
+  if (name === "propose_item_measures") return w.can.recipes ? await ricoProposeMeasures(db, a, emit) : { error: "no_access", note: "This person has no Recipes access. Say so briefly." };
   if (RECIPE_CATEGORY_TOOL_NAMES.has(name)) return w.can.recipes ? await runRecipeCategoryTool(db, w.account, a, emit) : { error: "no_access", note: "This person has no Recipes access. Say so briefly." };
   if (name === "minibar_stock") {
     if (w.account !== "ahmad" && w.account !== "rozha") return { error: "no_access", note: "The minibar stock list is Ahmad's. Say so briefly." };
@@ -2149,7 +2177,8 @@ export function cleanTitle(raw: unknown): string | null {
   let s = String(raw ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "";
   s = s.replace(/^(title|name|عنوان|ناونیشان)\s*[:：]\s*/i, "").replace(/[\p{Extended_Pictographic}️]/gu, "")
     .replace(/[—–]/g, " ").replace(/^["'«»“”‘’`*#\s]+|["'«»“”‘’`*#\s.!?؟،,;:]+$/g, "").replace(/\s+/g, " ").trim();
-  if (!s || s.length > 48 || s.split(" ").length > 7) return null;
+  // Short enough for the sidebar beside a name tag (2026-12-08, Rozh): about 26 characters, 4 words.
+  if (!s || s.length > 28 || s.split(" ").length > 4) return null;
   return s;
 }
 export async function chatTitle(db: any, body: any) {
@@ -2157,7 +2186,14 @@ export async function chatTitle(db: any, body: any) {
   if (!question) return { title: null };
   const lang = body?.lang === "ku" ? "Kurdish (Sorani, Arabic script)" : body?.lang === "ar" ? "Arabic" : "English";
   const k = await config(db, true);
-  const prompt = `Name this chat like a chat app does: 2 to 5 words about its topic, in ${lang}. Only the name: no quotes, no full stop, no emoji.\n\nQuestion: ${question}\n\nAnswer: ${answer}`;
+  // Like ChatGPT and Claude (2026-12-08, Rozh): say what the chat is about, never repeat the message.
+  const prompt = `Give this chat a short title, like ChatGPT or Claude does in its sidebar.
+Rules: 1 to 3 words, at most 24 characters, in ${lang}. Describe the topic; never copy or translate the person's message word for word. A hello or small talk is a greeting. Only the title: no quotes, no full stop, no emoji.
+Examples: "hi" -> Greeting; "hi i miss u" -> Friendly hello; "ok" -> Quick reply; "how much cheese did we order this week" -> Cheese orders; "check the december invoices" -> December invoices; "چەند شیر ماوە" -> بڕی شیر; "سڵاو" -> سڵاوکردن.
+
+Question: ${question}
+
+Answer: ${answer}`;
   const tries: (() => Promise<string | null>)[] = [];
   if (k.geminiKey) tries.push(async () => {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODEL}:generateContent`, {
