@@ -6,7 +6,7 @@
      - suppliers (by name or phone number), opening their tab on Order, with Call and WhatsApp
      - this month's orders, by item, supplier, person or day ("yesterday", "Monday", ئەمڕۆ, "24/10",
        "Oct 24"), each saying which line matched
-     - units, Ricotta Assistant's chats, screens and things to do (Send orders, Add item, Dark mode, Language...), and
+     - units, Gemini's chats, screens and things to do (Send orders, Add item, Dark mode, Language...), and
        switches (order sounds, compact rows) that flip in place
    With nothing typed it shows what was opened lately, the order being put together and suggestions.
    The best matches come first, whatever kind they are; actions only match from the start of a word, so
@@ -211,7 +211,7 @@ function spotResults(raw, scope = 'all'){
     if(found.length) groups.push({key:'orders', title:t('spotOrders'), rows:found.slice(0, limit).map(x=>({kind:'order', o:x.row, q:day ? '' : q})), best:found[0].score + 4, more:found.length - limit});
   }
   groups.sort((a, b)=>a.best - b.best);
-  // Ricotta Assistant can answer what search cannot (a question, a total, a check).
+  // Gemini can answer what search cannot (a question, a total, a check).
   if(scope === 'all' && canOpen('assistant') && q.length >= 3) groups.push({key:'ask', title:'', rows:[{kind:'ask', q}]});
   return groups;
 }
@@ -342,7 +342,7 @@ function openSpotlight(initial = ''){
     scopes.querySelectorAll('[data-spot-scope]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.spotScope === spotScope)));
     flat = [];
     const rowsOf = g=>g.rows.concat(g.more > 0 && spotScope === 'all' && ['items','suppliers','orders','actions'].includes(g.key) ? [{kind:'more', n:g.more + g.rows.filter(r=>r.kind !== 'set').length, scope:g.key}] : []);
-    // Nothing found still says so plainly, above "Ask Ricotta Assistant".
+    // Nothing found still says so plainly, above "Ask Gemini".
     const found = groups.some(g=>g.key !== 'ask');
     list.innerHTML = (found ? '' : `<div class="spot-empty">${esc(q ? t('spotNone') : t('spotStart'))}</div>`)
       + groups.map(g=>`<div class="spot-group" role="group"${g.title ? ` aria-label="${esc(g.title)}"` : ''}>${g.title ? `<div class="spot-group-title"><span>${esc(g.title)}</span>${g.clear ? `<button type="button" class="spot-group-clear" data-spot-forget>${esc(t('clear'))}</button>` : ''}</div>` : ''}${rowsOf(g).map(r=>{ flat.push(r); return spotRowHtml(r, flat.length - 1, q); }).join('')}</div>`).join('');
@@ -422,7 +422,7 @@ function openSpotlight(initial = ''){
     const b = e.target.closest('[data-spot]');
     if(b) run(Number(b.dataset.spot));
   });
-  // Ricotta Assistant's chats are searchable too: their titles load once, quietly, then the results include them.
+  // Gemini's chats are searchable too: their titles load once, quietly, then the results include them.
   if(canOpen('assistant') && rico.chats === null && !rico.chatsBusy) ricoLoadChats().then(()=>{ if(!closed && input.value.trim()) paint(true); });
   paint();
   if(document.activeElement !== input) requestAnimationFrame(()=>input.focus({preventScroll:true}));
@@ -515,9 +515,9 @@ document.addEventListener('keydown', e=>{
   if(k === 't') return act(scrollToTop);
   // F: this page's own search box (or search everything when the page has none).
   if(k === 'f'){ const box = document.querySelector('#mainContent input[type=search]:not([disabled])'); return act(()=>box ? (box.focus(), box.select?.()) : openSpotlight()); }
-  // C: Check now (Receipts, Transfers, Stock). W: Ricotta Assistant Live. E: Export (Stock).
+  // C: Check now (Receipts, Transfers, Stock). W: Gemini Live. E: Export (Stock).
   if(k === 'c'){ const b = document.querySelector('#mainContent [data-rr-check]:not([disabled])'); if(b) act(()=>b.click()); return; }
-  // G (or W): Ricotta Assistant Live hides, and the same key shows it again; in a Ricotta Assistant chat it folds the live window
+  // G (or W): Gemini Live hides, and the same key shows it again; in a Gemini chat it folds the live window
   // away and back. L: the next language (English, Kurdish, Arabic).
   if(k === 'g' || k === 'w'){
     const open = document.getElementById('rrWatchFloating'), btn = document.querySelector('#mainContent [data-rr-activity]');

@@ -1,4 +1,4 @@
-// Receipts in the database: who may read them, Ricotta Assistant taking one at a time, one invoice at a time, clean-up.
+// Receipts in the database: who may read them, Gemini taking one at a time, one invoice at a time, clean-up.
 const fs=require('fs'),assert=require('assert/strict');
 const {PGlite}=require('@electric-sql/pglite');const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
 const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort().map(f=>fs.readFileSync('supabase/migrations/'+f,'utf8'));
@@ -27,7 +27,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
   if(status === 'approved') await db.exec(`update app_rr_receipts set status='approved',approved_by='rozha',approved_at=now() where invoice='${inv}'`);
  };
  await ins('1','queued','10'); await ins('2','queued','5'); await ins('3','approved','1'); await ins('4','draft');
- // A person always approves: never Ricotta Assistant himself, never without a name; the switch can't be turned on.
+ // A person always approves: never Gemini himself, never without a name; the switch can't be turned on.
  await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines) values('rozha','approved','Jabal Amman','70','[]')"),/person_approves|rico_steps/);
  await assert.rejects(db.exec("insert into app_rr_receipts(created_by,status,supplier,invoice,lines,approved_by,approved_at) values('rozha','saved','Jabal Amman','71','[]','auto',now())"),/person_approves|rico_steps/);
  await assert.rejects(db.exec("update app_rr_helper set auto_approve=true"),/auto_approve/); // the old switch is gone (2026-11-29)
@@ -61,15 +61,15 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  // The same invoice from the same supplier can't be on its way twice; a draft or a cancelled one can.
  await assert.rejects(ins('1','queued'),/duplicate key/);
  await ins('1','cancelled'); await ins('1','draft');
- // Stopped: Ricotta Assistant takes nothing.
+ // Stopped: Gemini takes nothing.
  await ins('9','queued'); await db.exec('update app_rr_helper set stopped=true'); assert.equal(await take(),undefined);
  await db.exec('update app_rr_helper set stopped=false');
- // Ricotta Assistant takes it in the mode he runs in; every step is in his activity record.
+ // Gemini takes it in the mode he runs in; every step is in his activity record.
  assert.deepEqual((await q("select invoice,mode from app_internal_rr_claim('practice')"))[0],{invoice:'9',mode:'practice'});
  assert.deepEqual((await q("select kind,status,mode from app_rr_events where invoice='9' order by id")).map(e=>e.status+':'+(e.mode||'')),['queued:','filling:practice']);
  assert.equal((await q("select count(*)::int n from app_rr_events where status='draft'"))[0].n,0);
- await db.exec("update app_rr_helper set command='real',command_by='rozha'"); await db.exec("update app_rr_helper set launch_result='Ricotta Assistant is on',launch_at=now()");
- assert.deepEqual((await q("select kind,status,actor,text from app_rr_events where kind<>'status' order by id")),[{kind:'command',status:'real',actor:'rozha',text:null},{kind:'launch',status:null,actor:null,text:'Ricotta Assistant is on'}]);
+ await db.exec("update app_rr_helper set command='real',command_by='rozha'"); await db.exec("update app_rr_helper set launch_result='Gemini is on',launch_at=now()");
+ assert.deepEqual((await q("select kind,status,actor,text from app_rr_events where kind<>'status' order by id")),[{kind:'command',status:'real',actor:'rozha',text:null},{kind:'launch',status:null,actor:null,text:'Gemini is on'}]);
  assert.equal((await q("select has_table_privilege('authenticated','app_rr_events','select') as a"))[0].a,false);
  // A receipt left half way for a day becomes a problem (never retried); 60 days old ones go.
  await db.exec("update app_rr_receipts set updated_at=now()-interval '2 days' where invoice='9'");
@@ -79,7 +79,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  assert.equal((await q("select count(*)::int n from app_rr_receipts where invoice='2'"))[0].n,0);
  // A receipt moving along wakes the open apps.
  assert.ok((await q("select n from app_signals where kind='receipts'")).length);
- // Transfers: a person approves before anything moves; never Breakfast, never the same storage; Ricotta Assistant
+ // Transfers: a person approves before anything moves; never Breakfast, never the same storage; Gemini
  // takes approved ones first, each once; every step is in his activity record as a transfer; Yunis may be
  // given Transfers.
  await db.exec("update app_accounts set roles=array['history','transfers'] where id='yunis'");

@@ -1,9 +1,9 @@
 // The routes for the server's reader of Ricotta Restaurant (rr-reader.ts):
 //   POST rr-reader/tick          send-push's tick, every minute (cron secret)       does what is due
-//   GET  admin/rr-reader         Rozh: Cloud Ricotta Assistant's state for Admin
+//   GET  admin/rr-reader         Rozh: Cloud Gemini's state for Admin
 //   POST admin/rr-reader/run     Rozh: read the lists and this month's invoices now
 //   GET  rico-prices             Recipes, Receipts or Transfers: when the last prices were read (rr-prices.ts)
-//   POST rico-prices             the same: read them now (Cloud Ricotta Assistant when set up, otherwise Ricotta Assistant on the Mac)
+//   POST rico-prices             the same: read them now (Cloud Gemini when set up, otherwise Gemini on the Mac)
 //   GET  rr-invoices?month=YYYY-MM[&supplier=]   whoever makes receipts or transfers: that month's invoices
 //   GET  fx                      everyone signed in: Ricotta Restaurant's dollar rate, its change and last 7 days (rr-fx.ts)
 import { saveCatalog, catalogOf } from "./receipts.ts";
@@ -25,7 +25,7 @@ async function sameSecret(a: string, b: string) {
   for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
   return diff === 0;
 }
-/* Rozh hears about a problem (Ricotta Assistant's inbox and a notification on her phones), and when it is fixed. */
+/* Rozh hears about a problem (Gemini's inbox and a notification on her phones), and when it is fixed. */
 async function alertRozh(db: any, kind: string, w: { en: string; ku: string; ar: string }) {
   await db.from("app_rico_inbox").insert({ account: "rozha", kind: "rr_reader", mood: "calm", body_en: w.en, body_ku: w.ku, body_ar: w.ar });
   const url = env("SUPABASE_URL"), anon = env("SUPABASE_ANON_KEY"), secret = env("CRON_SECRET");
@@ -75,7 +75,7 @@ export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: str
     if (!who.can("recipes") && !who.can("receipts") && !who.can("transfers")) return fail("forbidden", 403);
     if (M === "GET") return json(await pricesView(db));
     if (M === "POST") {
-      // Cloud Ricotta Assistant is set up: the server reads this month's and last month's invoices now.
+      // Cloud Gemini is set up: the server reads this month's and last month's invoices now.
       if (readerConfig().ready) {
         const r = await readerTick(tickDeps(db, "invoices"));
         if ((r.did as string[]).includes("invoices")) await checkRecipeAlerts(db);
@@ -89,7 +89,7 @@ export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: str
     if (!who.can("receipts") && !who.can("transfers")) return fail("forbidden", 403);
     const q = new URL(req.url).searchParams;
     const month = /^\d{4}-\d{2}$/.test(q.get("month") ?? "") ? q.get("month")! : erbilDay().slice(0, 7);
-    // The same rule as Ricotta Assistant's answers (rico-invoices.ts): a month not read through is read
+    // The same rule as Gemini's answers (rico-invoices.ts): a month not read through is read
     // first; when that fails the answer says so (partial, or unavailable when nothing is kept), never a
     // plain empty list that looks like "no invoices".
     const { rows: all, notSetUp, unavailableMonths, partialMonths, staleMonths } = await invoicesFor(db, [month]);

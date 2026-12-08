@@ -1,9 +1,9 @@
-// Ricotta Assistant's routines: a reminder, a question for Ricotta Assistant (ask: the person taps once to get his answer), or an
+// Gemini's routines: a reminder, a question for Gemini (ask: the person taps once to get his answer), or an
 // order he prepares by himself, at a time on some weekdays
 // (Baghdad time). Used by the api (checking what a person asks for) and by send-push (running them
 // from its every-minute tick). Each routine runs at most once a Baghdad day (last_run_day).
 //
-// Ricotta Assistant NEVER sends anything to a supplier here: a prepared order is put in the person's inbox with
+// Gemini NEVER sends anything to a supplier here: a prepared order is put in the person's inbox with
 // its lines, and the app offers it as a card that fills the Order screen when they tap it. Sending
 // stays on the Order screen, by a person.
 
@@ -13,7 +13,7 @@ export type Routine = {
   time: string; days: number[]; enabled: boolean; last_run_day: string | null;
   whatsapp_review?: boolean;  // separate, explicit opt-in; restricted to the owner’s prepared orders
   run_at?: string | null;   // a one-off reminder: when; removed once it has fired
-  message?: { en: string; ku: string; ar: string } | null;   // Ricotta Assistant's own words for when it comes
+  message?: { en: string; ku: string; ar: string } | null;   // Gemini's own words for when it comes
   created_at?: string; updated_at?: string;
 };
 export type ScheduledWhatsAppReview = {
@@ -44,7 +44,7 @@ export function clock12(time: string): Words {
   const h = Number(m[1]), pm = h >= 12, clock = `${h % 12 || 12}:${m[2]}`;
   return { en: `${clock} ${pm ? "PM" : "AM"}`, ku: `${clock} ${pm ? "د.ن" : "پ.ن"}`, ar: `${clock} ${pm ? "م" : "ص"}` };
 }
-/* When a one-off reminder should come, from what Ricotta Assistant read in the message: in_seconds from now, or at
+/* When a one-off reminder should come, from what Gemini read in the message: in_seconds from now, or at
    "HH:MM" (today, or tomorrow if that time has passed) or "YYYY-MM-DD HH:MM", Baghdad time. */
 export function whenOnce(a: any, nowMs = Date.now()): number | { error: string } {
   const secs = Number(a?.in_seconds);
@@ -69,7 +69,7 @@ export function whenOnce(a: any, nowMs = Date.now()): number | { error: string }
   return { error: "when" };
 }
 
-/* What a person (or Ricotta Assistant on their behalf) asked for, checked. Days default to every day. A one-off
+/* What a person (or Gemini on their behalf) asked for, checked. Days default to every day. A one-off
    reminder carries run_at (ms or ISO) instead; its time is kept too, for showing. */
 export function cleanRoutine(a: any, nowMs = Date.now()): { value: Omit<Routine, "id" | "account" | "enabled" | "last_run_day"> } | { error: string } {
   const kind = a?.kind === "prepare_order" ? "prepare_order" : a?.kind === "remind" ? "remind" : a?.kind === "ask" ? "ask" : null;
@@ -137,7 +137,7 @@ export function usualLines(orders: PastOrder[], supplierId: string, weekday: num
 export type RunDeps = {
   now: Now;
   nowMs?: number;
-  /* Whether this account may still use this routine (Ricotta Assistant on; History for prepared orders). */
+  /* Whether this account may still use this routine (Gemini on; History for prepared orders). */
   canUse: (account: string, kind: RoutineKind) => boolean;
   /* Past sent orders, newest first, and which items exist and are available, and supplier names. */
   history: () => Promise<{ orders: PastOrder[]; available: Set<string>; suppliers: Map<string, string> }>;
@@ -193,11 +193,11 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
   {
     const key = `routine|${r.id}|${deps.now.date}`;
     if (r.kind === "remind" || r.kind === "ask") {
-      // A question for Ricotta Assistant: the message holds it, and the app asks him with one tap ("Ask now").
+      // A question for Gemini: the message holds it, and the app asks him with one tap ("Ask now").
       const ask = r.kind === "ask";
       // The person's own words kept as one piece, so an English question in a Kurdish line keeps its "?".
       const said = iso(r.text);
-      // Ricotta Assistant's own message, written when the reminder was saved; otherwise the plain words.
+      // Gemini's own message, written when the reminder was saved; otherwise the plain words.
       const m = r.message as any, mine = m && typeof m.en === "string" && typeof m.ku === "string" && typeof m.ar === "string" ? { en: m.en, ku: m.ku, ar: m.ar } : null;
       const words = mine ?? (ask ? { en: `Scheduled: ${said}`, ku: `خشتەکراو: ${said}`, ar: `مجدول: ${said}` }
         : { en: `Reminder: ${said}`, ku: `بیرخستنەوە: ${said}`, ar: `تذكير: ${said}` });
@@ -257,17 +257,17 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
       if (["failed", "partial", "uncertain"].includes(result.status) || result.error === "window_closed") {
         // Report to the owner only. Never put a provider error, phone number, or the review content in this note.
         const message = result.error === "window_closed" ? {
-          en: "WhatsApp review wasn't sent. Message the Ricotta test number to open the chat. Your order draft is still in Ricotta Assistant.",
-          ku: "پێداچوونەوە لە واتسئاپ نەنێردرا. پەیامێک بۆ ژمارەی تاقیکردنەوەی ریکۆتا بنێرە بۆ کردنەوەی گفتوگۆکە. ڕەشنووسی داواکارییەکەت هەر لە یاریدەدەری ریکۆتایە.",
-          ar: "لم تُرسل مراجعة واتساب. راسل رقم ريكوتا التجريبي لفتح المحادثة. ما زالت مسودة الطلب موجودة في مساعد ريكوتا.",
+          en: "WhatsApp review wasn't sent. Message the Ricotta test number to open the chat. Your order draft is still in Gemini.",
+          ku: "پێداچوونەوە لە واتسئاپ نەنێردرا. پەیامێک بۆ ژمارەی تاقیکردنەوەی ریکۆتا بنێرە بۆ کردنەوەی گفتوگۆکە. ڕەشنووسی داواکارییەکەت هەر لە Geminiیە.",
+          ar: "لم تُرسل مراجعة واتساب. راسل رقم ريكوتا التجريبي لفتح المحادثة. ما زالت مسودة الطلب موجودة في Gemini.",
         } : result.status === "uncertain" || result.status === "partial" ? {
-          en: "WhatsApp review delivery couldn't be fully confirmed. Check your WhatsApp before trying again. Your order draft is still in Ricotta Assistant.",
-          ku: "گەیشتنی پێداچوونەوە لە واتسئاپ بە تەواوی پشتڕاست نەکرایەوە. پێش دووبارە هەوڵدانەوە واتسئاپەکەت بپشکنە. ڕەشنووسی داواکارییەکەت هەر لە یاریدەدەری ریکۆتایە.",
-          ar: "تعذر تأكيد وصول مراجعة واتساب بالكامل. تحقق من واتساب قبل المحاولة مجدداً. ما زالت مسودة الطلب موجودة في مساعد ريكوتا.",
+          en: "WhatsApp review delivery couldn't be fully confirmed. Check your WhatsApp before trying again. Your order draft is still in Gemini.",
+          ku: "گەیشتنی پێداچوونەوە لە واتسئاپ بە تەواوی پشتڕاست نەکرایەوە. پێش دووبارە هەوڵدانەوە واتسئاپەکەت بپشکنە. ڕەشنووسی داواکارییەکەت هەر لە Geminiیە.",
+          ar: "تعذر تأكيد وصول مراجعة واتساب بالكامل. تحقق من واتساب قبل المحاولة مجدداً. ما زالت مسودة الطلب موجودة في Gemini.",
         } : {
-          en: "WhatsApp review wasn't sent. Your order draft is still in Ricotta Assistant.",
-          ku: "پێداچوونەوە لە واتسئاپ نەنێردرا. ڕەشنووسی داواکارییەکەت هەر لە یاریدەدەری ریکۆتایە.",
-          ar: "لم تُرسل مراجعة واتساب. ما زالت مسودة الطلب موجودة في مساعد ريكوتا.",
+          en: "WhatsApp review wasn't sent. Your order draft is still in Gemini.",
+          ku: "پێداچوونەوە لە واتسئاپ نەنێردرا. ڕەشنووسی داواکارییەکەت هەر لە Geminiیە.",
+          ar: "لم تُرسل مراجعة واتساب. ما زالت مسودة الطلب موجودة في Gemini.",
         };
         await inbox(db, "rozha", "routine", message, `${key}|${review.supplierId}|whatsapp-status`, null).catch(() => {});
       }
@@ -283,7 +283,7 @@ async function inbox(db: any, account: string, kind: string, words: Words, key: 
   if (error) throw new Error("inbox_failed");
 }
 
-/* "Every day at 9:00 AM", "Sun, Mon at 7:30 AM": the time and days in plain words, for Ricotta Assistant's answers. */
+/* "Every day at 9:00 AM", "Sun, Mon at 7:30 AM": the time and days in plain words, for Gemini's answers. */
 export function whenWords(time: string, days: number[]) {
   const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], at = clock12(time).en;
   return days.length === 7 ? `every day at ${at}` : `${days.map((d) => names[d]).join(", ")} at ${at}`;

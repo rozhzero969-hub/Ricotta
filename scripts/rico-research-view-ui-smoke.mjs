@@ -73,5 +73,5 @@ try {
   assert.equal(await fallback.locator('b').count(),0,"receipt data is treated as text, not HTML");
   await paintResearchReceipt(page,origin);
   assert.equal(await fallback.count(),0,"temporary preview is cleared");
-  console.log("Ricotta Assistant Live receipt fixture PASS: controlled Month keyboard, older receipt expansion, safe close, stale-date rejection, and read-only fallback.");
+  console.log("Gemini Live receipt fixture PASS: controlled Month keyboard, older receipt expansion, safe close, stale-date rejection, and read-only fallback.");
 } finally { await browser.close(); server.close(); }

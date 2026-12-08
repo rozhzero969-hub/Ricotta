@@ -1,7 +1,7 @@
-// Ricotta Assistant on the web (2026-11-30): Anthropic's own web search and web fetch, only when Claude Haiku answers.
+// Gemini on the web (2026-11-30): Anthropic's own web search and web fetch, only when Claude Haiku answers.
 // The search runs on Anthropic's servers; this file only
-//   - declares the two server tools and Ricotta Assistant's own show_web_photos tool,
-//   - keeps the links the search really returned (so Ricotta Assistant can never invent a source or a photo),
+//   - declares the two server tools and Gemini's own show_web_photos tool,
+//   - keeps the links the search really returned (so Gemini can never invent a source or a photo),
 //   - reads a page's preview picture (og:image) with a careful fetcher, and
 //   - serves those pictures to the app through POST assistant/image, because the app's
 //     Content-Security-Policy only allows pictures from itself, data: and blob:.
@@ -56,7 +56,7 @@ function ipv6Private(ip: string) {
 }
 export function privateAddress(ip: string) { return ip.includes(":") ? ipv6Private(ip) : ipv4Private(ip); }
 
-/* A link Ricotta Assistant may fetch: https, port 443, a public-looking name. null when it is not allowed. */
+/* A link Gemini may fetch: https, port 443, a public-looking name. null when it is not allowed. */
 export function safeUrl(raw: unknown): URL | null {
   let u: URL;
   try { u = new URL(String(raw ?? "").trim()); } catch { return null; }
@@ -208,7 +208,7 @@ export function noteWebBlock(found: Map<string, WebFound>, block: any) {
   }
 }
 
-/* The source chips under the answer: what Ricotta Assistant cited first, then a few other results only when nothing
+/* The source chips under the answer: what Gemini cited first, then a few other results only when nothing
    was cited. Never more than 6. */
 export function sourcesCard(found: Map<string, WebFound>, id: string) {
   const all = [...found.values()];

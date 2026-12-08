@@ -1,4 +1,4 @@
-// Ricotta Assistant's secrets live in the Mac's Keychain (service "ricotta-rico"), never in a file, the app or a
+// Gemini's secrets live in the Mac's Keychain (service "ricotta-rico"), never in a file, the app or a
 // message: the helper's own token for the Ricotta Orders API, and how to sign in to Ricotta Restaurant.
 import { execFileSync } from "node:child_process";
 

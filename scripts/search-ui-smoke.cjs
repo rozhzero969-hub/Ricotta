@@ -125,9 +125,9 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>prefOn('compactRows')),!compact,'a switch flips in place');
   assert.equal(await page.locator('.spot-toggle').first().getAttribute('aria-checked'),String(!compact),'and shows it');
   await page.locator('.spot-toggle').first().click();
-  // Nothing found still offers Ricotta Assistant, who can answer what search cannot.
+  // Nothing found still offers Gemini, who can answer what search cannot.
   await page.locator('#spotInput').fill('zzqqxx');
-  assert.match(await page.locator('.spot-ask').textContent(),/Ask Ricotta Assistant/,'Ask Ricotta Assistant under "No results"');
+  assert.match(await page.locator('.spot-ask').textContent(),/Ask Gemini/,'Ask Gemini under "No results"');
   // A day written the Iraqi way finds that day's orders.
   const day=await page.evaluate(()=>{const o=state.history[0];const d=erbilDate(o.date);return Number(d.slice(8))+'/'+Number(d.slice(5,7));});
   await page.locator('#spotInput').fill(day);
@@ -319,6 +319,6 @@ const server=http.createServer((req,res)=>{
   assert.equal(await embedded.locator('.keypad,.content').count(),0,'embedded app exposes neither sign-in nor authenticated workspace');
   await framed.close();
   assert.deepEqual(errors,[]);
-  console.log('Search UI PASS: search offers only savable amounts (Kurdish and Arabic digits too), no empty group after pinning, an open item form keeps another phone\'s newer note, search is a modal (focus kept inside, page inert), an expired session signs out and closes search, typo/alias order, clear buttons, the search sheet (tomato 5, best matches first, − and + in place, scopes, switches, Ask Ricotta Assistant, dates, Recent, closing animation, clear, nothing found, Escape), list matches/empty/reset, history aliases, records beyond first page, units and Ricotta Assistant bulk alias preview/save');
+  console.log('Search UI PASS: search offers only savable amounts (Kurdish and Arabic digits too), no empty group after pinning, an open item form keeps another phone\'s newer note, search is a modal (focus kept inside, page inert), an expired session signs out and closes search, typo/alias order, clear buttons, the search sheet (tomato 5, best matches first, − and + in place, scopes, switches, Ask Gemini, dates, Recent, closing animation, clear, nothing found, Escape), list matches/empty/reset, history aliases, records beyond first page, units and Gemini bulk alias preview/save');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

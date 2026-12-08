@@ -4464,7 +4464,7 @@ html.mac-shell .mac-full-top{padding-top:calc(40px + var(--safe-top,0px))}
 }
 @media(max-width:600px){.mac-pv-window{grid-template-columns:minmax(0,1fr)!important}.mac-pv-side{display:none}.mac-full-acts .btn{padding:0 12px}}
 
-/* ---------- Ricotta Assistant, glass look (2026-12-03) ----------
+/* ---------- Gemini, glass look (2026-12-03) ----------
    A glass orb as his face, a soft wash of colour behind his screen, "How can I help you today?" with the one
    word in the theme's colour, the questions as Holo rim cards (no arrow), a coloured bubble for your
    messages, sources as small labelled chips and a two-row glass message box. Colours come from the --orb-*,
@@ -4590,7 +4590,7 @@ html.mac-shell.dark.see-through.theme-glass{--g-window:#0e0c1cc4;--g-panel:#1a17
 .mac-thumb[data-thumb=glass]{--t-page:#EFEDFB;--t-side:#F8F7FE;--t-row:#FFFFFF;--t-line:rgba(75,63,178,.12);--t-text:rgba(75,63,178,.2);--t-pick:rgba(108,92,231,.24);--t-hero:linear-gradient(135deg,#8F7BFF,#6C5CE7 45%,#4F8DFF);--t-dot:#9FE0FF}
 [data-mode=dark] .mac-thumb[data-thumb=glass]{--t-page:#0E0C1C;--t-side:#1A1730;--t-row:#1A1730;--t-line:rgba(255,255,255,.1);--t-text:rgba(255,255,255,.18);--t-pick:rgba(143,123,255,.3);--t-hero:linear-gradient(135deg,#3B2F99,#24205E 55%,#1B2F6B);--t-dot:#8FDCFF}
 .mac-theme-preview[data-palette=glass] .order-hero{background:var(--hero);color:#fff}
-/* Ricotta Assistant's small glass orb wherever he appears (tabs, search, Admin, Receipts, What's New, theme preview). */
+/* Gemini's small glass orb wherever he appears (tabs, search, Admin, Receipts, What's New, theme preview). */
 span.rico-bot.rico-orb.rico-ic-orb{--size:18px;flex:none;vertical-align:middle;transform:none}
 span.rico-bot.rico-orb.rico-ic-orb svg{position:absolute;inset:0;width:100%;height:100%;transform:none}
 .navbtn .rico-ic-orb{--size:24px}
@@ -4689,7 +4689,7 @@ html.mac-shell.dark.see-through.theme-blue{--g-window:#02040cc4;--g-panel:#07102
 [data-mode=dark] .mac-thumb[data-thumb=blue]{--t-page:#02040C;--t-side:#07102E;--t-row:#07102E;--t-line:rgba(255,255,255,.1);--t-text:rgba(255,255,255,.18);--t-pick:rgba(55,129,252,.3);--t-hero:linear-gradient(135deg,#1951FC,#0B2CB1 50%,#03195B);--t-dot:#3781FC}
 .mac-theme-preview[data-palette=blue] .order-hero{background:var(--hero);color:#fff}
 
-/* ---------- Ricotta Assistant, the F look (2026-12-04) ----------
+/* ---------- Gemini, the F look (2026-12-04) ----------
    A many-coloured glowing orb, "Hi, Rozh" in quiet grey over the big question, the message box with
    its reads line as a tinted strip on top, and the theme's light rising from the bottom of the screen. */
 span.rico-bot.rico-orb{background:
@@ -5353,7 +5353,7 @@ html .rr-card .rr-line :is(.rr-input,.sel-native,.sel-btn){background-color:var(
   .nav-more .navbtn span{max-height:none;opacity:1}
 }
 
-/* ---------- Ricotta Assistant: plain like an iPhone app ----------
+/* ---------- Gemini: plain like an iPhone app ----------
    The page is the plain gray (black at night), no coloured wash. The big line is one colour. The quick
    questions are white rows with no outline. */
 html.rico-mode:not(.see-through){background:var(--bg)}
@@ -5524,17 +5524,16 @@ body:is(.lang-ku,.lang-ar) .tb-stack>small{font-size:.75rem;letter-spacing:0}
 @media(max-width:400px){.tb-glass .fx-delta{display:none}}
 .tb-glass .fx-cur{display:block}
 
-/* ---------- Ricotta Assistant look H (2026-12-08): a word, not a picture ----------
+/* ---------- Gemini look H (2026-12-08): a word, not a picture ----------
    A soft green circle with a dark sparkle everywhere the orb was; on a computer the top-bar button also says "Ask". */
 html{--spark-bg:#A9C9B0;--spark-ink:#0B2B26}
 html.dark{--spark-bg:#2F5D4C;--spark-ink:#DAF1DE}
 span.rico-bot.rico-orb.rico-spark{display:inline-grid;place-items:center;background:var(--spark-bg);color:var(--spark-ink);box-shadow:none;overflow:visible}
 span.rico-bot.rico-orb.rico-spark>svg.spark-ic{position:static;inset:auto;width:58%;height:58%;fill:currentColor;transform:none}
 html .rico-hello span.rico-bot.rico-orb.rico-spark{box-shadow:0 0 0 8px color-mix(in srgb,var(--spark-bg) 22%,transparent)}
-.rico-spark .spark-small{transform-origin:6.5px 6px}
+.rico-spark .spark-big{transform-origin:12px 12px}
 @media (prefers-reduced-motion:no-preference){
-  .rico-msg.bot.streaming .rico-spark .spark-small{animation:sparkTwinkle 1.2s ease-in-out infinite}
-  .rico-msg.bot.streaming .rico-spark .spark-big{transform-origin:14px 12px;animation:sparkTwinkle 1.6s ease-in-out infinite reverse}
+  .rico-msg.bot.streaming .rico-spark .spark-big{animation:sparkTwinkle 1.4s ease-in-out infinite}
 }
 @keyframes sparkTwinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.6}}
 .rico-top-word{display:none}
@@ -5615,7 +5614,7 @@ html.dark .rc-flow-blob{background:#8EB69B}
 .rc-man-chip{display:inline-flex;gap:4px;align-items:baseline;padding:5px 10px;border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:.8125rem}
 .rc-man-chip bdi{color:var(--ink);font-weight:700}
 
-/* Ricotta Assistant: how items are measured (2026-12-08) */
+/* Gemini: how items are measured (2026-12-08) */
 .rico-mx-list{display:grid;gap:2px;max-height:360px;overflow:auto;margin:0 -4px}
 .rico-mx-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:.5px solid var(--line);cursor:pointer}
 .rico-mx-row:last-child{border-bottom:0}
@@ -5794,3 +5793,218 @@ html.dark .rp-tiles div{background:rgba(255,255,255,.06)}
 html.dark .rp-rank li::before{background:rgba(142,182,155,.14)}
 .report-overview-footer{border-top:0;padding:16px 18px;border-radius:22px;background:var(--surface)}
 .rp-cols b{font-style:normal}.rp-cols i{font-style:normal}
+
+/* Moving a recipe to another category (2026-12-08): the recipe follows the pointer as a small chip,
+   and the category under it gets a soft outline. */
+.rc-drag-ghost{position:fixed;left:0;top:0;z-index:10000;pointer-events:none;display:flex;align-items:center;gap:10px;max-width:240px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;font-size:.9375rem;box-shadow:0 12px 36px rgba(0,0,0,.2);margin:-26px 0 0 -30px;will-change:transform}
+.rc-drag-ghost .rc-thumb{width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden}
+.rc-drag-ghost .rc-thumb img{width:100%;height:100%;object-fit:cover}
+.rc-drag-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.rc-drag-on,html.rc-drag-on *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.rc-dragging{opacity:.35;transition:opacity 160ms ease}
+.rc-group{border-radius:var(--r-card);transition:background-color 160ms ease,box-shadow 160ms ease}
+.rc-group.rc-drop{background:color-mix(in srgb,var(--accent-strong) 8%,transparent);box-shadow:0 0 0 2px var(--accent-strong)}
+.tab-pill.rc-drop{box-shadow:0 0 0 2px var(--accent-strong);transform:scale(1.06)}
+.rc-move-opt small{color:var(--ink-soft);font-size:.8125rem;font-weight:400}
+@media (prefers-reduced-motion:reduce){.tab-pill.rc-drop{transform:none}}
+
+/* Profit by recipe, P1 bars (2026-12-08, Rozh's pick) */
+.rc-psum2{background:var(--surface);border-radius:var(--r-card);padding:20px 22px 18px;margin-bottom:16px;display:grid;gap:12px}
+.rc-psum-big b{display:block;font-size:3.25rem;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rc-psum-big span{display:block;margin-top:6px;color:var(--ink-soft);font-size:.9375rem}
+.rc-pstrip{display:flex;gap:3px;height:12px;border-radius:999px;overflow:hidden}
+.rc-pstrip i,.rc-plegend i{display:block;background:#34C759}
+.rc-pstrip i.low,.rc-plegend i.low{background:#FF9F0A}
+.rc-pstrip i.mid,.rc-plegend i.mid{background:#A7DCB5}
+.rc-plegend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.8125rem;color:var(--ink-soft)}
+.rc-plegend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rc-plegend i{width:9px;height:9px;border-radius:50%}
+.rc-plist .rc-prow{align-items:flex-start;padding-block:14px}
+.rc-prow-main{flex:1;min-width:0;display:grid;gap:7px}
+.rc-prow-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.rc-prow-top .rc-rrow-name{font-weight:600}
+.rc-plist .rc-ppct{background:none!important;padding:0;min-width:0;font-size:.9375rem}
+.rc-pbar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--fill)}
+.rc-pbar i{display:block;height:100%}
+.rc-pbar-cost{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.rc-pbar-keep.green{background:#34C759}.rc-pbar-keep.amber{background:#FF9F0A}.rc-pbar-keep.red{background:#FF3B30}
+.rc-prow-meta{display:flex;justify-content:space-between;gap:10px;font-size:.8125rem;color:var(--ink-soft);white-space:nowrap}
+.rc-prow-meta span{overflow:hidden;text-overflow:ellipsis}
+
+/* Top bar Ask button, T1 (2026-12-08): a white pill, one rainbow sparkle centred, dark "Ask". A white
+   circle with the sparkle on narrow screens. */
+.rico-top.rico-top-g{background:#fff;color:#1F1F1F;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06)}
+.rico-top.rico-top-g .gspark{width:20px;height:20px;display:block;flex:none}
+html.dark .rico-top.rico-top-g{background:#2A2B2E;color:#F1F3F4;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+@media (min-width:960px){
+  .topbar-actions .rico-top.rico-top-g{background:#fff;color:#1F1F1F;padding:0 16px 0 12px;gap:8px;height:36px;border-radius:18px}
+  html.dark .topbar-actions .rico-top.rico-top-g{background:#2A2B2E;color:#F1F3F4}
+  .rico-top.rico-top-g .rico-top-word{font-weight:600}
+  @media (hover:hover){.topbar-actions .rico-top.rico-top-g:hover{background:#F1F3F4}html.dark .topbar-actions .rico-top.rico-top-g:hover{background:#333438}}
+}
+
+/* Gemini home (2026-12-08, Rozh's picks: C's hero and gradient box, E's switch and plain questions) */
+html .rico-intro.g-intro>.rico-hello.g-hello{gap:14px;padding:4px 6px 6px;align-items:center;text-align:center;margin-top:0}
+.g-hero{position:relative;width:56px;height:56px;display:grid;place-items:center}
+.g-hero::before{content:"";position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(circle,rgba(155,114,203,.16),transparent 65%);pointer-events:none}
+.g-hero .gspark{width:56px;height:56px;display:block;position:relative}
+html .rico-intro.g-intro .rico-hello h2.g-hi{font-size:clamp(1.9rem,6vw,2.6rem);font-weight:500;letter-spacing:-.02em;line-height:1.1;margin:0;
+  background:linear-gradient(74deg,#4285F4 0%,#9B72CB 45%,#D96570 85%);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.08em}
+html .rico-intro.g-intro .rico-comp-spot>.rico-composer,html .rico-composer#ricoComposer{border:1.5px solid transparent;
+  background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(74deg,#4285F4,#9B72CB,#D96570) border-box;
+  -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 8px 28px rgba(66,133,244,.10)}
+.g-seg{order:3;display:flex;width:max-content;margin:2px auto 4px;padding:3px;border-radius:999px;background:var(--fill);gap:2px}
+.g-seg button{border:0;background:none;font:inherit;font-size:.875rem;color:var(--ink-soft);padding:7px 16px;border-radius:999px;cursor:pointer;min-height:34px}
+.g-seg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+html .rico-intro.g-intro>.rico-chips.g-chips{order:4;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;width:100%;max-width:640px;margin:6px auto 0;overflow:visible;max-height:none}
+html .rico-intro.g-intro .g-chips .rico-chip{width:100%;min-height:44px;padding:8px 10px;border-radius:12px;background:none;box-shadow:none;border:0;justify-content:flex-start;text-align:start;gap:14px;font-size:.9375rem;font-weight:400;color:var(--ink)}
+html .rico-intro.g-intro .g-chips .rico-chip-ic{width:20px;height:20px;flex:none;background:none;color:var(--ink-soft);display:grid;place-items:center}
+html .rico-intro.g-intro .g-chips .rico-chip-ic svg{width:18px;height:18px}
+html .rico-intro.g-intro .g-chips .rico-chip-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (hover:hover){html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}}
+.rico-intro.g-intro>.rico-inbox{order:5}
+@media (max-width:700px){
+  html .rico-intro.g-intro>.rico-hello.g-hello{margin-top:auto;align-items:center;text-align:center}
+  .g-hero,.g-hero .gspark{width:44px;height:44px}
+  html .rico-intro.g-intro .g-chips .rico-chip{min-height:40px;font-size:.9375rem;padding:6px 8px}
+}
+/* Gemini home on a computer: the big gradient "Hello"; on a phone (Rozh's Gemini phone screenshot):
+   the sparkle and one plain line in the middle, the Chat / Scheduled switch just over the message box,
+   a soft blue glow at the bottom, and no question cards. */
+.g-ask{display:none}
+@media (max-width:959px){
+  html .rico-intro.g-intro>.rico-chips.g-chips{display:none}
+  html .rico-intro.g-intro>.rico-hello.g-hello{order:1;margin:auto 0;padding:0 12px;gap:18px;align-items:center;text-align:center}
+  html .rico-intro.g-intro .rico-hello h2.g-hi{display:none}
+  html .rico-intro.g-intro .rico-hello p.g-ask{display:block;margin:0;font-size:1.75rem;line-height:1.2;font-weight:400;letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
+  .g-hero,.g-hero .gspark{width:40px;height:40px}
+  .g-hero::before{display:none}
+  html .rico-intro.g-intro>.g-seg{order:3;margin:auto auto 10px}
+  html .rico-intro.g-intro>.rico-inbox{order:0;margin:0 0 8px}
+  html .rico-page.empty:has(.g-intro){background:radial-gradient(120% 45% at 50% 100%,rgba(49,98,230,.20),transparent 70%)}
+  html.dark .rico-page.empty:has(.g-intro){background:radial-gradient(120% 45% at 50% 100%,rgba(38,72,190,.45),transparent 70%)}
+  html .rico-composer#ricoComposer{border:1px solid rgba(66,133,244,.35);background:#EEF3FD;box-shadow:0 6px 22px rgba(49,98,230,.14)}
+  html.dark .rico-composer#ricoComposer{border-color:rgba(120,150,255,.28);background:#1E3378}
+  html.dark .rico-composer#ricoComposer textarea::placeholder{color:rgba(220,228,255,.7)}
+}
+/* The + menu (2026-12-08, like Gemini's): opens from the + button; Photo, then the tools in small groups
+   split by a line; a picked tool has a tick on the left and its short line under the name. */
+.rico-composer .rico-plus-btn{width:36px;height:36px;padding:0;border-radius:50%;display:inline-grid;place-items:center;flex:none;background:transparent;border:0;color:var(--ink)}
+.rico-composer .rico-plus-btn svg{width:22px;height:22px;display:block}
+.rico-composer .rico-plus-btn[aria-expanded="true"]{background:var(--fill)}
+@media (hover:hover){.rico-composer .rico-plus-btn:hover{background:var(--fill)}}
+.rico-tools-menu.rico-plus-menu{padding:6px;border-radius:18px;background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.22)}
+html.dark .rico-tools-menu.rico-plus-menu{background:#1E1F22}
+.rico-plus-menu .rico-tools-list{display:block;padding:0}
+.rico-plus-menu .rico-tool-row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px 6px 4px;border:0;border-radius:10px;background:none;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
+.rico-plus-menu .rico-tool-row.hl,.rico-plus-menu .rico-tool-row:hover{background:var(--fill)}
+.rico-plus-menu .rico-plus-check{width:18px;flex:none;display:grid;place-items:center;color:var(--ink)}
+.rico-plus-menu .rico-tool-ic{width:20px;height:20px;flex:none;display:grid;place-items:center;background:none;color:var(--ink)}
+.rico-plus-menu .rico-tool-ic svg{width:18px;height:18px}
+.rico-plus-menu .rico-tool-tx{display:flex;flex-direction:column;min-width:0}
+.rico-plus-menu .rico-tool-tx b{font-weight:400;font-size:.9375rem}
+.rico-plus-menu .rico-tool-tx small{font-size:.8125rem;color:var(--ink-soft)}
+.rico-plus-sep{height:1px;margin:6px 10px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+html .rico-plus-menu .rico-tool-row .rico-tool-ic{background:none!important;color:var(--ink)!important;border-radius:0}
+/* Top corner on Gemini's screen: Temporary chat and New chat in one small pill (2026-12-08). */
+.g-corner{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);flex:none}
+.g-corner-btn{width:34px;height:34px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.g-corner-btn svg{width:19px;height:19px;display:block}
+.g-corner-btn.on{background:var(--ink);color:var(--surface)}
+@media (hover:hover){.g-corner-btn:not(.on):hover{background:var(--fill)}}
+html.dark .g-corner{background:#1E1F22}
+html .rico-intro.g-intro .rico-hello h2.g-temp-t{margin:0;font-size:clamp(1.6rem,5vw,2.2rem);font-weight:500;color:var(--ink)}
+html .rico-intro.g-intro .rico-hello p.g-temp-s{display:block;margin:0;color:var(--ink-soft);font-size:.9375rem}
+@media (max-width:959px){html .rico-intro.g-intro .rico-hello h2.g-temp-t{display:block;font-size:1.6rem}}
+/* Gemini's screen (2026-12-08, Rozh): no dollar rate or streak in its top bar; Temporary chat and New
+   chat only there. The message box is plain like Gemini's, no rainbow edge. */
+.g-corner{display:none}
+#app[data-screen="assistant"] .g-corner{display:inline-flex}
+#app[data-screen="assistant"] .topbar .fx-chip,#app[data-screen="assistant"] .topbar .streak-chip,#app[data-screen="assistant"] .topbar .tb-glass{display:none!important}
+html .rico-intro.g-intro .rico-comp-spot>.rico-composer,html .rico-composer#ricoComposer{border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:var(--surface);box-shadow:0 6px 24px rgba(0,0,0,.08)}
+html.dark .rico-intro.g-intro .rico-comp-spot>.rico-composer,html.dark .rico-composer#ricoComposer{background:#1E1F23;border-color:rgba(255,255,255,.12);box-shadow:none}
+@media (max-width:959px){
+  html .rico-composer#ricoComposer{background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+  html.dark .rico-composer#ricoComposer{background:#1E1F23;border-color:rgba(255,255,255,.12)}
+}
+
+/* ===== Gemini look, whole screen (2026-12-08, Rozh's screenshots of Gemini): soft and calm ===== */
+html{--g-page:#FFFFFF;--g-card:#F0F4F9;--g-line:rgba(0,0,0,.08);--g-hover:rgba(0,0,0,.05);--g-on:#DDE3EA;--g-bubble:#E9EEF6;--g-box:#FFFFFF;--g-pop:#FFFFFF}
+html.dark{--g-page:#131314;--g-card:#1B1C1D;--g-line:rgba(255,255,255,.10);--g-hover:rgba(255,255,255,.06);--g-on:#2A2B2E;--g-bubble:#2A2B2E;--g-box:#1E1F20;--g-pop:#1E1F20}
+@media (min-width:960px){
+  html.rico-mode body,html.rico-mode #app,html.rico-mode #app .content{background:var(--g-page)}
+  /* The sidebar: a floating rounded card */
+  html.rico-mode #app>.rico-side{margin:12px;height:calc(100dvh - 24px);top:12px;border-radius:24px;border:1px solid var(--g-line);background:var(--g-card);padding:14px 10px 10px}
+  html.rico-mode #app>.rico-side>.side-toggle{position:static}
+  .g-side-head{display:flex;align-items:center;gap:2px;margin:0 0 10px;padding:0 0 0 2px}
+  .rico-back.g-side-brand{flex:1;min-width:0;margin:0;height:40px;gap:10px;padding:0 8px 0 4px;font:500 1.25rem/1 var(--font);color:var(--ink)}
+  .rico-back.g-side-brand>svg:first-child{width:16px;height:16px;margin-inline-end:-4px}
+  .rico-back.g-side-brand .gspark{width:22px;height:22px;flex:none}
+  .g-side-ic{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink-soft);cursor:pointer;padding:0;flex:none}
+  .g-side-ic svg{width:19px;height:19px}
+  .rico-side-actions{gap:1px;margin-bottom:22px}
+  .rico-side-item,.rico-side-chat{height:40px;border-radius:999px;padding:0 14px;font-size:.9375rem}
+  .rico-side-item svg{color:var(--ink)}
+  .rico-side-item.on,.rico-side-chat.on{background:var(--g-on);font-weight:500}
+  .rico-side-label{padding:0 14px 8px;font-size:.875rem;font-weight:500;color:var(--ink-soft)}
+  .rico-side-foot{border-top:0;padding-top:4px}
+  .rico-side-avatar{background:#2F5D4C;color:#fff}
+  @media (hover:hover){.g-side-ic:hover,.rico-side-item:not(.on):hover,.rico-side-chat:not(.on):hover,.rico-back.g-side-brand:hover{background:var(--g-hover)}}
+}
+/* The top bar on Gemini's screen: only the small round group and the picture */
+#app[data-screen="assistant"] .topbar #ricoTopBtn{display:none}
+.g-corner{background:var(--g-card);border:1px solid var(--g-line);padding:4px}
+.g-corner-btn{width:36px;height:36px;color:var(--ink)}
+.g-corner-btn.on{background:var(--g-on);color:var(--ink)}
+/* The chat: my message in a soft grey pill on the end side; Gemini's answer as plain text, wide */
+html .rico-msg.me .rico-bubble{background:var(--g-bubble)!important;color:var(--ink)!important;border-radius:24px!important;padding:12px 20px!important;box-shadow:none!important;font-size:1rem;line-height:1.5}
+html .rico-msg.bot .rico-bubble{background:none!important;box-shadow:none!important;padding:0!important;font-size:1rem;line-height:1.65}
+html .rico-msg.bot>.rico-bot{display:none}
+html .rico-response-actions{gap:4px;margin-top:10px}
+html .rico-response-actions button{width:34px;height:34px;border-radius:50%;color:var(--ink-soft);background:none}
+@media (hover:hover){html .rico-response-actions button:hover{background:var(--g-hover);color:var(--ink)}}
+/* The message box: one calm rounded box, placeholder on top, + at the bottom start */
+html .rico-composer#ricoComposer,html .rico-intro.g-intro .rico-comp-spot>.rico-composer{background:var(--g-box)!important;border:1px solid var(--g-line)!important;box-shadow:0 2px 10px rgba(0,0,0,.06)!important;border-radius:28px!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dark .rico-composer#ricoComposer,html.dark .rico-intro.g-intro .rico-comp-spot>.rico-composer{border-color:rgba(255,255,255,.14)!important;box-shadow:none!important}
+@media (min-width:960px){
+  html .rico-composer#ricoComposer{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"tx tx tx" "plus pills send";align-items:center;padding:14px 12px 10px 14px;row-gap:8px;min-height:116px}
+  html .rico-composer#ricoComposer textarea{grid-area:tx;padding:4px 8px;font-size:1.0625rem}
+  html .rico-composer#ricoComposer .rico-plus-btn{grid-area:plus}
+  html .rico-composer#ricoComposer .rico-tool-pills{grid-area:pills;min-width:0}
+  html .rico-composer#ricoComposer .rico-send{grid-area:send}
+  html .rico-composer#ricoComposer .rico-photo-chip{grid-area:pills}
+}
+html .rico-composer .rico-send{width:40px;height:40px;border-radius:50%}
+/* Phone: the box lines its buttons up at the bottom, so the smaller + is lifted to share Send's middle */
+@media (max-width:959px){html .rico-composer#ricoComposer .rico-plus-btn{margin-bottom:2px}}
+/* The + popup: like Gemini's, rows with outline icons, a tick column, thin lines between groups */
+html .rico-tools-menu.rico-plus-menu{background:var(--g-pop);border:1px solid var(--g-line);border-radius:20px;padding:8px 6px;box-shadow:0 12px 40px rgba(0,0,0,.28);width:min(300px,calc(100vw - 16px))!important}
+html .rico-plus-menu .rico-tools-list{max-height:none;overflow-y:auto}
+html .rico-plus-menu .rico-tool-row{min-height:44px;padding:8px 14px 8px 6px;gap:12px;border-radius:12px}
+html .rico-plus-menu .rico-tool-row .rico-tool-ic svg{width:20px;height:20px;stroke-width:1.7}
+html .rico-plus-menu .rico-tool-tx b{font-size:1rem;font-weight:400;line-height:1.3}
+html .rico-plus-menu .rico-tool-tx small{font-size:.875rem;line-height:1.3}
+html .rico-plus-menu .rico-plus-check{width:20px}
+html .rico-plus-menu .rico-plus-check svg{width:18px;height:18px}
+html .rico-plus-sep{margin:6px 12px 6px 44px;background:var(--g-line)}
+@media (hover:hover){html .rico-plus-menu .rico-tool-row:hover{background:var(--g-hover)}}
+html .rico-plus-menu .rico-tool-row.hl:not(:hover){background:none}
+@media (prefers-reduced-motion:no-preference){html .rico-tools-menu.rico-plus-menu{animation:gPop .16s cubic-bezier(.2,.8,.2,1) both;transform-origin:top left}
+  @keyframes gPop{from{opacity:0;transform:scale(.97) translateY(-4px)}to{opacity:1;transform:none}}}
+/* Cost over time, steps (2026-12-08) */
+.rc-trend-plot{height:110px;margin:4px 6px 0 0}
+.rc-trend-plot .rc-trend-line{stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rc-trend-plot .rc-trend-mark{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 2px currentColor}
+.rc-trend-plot .rc-trend-dot{width:10px;height:10px;right:-5px;margin-top:-5px;box-shadow:0 0 0 3px var(--surface)}
+.rc-trend-axis{margin-top:8px;font-size:.75rem}
+.rc-trend-why{display:grid;gap:2px;margin-top:14px;padding-top:6px}
+.rc-tr-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0}
+.rc-tr-row+.rc-tr-row{border-top:.5px solid var(--line)}
+.rc-tr-day{font-size:.8125rem;color:var(--ink-soft);white-space:nowrap}
+.rc-tr-main{display:flex;flex-direction:column;min-width:0}
+.rc-tr-main b{font-weight:600;font-size:.9375rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-tr-main small{font-size:.8125rem;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-tr-eff{font-size:.8125rem;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rc-tr-eff.up{color:#D70015;background:color-mix(in srgb,#D70015 10%,transparent)}
+.rc-tr-eff.down{color:#1F8A4C;background:color-mix(in srgb,#1F8A4C 12%,transparent)}
+html.dark .rc-tr-eff.up{color:#FF6961}html.dark .rc-tr-eff.down{color:#4CD98A}

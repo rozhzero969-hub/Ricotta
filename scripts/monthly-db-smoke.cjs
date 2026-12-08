@@ -57,7 +57,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await db.exec(`update app_wipe set next_wipe='2026-12-05';
   insert into app_rico_chats(id,account,title,messages,updated_at) values('11111111-1111-4111-8111-111111111111','rozha','old','[]','2026-09-01T00:00:00Z'),('22222222-2222-4222-8222-222222222222','rozha','new','[]','2026-11-10T00:00:00Z');
   select app_internal_monthly_cleanup('2026-12-05T12:00:00Z');`);
- assert.deepEqual((await q('select title from app_rico_chats')).map(r=>r.title),['new'],'Ricotta Assistant chats go on the wipe day too');
+ assert.deepEqual((await q('select title from app_rico_chats')).map(r=>r.title),['new'],'Gemini chats go on the wipe day too');
  await db.exec("delete from app_rico_chats; update app_wipe set next_wipe='2030-01-01', last_wipe=null;");
  await db.exec("drop trigger fail_record on app_audit_events; insert into app_devices(id,logged_in) values('device',true); insert into app_sessions(token_hash,device_id,expires_at,account) values('hash','device',now()+interval '1 day','rozha');");
  // Transfers is gone: its list, its functions and its role.
@@ -103,7 +103,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await db.exec("select app_internal_streak_unhit('2026-10-09');");
  assert.deepEqual((await q("select count, to_char(last_day,'YYYY-MM-DD') as day from app_streak"))[0],{count:1,day:'2026-10-08'},'undoing the only order of a day takes the day back');
  assert.equal((await streak("app_internal_streak_hit('2026-10-11')")).count,1,'a missed day starts again');
- assert.deepEqual(await streak("app_internal_streak_recover('2026-10-11')"),{ok:true,best:2,count:2},'Ricotta Assistant brings the lost days back');
+ assert.deepEqual(await streak("app_internal_streak_recover('2026-10-11')"),{ok:true,best:2,count:2},'Gemini brings the lost days back');
  // Undo: whoever sent an order can take it back for 15 minutes; Rozha can delete any order.
  await db.exec("insert into app_orders(id,status,created_at,sent_at,created_by,sent_by) values('fresh','sent',now(),now(),'yunis','yunis'),('older','sent',now()-interval '20 minutes',now()-interval '20 minutes','yunis','yunis');");
  await db.exec("select app_internal_delete_order('fresh','yunis','device');");
@@ -309,26 +309,26 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await db.exec("update app_suppliers set phone='0750 111 2222' where id='sup-1';");
  await db.exec(`select app_internal_catalog_change('suppliers','sup-1','{"id":"sup-1","name":"Main market"}'::jsonb,'rozha','r-phone');`);
  assert.deepEqual((await q("select name,phone from app_suppliers where id='sup-1'"))[0],{name:'Main market',phone:'0750 111 2222'});
- // Ricotta Assistant's usage by kind, for Rozha only.
+ // Gemini's usage by kind, for Rozha only.
  for(const model of ['pending:chat','pending:transcribe','pending:transfer']) await db.exec(`select app_internal_reserve_assistant('y-phone','yunis','${model}',50,100);`);
  await assert.rejects(db.exec("insert into app_assistant_usage(device_id,account,model,kind) values('y-phone','yunis','m','image');"),/kind_check/);
  await assert.rejects(q("select app_internal_rico_usage('yunis',now()-interval '1 day')"),/Forbidden/);
  const rico=(await q("select app_internal_rico_usage('rozha',now()-interval '1 day') as r"))[0].r;
  assert.deepEqual([rico.kinds,rico.people,rico.thisHour],[{chat:1,voice:1,transfer:1},{yunis:3},3]);
- // How each of Ricotta Assistant's AIs answered last: one row per AI, server only.
+ // How each of Gemini's AIs answered last: one row per AI, server only.
  await db.exec("insert into app_ai_status(provider,state) values('anthropic','no_funds') on conflict (provider) do update set state=excluded.state;");
  await db.exec("insert into app_ai_status(provider,state) values('anthropic','working') on conflict (provider) do update set state=excluded.state;");
  assert.deepEqual(await q("select provider,state from app_ai_status"),[{provider:'anthropic',state:'working'}]);
  await assert.rejects(db.exec("insert into app_ai_status(provider,state) values('openai','working');"),/provider_check/);
  await assert.rejects(db.exec("insert into app_ai_status(provider,state) values('groq','sleepy');"),/state_check/);
  assert.equal((await q("select has_table_privilege('anon','app_ai_status','select') as a, has_table_privilege('authenticated','app_ai_status','select') as b"))[0].a,false,'the browser cannot read AI states');
- // Ricotta Assistant's own orders (TEST): kept apart from the kitchen's orders, server only.
+ // Gemini's own orders (TEST): kept apart from the kitchen's orders, server only.
  await db.exec(`insert into app_rico_orders(account,supplier_id,supplier_name,lines,reason,status,message_ids) values('rozha','sup-1','Bakery','[{"name":"Bread","qty":24,"unit":"piece"}]','usual amounts','sent','{wamid.1}');`);
- assert.deepEqual((await q("select status,test from app_rico_orders"))[0],{status:'sent',test:true},'Ricotta Assistant orders are test orders by default');
+ assert.deepEqual((await q("select status,test from app_rico_orders"))[0],{status:'sent',test:true},'Gemini orders are test orders by default');
  await assert.rejects(db.exec("insert into app_rico_orders(account,supplier_name,lines,status) values('rozha','Bakery','[]','sent');"),/lines_check/,'an order needs lines');
  await assert.rejects(db.exec(`insert into app_rico_orders(account,supplier_name,lines,status) values('rozha','Bakery','[{"qty":1}]','queued');`),/status_check/);
  assert.equal((await q("select has_table_privilege('authenticated','app_rico_orders','select') as a"))[0].a,false,'the browser cannot read them');
- // F09/F10: Ricotta Assistant's sends are written down and their slots reserved in one locked step.
+ // F09/F10: Gemini's sends are written down and their slots reserved in one locked step.
  const reserve=async(key,parts=1)=>(await q(`select app_internal_rico_send_reserve('rozha','${key.padEnd(64,'0')}','sup-1','Bakery','[{"name":"Bread","qty":1,"unit":"piece"}]','usual','[TEST] Bakery',${parts},20) as r`))[0].r;
  await db.exec("delete from app_rico_orders;");
  const first=await reserve('a');
@@ -358,7 +358,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  const ai=(await q("select app_internal_ai_usage(now()-interval '1 day') as r"))[0].r;
  assert.deepEqual(ai.anthropic,{calls:0,input:100,output:0},'a failed try counts its tokens but not a reply');
  assert.equal(ai.gemini.calls,2,'the answered try and the voice message are Gemini');
- // Ricotta Assistant's test orders follow the wipe day: nothing on an ordinary night, older than 60 days on the day.
+ // Gemini's test orders follow the wipe day: nothing on an ordinary night, older than 60 days on the day.
  await db.exec(`insert into app_rico_orders(account,supplier_name,lines,status,created_at) values
    ('rozha','Old','[{"name":"x","qty":1,"unit":"kg"}]','sent',now()-interval '61 days'),('rozha','Recent','[{"name":"x","qty":1,"unit":"kg"}]','sent',now()-interval '59 days');`);
  await db.exec("select app_internal_cleanup();");
@@ -436,5 +436,5 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await db.exec('select app_internal_cleanup();');
  // Exercise schema-only restore to another empty database, without business data.
  const restored=new PGlite({extensions:{pgcrypto}});await restored.exec('create role anon;create role authenticated;create role service_role;');await restored.exec(fs.readFileSync('supabase/baseline.sql','utf8'));for(const sql of migrations) await restored.exec(sql);await restored.close();
- await db.close();console.log('Database smoke: PASS (every migration, PIN change, month boundary, retained October data, cascades, audit rollback, logout, chat ownership, idempotent orders, streak, undo window, permissions, leftovers removed, workplace item list, security log, roles, problem reports, time in the app by day, week and month, live change signals, one-name units, last ordered (and Undo keeps it), edits that change only the fields sent, Ricotta Assistant usage, Ricotta Assistant send reservations (duplicates, hourly limit), no extra time for bursts, usage batches counted once, 90-day clean-up, AI totals per try, Health Check, schema restore)');
+ await db.close();console.log('Database smoke: PASS (every migration, PIN change, month boundary, retained October data, cascades, audit rollback, logout, chat ownership, idempotent orders, streak, undo window, permissions, leftovers removed, workplace item list, security log, roles, problem reports, time in the app by day, week and month, live change signals, one-name units, last ordered (and Undo keeps it), edits that change only the fields sent, Gemini usage, Gemini send reservations (duplicates, hourly limit), no extra time for bursts, usage batches counted once, 90-day clean-up, AI totals per try, Health Check, schema restore)');
 })().catch(e=>{console.error(e);process.exitCode=1});

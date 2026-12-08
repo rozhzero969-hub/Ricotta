@@ -1,4 +1,4 @@
-// Ricotta Assistant's reminder messages: when a reminder is saved, Ricotta Assistant writes the note it will send, in English,
+// Gemini's reminder messages: when a reminder is saved, Gemini writes the note it will send, in English,
 // Kurdish and Arabic, so it reads like a message from him and not the words that were typed. Written once
 // (Claude Haiku first, then Gemini), checked, and stored with the routine; null keeps the plain words.
 import { config } from "./assistant.ts";
@@ -6,7 +6,7 @@ import { config } from "./assistant.ts";
 const TIMEOUT_MS = 9_000;
 type Words = { en: string; ku: string; ar: string };
 
-const PROMPT = (text: string, kind: string) => `You write the push notification Ricotta Assistant (a friendly restaurant assistant in Erbil, Iraq) sends when a ${kind === "ask" ? "scheduled question" : "reminder"} comes due.
+const PROMPT = (text: string, kind: string) => `You write the push notification Gemini (a friendly restaurant assistant in Erbil, Iraq) sends when a ${kind === "ask" ? "scheduled question" : "reminder"} comes due.
 What the person asked to be reminded about: """${text}"""
 Write one short, warm, natural message to them, like a helpful colleague, in second person. Say what to do, clearly. Keep names, numbers and supplier or item names exactly as given.
 Return JSON only: {"en": "...", "ku": "...", "ar": "..."} where en is English, ku is Kurdish Sorani in Arabic script, ar is Arabic.

@@ -1,4 +1,4 @@
-// Ricotta Assistant's tools for Ricotta Restaurant's stock, prices, spending and transfers (supabase/functions/api/rico-tools.ts):
+// Gemini's tools for Ricotta Restaurant's stock, prices, spending and transfers (supabase/functions/api/rico-tools.ts):
 // the numbers come from the real rows, people without the role get no_access and nothing is read, and
 // propose_transfer_draft only ever saves a DRAFT for the person (never sends, approves or moves).
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ const tables = {
     { id: 'r1', status: 'saved', supplier: 'Dairy Co', invoice: '1', currency: 'IQD', rate: null, delivery: 0, saved_at: day(1), created_at: day(1), mode: 'real', lines: [{ item: 'Mozzarella - پەنیری مۆزارێلا', unit: 'کیلۆ', qty: 2, cost: 12000 }] },
     { id: 'r2', status: 'saved', supplier: 'Dairy Co', invoice: '2', currency: 'IQD', rate: null, delivery: 0, saved_at: day(5), created_at: day(5), mode: 'real', lines: [{ item: 'Mozzarella - پەنیری مۆزارێلا', unit: 'کیلۆ', qty: 3, cost: 10000 }] },
     { id: 'r3', status: 'saved', supplier: 'Dairy Co', invoice: '3', currency: 'IQD', rate: null, delivery: 0, saved_at: day(2), created_at: day(2), mode: 'practice', lines: [{ item: 'Mozzarella - پەنیری مۆزارێلا', unit: 'کیلۆ', qty: 9, cost: 99000 }] },
-    { id: 'r4', status: 'problem', supplier: 'Veg', invoice: '4', currency: 'IQD', problem: 'Ricotta Assistant could not find the supplier', saved_at: null, created_at: day(0), updated_at: day(0), created_by: 'rozha', mode: 'real', lines: [] },
+    { id: 'r4', status: 'problem', supplier: 'Veg', invoice: '4', currency: 'IQD', problem: 'Gemini could not find the supplier', saved_at: null, created_at: day(0), updated_at: day(0), created_by: 'rozha', mode: 'real', lines: [] },
   ],
   app_rr_transfers: [
     { id: 't1', status: 'moved', from_zone: 'Main Storage', to_zone: 'Pizza', moved_at: day(1), created_at: day(1), mode: 'real', lines: [{ item: 'Mozzarella - پەنیری مۆزارێلا', unit: 'کیلۆ', qty: 1 }] },
@@ -41,7 +41,7 @@ const db = { from(table) {
 const rozha = () => ({ account: 'rozha', can: { receipts: true, transfers: true, history: true, record: true }, items: [] });
 const yunis = () => ({ account: 'yunis', can: { receipts: false, transfers: false }, items: [] });
 
-// Stock: from the stock Ricotta Assistant read, in the counting unit, only storages that have some.
+// Stock: from the stock Gemini read, in the counting unit, only storages that have some.
 const s = await rt.stockLevels(db, rozha(), { item: 'mozzarella' });
 assert.equal(s.item, 'Mozzarella - پەنیری مۆزارێلا');
 assert.deepEqual(s.storages, [{ storage: 'Main Storage', qty: 10, unit: 'کیلۆ' }, { storage: 'Pizza', qty: 2, unit: 'کیلۆ' }]);
@@ -67,7 +67,7 @@ assert.equal(pc.changes[0].change_pct, 20);
 // What needs a person: the stopped receipt, in plain words.
 const na = await rt.needsAttention(db, rozha());
 assert.equal(na.receipts.length, 1);
-assert.match(na.receipts[0].why, /^Stopped: Ricotta Assistant could not find the supplier/);
+assert.match(na.receipts[0].why, /^Stopped: Gemini could not find the supplier/);
 
 // Roles: without Receipts or Transfers every tool says no_access.
 for (const [fn, args] of [[rt.stockLevels, { item: 'x' }], [rt.priceHistory, { item: 'x' }], [rt.spendingSummary, { period: 'week' }], [rt.transfersSummary, { period: 'week' }], [rt.priceChanges, {}], [rt.needsAttention, undefined]]) {
@@ -95,7 +95,7 @@ for (const k of ['approved_by', 'approved_at', 'sent_at', 'moved_at']) assert.eq
 assert.equal(events.at(-1).proposal.kind, 'transfer_draft');
 await rt.proposeTransferDraft(db, w, { from: 'Main Storage', to: 'Minibar', lines: [{ item: 'Carrot', qty: 1 }] }, () => {});
 assert.equal((await rt.proposeTransferDraft(db, w, { from: 'Main Storage', to: 'Pizza', lines: [{ item: 'Carrot', qty: 1 }] }, () => {})).error, 'limit', 'at most 2 drafts in one reply');
-// Receipts are never made by Ricotta Assistant.
+// Receipts are never made by Gemini.
 assert.ok(!rt.RICO_RR_TOOLS.some(t => /receipt/i.test(t.name) && /propose|create|make/i.test(t.name)), 'no tool makes a receipt');
 // Stock search: every matching item as a card, the amount in Main Storage and where else there is some.
 const ssEv = [];
@@ -114,7 +114,7 @@ assert.equal(rrEv[0].proposal.url, 'https://pos.shaydattendance.com/inventory/le
 rt.openRicottaRestaurant(rozha(), { page: 'https://evil.example' }, e => rrEv.push(e));
 assert.equal(rrEv[1].proposal.url, 'https://pos.shaydattendance.com/inventory', 'an unknown page opens the home page, never another site');
 assert.equal(rt.openRicottaRestaurant(yunis(), { page: 'stock' }, () => {}).error, 'no_access');
-console.log('Ricotta Assistant tools PASS: stock, prices, spending, transfers, price changes and what needs a person from real rows; no_access without the role; transfer drafts are checked first and only ever saved as drafts');
+console.log('Gemini tools PASS: stock, prices, spending, transfers, price changes and what needs a person from real rows; no_access without the role; transfer drafts are checked first and only ever saved as drafts');
 
 // Distinct read-only catalog fixture with synthetic item/unit data, unrelated to real inventory.
 const stockAt = '2026-06-17T10:15:00.000Z';

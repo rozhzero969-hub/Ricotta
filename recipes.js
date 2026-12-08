@@ -2,7 +2,7 @@
    Two bottom tabs: Recipes, and Items (the app's views 'recipes' and 'recipeItems'). Ahmad adds each item
    once, linked to a stock item in Ricotta Restaurant; Items shows its last price paid in plain sizes
    (2,250 IQD / kg), A to Z. A recipe is its name, a category from a prepared list (Cakes, Smoothies...:
-   made or renamed by asking Ricotta Assistant, never typed here), its menu price, its items with amounts,
+   made or renamed by asking Gemini, never typed here), its menu price, its items with amounts,
    steps and notes. Recipes are listed by category, A to Z, each with its first photo.
    They look like the rest of the app: grouped white cards, hairline rows, the app's own buttons.
    Its cost works itself out from the last price paid for each stock item (_shared/recipe-cost.js, the
@@ -227,7 +227,7 @@ function recipeState(c){
   return {tone:'', text:rt('stNoMenuPrice')};
 }
 function recipeLetter(name){ return ([...String(name || '').trim()][0] || '?').toLocaleUpperCase(); }
-/* ---------- Categories: a prepared list (Ricotta Assistant adds and renames them; nobody types one here) ---------- */
+/* ---------- Categories: a prepared list (Gemini adds and renames them; nobody types one here) ---------- */
 const recipeCats = ()=>[...(recipeBook.data?.categories || [])].sort((a, b)=>a.name.localeCompare(b.name, state.lang));
 const recipeCat = id=>id ? (recipeBook.data?.categories || []).find(c=>c.id === id) || null : null;
 function recipePic(r, cls){
@@ -357,7 +357,7 @@ function recipeGroups(rows){
   groups.forEach(g=>g.rows.sort((a, b)=>String(a.r.name).localeCompare(String(b.r.name), state.lang)));
   return groups;
 }
-/* Ricotta Assistant with a question already written (the person sends it): the chat's own draft, so it waits there. */
+/* Gemini with a question already written (the person sends it): the chat's own draft, so it waits there. */
 function recipeAskRicoFor(text){
   const session = recipeSession();
   if(typeof ricoDraftKey === 'function') lset(ricoDraftKey(), text);
@@ -376,7 +376,7 @@ function renderRecipes(){
     if(!recipeBook.loading && !recipeBook.error) recipeLoad();
     return recipeBook.error ? `<div class="rc-page">${recipeEmpty(t('loadFailed'), '', 'rcRetry', t('retry'))}</div>` : `<div class="rc-page">${loadingLines(5)}</div>`;
   }
-  // Categories change by asking Ricotta Assistant: coming back after a while reads the book again, quietly.
+  // Categories change by asking Gemini: coming back after a while reads the book again, quietly.
   if(!recipeBook.loading && Date.now() - recipeBook.loadedAt > 15000) setTimeout(recipeLoad, 0);
   if(state.view === 'recipeItems') return `<div class="rc-page rc-items-page">${recipeIngredientsPage()}</div>`;
   if(recipeBook.editing) return recipeEditorPage();
@@ -433,7 +433,7 @@ function recipeListHtml(){
   if(!rows.length) return recipeEmpty(rt('noMatch'), rt('noMatchHint'));
   if(featureOn('recipeStack')) return recipeStackHtml(recipeGroups(rows).flatMap(g=>g.rows));
   const small = look === 'rows', cls = small ? '' : look === 'two' ? ' rc-cards rc-two' : ' rc-cards';
-  return recipeGroups(rows).map(g=>`<section class="rc-group"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
+  return recipeGroups(rows).map(g=>`<section class="rc-group" data-rc-cat="${esc(g.cat?.id || '')}"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
     <div class="rc-list${cls}">${g.rows.map(small ? recipeRow : recipeCard).join('')}</div></section>`).join('');
 }
 /* The categories that have recipes, as the app's pills (All first), when there are two or more. */
@@ -444,7 +444,7 @@ function recipeCatPills(){
   const pill = (id, label, n)=>`<button type="button" class="tab-pill${recipeBook.group === id ? ' active' : ''}" data-rc-group="${esc(id)}" aria-pressed="${recipeBook.group === id}"><span dir="auto">${esc(label)}</span><span class="tab-count">${n}</span></button>`;
   return `<div class="rc-pills" role="group" aria-label="${esc(rt('categories'))}">${pill('', rt('all'), recipes.length)}${used.map(c=>pill(c.id, c.name, recipes.filter(r=>r.data.category === c.id).length)).join('')}</div>`;
 }
-/* Ricotta Assistant, for recipes: a few questions to tap (only when Ricotta Assistant is on for this account). */
+/* Gemini, for recipes: a few questions to tap (only when Gemini is on for this account). */
 function recipeAskRico(list){
   if(!canOpen('assistant') || typeof ricoAsk !== 'function') return '';
   return `<section class="rc-ask"><h2 class="rc-ask-title">${esc(rt('askRico'))}</h2>
@@ -606,7 +606,7 @@ function recipeEditLine(l, i, cost){
     <span class="rc-eline-cost" data-rc-linecost="${i}">${cost}</span>
     <button type="button" class="rc-x" data-rc-remove="${i}" aria-label="${esc(rt('removeLine'))}">${ICON_CLOSE_SM}</button></div>`;
 }
-/* The category: one of the prepared ones, from a list. A new one is made by asking Ricotta Assistant. */
+/* The category: one of the prepared ones, from a list. A new one is made by asking Gemini. */
 function recipeCategoryField(value){
   const cats = recipeCats(), rico = canOpen('assistant') && typeof ricoAsk === 'function';
   const ask = rico ? `<button type="button" class="rc-link" data-rc-ask-cat>${esc(rt('askRicoCat'))}</button>` : '';
@@ -658,7 +658,7 @@ function recipeRefreshLive(){
   const card = document.getElementById('rcLive');
   if(card){ card.outerHTML = recipeCostCard(c, true); recipeBindWhy(); }
 }
-/* The category list again after the book was read (a category added by asking Ricotta Assistant shows at once). */
+/* The category list again after the book was read (a category added by asking Gemini shows at once). */
 function recipeRefreshCategories(){
   const box = document.getElementById('rcCatField'), r = recipeBook.editing;
   if(!box || !r || document.activeElement?.closest?.('#rcCatField')) return;
@@ -1094,9 +1094,137 @@ function recipeHold(row, open){
 }
 function recipeRowMenu(row){
   const r = recipeBook.data.recipes.find(x=>x.id === row.dataset.rcOpen);
-  if(!r) return;
+  if(!r || row.classList.contains('rc-dragging')) return;
   recipeMenu(row, [['edit', rt('edit'), ICON_EDIT, false, ()=>{ recipeBook.id = r.id; recipeEdit(r); }],
+    ...(recipeCats().length ? [['move', rt('moveTo'), ICON_RC_MOVE, false, ()=>recipeMoveSheet(r)]] : []),
     ['delete', t('delete'), ICON_DELETE, true, ()=>recipeDelete(r)]]);
+}
+
+/* ---------- Moving a recipe to another category (2026-12-08, Rozh) ----------
+   Drag it onto a category (its heading, its recipes or its pill at the top), pick one from "Move to" in
+   its menu, or ask Gemini. On a computer: press and drag. On a phone: hold until the menu
+   opens, then drag without lifting the finger. */
+const ICON_RC_MOVE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>`;
+async function recipeMoveTo(r, cat, {quiet = false} = {}){
+  const from = r.data.category || '';
+  cat = cat || '';
+  if(from === cat) return;
+  const session = recipeSession(), name = recipeCats().find(c=>c.id === cat)?.name;
+  r.data.category = cat;
+  render();
+  haptic('light');
+  const res = await api('recipes/move', {method:'PUT', body:{ids:[r.id], category:cat}});
+  if(recipeStale(session)) return;
+  if(!res.ok){
+    r.data.category = from; render();
+    toast(t('saveFailed'), 'error');
+    return;
+  }
+  for(const x of res.data?.recipes || []){
+    const i = recipeBook.data.recipes.findIndex(y=>y.id === x.id);
+    if(i >= 0) recipeBook.data.recipes[i] = {...recipeBook.data.recipes[i], ...x, data:{...recipeBook.data.recipes[i].data, ...x.data}};
+  }
+  if(!quiet) toast(cat ? rt('moved')(r.name, name || '') : rt('movedNone')(r.name), 'ok', {undo:()=>recipeMoveTo(r, from, {quiet:true})});
+}
+function recipeMoveSheet(r){
+  const cur = r.data.category || '';
+  const opt = (id, label)=>`<button type="button" class="sel-opt rc-move-opt${id === cur ? ' on' : ''}" data-rc-move="${esc(id)}" ${id === cur ? 'aria-current="true"' : ''}><span dir="auto">${esc(label)}</span>${id === cur ? `<small>${esc(rt('moveSame'))}</small>` : ''}</button>`;
+  const sheet = openKitchenSheet('rc-move-sheet', `<div class="sel-title" dir="auto">${esc(rt('moveTitle')(r.name))}</div>
+    <div class="sel-list rc-move-list">${recipeCats().map(c=>opt(c.id, c.name)).join('')}${opt('', rt('noCategory'))}</div>`, rt('moveTo'));
+  sheet.el.querySelectorAll('[data-rc-move]').forEach(b=>b.onclick = ()=>{ sheet.close(); recipeMoveTo(r, b.dataset.rcMove); });
+}
+/* The category under a point: a category's section in the list, or its pill (not "All"). */
+function recipeDropAt(x, y){
+  const el = document.elementFromPoint(x, y)?.closest?.('#rcList .rc-group[data-rc-cat], .rc-pills [data-rc-group]');
+  if(!el || el.dataset.rcGroup === '') return null;
+  return {el, cat:el.dataset.rcCat ?? el.dataset.rcGroup ?? ''};
+}
+function recipeDragStart(row){
+  const r = recipeBook.data.recipes.find(v=>v.id === row.dataset.rcOpen);
+  if(!r) return null;
+  const ghost = document.createElement('div');
+  ghost.className = 'rc-drag-ghost'; ghost.setAttribute('aria-hidden', 'true');
+  ghost.innerHTML = `${recipePic(r, 'rc-thumb')}<span dir="auto">${esc(r.name)}</span>`;
+  document.body.appendChild(ghost);
+  row.classList.add('rc-dragging');
+  document.documentElement.classList.add('rc-drag-on');
+  haptic('medium');
+  let over = null, px = 0, py = 0, raf = 0;
+  const box = document.getElementById('mainContent');
+  const scroller = ()=>box && box.scrollHeight > box.clientHeight + 4 ? box : null;
+  // Near the top or bottom edge the list scrolls, so a far category can be reached.
+  const edge = ()=>{
+    const h = window.innerHeight, zone = 70, s = py < zone ? -(zone - py) / 4 : py > h - zone ? (py - (h - zone)) / 4 : 0;
+    if(s){ const el = scroller(); if(el) el.scrollTop += s; else window.scrollBy(0, s); mark(); }
+    raf = requestAnimationFrame(edge);
+  };
+  const mark = ()=>{
+    const hit = recipeDropAt(px, py), el = hit && hit.cat !== (r.data.category || '') ? hit.el : null;
+    if(el === over) return;
+    over?.classList.remove('rc-drop');
+    over = el;
+    if(el){ el.classList.add('rc-drop'); haptic('light'); }
+  };
+  raf = requestAnimationFrame(edge);
+  return {
+    move(x, y){ px = x; py = y; ghost.style.transform = `translate3d(${x}px,${y}px,0)`; mark(); },
+    end(drop){
+      cancelAnimationFrame(raf);
+      const cat = drop && over ? (over.dataset.rcCat ?? over.dataset.rcGroup ?? '') : null;
+      over?.classList.remove('rc-drop');
+      ghost.remove(); row.classList.remove('rc-dragging');
+      document.documentElement.classList.remove('rc-drag-on');
+      if(cat !== null) recipeMoveTo(r, cat);
+    },
+  };
+}
+/* Drag only in the grouped list (the card stack swipes; its menu has "Move to"). */
+function recipeBindDrag(row){
+  if(!row.closest('.rc-group') || !recipeCats().length) return;
+  row.addEventListener('dragstart', e=>e.preventDefault());
+  // Computer: press and move a little.
+  row.addEventListener('pointerdown', e=>{
+    if(e.pointerType !== 'mouse' || e.button !== 0) return;
+    const sx = e.clientX, sy = e.clientY;
+    let drag = null;
+    const move = ev=>{
+      if(!drag && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      if(!drag){ drag = recipeDragStart(row); if(!drag) return up(); }
+      ev.preventDefault();
+      drag.move(ev.clientX, ev.clientY);
+    };
+    const up = ev=>{
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('keydown', key, true);
+      if(!drag) return;
+      drag.end(ev?.type === 'pointerup'); drag = null;
+      // The click at the end of a drag does not open the recipe.
+      const eat = c=>{ c.preventDefault(); c.stopImmediatePropagation(); };
+      window.addEventListener('click', eat, {capture:true, once:true});
+      setTimeout(()=>window.removeEventListener('click', eat, true), 300);
+    };
+    const key = ev=>{ if(ev.key === 'Escape' && drag){ ev.preventDefault(); drag.end(false); drag = null; up(); } };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('keydown', key, true);
+  });
+  // Phone: hold until the menu opens, then drag without lifting the finger.
+  let t0 = 0, sx = 0, sy = 0, tdrag = null;
+  row.addEventListener('touchstart', e=>{ if(e.touches.length !== 1) return; t0 = Date.now(); sx = e.touches[0].clientX; sy = e.touches[0].clientY; tdrag = null; }, {passive:true});
+  row.addEventListener('touchmove', e=>{
+    const p = e.touches[0];
+    if(!p) return;
+    if(!tdrag){
+      if(Date.now() - t0 < 470 || !document.getElementById('ctxLayer') || Math.hypot(p.clientX - sx, p.clientY - sy) < 10) return;
+      if(typeof closeContextMenu === 'function') closeContextMenu(); else document.getElementById('ctxLayer')?.remove();
+      tdrag = recipeDragStart(row);
+      if(!tdrag) return;
+    }
+    e.preventDefault();
+    tdrag.move(p.clientX, p.clientY);
+  }, {passive:false});
+  const tend = (e, drop)=>{ if(!tdrag) return; if(e.cancelable) e.preventDefault(); tdrag.end(drop); tdrag = null; };
+  row.addEventListener('touchend', e=>tend(e, true));
+  row.addEventListener('touchcancel', e=>tend(e, false));
 }
 function recipeIngredientMenu(row){
   const ing = recipeIngredient(row.dataset.rcIngredient);
@@ -1109,7 +1237,7 @@ function recipeIngredientMenu(row){
     }]]);
 }
 function recipeBindRows(root){
-  root.querySelectorAll('[data-rc-open]').forEach(b=>{ b.onclick = ()=>recipeOpen(b.dataset.rcOpen); recipeHold(b, recipeRowMenu); });
+  root.querySelectorAll('[data-rc-open]').forEach(b=>{ b.onclick = ()=>recipeOpen(b.dataset.rcOpen); recipeHold(b, recipeRowMenu); recipeBindDrag(b); });
   root.querySelectorAll('[data-rc-ingredient]').forEach(b=>{ b.onclick = ()=>recipeIngredientForm(b.dataset.rcIngredient); recipeHold(b, recipeIngredientMenu); });
   root.querySelectorAll('[data-rc-ask]').forEach(b=>b.onclick = ()=>{ goView('assistant'); setTimeout(()=>ricoAsk(b.dataset.rcAsk), 60); });
   recipeBindThumbs(root);
@@ -1198,8 +1326,8 @@ async function recipePhotoDelete(id){
 }
 /* Copy image (2026-12-08, Rozh): the photo goes to the clipboard as a PNG, to paste in WhatsApp or a
    document. The clipboard is asked at once, in the tap, with the picture still loading (Safari needs that). */
-function recipeCopyImage(url){
-  if(!url || !navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined'){ toast(rt('copyImageFailed'), 'error'); return; }
+function recipeCopyImage(url, name = ''){
+  if(!url){ toast(rt('copyImageFailed'), 'error'); return; }
   const png = (async()=>{
     const res = await fetch(photoSrc(url), {mode:'cors'});
     if(!res.ok) throw new Error('photo ' + res.status);
@@ -1208,14 +1336,47 @@ function recipeCopyImage(url){
     c.getContext('2d').drawImage(bmp, 0, 0);
     return await new Promise((ok, no)=>c.toBlob(b=>b ? ok(b) : no(new Error('png')), 'image/png'));
   })();
-  navigator.clipboard.write([new window.ClipboardItem({'image/png':png})])
-    .then(()=>{ haptic('success'); toast(rt('imageCopied')); })
-    .catch(e=>{ console.warn('Copy image failed', e); toast(rt('copyImageFailed'), 'error'); });
+  const done = ()=>{ haptic('success'); toast(rt('imageCopied')); };
+  const failed = e=>{ console.warn('Copy image failed', e); toast(rt('copyImageFailed'), 'error'); };
+  // In the Mac app the page can't put pictures on the clipboard: the app does it (2026-12-08).
+  const mac = window.webkit?.messageHandlers?.ricotta;
+  if(mac && document.documentElement.classList.contains('mac-shell')){
+    png.then(b=>new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); }))
+      .then(b64=>{ mac.postMessage({kind:'copy-image', png:b64}); done(); }).catch(failed);
+    return;
+  }
+  // A phone that can't copy pictures gets the share sheet with the photo (it has Copy and Save Image).
+  const share = e=>png.then(b=>{
+    const file = new File([b], (name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'recipe') + '.png', {type:'image/png'});
+    if(!navigator.canShare?.({files:[file]})) throw e;
+    return navigator.share({files:[file]});
+  }).catch(err=>{ if(err?.name !== 'AbortError') failed(err); });
+  if(!navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined'){ share(new Error('no clipboard')); return; }
+  navigator.clipboard.write([new window.ClipboardItem({'image/png':png})]).then(done).catch(share);
+}
+/* The same copy without its own messages (used before WhatsApp opens); true when the photo was copied. */
+async function recipeCopyImageQuiet(url){
+  try{
+    const res = await fetch(photoSrc(url), {mode:'cors'});
+    if(!res.ok) return false;
+    const bmp = await window.createImageBitmap(await res.blob());
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+    const b = await new Promise(ok=>c.toBlob(ok, 'image/png'));
+    if(!b) return false;
+    const mac = window.webkit?.messageHandlers?.ricotta;
+    if(mac && document.documentElement.classList.contains('mac-shell')){
+      const b64 = await new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
+      mac.postMessage({kind:'copy-image', png:b64}); return true;
+    }
+    if(!navigator.clipboard?.write || typeof window.ClipboardItem === 'undefined') return false;
+    await navigator.clipboard.write([new window.ClipboardItem({'image/png':b})]);
+    return true;
+  }catch(_){ return false; }
 }
 const recipePhotoUrl = id=>id ? recipeBook.photos?.list?.find(p=>p.id === id)?.url : (recipeBook.photos?.list?.[0]?.url || recipeBook.data?.covers?.[recipeBook.id]);
 function recipePhotoMenu(el){
   const id = el.dataset.rcPhoto;
-  recipeMenu(el, [['view', rt('viewPhoto'), ICON_SEARCH, false, ()=>recipePhotoView(id)], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl(id))], ['delete', t('delete'), ICON_DELETE, true, ()=>recipePhotoDelete(id)]]);
+  recipeMenu(el, [['view', rt('viewPhoto'), ICON_SEARCH, false, ()=>recipePhotoView(id)], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl(id), recipeCurrent()?.name || '')], ['delete', t('delete'), ICON_DELETE, true, ()=>recipePhotoDelete(id)]]);
 }
 /* Photos stay in their saved positions. Tap to view; right-click or hold for options. */
 function recipeBindPhotos(){
@@ -1265,8 +1426,8 @@ function recipeBindThumbs(root){
   root.querySelectorAll('.rc-pic img').forEach(img=>{ img.onerror = ()=>{ const b = document.createElement('b'); b.textContent = img.dataset.letter || '?'; img.replaceWith(b); }; });
 }
 /* ---------- Check all last prices (on Items) ----------
-   The last price paid for every item comes from Ricotta Restaurant's invoices: Ricotta Assistant reads them every 15
-   minutes. The button reads them now; while Ricotta Assistant reads, the page asks every few seconds how it is going,
+   The last price paid for every item comes from Ricotta Restaurant's invoices: Gemini reads them every 15
+   minutes. The button reads them now; while Gemini reads, the page asks every few seconds how it is going,
    then shows the new prices. */
 async function recipePricesLoad(){
   const session = recipeSession(), r = await api('rico-prices');
@@ -1298,7 +1459,7 @@ async function recipePricesCheck(){
   if(recipeStale(session)) return;   // signed out meanwhile: the next session starts with its own state
   recipeBook.pricesBusy = false;
   if(!r.ok){ toast(t('loadFailed'), 'error'); recipePricesDraw(); return; }
-  // The prices the server has now are taken today, whatever Ricotta Assistant answers.
+  // The prices the server has now are taken today, whatever Gemini answers.
   recipeBook.pricesForce = true;
   if(r.data.prices) recipeBook.prices = r.data.prices;
   const err = r.data.error;
@@ -1310,7 +1471,7 @@ async function recipePricesCheck(){
   recipePricesFollow();
   recipePricesDraw();
 }
-/* While Ricotta Assistant reads (asked or running), asks again every 3 seconds; when he is done, the prices load again. */
+/* While Gemini reads (asked or running), asks again every 3 seconds; when he is done, the prices load again. */
 function recipePricesFollow(){
   clearTimeout(recipeBook.pricesPoll);
   if(!recipeBook.prices?.state) return;
@@ -1331,7 +1492,7 @@ function recipePricesFollow(){
   }, 3000);
 }
 
-/* The category list in the form: picking one saves; Ask Ricotta Assistant opens Ricotta Assistant with the question written. */
+/* The category list in the form: picking one saves; Ask Gemini opens Gemini with the question written. */
 function recipeBindCategory(){
   const r = recipeBook.editing;
   const sel = document.getElementById('rcCategory');
@@ -1607,28 +1768,32 @@ function recipeBoardLink(){
   if(s.known.length < 2) return '';
   return `<button type="button" class="heading-search rc-profit-btn" id="rcMargins" aria-label="${esc(rt('marginsTitle'))}" title="${esc(rt('marginsTitle'))}">${ICON_PROFIT}${s.under ? `<i class="rc-profit-dot" aria-hidden="true"></i>` : ''}</button>`;
 }
-/* Profit by recipe (redesigned 2026-12-08): a ring with the average, then one calm row per recipe with
-   its cost and menu price and a coloured percent; the ones under the goal say the price that would reach it. */
+/* Profit by recipe (Rozh's pick P1, 2026-12-08): a big average with one strip of how many recipes are
+   under the goal, near it and well over it; then one row per recipe with a bar (grey is the cost, green
+   or orange is what is kept), its cost and menu price, and the price that would reach the goal. */
 function recipeMarginsPage(){
   const s = recipeBoardStats(), sort = recipeBook.boardSort || 'low', menu = n=>Math.ceil(n / 500) * 500;
   const tone = c=>c.margin < 0 ? 'red' : c.margin < s.min ? 'amber' : 'green';
   const sorted = [...s.known].sort((a, b)=>sort === 'high' ? b.c.margin - a.c.margin : a.c.margin - b.c.margin);
+  const pct = n=>recipeLtr(n + '%');
   const row = ({r, c})=>{
-    const keep = c.margin < s.min && c.cost > 0 && s.min < 100 ? rt('boardPriceFor')(recipeLtr(s.min + '%'), recipeMoney(menu(c.cost / (1 - s.min / 100)))) : '';
-    const sub = c.cost > 0 && r.data.price ? rt('costSells')(recipeMoney(Math.round(c.cost)), recipeMoney(r.data.price)) : '';
+    const keep = c.margin < s.min && c.cost > 0 && s.min < 100 ? rt('boardPriceFor')(pct(s.min), recipeMoney(menu(c.cost / (1 - s.min / 100)))) : '';
+    const kept = Math.max(0, Math.min(100, c.margin));
     return `<button type="button" class="rc-li rc-prow" data-rc-open="${esc(r.id)}" aria-haspopup="menu">${recipePic(r, 'rc-thumb rc-xs')}
-      <span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${sub ? `<small class="rc-li-sub">${esc(sub)}</small>` : ''}${keep ? `<small class="rc-prow-keep">${esc(keep)}</small>` : ''}</span>
-      <b class="rc-ppct ${tone(c)}">${esc(recipeLtr(c.margin + '%'))}</b></button>`;
+      <span class="rc-prow-main"><span class="rc-prow-top"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><b class="rc-ppct ${tone(c)}">${esc(pct(c.margin))}</b></span>
+      <span class="rc-pbar" aria-hidden="true"><i class="rc-pbar-cost" style="width:${100 - kept}%"></i><i class="rc-pbar-keep ${tone(c)}" style="width:${kept}%"></i></span>
+      ${c.cost > 0 && r.data.price ? `<span class="rc-prow-meta"><span>${esc(rt('costOnly')(recipeMoney(Math.round(c.cost))))}</span><span>${esc(rt('sellsOnly')(recipeMoney(r.data.price)))}</span></span>` : ''}
+      ${keep ? `<small class="rc-prow-keep">${esc(keep)}</small>` : ''}</span></button>`;
   };
-  const list = rows=>`<div class="rc-list">${rows.map(row).join('')}</div>`;
+  const list = rows=>`<div class="rc-list rc-plist">${rows.map(row).join('')}</div>`;
   const body = sort === 'cat' ? recipeGroups(sorted).map(g=>`<h3 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h3>${list(g.rows)}`).join('') : list(sorted);
-  const none = s.none.length ? `<h3 class="section-title">${esc(rt('boardNoCost'))}</h3><div class="rc-list">${s.none.map(({r, c})=>`<button type="button" class="rc-li rc-prow" data-rc-open="${esc(r.id)}">${recipePic(r, 'rc-thumb rc-xs')}<span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><small class="rc-tile-state ${recipeState(c).tone}">${esc(recipeState(c).text)}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>` : '';
-  const avg = s.avg === null ? 0 : Math.max(0, Math.min(100, s.avg)), R = 34, L = 2 * Math.PI * R;
-  const ring = `<svg class="rc-ring ${s.avg !== null && s.avg < s.min ? 'amber' : 'green'}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${R}" class="rc-ring-bg"/><circle cx="40" cy="40" r="${R}" class="rc-ring-on" stroke-dasharray="${(L * avg / 100).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 40 40)"/></svg>`;
+  const none = s.none.length ? `<h3 class="section-title">${esc(rt('boardNoCost'))}</h3><div class="rc-list">${s.none.map(({r, c})=>`<button type="button" class="rc-li rc-prow rc-prow-none" data-rc-open="${esc(r.id)}">${recipePic(r, 'rc-thumb rc-xs')}<span class="rc-li-main"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span><small class="rc-tile-state ${recipeState(c).tone}">${esc(recipeState(c).text)}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>` : '';
+  const hi = s.min + 10, low = s.known.filter(x=>x.c.margin < s.min).length, high = s.known.filter(x=>x.c.margin >= hi).length, mid = s.known.length - low - high;
+  const bands = [['low', low, rt('bandLow')(low, pct(s.min))], ['mid', mid, rt('bandMid')(mid, pct(s.min), pct(hi))], ['high', high, rt('bandHigh')(high, pct(hi))]];
   return `<div class="rc-subhead"><button type="button" class="rc-pill-btn" id="rcBack" aria-label="${esc(rt('backToRecipes'))}">${ICON_BACK}</button><h2>${esc(rt('marginsTitle'))}</h2></div>
-    <section class="rc-psum"><div class="rc-psum-ring">${ring}<b>${s.avg === null ? '–' : esc(recipeLtr(s.avg + '%'))}</b></div>
-      <div class="rc-psum-text"><span class="rc-psum-label">${esc(rt('avgProfit'))}</span><span class="rc-psum-line">${s.known.length} ${esc(rt('boardRecipes'))}</span>
-      <span class="rc-psum-line ${s.under ? 'amber' : 'green'}">${esc(s.under ? rt('boardUnderN')(s.under, recipeLtr(s.min + '%')) : rt('allOver')(recipeLtr(s.min + '%')))}</span></div></section>
+    <section class="rc-psum2"><div class="rc-psum-big"><b>${s.avg === null ? '–' : esc(pct(s.avg))}</b><span>${esc(rt('avgKept')(s.known.length))}</span></div>
+      <div class="rc-pstrip" aria-hidden="true">${bands.filter(b=>b[1]).map(([k, n])=>`<i class="${k}" style="flex:${n}"></i>`).join('')}</div>
+      <div class="rc-plegend">${bands.filter(b=>b[1]).map(([k, , label])=>`<span><i class="${k}"></i>${esc(label)}</span>`).join('')}</div></section>
     <div class="pill-seg rc-board-sort" role="radiogroup" aria-label="${esc(rt('marginsTitle'))}">${['low', 'high', 'cat'].map(v=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${sort === v}" data-rc-sort="${v}">${esc(rt('sort_' + v))}</button>`).join('')}</div>
     ${body}${none}`;
 }
@@ -1679,30 +1844,31 @@ function recipeTrend(c){
   return {points, events:top};
 }
 function recipeTrendSvg(points, dir = 'flat'){
-  // Redesign (2026-12-08, Rozh): a calm Stocks-style chart. The line gets room above and below, a soft
-  // fade under it, a dashed line at the starting cost, and the dot is drawn outside the stretched SVG so it
-  // stays round. Red when the cost went up, green when it went down, the app's green when steady.
+  // Redone (2026-12-08, Rozh: "the chart doesn't look good"): a price holds until it changes, so the
+  // line is flat steps joined by straight risers (no wobbly curves stretched across the card); a small
+  // dot marks each change, the last one is bigger. Soft fade under it, one faint line at the bottom.
   const W = 320, H = 100;
   const t0 = Date.parse(points[0][0]), t1 = Math.max(t0 + 86400000, Date.parse(points.at(-1)[0]));
   const vs = points.map(p=>p[1]), lo0 = Math.min(...vs), hi0 = Math.max(...vs);
-  const room = Math.max((hi0 - lo0) * 0.35, hi0 * 0.04, 1), lo = lo0 - room, hi = hi0 + room;
-  const x = d=>(Date.parse(d) - t0) / (t1 - t0) * W, y = v=>H - (v - lo) / (hi - lo) * H;
+  const room = Math.max((hi0 - lo0) * 0.5, hi0 * 0.05, 1), lo = lo0 - room, hi = hi0 + room * .6;
+  const x = d=>Math.min(W, Math.max(0, (Date.parse(d) - t0) / (t1 - t0) * W)), y = v=>H - (v - lo) / (hi - lo) * H;
   let d = `M0,${y(points[0][1]).toFixed(1)}`;
+  const marks = [];
   for(let k = 1; k < points.length; k++){
-    const px = x(points[k][0]), py = y(points[k][1]), qy = y(points[k - 1][1]);
-    // A price holds until it changes: flat, then a short smooth step (not a cliff).
-    const ease = Math.min(10, Math.max(0, px - x(points[k - 1][0])) / 2);
-    d += `L${Math.max(0, px - ease).toFixed(1)},${qy.toFixed(1)}C${(px - ease / 2).toFixed(1)},${qy.toFixed(1)} ${(px - ease / 2).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${py.toFixed(1)}`;
+    if(points[k][1] === points[k - 1][1]) continue;
+    const px = x(points[k][0]).toFixed(1);
+    d += `H${px}V${y(points[k][1]).toFixed(1)}`;
+    marks.push([px / W * 100, y(points[k][1]) / H * 100]);
   }
   const lastY = y(points.at(-1)[1]);
-  d += `L${W},${lastY.toFixed(1)}`;
-  const base = y(points[0][1]).toFixed(1), gid = 'rcTrendFade' + (++recipeTrendSeq);
+  d += `H${W}`;
+  const gid = 'rcTrendFade' + (++recipeTrendSeq);
   return `<div class="rc-trend-plot ${dir}"><svg class="rc-trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".18"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-    <path class="rc-trend-grid" d="M0,.5H${W}M0,${H / 2}H${W}M0,${H - .5}H${W}" vector-effect="non-scaling-stroke"/>
-    ${dir === 'flat' ? '' : `<path class="rc-trend-base" d="M0,${base}H${W}" vector-effect="non-scaling-stroke"/>`}
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".14"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    <path class="rc-trend-grid" d="M0,${H - .5}H${W}" vector-effect="non-scaling-stroke"/>
     <path d="${d}V${H}H0Z" fill="url(#${gid})"/>
     <path class="rc-trend-line" d="${d}" vector-effect="non-scaling-stroke"/></svg>
+    ${marks.slice(0, -1).map(([l, t])=>`<i class="rc-trend-mark" style="left:${l.toFixed(2)}%;top:${t.toFixed(2)}%"></i>`).join('')}
     <i class="rc-trend-dot" style="top:${(lastY / H * 100).toFixed(2)}%"></i></div>`;
 }
 let recipeTrendSeq = 0;
@@ -1717,7 +1883,8 @@ function recipeTrendHtml(c){
   const ev = e=>{
     const a = recipePriceShort({perBase:e.from, base:e.base}), b = recipePriceShort({perBase:e.to, base:e.base});
     const eff = (e.effect > 0 ? '+' : '−') + recipeMoney(Math.abs(Math.round(e.effect)));
-    return `<p><i class="${e.to > e.from ? 'up' : 'down'}" aria-hidden="true"></i><span>${esc(rt(e.to > e.from ? 'wentUp' : 'wentDown')(recipeDay(e.day), recipeLtr(e.name), a, b) + rt('effect')(eff))}</span></p>`;
+    const up = e.to > e.from;
+    return `<div class="rc-tr-row"><span class="rc-tr-day">${esc(recipeDay(e.day))}</span><span class="rc-tr-main"><b dir="auto">${esc(rt(up ? 'trUp' : 'trDown')(recipeLtr(e.name)))}</b><small>${esc(rt('trFromTo')(a, b))}</small></span><span class="rc-tr-eff ${up ? 'up' : 'down'}">${esc(rt('trEffect')(eff))}</span></div>`;
   };
   return `<section class="rc-trend"><div class="rc-trend-head"><b>${esc(rt('costOverTime'))}</b></div>
     <div class="rc-trend-num"><b>${esc(recipeMoney(c.cost))}</b>${since}</div>
@@ -1730,15 +1897,16 @@ function recipeTrendHtml(c){
    costs or prices. With a photo (on a phone that can share files) the share sheet sends the photo with
    the text under it; otherwise the link opens WhatsApp with the text, ready to pick who gets it. */
 function recipeShareText(r){
+  // Easy to read on a phone (2026-12-08, Rozh): the name in bold, the category under it, then short
+  // headed parts with a blank line between them. No brackets, no symbols, no costs or prices.
   const d = r.data, c = recipeCostOf(r), al = recipeAllergiesFor(r), cat = recipeCat(d.category);
-  const need = c.lines.map(l=>`• ${l.name || rt('missing')}${Number(l.qty) > 0 ? ': ' + recipeQty(l.qty) + ' ' + l.unit : ''}`);
+  const need = c.lines.map(l=>`• ${l.name || rt('missing')}${Number(l.qty) > 0 ? ' - ' + recipeQty(l.qty) + ' ' + l.unit : ''}`);
   const steps = (d.steps || []).map(x=>x.trim()).filter(Boolean).map((x, i)=>`${i + 1}. ${x}`);
-  return [`*${r.name.trim()}*${cat ? ' (' + cat.name + ')' : ''}`,
+  return [`*${r.name.trim()}*`, ...(cat ? [cat.name] : []),
     ...(need.length ? ['', `*${rt('shareNeed')}*`, ...need] : []),
     ...(steps.length ? ['', `*${rt('shareSteps')}*`, ...steps] : []),
-    ...(d.notes?.trim() ? ['', d.notes.trim()] : []),
-    ...(al ? ['', '⚠ ' + rt('shareAllergy')([...al].map(x=>rt('al_' + x)).join(', '))] : []),
-    '', '_' + t('recipe_brand') + '_'].join('\n');
+    ...(d.notes?.trim() ? ['', `*${rt('shareNotes')}*`, d.notes.trim()] : []),
+    ...(al ? ['', `*${rt('shareAllergy')([...al].map(x=>rt('al_' + x)).join(', '))}*`] : [])].join('\n');
 }
 function recipeShareLink(text){ return (typeof waOpensApp === 'function' && waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(text); }
 function recipeShareButton(r){
@@ -1761,7 +1929,12 @@ function recipeBindShare(r){
   recipeShareFilePrepare(r);
   a.addEventListener('click', e=>{
     const f = recipeBook.shareFile?.id === r.id ? recipeBook.shareFile.file : null, text = recipeShareText(r);
-    if(!f || !navigator.canShare?.({files:[f], text})) return;   // the link opens WhatsApp
+    if(!f || !navigator.canShare?.({files:[f], text})){
+      // A computer: the photo goes to the clipboard first, so it can be pasted into the WhatsApp chat.
+      const cover = recipeBook.data.covers?.[r.id];
+      if(cover) recipeCopyImageQuiet(cover).then(ok=>{ if(ok) toast(rt('sharePhotoCopied')); });
+      return;   // the link opens WhatsApp with the text
+    }
     e.preventDefault();
     navigator.share({files:[f], text}).catch(err=>{ if(err?.name !== 'AbortError') location.href = recipeShareLink(text); });
   });

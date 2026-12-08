@@ -147,7 +147,7 @@ async function apiOnce(path, {method='GET', body, timeout=API_TIMEOUT_MS, keepal
   }
 }
 
-/* Streams an NDJSON reply (Ricotta Assistant's chat): calls onEvent(object) for every line
+/* Streams an NDJSON reply (Gemini's chat): calls onEvent(object) for every line
    as it arrives. Never throws; network trouble arrives as {type:'error',code:'offline'}. */
 async function apiStream(path, body, onEvent, signal){
   if(apiSessionExpired(path)) return;
@@ -399,7 +399,7 @@ async function flushOutbox(){
 }
 
 /* ============ Copies kept for offline ============
-   The last answer of each screen's reads (the start-up data, recipes, stock, Ricotta Assistant's chats, Admin...), so
+   The last answer of each screen's reads (the start-up data, recipes, stock, Gemini's chats, Admin...), so
    every tab opens with no connection. Kept in IndexedDB (no 5 MB limit; History and the catalog can be
    large), one record per account and read, and only ever read back for that same account. Signing out
    removes that account's copies. Without IndexedDB (some private windows), small copies go to

@@ -1,6 +1,6 @@
 /* Browser checks for what Rozha kept from PR #127 (2026-10-24): favourites inside each supplier,
    Undo after deleting an item, remembered places per screen and per supplier tab, the Health Check,
-   and Ricotta Assistant's reviewed order cards. Also checks that the removed parts stay gone (supplier
+   and Gemini's reviewed order cards. Also checks that the removed parts stay gone (supplier
    instructions, warnings before sending, the desktop summary). All API calls are local fixtures. */
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),os=require('node:os');
 const root=process.env.UI_SITE_DIR?path.resolve(process.env.UI_SITE_DIR):path.resolve(__dirname,'..');
@@ -88,11 +88,11 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.deepEqual(await page.locator('.ad-stats b').allTextContents(),['42','2','1'],'counts come from the database');
  assert.equal(await page.locator('[data-health-retry]').count(),0,'Retry Saving shows only when something is waiting');
 
- // Ricotta Assistant in the top bar: his spark (no face); his order cards show before and after.
- assert.equal(await page.locator('#ricoTopBtn .rico-bot').count(),1);assert.equal(await page.locator('#ricoTopBtn svg').count(),1);
+ // Gemini in the top bar: his spark (no face); his order cards show before and after.
+ assert.equal(await page.locator('#ricoTopBtn.rico-top-g > svg').count(),1);assert.equal(await page.locator('#ricoTopBtn svg').count(),1);
  await page.evaluate(()=>{state.cart={};rico.messages=[{role:'assistant',text:'Review these quantities.',proposals:[{id:'proposal',kind:'order',mode:'add',status:'pending',draftBefore:{},lines:[{itemId:'tom',qty:3}]}]}];});
  await page.locator('#ricoTopBtn').click();await page.waitForFunction(()=>document.getElementById('app').dataset.screen==='assistant');
- assert.equal(await page.locator('#ricoTopBtn.active').count(),1,'Ricotta Assistant lights up while his screen is open');
+ assert.equal(await page.locator('#ricoTopBtn.active').count(),1,'Gemini lights up while his screen is open');
  await page.evaluate(()=>{state.cart={tom:2};});await page.locator('[data-rico-apply]').click();
  assert.equal(await page.evaluate(()=>state.cart.tom),2,'a changed order needs a fresh look first');
  assert.match(await page.locator('.rico-quantity-change').textContent(),/2→5/);
@@ -115,7 +115,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.ok(pdfCheck.size>1000,'a PDF is made');
  assert.ok(pdfCheck.pieces>=2,'the long name is split into lines');
  assert.ok(pdfCheck.widest<=(595.28-80)*3/4,'no line is wider than its column');
- // Deleting a chat from Ricotta Assistant's side menu on a phone: no question, it is gone at once and the menu closes
+ // Deleting a chat from Gemini's side menu on a phone: no question, it is gone at once and the menu closes
  // first (a stray tap can't land on something under it). Undo brings it back; the server is only told
  // once the Undo time is over.
  fixture.chats=[{id:'c1',title:'Bread for Friday',account:'rozha',updatedAt:now},{id:'c2',title:'Cheese stock',account:'rozha',updatedAt:before}];
@@ -174,7 +174,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await page.evaluate(()=>localStorage.setItem('ricottaOrders:ricoDeleteLeft',JSON.stringify({id:'c2',account:'rozha',token:'another-session'})));
  await page.evaluate(()=>ricoLoadChats());
  assert.equal(dels('c2'),0,'a left-over from another session is dropped');
- // Ricotta Assistant's newer cards: two periods compared (with Excel and PDF) and a supplier's Call and WhatsApp.
+ // Gemini's newer cards: two periods compared (with Excel and PDF) and a supplier's Call and WhatsApp.
  await page.evaluate(()=>{rico.messages=[{role:'assistant',text:'Compared.',ts:Date.now(),proposals:[
   {id:'cmp1',kind:'compare',preset:'this_month_vs_last_month',a:{from:'2026-11-01',to:'2026-11-18'},b:{from:'2026-10-01',to:'2026-10-18'},main:'orders',by:'item',totals:[{key:'orders',a:3,b:2,pct:50}],rows:[{name:'Tomatoes',a:5,b:2,pct:150,unit:'kg'},{name:'Basil',a:2,b:0,pct:null,unit:'bunch'}],more:0},
   {id:'k1',kind:'contact',name:'Vegetables',phone:'07501234567',message:'Early please'}]}];render();});
@@ -194,11 +194,11 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  assert.equal(await page.evaluate(()=>rico.photo),null,'the box is empty again');
  assert.equal(await page.locator('.rico-msg.me .rico-photo img').count(),1,'the photo shows with the message');
  assert.deepEqual(await page.evaluate(()=>Object.keys(ricoSerialize()[0]).sort()),['photo','role','text','ts'],'only that there was a photo is saved');
- // Ricotta Assistant's place button opens Settings at that row and lights it.
+ // Gemini's place button opens Settings at that row and lights it.
  await page.evaluate(()=>{rico.messages=[{role:'assistant',text:'It is in Settings.',ts:Date.now(),proposals:[{id:'p1',kind:'open',screen:'settings',place:'setDark'}]}];render();});
  assert.match(await page.locator('.rico-place').innerText(),/Settings, Light or Dark/);
  await page.locator('.rico-place').click();await page.waitForSelector('.dark-row.spot-flash');
  assert.equal(await page.evaluate(()=>state.view),'settings');
  await page.screenshot({path:path.join(out,'kept-features.png')});assert.deepEqual(errors,[]);await ctx.close();
- console.log(JSON.stringify({result:'PASS',checks:'long names wrap inside their PDF column, saved design, favourites per supplier, remembered places per tab and screen, no send warnings, item delete Undo, Health Check, Ricotta Assistant spark button, reviewed Ricotta Assistant cards, deleting a chat is instant with Undo, the menu closes first, compare and contact cards, a photo goes with one message, Ricotta Assistant\'s place button opens the setting',artifacts:out}));
+ console.log(JSON.stringify({result:'PASS',checks:'long names wrap inside their PDF column, saved design, favourites per supplier, remembered places per tab and screen, no send warnings, item delete Undo, Health Check, Gemini spark button, reviewed Gemini cards, deleting a chat is instant with Undo, the menu closes first, compare and contact cards, a photo goes with one message, Gemini\'s place button opens the setting',artifacts:out}));
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

@@ -6,7 +6,7 @@
      link    an ingredient's stock item is no longer in Ricotta Restaurant (renamed or removed)
      missing a recipe not edited for 6 hours still has lines without a cost (no amount or price)
    Runs after the server reads Ricotta Restaurant (stock every 5 minutes, invoices every 15) and after
-   Ricotta Assistant on the Mac saves the lists. The first run only notes how things stand. Never fails the work
+   Gemini on the Mac saves the lists. The first run only notes how things stand. Never fails the work
    that called it. */
 import { loadBook } from "./recipes.ts";
 

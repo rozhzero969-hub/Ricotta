@@ -27,15 +27,15 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   orders                     {id, date, entries}       save a sent order
 //   DELETE orders/:id                 {pin?} rozha: her own within 15 minutes, any with her PIN
 //   GET    streak                                               the kitchen streak
-//   POST   streak/recover                                       Ricotta Assistant brings a broken kitchen streak back
-//   GET    rico-chats                                           one shared list of every account's Ricotta Assistant chats
+//   POST   streak/recover                                       Gemini brings a broken kitchen streak back
+//   GET    rico-chats                                           one shared list of every account's Gemini chats
 //   DELETE rico-chats[/:id][?account=all]                       delete one chat, or all of them
 //   PUT    rico-chats/:id/title {title}                          rename a chat (own; Rozh any)
 //   PUT    rico-chats/:id/pin {pinned}                           pin a chat to the top (own; Rozh any)
 //   POST   assistant/title {question, answer, lang}              a short topic name for a new chat
-//   POST   assistant/image {url, exp, sig}                       a web photo Ricotta Assistant found, as {type, data} (signed links only)
+//   POST   assistant/image {url, exp, sig}                       a web photo Gemini found, as {type, data} (signed links only)
 //   POST   assistant/icon {site}                                 a source website's small icon, as {type, data} (Google's icon service only)
-//   GET    rico-routines | POST rico-routines {kind,text,time,days,supplierIds,runAt}   Ricotta Assistant's routines (runAt: a one-off reminder)
+//   GET    rico-routines | POST rico-routines {kind,text,time,days,supplierIds,runAt}   Gemini's routines (runAt: a one-off reminder)
 //   PUT    rico-routines/:id {enabled} or edited timing and text | DELETE rico-routines/:id                  switch one on or off, delete
 //   GET    activity                                             the Record
 //   GET    devices                    rozha: all, yunis: own row
@@ -54,9 +54,9 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   admin/problems/resolve     {ids} (rozha)             mark problems fixed
 //   DELETE admin/problems             (rozha)                   remove the fixed ones
 //   GET    admin/usage                (rozha)                   time spent in the app per person and phone
-//   GET    admin/rico                 (rozha)                   Ricotta Assistant's usage this month and the tokens it used
+//   GET    admin/rico                 (rozha)                   Gemini's usage this month and the tokens it used
 //   GET    admin/ai                   (rozha)                   each AI: connected, last state, replies, tokens
-//   GET    rico/orders                (rozha)                   orders Ricotta Assistant sent by himself (TEST, to her own WhatsApp)
+//   GET    rico/orders                (rozha)                   orders Gemini sent by himself (TEST, to her own WhatsApp)
 //   PUT    admin/roles                {account, roles} (rozha)  what Yunis may open and do
 //   POST   problems                   {reports}                 errors this phone ran into (and Report a Problem)
 //   GET    reports/catalog            (exports)                 this month's orders per item and supplier, for Excel and PDF
@@ -64,17 +64,17 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   DELETE push/subscription          {endpoint}
 //   PUT    push/lang                  {endpoint, lang}
 //   POST   push/send                  {type, ...}               forwarded to send-push
-//   POST   assistant/chat             {messages, lang, image?, ...} Ricotta Assistant's reply, streamed (see assistant.ts); image: one JPEG (base64) with the latest message
-//   GET    assistant/suggestion                                 today's "Ricotta Assistant suggests" card (no AI call)
-//   GET    assistant/inbox                                      messages Ricotta Assistant sent first
+//   POST   assistant/chat             {messages, lang, image?, ...} Gemini's reply, streamed (see assistant.ts); image: one JPEG (base64) with the latest message
+//   GET    assistant/suggestion                                 today's "Gemini suggests" card (no AI call)
+//   GET    assistant/inbox                                      messages Gemini sent first
 //   POST   assistant/inbox/read                                 mark them read
 //   GET    months                                               the archive: one summary per finished month
 //   GET    draft | PUT draft          {changes}                 this account's unsent order, shared between its devices
-//   PUT    items/aliases              {entries}                 Ricotta Assistant's search-name changes, applied together
+//   PUT    items/aliases              {entries}                 Gemini's search-name changes, applied together
 //   GET    auth/security              (public)                  whether sign-in needs the bot check, and its site key
-//   receipts, receipts/:id[/send|approve|cancel|photos], receipts-settings, and helper/* for Ricotta Assistant on
+//   receipts, receipts/:id[/send|approve|cancel|photos], receipts-settings, and helper/* for Gemini on
 //   the Mac: see receipts.ts; receipts-settings/telegram and telegram/webhook for the bot: telegram.ts
-//   POST   rico/check-now             (receipts or transfers)   Ricotta Assistant reads Ricotta Restaurant's lists now
+//   POST   rico/check-now             (receipts or transfers)   Gemini reads Ricotta Restaurant's lists now
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminAi, chatTitle, handleChat, orderSuggestion, whatsappReady } from "./assistant.ts";
 import { imageProxy, siteIcon } from "./rico-web.ts";
@@ -114,9 +114,9 @@ const RECORD_TYPES = ["supplier", "item", "unit", "recipe", "ingredient"];   // 
 const RECORD_ACTIONS = ["add", "edit", "delete"];
 const LANGS = ["en", "ku", "ar"];
 /* What Rozh can give Yunis in Admin -> Access. Screens: history, manage (Items, Suppliers, Units),
-   record, assistant (Ricotta Assistant). Features: catalog (add, change and delete items, suppliers and
+   record, assistant (Gemini). Features: catalog (add, change and delete items, suppliers and
    units; needs manage), send (send orders to suppliers), exports (Excel and PDF files), notify (send a
-   notification to every phone through Ricotta Assistant), receipts (Receipts, entered in Ricotta Restaurant by Ricotta Assistant).
+   notification to every phone through Gemini), receipts (Receipts, entered in Ricotta Restaurant by Gemini).
    Rozh always has all. */
 const ROLES = ["order", "recipes", "history", "manage", "catalog", "record", "assistant", "send", "exports", "notify", "receipts", "transfers"];
 const DEFAULT_ROLES = ROLES.filter((r) => r !== "receipts" && r !== "transfers" && r !== "recipes" && r !== "order");   // Receipts and Transfers only when Rozh gives them
@@ -165,7 +165,7 @@ const hash = async (value: string) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("");
 };
-/* Request bodies are small JSON everywhere except a voice clip for Ricotta Assistant.
+/* Request bodies are small JSON everywhere except a voice clip for Gemini.
    Anything larger than the route allows is refused before it is parsed, so a
    huge upload can't tie up the function. */
 const MAX_BODY_BYTES = 256 * 1024;
@@ -234,7 +234,7 @@ async function authenticate(req: Request): Promise<Session | null | "unavailable
   return { id: data.id, account: data.account, deviceId: data.device_id, roles: rolesOf(data.account, (data as any).app_accounts?.roles) };
 }
 const accountName = (a: string) => (a === "rozha" ? "Rozh" : a === "yunis" ? "Yunis" : a === "ahmad" ? "Ahmad" : a);
-/* Each name in the script of each language, for Ricotta Assistant's messages. */
+/* Each name in the script of each language, for Gemini's messages. */
 const LOCAL_NAMES: Record<string, { en: string; ku: string; ar: string }> = {
   ahmad: { en: "Ahmad", ku: "ئەحمەد", ar: "أحمد" },
   rozha: { en: "Rozh", ku: "ڕۆژ", ar: "روژ" },
@@ -250,7 +250,7 @@ const toItem = (i: any) => ({ id: i.id, name: i.name, kind: i.kind === "expense"
   ...((links: string[]) => ({ stockItem: links[0] ?? null, stockItems: links }))((globalThis as any).RicottaStockLink.linksOf(i)),
   createdAt: i.created_at ?? null, lastOrderedAt: i.last_ordered_at ?? null });
 /* The kitchen streak as the app shows it. lit: today already has an order; alive: yesterday or today
-   had one; recoverable: how many days Ricotta Assistant can bring back after it broke. */
+   had one; recoverable: how many days Gemini can bring back after it broke. */
 function streakView(r: any) {
   const today = baghdadDay();
   const count = Number(r?.count ?? 0), last = r?.last_day ? String(r.last_day) : null;
@@ -278,7 +278,7 @@ const toActivity = (a: any) => ({
   ...(a.payload ?? {}), id: a.id, ts: a.occurred_at, actor: a.actor,
   action: a.action, type: a.entity_type, name: a.entity_name,
 });
-// Ricotta Assistant has no moods any more: older rows still hold one, so every message reads as the neutral face.
+// Gemini has no moods any more: older rows still hold one, so every message reads as the neutral face.
 const toInbox = (m: any) => ({ id: m.id, kind: m.kind, mood: "calm", en: m.body_en, ku: m.body_ku, ar: m.body_ar, at: m.created_at, read: !!m.read_at,
   ...(m.kind === "routine_order" && m.payload ? { order: m.payload } : {}),
   ...(m.kind === "routine_ask" && typeof m.payload?.question === "string" ? { question: m.payload.question } : {}) });
@@ -360,7 +360,7 @@ async function orderLinesFor(orderRows: any[], includeItems = true): Promise<any
   return lines;
 }
 
-/* Ricotta Restaurant's stock as Ricotta Assistant last read it (app_rr_catalog), or null when not read yet. */
+/* Ricotta Restaurant's stock as Gemini last read it (app_rr_catalog), or null when not read yet. */
 async function readStockCatalog() {
   const { data, error } = await catalogResult(db);
   if (error) throw error;
@@ -449,7 +449,7 @@ async function bootstrap(s: Session) {
   ]);
   if (wipe.error) throw wipe.error;
   // Without History, the phone gets only today's orders and which suppliers they went to (the Order
-  // screen marks those suppliers sent): no items, amounts or earlier days. Same rule as Ricotta Assistant's.
+  // screen marks those suppliers sent): no items, amounts or earlier days. Same rule as Gemini's.
   const today = baghdadDay();
   const orderRows = historyAccess ? orders : orders.filter((o: any) => baghdadDay(o.sent_at ?? o.created_at) === today);
   const lines = await orderLinesFor(orderRows, historyAccess);
@@ -614,7 +614,7 @@ function later(work: Promise<unknown>) {
   const done = work.catch(() => console.error("background_work_failed"));
   (globalThis as any).EdgeRuntime?.waitUntil?.(done);
 }
-/* A phone that has never signed in to this account: Rozh hears about it at once (Ricotta Assistant's inbox and a
+/* A phone that has never signed in to this account: Rozh hears about it at once (Gemini's inbox and a
    notification on her other signed-in phones), whoever it was. */
 async function alertNewDevice(req: Request, account: Account, deviceId: string | null) {
   const [kind, how] = (deviceLabel(req) ?? "").split("|");
@@ -733,7 +733,7 @@ function catalogRow(table: string, id: string, b: any) {
   return { ...Object.fromEntries(Object.entries(full).filter(([k]) => keep.has(k))), partial: true };
 }
 
-/* Ricotta Assistant's short note after an order goes out (first one each day per
+/* Gemini's short note after an order goes out (first one each day per
    account). The words live here so every language matches. */
 const CHEERS = [
   { en: (n: string) => `Nice one, ${n}! The order is out.`, ku: (n: string) => `دەستت خۆش بێت ${n}! داواکارییەکە نێردرا.`, ar: (n: string) => `أحسنت يا ${n}! تم إرسال الطلب.` },
@@ -741,7 +741,7 @@ const CHEERS = [
   { en: (n: string) => `Thanks, ${n}. Today's order is done. One less thing to worry about.`, ku: (n: string) => `سوپاس ${n}. داواکاریی ئەمڕۆ تەواو بوو. شتێکی کەمتر بۆ خەمخواردن.`, ar: (n: string) => `شكرًا يا ${n}. طلب اليوم جاهز، هم أقل.` },
 ];
 async function cheerAfterOrder(s: Session) {
-  if (!can(s, "assistant")) return;   // Ricotta Assistant is off for this person: no message from him
+  if (!can(s, "assistant")) return;   // Gemini is off for this person: no message from him
   const date = baghdadDay();
   const c = CHEERS[Math.floor(Math.random() * CHEERS.length)];
   const n = LOCAL_NAMES[s.account];
@@ -750,10 +750,10 @@ async function cheerAfterOrder(s: Session) {
   if (error) throw error;
 }
 
-/* Ricotta Assistant's congratulations when the kitchen streak reaches 7, 14, 30, 60, 100... days (every account that orders). */
+/* Gemini's congratulations when the kitchen streak reaches 7, 14, 30, 60, 100... days (every account that orders). */
 async function streakMilestone(count: number) {
   const day = baghdadDay();
-  // Only people who have Ricotta Assistant get his message.
+  // Only people who have Gemini get his message.
   const { data: people, error: peopleError } = await app("accounts").select("id,roles");
   if (peopleError) throw peopleError;
   const hasRico = (a: "rozha" | "yunis" | "ahmad") => a === "rozha" || rolesOf(a, (people ?? []).find((p: any) => p.id === a)?.roles).includes("assistant");
@@ -886,7 +886,7 @@ async function forwardPush(s: Session, b: any) {
   return json(data, res.status);
 }
 
-/* Ricotta Assistant's chat history: one shared list. Rozh and Yunis can read and delete every chat (the app shows
+/* Gemini's chat history: one shared list. Rozh and Yunis can read and delete every chat (the app shows
    whose each one is); each person only ever writes their own. */
 const CHAT_MAX_MESSAGES = 200, CHAT_MAX_CHARS = 200_000;
 const uuid = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
@@ -921,7 +921,7 @@ async function ricoChats(req: Request, actor: Account, id: string | null, body: 
   if (id !== null && !uuid(id)) return fail("Chat not found", 404);
   const whose = new URL(req.url).searchParams.get("account");
   if (req.method === "GET" && id === null) {
-    // Rozh and Yunis share one list; Ahmad (when Rozh gave him Ricotta Assistant) sees only his own chats, and his are
+    // Rozh and Yunis share one list; Ahmad (when Rozh gave him Gemini) sees only his own chats, and his are
     // not in theirs: the recipe book's chats are his.
     let q = db.from("app_rico_chats").select("id,account,title,pinned,created_at,updated_at")
       .gte("updated_at", new Date(Date.now() - 90 * 86400_000).toISOString());
@@ -970,7 +970,7 @@ async function ricoChats(req: Request, actor: Account, id: string | null, body: 
 }
 
 /* ---------- Admin (Rozh only) ---------- */
-/* Ricotta Assistant's tokens this month, as Google and Groq counted them in their own replies. No cost is worked out:
+/* Gemini's tokens this month, as Google and Groq counted them in their own replies. No cost is worked out:
    the real bill depends on the account's plan, which the app cannot see. */
 function ricoTokens(models: any[]) {
   let input = 0, output = 0;
@@ -981,7 +981,7 @@ async function adminRico() {
   const { data, error } = await db.rpc("app_internal_rico_usage", { p_actor: "rozha", p_from: monthStart() });
   if (error) throw error;
   const { models, ...rest } = data ?? {};
-  // Model names stay on the server: Admin shows what Ricotta Assistant did and the tokens it used.
+  // Model names stay on the server: Admin shows what Gemini did and the tokens it used.
   return { ...rest, tokens: ricoTokens(models), hourLimit: 400, perPhoneHourLimit: 60 };
 }
 const PROBLEM_KINDS = ["error", "rejection", "console", "server", "manual"];
@@ -1106,15 +1106,15 @@ Deno.serve(async (req) => {
     }
     // The server's own reader of Ricotta Restaurant, run by send-push's tick (cron secret).
     if (path === "rr-reader/tick") return (await rrReaderRoute({ db, json, fail }, req, M, path, null)) ?? fail("not_found", 404);
-    // Ricotta Assistant on Rozh's Mac has his own door (receipts.ts), with its own secret instead of a session.
+    // Gemini on Rozh's Mac has his own door (receipts.ts), with its own secret instead of a session.
     if (path.startsWith("helper/")) {
       if (!(await helperAllowed(req))) return fail("unauthorized", 401);
       const limited = await requestLimit(["helper"], [900]); if (limited) return limited;
       const hb = M === "GET" ? {} : await readBody(req, path.endsWith("/photo") || path === "helper/shot" ? 4_400_000 : path === "helper/watch/frame" ? 700_000 : MAX_BODY_BYTES);
-      // Ricotta Assistant's evening check on Telegram (once a day; he asks after 22:00 Erbil).
+      // Gemini's evening check on Telegram (once a day; he asks after 22:00 Erbil).
       if (M === "POST" && path === "helper/daily-summary") return json(await dailySummary(db));
       const res = await helperRoute({ db, json, fail, account: null, rozha: false }, M, path, hb);
-      // Ricotta Assistant on the Mac saved new lists: new name mistakes are found and Rozh hears (after the answer).
+      // Gemini on the Mac saved new lists: new name mistakes are found and Rozh hears (after the answer).
       if (M === "PUT" && path === "helper/catalog" && res.ok) { const p = autoCheckNames(db); (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(p) : p.catch(() => {}); }
       return res;
     }
@@ -1161,12 +1161,12 @@ Deno.serve(async (req) => {
     if (s.account === "ahmad" && !can(s,"order") && !can(s,"history") && path.startsWith("streak")) return fail("forbidden",403);
     if (s.account === "ahmad" && !can(s,"order") && !can(s,"manage") && /^(items|suppliers|units)(\/|$)/.test(path)) return fail("forbidden",403);
     if (M === "GET" && path === "bootstrap") return json(await bootstrap(s));
-    // Ricotta Assistant's invoice research card: how far Ricotta Assistant on the Mac is, and the answer (rico-research.ts).
+    // Gemini's invoice research card: how far Gemini on the Mac is, and the answer (rico-research.ts).
     if (path.startsWith("rico-research/")) return (await researchRoute({ db, json, fail }, M, path, s.account)) ?? fail("not_found", 404);
     if (path === "rr-invoices" || path === "rico-prices" || path === "fx" || path.startsWith("admin/rr-reader")) {
       return (await rrReaderRoute({ db, json, fail }, req, M, path, { account: s.account, rozha, can: (role: string) => can(s, role) })) ?? fail("not_found", 404);
     }
-    // Watching Ricotta Assistant from a device that isn't his Mac: his screen comes through the server (rico-frames.ts).
+    // Watching Gemini from a device that isn't his Mac: his screen comes through the server (rico-frames.ts).
     if (M === "POST" && path === "rico/watch/remote") {
       if (!rozha) return fail("forbidden", 403);
       const limited = await requestLimit([`account:${s.account}:remote_watch`], [900]); if (limited) return limited;
@@ -1183,7 +1183,7 @@ Deno.serve(async (req) => {
       if (M === "GET") return json(await telegramStatus(db));
       if (M === "POST") { const r = await telegramLink(db, s.account, `${SUPABASE_URL}/functions/v1/api`); return r.error ? fail(r.error, 503) : json(r); }
     }
-    // Check now: Ricotta Assistant reads Ricotta Restaurant's suppliers, zones, items and units straight away (the
+    // Check now: Gemini reads Ricotta Restaurant's suppliers, zones, items and units straight away (the
     // same read he makes every 10 minutes). Only reads; one at a time.
     if (M === "POST" && path === "rico/check-now") {
       if (!can(s, "receipts") && !can(s, "transfers")) return fail("forbidden", 403);
@@ -1515,11 +1515,11 @@ Deno.serve(async (req) => {
       const { error } = await app("ai_switches").upsert({ provider: m[1], enabled: b.enabled, updated_at: nowIso() });
       return error ? fail("save_failed", 500) : ok();
     }
-    // Ricotta Assistant's rules: only someone Ricotta Assistant is on for. Each person deletes only their own (Rozh any), and a
-    // rule reaches only its writer's Ricotta Assistant and, for Rozh's rules, everyone's (see assistant.ts).
+    // Gemini's rules: only someone Gemini is on for. Each person deletes only their own (Rozh any), and a
+    // rule reaches only its writer's Gemini and, for Rozh's rules, everyone's (see assistant.ts).
     if (path.startsWith("rico-rules") && !can(s, "assistant")) return fail("forbidden", 403);
-    // Memories: taught (written by the person) or learned (Ricotta Assistant picked it up). Each person sees their own,
-    // and Rozh's taught ones, which reach everyone's Ricotta Assistant; Rozh sees all.
+    // Memories: taught (written by the person) or learned (Gemini picked it up). Each person sees their own,
+    // and Rozh's taught ones, which reach everyone's Gemini; Rozh sees all.
     if (path === "rico-rules" && M === "GET") {
       const { data, error } = await app("rico_rules").select("id,account,rule,source,created_at").order("created_at");
       return error ? fail("load_failed", 500)
@@ -1531,7 +1531,7 @@ Deno.serve(async (req) => {
       const saved = await saveMemory(db, s.account, rule, "taught");
       return saved.error === "too_many" ? fail("too_many", 409) : saved.error === "secret" ? fail("secret", 422) : saved.error ? fail("save_failed", 500) : ok();
     }
-    // Routines: reminders and orders Ricotta Assistant prepares by itself (see _shared/routines.ts). Each person
+    // Routines: reminders and orders Gemini prepares by itself (see _shared/routines.ts). Each person
     // manages their own; Rozh sees and can change all.
     if (path.startsWith("rico-routines") && !can(s, "assistant")) return fail("forbidden", 403);
     if (path === "rico-routines" && M === "GET") {
@@ -1588,7 +1588,7 @@ Deno.serve(async (req) => {
       if (row.run_at && row.last_run_day) return fail("schedule_changed", 409);
       const c = cleanRoutine({ kind: row.kind, text: b.text, time: b.time, days: b.days, supplier_ids: row.supplier_ids, run_at: b.runAt });
       if ("error" in c) return fail("invalid_input");
-      // New words: Ricotta Assistant writes the message again (the old one is dropped if he can't).
+      // New words: Gemini writes the message again (the old one is dropped if he can't).
       const message = row.kind === "prepare_order" || sameWords(row.text, c.value.text) ? row.message ?? null : await reminderWords(db, c.value.text, row.kind);
       let q = owned(app("rico_routines").update({ ...c.value, message, updated_at: nowIso(), ...(row.whatsapp_review === true ? {whatsapp_review:false} : {}) }).eq("id", m[1]).eq("updated_at", row.updated_at));
       if (row.run_at) q = q.is("last_run_day", null);
@@ -1669,14 +1669,14 @@ Deno.serve(async (req) => {
     }
     if (/^rico-chats(?:\/[^/]+)?$/.test(path)) return await ricoChats(req, s.account, path.split("/")[1] ?? null, b, can(s, "transfers") || can(s, "receipts"));
     if (M === "POST" && path === "assistant/title") return json(await chatTitle(db, b));
-    // A photo Ricotta Assistant found on the web, read here for the app (its page only allows its own pictures). Only
+    // A photo Gemini found on the web, read here for the app (its page only allows its own pictures). Only
     // pictures this server signed in a chat, https, public addresses, real images, 3 MB (rico-web.ts).
     if (M === "POST" && path === "assistant/image") { const r = await imageProxy(b); return json(r.body, r.status); }
     if (M === "POST" && path === "assistant/icon") { const r = await siteIcon(b); return json(r.body, r.status); }
 
-    // Ricotta Assistant, the assistant
+    // Gemini, the assistant
     if (M === "POST" && path === "assistant/chat") {
-      // A photo for Ricotta Assistant costs more to read: at most 30 an hour per account, like receipts from a photo.
+      // A photo for Gemini costs more to read: at most 30 an hour per account, like receipts from a photo.
       if (b.image) { const limited = await requestLimit(["rico-photo:" + s.account], [30]); if (limited) return limited; }
       return await handleChat(db, s, b, cors, req.signal);
     }

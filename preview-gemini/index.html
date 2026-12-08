@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemini look options</title>
+<meta name="claude:search" content="Four design options for a restaurant app's AI assistant screen in a Gemini-style look: gradient sparkle logo, large gradient greeting, rounded message box and suggestion cards. Shown as desktop mock-ups in light, dark and glow variants, plus a phone view, to pick one from.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm product review, one decision to make
+   IDEA: a row of finished app screens laid out like a design review wall
+   PICTURE: each option is a full working-size mock of the assistant screen
+   COLOUR and TYPE: Gemini's blue to violet to rose gradient on white or #131314; Figtree
+   LAYOUT: short intro, then one option per band with its notes beside the label */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#0e0f11);--ink:light-dark(#15171a,#eceef1);--soft:light-dark(#5d636b,#a3a9b1);--line:light-dark(#e3e6ea,#26292e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance}
+.lead{color:var(--soft);max-width:68ch;margin:0}
+.opt-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:14px}
+.opt-head h2{font-size:24px;margin:0;font-weight:600}
+.opt-head p{margin:0;color:var(--soft);flex:1 1 320px}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570);color:#fff}
+.frame{border-radius:18px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.12),0 0 0 1px var(--line)}
+/* ---- the mock app ---- */
+.app{--g:linear-gradient(74deg,#4285f4 0%,#9b72cb 45%,#d96570 80%);display:grid;grid-template-columns:260px minmax(0,1fr);height:640px;font-size:15px;background:var(--a-bg);color:var(--a-ink)}
+.app.light{--a-bg:#fff;--a-ink:#1f1f1f;--a-soft:#5f6368;--a-side:#f0f4f9;--a-card:#f0f4f9;--a-hover:#e3e9f2;--a-box:#f0f4f9}
+.app.dark{--a-bg:#131314;--a-ink:#e3e3e3;--a-soft:#9aa0a6;--a-side:#1e1f20;--a-card:#1e1f20;--a-hover:#2a2b2d;--a-box:#1e1f20}
+.app.green{--a-bg:#fbfcfb;--a-ink:#17211b;--a-soft:#5c6b62;--a-side:#eef3ef;--a-card:#fff;--a-hover:#e2ebe4;--a-box:#fff}
+.side{background:var(--a-side);padding:18px 12px;display:flex;flex-direction:column;gap:2px;border-radius:0 22px 22px 0}
+.app.light .side,.app.dark .side{border-radius:0}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 10px 16px;font-size:20px;font-weight:500}
+.brand .star{width:22px;height:22px}
+.nav{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:99px;color:var(--a-ink)}
+.nav.new{background:var(--a-hover);width:max-content;padding-inline-end:18px;margin-bottom:8px;font-weight:500}
+.nav svg{width:18px;height:18px;flex:none;opacity:.8}
+.side small{color:var(--a-soft);padding:16px 12px 6px;font-size:13px;font-weight:500}
+.chat{padding:7px 12px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.chat.on{background:var(--a-hover)}
+.chat[dir=rtl]{font-family:"Noto Sans Arabic",Figtree,sans-serif;text-align:right}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#1a73e8;color:#fff;font-size:13px;font-weight:600}
+.main{position:relative;display:flex;flex-direction:column;padding:16px 28px 22px;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;color:var(--a-ink);font-size:18px}
+.top .model{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px}
+.top .model small{color:var(--a-soft);font-size:12px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;width:min(720px,100%);margin:0 auto}
+.hello{font-size:clamp(28px,3.4vw,42px);line-height:1.15;font-weight:500;margin:0;letter-spacing:-.01em}
+.hello .gr{background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hello .sub{color:var(--a-soft);display:block}
+.note{display:flex;gap:12px;align-items:flex-start;margin:22px 0 0;padding:14px 16px;border-radius:18px;background:var(--a-card);font-size:14px}
+.app.green .note,.app.green .box,.app.green .sug{box-shadow:0 0 0 1px #dfe7e1}
+.note b{display:block;font-size:12px;color:var(--a-soft);font-weight:500}
+.note .star{width:20px;height:20px;flex:none;margin-top:2px}
+.box{margin-top:22px;background:var(--a-box);border-radius:28px;padding:16px 18px 12px;position:relative}
+.box .ph{color:var(--a-soft)}
+.tools{display:flex;gap:8px;margin-top:14px;align-items:center}
+.pill{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:13px;color:var(--a-ink)}
+.pill svg{width:17px;height:17px}
+.send{margin-inline-start:auto;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--a-soft)}
+.sugs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.sug{background:var(--a-card);border-radius:16px;padding:12px 14px;font-size:13.5px;line-height:1.35;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.sug i{width:28px;height:28px;border-radius:50%;background:var(--a-bg);display:grid;place-items:center;align-self:flex-end;font-style:normal;color:var(--a-soft)}
+.foot{text-align:center;color:var(--a-soft);font-size:12px;margin-top:12px}
+/* glow (option C): the message box sits low, with a soft gradient ring */
+.glow .mid{justify-content:flex-end}
+.glow .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+.glow .hero .star{width:54px;height:54px;filter:drop-shadow(0 6px 18px rgba(155,114,203,.45))}
+.glow .box{background:var(--a-bg);box-shadow:0 0 0 1.5px transparent;border:1.5px solid transparent;background:linear-gradient(var(--a-bg),var(--a-bg)) padding-box,var(--g) border-box}
+.glow .box::after{content:"";position:absolute;inset:8px 30px -14px;background:var(--g);filter:blur(28px);opacity:.28;z-index:-1;border-radius:30px}
+.glow .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.glow .chips span{padding:8px 14px;border-radius:99px;background:var(--a-card);font-size:13px}
+/* phone */
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,320px));gap:24px;justify-content:start}
+.phone{border-radius:40px;padding:10px;background:#0b0b0c}
+.phone .app{grid-template-columns:1fr;height:620px;border-radius:31px}
+.phone .side{display:none}
+.phone .main{padding:14px 16px 16px}.phone .hello{font-size:26px}
+.phone .sugs{grid-template-columns:1fr 1fr}
+.phone .sug{min-height:84px}
+.phone .note{margin-top:16px}
+.rec{margin-top:20px;padding:18px 20px;border-radius:16px;background:light-dark(#fff,#17191c);box-shadow:0 0 0 1px var(--line);max-width:780px}
+.rec h3{margin:0 0 6px;font-size:18px}
+.rec ul{margin:0;padding-inline-start:20px;color:var(--soft)}
+.pf{background:light-dark(#f2f2f7,#000);border-radius:18px;padding:22px;box-shadow:0 0 0 1px var(--line);font-family:Figtree,"Noto Sans Arabic",sans-serif}
+.pf .k{--card:light-dark(#fff,#1c1c1e);--s:light-dark(#6b6b70,#9a9aa0)}
+.pf-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 28px;align-items:end;background:var(--card);border-radius:22px;padding:22px 24px}
+.pf-big{font-size:56px;line-height:1;font-weight:600;letter-spacing:-.02em}
+.pf-big small{font-size:16px;color:var(--s);font-weight:500;display:block;letter-spacing:0;margin-top:6px}
+.strip{display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px}
+.strip i{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--s);margin-top:8px}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px}
+.pf-list{margin-top:14px;background:var(--card);border-radius:22px;padding:6px 0}
+.pr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 20px}
+.pr+.pr{border-top:1px solid light-dark(#ececf0,#2a2a2d)}
+.ph{width:44px;height:44px;border-radius:12px;grid-row:span 2}
+.pn{font-weight:600;text-align:left;unicode-bidi:plaintext}
+.pp{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.bar{grid-column:2/4;display:flex;height:8px;border-radius:99px;overflow:hidden;background:light-dark(#ececf0,#2a2a2d)}
+.bar .c{background:light-dark(#c9ccd3,#4a4c52)}.bar .g{background:#34c759}.bar .o{background:#ff9f0a}
+.meta{grid-column:2/4;display:flex;justify-content:space-between;font-size:13px;color:var(--s);white-space:nowrap;gap:10px}
+.fix{grid-column:2/4;font-size:13px;color:#c76b00}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.col{background:var(--card);border-radius:22px;padding:16px}
+.col h4{margin:0 0 2px;font-size:16px}.col p{margin:0 0 12px;font-size:13px;color:var(--s)}
+.tile{display:flex;align-items:center;gap:10px;padding:8px 0}
+.tile .ph{width:38px;height:38px;grid-row:auto;flex:none}
+.tile span{flex:1;font-weight:500;text-align:left;unicode-bidi:plaintext;font-size:14px}
+.tile b{font-variant-numeric:tabular-nums;font-size:15px}
+@media(max-width:760px){.tri{grid-template-columns:1fr}.pf-hero{grid-template-columns:1fr}}
+.askrow{display:flex;flex-wrap:wrap;gap:18px}
+.askbox{flex:1 1 260px;background:light-dark(#f2f2f7,#1a1b1e);border-radius:18px;padding:26px;display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:0 0 0 1px var(--line)}
+.askbox p{margin:0;color:var(--soft);font-size:14px;text-align:center}
+.ask{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px 0 14px;border-radius:99px;font-weight:600;font-size:16px}
+.ask .star{width:20px;height:20px;display:block}
+.ask.a1{background:#fff;color:#1f1f1f;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06)}
+.ask.a2{background:#fff;color:#1f1f1f;border:1.5px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(74deg,#4285f4,#9b72cb,#d96570) border-box}
+.ask.a3{width:44px;padding:0;justify-content:center;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06)}
+.ask.a3 .star{width:22px;height:22px}
+.av2{width:44px;height:44px;border-radius:50%;background:#1a73e8;color:#fff;display:grid;place-items:center;font-weight:600;position:relative}
+.av2 i{position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:#ea4335;border:2px solid light-dark(#f2f2f7,#1a1b1e)}
+.pair{display:flex;gap:10px;align-items:center}
+/* E: night, built from Rozh's Gemini screenshot */
+.e{--ink:#e8eaed;--soft:#9aa0a6;--line:rgba(255,255,255,.09);position:relative;display:grid;grid-template-columns:272px minmax(0,1fr);gap:0;height:700px;background:#0b0b0d;color:var(--ink);font:15px/1.45 Figtree,"Noto Sans Arabic",sans-serif;overflow:hidden;isolation:isolate}
+.e::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(52% 46% at 60% 64%,rgba(38,72,190,.55),rgba(20,32,92,.28) 45%,transparent 72%)}
+.e-side{margin:12px;border:1px solid var(--line);border-radius:22px;background:rgba(22,22,25,.82);display:flex;flex-direction:column;padding:16px 10px 12px}
+.e-brand{display:flex;align-items:center;gap:10px;padding:6px 10px 14px}
+.e-brand b{font-weight:500;font-size:19px;flex:1}
+.e-ic{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:var(--soft)}
+.e-ic svg,.e-nav svg{width:18px;height:18px;display:block}
+.e-brand .star{width:22px;height:22px;display:block}
+.e-nav{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:12px;color:var(--ink)}
+.e-nav.on{background:rgba(255,255,255,.08);font-weight:500}
+.e-lab{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:13px;padding:18px 12px 6px}
+.e-chat{height:38px;display:flex;align-items:center;padding:0 12px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.e-chat[dir=rtl]{justify-content:flex-start;unicode-bidi:plaintext}
+.e-me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:8px 10px;color:var(--soft)}
+.e-av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#2b5f4a;color:#fff;font-weight:600;font-size:13px}
+.e-main{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.e-top{position:absolute;top:14px;inset-inline-end:16px;display:flex;gap:10px}
+.e-grp{display:flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:99px;background:rgba(20,20,24,.7)}
+.e-chip{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 6px;border:1px solid var(--line);border-radius:99px;background:rgba(20,20,24,.7);font-weight:500}
+.e-chip .e-av{width:28px;height:28px}
+.e-dot{position:relative;overflow:visible}.e-dot::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:#f28b82;box-shadow:0 0 0 2px #141418}.e.lt .e-dot::after{box-shadow:0 0 0 2px #fff}
+.e-wrap{width:min(680px,100%)}
+.e-remind{display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;margin:0 auto 22px;padding:7px 14px 7px 8px;border:1px solid var(--line);border-radius:99px;background:rgba(255,255,255,.04);font-size:13px;color:var(--soft)}
+.e-remind .star{width:16px;height:16px;display:block;flex:none}
+.e-remind span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e-remind em{font-style:normal;color:var(--ink)}
+.e-hi{margin:0 0 24px;text-align:center;font-size:clamp(26px,3vw,36px);font-weight:400;letter-spacing:-.01em}
+.e-box{border:1px solid rgba(255,255,255,.14);border-radius:26px;background:rgba(28,30,38,.72);padding:16px 12px 10px 20px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.e-ph{color:var(--soft);font-size:17px;padding-bottom:18px}
+.e-row{display:flex;align-items:center;gap:4px}
+.e-btn{height:36px;min-width:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;border-radius:99px;color:var(--ink);font-size:14px}
+.e-btn svg{width:18px;height:18px;display:block}
+.e-sp{flex:1}
+.e-send{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#2a5bd7;color:#fff}
+.e-send svg{width:18px;height:18px;display:block}
+.e-seg{display:flex;width:max-content;margin:16px auto 0;padding:3px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:14px}
+.e-seg span{padding:6px 16px;border-radius:99px;color:var(--soft)}
+.e-seg .on{background:rgba(255,255,255,.12);color:var(--ink);font-weight:600}
+.e-sugs{margin:26px 0 0;padding:0 18px;display:grid;gap:4px}
+.e-sug{display:flex;align-items:center;gap:14px;height:44px;font-size:15px}
+.e-sug svg{width:18px;height:18px;flex:none;color:var(--soft);display:block}
+.e.lt{--ink:#1f1f1f;--soft:#5f6368;--line:rgba(0,0,0,.08);background:#f8f9fb}
+.e.lt::before{background:radial-gradient(52% 46% at 60% 64%,rgba(120,160,255,.35),rgba(170,190,255,.16) 45%,transparent 72%)}
+.e.lt .e-side{background:rgba(255,255,255,.85)}
+.e.lt .e-nav.on,.e.lt .e-seg .on{background:rgba(0,0,0,.06)}
+.e.lt .e-grp,.e.lt .e-chip{background:rgba(255,255,255,.8)}
+.e.lt .e-box{background:rgba(255,255,255,.9);border-color:rgba(0,0,0,.1);box-shadow:0 10px 40px rgba(40,60,120,.12)}
+.e.lt .e-seg{background:rgba(0,0,0,.04)}
+.e.lt .e-remind{background:rgba(255,255,255,.7)}
+.e.lt .e-send{background:#1a73e8}
+.e-ph-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,320px));gap:24px;margin-top:24px}
+.e.phone-e{grid-template-columns:1fr;height:640px;border-radius:32px}
+.e.phone-e .e-side{display:none}
+.e.phone-e .e-main{justify-content:flex-end;padding:16px 12px 14px}
+.e.phone-e .e-hi{font-size:26px}
+.e.phone-e .e-top{inset-inline-start:12px;justify-content:space-between}
+.e.phone-e::before{background:radial-gradient(80% 40% at 50% 70%,rgba(38,72,190,.55),transparent 75%)}
+.e-phone{border-radius:42px;padding:9px;background:#000}
+@media(max-width:900px){.e{grid-template-columns:1fr}.e-side{display:none}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.app .side{display:none}.sugs{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.app{height:auto;min-height:600px}.main{padding:14px}}
+@media(prefers-reduced-motion:no-preference){.glow .box::after{animation:breathe 4s ease-in-out infinite}@keyframes breathe{50%{opacity:.42}}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>Gemini look for the assistant: pick one</h1>
+  <p class="lead">Four ways to redesign the assistant screen in Gemini's style, named Gemini, with a Gemini-style sparkle. Behind the scenes it still answers with Claude Haiku, as you said. Same content as Ahmad's screen today: his chats, the reminder, the message box with Camera and Tools, and the four questions.</p>
+</section>
+<section class="band"><div class="opt-head"><span class="tag" style="background:linear-gradient(90deg,#ff4641,#ffd314,#00b95c,#3186ff)">E</span><h2>Night glow, from your screenshot</h2><p>The look you sent, made for Ricotta: floating sidebar card, a deep blue glow behind the message box, one-line greeting, Chat and Scheduled as a small switch, and plain questions with an icon each. Every icon sits in the exact centre of its own circle. Below it, the same screen in daylight and on a phone.</p></div>
+<div class="frame" id="eDark"></div><div class="frame" id="eLight" style="margin-top:24px"></div><div class="e-ph-wrap" id="ePhones"></div></section>
+<div id="opts"></div>
+<section class="band"><div class="opt-head"><h2>Top bar Ask button</h2><p>One sparkle, drawn exactly in the middle of its space (no second small star floating off to the side). The same sparkle sits centred in the reminder card and the sidebar.</p></div><div class="askrow" id="asks"></div></section>
+<section class="band"><div class="opt-head"><h2>Profit by recipe</h2><p>Two new looks for the page in your screenshot. Same numbers, easier to read at a glance.</p></div></section>
+<section class="band" style="padding-top:0"><div class="opt-head"><span class="tag" style="background:linear-gradient(90deg,#ff4641,#ffd314,#00b95c,#3186ff)">P1</span><h2>Bars</h2><p>A big average with one strip showing how many recipes are low, fine and strong. Each recipe gets a bar: grey is the cost, green (or orange when low) is what you keep, so the split shows without reading numbers.</p></div><div class="pf"><div class="k" id="p1"></div></div></section>
+<section class="band" style="padding-top:0"><div class="opt-head"><span class="tag" style="background:linear-gradient(90deg,#ff4641,#ffd314,#00b95c,#3186ff)">P2</span><h2>Three groups</h2><p>Recipes sorted into Needs a new price, Fine and Strong. The ones to fix are first, with the price to sell at, and nothing else to scroll through.</p></div><div class="pf"><div class="k" id="p2"></div></div></section>
+<section class="band">
+  <div class="opt-head"><h2>On a phone</h2><p>Options A and B side by side, on a phone screen.</p></div>
+  <div class="phones" id="phones"></div>
+  <div class="rec">
+    <h3>My pick: E (night glow), with its daylight version when the phone is in light mode</h3>
+    <ul>
+      <li>E follows the screen you sent: calm, one-line greeting, the blue glow behind the message box, questions as plain lines instead of heavy cards.</li><li>A and B are the simpler, white-first versions if E feels too dark for the kitchen.</li>
+      
+      <li>The sparkle is now rainbow like the Gemini icon (red top, yellow left, green bottom, blue right), drawn by me rather than Google's own file.</li>
+    </ul>
+  </div>
+</section>
+<script>
+{
+const star = (id)=>`<svg class="star" viewBox="0 0 28 28" aria-hidden="true"><defs><clipPath id="${id}c"><path d="M14 0c.9 7.4 6.6 13.1 14 14-7.4.9-13.1 6.6-14 14-.9-7.4-6.6-13.1-14-14C7.4 13.1 13.1 7.4 14 0Z"/></clipPath><filter id="${id}f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter></defs><g clip-path="url(#${id}c)"><rect width="28" height="28" fill="#3186ff"/><g filter="url(#${id}f)"><circle cx="14" cy="1" r="8.5" fill="#ff4641"/><circle cx="2" cy="14" r="8" fill="#ffd314"/><circle cx="14" cy="28" r="8.5" fill="#00b95c"/><circle cx="27" cy="14" r="7" fill="#3186ff"/></g></g></svg>`;
+const ic = {
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  tools:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  send:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  mic:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'
+};
+const chats = [['ئەم هەفتەیە نرخی چی',1],['How can I make',0],['Recipe category addition',0],['ڕیسیپی زۆرترین تێچوو',1],['ئەوە گڵاسی هۆت چوکلێتە چۆن',1],['جۆرێکی نوێ بۆ',1],['شەقاندن بکەوە بە شەیک',1],['زیادکردنی جۆری خواردنەوەی سادە',1],['Make a new category for recipes',0]];
+const sugs = [['Which recipes keep the least, and what should they sell for?','↗'],['Which prices went up this week, and which recipes change?','↗'],['What should my drinks and cakes sell for?','↗'],['Which items have no price yet?','↗']];
+let n = 0;
+function app(v, phone){
+  const id = 'g' + (n++);
+  const side = `<aside class="side"><div class="brand">${star(id + 's')}Gemini</div>
+    <div class="nav new">${ic.plus}New chat</div><div class="nav">${ic.search}Search</div><div class="nav">${ic.clock}Scheduled</div>
+    <small>Recent</small>${chats.map(([t, r], i)=>`<div class="chat${i === 0 ? ' on' : ''}" dir="${r ? 'rtl' : 'ltr'}">${t}</div>`).join('')}
+    <div class="me"><span class="av">A</span>Ahmad</div></aside>`;
+  const top = `<div class="top"><span class="model">Gemini <small>▾</small></span><span class="av">A</span></div>`;
+  const note = `<div class="note">${star(id + 'n')}<div><b>Gemini reminded you · 19 h ago</b>Hey Ahmad, Rozh is waiting for you. Go to Main Storage and get your minibar supplies for today.</div></div>`;
+  const box = `<div class="box"><span class="ph">Ask Gemini</span><div class="tools"><span class="pill">${ic.cam}</span><span class="pill">${ic.tools}Tools</span><span class="send">${v.glow ? ic.send : ic.mic}</span></div></div>`;
+  const mid = v.glow
+    ? `<div class="mid"><div class="hero">${star(id + 'h')}<p class="hello"><span class="gr">Hello, Ahmad</span></p></div>${box}<div class="chips">${sugs.map(s=>`<span>${s[0].split(',')[0]}</span>`).join('')}</div></div>`
+    : `<div class="mid"><p class="hello"><span class="gr">Hello, Ahmad</span><span class="sub">How can I help with your recipes?</span></p>${note}${box}<div class="sugs">${(phone ? sugs.slice(0, 2) : sugs).map(s=>`<div class="sug">${s[0]}<i>${s[1]}</i></div>`).join('')}</div></div>`;
+  return `<div class="app ${v.theme}${v.glow ? ' glow' : ''}">${phone ? '' : side}<main class="main">${top}${mid}<p class="foot">Gemini can make mistakes, so check the numbers.</p></main></div>`;
+}
+const opts = [
+  {k:'A', name:'Gemini light', theme:'light', why:'White page, gradient "Hello, Ahmad", soft grey sidebar and boxes. The closest to Gemini itself.'},
+  {k:'B', name:'Gemini dark', theme:'dark', why:'The same screen on Gemini\'s near-black. Good for the night shift, and as A\'s dark mode.'},
+  {k:'C', name:'Glow', theme:'light', glow:true, why:'Just the sparkle and the greeting in the middle, the message box low with a slow gradient glow, short question chips. Quietest of the four.'},
+  {k:'D', name:'Gemini with Ricotta green', theme:'green', why:'Gemini\'s layout and sparkle, but on the app\'s own green-white, so it still feels like Ricotta.'}
+];
+document.getElementById('opts').innerHTML = opts.map(o=>`<section class="band"><div class="opt-head"><span class="tag" style="background:linear-gradient(90deg,#ff4641,#ffd314,#00b95c,#3186ff)">${o.k}</span><h2>${o.name}</h2><p>${o.why}</p></div><div class="frame">${app(o)}</div></section>`).join('');
+document.getElementById('phones').innerHTML = [opts[0], opts[1]].map(o=>`<div><div class="phone">${app(o, true)}</div><p style="margin:10px 4px 0;color:var(--soft)">${o.k}: ${o.name}</p></div>`).join('');
+const R=[['شەربەتی فراولە',3000,5500,'#d8333f'],['هۆت چوکلێت',1750,4500,'#6b3b24'],['فستق شەیک',3000,8000,'#9bc15a'],['فراولە شەیک',2250,6000,'#e46b8a'],['لۆتس شەیک',2750,7500,'#d9a24a'],['شوکولاتە شەیک',2250,6500,'#7a4a2e'],['ئۆریۆ شەیک',2250,7500,'#3b3b3b'],['ئێسپرێسۆ سینگڵ',250,3000,'#a0521d']].map(([n,c,p,col])=>({n,c,p,col,m:Math.round((p-c)/p*1000)/10}));
+const fmt=v=>v.toLocaleString('en-US')+' IQD', ph=col=>`<i class="ph" style="background:radial-gradient(circle at 35% 30%,#fff6 0 18%,transparent 40%),${col}"></i>`;
+const low=R.filter(r=>r.m<60), mid=R.filter(r=>r.m>=60&&r.m<70), hi=R.filter(r=>r.m>=70), avg=Math.round(R.reduce((a,r)=>a+r.m,0)/R.length);
+const strip=`<div><div class="strip">${[[low,'#ff9f0a'],[mid,'#a7dcb5'],[hi,'#34c759']].map(([g,c])=>g.length?`<i style="flex:${g.length};background:${c}"></i>`:'').join('')}</div><div class="legend"><span><b style="background:#ff9f0a"></b>${low.length} below 60%</span><span><b style="background:#a7dcb5"></b>${mid.length} at 60 to 70%</span><span><b style="background:#34c759"></b>${hi.length} above 70%</span></div></div>`;
+const hero=`<div class="pf-hero"><div class="pf-big">${avg}%<small>average kept, ${R.length} recipes</small></div>${strip}</div>`;
+document.getElementById('p1').innerHTML=hero+`<div class="pf-list">${[...R].sort((a,b)=>a.m-b.m).map(r=>`<div class="pr">${ph(r.col)}<span class="pn">${r.n}</span><span class="pp" style="color:${r.m<60?'#c76b00':'#248a3d'}">${r.m}%</span><div class="bar"><i class="c" style="width:${100-r.m}%"></i><i class="${r.m<60?'o':'g'}" style="width:${r.m}%"></i></div><div class="meta"><span>Cost ${fmt(r.c)}</span><span>Sells for ${fmt(r.p)}</span></div>${r.m<60?`<div class="fix">Sell for ${fmt(Math.ceil(r.c/0.4/250)*250)} to keep 60%</div>`:''}</div>`).join('')}</div>`;
+const col=(t,d,g,c)=>`<div class="col"><h4>${t}</h4><p>${d}</p>${g.map(r=>`<div class="tile">${ph(r.col)}<span>${r.n}</span><b style="color:${c}">${r.m}%</b></div>`).join('')||'<p>None</p>'}</div>`;
+document.getElementById('p2').innerHTML=hero+`<div class="tri">${col('Needs a new price','Below 60%. Tap one to see the price to sell at.',low,'#c76b00')}${col('Fine','60 to 70%',mid,'#248a3d')}${col('Strong','Above 70%',[...hi].sort((a,b)=>b.m-a.m),'#248a3d')}</div>`;
+document.getElementById('asks').innerHTML=[['a1','T1: White pill','Plain white, gradient sparkle, dark text. Quiet.'],['a2','T2: Gradient edge','A thin Gemini gradient ring around the pill. Easy to spot.'],['a3','T3: Sparkle only','Just the round sparkle button beside your picture. Smallest.']].map(([c,t,d],i)=>`<div class="askbox"><div class="pair"><span class="ask ${c}">${star('ask'+i)}${c==='a3'?'':'Ask'}</span><span class="av2">A<i></i></span></div><b>${t}</b><p>${d}</p></div>`).join('');
+
+
+const I={
+ pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/></svg>',
+ srch:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>',
+ side:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4.5" width="16" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg>',
+ book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14H6.5A1.5 1.5 0 0 0 5 19.5Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>',
+ clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg>',
+ chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19V11M10 19V5M15 19v-6M20 19V9"/></svg>',
+ up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 16 5-5 4 4 7-7"/><path d="M15 8h5v5"/></svg>',
+ tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5Z"/><circle cx="8.5" cy="8.5" r="1.3"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+ cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+ tools:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+ mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg>',
+ send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+ filt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" width="16" height="16"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5Z"/></svg>'
+};
+function eApp(cls,phone){
+ const id='e'+(n++);
+ const side=`<aside class="e-side"><div class="e-brand">${star(id+'b')}<b>Gemini</b><span class="e-ic">${I.srch}</span><span class="e-ic">${I.side}</span></div>
+  <div class="e-nav on">${I.pen}New chat</div><div class="e-nav">${I.book}Recipes</div><div class="e-nav">${I.clock}Scheduled</div><div class="e-nav">${I.chart}Reports</div>
+  <div class="e-lab">Chats<span class="e-ic" style="width:24px;height:24px">${I.filt}</span></div>
+  ${chats.slice(0,7).map(([t,r])=>`<div class="e-chat" dir="${r?'rtl':'ltr'}">${t}</div>`).join('')}
+  <div class="e-me"><span class="e-av">A</span>Ahmad</div></aside>`;
+ const top=`<div class="e-top">${phone?`<span class="e-ic" style="border:1px solid var(--line);border-radius:50%;width:40px;height:40px">${I.side}</span>`:''}<div style="display:flex;gap:10px"><div class="e-grp"><span class="e-ic">${I.pen}</span><span class="e-ic">${I.clock}</span></div><div class="e-chip"><span class="e-av e-dot">A</span>Ahmad</div></div></div>`;
+ const main=`<main class="e-main">${top}<div class="e-wrap">
+  <div class="e-remind">${star(id+'r')}<span><em>Reminder</em> · Rozh is waiting for you. Get your minibar supplies from Main Storage.</span></div>
+  <p class="e-hi">Hi Ahmad, what's on the menu today?</p>
+  <div class="e-box"><div class="e-ph">Ask Gemini</div><div class="e-row"><span class="e-btn">${I.plus}</span><span class="e-btn">${I.cam}${phone?'':'Photo'}</span><span class="e-btn">${I.tools}Tools</span><span class="e-sp"></span><span class="e-btn">${I.mic}</span><span class="e-send">${I.send}</span></div></div>
+  <div class="e-seg"><span class="on">Chat</span><span>Scheduled</span></div>
+  <div class="e-sugs">${[[I.chart,'Which recipes keep the least?'],[I.up,'What went up in price this week?'],[I.tag,'What should my drinks sell for?']].slice(0,phone?2:3).map(([i,t])=>`<div class="e-sug">${i}${t}</div>`).join('')}</div>
+  </div></main>`;
+ return `<div class="e ${cls}">${phone?'':side}${main}</div>`;
+}
+document.getElementById('eDark').innerHTML=eApp('');
+document.getElementById('eLight').innerHTML=eApp('lt');
+document.getElementById('ePhones').innerHTML=['','lt'].map(c=>`<div class="e-phone">${eApp(c+' phone-e',true)}</div>`).join('');
+
+}
+</script>
+</body>
+</html>

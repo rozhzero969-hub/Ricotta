@@ -1,35 +1,35 @@
-// Receipts for Ricotta Restaurant, entered there by Ricotta Assistant on Rozh's Mac (helper/).
+// Receipts for Ricotta Restaurant, entered there by Gemini on Rozh's Mac (helper/).
 //
-// The app writes a receipt here (a draft, then "send"); Ricotta Assistant on the Mac takes it, fills in Ricotta
+// The app writes a receipt here (a draft, then "send"); Gemini on the Mac takes it, fills in Ricotta
 // Restaurant's New receipt page, photographs it and stops before saving. A person (Rozh, or Yunis when
 // given Receipts) always approves the photo; there is no way around it (the database refuses it too).
-// Only then Ricotta Assistant presses "Receive & send to finance", once, finds it in Invoices and reports back.
+// Only then Gemini presses "Receive & send to finance", once, finds it in Invoices and reports back.
 //
 // Routes, with a session (Receipts is Rozh's, and Yunis's when given in Admin > Access):
-//   GET    receipts                                  receipts of the last 60 days, the lists, Ricotta Assistant's state
+//   GET    receipts                                  receipts of the last 60 days, the lists, Gemini's state
 //   PUT    receipts/:id        {draft fields}        create or change a draft
 //   DELETE receipts/:id                              delete a draft
-//   POST   receipts/:id/send   {confirm:[codes]}     check it and give it to Ricotta Assistant
-//   POST   receipts/:id/approve                      the photo is right: Ricotta Assistant may save it
-//   POST   receipts/:id/cancel                       stop it (Ricotta Assistant discards what he filled in)
+//   POST   receipts/:id/send   {confirm:[codes]}     check it and give it to Gemini
+//   POST   receipts/:id/approve                      the photo is right: Gemini may save it
+//   POST   receipts/:id/cancel                       stop it (Gemini discards what he filled in)
 //   GET    receipts/:id/photos                       short-lived links to its photos
 //   PUT    receipts-settings   {stopped, limits} (rozha)
-// Routes for Ricotta Assistant on the Mac (header x-helper-token, the RICO_HELPER_TOKEN secret):
+// Routes for Gemini on the Mac (header x-helper-token, the RICO_HELPER_TOKEN secret):
 //   POST   helper/heartbeat    {version, signedIn}   still here; answers the switches
-//   POST   helper/recover                            Ricotta Assistant started: what he left half way is sorted out
+//   POST   helper/recover                            Gemini started: what he left half way is sorted out
 //   POST   helper/launcher     {running, result}     the launcher on the Mac; answers {command}
-//   POST   receipts-settings/rico {action}           (session, rozha) start Ricotta Assistant (real | practice) or stop him
+//   POST   receipts-settings/rico {action}           (session, rozha) start Gemini (real | practice) or stop him
 //   PUT    helper/catalog      {suppliers, zones, items, titems, history, sync}   sync: the read for Check now
 //   POST   helper/sync/done   {ok, error}           Check now finished; heartbeat and claim answer checkNow when asked
-//   POST   rico/check-now                           (session, Receipts or Transfers) ask Ricotta Assistant to read the lists now
+//   POST   rico/check-now                           (session, Receipts or Transfers) ask Gemini to read the lists now
 //   POST   helper/claim       {wait, mode}          the next receipt to work on; waits up to {wait} s for one
-// Waiting on the server (instead of asking every few seconds) is what makes Ricotta Assistant start, stop and take
+// Waiting on the server (instead of asking every few seconds) is what makes Gemini start, stop and take
 // a new receipt within a second or two.
 //   GET    helper/receipts/:id                       one receipt
 //   POST   helper/receipts/:id/wait {wait}           answers as soon as the receipt is no longer waiting for approval
 //   POST   helper/shot/wait   {wait}                answers as soon as someone asks for a live screenshot
 //   POST   helper/shot        {chat, image}         the screenshot, sent to whoever asked
-//   GET    receipts-activity                         (session) what Ricotta Assistant did, newest first (the Record tab)
+//   GET    receipts-activity                         (session) what Gemini did, newest first (the Record tab)
 //   POST   helper/receipts/:id/report {status, log, problem, finance, totals}
 //   POST   helper/receipts/:id/photo  {kind, image (base64 JPEG)}
 import { claimResearch, researchHelperRoute } from "./rico-research.ts";
@@ -61,7 +61,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Up to 50 s on the server (fewer requests and server logs; an answer still comes the moment there is one).
 export const waitFor = (v: unknown) => Math.max(0, Math.min(50, Number(v) || 0)) * 1000;
 /* Asks again every 2 s until there is an answer or the time is up. Each ask is a database read that
-   counts against the project's allowance, and Ricotta Assistant's waits run all day: every 0.7 s was about 70,000
+   counts against the project's allowance, and Gemini's waits run all day: every 0.7 s was about 70,000
    reads a day; every 2 s is about a third of that, and an answer still comes within 2 s. */
 export const POLL_MS = 2000;
 export async function poll<T>(ms: number, fn: () => Promise<T | null>): Promise<T | null> {
@@ -77,7 +77,7 @@ async function sha(v: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v));
   return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-/* Ricotta Assistant's door: the token is compared as a hash, so its length or first letters never leak. */
+/* Gemini's door: the token is compared as a hash, so its length or first letters never leak. */
 export async function helperAllowed(req: Request) {
   const want = Deno.env.get("RICO_HELPER_TOKEN") ?? "";
   const got = req.headers.get("x-helper-token") ?? "";
@@ -133,13 +133,13 @@ export function helperView(h: any) {
     sync: syncView(h), canSync: online && String(h.version ?? "") >= SYNC_VERSION };
 }
 
-/* ---------- Check now: Ricotta Assistant reads Ricotta Restaurant's lists straight away ----------
-   Ricotta Assistant reads the suppliers, zones, items and units every 5 minutes by himself. "Check now" asks him
+/* ---------- Check now: Gemini reads Ricotta Restaurant's lists straight away ----------
+   Gemini reads the suppliers, zones, items and units every 5 minutes by himself. "Check now" asks him
    to do it at once: the request waits on his row, he takes it between jobs (a receipt or transfer he is
    in the middle of comes first), reads everything and says how it went. Only one at a time. A request
    nobody took in 10 minutes, or a check that never finished in 3, counts as not answered. */
 const SYNC_ASK_STALE = 10 * 60_000, SYNC_RUN_STALE = 3 * 60_000;
-// The first Ricotta Assistant on the Mac that knows "Check now" (older ones never take the request).
+// The first Gemini on the Mac that knows "Check now" (older ones never take the request).
 export const SYNC_VERSION = "2026-11-15";
 function syncPending(h: any) {
   if (h.sync_state === "asked") return !!h.sync_asked_at && Date.now() - Date.parse(h.sync_asked_at) < SYNC_ASK_STALE;
@@ -166,7 +166,7 @@ export async function askSync(db: any, by: string) {
   const after = helperView(await helperRow(db));
   return data?.length ? { helper: after } : { error: "already_checking", helper: after };
 }
-/* Ricotta Assistant takes the request (once). */
+/* Gemini takes the request (once). */
 async function takeSync(db: any) {
   const { data } = await rr(db, "helper").select("sync_state,sync_asked_at").eq("id", true).maybeSingle();
   if (data?.sync_state !== "asked" || !data.sync_asked_at || Date.now() - Date.parse(data.sync_asked_at) >= SYNC_ASK_STALE) return false;
@@ -226,32 +226,32 @@ export const nameOf = (who: string) => who === "rozha" ? "Rozh" : who === "yunis
 /* Anything about a receipt that someone should hear about on Telegram (see telegram.ts). */
 let notify: (db: any, r: any, event: string) => Promise<void> = async () => {};
 export function onReceiptEvent(fn: typeof notify) { notify = fn; }
-/* Ricotta Assistant started, stopped or could not start (from the launcher on the Mac). */
+/* Gemini started, stopped or could not start (from the launcher on the Mac). */
 let launchNotify: (db: any, text: string) => Promise<void> = async () => {};
 export function onLaunchEvent(fn: typeof launchNotify) { launchNotify = fn; }
-/* A live screenshot Ricotta Assistant took because someone asked for it on Telegram. */
+/* A live screenshot Gemini took because someone asked for it on Telegram. */
 let shotNotify: (db: any, chat: number, url: string, caption: string) => Promise<void> = async () => {};
 export function onShot(fn: typeof shotNotify) { shotNotify = fn; }
-/* Asks Ricotta Assistant for a live screenshot of what he has on the screen; it goes to this chat. */
+/* Asks Gemini for a live screenshot of what he has on the screen; it goes to this chat. */
 export async function requestShot(db: any, chat: number) {
   const h = helperView(await helperRow(db));
   if (!h.online) return { error: "rico_off" };
   await rr(db, "helper").update({ shot_want: now(), shot_chat: chat }).eq("id", true);
   return { ok: true };
 }
-/* What Ricotta Assistant did lately (newest first): receipt steps, Start / Stop presses and how they went. */
+/* What Gemini did lately (newest first): receipt steps, Start / Stop presses and how they went. */
 export async function ricoEvents(db: any, limit = 300) {
   const { data, error } = await rr(db, "events").select("*").order("at", { ascending: false }).order("id", { ascending: false }).limit(limit);
   if (error) throw error;
   return (data ?? []).map((e: any) => ({ id: e.id, at: e.at, what: e.what ?? "receipt", kind: e.kind, status: e.status, receipt: e.receipt_id, supplier: e.supplier, invoice: e.invoice, source: e.source, mode: e.mode, by: e.actor, text: e.text }));
 }
-/* Start Ricotta Assistant for real, in practice mode, or stop him: the launcher on the Mac picks this up. */
+/* Start Gemini for real, in practice mode, or stop him: the launcher on the Mac picks this up. */
 export async function ricoCommand(db: any, action: string, by: string) {
   if (!["real", "practice", "stop"].includes(action)) return { error: "invalid_input" };
   const h = await helperRow(db);
   const ls = h.launcher_seen ? Date.parse(h.launcher_seen) : 0;
   if (!ls || Date.now() - ls > LAUNCHER_FRESH) return { error: "launcher_off", helper: helperView(h) };
-  // A refused write is said, never taken as started (a rule once refused Ricotta Assistant's own start silently).
+  // A refused write is said, never taken as started (a rule once refused Gemini's own start silently).
   const { error } = await rr(db, "helper").update({ command: action, command_by: by, command_at: now(), launch_result: null }).eq("id", true);
   if (error) { console.error("rico command", action, by, error.message); return { error: "save_failed", helper: helperView(h) }; }
   return { helper: helperView(await helperRow(db)) };
@@ -264,10 +264,10 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
   const [h, catalog, last] = await Promise.all([helperRow(db), catalogOf(db), lastPrices(db)]);
   const c = R.check(view(r), catalog, limitsOf(h), last);
   if (c.errors.length) return { error: "invalid_receipt", status: 422, extra: { errors: c.errors } };
-  // Every warning must have been seen and confirmed before Ricotta Assistant gets the receipt.
+  // Every warning must have been seen and confirmed before Gemini gets the receipt.
   const confirmed = new Set(Array.isArray(confirm) ? confirm.map((x: unknown) => t(x, 40)) : []);
   // Never saved twice: this receipt, or another with the same supplier and invoice, that stopped after
-  // Ricotta Assistant pressed Save is sent again only after the person has checked Ricotta Restaurant.
+  // Gemini pressed Save is sent again only after the person has checked Ricotta Restaurant.
   const warnings = [...c.warnings];
   let pressed = r.pressed_at;
   if (!pressed && r.invoice) {
@@ -288,8 +288,8 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
     previousDraftPhoto = (previous ?? []).some((row: any) => (row.photos ?? []).some((p: any) =>
       (p.kind === "before" || p.kind === "problem") && Date.parse(p.at) < Date.parse(sentAt)));
   }
-  const event = logEntry(retrying ? `Retry requested by ${nameOf(who)}` : `Sent to Ricotta Assistant by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}`, who);
-  // Save may have been pressed before (this receipt, or another with the same invoice): Ricotta Assistant looks for
+  const event = logEntry(retrying ? `Retry requested by ${nameOf(who)}` : `Sent to Gemini by ${nameOf(who)}${source === "telegram" ? " on Telegram" : ""}`, who);
+  // Save may have been pressed before (this receipt, or another with the same invoice): Gemini looks for
   // that attempt in Ricotta Restaurant before he saves again.
   const prior = [pressed, r.prior_pressed_at].filter(Boolean).sort().at(-1) ?? null;
   const { data: sent, error } = await rr(db, "receipts").update({
@@ -307,7 +307,7 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
 }
 export const PEOPLE = ["rozha", "yunis"];
 /* A person approves the photo they saw: the version they saw must still be the one waiting, and there
-   must be a fresh photo of what Ricotta Assistant filled in for this send. */
+   must be a fresh photo of what Gemini filled in for this send. */
 export async function approveReceipt(db: any, r: any, who: string, version?: unknown): Promise<Done> {
   if (r.status !== "review") return { error: "not_waiting" };
   if (!PEOPLE.includes(who)) return { error: "forbidden", status: 403 };
@@ -320,7 +320,7 @@ export async function approveReceipt(db: any, r: any, who: string, version?: unk
   return error || !data ? { error: "changed_elsewhere" } : { row: data };
 }
 export async function cancelReceipt(db: any, r: any, who: string): Promise<Done> {
-  // Once Ricotta Assistant has pressed save it can't be taken back here: Ricotta Restaurant has it.
+  // Once Gemini has pressed save it can't be taken back here: Ricotta Restaurant has it.
   if (!["draft", "queued", "filling", "review", "problem"].includes(r.status)) return { error: "too_late" };
   const { data, error } = await rr(db, "receipts").update({
     status: "cancelled", version: r.version + 1, updated_at: now(),
@@ -420,11 +420,11 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
   return null;
 }
 
-/* ---------- Ricotta Assistant on the Mac ---------- */
+/* ---------- Gemini on the Mac ---------- */
 const HELPER_NEXT: Record<string, string[]> = { filling: ["review", "problem"], approved: ["saving", "saved", "problem"], saving: ["saved", "problem"], cancelled: ["cancelled"], review: ["problem"] };
 
-/* Saves Ricotta Restaurant's lists (app_rr_catalog), from Ricotta Assistant on the Mac (PUT helper/catalog) or from
-   the server's own reader (rr-reader.ts). Same checks and the same shape either way, so the app, Ricotta Assistant's
+/* Saves Ricotta Restaurant's lists (app_rr_catalog), from Gemini on the Mac (PUT helper/catalog) or from
+   the server's own reader (rr-reader.ts). Same checks and the same shape either way, so the app, Gemini's
    tools, stock links, low stock alerts and the catalog signals all work the same. */
 export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok?: boolean; items?: number; changes?: unknown; skipped?: boolean }> {
   const strings = (v: unknown, n: number) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.length && x.length <= 200).slice(0, n) : []);
@@ -440,7 +440,7 @@ export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok
     stock: Object.fromEntries(Object.entries(i?.stock && typeof i.stock === "object" ? i.stock : {}).slice(0, 40)
       .map(([z, q]) => [t(z, 80), Number(q)]).filter(([z, q]) => z && Number.isFinite(q as number))),
   })).filter((i: any) => i.name && i.base);
-  // What usually happens (Ricotta Assistant reads Ricotta Restaurant's stock record of the last weeks once a day):
+  // What usually happens (Gemini reads Ricotta Restaurant's stock record of the last weeks once a day):
   // per item the number of moves or deliveries, the usual and the largest amount (base units), and
   // for moves how often each route ("Main Storage>Appetizers") was used.
   const num = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
@@ -462,7 +462,7 @@ export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok
   // Just written: the alerts and reads that follow use this copy without reading 200 KB back.
   keep(db, CATALOG, (await catalogVersion(db)) ?? catalogStamp(savedAt)!, { data, updated_at: savedAt });
   // New stock: items that dropped to their low stock level alert Rozh and Yunis (once per drop).
-  // Done after the answer, so Ricotta Assistant never waits for it.
+  // Done after the answer, so Gemini never waits for it.
   // The recipes using that stock may change too (recipe-alerts.ts: Ahmad hears once per change).
   if (titems.length) {
     const low = checkLowStock(db).then(() => checkRecipeAlerts(db));
@@ -494,13 +494,13 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     if (b.idle === true) patch.busy_with = null;
     await rr(db, "helper").update(patch).eq("id", true);
     await cleanOldPhotos(db, h);
-    // Check now: while free (or stopped, when he takes no receipts) Ricotta Assistant takes a waiting request here.
+    // Check now: while free (or stopped, when he takes no receipts) Gemini takes a waiting request here.
     const sync = b.sync === true && b.idle === true && (await takeSync(db));
     // Check all last prices: the same, once Check now isn't waiting.
     const prices = !sync && b.prices === true && b.idle === true && (await takePrices(db));
     return json({ ...helperView({ ...h, ...patch }), ...(sync ? { checkNow: true } : {}), ...(prices ? { pricesNow: true } : {}) });
   }
-  // The launcher on the Mac checks in every few seconds: whether Ricotta Assistant is running and in which mode, and
+  // The launcher on the Mac checks in every few seconds: whether Gemini is running and in which mode, and
   // how the last start or stop went. It gets the command waiting for it, once.
   if (M === "POST" && path === "helper/launcher") {
     const h = await helperRow(db);
@@ -508,7 +508,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     if (b.running === false && h.mode) { patch.mode = null; patch.last_seen = null; patch.signed_in = false; }
     if (typeof b.result === "string" && b.result) { patch.launch_result = t(b.result, 400); patch.launch_at = now(); }
     await rr(db, "helper").update(patch).eq("id", true);
-    // Telegram hears about starts and stops a person asked for; Ricotta Assistant starting and stopping himself for an
+    // Telegram hears about starts and stops a person asked for; Gemini starting and stopping himself for an
     // invoice research in a chat is not news (she is watching it in the chat).
     if (patch.launch_result) {
       const { data: last } = await db.from("app_rr_events").select("actor").eq("kind", "command").order("at", { ascending: false }).limit(1).then((x: any) => x, () => ({ data: null }));
@@ -545,7 +545,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     try { await shotNotify(db, chat, s?.signedUrl ?? "", t(b.caption, 300)); } catch (e) { console.error("shot notify", e); }
     return json({ ok: true });
   }
-  // Ricotta Assistant just started: a receipt he was filling in when he stopped goes back in line (nothing was saved
+  // Gemini just started: a receipt he was filling in when he stopped goes back in line (nothing was saved
   // yet); one he was saving is shown as a problem, because Ricotta Restaurant may already have it.
   if (M === "POST" && path === "helper/recover") {
     const { data: stuck, error } = await rr(db, "receipts").select("*").in("status", ["filling", "saving"]);
@@ -554,8 +554,8 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       const filling = r.status === "filling";
       await rr(db, "receipts").update({
         status: filling ? "queued" : "problem", version: r.version + 1, updated_at: now(),
-        problem: filling ? null : "Ricotta Assistant was restarted while saving this. Check Invoices in Ricotta Restaurant before sending it again.",
-        log: [...(r.log ?? []), logEntry(filling ? "Ricotta Assistant was restarted while filling this in. Trying again." : "Ricotta Assistant was restarted while saving this.")],
+        problem: filling ? null : "Gemini was restarted while saving this. Check Invoices in Ricotta Restaurant before sending it again.",
+        log: [...(r.log ?? []), logEntry(filling ? "Gemini was restarted while filling this in. Trying again." : "Gemini was restarted while saving this.")],
       }).eq("id", r.id).eq("version", r.version);
     }
     // Transfers the same way: one being filled in goes back in line; one being moved is a problem,
@@ -565,15 +565,15 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       const filling = r.status === "filling";
       await db.from("app_rr_transfers").update({
         status: filling ? "queued" : "problem", version: r.version + 1, updated_at: now(),
-        problem: filling ? null : "Ricotta Assistant was restarted while moving this. Check Recent transfers in Ricotta Restaurant before sending it again.",
-        log: [...(r.log ?? []), logEntry(filling ? "Ricotta Assistant was restarted while filling this in. Trying again." : "Ricotta Assistant was restarted while moving this.")],
+        problem: filling ? null : "Gemini was restarted while moving this. Check Recent transfers in Ricotta Restaurant before sending it again.",
+        log: [...(r.log ?? []), logEntry(filling ? "Gemini was restarted while filling this in. Trying again." : "Gemini was restarted while moving this.")],
       }).eq("id", r.id).eq("version", r.version);
     }
     await rr(db, "helper").update({ busy_with: null }).eq("id", true);
     return json({ ok: true, recovered: (stuck ?? []).length + (tstuck ?? []).length });
   }
   if (M === "PUT" && path === "helper/catalog") {
-    // The server reads the lists itself every 5 minutes (rr-reader.ts): while its read is fresh, Ricotta Assistant on
+    // The server reads the lists itself every 5 minutes (rr-reader.ts): while its read is fresh, Gemini on
     // the Mac does not write them too (the two never take turns overwriting each other). Check now
     // (sync) always goes through.
     if (b.sync !== true && await readerFresh(db)) return json({ ok: true, skipped: true });
@@ -585,7 +585,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     const h = await helperRow(db);
     if (h.sync_state !== "running") return json({ ok: true, late: true });
     const ok = b.ok === true;
-    const result = { ok, error: ok ? null : t(b.error, 300) || "Ricotta Assistant could not read Ricotta Restaurant", changes: ok ? h.sync_result?.changes ?? null : null };
+    const result = { ok, error: ok ? null : t(b.error, 300) || "Gemini could not read Ricotta Restaurant", changes: ok ? h.sync_result?.changes ?? null : null };
     await rr(db, "helper").update({ sync_state: null, sync_done_at: now(), sync_result: result }).eq("id", true).eq("sync_state", "running");
     return json({ ok: true });
   }
@@ -600,7 +600,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
         if (b.sync === true && asked?.sync_state === "asked" && (await takeSync(db))) return { checkNow: true };
         if (b.prices === true && asked?.prices_state === "asked" && (await takePrices(db))) return { pricesNow: true };
       }
-      // Invoice research Ricotta Assistant asked for in a chat (rico-research.ts): only for a Ricotta Assistant that knows it.
+      // Invoice research Gemini asked for in a chat (rico-research.ts): only for a Gemini that knows it.
       if (b.research === true) { const job = await claimResearch(db); if (job) return { research: job }; }
       if (b.only === "research") return null;
       const { data, error } = await db.rpc("app_internal_rr_claim", { p_mode: mode });
@@ -649,7 +649,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       const log = [...(r.log ?? []), ...(Array.isArray(b.log) ? b.log : []).slice(0, 30).map((x: unknown) => logEntry(String(x)))].slice(-120);
       const to = typeof b.status === "string" ? b.status : null;
       const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1 };
-      // Ricotta Assistant says so just before pressing Save; if this isn't saved he doesn't press. Only once per send,
+      // Gemini says so just before pressing Save; if this isn't saved he doesn't press. Only once per send,
       // and only for a receipt a person approved.
       if (b.pressed === true) {
         if (!["approved", "saving"].includes(r.status) || !PEOPLE.includes(r.approved_by) || !r.approved_at) return fail("bad_status", 409);
@@ -662,7 +662,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
         if (to === "review" && !freshPhoto(r)) return fail("fresh_photo_required", 409);
         if (to === "saved" && !r.pressed_at) return fail("bad_status", 409);
         patch.status = to;
-        if (to === "problem") patch.problem = t(b.problem || "Ricotta Assistant stopped. See its notes.", 500);
+        if (to === "problem") patch.problem = t(b.problem || "Gemini stopped. See its notes.", 500);
         if (to === "saved") { patch.saved_at = now(); patch.finance = b.finance && typeof b.finance === "object" ? { tab: t(b.finance.tab, 80), month: t(b.finance.month, 7), no: Number.isSafeInteger(b.finance.no) ? b.finance.no : null, checked: b.finance.checked !== false } : null; }
       }
       if (["saved", "problem", "cancelled"].includes(String(patch.status ?? r.status))) await rr(db, "helper").update({ busy_with: null }).eq("id", true);
@@ -675,7 +675,7 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
   return fail("not_found", 404);
 }
 
-/* Photos are kept 60 days, like the receipts; checked once a day when Ricotta Assistant checks in. */
+/* Photos are kept 60 days, like the receipts; checked once a day when Gemini checks in. */
 async function cleanOldPhotos(db: any, h: any) {
   const today = new Date().toISOString().slice(0, 10);
   if (h.photos_cleaned === today) return;

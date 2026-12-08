@@ -3,7 +3,7 @@
    own route, so the app can also be reloaded with the connection off.
    - Every tab opens offline with the data saved last time and "Offline, showing data from ..." (Rozh,
      Yunis and Ahmad), also after a reload with no connection.
-   - What needs the internet is grayed out and a tap says why (Check now, Ricotta Assistant, Admin, sign-in).
+   - What needs the internet is grayed out and a tap says why (Check now, Gemini, Admin, sign-in).
    - A recipe edit and a settings change made offline survive a reload, show "Will be sent when online",
      and are each sent once when the connection comes back; everything refreshes by itself.
    - A recipe changed on another phone meanwhile comes back as a conflict: the copy is kept, with "Send
@@ -55,7 +55,7 @@ const wait=async(fn,what,ms=8000)=>{const end=Date.now()+ms;for(;;){if(await fn(
     await page.waitForTimeout(300);
     const main=await page.locator('#mainContent').innerText();
     assert.ok(!main.includes(loadFailed),`${account} ${v}: opens from the saved copy`);
-    if(v==='assistant'){assert.equal(await page.locator('#ricoInput').getAttribute('placeholder'),'Ricotta Assistant needs the internet',`${account}: Ricotta Assistant says he needs the internet`);continue;}
+    if(v==='assistant'){assert.equal(await page.locator('#ricoInput').getAttribute('placeholder'),'Gemini needs the internet',`${account}: Gemini says he needs the internet`);continue;}
     if(v==='receipts'||v==='transfers'){assert.ok(await page.locator('.rr-offline').count()>0,`${account} ${v}: its own offline line`);continue;}
     assert.match(await page.locator('#offlineSlot .offline-note').innerText(),/^Offline, showing data from \d{1,2}:\d{2}\s?[AP]M\./,`${account} ${v}: the offline line with the time`);
     if(expect[v])assert.ok(await expect[v](),`${account} ${v}: shows its saved data`);
@@ -80,7 +80,7 @@ const wait=async(fn,what,ms=8000)=>{const end=Date.now()+ms;for(;;){if(await fn(
   assert.equal(await page.evaluate(()=>state.apiOnline),false);
   await checkAllOffline('rozha (reloaded offline)',rozhaExpect);
 
-  // 2. Grayed out with the reason: Check now (Stock), Ricotta Assistant, an Admin action.
+  // 2. Grayed out with the reason: Check now (Stock), Gemini, an Admin action.
   await go('stock');
   const check=page.locator('.stk-hero [data-rr-check]');
   assert.equal(await check.count(),1,'Check now is on Stock');
@@ -92,7 +92,7 @@ const wait=async(fn,what,ms=8000)=>{const end=Date.now()+ms;for(;;){if(await fn(
   await go('assistant');
   await page.locator('#ricoInput').fill('How much milk?');
   await page.locator('#ricoSendBtn').click();
-  await wait(async()=>/Ricotta Assistant needs the internet/.test(await page.locator('#toast').innerText().catch(()=>'')),'Ricotta Assistant says why');
+  await wait(async()=>/Gemini needs the internet/.test(await page.locator('#toast').innerText().catch(()=>'')),'Gemini says why');
   assert.equal(await page.locator('#ricoInput').inputValue(),'How much milk?','the message stays in the box');
   await page.locator('#ricoInput').fill('');
   await go('admin');

@@ -1,4 +1,4 @@
-/* Ricotta Assistant answers reliably (2026-11-14): the reasons a question failed, each reproduced here with mocked AIs.
+/* Gemini answers reliably (2026-11-14): the reasons a question failed, each reproduced here with mocked AIs.
    - Haiku's 4th round changed the system prompt, so Anthropic refused the thinking block it wrote a round
      earlier ("bound to a different conversation", seen in the live logs). The start of the conversation
      must never change between rounds.
@@ -88,4 +88,4 @@ const run = async (replies) => {
   g = await gem(new Response('{}', { status: 500 }));
   assert.equal(g.out, 'busy', 'a Gemini server error is busy, so the next AI answers');
 }
-console.log('Ricotta Assistant reliability PASS: the conversation start never changes between rounds; thinking, overload, dropped and cut-off answers are retried or handed to the next AI');
+console.log('Gemini reliability PASS: the conversation start never changes between rounds; thinking, overload, dropped and cut-off answers are retried or handed to the next AI');
