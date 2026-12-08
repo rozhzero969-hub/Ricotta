@@ -5,7 +5,7 @@
 //  - Rules (instant, exact): double or edge spaces, the " - " between the English and Kurdish names,
 //    Arabic letters mixed into Kurdish words (and the other way round), Latin and Kurdish letters glued
 //    into one word, two kinds of digits in one name, and a name with only one language.
-//  - Spelling, by Ricotta Assistant's AI (Claude Haiku first, then Gemini, then Groq; the AI switches in Admin apply).
+//  - Spelling, by Gemini's AI (Claude Haiku first, then Gemini, then Groq; the AI switches in Admin apply).
 //    Rozh approved sending only the item names. The answer is checked (only names we sent, numbers kept
 //    exactly, a real change) and kept in app_stock_names so the page opens at once; Check again reruns it.
 import { config } from "./assistant.ts";
@@ -219,7 +219,7 @@ export async function checkStockNames(db: any) {
 }
 
 /* ---------- Alerts: Rozh hears about new mistakes ----------
-   Runs after Ricotta Restaurant's lists are saved (Cloud Ricotta Assistant every 5 minutes, or Ricotta Assistant on the Mac).
+   Runs after Ricotta Restaurant's lists are saved (Cloud Gemini every 5 minutes, or Gemini on the Mac).
    Nothing happens while the names are the same. When they change, only names the AI hasn't seen go to
    it (so a fixed name is checked once, and the rest of the list stays as it was), then Rozh hears once
    about the mistakes she hasn't heard about yet. Never fails the save that called it. */
@@ -234,7 +234,7 @@ async function tellRozh(db: any, w: { en: string; ku: string; ar: string }) {
     body: JSON.stringify({ type: "stock-names", bodyEn: w.en, bodyKu: w.ku, bodyAr: w.ar }),
   }).catch(() => console.error("stock_names_push_failed"));
 }
-/* The alert says what is wrong and, when Ricotta Assistant has one, the name to use instead (Rozh's "English - Kurdish"). */
+/* The alert says what is wrong and, when Gemini has one, the name to use instead (Rozh's "English - Kurdish"). */
 export function alertWords(fresh: string[], total: number, fixes: Map<string, string | null> = new Map()) {
   const n = fresh.length, one = n === 1;
   const name = one ? `"${fresh[0].slice(0, 80)}"` : "";

@@ -45,6 +45,6 @@ async function verify(){
     'a saved photo cannot be retried without its original bytes');
   assert.equal(vm.runInContext(`ricoRetryExchange([{role:'user',text:'Send this order'},{role:'assistant',error:'busy'}],1)`,ctx),null,
     'a possibly sent order is never retried from an ambiguous timeout');
-  console.log('Ricotta Assistant research progress PASS: read-only retries, visibility, correct account, stable terminal result');
+  console.log('Gemini research progress PASS: read-only retries, visibility, correct account, stable terminal result');
 }
 verify().catch(e=>{console.error(e);process.exitCode=1;});

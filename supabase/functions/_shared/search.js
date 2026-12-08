@@ -1,4 +1,4 @@
-/* The browser and Ricotta Assistant use the same matcher. No network calls or guessed translations. */
+/* The browser and Gemini use the same matcher. No network calls or guessed translations. */
 (function () {
   const normalized=new Map(),documents=new Map();
   function remember(cache,key,value,limit){if(cache.size>=limit)cache.delete(cache.keys().next().value);cache.set(key,value);return value;}
@@ -110,7 +110,7 @@
   }
   /* Is this word a unit (one of the known spellings, or one of the given units)? */
   function isUnit(word, units=[]) { const s=normalize(word); return !!s && (!!unitGroup(word) || units.some(u=>normalize(u)===s)); }
-  // The English name of each known unit (kg, g, ml, l, piece, ...), for Ricotta Assistant to say which one a written unit is.
+  // The English name of each known unit (kg, g, ml, l, piece, ...), for Gemini to say which one a written unit is.
   const unitNames=Object.freeze(UNIT_GROUPS.map(g=>g.find(w=>/^[a-z]/.test(w))));
   globalThis.RicottaSearch=Object.freeze({normalize,score,rank,unit,unitPrefix,fit,isUnit,unitNames});
 })();

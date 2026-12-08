@@ -43,7 +43,7 @@ try {
   assert.equal(frame.headers.get('cache-control'), 'no-store');
   assert.match(frame.headers.get('x-rico-pointer'), /,type$/);
   assert.deepEqual([...new Uint8Array(await frame.arrayBuffer()).slice(0, 2)], [255, 216]);
-  // View only: nothing can be sent to Ricotta Assistant's browser, and nothing but the picture leaves the Mac.
+  // View only: nothing can be sent to Gemini's browser, and nothing but the picture leaves the Mac.
   assert.equal(frame.headers.get('set-cookie'), null);
   for (const method of ['POST', 'PUT', 'DELETE']) assert.equal((await fetch(endpoint, { method, headers, body: '{}' })).status, 405, method + ' is refused');
   for (const path of ['/click', '/type', '/goto', '/frame?x=1']) assert.equal((await fetch(endpoint.replace('/frame', path), { headers })).status, 404, path + ' does not exist');
@@ -55,7 +55,7 @@ try {
   const MAC_RULE = /^[0-9.]{1,12},[0-9.]{1,12}(,[a-z]{1,10})?$/;
   assert.match(frame.headers.get('x-rico-pointer'), MAC_RULE, 'the pointer passes the Mac app\'s check');
   assert.equal(pointerHeader([0.4513888888888889, 0.123456789, 'point']), '0.4514,0.1235,point');
-  // While watched, the pointer goes to a box before Ricotta Assistant types in it, in one step: Ricotta Assistant never waits for it
+  // While watched, the pointer goes to a box before Gemini types in it, in one step: Gemini never waits for it
   // (the smooth movement is drawn by the window). Not watched: nothing moves at all.
   humanizePointer(page);
   assert.equal(isWatched(), true, 'a frame was just asked for');
@@ -77,7 +77,7 @@ try {
   assert.equal(await capture(), null, 'the viewer never captures a password form');
   await page.goto(posOrigin + '/login');
   assert.equal(await capture(), null, 'only inventory pages are visible');
-  console.log('Watch Ricotta Assistant PASS: real browser frames, pointer and typing, pointer short enough for the Mac app, the pointer follows Ricotta Assistant without slowing him, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
+  console.log('Watch Gemini PASS: real browser frames, pointer and typing, pointer short enough for the Mac app, the pointer follows Gemini without slowing him, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
 } finally {
   watch?.close();
   pos.close();

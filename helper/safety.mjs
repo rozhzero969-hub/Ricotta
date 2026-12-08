@@ -1,4 +1,4 @@
-// Ricotta Assistant's own checks before and after he presses anything in Ricotta Restaurant. Plain functions (no
+// Gemini's own checks before and after he presses anything in Ricotta Restaurant. Plain functions (no
 // browser, no network), so they are tested on their own (scripts/rico-watch-smoke.mjs).
 export const PEOPLE = ["rozha", "yunis"];
 const flat = (x) => String(x ?? "").replace(/[‎‏⁦-⁩]/g, "").replace(/\s+/g, " ").trim();
@@ -15,7 +15,7 @@ const receiptSig = (r) => JSON.stringify([flat(r.supplier), String(r.invoice ?? 
   r.currency === "USD" ? null : Number(r.delivery) || 0, (r.lines ?? []).map((l) => [flat(l.item), flat(l.unit), Number(l.qty), Number(l.cost)])]);
 const transferSig = (t) => JSON.stringify([flat(t.from), flat(t.to), !!t.yesterday, t.forDay ?? null,
   (t.lines ?? []).map((l) => [flat(l.item), flat(l.unit), Number(l.qty)])]);
-/* The approved one is exactly the one Ricotta Assistant filled in and photographed. */
+/* The approved one is exactly the one Gemini filled in and photographed. */
 export const sameReceipt = (a, b) => receiptSig(a) === receiptSig(b);
 export const sameTransfer = (a, b) => transferSig(a) === transferSig(b);
 
@@ -37,6 +37,6 @@ export function moveInRecord(rows, t, needBase, sinceMs) {
   return [...needBase].every(([item, q]) => (got.get(item) ?? 0) + 1e-9 >= q);
 }
 
-/* A Telegram screenshot or the Watch Ricotta Assistant view never shows a sign-in page. */
+/* A Telegram screenshot or the Watch Gemini view never shows a sign-in page. */
 export const safeToShow = ({ origin, expected, path, hasPassword }) =>
   origin === expected && /^\/inventory(?:\/|$)/.test(path) && !hasPassword;

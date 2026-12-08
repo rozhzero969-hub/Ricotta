@@ -11,7 +11,7 @@ const ICON_REFRESH = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none
 const GLYPH_UPDATE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 7.5v8"/><path d="m8.5 12 3.5 3.5 3.5-3.5"/></svg>`;
 const GLYPH_REFRESH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>`;
 const ICON_MORE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>`;
-/* Ricotta Assistant's sparkle: a four-pointed star with a small one beside it (his pill in the top bar, his screen,
+/* Gemini's sparkle: a four-pointed star with a small one beside it (his pill in the top bar, his screen,
    and "Read the list" on Transfers), in the current text colour. Shayda Beauty draws it in shining gold,
    Shayda Cosmetic as yin and yang: the big star half black, half white around an S, with a dot of each. */
 function ricoSparkSvg(color){
@@ -27,12 +27,14 @@ function ricoSparkSvg(color){
 
 }
 const ICON_SPARKLE = ricoSparkSvg('currentColor');
-/* Ricotta Assistant's glass orb (the same look as his screen), small, for every place that stands for him. */
+/* Gemini's glass orb (the same look as his screen), small, for every place that stands for him. */
 const ORB_GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="orb-shine" cx="15.5" cy="12" rx="9" ry="5.2" transform="rotate(-28 15.5 12)"/><circle class="orb-ring" cx="20" cy="20" r="19.2"/><path class="orb-rim" d="M8.6 33.1A17.6 17.6 0 0 0 36.6 25.3"/><circle class="orb-glint" cx="27.5" cy="10.5" r="1.4"/></svg>`;
 // One four-point sparkle in the exact middle of its box (2026-12-08, Rozh: the second small star looked misplaced).
 const ICON_SPARK = `<svg class="spark-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="spark-big" d="M12 3c.68 4.84 4.16 8.32 9 9-4.84.68-8.32 4.16-9 9-.68-4.84-4.16-8.32-9-9 4.84-.68 8.32-4.16 9-9z"/></svg>`;
 /* The top bar's Ask button (Rozh's pick T1): the same sparkle in red, yellow, green and blue. */
-const ICON_GSPARK = `<svg class="gspark" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="gsparkClip"><path d="M12 1.5c.75 5.4 4.6 9.25 10.5 10.5-5.9 1.25-9.75 5.1-10.5 10.5-.75-5.4-4.6-9.25-10.5-10.5C7.4 10.75 11.25 6.9 12 1.5z"/></clipPath><filter id="gsparkBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter></defs><g clip-path="url(#gsparkClip)"><rect width="24" height="24" fill="#3186FF"/><g filter="url(#gsparkBlur)"><circle cx="12" cy="1" r="7.5" fill="#FF4641"/><circle cx="1.5" cy="12" r="7" fill="#FFD314"/><circle cx="12" cy="24" r="7.5" fill="#00B95C"/><circle cx="23" cy="12" r="6" fill="#3186FF"/></g></g></svg>`;
+let gsparkN = 0;
+/* Each copy gets its own ids: a copy in a hidden button kept the others from drawing (a square on phones). */
+function gspark(){ const k = 'gs' + (++gsparkN); return `<svg class="gspark" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="${k}c"><path d="M12 1.5c.75 5.4 4.6 9.25 10.5 10.5-5.9 1.25-9.75 5.1-10.5 10.5-.75-5.4-4.6-9.25-10.5-10.5C7.4 10.75 11.25 6.9 12 1.5z"/></clipPath><filter id="${k}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter></defs><g clip-path="url(#${k}c)"><rect width="24" height="24" fill="#3186FF"/><g filter="url(#${k}b)"><circle cx="12" cy="1" r="7.5" fill="#FF4641"/><circle cx="1.5" cy="12" r="7" fill="#FFD314"/><circle cx="12" cy="24" r="7.5" fill="#00B95C"/><circle cx="23" cy="12" r="6" fill="#3186FF"/></g></g></svg>`; }
 const ICON_ORB = `<span class="rico-bot rico-plain rico-orb rico-spark rico-ic-orb" aria-hidden="true">${ICON_SPARK}</span>`;
 /* Back to the top (the round button beside the tab bar) and a check mark (success, chosen options). */
 const ICON_TO_TOP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/></svg>`;

@@ -1,4 +1,4 @@
-/* Browser-side Ricotta Assistant Live recovery. Use the actual viewer with fake network and time, so the
+/* Browser-side Gemini Live recovery. Use the actual viewer with fake network and time, so the
    tests never connect to the restaurant, fetch real frames, or send orders. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -115,7 +115,7 @@ async function run({direct, remote, tickets, onPaint, inspect}){
   });
 }
 {
-  // Ricotta Assistant's screen does not change: the server says "still" and the viewer keeps the picture up (no
+  // Gemini's screen does not change: the server says "still" and the viewer keeps the picture up (no
   // "Connecting", nothing cleared), without the picture being sent again.
   let frames=0;
   await run({
@@ -148,4 +148,4 @@ await run({
     assert.equal(status.textContent,'rrWatchUnavailable');
   },
 });
-console.log('Ricotta Assistant Live viewer PASS: local recovery, remote fallback, ticket refresh, stale and reset recovery, an unchanged screen stays up, explicit authorization denial');
+console.log('Gemini Live viewer PASS: local recovery, remote fallback, ticket refresh, stale and reset recovery, an unchanged screen stays up, explicit authorization denial');

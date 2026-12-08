@@ -1,5 +1,5 @@
 /* Kept from PR #127: deleting an item can be undone (a server copy bound to the account and device,
-   for 10 minutes, cleaned up nightly), Rozha's Health Check, and Ricotta Assistant's all-or-nothing order
+   for 10 minutes, cleaned up nightly), Rozha's Health Check, and Gemini's all-or-nothing order
    previews. Supplier instructions and item merging stay removed. Runs every migration in PGlite. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {PGlite}=require('@electric-sql/pglite'),{pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
@@ -62,7 +62,7 @@ const {PGlite}=require('@electric-sql/pglite'),{pgcrypto}=require('@electric-sql
  assert.equal((await q("select app_internal_diagnostics('rozha') as d"))[0].d.database,true);
  await db.close();
 
- // Ricotta Assistant's order cards apply completely or not at all.
+ // Gemini's order cards apply completely or not at all.
  const source=fs.readFileSync('assistant.js','utf8');
  const code=source.slice(source.indexOf('function ricoOrderAfter('),source.indexOf('function ricoApplyOrder('));
  const c={state:{cart:{a:2},items:[{id:'a',unit:'kg'},{id:'b',unit:'kg',available:false}]},roundQuantity:v=>Math.round(v*1000)/1000,validOrderQuantity:v=>Number.isFinite(v)&&v>=0&&v<=99999};
@@ -73,5 +73,5 @@ const {PGlite}=require('@electric-sql/pglite'),{pgcrypto}=require('@electric-sql
  assert.equal(c.ricoOrderAfter({mode:'replace',lines:[{itemId:'gone',qty:1}]}),null,'a removed item cannot clear the draft');
  assert.equal(c.ricoOrderAfter({mode:'add',lines:[{itemId:'b',qty:1}]}),null,'unavailable items are refused');
  assert.equal(c.ricoOrderAfter({mode:'add',lines:[{itemId:'a',qty:1,unitId:'box'}]}),null,'a changed unit needs a new preview');
- console.log('Item Undo and Health Check PASS: removed features gone, suppliers save, Undo bound to account/device/10 minutes, cleanup, privileges, owner-only Health Check, all-or-nothing Ricotta Assistant previews.');
+ console.log('Item Undo and Health Check PASS: removed features gone, suppliers save, Undo bound to account/device/10 minutes, cleanup, privileges, owner-only Health Check, all-or-nothing Gemini previews.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

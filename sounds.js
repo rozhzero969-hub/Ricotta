@@ -1,7 +1,7 @@
 /* Sounds, made by the app itself (nothing is downloaded).
      + and -           a soft tap (+ a touch higher than -)
      orders sent       a rising C-E-G-C chime
-     Ricotta Assistant replies      two soft notes, up
+     Gemini replies      two soft notes, up
      something wrong   two low notes, down (wrong PIN, a failed save)
      a milestone       a short fanfare (rare on purpose)
      undo              the order chime falling back down
@@ -58,7 +58,7 @@ function soundTone(f, dur, gain, at = 0, type = 'sine'){
      behind the page and the status bar text stays readable.
    - The Mac app only (MainWindowController.swift): "Always see-through" switched in Settings, and a press
      or double-click on an empty part of the top bar or sidebar, which moves or zooms the window, and the
-     Dock icon and colour theme chosen in Settings (icon:ricotta-mark, theme:beauty). Ricotta Assistant's reminders and
+     Dock icon and colour theme chosen in Settings (icon:ricotta-mark, theme:beauty). Gemini's reminders and
      the monthly report for the desktop widget go as small objects that the app checks field by field. */
 const MAC_THEMES = ['ricotta','cosmetic','beauty','glass','blue'];
 // The Dock icons in their groups (Ricotta, Shayda Cosmetic, Shayda Beauty), in the same order as the Mac
@@ -92,7 +92,7 @@ function playOrdersSent(){
   });
 }
 
-/* Ricotta Assistant's answer arrived: E then A, soft. */
+/* Gemini's answer arrived: E then A, soft. */
 function playRicoReply(){
   if(!soundOn('rico')) return;
   soundTone(1318.5, .35, .14); soundTone(1760, .5, .12, .12);

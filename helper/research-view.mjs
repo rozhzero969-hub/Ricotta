@@ -128,11 +128,11 @@ export async function paintResearchReceipt(page, origin, info = null) {
     if (!info) { old?.remove(); return; }
     const card = old || document.createElement("aside");
     card.id = "rico-research-preview";
-    card.setAttribute("aria-label", "Ricotta Assistant Live invoice research");
+    card.setAttribute("aria-label", "Gemini Live invoice research");
     card.style.cssText = "position:fixed;z-index:2147483000;left:16px;bottom:16px;width:min(430px,calc(100vw - 32px));max-height:65vh;overflow:hidden;pointer-events:none;border:2px solid #a16a12;border-radius:14px;padding:14px 16px;background:#fffaf0;color:#241b10;box-shadow:0 8px 30px #0004;font:15px/1.4 system-ui;box-sizing:border-box";
     card.replaceChildren();
     const add = (tag, text) => { const el = document.createElement(tag); el.textContent = text; card.appendChild(el); return el; };
-    add("strong", info.native ? "Ricotta Assistant Live · verified receipt" : "Ricotta Assistant Live · read-only receipt preview");
+    add("strong", info.native ? "Gemini Live · verified receipt" : "Gemini Live · read-only receipt preview");
     add("div", info.supplier + " · #" + info.invoice + " · " + info.date);
     add("div", info.lines ? "Receipt " + info.number + " of " + info.total : "Reading receipt " + info.number + " of " + info.total + "…");
     if (info.lines) {

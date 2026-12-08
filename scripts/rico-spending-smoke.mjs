@@ -81,4 +81,4 @@ const noAccess = fixture();
 assert.equal((await spendingSummary(noAccess,{can:{receipts:false}},{source:'restaurant'})).error,'no_access');
 assert.equal(noAccess.accessed.length,0);
 
-console.log('Ricotta Assistant spending source PASS: POS default, explicit Orders, exact periods, no overlap, no false empty or partial totals, supplier and access scope.');
+console.log('Gemini spending source PASS: POS default, explicit Orders, exact periods, no overlap, no false empty or partial totals, supplier and access scope.');

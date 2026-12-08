@@ -122,7 +122,7 @@ self.addEventListener('push', event => {
     } catch (e) {
       await self.registration.showNotification(title, { body: data.body || '', data: { kind, supplierId, view } });
     }
-    /* The red number on the app icon: one of Ricotta Assistant's warnings adds one while the app is closed.
+    /* The red number on the app icon: one of Gemini's warnings adds one while the app is closed.
        The app sets the exact number again whenever it is opened. */
     if (kind === 'assistant' && self.navigator && self.navigator.setAppBadge) {
       try {

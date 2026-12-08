@@ -1,4 +1,4 @@
-/* Stock (read only): how much of each item is in Main Storage in Ricotta Restaurant, as Ricotta Assistant last read
+/* Stock (read only): how much of each item is in Main Storage in Ricotta Restaurant, as Gemini last read
    it. Hovering an item (a computer) shows when it was last bought and last moved; Details shows its
    usage (recipe) unit, buying format and counting format. Nothing can be changed here: items and units
    are edited in Ricotta Restaurant. Excel, PDF and Numbers (a CSV that Numbers and Excel open) download
@@ -115,7 +115,7 @@ function stockExportSheet(trigger){
   sheet.el.querySelectorAll('[data-stk-export]').forEach(b=>b.onclick = ()=>{ sheet.close(); withBusy(trigger, ()=>stockExport(b.dataset.stkExport)); });
 }
 function attachStockEvents(){
-  // Check now, as on Receipts and Transfers: Ricotta Assistant reads Ricotta Restaurant at once, and this list
+  // Check now, as on Receipts and Transfers: Gemini reads Ricotta Restaurant at once, and this list
   // reloads by itself the moment the new lists arrive (see liveChanged in app.js).
   document.querySelectorAll('.stk-hero [data-rr-check]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
     const res = await api('rico/check-now', {method:'POST', body:{}});

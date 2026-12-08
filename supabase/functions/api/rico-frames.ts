@@ -1,13 +1,13 @@
-// Watching Ricotta Assistant from any device. Ricotta Assistant lives on Rozh's Mac: on that Mac the live window reads his screen
-// straight from him (helper/watch.mjs, 127.0.0.1). On her PC or phone it can't, so Ricotta Assistant sends his screen
+// Watching Gemini from any device. Gemini lives on Rozh's Mac: on that Mac the live window reads his screen
+// straight from him (helper/watch.mjs, 127.0.0.1). On her PC or phone it can't, so Gemini sends his screen
 // through here instead, only while someone is watching:
 //   app    POST rico/watch/remote {since}   "I am watching": the newest picture if newer than since
 //   helper POST helper/watch/wait {wait}    waits (up to 25 s) until someone is watching
 //   helper POST helper/watch/frame {image, pointer}   one picture; answers whether to keep sending
 //   helper POST helper/watch/frame {same: true}       "the screen has not changed": no picture is sent
 // One row (app_rico_frames) holds the newest picture; it is cleared when nobody has watched for a few
-// seconds. Only Rozh can watch; Ricotta Assistant never sends a sign-in or password screen (captureWatchFrame).
-// To spare the free plan's data: a picture goes up only when Ricotta Assistant's screen changed, and is read from the
+// seconds. Only Rozh can watch; Gemini never sends a sign-in or password screen (captureWatchFrame).
+// To spare the free plan's data: a picture goes up only when Gemini's screen changed, and is read from the
 // database only when the viewer does not have it yet ("still" = the picture it shows is still current).
 import { helperRow, helperView, poll, waitFor } from "./receipts.ts";
 
@@ -55,7 +55,7 @@ export async function frameHelperRoute(ctx: Ctx, M: string, path: string, b: any
       await frames(db).update({ image: null, pointer: null }).eq("id", true);
       return json({ wanted: false });
     }
-    // Ricotta Assistant's screen has not changed since his last picture: the viewer keeps the one it has.
+    // Gemini's screen has not changed since his last picture: the viewer keeps the one it has.
     if (b?.same === true) {
       const { data: kept } = await frames(db).update({ at: now() }).eq("id", true).not("image", "is", null).select("seq");
       return json({ wanted: true, ...(kept?.length ? {} : { resend: true }) });

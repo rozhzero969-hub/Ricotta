@@ -79,8 +79,8 @@ async function run(){
     browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
     const admin = await newSession(browser,'rozha',{width:1320,height:880});
     await news(admin);
-    // Every update has Ask Ricotta Assistant (for someone who can open Ricotta Assistant).
-    assert.equal(await admin.locator('[data-news-ask]').count(), await admin.locator('.news-entry').count(), 'every update has Ask Ricotta Assistant');
+    // Every update has Ask Gemini (for someone who can open Gemini).
+    assert.equal(await admin.locator('[data-news-ask]').count(), await admin.locator('.news-entry').count(), 'every update has Ask Gemini');
     await admin.locator('#newsBack').click();
     await admin.locator('#app[data-screen=order]').waitFor();
     await admin.locator('.bottomnav [data-view=admin]').click();
@@ -113,7 +113,7 @@ async function run(){
     await staff.clock.runFor(2000);
     assert.notDeepEqual(await digits.allTextContents(),first,'counts seconds without a fetch or redraw');
     assert.ok(await staff.locator('#newsPage').evaluate(el=>el.scrollWidth <= el.clientWidth));
-    assert.equal(await staff.locator('[data-news-ask]').count(), 0, 'no Ask Ricotta Assistant without Ricotta Assistant');
+    assert.equal(await staff.locator('[data-news-ask]').count(), 0, 'no Ask Gemini without Gemini');
     const beforeReset = row.endsAt;
     now += 60_000;
     await admin.locator('[data-news-reset]').click();

@@ -1,11 +1,11 @@
-// Ricotta Assistant's memories and routines, saved for one account (used by the api routes and by Ricotta Assistant's tools in
+// Gemini's memories and routines, saved for one account (used by the api routes and by Gemini's tools in
 // assistant.ts). Plain code with no Deno imports, so the backend smoke tests load it as it is.
 import { MAX_ROUTINES } from "../_shared/routines.ts";
 
 const norm = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/\s+/g, " ").trim();
 
 /* ---------- Memories ----------
-   "taught": the person asked Ricotta Assistant to remember it (save_rule, or What Ricotta Assistant remembers). "learned": Ricotta Assistant
+   "taught": the person asked Gemini to remember it (save_rule, or What Gemini remembers). "learned": Gemini
    noticed it while chatting (remember), e.g. how this person likes answers. At most MEMORY_CAP per
    account: a new one replaces the oldest learned one; taught ones are only removed by a person.
    The same words are never saved twice, and nothing that looks like a PIN, password or key is kept. */
@@ -29,7 +29,7 @@ export async function saveMemory(db: any, account: string, rule: string, source:
   return insertError ? { error: "failed" } : { saved: true };
 }
 /* ---------- Routines ----------
-   Ricotta Assistant's propose_routine shows a card; nothing is saved until the person taps Save (POST rico-routines).
+   Gemini's propose_routine shows a card; nothing is saved until the person taps Save (POST rico-routines).
    send-push runs them (see ../_shared/routines.ts). */
 import { reminderWords } from "./routine-words.ts";
 export const toRoutine = (r: any) => ({ id: r.id, account: r.account, kind: r.kind, text: r.text, supplierIds: r.supplier_ids ?? [],
@@ -54,7 +54,7 @@ export async function saveRoutine(db: any, account: string, v: any) {
     if (error) return { error: "failed" };
     if ((sups ?? []).length !== v.supplier_ids.length) return { error: "invalid_input" };
   }
-  // Ricotta Assistant's own message for when it comes (in all three languages); without it, the plain words.
+  // Gemini's own message for when it comes (in all three languages); without it, the plain words.
   const message = v.kind === "prepare_order" ? null : await reminderWords(db, v.text, v.kind);
   const { data, error } = await db.from("app_rico_routines").insert({ account, ...v, ...(message ? { message } : {}) }).select("*").maybeSingle();
   return error || !data ? { error: "failed" } : { routine: toRoutine(data) };

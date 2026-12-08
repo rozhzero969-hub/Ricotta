@@ -4464,7 +4464,7 @@ html.mac-shell .mac-full-top{padding-top:calc(40px + var(--safe-top,0px))}
 }
 @media(max-width:600px){.mac-pv-window{grid-template-columns:minmax(0,1fr)!important}.mac-pv-side{display:none}.mac-full-acts .btn{padding:0 12px}}
 
-/* ---------- Ricotta Assistant, glass look (2026-12-03) ----------
+/* ---------- Gemini, glass look (2026-12-03) ----------
    A glass orb as his face, a soft wash of colour behind his screen, "How can I help you today?" with the one
    word in the theme's colour, the questions as Holo rim cards (no arrow), a coloured bubble for your
    messages, sources as small labelled chips and a two-row glass message box. Colours come from the --orb-*,
@@ -4590,7 +4590,7 @@ html.mac-shell.dark.see-through.theme-glass{--g-window:#0e0c1cc4;--g-panel:#1a17
 .mac-thumb[data-thumb=glass]{--t-page:#EFEDFB;--t-side:#F8F7FE;--t-row:#FFFFFF;--t-line:rgba(75,63,178,.12);--t-text:rgba(75,63,178,.2);--t-pick:rgba(108,92,231,.24);--t-hero:linear-gradient(135deg,#8F7BFF,#6C5CE7 45%,#4F8DFF);--t-dot:#9FE0FF}
 [data-mode=dark] .mac-thumb[data-thumb=glass]{--t-page:#0E0C1C;--t-side:#1A1730;--t-row:#1A1730;--t-line:rgba(255,255,255,.1);--t-text:rgba(255,255,255,.18);--t-pick:rgba(143,123,255,.3);--t-hero:linear-gradient(135deg,#3B2F99,#24205E 55%,#1B2F6B);--t-dot:#8FDCFF}
 .mac-theme-preview[data-palette=glass] .order-hero{background:var(--hero);color:#fff}
-/* Ricotta Assistant's small glass orb wherever he appears (tabs, search, Admin, Receipts, What's New, theme preview). */
+/* Gemini's small glass orb wherever he appears (tabs, search, Admin, Receipts, What's New, theme preview). */
 span.rico-bot.rico-orb.rico-ic-orb{--size:18px;flex:none;vertical-align:middle;transform:none}
 span.rico-bot.rico-orb.rico-ic-orb svg{position:absolute;inset:0;width:100%;height:100%;transform:none}
 .navbtn .rico-ic-orb{--size:24px}
@@ -4689,7 +4689,7 @@ html.mac-shell.dark.see-through.theme-blue{--g-window:#02040cc4;--g-panel:#07102
 [data-mode=dark] .mac-thumb[data-thumb=blue]{--t-page:#02040C;--t-side:#07102E;--t-row:#07102E;--t-line:rgba(255,255,255,.1);--t-text:rgba(255,255,255,.18);--t-pick:rgba(55,129,252,.3);--t-hero:linear-gradient(135deg,#1951FC,#0B2CB1 50%,#03195B);--t-dot:#3781FC}
 .mac-theme-preview[data-palette=blue] .order-hero{background:var(--hero);color:#fff}
 
-/* ---------- Ricotta Assistant, the F look (2026-12-04) ----------
+/* ---------- Gemini, the F look (2026-12-04) ----------
    A many-coloured glowing orb, "Hi, Rozh" in quiet grey over the big question, the message box with
    its reads line as a tinted strip on top, and the theme's light rising from the bottom of the screen. */
 span.rico-bot.rico-orb{background:
@@ -5353,7 +5353,7 @@ html .rr-card .rr-line :is(.rr-input,.sel-native,.sel-btn){background-color:var(
   .nav-more .navbtn span{max-height:none;opacity:1}
 }
 
-/* ---------- Ricotta Assistant: plain like an iPhone app ----------
+/* ---------- Gemini: plain like an iPhone app ----------
    The page is the plain gray (black at night), no coloured wash. The big line is one colour. The quick
    questions are white rows with no outline. */
 html.rico-mode:not(.see-through){background:var(--bg)}
@@ -5524,7 +5524,7 @@ body:is(.lang-ku,.lang-ar) .tb-stack>small{font-size:.75rem;letter-spacing:0}
 @media(max-width:400px){.tb-glass .fx-delta{display:none}}
 .tb-glass .fx-cur{display:block}
 
-/* ---------- Ricotta Assistant look H (2026-12-08): a word, not a picture ----------
+/* ---------- Gemini look H (2026-12-08): a word, not a picture ----------
    A soft green circle with a dark sparkle everywhere the orb was; on a computer the top-bar button also says "Ask". */
 html{--spark-bg:#A9C9B0;--spark-ink:#0B2B26}
 html.dark{--spark-bg:#2F5D4C;--spark-ink:#DAF1DE}
@@ -5614,7 +5614,7 @@ html.dark .rc-flow-blob{background:#8EB69B}
 .rc-man-chip{display:inline-flex;gap:4px;align-items:baseline;padding:5px 10px;border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:.8125rem}
 .rc-man-chip bdi{color:var(--ink);font-weight:700}
 
-/* Ricotta Assistant: how items are measured (2026-12-08) */
+/* Gemini: how items are measured (2026-12-08) */
 .rico-mx-list{display:grid;gap:2px;max-height:360px;overflow:auto;margin:0 -4px}
 .rico-mx-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:.5px solid var(--line);cursor:pointer}
 .rico-mx-row:last-child{border-bottom:0}
@@ -5841,4 +5841,89 @@ html.dark .rico-top.rico-top-g{background:#2A2B2E;color:#F1F3F4;box-shadow:0 0 0
   html.dark .topbar-actions .rico-top.rico-top-g{background:#2A2B2E;color:#F1F3F4}
   .rico-top.rico-top-g .rico-top-word{font-weight:600}
   @media (hover:hover){.topbar-actions .rico-top.rico-top-g:hover{background:#F1F3F4}html.dark .topbar-actions .rico-top.rico-top-g:hover{background:#333438}}
+}
+
+/* Gemini home (2026-12-08, Rozh's picks: C's hero and gradient box, E's switch and plain questions) */
+html .rico-intro.g-intro>.rico-hello.g-hello{gap:14px;padding:4px 6px 6px;align-items:center;text-align:center;margin-top:0}
+.g-hero{position:relative;width:56px;height:56px;display:grid;place-items:center}
+.g-hero::before{content:"";position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(circle,rgba(155,114,203,.16),transparent 65%);pointer-events:none}
+.g-hero .gspark{width:56px;height:56px;display:block;position:relative}
+html .rico-intro.g-intro .rico-hello h2.g-hi{font-size:clamp(1.9rem,6vw,2.6rem);font-weight:500;letter-spacing:-.02em;line-height:1.1;margin:0;
+  background:linear-gradient(74deg,#4285F4 0%,#9B72CB 45%,#D96570 85%);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.08em}
+html .rico-intro.g-intro .rico-comp-spot>.rico-composer,html .rico-composer#ricoComposer{border:1.5px solid transparent;
+  background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(74deg,#4285F4,#9B72CB,#D96570) border-box;
+  -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 8px 28px rgba(66,133,244,.10)}
+.g-seg{order:3;display:flex;width:max-content;margin:2px auto 4px;padding:3px;border-radius:999px;background:var(--fill);gap:2px}
+.g-seg button{border:0;background:none;font:inherit;font-size:.875rem;color:var(--ink-soft);padding:7px 16px;border-radius:999px;cursor:pointer;min-height:34px}
+.g-seg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+html .rico-intro.g-intro>.rico-chips.g-chips{order:4;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;width:100%;max-width:640px;margin:6px auto 0;overflow:visible;max-height:none}
+html .rico-intro.g-intro .g-chips .rico-chip{width:100%;min-height:44px;padding:8px 10px;border-radius:12px;background:none;box-shadow:none;border:0;justify-content:flex-start;text-align:start;gap:14px;font-size:.9375rem;font-weight:400;color:var(--ink)}
+html .rico-intro.g-intro .g-chips .rico-chip-ic{width:20px;height:20px;flex:none;background:none;color:var(--ink-soft);display:grid;place-items:center}
+html .rico-intro.g-intro .g-chips .rico-chip-ic svg{width:18px;height:18px}
+html .rico-intro.g-intro .g-chips .rico-chip-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (hover:hover){html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}}
+.rico-intro.g-intro>.rico-inbox{order:5}
+@media (max-width:700px){
+  html .rico-intro.g-intro>.rico-hello.g-hello{margin-top:auto;align-items:center;text-align:center}
+  .g-hero,.g-hero .gspark{width:44px;height:44px}
+  html .rico-intro.g-intro .g-chips .rico-chip{min-height:40px;font-size:.9375rem;padding:6px 8px}
+}
+/* Gemini home on a computer: the big gradient "Hello"; on a phone (Rozh's Gemini phone screenshot):
+   the sparkle and one plain line in the middle, the Chat / Scheduled switch just over the message box,
+   a soft blue glow at the bottom, and no question cards. */
+.g-ask{display:none}
+@media (max-width:959px){
+  html .rico-intro.g-intro>.rico-chips.g-chips{display:none}
+  html .rico-intro.g-intro>.rico-hello.g-hello{order:1;margin:auto 0;padding:0 12px;gap:18px;align-items:center;text-align:center}
+  html .rico-intro.g-intro .rico-hello h2.g-hi{display:none}
+  html .rico-intro.g-intro .rico-hello p.g-ask{display:block;margin:0;font-size:1.75rem;line-height:1.2;font-weight:400;letter-spacing:-.01em;color:var(--ink);text-wrap:balance}
+  .g-hero,.g-hero .gspark{width:40px;height:40px}
+  .g-hero::before{display:none}
+  html .rico-intro.g-intro>.g-seg{order:3;margin:auto auto 10px}
+  html .rico-intro.g-intro>.rico-inbox{order:0;margin:0 0 8px}
+  html .rico-page.empty:has(.g-intro){background:radial-gradient(120% 45% at 50% 100%,rgba(49,98,230,.20),transparent 70%)}
+  html.dark .rico-page.empty:has(.g-intro){background:radial-gradient(120% 45% at 50% 100%,rgba(38,72,190,.45),transparent 70%)}
+  html .rico-composer#ricoComposer{border:1px solid rgba(66,133,244,.35);background:#EEF3FD;box-shadow:0 6px 22px rgba(49,98,230,.14)}
+  html.dark .rico-composer#ricoComposer{border-color:rgba(120,150,255,.28);background:#1E3378}
+  html.dark .rico-composer#ricoComposer textarea::placeholder{color:rgba(220,228,255,.7)}
+}
+/* The + menu (2026-12-08, like Gemini's): opens from the + button; Photo, then the tools in small groups
+   split by a line; a picked tool has a tick on the left and its short line under the name. */
+.rico-composer .rico-plus-btn{width:36px;height:36px;padding:0;border-radius:50%;display:inline-grid;place-items:center;flex:none;background:transparent;border:0;color:var(--ink)}
+.rico-composer .rico-plus-btn svg{width:22px;height:22px;display:block}
+.rico-composer .rico-plus-btn[aria-expanded="true"]{background:var(--fill)}
+@media (hover:hover){.rico-composer .rico-plus-btn:hover{background:var(--fill)}}
+.rico-tools-menu.rico-plus-menu{padding:6px;border-radius:18px;background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.22)}
+html.dark .rico-tools-menu.rico-plus-menu{background:#1E1F22}
+.rico-plus-menu .rico-tools-list{display:block;padding:0}
+.rico-plus-menu .rico-tool-row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px 6px 4px;border:0;border-radius:10px;background:none;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
+.rico-plus-menu .rico-tool-row.hl,.rico-plus-menu .rico-tool-row:hover{background:var(--fill)}
+.rico-plus-menu .rico-plus-check{width:18px;flex:none;display:grid;place-items:center;color:var(--ink)}
+.rico-plus-menu .rico-tool-ic{width:20px;height:20px;flex:none;display:grid;place-items:center;background:none;color:var(--ink)}
+.rico-plus-menu .rico-tool-ic svg{width:18px;height:18px}
+.rico-plus-menu .rico-tool-tx{display:flex;flex-direction:column;min-width:0}
+.rico-plus-menu .rico-tool-tx b{font-weight:400;font-size:.9375rem}
+.rico-plus-menu .rico-tool-tx small{font-size:.8125rem;color:var(--ink-soft)}
+.rico-plus-sep{height:1px;margin:6px 10px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+html .rico-plus-menu .rico-tool-row .rico-tool-ic{background:none!important;color:var(--ink)!important;border-radius:0}
+/* Top corner on Gemini's screen: Temporary chat and New chat in one small pill (2026-12-08). */
+.g-corner{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);flex:none}
+.g-corner-btn{width:34px;height:34px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.g-corner-btn svg{width:19px;height:19px;display:block}
+.g-corner-btn.on{background:var(--ink);color:var(--surface)}
+@media (hover:hover){.g-corner-btn:not(.on):hover{background:var(--fill)}}
+html.dark .g-corner{background:#1E1F22}
+html .rico-intro.g-intro .rico-hello h2.g-temp-t{margin:0;font-size:clamp(1.6rem,5vw,2.2rem);font-weight:500;color:var(--ink)}
+html .rico-intro.g-intro .rico-hello p.g-temp-s{display:block;margin:0;color:var(--ink-soft);font-size:.9375rem}
+@media (max-width:959px){html .rico-intro.g-intro .rico-hello h2.g-temp-t{display:block;font-size:1.6rem}}
+/* Gemini's screen (2026-12-08, Rozh): no dollar rate or streak in its top bar; Temporary chat and New
+   chat only there. The message box is plain like Gemini's, no rainbow edge. */
+.g-corner{display:none}
+#app[data-screen="assistant"] .g-corner{display:inline-flex}
+#app[data-screen="assistant"] .topbar .fx-chip,#app[data-screen="assistant"] .topbar .streak-chip,#app[data-screen="assistant"] .topbar .tb-glass{display:none!important}
+html .rico-intro.g-intro .rico-comp-spot>.rico-composer,html .rico-composer#ricoComposer{border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:var(--surface);box-shadow:0 6px 24px rgba(0,0,0,.08)}
+html.dark .rico-intro.g-intro .rico-comp-spot>.rico-composer,html.dark .rico-composer#ricoComposer{background:#1E1F23;border-color:rgba(255,255,255,.12);box-shadow:none}
+@media (max-width:959px){
+  html .rico-composer#ricoComposer{background:var(--surface);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+  html.dark .rico-composer#ricoComposer{background:#1E1F23;border-color:rgba(255,255,255,.12)}
 }
