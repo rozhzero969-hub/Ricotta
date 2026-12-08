@@ -3979,7 +3979,7 @@ function renderItemsAdmin(){
   const tools = `${edit ? `<button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
       ${more.length === 1 && more[0] === 'export' ? `<button class="btn btn-ghost" data-export="items">${ICON_SHEET}<span>${esc(t('exportBtn'))}</span></button>`
         : more.length ? `<button class="icon-btn list-tool-btn manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}`;
-  return `<div class="list-toolbar">${renderCatalogSearch()}${edit ? `<button class="btn btn-primary add-btn list-add" id="itemAddBtn">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>` : ''}</div>
+  return `<div class="list-toolbar">${renderCatalogSearch()}${edit ? `<button class="btn btn-primary add-btn list-add" id="itemAddBtn" aria-label="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}" title="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>` : ''}</div>
     <div class="manage-sub">${sw}<span class="manage-sub-tools">${tools}</span></div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
     <div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
 }

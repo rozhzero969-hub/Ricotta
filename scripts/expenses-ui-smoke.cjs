@@ -107,10 +107,10 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  // Manage: a Food / Expenses switch, and one Add button that follows it.
  await page.evaluate(()=>goView('itemsAdmin'));await page.locator('.manage-kind [data-mkind="expense"]').waitFor();
  assert.equal(await page.locator('#itemAddExpenseBtn').count(),0,'no second Add button');
- assert.match(await page.locator('#itemAddBtn').innerText(),/Add item/i);
+ assert.match(await page.locator('#itemAddBtn').getAttribute('aria-label'),/Add item/i,'the phone-size Add button (icon only) keeps its name');
  await page.locator('.manage-kind [data-mkind="expense"]').click();
  await page.waitForFunction(()=>document.querySelector('.manage-kind [data-mkind="expense"]')?.getAttribute('aria-checked')==='true');
- assert.match(await page.locator('#itemAddBtn').innerText(),/expense/i,'Add follows the switch');
+ assert.match(await page.locator('#itemAddBtn').getAttribute('aria-label'),/expense/i,'Add follows the switch');
  await page.locator('#app').getByText('Paper cups',{exact:true}).first().waitFor();
  assert.equal(await page.locator('#app').getByText('Tea',{exact:true}).count()>0,true,'the Expenses list shows the expense items');
  await page.screenshot({path:path.join(out,'expenses.png')});
