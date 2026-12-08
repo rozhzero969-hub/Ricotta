@@ -10,6 +10,7 @@
 // minutes of failing, Rozh gets one alert per kind of problem, and one when it works again.
 // Called every minute by send-push's tick (POST rr-reader/tick with the cron secret); it decides here
 // what is due. Never logs or returns the PIN or the sign-in token.
+import { nextOldWork, oldMonths, foldOldPrices, OLD_DAYS, OLD_AT_ONCE, type OldState } from "./rr-old-prices.ts";
 
 type Fetch = typeof fetch;
 const RR = "https://pos.shaydattendance.com/api/v1";
@@ -234,6 +235,33 @@ export async function rereadItems(db: any, get: (p: string, ms?: number) => Prom
     }
   }
   return n;
+}
+/* Older invoices for last prices (rr-old-prices.ts): one slice of up to 40 receipts of one month a run. */
+export async function readOldPrices(db: any, get: (p: string, ms?: number) => Promise<any>, st: OldState, today: string, baseOf: (item: string) => string | undefined) {
+  const work = nextOldWork(st, today);
+  const done: Record<string, string> = Object.fromEntries(Object.entries(st.done ?? {}).filter(([m]) => oldMonths(today).includes(m)));
+  if (!work) return { state: { done, cur: null }, receipts: 0, prices: 0 };
+  const since = new Date(Date.parse(today + "T00:00:00Z") - OLD_DAYS * 86400_000).toISOString().slice(0, 10);
+  const { from, to } = monthRange(work.month);
+  const j = await get(`/purchasing/receipts/summary?status=open&date_from=${from < since ? since : from}&date_to=${to}&limit=2000`, 30_000);
+  if (!Array.isArray(j?.rows)) throw new ReaderError("changed", "Ricotta Restaurant's invoice list came back in a shape Gemini does not know (its API may have changed).");
+  const rows = j.rows.filter((r: any) => r?.id && Number(r.line_count ?? 1) > 0).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)));
+  const slice = rows.slice(work.offset, work.offset + OLD_AT_ONCE), invoices: any[] = [];
+  for (let i = 0; i < slice.length; i += LINES_AT_ONCE) {
+    const got = await Promise.all(slice.slice(i, i + LINES_AT_ONCE).map(async (raw: any) => ({ raw, lines: await get(`/purchasing/receipts/${encodeURIComponent(raw.id)}/lines`) })));
+    for (const { raw, lines } of got) {
+      const list = Array.isArray(lines) ? lines : Array.isArray(lines?.lines) ? lines.lines : null;
+      if (list) invoices.push({ ...invoiceRow(raw), lines: invoiceLines(list, baseOf) });
+    }
+  }
+  const prices = await foldOldPrices(db, invoices, since);
+  const offset = work.offset + slice.length;
+  if (offset >= rows.length) {
+    const keptFrom = new Date(Date.parse(today + "T00:00:00Z") - 60 * 86400_000).toISOString().slice(0, 10);
+    done[work.month] = to < keptFrom ? "final" : today;
+    return { state: { done, cur: null }, receipts: slice.length, prices };
+  }
+  return { state: { done, cur: { month: work.month, offset } }, receipts: slice.length, prices };
 }
 /* Whether a kept receipt must be read again (new, or changed in Ricotta Restaurant): its amounts, status,
    supplier, number, date or currency. */
@@ -468,6 +496,18 @@ export async function readerTick(d: TickDeps) {
       }
       st.invoices_ok_at = nowIso();
       done.push("invoices");
+    }
+    // Last prices older than the 60 days kept: a little each run, never stopping the rest if it fails.
+    {
+      const today = erbilDay(new Date(t0));
+      if (nextOldWork(counts.old ?? {}, today)) {
+        try {
+          const baseOf = baseOfFrom(await d.catalogOf(d.db));
+          const r = await readOldPrices(d.db, client.get, counts.old ?? {}, today, baseOf);
+          counts.old = r.state; counts.old_prices = (Number(counts.old_prices) || 0) + r.prices; delete counts.old_error;
+          done.push("old_prices");
+        } catch (e) { counts.old_error = String((e as Error)?.message ?? e).slice(0, 200); }
+      }
     }
     // The dollar rate Ricotta Restaurant shows ($100 = …), with the lists (every 5 minutes). A rate that
     // can't be read never stops the rest.
