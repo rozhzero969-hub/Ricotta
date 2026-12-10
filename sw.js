@@ -5,11 +5,39 @@
    already replaced, and the app would then stay on its loading screen. Offline, the copy the browser kept
    is used, or else the copy kept here: kept only when every file it names is one of this build's (so it
    always opens), and replaced with each version. Installing a version keeps its files at once, so the
-   app opens offline right after an update too. */
+   app opens offline right after an update too. The previous version's copy is deleted only once this
+   version's copy is complete (every file and the page): an update that could not download everything
+   (a weak connection) never leaves the phone with no working offline copy. Until then the previous
+   copy opens offline, with its own files. */
 const STATIC_CACHE = 'ricotta-static-dev';
 const STATIC_FILES = [];
 const assetUrls = new Set(STATIC_FILES.map(file=>new URL(file,self.registration.scope).href));
 const PAGE_KEY = self.registration.scope;
+const OLD_CACHE = key=>key.startsWith('ricotta-static-') && key !== STATIC_CACHE;
+const needed = ()=>[...assetUrls].filter(u=>!/\/assets\/spreadsheet\./.test(u));
+/* This version's copy is complete: every file it needs and the page that opens them. */
+async function complete(cache){
+  if(!STATIC_FILES.length) return false;
+  for(const u of [...needed(), PAGE_KEY]) if(!(await cache.match(u))) return false;
+  return true;
+}
+/* The previous versions' copies go only once this one is complete. */
+async function tidy(){
+  try{
+    if(!(await complete(await caches.open(STATIC_CACHE)))) return;
+    for(const key of await caches.keys()) if(OLD_CACHE(key)) await caches.delete(key);
+  }catch(_){ /* unavailable cache storage: try again next time */ }
+}
+/* Offline: a previous version's kept copy (newest first), when this one is not complete. */
+async function oldMatch(url){
+  try{
+    for(const key of (await caches.keys()).filter(OLD_CACHE).reverse()){
+      const hit=await (await caches.open(key)).match(url);
+      if(hit) return hit;
+    }
+  }catch(_){}
+  return null;
+}
 self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(precache());
@@ -20,12 +48,14 @@ async function precache(){
   if(!STATIC_FILES.length) return;
   try{
     const cache=await caches.open(STATIC_CACHE);
-    await Promise.all([...assetUrls].filter(u=>!/\/assets\/spreadsheet\./.test(u)).map(async u=>{
+    await Promise.all(needed().map(async u=>{
       try{ if(!(await cache.match(u))){ const r=await fetch(u,{cache:'force-cache'}); if(r.ok && r.type==='basic') await cache.put(u,r); } }catch(_){}
     }));
     await keepPage(cache, await fetch(PAGE_KEY,{cache:'no-cache',credentials:'same-origin'}));
   }catch(_){ /* full or private storage: the app still opens online */ }
+  await tidy();
 }
+const isOldAsset = url=>{ const u=new URL(url); return !u.search && u.href.startsWith(self.registration.scope+'assets/'); };
 const isAppPage = url=>{ const u=new URL(url), s=new URL(PAGE_KEY); return u.origin===s.origin && (u.pathname===s.pathname || u.pathname===s.pathname+'index.html'); };
 /* The page is kept only when it opens with this build's files (every assets/ file it names is here). */
 async function keepPage(cache, response){
@@ -38,15 +68,18 @@ async function keepPage(cache, response){
   }catch(_){ /* best effort */ }
 }
 self.addEventListener('activate', event => event.waitUntil((async()=>{
-  try{
-    for(const key of await caches.keys()) if(key.startsWith('ricotta-static-') && key !== STATIC_CACHE) await caches.delete(key);
-  }catch(_){ /* unavailable/full cache storage cannot prevent worker activation */ }
+  await tidy();
   await self.clients.claim();
 })()));
 self.addEventListener('fetch', event => {
   const request=event.request;
   if(request.method === 'GET' && request.mode === 'navigate' && request.url.startsWith(self.registration.scope)){
     event.respondWith(openPage(request.url, event));
+    return;
+  }
+  // A previous version's file (its page was opened offline from its kept copy): the network, else that copy.
+  if(request.method === 'GET' && !assetUrls.has(request.url) && isOldAsset(request.url)){
+    event.respondWith(fetch(request).catch(async e=>(await oldMatch(request.url)) || Promise.reject(e)));
     return;
   }
   if(request.method !== 'GET' || !assetUrls.has(request.url)) return;
@@ -61,7 +94,7 @@ self.addEventListener('fetch', event => {
     const response=await fetch(request);
     if(cache && response.ok && response.type === 'basic') {
       // Best effort: full/private storage must never turn a valid response into a failure.
-      event.waitUntil(cache.put(request,response.clone()).catch(()=>{}));
+      event.waitUntil(cache.put(request,response.clone()).then(tidy).catch(()=>{}));
     }
     return response;
   })());
@@ -75,7 +108,7 @@ async function openPage(url, event){
     response=await fetch(url,{cache:'no-cache',credentials:'same-origin'});
     if(isAppPage(url) && STATIC_FILES.length && response.ok && response.type==='basic' && !response.redirected){
       const copy=response.clone();
-      event?.waitUntil(caches.open(STATIC_CACHE).then(cache=>keepPage(cache,copy)).catch(()=>{}));
+      event?.waitUntil(caches.open(STATIC_CACHE).then(cache=>keepPage(cache,copy)).then(tidy).catch(()=>{}));
     }
   }
   catch(_){
@@ -83,6 +116,7 @@ async function openPage(url, event){
     catch(e){
       let kept=null;
       try{ kept=isAppPage(url) ? await (await caches.open(STATIC_CACHE)).match(PAGE_KEY) : null; }catch(_){ kept=null; }
+      if(!kept && isAppPage(url)) kept=await oldMatch(PAGE_KEY);
       if(kept) return kept;
       throw e;
     }
