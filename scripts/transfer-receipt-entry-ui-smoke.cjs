@@ -555,7 +555,13 @@ async function run(){
     await page.locator('#rrCost0').fill('13,250');
     await page.locator('#rrSend').click();
     await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('unfinished line price'));
-    const saved = page.waitForResponse(r=>r.request().method()==='PUT' && /\/receipts\//.test(r.url()) && r.request().postDataJSON().lines[0]?.cost === 690.104);
+    // Handled at once: if a check below fails first, closing the browser ends this wait too, and an
+    // unhandled "browser has been closed" would be the only error printed, hiding the real one.
+    const saved = page.waitForResponse(r=>{
+      if(r.request().method()!=='PUT' || !/\/receipts\//.test(r.url())) return false;
+      try{ return r.request().postDataJSON()?.lines?.[0]?.cost === 690.104; }catch{ return false; }
+    });
+    saved.catch(()=>{});
     await page.locator('#rrCost0').press('Enter');
     assert.equal(await page.locator('#rrCost0').inputValue(),'690.104');
     const [qtyBox,costBox] = await Promise.all([page.locator('#rrQty0').boundingBox(),page.locator('#rrCost0').boundingBox()]);
