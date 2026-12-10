@@ -18,7 +18,8 @@
 import "../_shared/transfers.js";
 import "../_shared/recipe-cost.js";
 import { withOldPrices } from "./rr-old-prices.ts";
-import { APP_PHOTO_LINK_LIFE, BUCKET, catalogOf, helperRow, helperView, logEntry, nameOf, PHOTO_CACHE, poll, waitFor } from "./receipts.ts";
+import { readyToApprove, sendPhotos, uploadPhoto } from "./photo-sets.ts";
+import { APP_PHOTO_LINK_LIFE, BUCKET, catalogOf, helperRow, helperView, logEntry, nameOf, PHOTO_CACHE, poll, reportOp, waitFor } from "./receipts.ts";
 import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 const T = (globalThis as any).RicottaTransfers;
 
@@ -35,7 +36,7 @@ const dayBefore = (day: string) => { const d = new Date(day + "T12:00:00Z"); d.s
 /* The photos of this send only: after a Retry, a photo Gemini took for an earlier send is never shown
    (or sent on Telegram) as the one to approve, like receipts (receipts.ts). */
 export function transferPhotos(r: any) {
-  return (r.photos ?? []).filter((p: any) => !r.sent_at || !p.at || Date.parse(p.at) >= Date.parse(r.sent_at));
+  return sendPhotos(r.photos, r.sent_at);
 }
 export function tview(r: any, withLog = true) {
   return {
@@ -129,7 +130,7 @@ export async function approveTransfer(db: any, r: any, who: string, version?: un
   if (!["rozha", "yunis"].includes(who)) return { error: "forbidden", status: 403 };
   // The person approves the photo they saw: that version, and a photo of this send.
   if (version !== r.version) return { error: "changed_elsewhere" };
-  if (!(r.photos ?? []).some((p: any) => p.kind === "before" && (!r.sent_at || Date.parse(p.at) >= Date.parse(r.sent_at)))) return { error: "no_photo" };
+  if (!readyToApprove(r.photos, r.sent_at)) return { error: "no_photo" };
   const { data, error } = await tt(db).update({
     status: "approved", approved_by: who, approved_at: now(), version: r.version + 1, updated_at: now(),
     log: [...(r.log ?? []), logEntry(`Approved by ${nameOf(who)}`, who)],
@@ -311,20 +312,16 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
   if (!r) return fail("not_found", 404);
   if (M === "GET" && !action) return json(tview(r));
   if (M === "POST" && action === "photo") {
-    const kind = PHOTO_KINDS.includes(b.kind) ? b.kind : null;
-    const bytes = typeof b.image === "string" && b.image.length < 4_200_000 ? Uint8Array.from(atob(b.image), (c) => c.charCodeAt(0)) : null;
-    const png = !!bytes && bytes[0] === 0x89 && bytes[1] === 0x50, jpeg = !!bytes && bytes[0] === 0xff && bytes[1] === 0xd8;
-    if (!kind || !bytes || !(png || jpeg)) return fail("invalid_photo");
-    const p = `${id}/${kind}-${Date.now()}.${png ? "png" : "jpg"}`;
-    const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: png ? "image/png" : "image/jpeg", upsert: false, cacheControl: PHOTO_CACHE });
-    if (up) return fail("upload_failed", 503);
-    const { error: e2 } = await tt(db).update({ photos: [...(r.photos ?? []), { kind, path: p, at: now() }], updated_at: now() }).eq("id", id);
-    return e2 ? fail("save_failed", 503) : json({ ok: true });
+    const done = await uploadPhoto(db, BUCKET, PHOTO_CACHE, () => tt(db), id, PHOTO_KINDS, b);
+    return "error" in done ? fail(done.error, done.status) : json(done);
   }
   if (M === "POST" && action === "report") {
+    // The same report sent again (the answer to the first was lost): already written, answered again.
+    const op = reportOp(b);
+    if (op && r.last_op === op) return json(tview(r));
     const log = [...(r.log ?? []), ...(Array.isArray(b.log) ? b.log : []).slice(0, 30).map((x: unknown) => logEntry(String(x)))].slice(-120);
     const to = typeof b.status === "string" ? b.status : null;
-    const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1 };
+    const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1, ...(op ? { last_op: op } : {}) };
     // Gemini says so just before pressing Move it; if this isn't saved he doesn't press. Once per send.
     if (b.pressed === true) {
       if (!["approved", "moving"].includes(r.status) || !r.approved_by || !r.approved_at) return fail("bad_status", 409);
@@ -341,7 +338,7 @@ export async function transferHelperRoute(ctx: Ctx, M: string, path: string, b: 
         Object.assign(patch, { auto: false, approved_by: null, approved_at: null });
         log.push(logEntry("Move without asking again was turned off after sending: waiting for approval."));
       }
-      if (to2 === "review" && !(r.photos ?? []).some((p: any) => p.kind === "before" && (!r.sent_at || Date.parse(p.at) >= Date.parse(r.sent_at)))) return fail("fresh_photo_required", 409);
+      if (to2 === "review" && !readyToApprove(r.photos, r.sent_at)) return fail("fresh_photo_required", 409);
       if (!autoMove && !(NEXT[r.status] ?? []).includes(to2!)) return fail("bad_status", 409);
       if (to2 === "moved" && !r.pressed_at) return fail("bad_status", 409);
       patch.status = to2;

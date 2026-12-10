@@ -110,6 +110,18 @@ export async function dailySummary(d: any) {
   if (!telegramReady()) return { sent: false };
   const chat = await chatOf(d);
   if (!chat) return { sent: false };
+  // Today's check is taken first, in one step, so two asks at once (Gemini asking again after a lost
+  // answer) send it once. If it then can't be sent, it is given back, so the next ask sends it.
+  const prev = h?.summary_day ?? null;
+  const took = await d.from("app_rr_helper").update({ summary_day: day }).eq("id", true)
+    .or(prev == null ? "summary_day.is.null" : `summary_day.eq.${prev}`).select("id").maybeSingle();
+  if (took.error) throw took.error;
+  if (!took.data) return { sent: false, already: true };
+  const giveBack = () => d.from("app_rr_helper").update({ summary_day: prev }).eq("id", true).eq("summary_day", day);
+  try { return await sendSummary(d, chat, day); }
+  catch (e) { await giveBack(); throw e; }
+}
+async function sendSummary(d: any, chat: number, day: string) {
   const since = new Date(`${day}T00:00:00+03:00`).toISOString();
   const [{ data: recs }, { data: moves }] = await Promise.all([
     d.from("app_rr_receipts").select("status,supplier,invoice,total,currency,rate,finance,mode,problem").gte("updated_at", since).in("status", ["saved", "problem", "review", "queued", "filling", "approved", "saving"]),
@@ -127,8 +139,8 @@ export async function dailySummary(d: any) {
     ...[...r, ...t].filter((x: any) => !["saved", "moved", "problem"].includes(x.status)).map((x: any) => `${x.supplier ? "Receipt " + esc(x.supplier) : "Transfer " + esc(x.from_zone) + " → " + esc(x.to_zone)}: still ${x.status === "review" ? "waiting for approval" : "on its way"}`),
   ];
   const head = `<b>Today with Gemini</b>\n${saved.length} receipt(s) saved, IQD ${num(iqd)}\n${moved.length} transfer(s) moved, ${moved.reduce((n: number, x: any) => n + (x.lines ?? []).length, 0)} item(s)`;
-  await say(chat, head + "\n\n" + (check.length ? "Check these:\n" + check.slice(0, 20).map((c) => "• " + c).join("\n") : "Everything was confirmed in Ricotta Restaurant's record."));
-  await d.from("app_rr_helper").update({ summary_day: day }).eq("id", true);
+  const sent = await say(chat, head + "\n\n" + (check.length ? "Check these:\n" + check.slice(0, 20).map((c) => "• " + c).join("\n") : "Everything was confirmed in Ricotta Restaurant's record."));
+  if (!sent) throw new Error("telegram_send_failed");
   return { sent: true };
 }
 export async function telegramStatus(d: any, account = "rozha") {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
-import { captureWatchFrame, humanizePointer, isWatched, pointerHeader, setupWatchCursor, startWatchServer } from '../helper/watch.mjs';
+import { captureWatchFrame, isWatched, pointerHeader, setupWatchCursor, startWatchServer } from '../helper/watch.mjs';
 import { issueWatchTicket } from '../supabase/functions/_shared/rico-watch.js';
 
 const browser = await chromium.launch();
@@ -55,29 +55,54 @@ try {
   const MAC_RULE = /^[0-9.]{1,12},[0-9.]{1,12}(,[a-z]{1,10})?$/;
   assert.match(frame.headers.get('x-rico-pointer'), MAC_RULE, 'the pointer passes the Mac app\'s check');
   assert.equal(pointerHeader([0.4513888888888889, 0.123456789, 'point']), '0.4514,0.1235,point');
-  // While watched, the pointer goes to a box before Gemini types in it, in one step: Gemini never waits for it
-  // (the smooth movement is drawn by the window). Not watched: nothing moves at all.
-  humanizePointer(page);
+  // While watched, the pointer is on the box Gemini types in, with no extra step before typing (no box
+  // lookup, no mouse move): the box's own focus marks it. And on a list he picks in.
   assert.equal(isWatched(), true, 'a frame was just asked for');
-  await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div style="height:600px"></div><input aria-label="Supplier" style="position:absolute;left:900px;top:520px;width:220px">'); window.__path = []; addEventListener('pointermove', (e) => window.__path.push([e.clientX, e.clientY])); });
+  await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div style="height:600px"></div><input aria-label="Supplier" style="position:absolute;left:900px;top:520px;width:220px;height:30px"><select aria-label="Zone" style="position:absolute;left:100px;top:300px;width:200px;height:30px"><option>A</option><option>B</option></select>'); window.__path = []; addEventListener('pointermove', (e) => window.__path.push([e.clientX, e.clientY])); });
   const supplier = page.getByRole('textbox', { name: 'Supplier' });
   const t0 = performance.now();
   await supplier.fill('Corner Cake');
   const took = performance.now() - t0;
-  const path = await page.evaluate(() => window.__path);
-  assert.ok(path.length >= 1 && path.length <= 2, 'one move, not a slow glide (' + path.length + ' moves)');
-  const end = path.at(-1);
-  assert.ok(Math.abs(end[0] - 1010) < 3 && end[1] > 515 && end[1] < 545, 'it lands on the middle of the box');
+  assert.equal((await page.evaluate(() => window.__path)).length, 0, 'no mouse moves were added to typing');
+  const typed = (await captureWatchFrame(page, posOrigin, () => true)).pointer;
+  assert.equal(typed[2], 'type');
+  assert.ok(Math.abs(typed[0] * 1280 - 1010) < 4 && Math.abs(typed[1] * 720 - 535) < 4, 'the pointer is on the middle of the box: ' + typed);
   assert.ok(took < 400, 'typing is not slowed down (' + Math.round(took) + ' ms)');
+  await page.getByRole('combobox', { name: 'Zone' }).selectOption('B');
+  const picked = (await captureWatchFrame(page, posOrigin, () => true)).pointer;
+  assert.ok(picked[2] === 'type' && Math.abs(picked[0] * 1280 - 200) < 4, 'a pick in a list puts the pointer on the list: ' + picked);
   assert.match((await captureWatchFrame(page, posOrigin, () => true)).pointer.join(','), /,type$/);
   await new Promise((r) => setTimeout(r, 200));   // the window asks at most 7 times a second
   const shown = await fetch(endpoint, { headers });
   assert.match(shown.headers.get('x-rico-pointer'), MAC_RULE);
+  // Nothing changed since the last picture: "the same", with no screenshot taken at all.
+  const first = await capture();
+  assert.ok(first.image && first.tick != null);
+  let shots = 0; const realShot = page.screenshot.bind(page);
+  page.screenshot = (...a) => { shots++; return realShot(...a); };
+  const same = await captureWatchFrame(page, posOrigin, () => true, 48, 1000, { identity: first.identity, tick: first.tick });
+  assert.equal(same.same, true, 'unchanged page: the same');
+  assert.equal(shots, 0, 'and no screenshot was taken');
+  await supplier.fill('Corner Cake 2');
+  const changed = await captureWatchFrame(page, posOrigin, () => true, 48, 1000, { identity: first.identity, tick: first.tick });
+  assert.ok(changed.image, 'a change on the page: a new picture');
+  // A running animation (a spinner) always gets a new picture.
+  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<i id="spin" style="display:inline-block;animation:s 1s linear infinite"></i><style>@keyframes s{to{transform:rotate(1turn)}}</style>'));
+  const spun = await capture();
+  assert.ok((await captureWatchFrame(page, posOrigin, () => true, 48, 1000, { identity: spun.identity, tick: spun.tick })).image, 'something moving: a new picture');
+  // A sign-in appears while the picture is being taken (Telegram's screenshot uses this same check): the
+  // picture is thrown away, nothing is returned to send.
+  page.screenshot = async (...a) => { const img = await realShot(...a); await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<input type="password" aria-label="Password">')); return img; };
+  assert.equal(await captureWatchFrame(page, posOrigin, () => true, 70, 5000), null, 'a password box that appears during the picture: nothing sent');
+  page.screenshot = async (...a) => { const img = await realShot(...a); await page.evaluate(() => history.pushState(null, '', '/login')); return img; };
+  await page.goto(posOrigin + '/inventory/new-receipt');
+  assert.equal(await captureWatchFrame(page, posOrigin, () => true, 70, 5000), null, 'the page moving to a sign-in during the picture: nothing sent');
+  page.screenshot = realShot;
   await page.goto(posOrigin + '/inventory/login');
   assert.equal(await capture(), null, 'the viewer never captures a password form');
   await page.goto(posOrigin + '/login');
   assert.equal(await capture(), null, 'only inventory pages are visible');
-  console.log('Watch Gemini PASS: real browser frames, pointer and typing, pointer short enough for the Mac app, the pointer follows Gemini without slowing him, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
+  console.log('Watch Gemini PASS: no screenshot when nothing changed, a sign-in appearing during a picture throws it away, real browser frames, pointer and typing, pointer short enough for the Mac app, the pointer follows Gemini without slowing him, private ticket, view only (no other methods or paths), expired tickets refused, and no login frames');
 } finally {
   watch?.close();
   pos.close();

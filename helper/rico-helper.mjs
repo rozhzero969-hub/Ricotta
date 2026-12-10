@@ -21,13 +21,15 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { readSecret } from "./keychain.mjs";
-import { captureWatchFrame, humanizePointer, markWatched, pointerHeader, remoteFrameBody, setupWatchCursor, startWatchServer } from "./watch.mjs";
+import { capturePieces, closeJoiner, photoPages } from "./photo.mjs";
+import { makeApi, newId, UPLOAD } from "./orders-api.mjs";
+import { cachedCapture, captureWatchFrame, markWatched, pointerHeader, REMOTE_RESEND_MS, remoteFrameBody, setupWatchCursor, startWatchServer } from "./watch.mjs";
 import { openResearchReceipt, paintResearchReceipt, researchChunks, researchDay, researchLines, researchSummary, setResearchDate, verifiedResearchRow } from "./research-view.mjs";
-import { approvedByPerson, invoiceInList, moveInRecord, safeToShow, sameReceipt, sameTransfer } from "./safety.mjs";
+import { approvedByPerson, invoiceInList, moveInRecord, sameReceipt, sameTransfer } from "./safety.mjs";
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-03.2";
+const VERSION = "2026-12-10.1";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -40,109 +42,27 @@ const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- Ricotta Orders ---------- */
-async function api(path, { method = "GET", body, timeout = 70_000, retries = 3 } = {}) {
-  for (let tries = 0; ; tries++) {
-    try {
-      const res = await fetch(`${API}/${path}`, { method, headers: { "content-type": "application/json", "x-helper-token": TOKEN }, body: body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(timeout) });
-      const data = await res.json().catch(() => null);
-      if (res.ok) return data;
-      if (res.status === 401) throw new Error("Ricotta Orders did not accept Gemini's token. Run node helper/setup.mjs --new-token");
-      if (res.status < 500 || tries >= retries) throw new Error(`Ricotta Orders answered ${res.status} ${data?.error ?? ""}`);
-    } catch (e) {
-      if (String(e.message).startsWith("Ricotta Orders") || tries >= retries) throw e;
-    }
-    await sleep(2000 * (tries + 1));
-  }
-}
-const report = (id, body) => api(`helper/receipts/${id}/report`, { method: "POST", body });
-/* One photo of the whole page. Ricotta Restaurant scrolls inside its own box, so one picture shows only
-   what is on screen: Gemini scrolls that box from the top to the bottom, photographs it at each place,
-   and joins the pieces into one tall picture (in a hidden browser of his own), so the whole receipt,
-   from Receipt details to the Total, is in a single photo. If joining fails, the pieces are sent. */
-let joiner = null;
-async function joinPhotos(pieces, height, geo) {
-  joiner ??= await chromium.launch({ headless: true });
-  const p = await joiner.newPage();
-  try {
-    return await p.evaluate(async ({ pieces, height, geo }) => {
-      const imgs = await Promise.all(pieces.map((x) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = "data:image/png;base64," + x.b64; })));
-      // Photo pixels per page point, taken from the photo itself and the box's real size on screen (its
-      // border and scrollbar included), made at most 1400 wide so the photo stays small enough to send.
-      const ratio = imgs[0].height / geo.rectH, fit = Math.min(1, 1400 / imgs[0].width), c = document.createElement("canvas");
-      c.width = Math.round(imgs[0].width * fit); c.height = Math.round(height * ratio * fit);
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-      // Only the box's visible content is used. Each piece after the first loses its top 12 points (the
-      // shadow of the page's header), and is lined up by its content: its top strip is slid up and down
-      // until it matches the end of the piece before, pixel for pixel, so nothing shows twice or is cut.
-      const tmp = document.createElement("canvas"), t = tmp.getContext("2d");
-      let bottom = 0;
-      imgs.forEach((img, k) => {
-        const skip = k ? 12 : 0, sy = (geo.top + skip) * ratio, sh = (geo.view - skip) * ratio;
-        let dy = Math.round((pieces[k].y + skip) * ratio * fit);
-        if (k) {
-          const strip = Math.round(36 * ratio * fit);
-          tmp.width = c.width; tmp.height = strip;
-          t.drawImage(img, 0, sy, img.width, strip / fit, 0, 0, c.width, strip);
-          const a = t.getImageData(0, 0, c.width, strip).data;
-          let best = dy, bestDiff = Infinity;
-          for (let off = -Math.round(90 * ratio * fit); off <= Math.round(90 * ratio * fit); off++) {
-            const y0 = dy + off;
-            if (y0 < 0 || y0 + strip > bottom) continue;
-            const b = g.getImageData(0, y0, c.width, strip).data;
-            let d = 0;
-            for (let i = 0; i < a.length; i += 28) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-            if (d < bestDiff) { bestDiff = d; best = y0; }
-          }
-          dy = best;
-        }
-        const dh = Math.round(sh * fit);
-        g.drawImage(img, 0, sy, img.width, sh, 0, dy, c.width, dh);
-        bottom = Math.max(bottom, dy + dh);
-      });
-      // The page's real end: whatever is below the last piece is cut off.
-      if (bottom < c.height) { const out = document.createElement("canvas"); out.width = c.width; out.height = bottom; out.getContext("2d").drawImage(c, 0, 0); return out.toDataURL("image/jpeg", 0.82).split(",")[1]; }
-      return c.toDataURL("image/jpeg", 0.82).split(",")[1];
-    }, { pieces, height, geo });
-  } finally { await p.close(); }
-}
+const api = makeApi({ base: API, token: TOKEN });
+/* Each report gets its own id, the same on every retry of it (orders-api.mjs). */
+const report = (id, body) => api(`helper/receipts/${id}/report`, { method: "POST", body: { ...body, op: newId() } });
 async function photo(page, id, kind, what = "receipts") {
-  const upload = (b64) => {
-    requireRestaurantOrigin(page.url());
-    return api(`helper/${what}/${id}/photo`, { method: "POST", body: { kind, image: b64 } });
-  };
+  let pages;
   try {
     requireRestaurantOrigin(page.url());
-    const box = await page.evaluateHandle(() => {
-      const all = [...document.querySelectorAll("main, div, section")].filter((el) => {
-        const st = getComputedStyle(el);
-        return /(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 200;
-      });
-      return all.sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] || null;
-    });
-    if (!(await box.evaluate((el) => !!el))) { await upload((await page.screenshot({ type: "jpeg", quality: 80, fullPage: true })).toString("base64")); return true; }
-    const height = await box.evaluate((el) => el.scrollHeight), view = await box.evaluate((el) => el.clientHeight);
-    const geo = await box.evaluate((el) => ({ rectH: el.getBoundingClientRect().height, top: el.clientTop, view: el.clientHeight }));
-    const step = Math.max(200, view - 60), pieces = [];
-    for (let y = 0; ; y += step) {
-      const want = Math.min(y, height - view);
-      // Scrolled at once (the page scrolls smoothly otherwise), and placed by where it really is, so
-      // the pieces line up exactly when they are joined.
-      const at = await box.evaluate(async (el, v) => {
-        el.scrollTo({ top: v, behavior: "instant" });
-        await new Promise(resolve => {
-          const timeout = setTimeout(resolve, 180);
-          requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timeout); resolve(); }));
-        });
-        return el.scrollTop;
-      }, want);
-      pieces.push({ y: at, b64: (await box.asElement().screenshot({ type: "png" })).toString("base64") });
-      if (at >= height - view - 1 || want >= height - view || pieces.length >= 12) break;
-    }
-    await box.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
-    try { await upload(await joinPhotos(pieces, height, geo)); }
-    catch (e) { log("joining the photos failed, sending them one by one:", e.message); for (const x of pieces) await upload(x.b64); }
-    return true;
+    const cap = await capturePieces(page, { endText: what === "receipts" && kind === "before" ? /^\s*Total:/ : null });
+    if (!cap.whole && !cap.reached) { log(`photo: did not reach the end of the form (${cap.pieces.length} screens)`); return false; }
+    if (!cap.whole && !cap.endSeen) { log("photo: the Total line is not in the photo"); return false; }
+    pages = await photoPages(cap);
   } catch (e) { log("photo failed:", e.message); return false; }
+  const set = newId();
+  try {
+    for (let k = 0; k < pages.length; k++) {
+      requireRestaurantOrigin(page.url());
+      await api(`helper/${what}/${id}/photo`, { method: "POST", body: { kind, image: pages[k], set, page: k + 1, pages: pages.length, op: `${set}-${k + 1}` }, ...UPLOAD });
+      pages[k] = null;
+    }
+    return true;
+  } catch (e) { log("sending the photo failed:", e.message); return false; }
 }
 
 /* ---------- Ricotta Restaurant ---------- */
@@ -158,7 +78,7 @@ async function openBrowser(inline) {
     ? { headless: true, viewport: { width: 1440, height: 960 } }
     : { headless: false, viewport: null, args: ["--start-fullscreen", "--start-maximized"] });
   page = browser.pages()[0] ?? await browser.newPage();
-  if(inline){ await setupWatchCursor(page, RR); humanizePointer(page); }
+  if(inline) await setupWatchCursor(page, RR);
 }
 /* Signed out (the session ran out)? Sign in again with what setup saved, and say so. */
 async function ensureSignedIn(id) {
@@ -694,7 +614,7 @@ async function checkReceiptRecord(r, pressedAt, tries = 5) {
   }
   return { ok: null, unread: !read, note: read ? "Gemini couldn't find this receipt in Ricotta Restaurant's stock record" : "Gemini couldn't read Ricotta Restaurant's stock record" };
 }
-const treport = (id, body) => api(`helper/transfers/${id}/report`, { method: "POST", body });
+const treport = (id, body) => api(`helper/transfers/${id}/report`, { method: "POST", body: { ...body, op: newId() } });
 const erbilDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const dayBefore = (day) => { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 /* Picks an option in one of the page's search lists by its name exactly (an item's option also shows
@@ -888,7 +808,7 @@ async function workTransfer(t) {
   try {
     if (t.status === "filling") {
       const steps = await fillTransfer(t, takeForm);
-      await photo(page, t.id, "before", "transfers");
+      if (!await photo(page, t.id, "before", "transfers")) stop("Gemini could not send a full photo of the transfer for approval. Retry to fill it in and take a new photo.");
       if (PRACTICE) {
         await go("/inventory/transfer", t.id);   // a reload clears the form there: nothing moves
         await treport(t.id, { status: "problem", problem: "Practice run: filled in, checked, photographed and cleared. Nothing was moved.", log: [...steps, "Practice: cleared"] });
@@ -906,6 +826,7 @@ async function workTransfer(t) {
       } else await treport(t.id, { status: "review", log: [...steps, "Photo taken. Waiting for a person to approve it."] });
       if (waiting) for (;;) {
         await heartbeat(false);   // still here while waiting for approval (the app shows him on)
+        await eveningCheck();
         const now = await api(`helper/transfers/${t.id}/wait`, { method: "POST", body: { wait: 50 } });
         if (now.status === "review") continue;
         if (now.status === "cancelled") { await go("/inventory/transfer", t.id); await treport(t.id, { status: "cancelled", log: ["Cleared in Ricotta Restaurant. Nothing was moved."] }); return; }
@@ -1009,6 +930,7 @@ async function waitForApproval(r) {
   for (;;) {
     // The server answers the moment it is approved or cancelled (or after 20 s, then Gemini asks again).
     await heartbeat(false);   // still here while waiting for approval (the app shows him on)
+    await eveningCheck();
     const now = await api(`helper/receipts/${r.id}/wait`, { method: "POST", body: { wait: 50 } });
     // Marked "saving" before anything is pressed: if the Mac stops now, it is never saved a second time.
     if (now.status === "approved") {
@@ -1185,7 +1107,7 @@ const inline = viewMode?.inline !== false;
 await openBrowser(inline);
 // The browser view is read-only and local to this Mac. Never send the sign-in page to the viewer.
 const watch = inline ? startWatchServer({
-  secret: TOKEN, capture: () => captureWatchFrame(page, RR, () => signedIn),
+  secret: TOKEN, capture: cachedCapture(page, RR, () => signedIn),
   onError: () => log("Local Ricotta viewer could not start"),
 }) : null;
 /* Watching from another device (her PC or phone): while someone watches, Gemini looks about 3 times a second
@@ -1201,23 +1123,36 @@ if (inline) (async function remoteFrames() {
     for (;;) {
       const started = Date.now();
       markWatched();
-      const frame = await captureWatchFrame(page, RR, () => signedIn, 48).catch(() => null);
-      const shot = frame ? { image: frame.image, pointer: pointerHeader(frame.pointer) } : null;
+      // Nothing changed since the last picture sent (and it is recent): no screenshot is taken at all.
+      const since = sent && Date.now() - sent.at < REMOTE_RESEND_MS ? sent.state : null;
+      const frame = await captureWatchFrame(page, RR, () => signedIn, 48, 1000, since).catch(() => null);
+      const shot = frame ? (frame.same ? { same: true } : { image: frame.image, pointer: pointerHeader(frame.pointer) }) : null;
       const body = remoteFrameBody(shot, sent, Date.now());
       const r = await api("helper/watch/frame", { method: "POST", body, timeout: 8000, retries: 0 }).catch(() => null);
       if (!r?.wanted) break;
-      if (body.image) sent = { ...shot, at: Date.now() };
+      if (body.image) sent = { ...shot, at: Date.now(), state: frame.tick != null ? { identity: frame.identity, tick: frame.tick } : null };
       else if (r.resend || !shot) sent = null;
       await sleep(Math.max(60, 330 - (Date.now() - started)));
     }
   }
 })();
 // Stopped (Stop Gemini, Ctrl+C or closing Terminal): his browser windows close with him.
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { try { watch?.close(); await browser?.close(); await joiner?.close(); } finally { process.exit(0); } });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { try { watch?.close(); await browser?.close(); await closeJoiner(); } finally { process.exit(0); } });
 log(`Gemini ${VERSION}${PRACTICE ? " (practice: nothing is saved)" : ""}`);
 // Anything left half way when Gemini last stopped is sorted out first (see the API's helper/recover).
 await api("helper/recover", { method: "POST" }).then((x) => { if (x?.recovered) log(`picked up ${x.recovered} receipt(s) left half way`); }, (e) => log("recover:", e.message));
-let lastCatalog = 0, summaryDay = null;
+let lastCatalog = 0, summaryDay = null, summaryRetryAt = 0;
+/* After 22:00 Baghdad, once a day: the evening check on Telegram. It uses no page, so it is also asked
+   while a form waits for approval. Marked done only once the server answered (sent, or already sent
+   today); after a failed ask it is asked again two minutes later. The server sends it once a day however
+   often it is asked (telegram.ts dailySummary). */
+async function eveningCheck() {
+  if (PRACTICE || summaryDay === erbilDay() || Date.now() < summaryRetryAt || baghdadHour() < 22) return;
+  const day = erbilDay();
+  await api("helper/daily-summary", { method: "POST", body: {} })
+    .then(() => { summaryDay = day; }, (e) => { log("evening check:", e.message); summaryRetryAt = Date.now() + 2 * 60_000; });
+}
+const baghdadHour = () => +new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Baghdad", hour: "2-digit", hourCycle: "h23" }).format(new Date());
 const started = Date.now();
 /* "Check now" in the app: the same read as every 5 minutes, straight away, and how it went. */
 async function checkNow() {
@@ -1253,39 +1188,42 @@ await restHome();
       const w = await api("helper/shot/wait", { method: "POST", body: { wait: 50 } });
       if (!w?.want) continue;
       requireRestaurantOrigin(page.url());
-      const where = await page.evaluate(() => ({ origin: location.origin, path: location.pathname, hasPassword: !!document.querySelector("input[type=password]") })).catch(() => null);
-      if (!where || !safeToShow({ ...where, expected: RR })) { log("screenshot skipped: Ricotta Restaurant's sign-in page is on the screen"); continue; }
-      const img = (await page.screenshot({ type: "jpeg", quality: 70, scale: "css" })).toString("base64");
+      // The same checks as the live window (watch.mjs): a Ricotta Restaurant inventory page with no
+      // password box, both just before and just after the picture, on the same page. If the page changed
+      // while it was taken (a sign-in appeared), the picture is thrown away and nothing is sent.
+      const frame = await captureWatchFrame(page, RR, () => signedIn, 70, 5000).catch(() => null);
+      if (!frame) { log("screenshot skipped: the screen was not safe to show (sign-in, or it changed while taken)"); continue; }
+      const img = frame.image.toString("base64");
       const what = await page.title().catch(() => "");
       requireRestaurantOrigin(page.url());
-      await api("helper/shot", { method: "POST", body: { chat: w.chat, image: img, caption: `Gemini's screen at ${new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit", hour12: true })}${PRACTICE ? " (practice mode)" : ""}${what ? ": " + what : ""}` } });
+      // Sent once: a picture sent twice after a lost answer would arrive twice on Telegram.
+      await api("helper/shot", { method: "POST", retries: 0, timeout: 30_000, body: { chat: w.chat, image: img, caption: `Gemini's screen at ${new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit", hour12: true })}${PRACTICE ? " (practice mode)" : ""}${what ? ": " + what : ""}` } });
       log("sent a live screenshot");
     } catch (e) { log("screenshot:", e.message); await sleep(5000); }
   }
 })();
 for (;;) {
   const h = await heartbeat(true);
-  let waited = false;
+  let waited = false, busy = false;
   if (h?.checkNow) { await checkNow(); continue; }
   if (h?.pricesNow) { await readPrices({ auto: false }); await restHome(); continue; }
   if (h && !h.stopped) {
     // Waits up to 20 s on the server for a receipt (or a Check now), so it starts within a second or two.
     const { receipt, transfer, research: job, checkNow: check, pricesNow } = await api("helper/claim", { method: "POST", body: { wait: 50, mode: PRACTICE ? "practice" : "real", transfers: true, sync: true, prices: true, research: true } }).catch((e) => { log("claim:", e.message); return {}; });
-    if (check) { await checkNow(); continue; }
-    if (pricesNow) { await readPrices({ auto: false }); await restHome(); continue; }
-    if (receipt) { await work(receipt); await restHome(); continue; }
-    if (transfer) { await workTransfer(transfer); await restHome(); continue; }
-    if (job) { await research(job); await restHome(); continue; }
-    waited = true;
+    // After a job (its form finished or left, Gemini back on the home page) the overdue checks below get
+    // their turn before the next job: a queue that never empties can't put them off for ever.
+    if (check) { await checkNow(); busy = true; }
+    else if (pricesNow) { await readPrices({ auto: false }); await restHome(); busy = true; }
+    else if (receipt) { await work(receipt); await restHome(); busy = true; }
+    else if (transfer) { await workTransfer(transfer); await restHome(); busy = true; }
+    else if (job) { await research(job); await restHome(); busy = true; }
+    else waited = true;
   }
   // Every 5 minutes (new stock, items, suppliers and unit changes show up soon); after a failed read, again a minute later.
   if (Date.now() - lastCatalog > (lastCatalog ? 5 * 60_000 : 60_000)) { await readCatalog().then(() => { lastCatalog = Date.now(); }, (e) => { log("Could not read the lists yet:", e.message); lastCatalog = Date.now() - 4 * 60_000; }); await restHome(); }
   // The invoices every 15 minutes, for the last prices (a minute after starting, then on time).
   if (Date.now() - lastPrices > (lastPrices ? 15 * 60_000 : 0) && Date.now() - started > 60_000) await readPrices({ auto: true });
   // After 22:00 Erbil, once a day: the evening check on Telegram (the server sends it only once).
-  if (!PRACTICE && summaryDay !== erbilDay() && +new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Baghdad", hour: "2-digit", hourCycle: "h23" }).format(new Date()) >= 22) {
-    summaryDay = erbilDay();
-    await api("helper/daily-summary", { method: "POST", body: {} }).catch((e) => log("evening check:", e.message));
-  }
-  if (!waited) await sleep(3000);
+  await eveningCheck();
+  if (!waited && !busy) await sleep(3000);
 }
