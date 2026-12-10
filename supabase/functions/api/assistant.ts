@@ -1249,15 +1249,45 @@ type ProviderCfg = { provider: string; key: string; model: string; geminiKey: st
    streamGroq before this; the actual request/response wire format still
    differs enough per provider (Gemini's functionCall/functionResponse parts
    vs. Groq's OpenAI-style tool_calls) that only this inner piece is shared. */
-async function execTool(db: any, w: World, name: string, args: any, emit: Emit, auto: boolean): Promise<{ value: unknown; text: string }> {
+async function execTool(db: any, w: World, name: string, args: any, emit: Emit, auto: boolean, run = runTool): Promise<{ value: unknown; text: string }> {
   let out: unknown;
-  try { out = await runTool(db, w, name, args, emit, auto); }
+  try { out = await run(db, w, name, args, emit, auto); }
   catch (e) { console.error("tool", name, e); out = { error: "The tool failed. Try another way or tell the person." }; }
+  // Something was saved outside the chat (a rule, a memory, a recipe category change): if this AI then
+  // fails, the reply is not started again with another one, so nothing is done twice.
+  if (CHANGES_DATA(name, args) && out && typeof out === "object" && !("error" in (out as any)) && !(out as any).needs_confirmation) w.acted = true;
   const json = JSON.stringify(out) ?? "null";
   const truncated = json.length > 60000;
   // Gemini's functionResponse takes a JSON value; Groq's tool message takes a
   // plain string -- callers pick whichever field they need.
   return { value: truncated ? json.slice(0, 60000) : out, text: truncated ? json.slice(0, 60000) : json };
+}
+
+/* Lookups that only read, and so may run together: up to TOOL_BATCH at once when the AI asks for several
+   in one turn (three stock checks, say). Anything that saves, sends or proposes runs alone, in the order
+   the AI asked. The results go back in the AI's order, and the cards they show appear in that order too. */
+const READ_ONLY_TOOLS = new Set(["find_items", "list_suppliers", "order_history", "ordering_patterns", "suggest_order", "review_draft",
+  "insights", "recent_changes", "find_in_app", "find_rico_records", "admin_overview", "list_routines", "minibar_stock",
+  "stock_search", "low_stock", "stock_kilo_audit", "stock_levels", "price_history", "spending_summary", "transfers_summary",
+  "price_changes", "needs_attention", "calculate", "compare_periods", "convert_currency", "recipe_what_if", "day_summary"]);
+const TOOL_BATCH = 4;
+const CHANGES_DATA = (name: string, a: any) => name === "save_rule" || name === "remember" ||
+  (RECIPE_CATEGORY_TOOL_NAMES.has(name) && !["list", "colors", "set_color", undefined].includes(a?.action));
+async function execTools(db: any, w: World, calls: { name: string; args: any }[], emit: Emit, auto: boolean, signal?: AbortSignal, run = runTool) {
+  const out: { value: unknown; text: string }[] = new Array(calls.length);
+  const stopped = { value: { error: "stopped" }, text: JSON.stringify({ error: "stopped" }) };
+  for (let i = 0; i < calls.length;) {
+    if (signal?.aborted) { out[i++] = stopped; continue; }
+    if (!READ_ONLY_TOOLS.has(calls[i].name)) { out[i] = await execTool(db, w, calls[i].name, calls[i].args, emit, auto, run); i++; continue; }
+    const group: number[] = [];
+    while (i < calls.length && READ_ONLY_TOOLS.has(calls[i].name) && group.length < TOOL_BATCH) group.push(i++);
+    if (group.length === 1) { out[group[0]] = await execTool(db, w, calls[group[0]].name, calls[group[0]].args, emit, auto, run); continue; }
+    const held: any[][] = group.map(() => []);
+    const got = await Promise.all(group.map((k, n) => execTool(db, w, calls[k].name, calls[k].args, (e: any) => { held[n].push(e); }, auto, run)));
+    held.forEach((events) => events.forEach((e) => emit(e)));
+    got.forEach((r, n) => { out[group[n]] = r; });
+  }
+  return out;
 }
 
 /* Returns true once it has answered (or shown an error), or the error code
@@ -1341,14 +1371,11 @@ async function streamGemini(db: any, w: World, cfg: ProviderCfg,
     }
     if (!calls.length) return true;
     contents.push({ role: "model", parts });
-    const results: any[] = [];
-    for (const call of calls) {
-      const { value } = await execTool(db, w, call.name, call.args ?? {}, emit, auto);
-      results.push({ functionResponse: {
-        name: call.name, ...(call.id ? { id: call.id } : {}),
-        response: { result: value },
-      } });
-    }
+    const done = await execTools(db, w, calls.map((c: any) => ({ name: c.name, args: c.args ?? {} })), emit, auto, signal);
+    const results: any[] = calls.map((call: any, n: number) => ({ functionResponse: {
+      name: call.name, ...(call.id ? { id: call.id } : {}),
+      response: { result: done[n].value },
+    } }));
     contents.push({ role: "user", parts: results });
     if (turn === MAX_TURNS - 2) instruction += "\n- You have used many lookups: answer now with what you have.";
   }
@@ -1362,7 +1389,12 @@ async function streamGemini(db: any, w: World, cfg: ProviderCfg,
    Returns true once it has answered (or shown an error), or the error code when nothing was shown yet
    (no reply within firstWaitMs, a rejected key, no credit, busy), so the caller can ask Gemini. */
 /* A short wait that ends early when the reply is stopped. */
-const pause = (ms: number, signal: AbortSignal) => new Promise<void>((r) => { const t = setTimeout(r, ms); signal.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); });
+const pause = (ms: number, signal: AbortSignal) => new Promise<void>((r) => {
+  if (signal.aborted) return r();   // already stopped: no wait at all
+  const done = () => { clearTimeout(t); signal.removeEventListener("abort", done); r(); };
+  const t = setTimeout(done, ms);   // the wait ended by itself: the stop listener is taken off too
+  signal.addEventListener("abort", done, { once: true });
+});
 /* The web tools stop being offered for the rest of this server's life if Anthropic ever refuses them
    (an older account, a changed tool version): the chat then answers without browsing instead of failing. */
 let webRefused = false;
@@ -1527,11 +1559,8 @@ async function streamAnthropic(db: any, w: World, key: string,
     }
     pauses = 0;
     conversation.push({ role: "assistant", content: kept });
-    const results: any[] = [];
-    for (const c of calls) {
-      const { text: result } = await execTool(db, w, c.name, c.input ?? {}, show, auto);
-      results.push({ type: "tool_result", tool_use_id: c.id, content: result });
-    }
+    const done = await execTools(db, w, calls.map((c: any) => ({ name: c.name, args: c.input ?? {} })), show, auto, signal);
+    const results: any[] = calls.map((c: any, n: number) => ({ type: "tool_result", tool_use_id: c.id, content: done[n].text }));
     conversation.push({ role: "user", content: results });
   }
   emit({ type: "error", code: "failed" });
@@ -1610,13 +1639,14 @@ async function streamGroq(db: any, w: World, cfg: ProviderCfg,
       return used;
     }
     conversation.push({ role: "assistant", content: null, tool_calls: toolCalls });
-    for (const call of toolCalls) {
+    const parsed = toolCalls.map((call: any) => {
       let args: any = {};
       try { args = JSON.parse(call.function.arguments || "{}"); } catch { args = {}; }
       emit({ type: "status", tool: call.function.name });
-      const { text: result } = await execTool(db, w, call.function.name, args, show, auto);
-      conversation.push({ role: "tool", tool_call_id: call.id, content: result });
-    }
+      return { name: call.function.name, args };
+    });
+    const done = await execTools(db, w, parsed, show, auto, signal);
+    toolCalls.forEach((call: any, n: number) => conversation.push({ role: "tool", tool_call_id: call.id, content: done[n].text }));
   }
   emit({ type: "error", code: "failed" });
   return true;
@@ -2165,7 +2195,7 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
 }
 
 /* For local tests only (not used by the app). */
-export const _internals = { MAX_TURNS, streamAnthropic, streamGemini, loadWorld, runTool, toolFindItems, toolListSuppliers, toolOrderHistory, toolPatterns, toolSuggestOrder, toolReviewDraft, toolInsights, contextBlock, proposeOrder, proposeNewItem, proposeEditItem, proposeItemAliases, MANUAL, TOOLS, moodFilter, erbilParts };
+export const _internals = { MAX_TURNS, execTools, pause, READ_ONLY_TOOLS, TOOL_BATCH, streamAnthropic, streamGemini, loadWorld, runTool, toolFindItems, toolListSuppliers, toolOrderHistory, toolPatterns, toolSuggestOrder, toolReviewDraft, toolInsights, contextBlock, proposeOrder, proposeNewItem, proposeEditItem, proposeItemAliases, MANUAL, TOOLS, moodFilter, erbilParts };
 
 /* ---------- A chat's name ----------
    After the first answer in a new chat the app asks for a short name for it (like other AI apps):

@@ -898,46 +898,10 @@ async function hideSplash(minShown = 420){
   el.addEventListener('animationend', e=>{ if(e.target === el) done(); });
   setTimeout(done, 1400);   // safety net
 }
-/* ---------- Ricotta on the map (sign-in, Welcome back) ----------
-   One satellite picture of the street around the kitchen (Esri World Imagery), shipped with the app
-   so it shows offline, and Ricotta's pin with two soft rings. In "green" the picture takes Ricotta's
-   green. Directions opens Ricotta in Apple Maps. */
-const RICOTTA_MAP = 'ricotta-map.jpg';
-const RICOTTA_MAP_CREDIT = 'Esri, Vantor, Earthstar Geographics, GIS User Community';
+/* Ricotta in Apple Maps (the sign-in's Directions). */
 const RICOTTA_DIRECTIONS = 'https://maps.apple/p/RvAJw2GV9jAvf_';
 const ICON_OUT = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>`;
-function ricottaMapWorld({green = true, label = false} = {}){
-  return `<div class="rmap-world" aria-hidden="true"><img src="${RICOTTA_MAP}" alt="" width="1792" height="1792" draggable="false" decoding="async">${green ? '<i class="rmap-tint"></i>' : ''}<span class="rmap-pin"><i></i><i></i><b></b>${label ? `<span>${esc(t('mapPinLabel'))}</span>` : ''}</span></div>`;
-}
 const mapDirections = cls=>`<a class="map-directions ${cls}" href="${RICOTTA_DIRECTIONS}" target="_blank" rel="noopener">${esc(t('directions'))}${ICON_OUT}</a>`;
-const mapCredit = ()=>`<span class="map-credit" dir="ltr">${RICOTTA_MAP_CREDIT}</span>`;
-/* The map moves a little around Ricotta under a finger or the mouse, with a rubber band past its
-   limits. On a phone it springs back to Ricotta when let go; on a computer it stays where it was
-   left and the arrow button brings it back. */
-function attachMapDrag(map, {limit, springBack}){
-  const world = map?.querySelector('.rmap-world');
-  if(!world) return;
-  const recenter = map.querySelector('.map-recenter');
-  let pos = {x:0, y:0}, drag = null;
-  const rubber = (v, l)=> Math.abs(v) <= l ? v : Math.sign(v) * (l + (Math.abs(v) - l) * .3);
-  const place = ()=>{ world.style.translate = `${pos.x}px ${pos.y}px`; recenter?.classList.toggle('show', Math.abs(pos.x) > 6 || Math.abs(pos.y) > 6); };
-  map.onpointerdown = e=>{
-    if(e.button > 0 || e.target.closest('a,button')) return;
-    drag = {id:e.pointerId, x:e.clientX - pos.x, y:e.clientY - pos.y};
-    map.setPointerCapture?.(e.pointerId); map.classList.add('dragging');
-  };
-  map.onpointermove = e=>{
-    if(!drag || e.pointerId !== drag.id) return;
-    pos = {x:rubber(e.clientX - drag.x, limit.x), y:rubber(e.clientY - drag.y, limit.y)}; place();
-  };
-  map.onpointerup = map.onpointercancel = e=>{
-    if(!drag || e.pointerId !== drag.id) return;
-    drag = null; map.classList.remove('dragging');
-    pos = springBack ? {x:0, y:0} : {x:Math.max(-limit.x, Math.min(limit.x, pos.x)), y:Math.max(-limit.y, Math.min(limit.y, pos.y))};
-    place();
-  };
-  if(recenter) recenter.onclick = ()=>{ pos = {x:0, y:0}; place(); };
-}
 
 /* After a PIN sign-in: "Welcome back, Yunis" over Ricotta's street in green (it settles from a little
    closer), with a bar that fills while the workspace loads; then it fades and the app rises into place.

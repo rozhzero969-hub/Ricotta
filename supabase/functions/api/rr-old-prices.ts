@@ -31,31 +31,54 @@ export function nextOldWork(st: OldState, today: string) {
   return m ? { month: m, offset: 0 } : null;
 }
 
-/* Saves the newest price per item from these invoices ({...invoiceRow, lines}), where it is newer than the
-   one kept (or there is none). Returns how many items got a price. */
+/* A receipt's place among receipts of the same day: the time Ricotta Restaurant gives it (when its list
+   has one), then its id. Taken from Ricotta Restaurant's own data, so every reader agrees. */
+export const oldRank = (r: any) => `${String(r?.src_at ?? "").slice(0, 40)}|${String(r?.id ?? "").slice(0, 60)}`;
+
+/* Saves the newest price per item from these invoices ({...invoiceRow, lines, src_at?}). The database
+   decides, in one step, whether each is newer than the one kept (app_internal_rr_old_prices_fold), so
+   two readers at once can't put an older price back. The price, its unit, supplier, currency, rate and
+   invoice number all come from the one receipt that won. Returns how many items changed. */
 export async function foldOldPrices(db: any, invoices: any[], since: string) {
-  const prices: Map<string, any> = RC().lastPrices(invoices.filter((r) => String(r.entry_date).slice(0, 10) >= since));
+  // Ordered as the database orders them: day, then rank (lastPrices sorts by day, then read_at).
+  const ranked = invoices.filter((r) => String(r.entry_date).slice(0, 10) >= since).map((r) => ({ ...r, read_at: oldRank(r) }));
+  const prices: Map<string, any> = RC().lastPrices(ranked);
   if (!prices.size) return 0;
-  // One row per item (a few hundred): read whole. Asking for the names took too long a link (2026-12-08).
-  const have = new Map<string, string>();
-  const { data, error } = await db.from(TABLE).select("item,day").limit(5000);
-  if (error) throw new Error("old_prices_read");
-  for (const r of data ?? []) have.set(r.item, String(r.day).slice(0, 10));
-  const inv = new Map<string, string>();
-  for (const r of invoices) for (const l of r.lines ?? []) if (l?.item && !inv.has(l.item + "|" + r.entry_date)) inv.set(l.item + "|" + r.entry_date, String(r.invoice_number ?? ""));
-  const rows = [...prices.values()].filter((p) => !have.has(p.item) || p.day >= have.get(p.item)!).map((p) => ({
-    item: String(p.item).slice(0, 200), day: p.day, unit: String(p.unit || "").slice(0, 40), cost: p.cost, supplier: String(p.supplier || "").slice(0, 200),
-    invoice: (inv.get(p.item + "|" + p.day) ?? "").slice(0, 80), paid_usd: p.paid === "USD", rate: Number(p.rate) > 0 ? Number(p.rate) : null, read_at: new Date().toISOString(),
-  })).filter((r) => r.cost > 0 && r.day);
+  const order = [...ranked].sort((a, b) => String(b.entry_date).localeCompare(String(a.entry_date)) || String(b.read_at).localeCompare(String(a.read_at)));
+  const rows = [...prices.values()].map((p) => {
+    const from = order.find((r) => String(r.entry_date).slice(0, 10) === p.day && (r.lines ?? []).some((l: any) => l?.item === p.item && Number(l.unit_cost) > 0));
+    return {
+      item: String(p.item).slice(0, 200), day: p.day, rank: from ? from.read_at : "", unit: String(p.unit || "").slice(0, 40), cost: p.cost,
+      supplier: String(p.supplier || "").slice(0, 200), invoice: String(from?.invoice_number ?? "").slice(0, 80),
+      paid_usd: p.paid === "USD", rate: Number(p.rate) > 0 ? Number(p.rate) : null,
+    };
+  }).filter((r) => r.cost > 0 && r.day);
   if (!rows.length) return 0;
-  const saved = await db.from(TABLE).upsert(rows);
-  if (saved.error) throw new Error("old_prices_write");
-  return rows.length;
+  const { data, error } = await db.rpc("app_internal_rr_old_prices_fold", { p_rows: rows });
+  if (error) throw new Error("old_prices_write");
+  return Number(data) || 0;
 }
 
 /* The kept old prices as invoices (one line each), for RicottaRecipeCost.lastPrices: always older than or
    as old as the invoices kept, so a newer purchase there wins. Small, and kept by this server while it
-   stays the same (kept.ts). */
+   stays the same (kept.ts). Read in pages, in a fixed order, so a server that answers at most N rows a
+   time never cuts the list short. A failed read (also one failing half way) never counts as "no prices":
+   the last complete list this server read is used instead, and the failure is logged. Only a server that
+   never read one has nothing to add. */
+export const OLD_PAGE = 1000;
+let lastGood: { db: object; list: any[] } | null = null;
+export async function readAllOldPrices(db: any, page = OLD_PAGE) {
+  // Until a page comes back empty: a server that answers fewer rows than asked for (its own row limit
+  // is smaller) must not make a short page look like the end.
+  const out: any[] = [];
+  for (let from = 0; ;) {
+    const { data, error } = await db.from(TABLE).select("item,day,unit,cost,supplier,invoice,paid_usd,rate").order("item").range(from, from + page - 1);
+    if (error) throw error;
+    if (!data?.length) return out;
+    out.push(...data);
+    from += data.length;
+  }
+}
 export function oldPriceInvoices(db: any): Promise<any[]> {
   return keptRead(db, "old_prices", async () => {
     const [last, n] = await Promise.all([
@@ -65,14 +88,17 @@ export function oldPriceInvoices(db: any): Promise<any[]> {
     if (last.error || n.error || typeof n.count !== "number") return null;
     return `${last.data?.[0]?.read_at ? Date.parse(last.data[0].read_at) : 0}:${n.count}`;
   }, async () => {
-    const { data, error } = await db.from(TABLE).select("item,day,unit,cost,supplier,invoice,paid_usd,rate").limit(5000);
-    if (error) throw error;
-    return (data ?? []).map((r: any) => ({
+    const list = (await readAllOldPrices(db)).map((r: any) => ({
       entry_date: String(r.day).slice(0, 10), read_at: "", invoice_number: r.invoice ?? "", supplier_name: r.supplier ?? "", currency: "IQD", rate: null, old: true,
       ...(r.paid_usd ? { paid_usd: true, usd_rate: Number(r.rate) || null } : {}),
       lines: [{ item: r.item, unit: r.unit ?? "", qty: 1, unit_cost: Number(r.cost), line_total: Number(r.cost) }],
     }));
-  }).catch(() => []);
+    lastGood = { db, list };
+    return list;
+  }).catch((e) => {
+    console.error("old prices: read failed, using the last complete list", e?.message ?? e);
+    return lastGood && lastGood.db === db ? structuredClone(lastGood.list) : [];
+  });
 }
 /* Invoices kept plus the old prices: what every last price is worked out from. */
 export async function withOldPrices(db: any, invoices: any[] | null | undefined) {

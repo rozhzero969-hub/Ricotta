@@ -40,6 +40,7 @@ import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { checkLowStock } from "./low-stock.ts";
 import { pricesHelperRoute, takePrices } from "./rr-prices.ts";
 import { keep } from "./kept.ts";
+import { readyToApprove, sendPhotos, uploadPhoto } from "./photo-sets.ts";
 import { CATALOG, catalogRow, catalogStamp, catalogVersion } from "./catalog.ts";
 import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 export { catalogResult } from "./catalog.ts";
@@ -106,10 +107,9 @@ export async function lastPrices(db: any) {
 function receiptRetry(r: any) {
   return r.sent_at && (r.log ?? []).find((entry: any) => entry.retry === true && Date.parse(entry.at) === Date.parse(r.sent_at));
 }
-const freshPhoto = (r: any) => receiptPhotos(r).some((p: any) => p.kind === "before" && !!p.at);
-function receiptPhotos(r: any) {
-  return (r.photos ?? []).filter((photo: any) => !r.sent_at || !photo.at || Date.parse(photo.at) >= Date.parse(r.sent_at));
-}
+const freshPhoto = (r: any) => readyToApprove(r.photos, r.sent_at);
+/* This send's photos, complete page sets only (photo-sets.ts). */
+const receiptPhotos = (r: any) => sendPhotos(r.photos, r.sent_at);
 export function view(r: any, withLog = true) {
   return {
     id: r.id, by: r.created_by, source: r.source, mode: r.mode ?? null, status: r.status, supplier: r.supplier, invoice: r.invoice, zone: r.zone,
@@ -343,6 +343,20 @@ export async function photoLinks(db: any, r: any, kinds?: string[], life = 3600)
   return out;
 }
 
+/* A report's id (helper: one per report, the same when sent again). */
+export const reportOp = (b: any) => typeof b?.op === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(b.op) ? b.op : null;
+/* The job the helper row says Gemini holds, taken in the last 3 minutes and still at the step a claim
+   puts it in: its claim's answer was lost (see helper/claim). */
+async function lostClaim(db: any, h?: any) {
+  h ??= await helperRow(db);
+  if (!h.busy_with) return null;
+  const since = Date.now() - 3 * 60_000;
+  const { data: r } = await rr(db, "receipts").select("*").eq("id", h.busy_with).maybeSingle();
+  if (r) return ["filling", "saving"].includes(r.status) && Date.parse(r.updated_at) >= since ? { receipt: view(r) } : null;
+  const { data: t } = await db.from("app_rr_transfers").select("*").eq("id", h.busy_with).maybeSingle();
+  return t && ["filling", "moving"].includes(t.status) && Date.parse(t.updated_at) >= since ? { transfer: tview(t) } : null;
+}
+
 export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): Promise<Response | null> {
   const { db, json, fail } = ctx;
   let m: RegExpMatchArray | null;
@@ -491,7 +505,9 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
   if (M === "POST" && path === "helper/heartbeat") {
     const h = await helperRow(db);
     const patch: Record<string, unknown> = { last_seen: now(), signed_in: b.signedIn === true, version: t(b.version, 40) || null, mode: b.mode === "practice" ? "practice" : "real" };
-    if (b.idle === true) patch.busy_with = null;
+    // Free again: what he held is let go, unless it was taken by a claim whose answer was lost (then the
+    // next claim gives it to him again, see lostClaim).
+    if (b.idle === true && h.busy_with && !(await lostClaim(db, h))) patch.busy_with = null;
     await rr(db, "helper").update(patch).eq("id", true);
     await cleanOldPhotos(db, h);
     // Check now: while free (or stopped, when he takes no receipts) Gemini takes a waiting request here.
@@ -552,10 +568,12 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     if (error) throw error;
     for (const r of stuck ?? []) {
       const filling = r.status === "filling";
+      // Save is pressed only after the server marked it (pressed_at): without that mark nothing was saved.
+      const unpressed = !filling && !r.pressed_at;
       await rr(db, "receipts").update({
         status: filling ? "queued" : "problem", version: r.version + 1, updated_at: now(),
-        problem: filling ? null : "Gemini was restarted while saving this. Check Invoices in Ricotta Restaurant before sending it again.",
-        log: [...(r.log ?? []), logEntry(filling ? "Gemini was restarted while filling this in. Trying again." : "Gemini was restarted while saving this.")],
+        problem: filling ? null : unpressed ? "Gemini was restarted before saving this. Save was not pressed, so nothing was saved. Send it again." : "Gemini was restarted while saving this. Check Invoices in Ricotta Restaurant before sending it again.",
+        log: [...(r.log ?? []), logEntry(filling ? "Gemini was restarted while filling this in. Trying again." : unpressed ? "Gemini was restarted before pressing Save. Nothing was saved." : "Gemini was restarted while saving this.")],
       }).eq("id", r.id).eq("version", r.version);
     }
     // Transfers the same way: one being filled in goes back in line; one being moved is a problem,
@@ -563,10 +581,11 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     const { data: tstuck } = await db.from("app_rr_transfers").select("*").in("status", ["filling", "moving"]);
     for (const r of tstuck ?? []) {
       const filling = r.status === "filling";
+      const unpressed = !filling && !r.pressed_at;
       await db.from("app_rr_transfers").update({
         status: filling ? "queued" : "problem", version: r.version + 1, updated_at: now(),
-        problem: filling ? null : "Gemini was restarted while moving this. Check Recent transfers in Ricotta Restaurant before sending it again.",
-        log: [...(r.log ?? []), logEntry(filling ? "Gemini was restarted while filling this in. Trying again." : "Gemini was restarted while moving this.")],
+        problem: filling ? null : unpressed ? "Gemini was restarted before moving this. Move it was not pressed, so nothing was moved. Send it again." : "Gemini was restarted while moving this. Check Recent transfers in Ricotta Restaurant before sending it again.",
+        log: [...(r.log ?? []), logEntry(filling ? "Gemini was restarted while filling this in. Trying again." : unpressed ? "Gemini was restarted before pressing Move it. Nothing was moved." : "Gemini was restarted while moving this.")],
       }).eq("id", r.id).eq("version", r.version);
     }
     await rr(db, "helper").update({ busy_with: null }).eq("id", true);
@@ -603,6 +622,10 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       // Invoice research Gemini asked for in a chat (rico-research.ts): only for a Gemini that knows it.
       if (b.research === true) { const job = await claimResearch(db); if (job) return { research: job }; }
       if (b.only === "research") return null;
+      // A receipt or transfer this claim already took, whose answer never reached the Mac: he only asks
+      // for work when he holds none, so the one marked as his, taken moments ago, is given to him again.
+      const again = await lostClaim(db);
+      if (again) return again;
       const { data, error } = await db.rpc("app_internal_rr_claim", { p_mode: mode });
       if (error) throw error;
       const r = (Array.isArray(data) ? data[0] : data) ?? null;
@@ -635,20 +658,16 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     if (!r) return fail("not_found", 404);
     if (M === "GET" && !action) return json(view(r));
     if (M === "POST" && action === "photo") {
-      const kind = PHOTO_KINDS.includes(b.kind) ? b.kind : null;
-      const bytes = typeof b.image === "string" && b.image.length < 4_200_000 ? Uint8Array.from(atob(b.image), (c) => c.charCodeAt(0)) : null;
-      const png = !!bytes && bytes[0] === 0x89 && bytes[1] === 0x50, jpeg = !!bytes && bytes[0] === 0xff && bytes[1] === 0xd8;
-      if (!kind || !bytes || !(png || jpeg)) return fail("invalid_photo");
-      const p = `${id}/${kind}-${Date.now()}.${png ? "png" : "jpg"}`;
-      const { error: up } = await db.storage.from(BUCKET).upload(p, bytes, { contentType: png ? "image/png" : "image/jpeg", upsert: false, cacheControl: PHOTO_CACHE });
-      if (up) return fail("upload_failed", 503);
-      const { error: e2 } = await rr(db, "receipts").update({ photos: [...(r.photos ?? []), { kind, path: p, at: now() }], updated_at: now() }).eq("id", id);
-      return e2 ? fail("save_failed", 503) : json({ ok: true });
+      const done = await uploadPhoto(db, BUCKET, PHOTO_CACHE, () => rr(db, "receipts"), id, PHOTO_KINDS, b);
+      return "error" in done ? fail(done.error, done.status) : json(done);
     }
     if (M === "POST" && action === "report") {
+      // The same report sent again (the answer to the first was lost): already written, answered again.
+      const op = reportOp(b);
+      if (op && r.last_op === op) return json(view(r));
       const log = [...(r.log ?? []), ...(Array.isArray(b.log) ? b.log : []).slice(0, 30).map((x: unknown) => logEntry(String(x)))].slice(-120);
       const to = typeof b.status === "string" ? b.status : null;
-      const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1 };
+      const patch: Record<string, unknown> = { log, updated_at: now(), version: r.version + 1, ...(op ? { last_op: op } : {}) };
       // Gemini says so just before pressing Save; if this isn't saved he doesn't press. Only once per send,
       // and only for a receipt a person approved.
       if (b.pressed === true) {

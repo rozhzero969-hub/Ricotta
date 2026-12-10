@@ -1,0 +1,6 @@
+# pnpm settings for this project. pnpm 11 reads them only from here (not from package.json), pnpm 10
+# reads both: kept here so every pnpm version installs the same packages from pnpm-lock.yaml.
+# Pinned versions of packages the tools pull in, for security fixes (pnpm audit).
+overrides:
+  minimatch: 11.0.8
+  cross-spawn: 7.1.2

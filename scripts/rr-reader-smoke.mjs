@@ -46,12 +46,31 @@ function fakeDb(tables = {}) {
       eq(k, v) { f.push((r) => r[k] === v); return q; }, in(k, v) { f.push((r) => v.includes(r[k])); return q; },
       gte(k, v) { f.push((r) => String(r[k]) >= v); return q; }, lte(k, v) { f.push((r) => String(r[k]) <= v); return q; },
       order() { return q; }, limit() { return q; },
+      range(a, b) { const r = run(); return Promise.resolve({ data: (r.data ?? []).slice(a, b + 1), error: r.error }); },
       maybeSingle() { const r = run(); return Promise.resolve({ data: r.data?.[0] ?? null, error: null }); },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
     };
     return q;
   };
-  return { from, tables };
+  // The database's fold (app_internal_rr_old_prices_fold), as written in its migration: a newer
+  // (day, rank) replaces; the same one with other values replaces unless marked "?unit". The SQL itself
+  // is checked on a real database in rr-old-prices-db-smoke.cjs.
+  const rpc = async (name, args) => {
+    if (name !== 'app_internal_rr_old_prices_fold') return { data: null, error: null };
+    const list = tables.app_rr_old_prices ??= [];
+    let n = 0;
+    for (const x of args.p_rows) {
+      const t = list.find((r) => r.item === x.item), key = (r) => [String(r.day), r.rank ?? ''];
+      const row = { ...x, rank: x.rank ?? '', read_at: new Date().toISOString() };
+      if (!t) { list.push(row); n++; continue; }
+      const [d1, r1] = key(x), [d0, r0] = key(t);
+      const newer = d1 > d0 || (d1 === d0 && r1 > r0);
+      const changed = ['unit', 'cost', 'supplier', 'invoice', 'paid_usd', 'rate'].some((k) => t[k] !== x[k]);
+      if (newer || (d1 === d0 && r1 === r0 && !String(t.unit).startsWith('?') && changed)) { Object.assign(t, row); n++; }
+    }
+    return { data: n, error: null };
+  };
+  return { from, rpc, tables };
 }
 
 /* Ricotta Restaurant, faked: answers the GETs the reader makes, and counts sign-ins. */

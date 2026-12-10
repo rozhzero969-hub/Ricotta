@@ -251,7 +251,8 @@ export async function readOldPrices(db: any, get: (p: string, ms?: number) => Pr
     const got = await Promise.all(slice.slice(i, i + LINES_AT_ONCE).map(async (raw: any) => ({ raw, lines: await get(`/purchasing/receipts/${encodeURIComponent(raw.id)}/lines`) })));
     for (const { raw, lines } of got) {
       const list = Array.isArray(lines) ? lines : Array.isArray(lines?.lines) ? lines.lines : null;
-      if (list) invoices.push({ ...invoiceRow(raw), lines: invoiceLines(list, baseOf) });
+      // src_at: when Ricotta Restaurant made the receipt (if its list says), to order two of one day.
+      if (list) invoices.push({ ...invoiceRow(raw), src_at: raw.created_at ?? raw.received_at ?? null, lines: invoiceLines(list, baseOf) });
     }
   }
   const prices = await foldOldPrices(db, invoices, since);
