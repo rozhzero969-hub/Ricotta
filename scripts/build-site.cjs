@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'dist');
 // without editing this file. config.js stays separate (the updater reads it); boot.js is built below.
 const scripts=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script defer src="([^"]+\.js)"><\/script>/g)].map(m=>m[1]).filter(f=>f!=='config.js'&&f!=='boot.js');
 assert.ok(scripts.length>5&&scripts.at(-1)==='update-check.js'&&scripts.includes('app.js'),'the app scripts are read from index.html');
-const copied=['manifest.json','config.js','privacy.html','404.html','icon-192.png','icon-512.png','apple-touch-icon.png','install-icon.webp','vendor/SHEETJS-LICENSE',...fs.readdirSync(path.join(root,'mac-icons')).filter(f=>/\.(png|svg)$/.test(f)).map(f=>'mac-icons/'+f),...['Manrope','NotoKufiArabic'].map(m=>'fonts/'+m+'-OFL.txt')];
+const copied=['manifest.json','config.js','privacy.html','404.html','icon-192.png','icon-512.png','apple-touch-icon.png','install-icon.webp','vendor/SHEETJS-LICENSE','vendor/ZXING-LICENSE',...fs.readdirSync(path.join(root,'mac-icons')).filter(f=>/\.(png|svg)$/.test(f)).map(f=>'mac-icons/'+f),...['Manrope','NotoKufiArabic'].map(m=>'fonts/'+m+'-OFL.txt')];
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
 function read(file){const source=path.join(root,file);assert.ok(fs.lstatSync(source).isFile(),file+' must be a real file');return fs.readFileSync(source);}
 function write(file,bytes){const target=path.join(out,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);}
@@ -37,6 +37,8 @@ let code=scripts.map(file=>read(file).toString()).join('\n;\n').replace('vendor/
 assert.ok(!code.includes('ricotta-map.jpg'),'the map picture is not used by any screen; build it again only if one shows it');
 // The updater must refresh deployed files, not development source paths.
 code=code.replace(/const APP_FILES = \[[^\]]*\];/,`const APP_FILES = ${JSON.stringify(['config.js','sw.js',css,fontCss,boot])};`);
+const barcode=asset('barcode','js',read('vendor/zxing-0.23.0.min.js'));
+code=code.replace('vendor/zxing-0.23.0.min.js',barcode);
 const app=asset('app','js',minjs(code));
 let html=read('index.html').toString();
 html=html.replace('src="config.js"',`src="${config}"`);

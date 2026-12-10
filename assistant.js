@@ -180,6 +180,7 @@ function renderAssistant(){
       </div>
       <div class="rico-head-title" dir="auto">${esc(ricoHeadTitle())}</div>
       <div class="rico-head-actions">
+        ${shiftModes().length ? `<button type="button" class="btn shift-open" data-shift-open>${esc(shiftName(0))}</button>` : ''}
         <button type="button" class="rico-head-btn" id="ricoHistBtn">${NAV_ICONS.history}<span>${esc(t('ricoChats'))}</span></button>
         <button type="button" class="rico-head-btn" id="ricoNewBtn" ${rico.messages.length?'':'disabled'}>${ICON_NEW_CHAT}<span>${esc(t('ricoNewChat'))}</span></button>
         <button type="button" class="rico-head-btn icon" data-rico-settings-open aria-label="${esc(t('ricoSettings'))}" title="${esc(t('ricoSettings'))}">${ICON_RS_GEAR}</button>
@@ -668,7 +669,12 @@ function ricoStarterChips(){
     return [['', q.mbLow, 'reports'], ['', q.mbUp, 'price'], ['', q.mbSell, 'add'], ['', q.mbNoPrice, 'check'], ['', q.mbDaily, 'late'], ...(canOpen('minibar') ? [['', q.mbStock, 'stock']] : [])];
   const receipts = canOpen('receipts'), stock = canOpen('transfers') || canOpen('stock');
   const past = canOpen('history');
+  const shift = [
+    ...(receipts && past ? [['', t('ricoDeliveryStart'), 'check']] : []),
+    ['', t('ricoQuoteStart'), 'price'],
+  ];
   if(isRozha()) return [
+    ...shift,
     ['', q.ownDue, 'late'],
     ...(receipts ? [['', q.ownSpend, 'reports'], ['', q.ownPrices, 'price'], ['', q.ownInvoices, 'history']] : []),
     ...(stock ? [['', q.ownLow, 'stock']] : []),
@@ -678,6 +684,7 @@ function ricoStarterChips(){
     ...(!receipts && !stock && past ? [['prepare_order', q.ordPrepare, 'order'], ['check_order', q.ordCheck, 'check']] : []),
   ];
   return [
+    ...shift,
     ...(past ? [['prepare_order', q.ordPrepare, 'order']] : []),
     ['', q.ordToday, 'late'],
     ['', q.ordLow, 'stock'],
@@ -701,6 +708,7 @@ function renderRicoIntro(){
   return `<div class="rico-intro g-intro">
     ${renderRicoInbox()}
     <div class="rico-hello g-hello"><span class="g-hero">${gspark()}</span>${rico.temp ? `<h2 class="g-temp-t">${esc(t('ricoTempChat'))}</h2><p class="g-temp-s">${esc(t('ricoTempSub'))}</p>` : `<h2 class="g-hi">${esc(t('ricoHello')(accountLabel(state.account)))}</h2><p class="g-ask">${esc(t('ricoHiAsk')(accountLabel(state.account)))}</p>`}</div>
+    ${shiftModes().length ? `<button class="btn shift-open" data-shift-open>${esc(shiftName(0))}</button>` : ''}
     <div class="rico-comp-spot" id="ricoCompSpot"></div>
     <div class="g-seg" role="group"><button type="button" class="on" aria-pressed="true">${esc(t('ricoTabChat'))}</button><button type="button" aria-pressed="false" data-g-sched>${esc(t('schedTitle'))}</button></div>
     <div class="rico-chips g-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}" aria-hidden="true">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-label" dir="auto">${esc(text)}</span></button>`).join('')}</div>
@@ -879,6 +887,7 @@ function renderRicoProposalCard(p, mi){
         ? `<div class="rico-card-state ok">${ICON_CHECK}<span>${esc(p.doneLabel || t('ricoDone'))}</span>${p.kind==='order' ? ` <button class="rico-link" data-rico-open="order">${t('ricoOpenOrder')}</button>${p.undo?` <button class="rico-link" data-rico-undo="${mi}|${esc(p.id)}">${t('ricoUndo')}</button>`:''}` : ''}</div>`
         : `<div class="rico-card-actions"><button class="btn btn-primary${saving?' is-busy':''}" data-rico-apply="${mi}|${esc(p.id)}" ${saving?'disabled aria-busy="true"':''}>${primaryLabel}</button><button class="btn btn-ghost" data-rico-dismiss="${mi}|${esc(p.id)}" ${saving?'disabled':''}>${t('ricoNotNow')}</button></div>`;
   let body = '', title = '', icon = '';
+  if(p.kind==='shift_workspace' && shiftModes().includes(p.mode)) return `<button class="btn shift-open" data-shift-card="${mi}|${esc(p.id)}">${esc(shiftName(p.mode))}</button>`;
   if(p.kind === 'order'){
     const before=p.appliedBefore||p.draftBefore||state.cart,after=p.appliedAfter||ricoOrderAfter(p,before);
     if(!after)return ricoCard(NAV_ICONS.order,t('ricoReviewChanges'),`<p class="rico-card-note">${esc(t('ricoQuantityLimit'))}</p>`,`<button class="btn btn-ghost" data-rico-dismiss="${mi}|${esc(p.id)}">${esc(t('ricoNotNow'))}</button>`,p);
@@ -940,7 +949,7 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="auto">${esc(p.from)} → ${esc(p.to)}</div>${(p.lines||[]).map(l=>`<div class="rico-card-line"><span dir="auto">${esc(l.item)}</span><b dir="auto">${esc(l.qty)} ${esc(l.unit)}</b></div>`).join('')}${(p.warnings||[]).map(x=>`<div class="rico-card-note" dir="auto">${esc(x)}</div>`).join('')}`;
     return ricoCard(NAV_ICONS.transfers, viewLabel('transfers'), body, `<div class="rico-card-actions"><button class="btn btn-primary" data-rico-transfer="${esc(p.transferId)}">${esc(t('ricoOpenScreen')(viewLabel('transfers')))}</button></div>`, p);
   }
-  if(['stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
+  if(['supplier_quotes','stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
   if(p.kind === 'web_sources') return renderRicoSources(p);
   if(p.kind === 'web_photos') return renderRicoWebPhotos(p);
   // A supplier's Call and WhatsApp (contact_supplier). A message is only typed into WhatsApp; the person sends it there.
@@ -1245,6 +1254,10 @@ function renderRicoData(p){
   const rows = Array.isArray(p.rows) ? p.rows : [];
   const more = p.more > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(p.more))}</div>` : '';
   const card = (icon, title, meta, body, foot='')=>`<div class="rico-data" data-card="${esc(p.id)}"><div class="rico-data-head"><span class="rico-card-icon">${icon}</span><span class="rico-data-title" dir="auto">${esc(title)}</span>${meta ? `<small dir="auto">${esc(meta)}</small>` : ''}</div><div class="rico-data-rows">${body}</div>${more}${foot ? `<div class="rico-data-foot">${foot}</div>` : ''}</div>`;
+  if(p.kind === 'supplier_quotes'){
+    const body = p.offers.map(o=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(o.supplier)}<small dir="auto">${esc(ricoNum(o.quantity))} ${esc(p.unit)} · ${esc(ricoNum(o.total))} ${esc(p.currency)}</small></span><b dir="auto">${esc(ricoNum(o.landed_unit_cost))} ${esc(p.currency)} / ${esc(p.unit)}</b></div>`).join('');
+    return card(RICO_TILE_ICONS.price, p.item, '', body);
+  }
   if(p.kind === 'stock_list'){
     if(!canOpen('transfers') && !canOpen('stock')) return '';
     if(p.mode === 'missing_price'){
@@ -1673,6 +1686,11 @@ function attachAssistantEvents(){
   // The sidebar never touches the page or the focus, so it fills in even while someone is typing.
   if(rico.chats === null) ricoLoadChats().then(()=>{ if(state.view === 'assistant') syncRicoSide(); });
   attachRicoThreadEvents(document.getElementById('mainContent') || document);
+  document.querySelectorAll("[data-shift-open]").forEach(b=>b.onclick=()=>openShiftWorkspace());
+  document.querySelectorAll('[data-shift-card]').forEach(b=>b.onclick=()=>{
+    const [mi,id]=b.dataset.shiftCard.split('|'), p=rico.messages[mi]?.proposals?.find(x=>x.id===id);
+    if(p)openShiftWorkspace(p.mode,p.shortage);
+  });
   attachRicoChips();
   const jump = document.getElementById('ricoJumpLatest'), scroll = scrollBox();
   if(jump){
@@ -1788,7 +1806,7 @@ function ricoHistoryForServer(){
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
       const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
-      content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
+      content += ['supplier_quotes','stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
     return {role:m.role, content: content.trim() || '…'};

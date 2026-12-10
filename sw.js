@@ -14,7 +14,7 @@ const STATIC_FILES = [];
 const assetUrls = new Set(STATIC_FILES.map(file=>new URL(file,self.registration.scope).href));
 const PAGE_KEY = self.registration.scope;
 const OLD_CACHE = key=>key.startsWith('ricotta-static-') && key !== STATIC_CACHE;
-const needed = ()=>[...assetUrls].filter(u=>!/\/assets\/spreadsheet\./.test(u));
+const needed = ()=>[...assetUrls].filter(u=>!/\/assets\/(?:spreadsheet|barcode)\./.test(u));
 /* This version's copy is complete: every file it needs and the page that opens them. */
 async function complete(cache){
   if(!STATIC_FILES.length) return false;

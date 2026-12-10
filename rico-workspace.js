@@ -1,0 +1,300 @@
+// Shift tools share the restaurant catalog and optimistic revisions across devices.
+const shiftNames = {
+  en:['Shift workspace','Stock detective','Prep planner','Count stock','Scan a carton','Supplier cutoffs','Follow-ups'],
+  ar:['مساحة الوردية','تتبع المخزون','تخطيط التحضير','جرد المخزون','مسح الكرتون','مواعيد الطلب','المتابعات'],
+  ku:['شوێنی کاری شەفت','بەدواداچوونی کۆگا','پلانی ئامادەکردن','ژماردنی کۆگا','سکانی کارتۆن','کاتی داواکردن','بەدواداچوون']
+};
+const shiftName = i=>(shiftNames[state.lang] || shiftNames.en)[i];
+const shiftLabels={
+  'Item':['کاڵا','المادة'],'Storage':['کۆگا','المخزن'],'Trace stock':['بەدواداچوونی کۆگا','تتبّع الرصيد'],
+  'Dish':['خواردن','الطبق'],'Portions':['بەش','الحصص'],'Add to plan':['زیادکردن بۆ پلان','أضف إلى الخطة'],
+  'Clear plan':['پاککردنەوەی پلان','امسح الخطة'],'Draft transfer from Main':['ڕەشنووسی گواستنەوە لە کۆگای سەرەکی','مسودة نقل من المخزن الرئيسي'],
+  'Quantity in base units':['بڕ بە یەکەی بنەڕەتی','الكمية بالوحدة الأساسية'],'Dictate count':['بە دەنگ بژمێرە','أملِ العدد'],'Save physical count':['ژماردن پاشەکەوت بکە','احفظ العد الفعلي'],
+  'Barcode':['بارکۆد','الباركود'],'Scan with camera':['سکان بە کامێرا','امسح بالكاميرا'],'Look up code':['گەڕان بە کۆد','ابحث عن الرمز'],
+  'Package unit':['یەکەی پاکەت','وحدة العبوة'],'Base units per package':['یەکە لە هەر پاکەتێک','الوحدات الأساسية في العبوة'],'Link barcode':['بەستنەوەی بارکۆد','اربط الباركود'],
+  'Supplier':['دابینکەر','المورّد'],'Cutoff · Baghdad':['کۆتا کات · بەغدا','آخر موعد · بغداد'],'Order days · Sun=0 … Sat=6':['ڕۆژەکان · یەکشەممە=0 … شەممە=6','أيام الطلب · الأحد=0 … السبت=6'],
+  'Delivery lead days':['ڕۆژ تا گەیاندن','المدة حتى التسليم بالأيام'],'Save schedule':['خشتەکە پاشەکەوت بکە','احفظ الجدول'],
+  'Order or invoice reference':['ژمارەی داواکاری یان پسوولە','مرجع الطلب أو الفاتورة'],'Missing quantity':['بڕی کەم','الكمية الناقصة'],'Unit':['یەکە','الوحدة'],
+  'Due date':['بەرواری گەیاندن','تاريخ الاستحقاق'],'Assigned to':['بەرپرس','المسؤول'],'Snooze until tomorrow':['بۆ سبەی','ذكّرني غداً'],'Reopen':['کردنەوە','إعادة فتح'],'Resolved':['تەواوکراو','تم الحل'],
+  'Track shortage':['بەدواداچوونی کەمی','تابع النقص'],'Quantity received':['بڕی وەرگیراو','الكمية المستلمة'],'Record arrival':['تۆمارکردنی گەیاندن','سجّل الوصول']
+};
+const shiftText=label=>shiftLabels[label]?.[state.lang==='ku'?0:state.lang==='ar'?1:-1] || label;
+const shiftModes = ()=>[...(canOpen('stock')?[1]:[]),...(canOpen('recipes') && canOpen('transfers')?[2]:[]),...(canOpen('stock')?[3,4]:[]),...(canOpen('receipts')?[5,6]:[])];
+// Only commit explicitly reviewed numbers. Unrecognized speech remains editable text.
+function shiftSpokenCount(text,item,previous){
+  const words=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+  const norm=String(text).toLowerCase().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g,w=>String(words.indexOf(w)));
+  const values=norm.match(/\d+(?:[.]\d+)?/g)?.map(Number);
+  if(!values?.length || values.length>2 || /[-−]/.test(norm))return null;
+  const packs=/cartons?|boxes|packs?|کارتۆن|كرتون/.test(norm);
+  const loose=/loose|pieces?|cans?|دانە|قطعة/.test(norm);
+  const factor=Number(item?.buy?.factor);
+  if(packs && (!(factor>0) || values.length===2 && !loose))return null;
+  if(!packs && values.length!==1)return null;
+  const packed=packs?values[0]*factor:loose && /actually|correct|instead/.test(norm)?previous?.packed || 0:0;
+  return {packed,quantity:packed+(packs?values[1] || 0:values[0])};
+}
+let shiftDecoderLoad;
+async function shiftCameraDecoder(){
+  if(window.BarcodeDetector){
+    try{
+      const formats=await window.BarcodeDetector.getSupportedFormats();
+      if(formats.includes('ean_13') && formats.includes('code_128'))return new window.BarcodeDetector();
+    }catch{/* Use the bundled decoder if this engine lacks native formats. */}
+  }
+  if(!window.ZXing){
+    shiftDecoderLoad ||= new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='vendor/zxing-0.23.0.min.js';
+      script.onload=resolve;
+      script.onerror=()=>{shiftDecoderLoad=null;script.remove();reject(Error('Barcode reader could not load. Enter the barcode manually.'));};
+      document.head.appendChild(script);
+    });
+    await shiftDecoderLoad;
+  }
+  const lib=window.ZXing, reader=new lib.MultiFormatReader(), canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
+  return {async detect(frame){
+    const width=frame.videoWidth || frame.width, height=frame.videoHeight || frame.height;
+    if(!width || !height)return [];
+    const scale=Math.min(1,1280/width);
+    canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+    ctx.drawImage(frame,0,0,canvas.width,canvas.height);
+    const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    const gray=new Uint8ClampedArray(canvas.width*canvas.height);
+    for(let i=0;i<gray.length;i++){const p=i*4;gray[i]=(rgba[p]+2*rgba[p+1]+rgba[p+2])>>>2;}
+    const pixels=new lib.RGBLuminanceSource(gray,canvas.width,canvas.height);
+    try{return [{rawValue:reader.decodeWithState(new lib.BinaryBitmap(new lib.HybridBinarizer(pixels))).getText()}];}
+    catch(e){if(e instanceof lib.NotFoundException || e instanceof lib.ChecksumException || e instanceof lib.FormatException)return [];throw e;}
+  }};
+}
+function shiftAvailable(item,zone,moves){
+  const measured=tfSourceStock(item,zone);
+  if(measured===null)return null;
+  const drafts=tfDrafted(item,zone,null,moves).reduce((sum,row)=>sum+row.base,0);
+  return Math.max(0,measured-drafts-tfTakenElsewhere(item,zone,null,moves));
+}
+function shiftStockTrace(item,zone,start,stockAt,measured,receipts,moves){
+  const history=[];
+  const from=Date.parse(start?.updated_at), to=new Date(stockAt).getTime();
+  let balance=start?.data.unit===item.base?start.data.quantity:null;
+  const append=(record,at,dir,description)=>{
+    if(record.mode==='practice')return;
+    for(const line of record.lines || []){
+      if(line.item!==item.name)continue;
+      history.push({at,text:description+' · '+line.qty+' '+line.unit});
+      if(Date.parse(at)>from && Date.parse(at)<=to && balance!==null){
+        const factor=RC().factor(item,line.unit);
+        balance=factor>0 && Number.isFinite(line.qty)?balance+dir*line.qty*factor:null;
+      }
+    }
+  };
+  for(const r of receipts || [])if(r.zone===zone && r.status==='saved')append(r,r.savedAt,1,'Receipt #'+r.invoice);
+  for(const r of moves || [])if(r.status==='moved' && (r.from===zone || r.to===zone))append(r,r.movedAt,r.to===zone?1:-1,r.from+' → '+r.to);
+  const current=balance!==null && to>=from && measured!=null;
+  return [zone+' · '+(measured??'Unknown')+' '+item.base,stockAt?'Stock read '+stockAt:'',
+    start?'Last physical count · '+start.data.quantity+' '+start.data.unit+' · '+start.updated_at:'No saved physical count',
+    ...history.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).map(h=>h.at+' · '+h.text),
+    current?'Count plus known movements · '+ricoNum(balance)+' '+item.base+' · difference from recorded stock '+ricoNum(measured-balance):'',
+    'Includes available Ricotta Orders records. Waste, adjustments and other unrecorded movements may explain a difference.'].filter(Boolean).join('\n');
+}
+async function openShiftWorkspace(mode=1, shortage=null){
+  const modes=shiftModes();
+  if(!modes.length) return;
+  if(!modes.includes(mode)) mode=modes[0];
+  const {el,close}=openKitchenSheet('shift-sheet',`<header><strong>${esc(shiftName(0))}</strong><button type="button" class="btn" data-close aria-label="${esc(t('done'))}">×</button></header><nav>${modes.map(i=>`<button data-mode="${i}">${esc(shiftName(i))}</button>`).join('')}</nav><section class="shift-body"></section>`,shiftName(0));
+  el.querySelector('[data-close]').onclick=()=>close();
+  const area=el.querySelector('.shift-body'), account=state.account;
+  const active=()=>el.isConnected && state.account===account;
+  const cache=new Map();
+  const load=async path=>{
+    if(!cache.has(path)) cache.set(path,api(path,{quiet:true}).then(r=>{if(!r.ok) throw Error(t('loadFailed'));return r.data;}).catch(e=>{cache.delete(path);throw e;}));
+    return cache.get(path);
+  };
+  let rows=[],epoch=0, cleanup=()=>{},picked='',zone='Main Storage', plan=[], busy=false;
+  let spoken=null,lastCountId=null;
+  let draftId=null,draftLines=[],planZone=null;
+  const byKind=k=>rows.filter(r=>r.kind===k);
+  const options=(items,pick)=>items.map(v=>`<option value="${esc(v)}" ${v===pick?'selected':''}>${esc(v)}</option>`).join('');
+  const field=(label,markup)=>`<label>${esc(shiftText(label))}${markup}</label>`;
+  const input=(key,type='text',value='')=>`<input name="${key}" type="${type}" value="${esc(String(value))}" ${type==='number'?'min="0" step="any"':''} required>`;
+  const output=()=>area.querySelector('output');
+  const val=k=>area.querySelector('[name="'+k+'"]').value.trim();
+  const number=k=>val(k)===''?NaN:Number(val(k));
+  async function save(kind,id,data,existing){
+    if(!active()) return;
+    const r=await api('rico/shift',{method:'PUT',body:{kind,id,data,revision:existing?.revision || 0}});
+    if(!active()) return;
+    if(!r.ok){cache.delete('rico/shift');throw Error(r.status===409?'Another device changed this record. Reopen it to see the latest version.':t('saveFailed'));}
+    rows=[...rows.filter(x=>x.kind!==kind || x.id!==id),r.data];
+    cache.delete('rico/shift');
+  }
+  async function draw(i){
+    if(busy || !active()) return;
+    cleanup();cleanup=()=>{};mode=i;const seq=++epoch;
+    el.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===i)));
+    area.innerHTML=loadingLines(3);
+    try{
+      const [records,stock,moves,book]=await Promise.all([i===2?{rows:[]}:load('rico/shift'),i<=4 && i!==2?load('stock'):null,(i===1||i===2||i===3||i===4)&&canOpen('transfers')?load('transfers'):null,i===2?load('recipes'):null]);
+      if(!active() || seq!==epoch)return;
+      rows=records.rows;
+      const items=moves?.catalog?.titems || stock?.items || [], zones=moves?.catalog?.zones || ['Main Storage'];
+      if(!zones.includes(zone))zone=zones[0];
+      const itemField=field('Item',`<input list="shiftItems" name="item" value="${esc(picked)}" required><datalist id="shiftItems">${options(items.map(x=>x.name))}</datalist>`);
+      const zoneField=field('Storage',`<select name="zone">${options(zones,zone)}</select>`);
+      const buttons=(...names)=>names.map(([id,label])=>`<button type="button" class="btn" data-act="${id}">${esc(shiftText(label))}</button>`).join('');
+      let body='';
+      if(i===1)body=itemField+zoneField+buttons(['inspect','Trace stock']);
+      if(i===2)body=field('Dish',`<select name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
+      if(i===3)body=itemField+zoneField+field('Quantity in base units',input('qty','number'))+buttons(['voice','Dictate count'],['count','Save physical count'])+byKind('count').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,12).map(r=>`<p>${esc(r.data.zone)} · ${esc(r.data.item)} · ${esc(String(r.data.quantity))} ${esc(r.data.unit)}</p>`).join('');
+      if(i===4)body=field('Barcode',input('code'))+buttons(['camera','Scan with camera'],['lookup','Look up code'])+itemField+field('Package unit',input('unit'))+field('Base units per package',input('factor','number',1))+buttons(['link','Link barcode']);
+      if(i===5)body=field('Supplier',`<select name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+field('Order days · Sun=0 … Sat=6',input('days','text','0,1,2,3,4,5,6'))+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
+      if(i===6){
+        const today=erbilNow().date;
+        const follows=byKind('follow').sort((a,b)=>(a.data.due || '9999').localeCompare(b.data.due || '9999'));
+        body=field('Supplier',input('supplier'))+field('Item',input('name'))+field('Order or invoice reference',input('source'))+field('Missing quantity',input('qty','number'))+field('Unit',input('unit'))+field('Due date',input('due','date',today))+field('Assigned to',input('owner','text',account))+buttons(['follow','Track shortage']);
+        for(const r of follows){
+          const d=r.data,id=esc(r.id),title=[d.supplier,d.item,d.remaining+' '+d.unit,d.source].join(' · ');
+          const detail=[d.owner,d.due].filter(Boolean).join(' · ');
+          body+=`<article class="shift-job"><strong dir="auto">${esc(title)}</strong><small>${esc(detail)}</small>`+
+            (d.remaining>0?`<label>${esc(shiftText('Quantity received'))}<input type="number" min="0" step="any" data-arrived="${id}"><button type="button" class="btn" data-received="${id}">${esc(shiftText('Record arrival'))}</button></label><button type="button" class="btn" data-snooze="${id}">${esc(shiftText('Snooze until tomorrow'))}</button>`:
+            `<span>${esc(shiftText('Resolved'))}</span><button class="btn" data-reopen="${id}">${esc(shiftText('Reopen'))}</button>`)+'</article>';
+        }
+      }
+      area.innerHTML=`<h2>${esc(shiftName(i))}</h2><div class="shift-fields">${body}</div><output aria-live="polite"></output>`;
+      if(i===6 && shortage){
+        for(const [key,v] of Object.entries({supplier:shortage.supplier,name:shortage.item,source:shortage.source,qty:shortage.quantity,unit:shortage.unit}))area.querySelector('[name="'+key+'"]').value=v ?? '';
+      }
+      if(i===5){
+        const now=erbilNow(),due=byKind('cutoff').filter(r=>r.data.days.includes(now.weekday));
+        output().textContent=due.map(r=>{
+          const supplier=state.suppliers.find(s=>s.name===r.data.supplier),needs=state.items.filter(it=>it.supplierId===supplier?.id && (itemLowAlert(it)||it.stock?.level==='low'||it.stock?.empty));
+          const [h,m]=r.data.time.split(':').map(Number);
+          return [r.data.supplier,r.data.time,now.minutes>=h*60+m?'Cutoff passed':'Order window open',supplier && sentToSupplierToday(supplier.id)?'Order already sent today':'',needs.map(it=>it.name).join(', ')].filter(Boolean).join(' · ');
+        }).join('\n');
+      }
+      area.onclick=async e=>{
+        const button=e.target.closest('button');if(!button || busy)return;
+        busy=true;
+        try{
+          const act=button.dataset.act, item=items.find(x=>x.name===area.querySelector('[name=item]')?.value.trim());
+          zone=area.querySelector('[name=zone]')?.value || zone;
+          if(item)picked=item.name;
+          if(['inspect','count','link'].includes(act)&&!item)throw Error('Choose a matching stock item.');
+          if(act==='inspect'){
+            const s=stock.items.find(x=>x.name===item.name);
+            const available=item.stock?.[zone] ?? (zone==='Main Storage' && s?.inMain?s.main:null);
+            const counts=byKind('count').filter(r=>r.data.item===item.name && r.data.zone===zone).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
+            const receipts=canOpen('receipts')?await load('receipts'):null;
+            if(active())output().textContent=shiftStockTrace(item,zone,counts[0],stock.at,available,receipts?.receipts,moves?.transfers);
+          }
+          if(act==='plan' || act==='reset'){
+            const currentMoves=await load('transfers');
+            if(act==='reset')plan=[];
+            else{
+              const portion=number('portions');if(!Number.isSafeInteger(portion)||portion<1||portion>100000)throw Error('Enter a whole number of portions.');
+              const dish=book.recipes.find(r=>r.id===val('dish'));if(!dish)throw Error('Choose a dish.');
+              plan.push({dish,portion});
+            }
+            const ctx=RC().context({ingredients:book.ingredients,titems:items,units:book.units,prices:book.prices});
+            const needs=new Map(),unknown=[];
+            for(const {dish,portion} of plan){
+              if(!dish.data?.lines?.length)unknown.push(dish.name);
+              for(const l of dish.data?.lines || []){
+                const line=RC().lineCost(l,ctx);
+                if(!line.stockItem || !(line.baseQty>0)){unknown.push(line.name || dish.name);continue;}
+                needs.set(line.stockItem,(needs.get(line.stockItem)||0)+portion*line.baseQty);
+              }
+            }
+            draftLines=[];draftId=null;planZone=zone;
+            output().textContent=[...plan.map(p=>p.dish.name+' × '+p.portion),...Array.from(needs,([name,need])=>{
+              const it=ctx.titem(name),available=shiftAvailable(it,zone,currentMoves);
+              const gap=available==null?0:Math.max(0,need-available);
+              if(gap>0 && zone!=='Main Storage' && shiftAvailable(it,'Main Storage',currentMoves)>=Math.ceil(gap*1000)/1000)draftLines.push({item:name,qty:Math.ceil(gap*1000)/1000,unit:it.base});
+              return name+' · need '+ricoNum(need)+' '+it.base+' · '+(available==null?'stock unknown':zone+' '+ricoNum(available)+' · short '+ricoNum(Math.max(0,need-available)));
+            }),...unknown.map(n=>n+' · stock or conversion unknown')].join('\n');
+            area.querySelector('[data-act=draft]').disabled=!draftLines.length;
+          }
+          if(act==='draft'){
+            if(!draftLines.length || planZone!==zone)throw Error('Calculate the plan for this storage first. Main must have stock for a shortage.');
+            const latest=await api('transfers',{quiet:true});
+            if(!latest.ok || !active())throw Error(t('loadFailed'));
+            const snapshot=latest.data;
+            for(const line of draftLines){
+              const raw=snapshot.catalog?.titems?.find(it=>it.name===line.item);
+              if(!raw || (shiftAvailable(raw,'Main Storage',{...snapshot,transfers:snapshot.transfers?.filter(r=>r.id!==draftId)}) ?? -1)<line.qty)throw Error('Main stock changed. Review the plan again.');
+            }
+            draftId ||= crypto.randomUUID();
+            const res=await api('transfers/'+draftId,{method:'PUT',body:{createOnly:true,from:'Main Storage',to:zone,lines:draftLines}});
+            if(!res.ok)throw Error(t('saveFailed'));
+            output().textContent='Draft saved · '+draftLines.map(l=>l.item+' '+l.qty+' '+l.unit).join(', ');
+            button.disabled=true;tf.stale=true;cache.delete('transfers');
+            plan=[];draftLines=[];draftId=null;planZone=null;
+          }
+          if(act==='voice'){
+            const Speech=window.SpeechRecognition || window.webkitSpeechRecognition;
+            if(!Speech)throw Error('Use keyboard dictation or type the count on this device.');
+            const speech=new Speech();speech.lang=state.lang==='ku'?'ckb-IQ':state.lang==='ar'?'ar-IQ':'en-US';
+            speech.onresult=ev=>{if(!active()||seq!==epoch)return;const text=ev.results[0][0].transcript;const spokenItem=items.filter(it=>text.toLowerCase().includes(it.name.split(' - ')[0].toLowerCase()));const target=spokenItem.length===1?spokenItem[0]:item;
+              if(target){const next=shiftSpokenCount(text,target,spoken?.item===target.name?spoken:null);if(next){spoken={...next,item:target.name};area.querySelector('[name=item]').value=target.name;area.querySelector('[name=qty]').value=next.quantity;}}
+              output().textContent=text+' · Review before saving.';};
+            speech.onerror=()=>{if(active()&&seq===epoch)output().textContent='Dictation unavailable. Type the count.';};cleanup=()=>speech.abort();speech.start();
+          }
+          if(act==='count'){
+            const quantity=number('qty');if(!Number.isFinite(quantity)||quantity<0)throw Error('Enter a physical count.');
+            const prior=byKind('count').find(r=>r.id===lastCountId && r.data.item===item.name && r.data.zone===zone);
+            lastCountId=prior?.id || crypto.randomUUID();
+            await save('count',lastCountId,{item:item.name,zone,unit:item.base,quantity},prior);
+            output().textContent='Physical count saved · '+quantity+' '+item.base;
+          }
+          if(act==='camera'){
+            if(!navigator.mediaDevices?.getUserMedia)throw Error('Type the barcode or use a connected scanner on this device.');
+            const detector=await shiftCameraDecoder(),video=document.createElement('video');video.muted=true;video.playsInline=true;
+            const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+            const stop=()=>{stream.getTracks().forEach(track=>track.stop());video.remove();};cleanup=stop;
+            try{
+              video.srcObject=stream;area.appendChild(video);await video.play();
+              area.querySelector('[name=code]').value='';
+              const until=Date.now()+20000;
+              while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;break;}await new Promise(resolve=>setTimeout(resolve,180));}
+              if(!active())return;
+              if(!val('code'))throw Error('No barcode detected. Try again or type the code.');
+            }finally{stop();}
+          }
+          if(act==='lookup'||act==='camera'){
+            const r=byKind('barcode').find(x=>x.id===val('code'));if(!r)throw Error('Unknown barcode. Choose its item and pack size to link it.');
+            picked=r.data.item;busy=false;await draw(3);
+            if(active()&&area.querySelector('[name=qty]')){area.querySelector('[name=qty]').value=r.data.factor;output().textContent=r.data.unit+' · review storage and quantity.';
+              const match=byKind('follow').filter(f=>f.data.remaining>0 && f.data.item===picked);
+              if(match.length){const link=document.createElement('button');link.className='btn';link.textContent=shiftName(6)+' ('+match.length+')';link.onclick=()=>draw(6);output().appendChild(link);}}
+          }
+          if(act==='link'){
+            const id=val('code'),unit=val('unit'),factor=number('factor');if(!id||!unit||!(factor>0))throw Error('Enter the code, package unit and pack size.');
+            await save('barcode',id,{item:item.name,unit,factor},byKind('barcode').find(x=>x.id===id));output().textContent='Barcode linked.';
+          }
+          if(act==='cutoff'){
+            const supplier=val('supplier'),days=val('days').split(',').map(v=>v.trim()===''?NaN:Number(v));
+            await save('cutoff',supplier,{supplier,time:val('time'),days,lead:number('lead')},byKind('cutoff').find(x=>x.id===supplier));busy=false;await draw(i);
+          }
+          if(act==='follow'){
+            const quantity=number('qty');await save('follow',crypto.randomUUID(),{supplier:val('supplier'),item:val('name'),source:val('source'),original:quantity,remaining:quantity,unit:val('unit'),owner:val('owner'),due:val('due')});busy=false;await draw(i);
+          }
+          if(button.dataset.reopen || button.dataset.snooze){
+            const r=byKind('follow').find(row=>row.id===(button.dataset.reopen || button.dataset.snooze));
+            const tomorrow=new Date(erbilNow().date+'T12:00:00Z');tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+            const update=button.dataset.reopen?{remaining:r.data.lastReceived || r.data.original}:{due:tomorrow.toISOString().slice(0,10)};
+            await save('follow',r.id,{...r.data,...update},r);busy=false;await draw(i);
+          }
+          if(button.dataset.received){
+            const r=byKind('follow').find(x=>x.id===button.dataset.received),qty=Number(button.parentElement.querySelector('input').value);
+            if(!(qty>0 && qty<=r.data.remaining))throw Error('Enter the amount received, up to the outstanding quantity.');
+            await save('follow',r.id,{...r.data,remaining:r.data.remaining-qty,lastReceived:qty},r);busy=false;await draw(i);
+          }
+        }catch(err){if(active() && output())output().textContent=err.message;}finally{busy=false;}
+      };
+    }catch(err){if(active()&&seq===epoch)area.textContent=err.message;}
+  }
+  el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>draw(+b.dataset.mode));
+  const observer=new MutationObserver(()=>{if(!el.isConnected){cleanup();observer.disconnect();}});
+  observer.observe(document.body,{childList:true});
+  draw(mode);
+}

@@ -142,3 +142,16 @@ assert.match(_internals.MANUAL, /PHOTOS/); assert.match(_internals.MANUAL, /use 
 assert.doesNotMatch(ab.ABILITY_MANUAL + _internals.MANUAL.split('PHOTOS')[1].split('UNTRUSTED')[0], /[—–]/, 'no dashes in the new notes');
 
 console.log('Gemini abilities smoke: PASS (exact sums with %, ×, ÷ and Kurdish/Arabic digits; fair month vs month and week vs week for orders and invoices, USD-paid receipts in IQD; one item\'s pace, stock, last price and how much lasts N days; supplier Call and WhatsApp card by role; data freshness in CONTEXT; Ahmad gets sums only)');
+
+const checkDelivery = args => ab.runAbilityTool(null, world(), 'delivery_check', args, ()=>{});
+assert.ok((await checkDelivery({})).orders.some(o=>o.order_id==='o3'));
+assert.equal((await checkDelivery({order_id:'o3'})).lines.length, 2);
+assert.equal((await checkDelivery({order_id:'o3',line:1,unit_id:'box',counted:7})).error,'confirm_order_unit');
+assert.equal((await checkDelivery({order_id:'o3',line:1,unit_id:'kg',counted:0})).billed_minus_counted,null);
+assert.equal((await checkDelivery({order_id:'o3',line:1,unit_id:'kg',counted:5,billed:6})).billed_minus_counted,1);
+assert.equal((await ab.runAbilityTool(null,world({can:{history:true}}),'delivery_check',{},()=>{})).error,'no_access');
+const offer = {supplier:'A',paid_packs:3,free_packs:1,units_per_pack:10,pack_price:100,delivery:20};
+const quoteArgs = {item:'Juice',unit:'bottle',currency:'IQD',offers:[offer,{...offer,supplier:'B',free_packs:0}]};
+const quotes = await ab.runAbilityTool(null,world(),'compare_supplier_quotes',quoteArgs,()=>{});
+assert.equal(quotes.offers[0].landed_unit_cost,8);
+assert.equal(quotes.offers[0].supplier,'A');
