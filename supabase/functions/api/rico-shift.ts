@@ -6,6 +6,7 @@ const named = (v: unknown): v is string => typeof v === "string" && !!v.trim() &
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 export const shiftTools = [
+  {name:"shift_workspace",description:"Open the interactive restaurant workspace for evidence on stock, multi-dish prep planning, physical counts, barcode mapping, supplier cutoffs or unresolved deliveries. Returns a button to the requested workflow. For follow-ups and cutoffs also reads the current shared records.",input_schema:{type:"object",required:["workflow"],properties:{workflow:{type:"string",enum:["stock","prep","count","scan","cutoff","follow"]}}}},
   {name:"delivery_check",description:"Compare one saved order line with staff's physical count and supplier's billed quantity. Omit order_id to list recent orders. First list the selected order's lines by omitting line. Pass counts only when explicitly supplied in the displayed order unit. Never infer a physical count from an invoice. Read only.",
    input_schema:{type:"object",properties:{order_id:label,line:{type:"integer",minimum:1}, counted:numeric,billed:numeric,unit_id:label}}},
   {name:"compare_supplier_quotes",description:"Compare the landed unit costs of two or more supplier offers at their stated purchase quantities. Use equivalent products, a single currency and the same base unit. Ask about missing pack sizes, currency conversions, conditional free packs or delivery fees before comparing. Provide the actual paid pack count for each offer.",

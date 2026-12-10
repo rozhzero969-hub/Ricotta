@@ -86,6 +86,36 @@ async function verifyPlusMenu(page){
   assert.equal(await menu.getAttribute('data-mode'),'mention');
   await page.locator('#ricoInput').press('Escape');
 }
+async function verifyShift(page){
+  await page.evaluate(()=>{state.views.push('recipes','transfers','stock','receipts'); state.suppliers=[{id:'s1',name:'Market'}];render();});
+  await page.locator('[data-shift-open]:visible').first().click();
+  const sheet=page.locator('.shift-sheet'), act=k=>sheet.locator('[data-act="'+k+'"]'), field=k=>sheet.locator('[name="'+k+'"]');
+  const go=async i=>{await sheet.locator('[data-mode="'+i+'"]').click();await sheet.locator('output').waitFor({state:'attached'});};
+  // Render a valid EAN-13 in the camera's pixel space and force the Safari fallback.
+  const scanned=await page.evaluate(async()=>{
+    Object.defineProperty(window,'BarcodeDetector',{configurable:true,value:undefined});
+    const digits='4006381333931', left=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+    const invert=s=>[...s].map(x=>x==='1'?'0':'1').join('');
+    const encoded='101'+[...digits.slice(1,7)].map((d,i)=>'LGLLGG'[i]==='L'?left[d]:[...invert(left[d])].reverse().join('')).join('')+'01010'+[...digits.slice(7)].map(d=>invert(left[d])).join('')+'101';
+    const image=document.createElement('canvas');image.width=460;image.height=120;
+    const ctx=image.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,460,120);ctx.fillStyle='black';
+    [...encoded].forEach((bit,i)=>{if(bit==='1')ctx.fillRect(40+4*i,10,4,95);});
+    const decoder=await shiftCameraDecoder();return (await decoder.detect(image))[0]?.rawValue;
+  });
+  assert.equal(scanned,'4006381333931');
+  await go(4);await field('code').fill('123456');await field('item').fill('Orange');await field('unit').fill('box');await field('factor').fill('12');await act('link').click();
+  await sheet.getByText('Barcode linked.').waitFor();
+  await act('lookup').click();await act('count').waitFor();assert.equal(await field('qty').inputValue(),'12');
+  await act('count').click();await sheet.getByText(/Physical count saved/).waitFor();
+  await go(1);await act('inspect').click();await sheet.locator('output').filter({hasText:'Last physical count · 12'}).waitFor();
+  await go(2);await field('zone').selectOption('Kitchen');await field('portions').fill('4');await act('plan').click();assert.match(await sheet.locator('output').textContent(),/short 2/);
+  await act('draft').click();await sheet.getByText(/Draft saved/).waitFor();
+  await go(5);await act('cutoff').click();await sheet.getByText(/Market · 16:00 · 0/).waitFor();
+  await go(6);await field('name').fill('Orange');await field('supplier').fill('Market');await field('source').fill('order-1');await field('unit').fill('box');await field('qty').fill('2');await act('follow').click();
+  const delivery=sheet.locator('[data-arrived]').last();await delivery.fill('1');await sheet.locator('[data-received]').last().click();await sheet.getByText(/Market · Orange · 1 box/).first().waitFor();
+  const bounds=await sheet.locator('.sel-panel').boundingBox();assert.ok(bounds.width<=page.viewportSize().width+1);
+  await sheet.locator('[data-close]').click();
+}
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin = 'http://127.0.0.1:'+server.address().port;
@@ -102,11 +132,19 @@ async function run(){
         window.__ricottaStillForTests=true;
         if(!phone){window.RICOTTA_NATIVE_SHELL=true; window.RICOTTA_MAC_SHELL=true;}
       },{phone,lang});
+      const rows=[], orange={name:'Orange',base:'piece',stock:{Kitchen:2,'Main Storage':20}};
       await context.route('**/*',async route=>{
         const url = new URL(route.request().url());
         if(url.origin === origin) return route.continue();
         const key = url.pathname.split('/functions/v1/api/')[1];
         if(!key) return route.abort();
+        if(key==='rico/shift'){
+          if(route.request().method()==='PUT'){const b=route.request().postDataJSON(), prior=rows.find(r=>r.id===b.id&&r.kind===b.kind);if((prior?.revision||0)!==b.revision)return route.fulfill({status:409,json:{}});const row={...b,revision:b.revision+1,updated_at:new Date().toISOString()};if(prior)Object.assign(prior,row);else rows.push(row);return route.fulfill({json:row});}
+          return route.fulfill({json:{rows}});
+        }
+        if(key==='stock')return route.fulfill({json:{items:[orange]}});
+        if(key==='transfers')return route.fulfill({json:{catalog:{titems:[orange],zones:['Main Storage','Kitchen']},transfers:[]}});
+        if(key==='recipes')return route.fulfill({json:{recipes:[{id:'dish',name:'Juice',data:{lines:[{ingredient:'o',qty:1,unit:'piece'}]}}],units:[],ingredients:[{id:'o',name:'Orange',stock_item:'Orange'}],prices:{}}});
         const data = key === 'bootstrap' ? {account:'rozha',name:'Rozha',views:['order','history','assistant','settings'],suppliers:[],items:[],units:[],pins:[],history:[],draft:{cart:{},revision:0}} :
           key === 'draft' ? {cart:{},revision:0,conflicts:[]} : ['activity','devices','assistant/inbox'].includes(key) ? [] : {};
         return route.fulfill({json:data});
@@ -128,6 +166,7 @@ async function run(){
         assert.equal(await page.locator('#ricoToolsBtn').getAttribute('aria-label'),'أضف صورة أو أداة');
         assert.equal(await page.locator('html.rtl.dark').count(),1);
       }
+      await verifyShift(page);
       assert.deepEqual(errors,[]);
       await context.close();
     }

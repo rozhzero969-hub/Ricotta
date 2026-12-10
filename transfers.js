@@ -22,10 +22,10 @@ const tfQty = q=> rrNum(q, 3);
    other drafts from there (see tfDrafted). The form being written is
    left out: its own lines are counted where they are typed. */
 const TF_TAKING = ['queued', 'filling', 'review', 'approved', 'moving'];
-function tfTakenElsewhere(item, zone, formId){
-  const readAt = (v=>typeof v === 'number' ? v : Date.parse(v || 0) || 0)(tf.data?.catalog?.at);
+function tfTakenElsewhere(item, zone, formId, data=tf.data){
+  const readAt = (v=>typeof v === 'number' ? v : Date.parse(v || 0) || 0)(data?.catalog?.at);
   let sum = 0;
-  for(const x of tf.data?.transfers || []){
+  for(const x of data?.transfers || []){
     if(x.id === formId || x.from !== zone || tfIsPractice(x)) continue;
     const taking = TF_TAKING.includes(x.status) || (x.status === 'draft' && x.pendingSend) || (x.status === 'moved' && Date.parse(x.movedAt || 0) > readAt);
     if(!taking) continue;
@@ -39,9 +39,9 @@ function tfTakenElsewhere(item, zone, formId){
 }
 /* This person's other drafts from the same storage hold their amounts too (Rozh, 2026-11-14): 10 kg of
    carrots with 5 kg in a draft to Appetizers leaves 5 kg here. Per destination, in base units. */
-function tfDrafted(item, zone, formId){
+function tfDrafted(item, zone, formId, data=tf.data){
   const to = new Map();
-  for(const x of tf.data?.transfers || []){
+  for(const x of data?.transfers || []){
     if(x.id === formId || x.from !== zone || x.status !== 'draft' || x.pendingSend || tfIsPractice(x)) continue;
     for(const l of x.lines || []){
       if(l.item !== item.name || !(l.qty > 0)) continue;

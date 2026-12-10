@@ -6008,3 +6008,25 @@ html .rico-plus-menu .rico-tool-row.hl:not(:hover){background:none}
 .rc-tr-eff.up{color:#D70015;background:color-mix(in srgb,#D70015 10%,transparent)}
 .rc-tr-eff.down{color:#1F8A4C;background:color-mix(in srgb,#1F8A4C 12%,transparent)}
 html.dark .rc-tr-eff.up{color:#FF6961}html.dark .rc-tr-eff.down{color:#4CD98A}
+
+.shift-sheet .sel-panel{width:min(44rem,96vw);max-height:85dvh;overflow:auto}
+.shift-sheet header,.shift-sheet nav,.shift-fields{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center}
+.shift-sheet header{justify-content:space-between;padding:.75rem 1rem;font-size:1.15rem}
+.shift-sheet nav{padding:0 1rem .8rem}
+.shift-sheet nav button,.shift-fields input,.shift-fields select{color:inherit;background:var(--card,Canvas);border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:.7rem;padding:.6rem;font:inherit;max-width:100%}
+.shift-sheet nav button[aria-pressed=true]{background:var(--accent,#216846);color:white}
+.shift-body{padding:.5rem 1rem 1.5rem}.shift-body h2{font-size:1.25rem}
+.shift-fields label{display:grid;gap:.3rem;flex:1 1 12rem;min-width:0}
+.shift-fields p,.shift-body output{width:100%}.shift-body output{display:block;white-space:pre-line;margin-top:1rem;line-height:1.6;overflow-wrap:anywhere}
+.shift-body video{max-width:100%}
+.shift-sheet header strong{font-size:1.15rem;letter-spacing:-.025em;color:var(--ink)}
+.shift-sheet nav{gap:.35rem;border-bottom:1px solid var(--line)}
+.shift-sheet nav button{cursor:pointer;min-height:44px;font-size:.86rem;background:transparent}
+.shift-sheet nav button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.shift-body label{color:var(--ink-soft);font-size:.85rem;font-weight:600}
+.shift-fields input,.shift-fields select{color:var(--ink);background:var(--surface);min-height:44px}
+.shift-body output:not(:empty){padding:1rem;border-inline-start:3px solid var(--ink-soft);background:var(--surface);border-radius:.5rem}
+@media(min-width:960px){.shift-sheet .sel-panel{width:min(58rem,88vw)}.shift-sheet nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.shift-sheet .sel-panel{max-height:90dvh}.shift-sheet nav{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity}.shift-sheet nav button{flex:none;scroll-snap-align:start}.shift-fields>.btn{min-height:44px}}
+.shift-job{display:grid;gap:.5rem;width:100%;padding:1rem;border:1px solid var(--line);border-radius:.9rem;background:var(--surface)}
+.shift-job small{color:var(--ink-soft)}.shift-job .btn{justify-self:start}

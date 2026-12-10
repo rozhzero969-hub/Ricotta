@@ -1,3 +1,4 @@
+import { shiftRoute } from "./rico-shift-records.ts";
 import { issueWatchTicket } from "../_shared/rico-watch.js";
 import { cleanTimeZone, clientIp, placeOf } from "./geo.ts";
 import { turnstileConfig, verifyTurnstile } from "../_shared/turnstile.ts";
@@ -1196,6 +1197,10 @@ Deno.serve(async (req) => {
       return (await receiptsRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }
     // Stock (read only): for whoever makes receipts or transfers.
+    if (path === "rico/shift") {
+      const result = await shiftRoute(db,s.account,M,b,can(s,"transfers") || can(s,"receipts"),can(s,"receipts"));
+      return json(result.body,result.status);
+    }
     if (M === "GET" && path === "stock") {
       if (!can(s, "transfers") && !can(s, "receipts")) return fail("forbidden", 403);
       return json(await stockView(db));

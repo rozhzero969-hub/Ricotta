@@ -450,7 +450,23 @@ export async function runAbilityTool(db: any, w: any, name: string, a: any, emit
       if (result.offers) emit({type:"proposal", proposal:{id:cardId("q"),kind:"supplier_quotes",...result}});
       return result;
     }
-    case "delivery_check": return deliveryCheck(w, a);
+    case "delivery_check": {
+      const result = deliveryCheck(w, a);
+      if ("outstanding" in result && typeof result.outstanding === "number" && result.outstanding > 0) emit({type:"proposal", proposal:{id:cardId("f"),kind:"shift_workspace",mode:6,shortage:{source:result.order_id,item:result.item,supplier:result.supplier,unit:result.unit,quantity:result.outstanding}}});
+      return result;
+    }
+    case "shift_workspace": {
+      const mode = ["stock","prep","count","scan","cutoff","follow"].indexOf(a.workflow)+1;
+      if (!mode || (mode>=5 ? !w.can.receipts : mode===2 ? !(w.can.recipes && w.can.transfers) : !(w.can.receipts || w.can.transfers))) return {error:"no_access"};
+      emit({type:"proposal",proposal:{id:cardId("w"),kind:"shift_workspace",mode}});
+      if (mode>=5) {
+        let q=db.from("app_rico_shift").select("id,data,updated_at").eq("kind",a.workflow);
+        if(mode===6) q=q.gt("data->remaining",0);
+        const r=await q.order("updated_at",{ascending:false}).limit(50);
+        return r.error?{error:"load_failed"}:{records:r.data,note:"Most recent 50 matching records. The card opens the full workspace."};
+      }
+      return {workflow:a.workflow,note:"Workspace button shown. Staff can review and edit there."};
+    }
     case "calculate": return calculate(a);
     case "compare_periods": return await comparePeriods(db, w, a, emit);
     case "item_overview": return await itemOverview(db, w, a);

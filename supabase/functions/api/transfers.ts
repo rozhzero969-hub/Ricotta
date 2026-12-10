@@ -258,6 +258,14 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
       let cur = r;
       for (let attempt = 0; attempt < 3; attempt++) {
         if (cur && (cur.status !== "draft" || cur.created_by !== ctx.account)) return fail(cur.status !== "draft" ? "not_a_draft" : "forbidden", cur.status !== "draft" ? 409 : 403);
+        if (cur && b.createOnly === true) {
+          const same = cur.from_zone === d.from_zone && cur.to_zone === d.to_zone && !!cur.yesterday === d.yesterday &&
+            cur.lines?.length === d.lines.length && d.lines.every((line: any, index: number) => {
+              const prior = cur.lines[index];
+              return prior?.item === line.item && prior.unit === line.unit && prior.qty === line.qty;
+            });
+          return same ? json(tview(cur)) : fail("draft_changed", 409);
+        }
         const q = cur ? tt(db).update({ ...d, version: cur.version + 1, updated_at: now() }).eq("id", id).eq("version", cur.version)
           : tt(db).insert({ id, created_by: ctx.account, source: "app", status: "draft", ...d });
         const { data: saved, error: e2 } = await q.select("*").maybeSingle();

@@ -180,6 +180,7 @@ function renderAssistant(){
       </div>
       <div class="rico-head-title" dir="auto">${esc(ricoHeadTitle())}</div>
       <div class="rico-head-actions">
+        ${shiftModes().length ? `<button type="button" class="btn shift-open" data-shift-open>${esc(shiftName(0))}</button>` : ''}
         <button type="button" class="rico-head-btn" id="ricoHistBtn">${NAV_ICONS.history}<span>${esc(t('ricoChats'))}</span></button>
         <button type="button" class="rico-head-btn" id="ricoNewBtn" ${rico.messages.length?'':'disabled'}>${ICON_NEW_CHAT}<span>${esc(t('ricoNewChat'))}</span></button>
         <button type="button" class="rico-head-btn icon" data-rico-settings-open aria-label="${esc(t('ricoSettings'))}" title="${esc(t('ricoSettings'))}">${ICON_RS_GEAR}</button>
@@ -707,6 +708,7 @@ function renderRicoIntro(){
   return `<div class="rico-intro g-intro">
     ${renderRicoInbox()}
     <div class="rico-hello g-hello"><span class="g-hero">${gspark()}</span>${rico.temp ? `<h2 class="g-temp-t">${esc(t('ricoTempChat'))}</h2><p class="g-temp-s">${esc(t('ricoTempSub'))}</p>` : `<h2 class="g-hi">${esc(t('ricoHello')(accountLabel(state.account)))}</h2><p class="g-ask">${esc(t('ricoHiAsk')(accountLabel(state.account)))}</p>`}</div>
+    ${shiftModes().length ? `<button class="btn shift-open" data-shift-open>${esc(shiftName(0))}</button>` : ''}
     <div class="rico-comp-spot" id="ricoCompSpot"></div>
     <div class="g-seg" role="group"><button type="button" class="on" aria-pressed="true">${esc(t('ricoTabChat'))}</button><button type="button" aria-pressed="false" data-g-sched>${esc(t('schedTitle'))}</button></div>
     <div class="rico-chips g-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}" aria-hidden="true">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-label" dir="auto">${esc(text)}</span></button>`).join('')}</div>
@@ -885,6 +887,7 @@ function renderRicoProposalCard(p, mi){
         ? `<div class="rico-card-state ok">${ICON_CHECK}<span>${esc(p.doneLabel || t('ricoDone'))}</span>${p.kind==='order' ? ` <button class="rico-link" data-rico-open="order">${t('ricoOpenOrder')}</button>${p.undo?` <button class="rico-link" data-rico-undo="${mi}|${esc(p.id)}">${t('ricoUndo')}</button>`:''}` : ''}</div>`
         : `<div class="rico-card-actions"><button class="btn btn-primary${saving?' is-busy':''}" data-rico-apply="${mi}|${esc(p.id)}" ${saving?'disabled aria-busy="true"':''}>${primaryLabel}</button><button class="btn btn-ghost" data-rico-dismiss="${mi}|${esc(p.id)}" ${saving?'disabled':''}>${t('ricoNotNow')}</button></div>`;
   let body = '', title = '', icon = '';
+  if(p.kind==='shift_workspace' && shiftModes().includes(p.mode)) return `<button class="btn shift-open" data-shift-card="${mi}|${esc(p.id)}">${esc(shiftName(p.mode))}</button>`;
   if(p.kind === 'order'){
     const before=p.appliedBefore||p.draftBefore||state.cart,after=p.appliedAfter||ricoOrderAfter(p,before);
     if(!after)return ricoCard(NAV_ICONS.order,t('ricoReviewChanges'),`<p class="rico-card-note">${esc(t('ricoQuantityLimit'))}</p>`,`<button class="btn btn-ghost" data-rico-dismiss="${mi}|${esc(p.id)}">${esc(t('ricoNotNow'))}</button>`,p);
@@ -1683,6 +1686,11 @@ function attachAssistantEvents(){
   // The sidebar never touches the page or the focus, so it fills in even while someone is typing.
   if(rico.chats === null) ricoLoadChats().then(()=>{ if(state.view === 'assistant') syncRicoSide(); });
   attachRicoThreadEvents(document.getElementById('mainContent') || document);
+  document.querySelectorAll("[data-shift-open]").forEach(b=>b.onclick=()=>openShiftWorkspace());
+  document.querySelectorAll('[data-shift-card]').forEach(b=>b.onclick=()=>{
+    const [mi,id]=b.dataset.shiftCard.split('|'), p=rico.messages[mi]?.proposals?.find(x=>x.id===id);
+    if(p)openShiftWorkspace(p.mode,p.shortage);
+  });
   attachRicoChips();
   const jump = document.getElementById('ricoJumpLatest'), scroll = scrollBox();
   if(jump){
