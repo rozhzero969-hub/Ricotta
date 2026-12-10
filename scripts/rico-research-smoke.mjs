@@ -1,5 +1,5 @@
-// Gemini's invoice research (supabase/functions/api/rico-research.ts): the days asked for, supplier and item
-// matching in any spelling, every receipt with its lines and totals, Gemini on the Mac only for Rozh (started
+// Rico's invoice research (supabase/functions/api/rico-research.ts): the days asked for, supplier and item
+// matching in any spelling, every receipt with its lines and totals, Rico on the Mac only for Rozh (started
 // for it when off, stopped again after), progress and the final answer, a stuck Mac never hides the answer.
 // Runs the real code on a small in-memory database.
 import assert from 'node:assert/strict';
@@ -99,7 +99,7 @@ assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fre
 assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fresh }, 'rozha'), { can: true, start: false });
 assert.deepEqual(macPlan({ last_seen: null, launcher_seen: fresh }, 'rozha'), { can: true, start: true });
 assert.deepEqual(macPlan({ last_seen: null, launcher_seen: null }, 'rozha'), { can: false, start: false });
-assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fresh, stopped: true }, 'rozha'), { can: false, start: false }, 'Stop Gemini is respected');
+assert.deepEqual(macPlan({ last_seen: fresh, signed_in: true, launcher_seen: fresh, stopped: true }, 'rozha'), { can: false, start: false }, 'Stop Rico is respected');
 
 // 4. The tool with the Mac off and no launcher: answered at once from the server, a card with the totals.
 const read = async () => ({});
@@ -108,7 +108,7 @@ let events = [];
 const w = (account) => ({ account, can: { receipts: true, transfers: true } });
 let out = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], items: ['Sebastian'], month: '2026-11' }, (e) => events.push(e), { read });
 assert.equal(out.receipts, 2); assert.equal(out.total_IQD, 990000);
-assert.equal(out.each_receipt[1].lines[0].qty, 15, 'Gemini reads each receipt\'s amount');
+assert.equal(out.each_receipt[1].lines[0].qty, 15, 'Rico reads each receipt\'s amount');
 assert.equal(events[0].proposal.kind, 'invoice_research'); assert.equal(events[0].proposal.live, false);
 assert.equal(db.tables.app_rico_research[0].status, 'done');
 assert.equal((await invoiceResearch(db, { account: 'ahmad', can: { recipes: true } }, {}, () => {}, { read })).error, 'no_access');
@@ -157,12 +157,12 @@ assert.equal(ambiguous.receipts.length,0);
 const otherSupplier = await invoiceResearch(side,w('rozha'),{month:'2026-11',suppliers:['Another Supplier'],items:['pistachio crumble']},()=>{},{read});
 assert.deepEqual(otherSupplier.each_receipt.map(r=>r.invoice),['fake-C']);
 
-// 5. The Mac off but the launcher on: Gemini is started for it, takes the job, reports, and is stopped after.
+// 5. The Mac off but the launcher on: Rico is started for it, takes the job, reports, and is stopped after.
 db = fakeDb({ app_rr_invoices: structuredClone(invoices), app_rr_helper: [{ id: true, launcher_seen: fresh }], app_rr_receipts: [], app_rr_transfers: [], app_rico_research: [] });
 events = [];
 const asked = invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], items: ['Sebastian'], month: '2026-11' }, (e) => events.push(e), { read, wait: 4000 });
 await new Promise((r) => setTimeout(r, 50));
-assert.equal(db.tables.app_rr_helper[0].command, 'real', 'Gemini on the Mac is started');
+assert.equal(db.tables.app_rr_helper[0].command, 'real', 'Rico on the Mac is started');
 const job = await claimResearch(db);
 assert.equal(job.plan.length, 2); assert.deepEqual(job.items, ['Sebastian']);
 assert.deepEqual([job.from,job.to,job.months], ['2026-11-01','2026-11-30',['2026-11']]);
@@ -198,7 +198,7 @@ assert.equal(seen.body.status, 'done'); assert.equal(seen.body.progress.found['S
 // A progress after the end is told to stop.
 assert.equal((await researchHelperRoute(ctx, 'POST', `helper/research/${job.id}/progress`, { checked: 2 })).body.stop, true);
 
-// 5b. By default Gemini answers at once while the Mac works (no waiting in the chat).
+// 5b. By default Rico answers at once while the Mac works (no waiting in the chat).
 db.tables.app_rr_helper[0] = { id: true, last_seen: fresh, signed_in: true, launcher_seen: fresh };
 const t0 = Date.now(); const quick = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], month: '2026-11' }, () => {}, { read });
 assert.ok(Date.now() - t0 < 2000, 'answers at once'); assert.equal(quick.mac, 'checking');
@@ -214,7 +214,7 @@ assert.equal(r2.total_IQD, 1080000);
 db.tables.app_rr_helper[0] = { id: true, last_seen: fresh, signed_in: true, launcher_seen: fresh };
 const slow = await invoiceResearch(db, w('rozha'), { suppliers: ['Corner Cake'], month: '2026-11' }, () => {}, { read, wait: 30 });
 assert.equal(slow.mac, 'checking'); assert.equal(slow.receipts_to_check, 3);
-assert.equal(slow.total_IQD, undefined, 'no numbers before Gemini on the Mac has checked them');
+assert.equal(slow.total_IQD, undefined, 'no numbers before Rico on the Mac has checked them');
 assert.match(slow.note, /Do NOT give any numbers/);
 const last = db.tables.app_rico_research.at(-1);
 const stopped = await researchRoute(ctx, 'POST', `rico-research/${last.id}/stop`, 'rozha');
@@ -240,7 +240,7 @@ assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha
   assert.equal(calls.at(-1).proposal.live,true);
   assert.equal(planned.tables.app_rico_research[0].status,'queued');
   assert.deepEqual((await claimResearch(planned)).plan.map(r=>r.id),['synthetic-live']);
-  for(const text of ["Open Gemini Live for November's invoices", "check November in Ricotta Restaurant’s system", "look at novembers in the POS"]) {
+  for(const text of ["Open Rico Live for November's invoices", "check November in Ricotta Restaurant’s system", "look at novembers in the POS"]) {
     assert.equal(needsReceiptResearch(text),true,text);
   }
 
@@ -261,4 +261,4 @@ assert.equal((await researchRoute(ctx, 'GET', `rico-research/${last.id}`, 'rozha
   assert.equal(denied.error,'no_access');
 }
 
-console.log('Gemini research PASS: months, days and ranges, any-spelling suppliers and items (Kurdish too), each receipt with its lines and totals, Mac only for Rozh and never when stopped, started for it and stopped after, progress and found items, a stuck or stopped Mac keeps the server answer');
+console.log('Rico research PASS: months, days and ranges, any-spelling suppliers and items (Kurdish too), each receipt with its lines and totals, Mac only for Rozh and never when stopped, started for it and stopped after, progress and found items, a stuck or stopped Mac keeps the server answer');

@@ -1,9 +1,9 @@
-// Gemini's photos of Ricotta Restaurant's forms (used by rico-helper.mjs; tested by
+// Rico's photos of Ricotta Restaurant's forms (used by rico-helper.mjs; tested by
 // scripts/rico-photo-smoke.mjs against a local fake form).
 import { chromium } from "playwright";
 
 /* One photo of the whole page. Ricotta Restaurant scrolls inside its own box, so one picture shows only
-   what is on screen: Gemini scrolls that box from the top to the bottom, photographs it at each place,
+   what is on screen: Rico scrolls that box from the top to the bottom, photographs it at each place,
    and joins the pieces into one tall picture (in a hidden browser of his own), so the whole receipt,
    from Receipt details to the Total, is in a single photo. If joining fails, the pieces are sent. */
 let joiner = null;
@@ -52,7 +52,7 @@ export async function joinPhotos(pieces, height, geo) {
     }, { pieces, height, geo });
   } finally { await p.close(); }
 }
-/* The photo a person approves must show the whole form, from Receipt details to the Total. Gemini
+/* The photo a person approves must show the whole form, from Receipt details to the Total. Rico
    scrolls the form's box to its real bottom (however long), checks it got there, and sends the picture
    in ordered pages of at most PAGE_PIECES screens each, so a very long form never needs one huge picture
    in memory. Each page carries its set, its place and its own id: the server shows (and lets a person

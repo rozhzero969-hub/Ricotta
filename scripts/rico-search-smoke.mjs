@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 import {_internals as rico} from '../supabase/functions/api/assistant.ts';
 const search=globalThis.RicottaSearch;
-// Gemini and bootstrap must see the same catalog, including rows beyond PostgREST's first page.
+// Rico and bootstrap must see the same catalog, including rows beyond PostgREST's first page.
 const catalog = {
   app_items:Array.from({length:1005},(_,i)=>({id:'item'+i,name:'Item '+i})),
   app_suppliers:Array.from({length:1002},(_,i)=>({id:'supplier'+i,name:'Supplier '+i})),
@@ -50,7 +50,7 @@ const streamed=[],filter=rico.moodFilter(e=>streamed.push(e));
 for(const text of ['[[mood:happy]] Name: <','<DA','TA>>Banana<','</DATA','>>.'])filter.emit({type:'text',text});
 filter.flush();
 assert.equal(streamed.filter(e=>e.type==='text').map(e=>e.text).join(''),'Name: Banana.','split internal markers never reach the person');
-assert.equal(streamed.some(e=>e.type==='mood'),false,'Gemini has no moods: the tag is dropped');
+assert.equal(streamed.some(e=>e.type==='mood'),false,'Rico has no moods: the tag is dropped');
 const db=new PGlite({extensions:{pgcrypto}});
 try{
  await db.exec('create role anon;create role authenticated;create role service_role;');
@@ -68,4 +68,4 @@ try{
  assert.equal((await db.query("select count(*)::int as n from app_audit_events where entity_name='Original'")).rows[0].n,1,'server audit records successful alias changes once');
  await assert.rejects(call([{itemId:'a',before:['English'],aliases:[1]}]),/Invalid alias/);
 }finally{await db.close();}
-console.log('Gemini/search PASS: aliases, typos, multi-word search, fractions, availability, proposal previews, atomic/stale-safe alias updates and permissions');
+console.log('Rico/search PASS: aliases, typos, multi-word search, fractions, availability, proposal previews, atomic/stale-safe alias updates and permissions');

@@ -2,7 +2,7 @@
    Two bottom tabs: Recipes, and Items (the app's views 'recipes' and 'recipeItems'). Ahmad adds each item
    once, linked to a stock item in Ricotta Restaurant; Items shows its last price paid in plain sizes
    (2,250 IQD / kg), A to Z. A recipe is its name, a category from a prepared list (Cakes, Smoothies...:
-   made or renamed by asking Gemini, never typed here), its menu price, its items with amounts,
+   made or renamed by asking Rico, never typed here), its menu price, its items with amounts,
    steps and notes. Recipes are listed by category, A to Z, each with its first photo.
    They look like the rest of the app: grouped white cards, hairline rows, the app's own buttons.
    Its cost works itself out from the last price paid for each stock item (_shared/recipe-cost.js, the
@@ -227,7 +227,7 @@ function recipeState(c){
   return {tone:'', text:rt('stNoMenuPrice')};
 }
 function recipeLetter(name){ return ([...String(name || '').trim()][0] || '?').toLocaleUpperCase(); }
-/* ---------- Categories: a prepared list (Gemini adds and renames them; nobody types one here) ---------- */
+/* ---------- Categories: a prepared list (Rico adds and renames them; nobody types one here) ---------- */
 const recipeCats = ()=>[...(recipeBook.data?.categories || [])].sort((a, b)=>a.name.localeCompare(b.name, state.lang));
 const recipeCat = id=>id ? (recipeBook.data?.categories || []).find(c=>c.id === id) || null : null;
 function recipePic(r, cls){
@@ -357,7 +357,7 @@ function recipeGroups(rows){
   groups.forEach(g=>g.rows.sort((a, b)=>String(a.r.name).localeCompare(String(b.r.name), state.lang)));
   return groups;
 }
-/* Gemini with a question already written (the person sends it): the chat's own draft, so it waits there. */
+/* Rico with a question already written (the person sends it): the chat's own draft, so it waits there. */
 function recipeAskRicoFor(text){
   const session = recipeSession();
   if(typeof ricoDraftKey === 'function') lset(ricoDraftKey(), text);
@@ -376,7 +376,7 @@ function renderRecipes(){
     if(!recipeBook.loading && !recipeBook.error) recipeLoad();
     return recipeBook.error ? `<div class="rc-page">${recipeEmpty(t('loadFailed'), '', 'rcRetry', t('retry'))}</div>` : `<div class="rc-page">${loadingLines(5)}</div>`;
   }
-  // Categories change by asking Gemini: coming back after a while reads the book again, quietly.
+  // Categories change by asking Rico: coming back after a while reads the book again, quietly.
   if(!recipeBook.loading && Date.now() - recipeBook.loadedAt > 15000) setTimeout(recipeLoad, 0);
   if(state.view === 'recipeItems') return `<div class="rc-page rc-items-page">${recipeIngredientsPage()}</div>`;
   if(recipeBook.editing) return recipeEditorPage();
@@ -444,7 +444,7 @@ function recipeCatPills(){
   const pill = (id, label, n)=>`<button type="button" class="tab-pill${recipeBook.group === id ? ' active' : ''}" data-rc-group="${esc(id)}" aria-pressed="${recipeBook.group === id}"><span dir="auto">${esc(label)}</span><span class="tab-count">${n}</span></button>`;
   return `<div class="rc-pills" role="group" aria-label="${esc(rt('categories'))}">${pill('', rt('all'), recipes.length)}${used.map(c=>pill(c.id, c.name, recipes.filter(r=>r.data.category === c.id).length)).join('')}</div>`;
 }
-/* Gemini, for recipes: a few questions to tap (only when Gemini is on for this account). */
+/* Rico, for recipes: a few questions to tap (only when Rico is on for this account). */
 function recipeAskRico(list){
   if(!canOpen('assistant') || typeof ricoAsk !== 'function') return '';
   return `<section class="rc-ask"><h2 class="rc-ask-title">${esc(rt('askRico'))}</h2>
@@ -606,7 +606,7 @@ function recipeEditLine(l, i, cost){
     <span class="rc-eline-cost" data-rc-linecost="${i}">${cost}</span>
     <button type="button" class="rc-x" data-rc-remove="${i}" aria-label="${esc(rt('removeLine'))}">${ICON_CLOSE_SM}</button></div>`;
 }
-/* The category: one of the prepared ones, from a list. A new one is made by asking Gemini. */
+/* The category: one of the prepared ones, from a list. A new one is made by asking Rico. */
 function recipeCategoryField(value){
   const cats = recipeCats(), rico = canOpen('assistant') && typeof ricoAsk === 'function';
   const ask = rico ? `<button type="button" class="rc-link" data-rc-ask-cat>${esc(rt('askRicoCat'))}</button>` : '';
@@ -658,7 +658,7 @@ function recipeRefreshLive(){
   const card = document.getElementById('rcLive');
   if(card){ card.outerHTML = recipeCostCard(c, true); recipeBindWhy(); }
 }
-/* The category list again after the book was read (a category added by asking Gemini shows at once). */
+/* The category list again after the book was read (a category added by asking Rico shows at once). */
 function recipeRefreshCategories(){
   const box = document.getElementById('rcCatField'), r = recipeBook.editing;
   if(!box || !r || document.activeElement?.closest?.('#rcCatField')) return;
@@ -1102,7 +1102,7 @@ function recipeRowMenu(row){
 
 /* ---------- Moving a recipe to another category (2026-12-08, Rozh) ----------
    Drag it onto a category (its heading, its recipes or its pill at the top), pick one from "Move to" in
-   its menu, or ask Gemini. On a computer: press and drag. On a phone: hold until the menu
+   its menu, or ask Rico. On a computer: press and drag. On a phone: hold until the menu
    opens, then drag without lifting the finger. */
 const ICON_RC_MOVE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>`;
 async function recipeMoveTo(r, cat, {quiet = false} = {}){
@@ -1426,8 +1426,8 @@ function recipeBindThumbs(root){
   root.querySelectorAll('.rc-pic img').forEach(img=>{ img.onerror = ()=>{ const b = document.createElement('b'); b.textContent = img.dataset.letter || '?'; img.replaceWith(b); }; });
 }
 /* ---------- Check all last prices (on Items) ----------
-   The last price paid for every item comes from Ricotta Restaurant's invoices: Gemini reads them every 15
-   minutes. The button reads them now; while Gemini reads, the page asks every few seconds how it is going,
+   The last price paid for every item comes from Ricotta Restaurant's invoices: Rico reads them every 15
+   minutes. The button reads them now; while Rico reads, the page asks every few seconds how it is going,
    then shows the new prices. */
 async function recipePricesLoad(){
   const session = recipeSession(), r = await api('rico-prices');
@@ -1459,7 +1459,7 @@ async function recipePricesCheck(){
   if(recipeStale(session)) return;   // signed out meanwhile: the next session starts with its own state
   recipeBook.pricesBusy = false;
   if(!r.ok){ toast(t('loadFailed'), 'error'); recipePricesDraw(); return; }
-  // The prices the server has now are taken today, whatever Gemini answers.
+  // The prices the server has now are taken today, whatever Rico answers.
   recipeBook.pricesForce = true;
   if(r.data.prices) recipeBook.prices = r.data.prices;
   const err = r.data.error;
@@ -1471,7 +1471,7 @@ async function recipePricesCheck(){
   recipePricesFollow();
   recipePricesDraw();
 }
-/* While Gemini reads (asked or running), asks again every 3 seconds; when he is done, the prices load again. */
+/* While Rico reads (asked or running), asks again every 3 seconds; when he is done, the prices load again. */
 function recipePricesFollow(){
   clearTimeout(recipeBook.pricesPoll);
   if(!recipeBook.prices?.state) return;
@@ -1492,7 +1492,7 @@ function recipePricesFollow(){
   }, 3000);
 }
 
-/* The category list in the form: picking one saves; Ask Gemini opens Gemini with the question written. */
+/* The category list in the form: picking one saves; Ask Rico opens Rico with the question written. */
 function recipeBindCategory(){
   const r = recipeBook.editing;
   const sel = document.getElementById('rcCategory');

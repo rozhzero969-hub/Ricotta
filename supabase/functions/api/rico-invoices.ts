@@ -1,5 +1,5 @@
-// Gemini's Invoices skill: every invoice in Ricotta Restaurant (app_rr_invoices, read by the server's own
-// reader, rr-reader.ts), not only the ones Gemini entered.
+// Rico's Invoices skill: every invoice in Ricotta Restaurant (app_rr_invoices, read by the server's own
+// reader, rr-reader.ts), not only the ones Rico entered.
 //   invoice_report: a month (all suppliers or one): totals and a card with Download PDF / Excel (the app
 //     makes the files from GET rr-invoices).
 //   price_lookup: the last price paid for items found by name (any language, typos) or for a storage's
@@ -46,7 +46,7 @@ export function monthState(month: string, cov: any, kept: number, now = Date.now
   }
   return kept ? { state: "partial" } : { state: "unavailable" };
 }
-/* What to tell Gemini when some months are not complete (empty when all are). */
+/* What to tell Rico when some months are not complete (empty when all are). */
 export function coverageNote(r: { partialMonths?: string[]; staleMonths?: { month: string; asOf: string }[] }) {
   const parts: string[] = [];
   if (r.partialMonths?.length) parts.push(`Ricotta Restaurant could not be read in full for ${r.partialMonths.join(", ")}, so some receipts may be missing: say the figures may be incomplete.`);

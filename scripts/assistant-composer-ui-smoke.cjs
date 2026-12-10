@@ -25,7 +25,7 @@ const center = async locator=>{
 };
 async function checkRicoPromptLayout(page, phone){
   const grid=page.locator('#ricoChips');
-  // Gemini look: a phone shows no question lines; a computer shows them as one plain list.
+  // Rico look: a phone shows no question lines; a computer shows them as one plain list.
   if(phone){assert.equal(await grid.isVisible(),false,'no question lines on a phone'); return;}
   assert.equal(await grid.evaluate(el=>getComputedStyle(el).flexDirection),'column','question lines stack in one list');
   for(const alignment of await grid.locator('.rico-chip').evaluateAll(buttons=>buttons.map(btn=>{
@@ -41,7 +41,7 @@ async function checkRicoPromptLayout(page, phone){
 }
 
 async function verifyComposer(page,phone){
-  // Gemini look (2026-12-08): the photo button lives inside the + menu, so the row is + and Send.
+  // Rico look (2026-12-08): the photo button lives inside the + menu, so the row is + and Send.
   assert.equal(await page.locator('#ricoAttachBtn').isVisible(),false,'photo button is inside the + menu');
   const {buttons,composerZone} = await page.locator('#ricoComposer').evaluate(form=>{
     const midpoint = el=>{

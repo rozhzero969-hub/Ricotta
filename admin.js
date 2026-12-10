@@ -10,8 +10,8 @@
      A person              their time, their phones (Refresh, Log out) and a new PIN
      Phones and computers  signed-in devices: Refresh or Log Out
      Time in the app       per person and phone, adding up every day and never reset
-     Gemini                  which AI answers, and what Gemini did this month
-     Cloud Gemini, Stock names, Items to review, Restore
+     Rico                  which AI answers, and what Rico did this month
+     Cloud Rico, Stock names, Items to review, Restore
    Each page's data is loaded when Admin or the page opens (at most once a minute) and with its
    refresh button. Depends on (runtime only): state, t, esc, api, render, toast, showConfirm,
    showAlert, showFormModal, accountLabel, whoBadge, timeAgo, fmtDateTime, formatIraqDateTime,
@@ -94,6 +94,7 @@ function attachAdminBodyEvents(){
   const slot = document.getElementById('adminSlot');
   if(!slot) return;
   slot.querySelectorAll('[data-admin-open]').forEach(b=>b.onclick = ()=>openAdminPage(b.dataset.adminOpen));
+  slot.querySelectorAll('[data-conn-open]').forEach(b=>b.onclick = ()=>openConnections());
   slot.querySelectorAll('[data-admin-jump]').forEach(b=>b.onclick = ()=>openAdminPage(b.dataset.adminJump));
   slot.querySelectorAll('[data-admin-go]').forEach(b=>b.onclick = ()=>openAdminGo(b.dataset.adminGo, b.dataset.adminId || ''));
   slot.querySelectorAll('[data-admin-person]').forEach(b=>b.onclick = ()=>{ adminFilter.person = b.dataset.adminPerson; openAdminPage('person'); });
@@ -176,7 +177,7 @@ const viewName = v=>VIEW_LABEL_KEYS[v] ? viewLabel(v) : v;
         to do (See, Unlock, Refresh the phone, Fix the names...).
      3. Today: orders sent, receipts and transfers, as plain numbers.
      4. The pages, like the iPhone's Settings: an icon, a plain name, one short line saying what it is,
-        a value only when it helps, under three headings (People; Gemini and Ricotta Restaurant; App).
+        a value only when it helps, under three headings (People; Rico and Ricotta Restaurant; App).
    Nothing technical on the home: the server's space shows only when it is getting full, and the
    numbers behind each part are on its own page. Only real rows are counted: a number that could not be
    read says so and is never shown as 0. */
@@ -285,7 +286,7 @@ function renderAdminHome(){
       + adRow('access', t('adSub_access'))
       + renderCountdownAdminRow()
       + adRow('time', t('adSub_time')))
-    + group(t('adGroupRico'), adRow('rico', t('adSub_rico'))
+    + group(t('adGroupRico'), adRow('rico', t('adSub_rico')) + (typeof renderConnectionsRow === 'function' ? renderConnectionsRow() : '')
       + adRow('cloud', t('adSub_cloud'), cloud ? (!cloud.ready ? t('adCloudOffSetup') : cloud.problem ? t('adCloudProblem') : '') : '', !!cloud && (!cloud.ready || !!cloud.problem))
       + (rrViews ? adRow('names', t('adSub_names'), names?.rows.length ? String(names.rows.length) : '', !!names?.rows.length) : ''))
     + group(t('adGroupApp'), adRow('problems', t('adSub_problems'), open ? String(open) : '', open > 0)
@@ -808,7 +809,7 @@ function attachAdminTime(slot){
   slot.querySelectorAll('[data-time-period]').forEach(b=>b.onclick = ()=>{ adminFilter.time = b.dataset.timePeriod; paintAdmin(); });
 }
 
-/* ---------- Gemini ---------- */
+/* ---------- Rico ---------- */
 /* A token count, exact with its digits grouped, or short (463K) where there is little room. */
 function fmtTokens(n, short = false){
   return new Intl.NumberFormat('en-US', short ? {notation:'compact', maximumFractionDigits:1} : {}).format(Math.max(0, Math.round(Number(n) || 0)));
@@ -892,7 +893,7 @@ function attachAdminCatalog(slot){
 
 /* ---------- Stock names ---------- */
 /* Ricotta Restaurant's stock item names with a problem, each with the corrected name to copy (Rozh fixes
-   them there; nothing is renamed from here). The rules run on every read; spelling is Gemini's AI, kept on
+   them there; nothing is renamed from here). The rules run on every read; spelling is Rico's AI, kept on
    the server until Check again (supabase/functions/api/stock-names.ts). */
 const NAME_FILTERS = ['all', 'spacing', 'letters', 'missing', 'spelling'];
 let adNamesBusy = false, adNamesNote = '';
@@ -919,7 +920,7 @@ function renderAdminNames(){
     ${list ? `<div class="nm-list">${list}</div>` : `<div class="ad-empty">${adminTile(ICON_CHECK, 'green')}<b>${esc(t('adNamesNone'))}</b></div>`}
     <p class="ad-foot">${esc(t('adNamesCount')(d.rows.length, d.total))}${d.fixed ? ' · ' + esc(t('adNamesFixedSub')(d.fixed)) : ''} · ${esc(t('adNamesFoot'))}</p>`;
 }
-/* ---------- Cloud Gemini: the server's own reader of Ricotta Restaurant ---------- */
+/* ---------- Cloud Rico: the server's own reader of Ricotta Restaurant ---------- */
 const cloudSub = c=> !c.ready ? t('adCloudMissing') : c.catalogAt ? t('adCloudRead')(timeAgo(c.catalogAt)) : t('adCloudNotYet');
 let adCloudBusy = false;
 function renderAdminCloud(){
@@ -1013,7 +1014,7 @@ function attachAdminRestore(){
   });
 }
 
-/* Admin > Gemini: switching an AI off or on. Gemini skips one that is off from his next reply. */
+/* Admin > Rico: switching an AI off or on. Rico skips one that is off from his next reply. */
 function attachAdminAiSwitches(root){
   root.querySelectorAll('[data-ai-switch]').forEach(box=>box.onchange = async ()=>{
     box.disabled = true;

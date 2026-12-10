@@ -1,4 +1,4 @@
-// Gemini's newer abilities (supabase/functions/api/rico-abilities.ts): exact sums, two periods compared
+// Rico's newer abilities (supabase/functions/api/rico-abilities.ts): exact sums, two periods compared
 // (orders and invoices), one item's whole picture with how much would last N days, a supplier's contact
 // card, and how fresh Ricotta Restaurant's data is. Each follows the person's roles: Ahmad only gets sums,
 // Yunis without History or Receipts gets no_access, and nothing here writes anything.
@@ -121,7 +121,7 @@ assert.equal(ab.contactSupplier(world(), { supplier: 'Bakery' }, () => {}).error
 assert.equal(ab.contactSupplier(world({ full: false, account: 'yunis', roles: ['history'] }), { supplier: 'veg' }, () => {}).error, 'no_access');
 assert.equal(ab.contactSupplier(world({ full: false, account: 'yunis', roles: ['send'] }), { supplier: 'veg' }, () => {}).shown, true);
 
-// 5. How fresh the data is, in Gemini's CONTEXT.
+// 5. How fresh the data is, in Rico's CONTEXT.
 const now = Date.now(), iso = m => new Date(now - m * 60000).toISOString();
 assert.equal(ab.dataStateLine(null), '');
 assert.match(ab.dataStateLine({ reader: { catalog_ok_at: iso(3), invoices_ok_at: iso(10) } }, now), /stock and lists read 3 min ago; invoices read 10 min ago/);
@@ -132,16 +132,16 @@ const ctx = _internals.contextBlock({ ...world(), months: [], rules: [], routine
 assert.match(ctx, /Ricotta Restaurant data \(as of now\): stock and lists read 3 h ago/);
 assert.match(ctx, /attached a PHOTO/);
 
-// 6. Through Gemini's own tool runner: Ahmad gets sums only; the tools and notes are in place.
+// 6. Through Rico's own tool runner: Ahmad gets sums only; the tools and notes are in place.
 const run = async (w, name, a) => { const out = []; const r = await _internals.runTool(invDb, w, name, a, e => out.push(e), false); return { r, out }; };
 const ahmad = world({ account: 'ahmad', full: false, roles: ['assistant'], catalog: false, can: { history: false, receipts: false, transfers: false, recipes: true } });
 assert.equal((await run(ahmad, 'calculate', { expression: '4500 - 1750' })).r.results[0].result, 2750, 'Ahmad can work out a margin');
 for (const tool of ['compare_periods', 'item_overview', 'contact_supplier']) assert.equal((await run(ahmad, tool, { item: 'x', supplier: 'veg' })).r.error, 'no_access', tool + ' is closed to Ahmad');
-for (const tool of ['calculate', 'compare_periods', 'item_overview', 'contact_supplier']) assert.ok(_internals.TOOLS.some(t => t.name === tool && t.input_schema), tool + ' is one of Gemini\'s tools');
+for (const tool of ['calculate', 'compare_periods', 'item_overview', 'contact_supplier']) assert.ok(_internals.TOOLS.some(t => t.name === tool && t.input_schema), tool + ' is one of Rico\'s tools');
 assert.match(_internals.MANUAL, /PHOTOS/); assert.match(_internals.MANUAL, /use calculate first/);
 assert.doesNotMatch(ab.ABILITY_MANUAL + _internals.MANUAL.split('PHOTOS')[1].split('UNTRUSTED')[0], /[—–]/, 'no dashes in the new notes');
 
-console.log('Gemini abilities smoke: PASS (exact sums with %, ×, ÷ and Kurdish/Arabic digits; fair month vs month and week vs week for orders and invoices, USD-paid receipts in IQD; one item\'s pace, stock, last price and how much lasts N days; supplier Call and WhatsApp card by role; data freshness in CONTEXT; Ahmad gets sums only)');
+console.log('Rico abilities smoke: PASS (exact sums with %, ×, ÷ and Kurdish/Arabic digits; fair month vs month and week vs week for orders and invoices, USD-paid receipts in IQD; one item\'s pace, stock, last price and how much lasts N days; supplier Call and WhatsApp card by role; data freshness in CONTEXT; Ahmad gets sums only)');
 
 const checkDelivery = args => ab.runAbilityTool(null, world(), 'delivery_check', args, ()=>{});
 assert.ok((await checkDelivery({})).orders.some(o=>o.order_id==='o3'));

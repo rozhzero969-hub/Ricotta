@@ -1,6 +1,6 @@
-// Watching Gemini from another device (supabase/functions/api/rico-frames.ts): Gemini sends pictures only while
+// Watching Rico from another device (supabase/functions/api/rico-frames.ts): Rico sends pictures only while
 // someone watches, the newest one reaches the viewer once, nothing is kept when nobody watches, bad
-// pictures and pointers are refused, and the viewer hears whether Gemini is on.
+// pictures and pointers are refused, and the viewer hears whether Rico is on.
 import assert from 'node:assert/strict';
 import { remoteWatch, frameHelperRoute } from '../supabase/functions/api/rico-frames.ts';
 import { remoteFrameBody } from '../helper/watch.mjs';
@@ -21,12 +21,12 @@ const db = { from(t) {
 const ctx = { db, json: (v, s = 200) => ({ status: s, body: v }), fail: (c, s = 400) => ({ status: s, body: { error: c } }) };
 const JPEG = '/9j/' + 'A'.repeat(200);
 
-// Nobody watching: Gemini's picture is not kept, and he is told to stop sending.
+// Nobody watching: Rico's picture is not kept, and he is told to stop sending.
 let r = await frameHelperRoute(ctx, 'POST', 'helper/watch/frame', { image: JPEG, pointer: '0.5,0.5,point' });
 assert.equal(r.body.wanted, false); assert.equal(row.image, null);
 r = await frameHelperRoute(ctx, 'POST', 'helper/watch/wait', { wait: 0 });
 assert.equal(r.body.wanted, false);
-// Someone opens the window on the PC: Gemini hears it and sends.
+// Someone opens the window on the PC: Rico hears it and sends.
 let v = await remoteWatch(ctx, { since: null });
 assert.equal(v.body.online, true); assert.equal(v.body.fresh, false);
 r = await frameHelperRoute(ctx, 'POST', 'helper/watch/wait', { wait: 0 });
@@ -37,7 +37,7 @@ v = await remoteWatch(ctx, { since: 0 });
 assert.equal(v.body.image, JPEG); assert.equal(v.body.pointer, '0.4514,0.1235,type'); assert.equal(v.body.seq, 1);
 v = await remoteWatch(ctx, { since: 1 });
 assert.equal(v.body.image, undefined, 'the same picture is not sent twice');
-// The screen has not changed: Gemini says "same" (no picture), the viewer is told its picture is still current
+// The screen has not changed: Rico says "same" (no picture), the viewer is told its picture is still current
 // and the picture is not sent (or read from the database) again.
 let reads = 0; const realFrom = db.from; db.from = (t) => { const q = realFrom(t); const sel = q.select; q.select = (cols) => { if (t === 'app_rico_frames' && /image/.test(cols ?? '')) reads++; return sel(cols); }; return q; };
 row.at = new Date(Date.now() - 3_000).toISOString();
@@ -50,11 +50,11 @@ assert.equal(reads, 0, 'the picture is not read from the database when the viewe
 v = await remoteWatch(ctx, { since: null });
 assert.equal(v.body.image, JPEG, 'a new viewer still gets the picture'); assert.equal(reads, 1);
 db.from = realFrom;
-// "Same" with no picture kept (cleared): Gemini is asked to send a full one.
+// "Same" with no picture kept (cleared): Rico is asked to send a full one.
 const keep = row.image; row.image = null;
 r = await frameHelperRoute(ctx, 'POST', 'helper/watch/frame', { same: true });
 assert.equal(r.body.resend, true); row.image = keep;
-// Gemini's side: a picture only when the screen or his hand moved, and again every 20 s.
+// Rico's side: a picture only when the screen or his hand moved, and again every 20 s.
 const pic = Buffer.from('screen one'), t0 = 1_000_000;
 assert.deepEqual(remoteFrameBody(null, null, t0), { image: '' });
 const first = remoteFrameBody({ image: pic, pointer: '0.5,0.5' }, null, t0);
@@ -73,9 +73,9 @@ assert.equal(row.pointer, '', 'a strange pointer is dropped');
 row.wanted_at = new Date(Date.now() - 10_000).toISOString();
 r = await frameHelperRoute(ctx, 'POST', 'helper/watch/frame', { image: JPEG });
 assert.equal(r.body.wanted, false); assert.equal(row.image, null, 'cleared when nobody watches');
-// Gemini off: the viewer is told.
+// Rico off: the viewer is told.
 helper.last_seen = null;
 assert.equal((await remoteWatch(ctx, {})).body.online, false);
-console.log('Gemini frames PASS: sent only while watched, unchanged screens not sent or read again, newest picture once, cleared when nobody watches, only JPEG and plain pointers, Gemini on or off said');
+console.log('Rico frames PASS: sent only while watched, unchanged screens not sent or read again, newest picture once, cleared when nobody watches, only JPEG and plain pointers, Rico on or off said');
 
 await import('./rico-watch-recovery-smoke.mjs');

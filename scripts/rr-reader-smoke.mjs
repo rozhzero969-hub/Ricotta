@@ -1,7 +1,7 @@
-// Cloud Gemini (supabase/functions/api/rr-reader.ts): the server reads Ricotta Restaurant on its own.
+// Cloud Rico (supabase/functions/api/rr-reader.ts): the server reads Ricotta Restaurant on its own.
 // Checks the lists come out in the Mac helper's shape, invoices are kept with the unit each line was
 // bought in, a refused token signs in again once, the PIN and token never reach a cause, a log or a
-// reply, and Rozh is alerted once after 15 minutes of failing and once when it works again. Then Gemini's
+// reply, and Rozh is alerted once after 15 minutes of failing and once when it works again. Then Rico's
 // Invoices skill (rico-invoices.ts): the last price wins, units are kept, and items are found by storage
 // moves and by name, saying which. Runs the real code on a small in-memory database.
 import assert from 'node:assert/strict';
@@ -331,7 +331,7 @@ for (const k of ['log', 'error', 'warn', 'info']) { const o = console[k]; consol
   await readerTick(deps(Date.parse(since) + 16 * 60_000));
   assert.equal(alerts.length, 1, 'one after 15 minutes');
   assert.equal(alerts[0][0], 'down');
-  assert.match(alerts[0][1].en, /Cloud Gemini cannot read Ricotta Restaurant/);
+  assert.match(alerts[0][1].en, /Cloud Rico cannot read Ricotta Restaurant/);
   assert.ok(alerts[0][1].ku && alerts[0][1].ar);
   await readerTick(deps(Date.parse(since) + 30 * 60_000));
   assert.equal(alerts.length, 1, 'not again for the same problem');
@@ -504,4 +504,4 @@ const inv = [
   assert.equal(db.tables.app_rr_old_prices.find((r) => r.item === 'Lime').unit, '?ml', 'base unit changed later: the old price is unknown, not wrong');
 }
 
-console.log('Cloud Gemini smoke: PASS (Mac helper shape, invoices with units, failed refresh keeps invoices, corrections and rolling re-reads, held mass removals, month coverage, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN and slow back-off, one run at a time, stock kept when later steps fail, repeated problems on one line, last price wins, storage moves vs names)');
+console.log('Cloud Rico smoke: PASS (Mac helper shape, invoices with units, failed refresh keeps invoices, corrections and rolling re-reads, held mass removals, month coverage, 401 sign-in again, read only, no secrets in causes/logs/Admin, alert after 15 min and when fixed, PIN and slow back-off, one run at a time, stock kept when later steps fail, repeated problems on one line, last price wins, storage moves vs names)');

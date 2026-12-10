@@ -416,7 +416,7 @@ function showFormModal(opts) {
   return dialog.promise;
 }
 
-/* ---------- Sheets that rise from the bottom (pickers, the month report, Gemini's chats) ----------
+/* ---------- Sheets that rise from the bottom (pickers, the month report, Rico's chats) ----------
    They leave the way they came: down, at the speed they were let go, while the dimming fades. On a
    wide screen, where the sheet sits in the middle, it fades and shrinks a touch. The sheet is removed
    only once it has gone. */

@@ -1,13 +1,13 @@
-// Gemini's invoice research: questions about Ricotta Restaurant's invoices that need every receipt, line by
+// Rico's invoice research: questions about Ricotta Restaurant's invoices that need every receipt, line by
 // line ("November's invoices from Corner Cake: how many receipts, how many Sebastian cheesecakes on each,
 // each receipt's total and date, all together"). One supplier, several or all; a month, a range or a day;
 // optionally only some items.
 //   - The answer is worked out on the server at once from every invoice it keeps (app_rr_invoices, read
 //     from Ricotta Restaurant by rr-reader.ts), so it never depends on the Mac being on.
-//   - When Gemini on the Mac can (it is Rozh, the launcher or Gemini is on), he also goes through the receipts
+//   - When Rico on the Mac can (it is Rozh, the launcher or Rico is on), he also goes through the receipts
 //     in Ricotta Restaurant one by one while she watches in a window inside the chat: he opens each one,
 //     reads its lines again, and the card shows how far he is ("10 receipts checked, Corner Cake checked,
-//     found 12 Sebastian Cheese Cake"). If Gemini was off, he is started for this and stopped again after.
+//     found 12 Sebastian Cheese Cake"). If Rico was off, he is started for this and stopped again after.
 //   - The card has Download PDF and Download Excel (made in the app from the result).
 // Only reads Ricotta Restaurant. Never invents a number: what is not in the invoices is said so.
 import "../_shared/search.js";
@@ -22,9 +22,9 @@ const NO_ACCESS = { error: "no_access", note: "This person can't open Receipts o
 const now = () => new Date().toISOString();
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const money = (n: number, cur: string) => (cur === "USD" ? r2(n) : Math.round(n));
-export const PLAN_MAX = 80;           // receipts Gemini goes through on the Mac at most (the rest come from the server)
-// Gemini answers at once ("going through them now, watch below") and the card shows the answer when the
-// Mac is done; he never gives numbers before Gemini on the Mac has checked them.
+export const PLAN_MAX = 80;           // receipts Rico goes through on the Mac at most (the rest come from the server)
+// Rico answers at once ("going through them now, watch below") and the card shows the answer when the
+// Mac is done; he never gives numbers before Rico on the Mac has checked them.
 export const WAIT_MS = 0;
 const QUEUED_STALE = 4 * 60_000, RUNNING_STALE = 2 * 60_000;
 
@@ -155,7 +155,7 @@ export function researchResult(rows: any[], q: { suppliers: string[]; items: str
     totals: { ...totals, IQD: money(totals.IQD, "IQD"), USD: money(totals.USD, "USD") },
   };
 }
-/* What Gemini reads back: the totals and, when it is short, every receipt; never more than he needs. */
+/* What Rico reads back: the totals and, when it is short, every receipt; never more than he needs. */
 function forRico(res: any) {
   const short = res.receipts.length <= 25;
   return {
@@ -169,7 +169,7 @@ function forRico(res: any) {
   };
 }
 
-/* Whether Gemini on the Mac can go through the receipts now (or be started for it). Only for Rozh: it is
+/* Whether Rico on the Mac can go through the receipts now (or be started for it). Only for Rozh: it is
    her Mac and her Ricotta Restaurant sign-in. */
 export function macPlan(h: any, account: string) {
   const v = helperView(h);
@@ -242,7 +242,7 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
     const what = [q.suppliers.length ? `from ${q.suppliers.join(", ")}` : "", q.items.length ? `with ${q.items.join(", ")}` : ""].filter(Boolean).join(" ");
     return { receipts: 0, from, to, note: `No receipts ${what} between ${from} and ${to}. Say so plainly; never guess. If a name may be spelled differently in Ricotta Restaurant, say which names you tried.` + (cover ? " " + cover : "") };
   }
-  // Gemini on the Mac goes through them while she watches, when he can.
+  // Rico on the Mac goes through them while she watches, when he can.
   const intent = receiptWatchIntent(w.latestReceiptRequest);
   const watch = intent ?? (a?.watch !== false);
   const mac = watch ? macPlan(await helperRow(db), w.account) : { can: false, start: false };
@@ -266,29 +266,29 @@ export async function invoiceResearch(db: any, w: any, a: any, emit: Emit, deps:
   emit({ type: "proposal", proposal: { id: job.id, kind: "invoice_research", research: job.id, live, from, to, suppliers: q.suppliers, items: q.items,
     receipts: res.totals.receipts, ...(live ? { receiptsToCheck: plan.length } : {}), IQD: res.totals.IQD, USD: res.totals.USD } });
   if (!live) return { ...forRico(res), ...(intent === true ? { mac: "unavailable" } : {}), note: (intent === true
-    ? "Gemini Live is unavailable on the Mac, so no live window opened and none of these invoices was checked there. Say that clearly. These figures are from the kept Ricotta Restaurant invoices for the requested dates; the card has the report."
+    ? "Rico Live is unavailable on the Mac, so no live window opened and none of these invoices was checked there. Say that clearly. These figures are from the kept Ricotta Restaurant invoices for the requested dates; the card has the report."
     : "A card shows every receipt with Download PDF and Download Excel. Answer the question in a few lines with the real numbers (per receipt when asked). Never list more than 10 receipts in text.") + (cover ? " " + cover : "") };
-  // Waits a while for the Mac, so the answer comes after Gemini really went through them.
+  // Waits a while for the Mac, so the answer comes after Rico really went through them.
   const done = await poll(deps.wait ?? WAIT_MS, async () => {
     const { data } = await db.from("app_rico_research").select("status,result").eq("id", job.id).maybeSingle();
     return data && ["done", "failed", "cancelled"].includes(data.status) ? data : null;
   });
   if (done?.status === "done" && done.result?.receipts) return { ...forRico(done.result), mac: "checked_on_mac", receipts_checked_on_mac: plan.length,
-    note: `Gemini checked ${plan.length} of ${done.result.receipts.length} receipts in Ricotta Restaurant on the Mac (she watched in the card). Anything beyond the live limit came from the kept invoice records, not the live check. Answer in a few lines with the real numbers. The card has Download PDF and Excel.` };
-  // Not done yet: no numbers now. The card shows Gemini on the Mac live, then the answer with a summary.
+    note: `Rico checked ${plan.length} of ${done.result.receipts.length} receipts in Ricotta Restaurant on the Mac (she watched in the card). Anything beyond the live limit came from the kept invoice records, not the live check. Answer in a few lines with the real numbers. The card has Download PDF and Excel.` };
+  // Not done yet: no numbers now. The card shows Rico on the Mac live, then the answer with a summary.
   return { mac: mac.start ? "starting" : "checking", receipts_to_check: plan.length, from, to,
-    note: `${mac.start ? "Gemini on the Mac is starting now (about a minute), then it" : "Gemini on the Mac"} goes through ${plan.length} receipt(s) in Ricotta Restaurant one by one; she can watch in the card below, and the card shows the answer with Excel and PDF when he is done. Say that in one or two short lines, in her language. Do NOT give any numbers, totals or counts of items yet: they are not checked.` };
+    note: `${mac.start ? "Rico on the Mac is starting now (about a minute), then it" : "Rico on the Mac"} goes through ${plan.length} receipt(s) in Ricotta Restaurant one by one; she can watch in the card below, and the card shows the answer with Excel and PDF when he is done. Say that in one or two short lines, in her language. Do NOT give any numbers, totals or counts of items yet: they are not checked.` };
 }
 
 export const RESEARCH_TOOLS = [
-  { name: "invoice_research", description: "Answers questions that need Ricotta Restaurant's invoices receipt by receipt: which receipts a supplier (or several, or all) had in a month, a date range or a day; how many of an item was on each receipt, at what price, each receipt's total and date, and everything added up. Example: \"November's invoices from Corner Cake: how many receipts, how many Sebastian cheesecakes on each, each receipt's total\" -> suppliers [\"Corner Cake\"], items [\"Sebastian\"], month 2026-11. When Rozh's Mac can, Gemini also goes through the receipts in Ricotta Restaurant one by one while she watches in the chat (it starts and stops Gemini on the Mac itself). Shows a card with every receipt and Download PDF and Excel.",
+  { name: "invoice_research", description: "Answers questions that need Ricotta Restaurant's invoices receipt by receipt: which receipts a supplier (or several, or all) had in a month, a date range or a day; how many of an item was on each receipt, at what price, each receipt's total and date, and everything added up. Example: \"November's invoices from Corner Cake: how many receipts, how many Sebastian cheesecakes on each, each receipt's total\" -> suppliers [\"Corner Cake\"], items [\"Sebastian\"], month 2026-11. When Rozh's Mac can, Rico also goes through the receipts in Ricotta Restaurant one by one while she watches in the chat (it starts and stops Rico on the Mac itself). Shows a card with every receipt and Download PDF and Excel.",
     input_schema: { type: "object", properties: {
       suppliers: { type: "array", items: { type: "string" }, description: "Supplier names as said (any spelling); empty = all suppliers" },
       items: { type: "array", items: { type: "string" }, description: "Only these items (part of the name is fine); empty = every line" },
       month: { type: "string", description: "YYYY-MM, including the requested year" }, year: { type: "string", description: "YYYY for a whole calendar year" },
       period: { type: "string", enum: ["today", "yesterday", "this_month", "last_month", "this_year", "last_year"], description: "Use only for a relative period in Erbil time" }, date_from: { type: "string", description: "YYYY-MM-DD" }, date_to: { type: "string", description: "YYYY-MM-DD" },
       day: { type: "string", description: "YYYY-MM-DD, one day" }, invoices: { type: "array", items: { type: "string" }, description: "Only these invoice numbers" },
-      watch: { type: "boolean", description: "false = answer from the server only, without Gemini on the Mac (when she says not to open it)" },
+      watch: { type: "boolean", description: "false = answer from the server only, without Rico on the Mac (when she says not to open it)" },
     } } },
 ];
 export const RESEARCH_MANUAL = `- Receipt-by-receipt questions about invoices (a supplier's receipts in a month or on a day, how many of an item on each receipt, each receipt's total and date, several suppliers at once) -> invoice_research. It also answers "make me a PDF/Excel of those". For a plain monthly summary without receipt checking use invoice_report. When asked to check a supplier, purchase quantities or receipts in Ricotta Restaurant, use invoice_research so the app can show the native/live receipt check, even if the person did not say "watch". Do not use a catalog or spending fallback that drops the supplier, item, or date. For exact days, ranges, past months, or years, pass the requested dates explicitly and never substitute the current month; interpret relative dates in Erbil time. for "what did we last pay" use price_lookup. Say the period you used. Give per-receipt numbers when asked (date, invoice number, the item's amount, the receipt total) and the sums. When the Mac checks them, say you went through them in Ricotta Restaurant.`;
@@ -322,7 +322,7 @@ export async function researchRoute(ctx: Ctx, M: string, path: string, account: 
   }
   return fail("not_found", 404);
 }
-/* Gemini on the Mac, started only for research, goes off again when nothing else is waiting for him. */
+/* Rico on the Mac, started only for research, goes off again when nothing else is waiting for him. */
 async function stopIfIdle(db: any) {
   const [{ data: q1 }, { data: q2 }, { data: q3 }] = await Promise.all([
     db.from("app_rr_receipts").select("id").in("status", ["queued", "filling", "approved", "saving", "review"]).limit(1),
@@ -333,10 +333,10 @@ async function stopIfIdle(db: any) {
   await ricoCommand(db, "stop", "rico");
   return true;
 }
-/* Gemini on the Mac takes the oldest waiting research (once). */
+/* Rico on the Mac takes the oldest waiting research (once). */
 export async function claimResearch(db: any) {
   // A research the Mac never took in time is over (its server answer stands). Close it first, so an old
-  // one can never sit at the front of the line and block every newer one, or keep Gemini on the Mac running.
+  // one can never sit at the front of the line and block every newer one, or keep Rico on the Mac running.
   const cutoff = new Date(Date.now() - QUEUED_STALE).toISOString();
   await db.from("app_rico_research").update({ status: "failed", finished_at: now(), updated_at: now() }).eq("status", "queued").lt("created_at", cutoff);
   const { data } = await db.from("app_rico_research").select("id,plan,query,created_at").eq("status", "queued").gte("created_at", cutoff).order("created_at").limit(1);
@@ -351,7 +351,7 @@ export async function claimResearch(db: any) {
   } catch { /* A queued legacy job can still use the verified dates in its plan. */ }
   return { id: j.id, plan: j.plan, items: j.query?.items ?? [], ...(months.length ? { from, to, months } : {}) };
 }
-/* Gemini on the Mac: POST helper/research/<id>/progress {checked, current:{supplier, invoice}, supplier_done, found:{item: qty}}
+/* Rico on the Mac: POST helper/research/<id>/progress {checked, current:{supplier, invoice}, supplier_done, found:{item: qty}}
    and POST helper/research/<id>/done {ok, error}. The receipts he reads again are saved through
    helper/invoices/save first, like his other invoice reads. */
 export async function researchHelperRoute(ctx: Ctx, M: string, path: string, b: any) {

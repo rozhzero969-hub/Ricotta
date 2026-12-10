@@ -1,4 +1,4 @@
-// Receipt photos on Telegram: one photo Telegram refuses (Gemini's tall Invoices screenshot) never loses the
+// Receipt photos on Telegram: one photo Telegram refuses (Rico's tall Invoices screenshot) never loses the
 // others. The album is tried first; when Telegram refuses it, the photos go one by one, and a refused photo
 // is fetched and sent as a file.
 import assert from 'node:assert/strict';

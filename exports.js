@@ -574,7 +574,7 @@ async function exportMonth(format){
       {heading:t('fileOrdersSheet'), columns:[{label:t('supplier'), w:30}, {label:t('fileItem'), w:40, bold:true}, {label:t('fileQty'), w:12, align:'end'}, {label:t('unit'), w:18}], rows}]},
     `${t('fileMonthFile')} ${fileDay(at).slice(0, 7)}`);
 }
-/* ---------- Ricotta Restaurant's invoices (Gemini's Invoices skill) ---------- */
+/* ---------- Ricotta Restaurant's invoices (Rico's Invoices skill) ---------- */
 const invNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:2});
 const invMoney = (n, cur)=>`${invNum(n)} ${cur}`;
 /* A month's invoices, every supplier (or one): supplier totals, every receipt with its lines, the item
@@ -640,7 +640,7 @@ async function exportInvoices(month, supplier, format){
           ...(x.lines || []).map(l=>[l.item, `${invNum(l.qty)} ${l.unit || ''}`, invNum(l.unit_cost), invNum(l.line_total)])])},
     ]}, file);
 }
-/* Gemini's invoice research (rico-research.ts) as Excel or PDF: the receipts (each one bold, its lines
+/* Rico's invoice research (rico-research.ts) as Excel or PDF: the receipts (each one bold, its lines
    under it), the items asked about added up, and the suppliers. */
 async function exportResearch(res, format){
   const at = new Date(), receipts = res.receipts || [], asked = (res.items_asked || []).length > 0;
@@ -672,7 +672,7 @@ async function exportResearch(res, format){
         rows:(res.suppliers || []).map(x=>[x.name, String(x.receipts), invNum(x.IQD), x.USD ? invNum(x.USD) : '·']), totals:[t('invTotal'), String(tot.receipts || 0), invNum(tot.IQD || 0), tot.USD ? invNum(tot.USD) : '·']},
     ]}, file);
 }
-/* Gemini's last prices (price_lookup card) as Excel or PDF. */
+/* Rico's last prices (price_lookup card) as Excel or PDF. */
 async function exportPriceLookup(p, format){
   const at = new Date(), rows = Array.isArray(p.rows) ? p.rows : [];
   const title = p.storage && !p.query ? t('invPricesFor')(p.storage) : t('invPricesTitle');
@@ -686,7 +686,7 @@ async function exportPriceLookup(p, format){
     sections:[{columns:[{label:t('fileItem'), w:40, bold:true}, {label:t('invLastPrice'), w:26, align:'end'}, {label:t('invWhen'), w:14}, {label:t('supplier'), w:20}],
       rows:rows.map(r=>[r.item + (p.storage ? ` (${found(r)})` : ''), `${invMoney(r.price, r.currency)} / ${r.unit || ''}`, invDay(r.day), `${r.supplier} · ${t('invTimes')(r.times)}`])}]}, file);
 }
-/* Gemini's comparison of two periods (compare_periods): the totals, then every row he read, as Excel or PDF. */
+/* Rico's comparison of two periods (compare_periods): the totals, then every row he read, as Excel or PDF. */
 async function exportRicoCompare(p, format){
   const at = new Date(), rows = Array.isArray(p.rows) ? p.rows : [], totals = Array.isArray(p.totals) ? p.totals : [];
   const title = ricoCmpTitle(p), older = ricoCmpRange(p.b), newer = ricoCmpRange(p.a);

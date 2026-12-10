@@ -545,7 +545,7 @@ test('a delayed retry does not send an old screen’s read as a new session', as
   assert.deepEqual(calls, ['first']);
 });
 
-test('an abandoned Gemini stream does not deliver errors from a previous session', async()=>{
+test('an abandoned Rico stream does not deliver errors from a previous session', async()=>{
   const {context:c, session} = browser();
   session('first');
   const body = deferred(), readingBody = deferred(), events = [];

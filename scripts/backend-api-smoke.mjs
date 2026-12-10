@@ -508,7 +508,7 @@ try {
   tables.app_devices = [{ id: 'device-1', account: 'rozha', logged_in: true }, { id: 'device-2', account: 'yunis', logged_in: true }];
   const devices = await (await call('devices', null, 'GET')).json();
   assert.deepEqual(devices.map(d => [d.id, d.loggedIn]), [['device-1', true], ['device-2', false]], 'an expired phone is not shown as signed in');
-  // F27: saved Gemini chats last 90 days; an older one can't be opened even by its id.
+  // F27: saved Rico chats last 90 days; an older one can't be opened even by its id.
   reset();
   tables.app_rico_chats = [{ id: '33333333-3333-4333-8333-333333333333', account: 'rozha', title: 'old', messages: [], created_at: '2026-01-01T00:00:00Z', updated_at: new Date(Date.now() - 91 * 86400000).toISOString() },
     { id: '44444444-4444-4444-8444-444444444444', account: 'rozha', title: 'new', messages: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString() }];
@@ -618,7 +618,7 @@ try {
     row.photos=[{kind:'before',at:new Date().toISOString()}];
     assert.equal(await error(await ask('approve',{version:5},'ahmad')),'forbidden','only a person with Receipts approves');
     assert.equal((await report({pressed:true})).status,409,'Save is never pressed while waiting for approval');
-    assert.equal((await report({status:'approved'})).status,409,'Gemini can never approve');
+    assert.equal((await report({status:'approved'})).status,409,'Rico can never approve');
     assert.equal((await ask('approve',{version:5})).status,200);
     assert.equal(row.approved_by,'rozha');
     row.status='saving';
@@ -627,7 +627,7 @@ try {
     const pressedAt=row.pressed_at; assert.ok(pressedAt);
     const again=await report({pressed:true});
     assert.equal(again.status,409); assert.equal(await error(again),'already_pressed','Save is pressed once per send');
-    // Stopped after pressing: a retry keeps when Save was pressed, so Gemini checks Ricotta Restaurant first.
+    // Stopped after pressing: a retry keeps when Save was pressed, so Rico checks Ricotta Restaurant first.
     row.status='problem';
     assert.equal(await error(await ask('send',{retry:true,version:row.version,confirm:[]})),'needs_confirmation','the person confirms Save was pressed');
     const resent=await (await ask('send',{retry:true,version:row.version,confirm:['pressed']})).json();
@@ -650,7 +650,7 @@ try {
     const sent=await (await tsend({confirm:[],auto:false})).json();
     assert.equal(sent.status,'queued'); assert.equal(sent.auto,false); assert.equal(sent.approvedBy,null,'setting off: a person approves the photo');
     row.status='filling';
-    assert.equal((await treport({status:'moving'})).status,409,'setting off: Gemini can not move it before approval');
+    assert.equal((await treport({status:'moving'})).status,409,'setting off: Rico can not move it before approval');
     // Setting on: sending is the approval, but only while it stays on.
     Object.assign(row,{status:'draft',approved_by:null,approved_at:null,auto:false,version:row.version});
     tables.app_accounts[0].settings.tfAuto=true;
@@ -714,7 +714,7 @@ try {
   const sixtyDays = await call('bootstrap', null, 'GET');
   assert.equal(sixtyDays.status, 200);
   assert.deepEqual((await sixtyDays.json()).history.map(h => h.id).sort(), ['o-45', 'o-61'], 'History shows everything still kept: the wipe day decides what goes');
-  // Gemini's rules, restoring, AI switches: who may do what.
+  // Rico's rules, restoring, AI switches: who may do what.
   reset();
   tables.app_rico_rules = [];
   assert.equal((await call('rico-rules', { rule: 'Never order fish on Friday' })).status, 200);
@@ -725,7 +725,7 @@ try {
   assert.equal(tables.app_rico_rules.length, 1, 'are not saved twice');
   assert.equal((await call('rico-rules', { rule: 'My PIN is 111111' })).status, 422, 'a PIN is never kept');
   assert.equal(tables.app_rico_rules[0].source, 'taught');
-  // Gemini's routines: checked, each person's own, and no kind that sends anything.
+  // Rico's routines: checked, each person's own, and no kind that sends anything.
   tables.app_rico_routines = [];
   assert.equal((await call('rico-routines', { kind: 'remind', text: 'Do the transfers', time: '09:00' })).status, 200);
   assert.equal(tables.app_rico_routines[0].account, 'rozha');
@@ -757,12 +757,12 @@ try {
   assert.equal((await call('admin/ai/groq', { enabled: false }, 'PUT')).status, 403, 'only Rozh switches an AI');
   assert.equal((await call('admin/backups', null, 'GET')).status, 403, 'backups are Rozh\'s');
   assert.equal((await call('admin/backups/restore', { day: '2026-11-01', pin: '123456' })).status, 403);
-  // Gemini's cheer goes only to someone who has Gemini.
+  // Rico's cheer goes only to someone who has Rico.
   for (const [roles, cheers] of [[['send', 'history'], 0], [['send', 'history', 'assistant'], 1]]) {
     reset(); saved = true;
     tables.app_sessions[0].account = 'yunis'; tables.app_devices[0].account = 'yunis'; tables.app_sessions[0].app_accounts = { roles };
     assert.equal((await call('orders', { id: 'order-cheer', date: new Date().toISOString(), entries: [{ supplierId: 'supplier', items: [{ itemId: 'tomato', name: 'Tomatoes', unit: 'kg', qty: 5 }] }] })).status, 200);
-    assert.equal(tables.app_rico_inbox.filter(r => r.account === 'yunis').length, cheers, roles.join() + ': Gemini cheer');
+    assert.equal(tables.app_rico_inbox.filter(r => r.account === 'yunis').length, cheers, roles.join() + ': Rico cheer');
   }
   reset();
   assert.equal((await call('items/tomato', { created_at: 'x', only: ['created_at'] }, 'PUT')).status, 400, 'unknown fields are refused');
@@ -851,21 +851,21 @@ try {
   assert.equal(tables.app_recipes[0].category_id,cid,'a category name from an older app finds its row');
   // app_recipes.archived is retired (stage 1): an older app may still send it and is not refused, and the API no longer writes it.
   assert.equal('archived' in tables.app_recipes[0],false,'archived is not written');
-  assert.equal((await call('recipes/00000000-0000-4000-8000-000000000019',{...recipe,data:{...recipe.data,category:'Juices'}},'PUT')).status,422,'a category not on the list is refused: only Gemini makes them');
+  assert.equal((await call('recipes/00000000-0000-4000-8000-000000000019',{...recipe,data:{...recipe.data,category:'Juices'}},'PUT')).status,422,'a category not on the list is refused: only Rico makes them');
   tables.app_recipes[0].version=1;
   assert.equal((await call('recipes/'+rid,{...recipe,version:1,data:{...recipe.data,category:cid}},'PUT')).status,200);
   assert.equal((await call('recipes/'+rid,{...recipe,version:1},'PUT')).status,409,'stale version cannot overwrite');
   assert.equal((await call('recipes/'+rid,{...recipe,version:2,archived:'yes'},'PUT')).status,200,'any archived value from an older app is ignored');
   assert.equal('archived' in tables.app_recipes[0],false);tables.app_recipes[0].version=2;
   assert.equal((await call('recipes/'+rid,{...recipe,version:2,data:{...recipe.data,lines:[{ingredient:iid,qty:-1,unit:'pcs'}]}},'PUT')).status,422);
-  // Gemini reads the recipe book with the same cost rules and rounding as the app.
+  // Rico reads the recipe book with the same cost rules and rounding as the app.
   tables.app_rr_invoices=[{entry_date:'2026-11-10',read_at:'2026-11-10T10:00:00Z',invoice_number:'1',supplier_name:'Farm',currency:'IQD',lines:[{item:'Eggs',unit:'pcs',unit_cost:1060}]}];
   const ricoList=await ricoRecipes(db,{});assert.deepEqual(ricoList.recipes.map(r=>[r.name,r.category,r.cost_to_make_iqd,r.menu_price_iqd,r.profit_iqd]),[['Cake','Cakes',2000,9000,7000]],'2 eggs at 1,060 = 2,120, shown as 2,000');
   const ricoRead=await ricoRecipes(db,{action:'read',recipe:'cak'});assert.equal(ricoRead.name,'Cake');assert.equal(ricoRead.exact_cost_iqd,2120);assert.deepEqual(ricoRead.steps,['Mix']);
   assert.equal(ricoRead.ingredients[0].line_cost_iqd,2120);assert.equal(ricoRead.ingredients[0].last_price.supplier,'Farm');assert.deepEqual(ricoRead.ingredients[0].last_price.price_per_unit,['1 piece = 1060 IQD']);
   tables.app_rr_invoices=[];
   const ricoMissing=await ricoRecipes(db,{action:'read',recipe:'Cake'});assert.equal(ricoMissing.cost_to_make_iqd,null);assert.equal(ricoMissing.profit_iqd,null);assert.match(ricoMissing.no_cost_because[0],/Eggs: no price yet/);
-  // Gemini gives the real reason, not "no price yet", for a stock item gone from Ricotta Restaurant, a deleted item or a bought-in unit.
+  // Rico gives the real reason, not "no price yet", for a stock item gone from Ricotta Restaurant, a deleted item or a bought-in unit.
   {const lines=[{name:'A',status:'gone'},{name:'B',status:'link'},{name:'C',status:'buyUnit'},{name:'D',status:'price'}];
    assert.deepEqual(costWords({complete:false,lines,problems:lines}).no_cost_because.map(s=>s.replace(/^\w: /,'').slice(0,12)),['its stock it','the item was','the unit it ','no price yet']);}
   // Only what the simple form has is kept: old fields (servings, times, draft or ready) are dropped, never required.
@@ -896,4 +896,4 @@ try {
   assert.equal((await call('settings',{key:'recipeAlerts',value:false},'PUT')).status,200,'Ahmad can turn recipe alerts off');
   reset();tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';tables.app_sessions[0].app_accounts={roles:[]};assert.equal((await call('recipes',null,'GET')).status,403,'Yunis needs Recipes access');
 } finally { console.error = mute; }
-console.log('Backend API smoke: PASS (fail-closed login, session persistence, atomic orders, strict quantities, subscription ownership, Admin PIN change, live change signals, locked Transfers, retired endpoints, edits that change only the fields they name, usage batches, redacted problem reports, real signed-in devices, History and Record roles in the start-up data, Gemini safety steps (approval by a person on the photo seen, Save and Move it once, retry keeps the earlier press, transfer approval setting respected), 503 when the session check cannot run)');
+console.log('Backend API smoke: PASS (fail-closed login, session persistence, atomic orders, strict quantities, subscription ownership, Admin PIN change, live change signals, locked Transfers, retired endpoints, edits that change only the fields they name, usage batches, redacted problem reports, real signed-in devices, History and Record roles in the start-up data, Rico safety steps (approval by a person on the photo seen, Save and Move it once, retry keeps the earlier press, transfer approval setting respected), 503 when the session check cannot run)');

@@ -196,12 +196,12 @@ const chat = async (content = 'Hello', lang = 'en') => {
 };
 
 const geminiEvents = await chat();
-assert.deepEqual(geminiEvents.map(e => e.type), ['status', 'proposal', 'text', 'text', 'done'], 'Gemini has no moods: a stray mood tag is dropped, no mood event');
+assert.deepEqual(geminiEvents.map(e => e.type), ['status', 'proposal', 'text', 'text', 'done'], 'Rico has no moods: a stray mood tag is dropped, no mood event');
 assert.equal(geminiEvents.filter(e => e.type === 'text').map(e => e.text).join(''), '\n\nAll set.', 'the mood tag never reaches the text');
 assert.equal(geminiEvents[1].proposal.kind, 'open');
 assert.equal(requests[0].body.tools[0].functionDeclarations.some(t => t.name === 'open_screen'), true);
 assert.equal(requests[0].body.generationConfig.thinkingConfig.thinkingLevel, 'minimal');
-assert.match(requests[0].body.systemInstruction.parts[0].text, /You are Gemini/);
+assert.match(requests[0].body.systemInstruction.parts[0].text, /You are Rico/);
 assert.match(requests[0].body.systemInstruction.parts[0].text, /Talking to: Rozh/);
 assert.equal(requests[1].body.contents[1].parts[0].thoughtSignature, 'keep-this');
 assert.equal(requests[1].body.contents[2].role, 'user');
@@ -214,7 +214,7 @@ for(const quickAction of ['prepare_order','add_item','late_orders','check_order'
   const response = await handleChat(db, session, { messages: [{role:'user',content:'Shortcut'}], lang:'en', quickAction }, {}, new AbortController().signal);
   assert.deepEqual((await response.text()).trim().split('\n').map(JSON.parse).map(e=>e.type), ['text','done'], quickAction);
 }
-assert.equal(requests.length, beforeQuick, 'quick suggestions do not call Gemini');
+assert.equal(requests.length, beforeQuick, 'quick suggestions do not call Rico');
 emptyReply = true;
 assert.deepEqual((await chat()).map(e=>e.type), ['error','done'], 'empty MAX_TOKENS produces a visible failure');
 emptyReply = false;
@@ -239,7 +239,7 @@ assert.equal(strayEvents.filter(e => e.type === 'text').map(e => e.text).join(''
 groqReply = null;
 strongModelMissing = true; geminiTurn = 1;
 const beforeKurdish = requests.length;
-const kurdishEvents = await chat('سڵاو Gemini', 'en');
+const kurdishEvents = await chat('سڵاو ریکۆ', 'en');
 assert.equal(kurdishEvents.filter(e => e.type === 'text').map(e => e.text).join(''), 'All set.');
 assert.deepEqual(requests.slice(beforeKurdish).map(r => r.url.match(/models\/([^:]+)/)?.[1] ?? 'groq'), ['gemini-3.5-flash', 'gemini-3.5-flash-lite'], 'Kurdish goes to Gemini first, and to flash-lite if the stronger model is missing');
 assert.match(requests.at(-1).body.systemInstruction.parts[0].text, /KURDISH \(SORANI\)/);
@@ -268,7 +268,7 @@ assert.deepEqual(usage.at(-1).attempts.map(t => [t.provider, t.answered, t.outco
 assert.equal(requests.slice(beforeHalfway).some(r => r.url.includes('streamGenerateContent')), false, 'no second model starts the reply again');
 groqTurn = 0; groqTool = 'list_suppliers'; geminiTurn = 1; const beforeLookup = requests.length;
 const lookupEvents = await chat();
-assert.deepEqual(lookupEvents.map(e => e.type), ['status', 'text', 'done'], 'after a lookup with nothing on screen, Gemini still answers');
+assert.deepEqual(lookupEvents.map(e => e.type), ['status', 'text', 'done'], 'after a lookup with nothing on screen, Rico still answers');
 assert.equal(requests.slice(beforeLookup).some(r => r.url.includes('streamGenerateContent')), true);
 groqSecondTurnDown = false; groqTool = 'open_screen';
 
@@ -283,8 +283,8 @@ assert.equal(haikuCalls.length, 2, 'Haiku did the tool round itself; no other AI
 assert.equal(haikuCalls[0].body.model, 'claude-haiku-5-5');
 assert.equal(haikuCalls[0].body.output_config.effort, 'medium', 'Haiku thinks a little before chaining tools');
 assert.equal('temperature' in haikuCalls[0].body, false);
-assert.deepEqual(haikuCalls[0].body.system[0].cache_control, { type: 'ephemeral' }, 'Gemini\'s manual is cached');
-assert.match(haikuCalls[0].body.system[0].text, /You are Gemini/);
+assert.deepEqual(haikuCalls[0].body.system[0].cache_control, { type: 'ephemeral' }, 'Rico\'s manual is cached');
+assert.match(haikuCalls[0].body.system[0].text, /You are Rico/);
 assert.equal(haikuCalls[0].body.tools.some(t => t.name === 'open_screen' && t.input_schema), true);
 const turnBack = haikuCalls[1].body.messages;
 assert.deepEqual(turnBack.at(-2).content[0], { type: 'thinking', thinking: 'Open the order.', signature: 'sig-1' }, 'thinking goes back unchanged');
@@ -331,7 +331,7 @@ const photoChat = async (image, content = 'What is on this price list?') => (awa
 assert.deepEqual(Object.keys(ai.brains[0]).sort(), ['at', 'calls', 'connected', 'enabled', 'id', 'input', 'output', 'state'], 'no keys and no bill go to the app');
 assert.equal(JSON.stringify(ai).includes('sk-ant') || JSON.stringify(ai).includes('gsk_'), false, 'keys never go back to the app');
 
-// Gemini orders by himself (TEST): usual amounts plus the ones Rozh named, sent by WhatsApp only to her number.
+// Rico orders by himself (TEST): usual amounts plus the ones Rozh named, sent by WhatsApp only to her number.
 const ago = m => new Date(Date.now() - m * 60000).toISOString();
 kitchen = {
   app_suppliers: [{ id: 'sup-bakery', name: 'Bakery', phone: '', reminder: null }, { id: 'sup-veg', name: 'Vegetables', phone: '', reminder: null }],
@@ -344,12 +344,12 @@ kitchen = {
 };
 const orderTool = input => { anthropicTurn = 0; anthropicTool = { name: 'send_test_order', json: [JSON.stringify(input)] }; };
 orderTool({ suppliers: ['Bakery'], items: [{ item_id: 'it-toast', qty: 2 }], language: 'en' });
-await chat('Gemini, order from the bakery, and 2 toast bread');
+await chat('Rico, order from the bakery, and 2 toast bread');
 assert.equal(whatsappCalls.length, 0, 'nothing is sent before WhatsApp is set up');
 assert.equal(ricoOrders.length, 0);
 environment.set('WHATSAPP_TOKEN', 'EAA' + 'T'.repeat(40)); environment.set('WHATSAPP_PHONE_ID', '1370871979449071'); environment.set('WHATSAPP_TEST_TO', '+964 750 000 0000');
 orderTool({ suppliers: ['Bakery'], items: [{ item_id: 'it-toast', qty: 2 }], language: 'en' });
-const sentEvents = await chat('Gemini, order from the bakery, and 2 toast bread');
+const sentEvents = await chat('Rico, order from the bakery, and 2 toast bread');
 assert.equal(sentEvents.some(e => e.type === 'status' && e.tool === 'send_test_order'), true);
 assert.equal(whatsappCalls.length, 1);
 assert.equal(whatsappCalls[0].url, 'https://graph.facebook.com/v26.0/1370871979449071/messages');
@@ -367,7 +367,7 @@ assert.deepEqual(toolResult.results[0].lines, ['Burger bread: 24 piece', 'Toast 
 assert.match(toolResult.note, /only to Rozh's own WhatsApp/);
 whatsappWindowClosed = true;
 orderTool({ suppliers: ['Vegetables', 'Bakery'], items: [{ item_id: 'it-tomato', qty: 5 }, { item_id: 'it-burger', qty: 0 }] });
-await chat('Gemini, send tomatoes 5 and the bakery order yourself');
+await chat('Rico, send tomatoes 5 and the bakery order yourself');
 assert.equal(whatsappCalls.length, 2, 'a closed WhatsApp window stops the rest');
 assert.equal(whatsappCalls[1].body.text.body, '[TEST] Vegetables\nNew order from Ricotta:\n• Tomato: 5 kg');
 assert.deepEqual([ricoOrders[1].status, ricoOrders[1].error, ricoOrders[1].reason], ['failed', 'window_closed', 'the amounts Rozh named']);
@@ -375,24 +375,24 @@ whatsappWindowClosed = false;
 orderTool({ suppliers: ['Bakery'] });
 const yunisChat = await handleChat(db, { id: 'y', account: 'yunis', deviceId: null }, { messages: [{ role: 'user', content: 'order bakery' }], lang: 'en' }, {}, new AbortController().signal);
 await yunisChat.text();
-assert.equal(whatsappCalls.length, 2, 'Yunis cannot make Gemini send');
+assert.equal(whatsappCalls.length, 2, 'Yunis cannot make Rico send');
 const lastToolResult = () => JSON.parse(requests.filter(r => r.url === 'https://api.anthropic.com/v1/messages').at(-1).body.messages.at(-1).content[0].content);
 // F09: the same order again within 15 minutes returns the earlier result; no second message.
 orderTool({ suppliers: ['Bakery'], items: [{ item_id: 'it-toast', qty: 2 }], language: 'en' });
-await chat('Gemini, order from the bakery, and 2 toast bread');
+await chat('Rico, order from the bakery, and 2 toast bread');
 assert.equal(whatsappCalls.length, 2, 'a repeated order is not sent twice');
 assert.equal(lastToolResult().results[0].status, 'already_sent');
 // F09: once a message went out, a failing AI is not replaced by a backup that would send it again.
 // One overloaded answer is asked again and the reply finishes (no backup, no error).
 orderTool({ suppliers: ['Vegetables'], items: [{ item_id: 'it-tomato', qty: 3 }] }); anthropicSecondTurnDown = 1;
-const blip = await chat('Gemini, send 3 tomatoes yourself');
+const blip = await chat('Rico, send 3 tomatoes yourself');
 assert.equal(anthropicSecondTurnDown, 0);
 assert.equal(blip.some(e => e.type === 'error'), false, 'a single overloaded answer is retried');
-assert.ok(blip.some(e => e.type === 'text'), 'and Gemini still answers');
+assert.ok(blip.some(e => e.type === 'text'), 'and Rico still answers');
 assert.equal(whatsappCalls.length, 3);
 orderTool({ suppliers: ['Vegetables'], items: [{ item_id: 'it-tomato', qty: 4 }] }); anthropicSecondTurnDown = 2;
 const beforeFallback = requests.length;
-const afterSend = await chat('Gemini, send 4 tomatoes yourself');
+const afterSend = await chat('Rico, send 4 tomatoes yourself');
 anthropicSecondTurnDown = 0;
 assert.equal(whatsappCalls.length, 4);
 assert.equal(requests.slice(beforeFallback).some(r => !['api.anthropic.com', 'graph.facebook.com'].includes(new URL(r.url).hostname)), false, 'no backup AI starts the reply again');
@@ -469,7 +469,7 @@ assert.equal(requests.slice(beforeNoHaiku).some(r => new URL(r.url).hostname ===
   assert.equal(g.contents[0].parts.length, 1);
 }
 
-// F01: Gemini follows the same roles. Without History he can't read or reveal past orders (tools and the
+// F01: Rico follows the same roles. Without History he can't read or reveal past orders (tools and the
 // instant answers alike); without Record, no change log.
 {
   const noHistory = { id: 'y2', account: 'yunis', deviceId: null, roles: ['assistant'] };
@@ -481,13 +481,13 @@ assert.equal(requests.slice(beforeNoHaiku).some(r => new URL(r.url).hostname ===
   const world = await _internals.loadWorld(db, noHistory);
   assert.equal(world.can.history, false); assert.equal(world.can.record, false);
   assert.deepEqual(world.months, []); assert.deepEqual(world.activity, []);
-  assert.equal(world.history.every(o => o.lines.every(l => l.itemId === '' && l.qty === 0)), true, 'no items or amounts reach Gemini');
+  assert.equal(world.history.every(o => o.lines.every(l => l.itemId === '' && l.qty === 0)), true, 'no items or amounts reach Rico');
   assert.equal((await _internals.runTool(db, world, 'order_history', {}, () => {}, false)).error, 'no_access');
   assert.equal((await _internals.runTool(db, world, 'recent_changes', {}, () => {}, false)).error, 'no_access');
   const full = await _internals.loadWorld(db, { id: 'r', account: 'rozha', deviceId: null });
   assert.equal(full.can.history && full.can.record, true);
 }
-// Ahmad's Gemini is the recipe book only: no ordering, catalog, stock or invoice tools, whatever the model asks.
+// Ahmad's Rico is the recipe book only: no ordering, catalog, stock or invoice tools, whatever the model asks.
 {
   const ahmad = await _internals.loadWorld(db, { id: 'a', account: 'ahmad', deviceId: null, roles: ['assistant'] });
   assert.equal(ahmad.catalog, false); assert.equal(ahmad.can.recipes, true);
@@ -497,7 +497,7 @@ assert.equal(requests.slice(beforeNoHaiku).some(r => new URL(r.url).hostname ===
   assert.equal(yunis.can.recipes, false);
   assert.equal((await _internals.runTool(db, yunis, 'recipes', {}, () => {}, false)).error, 'no_access', 'Yunis needs Recipes access');
   assert.ok(_internals.TOOLS.some(t => t.name === 'recipes'));
-  assert.match(_internals.MANUAL, /Ahmad \(who runs the minibar/); assert.ok(_internals.TOOLS.some(t => t.name === 'minibar_stock'), 'Gemini reads Ahmad\'s minibar stock');
+  assert.match(_internals.MANUAL, /Ahmad \(who runs the minibar/); assert.ok(_internals.TOOLS.some(t => t.name === 'minibar_stock'), 'Rico reads Ahmad\'s minibar stock');
 }
 
 // Chat shows a task as a card: nothing is saved or changed until the person taps Save.

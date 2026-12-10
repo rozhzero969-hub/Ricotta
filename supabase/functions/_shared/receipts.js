@@ -1,4 +1,4 @@
-/* Receipts for Ricotta Restaurant: one set of rules for the app, the API and Gemini on the Mac, so a
+/* Receipts for Ricotta Restaurant: one set of rules for the app, the API and Rico on the Mac, so a
    receipt is checked the same way everywhere. Names are compared exactly as Ricotta Restaurant writes
    them (its Kurdish and Arabic letters, double spaces and digits included); search uses RicottaSearch. */
 (function () {
@@ -60,7 +60,7 @@
     return { items: itemsRounded, delivery, total: itemsRounded + delivery, iqd: itemsRounded + delivery };
   }
   /* Everything wrong with a receipt (errors: it cannot be sent) and everything unusual about it
-     (warnings: it can be sent once someone has looked). `catalog` is what Gemini read from Ricotta
+     (warnings: it can be sent once someone has looked). `catalog` is what Rico read from Ricotta
      Restaurant; `limits` the Settings limits; `last` the last price per "item|unit|currency". */
   function check(r, catalog, limits, last) {
     const errors = [], warnings = [];

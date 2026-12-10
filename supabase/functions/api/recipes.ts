@@ -6,7 +6,7 @@
 //                                          overwriting another's edits). data: {category, price, lines,
 //                                          steps, notes}; nothing else is needed or kept. category is
 //                                          the id of one of the prepared categories (or empty): a recipe
-//                                          never makes a category. They are made by asking Gemini
+//                                          never makes a category. They are made by asking Rico
 //                                          (recipe-categories.ts), and GET recipes lists them
 //   DELETE recipes/:id                     one recipe and its photos, for good
 //   PUT    recipe-ingredients/:id          {name, stock_item, unit, category, version} an ingredient,
@@ -39,7 +39,7 @@ async function audit(c: Ctx, action: "add" | "edit" | "delete", type: "recipe" |
     if (error) console.error("recipe_audit_failed");
   } catch { console.error("recipe_audit_failed"); }
 }
-/* Moving recipes to another category (2026-12-08, Rozh): dragged in the app or asked of Gemini.
+/* Moving recipes to another category (2026-12-08, Rozh): dragged in the app or asked of Rico.
    Only the category changes, so the version stays and a recipe open on another phone keeps saving. One
    Record line for each recipe that really moved. categoryId null: no category. */
 export async function moveRecipes(db: any, account: string, device: string | null, ids: string[], categoryId: string | null) {
@@ -96,8 +96,8 @@ export async function loadCategories(db: any) {
 
 /* Everything a recipe's cost needs, read once: the recipes, their categories, ingredients, units,
    Ricotta Restaurant's items, the invoices kept (the last 60 days) and the low stock levels. */
-/* The invoices for the last prices (about 500 KB with their lines). They change only when Cloud Gemini
-   or Gemini on the Mac saves or removes some (every 15 minutes at most), and every save sets read_at, so
+/* The invoices for the last prices (about 500 KB with their lines). They change only when Cloud Rico
+   or Rico on the Mac saves or removes some (every 15 minutes at most), and every save sets read_at, so
    the newest read_at and the count (a few bytes) say whether the copy this server keeps is still the
    same (kept.ts). Same {data, error} answer as the database's. */
 function bookInvoices(db: any) {
@@ -250,7 +250,7 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
     if (ingredients.error || units.error || cats.error) return fail("load_failed", 503);
     // The category is one of the prepared ones, by its id. One deleted a moment ago leaves the recipe
     // without a category; a name is still understood (an app from before this update sends names), but
-    // a name that is not on the list is refused: categories are only made by asking Gemini.
+    // a name that is not on the list is refused: categories are only made by asking Rico.
     const want = category.trim();
     const cat = !want ? null : (cats.data ?? []).find((x: any) => x.id === want) ?? (uuid(want) ? null : (cats.data ?? []).find((x: any) => String(x.name).toLowerCase() === want.toLowerCase()));
     if (cat === undefined) return fail("unknown_category", 422);
@@ -330,12 +330,12 @@ export async function recipesRoute(c: Ctx, M: string, path: string, b: any) {
   return fail("not_found", 404);
 }
 
-/* Gemini's read tool for the recipe book (assistant.ts, tool "recipes"): the list, or one recipe with its
+/* Rico's read tool for the recipe book (assistant.ts, tool "recipes"): the list, or one recipe with its
    ingredients, amounts, steps, notes, category, menu price and cost, by the same rules and rounding as
    the Recipes tab. Only recipe data: no stock amounts, orders or invoices beyond the last price each
    ingredient's cost comes from. */
 const unitWords: Record<string, string> = { kg: "1 kg", g: "1 g", l: "1 L", ml: "1 ml", piece: "1 piece" };
-/* Why a line has no cost, in Gemini's words (the same reasons the Recipes tab gives, recipeWhy). */
+/* Why a line has no cost, in Rico's words (the same reasons the Recipes tab gives, recipeWhy). */
 const WHY: Record<string, string> = {
   amount: "no amount written",
   unit: "its unit can't be turned into the stock item's unit",
@@ -396,7 +396,7 @@ export async function ricoRecipes(db: any, a: any) {
     exact_cost_iqd: c.total, ...costWords(c), last_edited: r.updated_at, rules };
 }
 
-/* Gemini chooses how items are measured (2026-12-08, Rozh): a card lists each item with its
+/* Rico chooses how items are measured (2026-12-08, Rozh): a card lists each item with its
    unit now and the one suggested (and a weight per ml when it is used by volume but bought by weight).
    The person ticks the ones to keep and saves; nothing changes before that. Units come only from Manage,
    and only one the item's stock item can be measured in is accepted. */

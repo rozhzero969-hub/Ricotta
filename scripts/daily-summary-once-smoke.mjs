@@ -1,6 +1,6 @@
 // The evening check on Telegram (telegram.ts dailySummary) goes out once a day: two asks at the same
-// moment (Gemini asking again after a lost answer) send one message; when Telegram refuses it, the day is
-// given back and the next ask sends it; after it was sent, a restarted Gemini asking again gets "already".
+// moment (Rico asking again after a lost answer) send one message; when Telegram refuses it, the day is
+// given back and the next ask sends it; after it was sent, a restarted Rico asking again gets "already".
 import assert from 'node:assert/strict';
 globalThis.Deno = { env: { get: (k) => (k === 'TELEGRAM_BOT_TOKEN' ? 'fixture-not-a-telegram-token-0000' : undefined) } };
 const { dailySummary } = await import('../supabase/functions/api/telegram.ts');
@@ -30,13 +30,13 @@ const from = (t) => {
   return q;
 };
 const db = { from };
-// Two asks at once (the first's answer is slow, so Gemini asked again): one message.
+// Two asks at once (the first's answer is slow, so Rico asked again): one message.
 slow = 50;
 const [a, b] = await Promise.all([dailySummary(db), dailySummary(db)]);
 slow = 0;
 assert.equal(sent, 1, 'two asks at once: one message');
 assert.deepEqual([a.sent, b.sent].sort(), [false, true]);
-// Asked again later (a restarted Gemini): already sent today.
+// Asked again later (a restarted Rico): already sent today.
 assert.equal((await dailySummary(db)).already, true);
 assert.equal(sent, 1);
 // Telegram refuses it: the day is given back, so the next ask sends it.

@@ -1,5 +1,5 @@
 /* Transfers between storages in Ricotta Restaurant: one set of rules for the app, the API, the
-   Telegram bot and Gemini on the Mac. Items, units and storages are named exactly as Ricotta Restaurant
+   Telegram bot and Rico on the Mac. Items, units and storages are named exactly as Ricotta Restaurant
    writes them. Stock is kept there per storage in the item's base unit (grams, pieces...); an item
    is counted in its "counting" unit (کیلۆ, سیت...), which is what "available" shows. */
 (function () {
@@ -74,7 +74,7 @@
       // The same item on two lines is normal (someone came back for more): no warning, the
       // lines are added together for the stock check below.
       if (!seen.has(l.item)) seen.set(l.item, n);
-      // The usual amount: from Ricotta Restaurant's own record of the last weeks (Gemini reads it once a
+      // The usual amount: from Ricotta Restaurant's own record of the last weeks (Rico reads it once a
       // day) when there are enough moves of this item, otherwise from the transfers made here.
       // Asked only when it is both 3 times the usual and more than anything moved in those weeks, so a
       // big but normal day doesn't ask (tested on a real 24-item transfer: no questions).

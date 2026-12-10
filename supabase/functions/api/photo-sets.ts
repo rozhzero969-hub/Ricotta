@@ -1,4 +1,4 @@
-// Gemini's photos of a receipt or transfer, shared by receipts.ts and transfers.ts.
+// Rico's photos of a receipt or transfer, shared by receipts.ts and transfers.ts.
 //
 // A long form comes as several pages, top to bottom. Each page says which set it belongs to, its place
 // (page 1..pages) and its own upload id (op). A person may approve only once every page of the newest

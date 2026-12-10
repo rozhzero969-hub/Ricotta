@@ -1,6 +1,6 @@
 // One-time setup on Rozh's Mac: `node helper/setup.mjs`.
 // Asks for the Ricotta Restaurant sign-in (typed by Rozh, never shown) and keeps it in the Keychain,
-// makes Gemini's own API token, keeps it in the Keychain and gives it to the Ricotta Orders API as the
+// makes Rico's own API token, keeps it in the Keychain and gives it to the Ricotta Orders API as the
 // RICO_HELPER_TOKEN secret (with the Supabase command line, which must already be signed in).
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -18,8 +18,8 @@ function ask(question, hidden = false) {
   });
 }
 
-// `node helper/setup.mjs --launcher`: installs Gemini's launcher, which macOS starts at every login, so the
-// Start Gemini, Practice mode and Stop Gemini buttons in the app and on Telegram work without Terminal.
+// `node helper/setup.mjs --launcher`: installs Rico's launcher, which macOS starts at every login, so the
+// Start Rico, Practice mode and Stop Rico buttons in the app and on Telegram work without Terminal.
 if (process.argv.includes("--launcher")) {
   const { writeFileSync, mkdirSync, realpathSync } = await import("node:fs");
   const { dirname, join } = await import("node:path");
@@ -44,10 +44,10 @@ if (process.argv.includes("--launcher")) {
   const uid = process.getuid();
   try { execFileSync("/bin/launchctl", ["bootout", `gui/${uid}`, plist], { stdio: "ignore" }); } catch {}
   execFileSync("/bin/launchctl", ["bootstrap", `gui/${uid}`, plist], { stdio: "ignore" });
-  console.log("Gemini's launcher is installed and running. It starts by itself whenever you log in.\nUse Start Gemini, Practice mode and Stop Gemini in the app's Receipts tab or in Telegram.");
+  console.log("Rico's launcher is installed and running. It starts by itself whenever you log in.\nUse Start Rico, Practice mode and Stop Rico in the app's Receipts tab or in Telegram.");
   process.exit(0);
 }
-console.log("Gemini setup. What you type for the password and PIN is not shown and is kept only in this Mac's Keychain.\n");
+console.log("Rico setup. What you type for the password and PIN is not shown and is kept only in this Mac's Keychain.\n");
 const user = await ask("Ricotta Restaurant username: ");
 const pass = await ask("Ricotta Restaurant password: ", true);
 const pin = await ask("Ricotta Restaurant PIN (Enter to skip): ", true);
@@ -59,9 +59,9 @@ if (pin) saveSecret("rr-pin", pin);
 if (!readSecret("helper-token") || process.argv.includes("--new-token")) {
   const token = randomBytes(32).toString("hex");
   const cli = [`${homedir()}/.local/bin/supabase`, "/opt/homebrew/bin/supabase", "/usr/local/bin/supabase"].find((p) => existsSync(p));
-  if (!cli) { console.log("The Supabase command line was not found, so Gemini's token could not be sent. Nothing changed."); process.exit(1); }
+  if (!cli) { console.log("The Supabase command line was not found, so Rico's token could not be sent. Nothing changed."); process.exit(1); }
   execFileSync(cli, ["secrets", "set", `RICO_HELPER_TOKEN=${token}`, "--project-ref", PROJECT], { stdio: "ignore" });
   saveSecret("helper-token", token);
-  console.log("Gemini's token is made and sent to Ricotta Orders.");
+  console.log("Rico's token is made and sent to Ricotta Orders.");
 }
-console.log("Done. Start Gemini with: node helper/rico-helper.mjs");
+console.log("Done. Start Rico with: node helper/rico-helper.mjs");

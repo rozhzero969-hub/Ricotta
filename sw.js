@@ -139,8 +139,9 @@ self.addEventListener('push', event => {
   const icon = 'icon-192.png';
   const title = data.title || 'Ricotta Orders';
   const supplierId = data.supplierId || '';
-  /* Some messages belong to a screen: 'history' (save the month), 'admin' (a new device signed in). */
-  const view = data.view === 'history' || data.view === 'admin' ? data.view : '';
+  /* Some messages belong to a screen: 'history' (save the month), 'admin' (a new device signed in),
+     'order' (someone asked you to order items), 'assistant' (a message from someone). */
+  const view = ['history', 'admin', 'order', 'assistant', 'recipes'].includes(data.view) ? data.view : '';
 
   event.waitUntil((async () => {
     try {
@@ -156,7 +157,7 @@ self.addEventListener('push', event => {
     } catch (e) {
       await self.registration.showNotification(title, { body: data.body || '', data: { kind, supplierId, view } });
     }
-    /* The red number on the app icon: one of Gemini's warnings adds one while the app is closed.
+    /* The red number on the app icon: one of Rico's warnings adds one while the app is closed.
        The app sets the exact number again whenever it is opened. */
     if (kind === 'assistant' && self.navigator && self.navigator.setAppBadge) {
       try {

@@ -1,4 +1,4 @@
-/* Transfers show what is really left in a storage: the stock Gemini read, less what other transfers are
+/* Transfers show what is really left in a storage: the stock Rico read, less what other transfers are
    already taking (sent and waiting, being moved, or moved after the stock was read), and on a form, less
    the same item on the lines above (10 kg, 3 kg on item 1: item 2 shows 7 kg).
    Run: node scripts/transfer-left-smoke.cjs */
@@ -15,7 +15,7 @@ assert.equal(ctx.tfLeftForLine(carrot, form, 0), kg(10), 'item 1 sees all 10 kg'
 assert.equal(ctx.tfLeftForLine(carrot, form, 1), kg(7), 'item 2 sees 7 kg after 3 kg on item 1');
 const list = ctx.tf.data.transfers;
 list.push({id:'a', from:'Main Storage', status:'queued', lines:[line(5)]});
-assert.equal(ctx.tfLeft(carrot, 'Main Storage', 'form'), kg(5), 'a sent transfer waiting for Gemini takes its 5 kg');
+assert.equal(ctx.tfLeft(carrot, 'Main Storage', 'form'), kg(5), 'a sent transfer waiting for Rico takes its 5 kg');
 list.push({id:'b', from:'Main Storage', status:'moved', movedAt:'2026-11-13T07:00:00Z', lines:[line(2)]});
 assert.equal(ctx.tfLeft(carrot, 'Main Storage', 'form'), kg(5), 'one moved before the stock was read is already in it');
 list.push({id:'c', from:'Main Storage', status:'moved', movedAt:'2026-11-13T09:00:00Z', lines:[line(1)]});

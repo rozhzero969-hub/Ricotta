@@ -7,7 +7,7 @@
      online again (storage.js: queueChange, flushOutbox). Until then they say "Will be sent when online".
      One the server refuses (another phone changed the recipe meanwhile) stays on this phone with the
      reason, and the person sends theirs anyway or discards it.
-   - What needs the server right away (sending to Gemini, approving, deletes, Admin, uploads, Check now,
+   - What needs the server right away (sending to Rico, approving, deletes, Admin, uploads, Check now,
      Check all last prices, sign-in) is grayed out while offline; a tap says why.
    - Back online, everything that was on screen is read again by itself.
    Depends on: state, t, esc, toast, render, refreshBlocked, formatIraqDateTime, erbilDate (app.js) and
@@ -58,7 +58,7 @@ function offlineKinds(view){
   if(view === 'manage' || view === 'itemsAdmin' || view === 'order') return ['low'];
   return [];
 }
-/* The line at the top of a screen. Receipts and Transfers have their own (receipts.js), Gemini his own
+/* The line at the top of a screen. Receipts and Transfers have their own (receipts.js), Rico his own
    composer line. */
 function offlineNoteHtml(view){
   if(!state.account || ['receipts', 'transfers', 'assistant'].includes(view)) return '';
@@ -120,9 +120,9 @@ function onOutboxSettled(done, failed){
 /* ---------- Needs the internet ----------
    One list of what is grayed out while offline (and why); a tap on one says so instead of failing. */
 const OFFLINE_BLOCKED = [
-  // Gemini: asking, his photo, and acting on his cards.
+  // Rico: asking, his photo, and acting on his cards.
   ['#ricoSendBtn, #ricoAttachBtn, [data-rico-ask], [data-rico-apply], [data-rico-retry], [data-rico-undo], [data-rico-transfer], [data-routine-ask], [data-rc-ask], [data-rc-ask-cat]', 'offlineRicoNet'],
-  // Receipts, Transfers and Stock: approving, cancelling, Gemini's controls, photos, Check now, limits.
+  // Receipts, Transfers and Stock: approving, cancelling, Rico's controls, photos, Check now, limits.
   ['#rrApprove, #tfApprove, #rrCancel, #tfCancel, #rrRetry, #tfRetry, #rrStop, #rrScan, [data-rr-check], [data-rico], #rrLimEdit, #rrLimStd, #rrTgConnect, #tfAutoSet, [data-rr-photos], [data-tf-photos]', 'offlineNeedsNet'],
   // Recipes: delete, photos, Check all last prices, a category's colour.
   ['#rcDeleteRecipe, [data-rc-photo-add], #rcPrices, [data-rc-color], #rcAlertsRead', 'offlineNeedsNet'],
