@@ -668,7 +668,12 @@ function ricoStarterChips(){
     return [['', q.mbLow, 'reports'], ['', q.mbUp, 'price'], ['', q.mbSell, 'add'], ['', q.mbNoPrice, 'check'], ['', q.mbDaily, 'late'], ...(canOpen('minibar') ? [['', q.mbStock, 'stock']] : [])];
   const receipts = canOpen('receipts'), stock = canOpen('transfers') || canOpen('stock');
   const past = canOpen('history');
+  const shift = [
+    ...(receipts && past ? [['', t('ricoDeliveryStart'), 'check']] : []),
+    ['', t('ricoQuoteStart'), 'price'],
+  ];
   if(isRozha()) return [
+    ...shift,
     ['', q.ownDue, 'late'],
     ...(receipts ? [['', q.ownSpend, 'reports'], ['', q.ownPrices, 'price'], ['', q.ownInvoices, 'history']] : []),
     ...(stock ? [['', q.ownLow, 'stock']] : []),
@@ -678,6 +683,7 @@ function ricoStarterChips(){
     ...(!receipts && !stock && past ? [['prepare_order', q.ordPrepare, 'order'], ['check_order', q.ordCheck, 'check']] : []),
   ];
   return [
+    ...shift,
     ...(past ? [['prepare_order', q.ordPrepare, 'order']] : []),
     ['', q.ordToday, 'late'],
     ['', q.ordLow, 'stock'],
@@ -940,7 +946,7 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="auto">${esc(p.from)} → ${esc(p.to)}</div>${(p.lines||[]).map(l=>`<div class="rico-card-line"><span dir="auto">${esc(l.item)}</span><b dir="auto">${esc(l.qty)} ${esc(l.unit)}</b></div>`).join('')}${(p.warnings||[]).map(x=>`<div class="rico-card-note" dir="auto">${esc(x)}</div>`).join('')}`;
     return ricoCard(NAV_ICONS.transfers, viewLabel('transfers'), body, `<div class="rico-card-actions"><button class="btn btn-primary" data-rico-transfer="${esc(p.transferId)}">${esc(t('ricoOpenScreen')(viewLabel('transfers')))}</button></div>`, p);
   }
-  if(['stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
+  if(['supplier_quotes','stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
   if(p.kind === 'web_sources') return renderRicoSources(p);
   if(p.kind === 'web_photos') return renderRicoWebPhotos(p);
   // A supplier's Call and WhatsApp (contact_supplier). A message is only typed into WhatsApp; the person sends it there.
@@ -1245,6 +1251,10 @@ function renderRicoData(p){
   const rows = Array.isArray(p.rows) ? p.rows : [];
   const more = p.more > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(p.more))}</div>` : '';
   const card = (icon, title, meta, body, foot='')=>`<div class="rico-data" data-card="${esc(p.id)}"><div class="rico-data-head"><span class="rico-card-icon">${icon}</span><span class="rico-data-title" dir="auto">${esc(title)}</span>${meta ? `<small dir="auto">${esc(meta)}</small>` : ''}</div><div class="rico-data-rows">${body}</div>${more}${foot ? `<div class="rico-data-foot">${foot}</div>` : ''}</div>`;
+  if(p.kind === 'supplier_quotes'){
+    const body = p.offers.map(o=>`<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(o.supplier)}<small dir="auto">${esc(ricoNum(o.quantity))} ${esc(p.unit)} · ${esc(ricoNum(o.total))} ${esc(p.currency)}</small></span><b dir="auto">${esc(ricoNum(o.landed_unit_cost))} ${esc(p.currency)} / ${esc(p.unit)}</b></div>`).join('');
+    return card(RICO_TILE_ICONS.price, p.item, '', body);
+  }
   if(p.kind === 'stock_list'){
     if(!canOpen('transfers') && !canOpen('stock')) return '';
     if(p.mode === 'missing_price'){
@@ -1788,7 +1798,7 @@ function ricoHistoryForServer(){
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
       const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
-      content += ['stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
+      content += ['supplier_quotes','stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
     return {role:m.role, content: content.trim() || '…'};

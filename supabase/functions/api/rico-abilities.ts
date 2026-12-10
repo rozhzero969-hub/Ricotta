@@ -1,3 +1,4 @@
+import { compareQuotes, deliveryCheck, shiftTools } from "./rico-shift.ts";
 // More of Gemini's abilities (2026-11-18), used by assistant.ts. Every number is worked out here from real
 // rows; the AI only says it in words.
 //   calculate         exact sums (prices, margins, splits, how much per day), so no number is guessed
@@ -423,6 +424,7 @@ export function dataStateLine(s: any, now = Date.now()) {
 }
 
 export const ABILITY_TOOLS = [
+  ...shiftTools,
   { name: "calculate", description: "Exact arithmetic. Use it for EVERY sum you give that is not already in a tool result: totals, price x amount, cost per portion, margins, percentages, splits, how much per day. Numbers, + - * / ^, brackets and % (\"200 + 10%\" is 220). Several at once with expressions.",
     input_schema: { type: "object", properties: { expression: { type: "string" }, expressions: { type: "array", items: { type: "string" }, description: "Up to 12" } } } },
   { name: "compare_periods", description: "Compares two periods side by side: orders (from History: orders, item lines, per supplier or per item amounts) and spending (every invoice in Ricotta Restaurant: IQD and USD apart, per supplier or item). preset: this_month_vs_last_month (default; this month so far vs the same days of last month, plus last month's whole total), last_month_vs_month_before, last_7_days, last_14_days, last_30_days (each vs the same length before), or custom with a_from, a_to, b_from, b_to. Optional supplier or item filter. Shows a card with Excel and PDF downloads. Use for 'this month vs last month', 'are we spending more', 'did we order more bread than last week'.",
@@ -443,6 +445,12 @@ export const ABILITY_MANUAL = `- Sums: for any number you work out yourself (a t
 
 export async function runAbilityTool(db: any, w: any, name: string, a: any, emit: Emit): Promise<unknown> {
   switch (name) {
+    case "compare_supplier_quotes": {
+      const result = compareQuotes(a);
+      if (result.offers) emit({type:"proposal", proposal:{id:cardId("q"),kind:"supplier_quotes",...result}});
+      return result;
+    }
+    case "delivery_check": return deliveryCheck(w, a);
     case "calculate": return calculate(a);
     case "compare_periods": return await comparePeriods(db, w, a, emit);
     case "item_overview": return await itemOverview(db, w, a);
