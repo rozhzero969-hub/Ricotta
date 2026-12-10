@@ -699,6 +699,7 @@ function ricoHowHelp(){
   const [a, word, b] = t('ricoHowHelp');
   return `${esc(a)}<em>${esc(word)}</em>${esc(b)}`;
 }
+let ricoHomeAt = 0;
 function renderRicoIntro(){
   // A greeting and role-specific quick questions, with icons kept separate from the labels.
   const list = ricoStarterChips();
@@ -710,7 +711,9 @@ function renderRicoIntro(){
   // things need this person, then the short list itself (messages from people, order requests, late
   // orders, Rico's newest note), the message box, and a few quiet questions under it.
   const quiet = !rico.temp && typeof renderRicoQuiet === 'function';
-  return `<div class="rico-intro g-intro q-intro">
+  // The entrance plays once when the home opens, never again when the same screen is drawn again.
+  const enter = Date.now() - ricoHomeAt > 4000; ricoHomeAt = Date.now();
+  return `<div class="rico-intro g-intro q-intro${enter ? ' q-enter' : ''}">
     <div class="rico-hello g-hello q-hello"><span class="g-hero q-mark">${gspark()}</span>${rico.temp ? `<h2 class="g-temp-t">${esc(t('ricoTempChat'))}</h2><p class="g-temp-s">${esc(t('ricoTempSub'))}</p>` : `<h2 class="g-hi q-hi">${esc(ricoGreeting())}</h2><p class="q-sub" id="ricoQuietSub">${esc(quiet ? ricoQuietSub() : '')}</p>`}</div>
     ${quiet ? `<div class="q-wrap" id="ricoQuiet">${renderRicoQuiet()}</div>` : ''}
     <div class="rico-comp-spot" id="ricoCompSpot"></div>

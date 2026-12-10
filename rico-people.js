@@ -5,7 +5,7 @@
      and an update to a connected website. Nothing is sent until the card's button is tapped.
    - Settings > Phone number: a 6-digit code by WhatsApp or SMS links the number.
    - Admin > Connections (Rozh): Google and websites. */
-const orq = {incoming:[], outgoing:[], loaded:false, busy:new Set()};
+const orq = {incoming:[], outgoing:[], loaded:false, busy:new Set(), shown:new Set()};
 const PEOPLE_IDS = ['rozha', 'yunis', 'ahmad'];
 const personName = a=>PEOPLE_IDS.includes(a) ? accountLabel(a) : '';
 const orqRound = n=>Math.round(n * 1000) / 1000;
@@ -34,8 +34,9 @@ function renderOrderRequests(){
       const it = orqLineItem(l), unit = unitLabel(it?.unit || l.unitId);
       return `<li class="${it ? '' : 'off'}"><span dir="auto">${esc(it?.name || l.name)}</span><b><bdi>${esc(ricoNum(l.qty))}</bdi>${unit ? ` <small>${esc(unit)}</small>` : ''}</b></li>`;
     }).join('');
-    const busy = orq.busy.has(r.id);
-    return `<article class="orq-card" data-orq="${esc(r.id)}">
+    const busy = orq.busy.has(r.id), fresh = !orq.shown.has(r.id);
+    orq.shown.add(r.id);
+    return `<article class="orq-card${fresh ? ' enter' : ''}" data-orq="${esc(r.id)}">
       <header class="orq-head"><span class="orq-av" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="orq-who"><b>${esc(t('orqFrom')(name))}</b><small>${esc(timeAgo(r.createdAt))}</small></span>
         <button type="button" class="orq-x" data-orq-act="dismiss" aria-label="${esc(t('orqDismiss'))}" title="${esc(t('orqDismiss'))}" ${busy ? 'disabled' : ''}>${ICON_CLOSE_SM}</button></header>
       <ul class="orq-lines">${lines}</ul>
@@ -415,7 +416,8 @@ function paintNotes(){
   if(!box){ box = document.createElement('div'); box.id = 'screenNotes'; box.className = 'sn-dock'; document.body.appendChild(box); }
   const top = list[0], fresh = !noteSeen(top.id), look = NOTE_LOOKS.includes(top.look) ? top.look : 'hearts';
   const from = personName(top.from) || t('orqSomeone');
-  box.innerHTML = `<div class="sn-card look-${look}${snState.open ? ' open' : ''}${fresh ? ' fresh' : ''}" role="status">
+  const enter = box.dataset.top !== top.id; box.dataset.top = top.id;
+  box.innerHTML = `<div class="sn-card look-${look}${snState.open ? ' open' : ''}${fresh ? ' fresh' : ''}${enter ? ' enter' : ''}" role="status">
     <button type="button" class="sn-face" data-sn-toggle aria-expanded="${snState.open}">
       <span class="sn-art" aria-hidden="true">${noteArt(look)}</span>
       <span class="sn-main"><small>${esc(t('snFrom')(from))}${list.length > 1 ? ` <bdi class="sn-more">+${list.length - 1}</bdi>` : ''}</small><span class="sn-text" dir="auto">${esc(top.text)}</span></span>

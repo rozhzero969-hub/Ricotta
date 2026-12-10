@@ -467,7 +467,8 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.evaluate(()=>typeof openUpdatePopup+typeof showUpdatePopup),'undefinedundefined','the update popup is gone');
     // Rico: moods, inbox, the robot.
     await openView(page,'assistant');
-    assert.equal(await page.locator('.rico-note').count(),1,'Rico\u2019s own message is at the top');
+    assert.equal(await page.locator('.rico-note').count(),0,'Rico\u2019s own notes are not on his home (Rozh, 2026-12-10)');
+    assert.equal(await page.locator('.q-intro .q-hi').count(),1,'the quiet home: a greeting and what needs you');
     assert.equal(await page.locator('.rico-week, .rico-next, .rico-recent').count(),0,'a quiet first screen: a greeting, his message and the shortcuts only');
     assert.ok(await page.locator('.rico-chip').count()>=4,'the shortcuts are small chips');
     assert.equal(await page.locator('#ricoNameForm').count(),0,'Rico never asks for a name');
