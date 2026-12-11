@@ -803,7 +803,7 @@ function peopleApply(people){
   if(!people || typeof people !== 'object') return;
   state.people = Object.fromEntries(PERSON_IDS.filter(a=>people[a]).map(a=>[a, {name:typeof people[a].name === 'string' && people[a].name ? people[a].name : null, photoV:Number(people[a].photoV) || 0}]));
   lset('people', state.people);
-  for(const a of PERSON_IDS) peoplePhotoSync(a);
+  for(const a of PERSON_IDS){ paintAvatars(a); void peoplePhotoSync(a); }
 }
 const peoplePhotoFetching = new Set();
 async function peoplePhotoSync(a){
@@ -813,8 +813,17 @@ async function peoplePhotoSync(a){
   peoplePhotoFetching.add(a);
   try{
     const r = await api('people/' + a + '/photo', {quiet:true});
-    if(r.ok && typeof r.data?.photo === 'string' && r.data.photo.startsWith('data:image/jpeg;base64,')){ lset('photo:' + a, {v:r.data.v || v, data:r.data.photo}); paintAvatars(a); }
-  }finally{ peoplePhotoFetching.delete(a); }
+    const photo = r.data?.photo;
+    if(r.ok && Number(r.data?.v) === v && state.people?.[a]?.photoV === v &&
+      (photo === null || (typeof photo === 'string' && photo.startsWith('data:image/jpeg;base64,')))){
+      // Cache a missing photo at this revision too, so deletions don't require repeat requests.
+      lset('photo:' + a, {v, data:photo});
+      paintAvatars(a);
+    }
+  }finally{
+    peoplePhotoFetching.delete(a);
+    if(state.account && state.people?.[a]?.photoV !== v) void peoplePhotoSync(a);
+  }
 }
 function personPhoto(a){
   const v = state.people?.[a]?.photoV || 0, c = lget('photo:' + a);
@@ -826,7 +835,13 @@ function avatarInner(a){
   return photo ? `<img class="pav-img" src="${esc(photo)}" alt="" draggable="false">` : esc((accountLabel(a) || '?').trim().charAt(0).toUpperCase());
 }
 function paintAvatars(a){
-  document.querySelectorAll(`[data-pav="${a}"]`).forEach(el=>{ el.innerHTML = avatarInner(a); el.classList.toggle('has-photo', !!personPhoto(a)); });
+  const name = accountLabel(a), photo = personPhoto(a), html = avatarInner(a);
+  document.querySelectorAll(`[data-pav="${a}"]`).forEach(el=>{
+    const image = el.querySelector('.pav-img');
+    if(photo ? image?.getAttribute('src') !== photo : image || el.textContent !== name.trim().charAt(0).toUpperCase()) el.innerHTML = html;
+    el.classList.toggle('has-photo', !!photo);
+  });
+  document.querySelectorAll(`[data-person-name="${a}"]`).forEach(el=>{ el.textContent = name; });
 }
 
 /* The Profile page: opened from the photo and name at the top of the account sheet. */
@@ -901,7 +916,7 @@ async function pfSave(body, photoData){
   if(!r.ok || !r.data){ await showAlert(esc(t(r.data?.error === 'invalid_name' ? 'pfNameBad' : r.data?.error === 'invalid_photo' ? 'pfPhotoBad' : r.status === 429 ? 'pmTooMany' : 'saveFailed'))); return false; }
   state.people = {...(state.people || {}), [me]:{name:r.data.name || null, photoV:Number(r.data.photoV) || 0}};
   lset('people', state.people);
-  if('photo' in body) lset('photo:' + me, photoData ? {v:state.people[me].photoV, data:photoData} : null);
+  if('photo' in body) lset('photo:' + me, {v:state.people[me].photoV, data:photoData ?? null});
   paintAvatars(me);
   document.querySelectorAll('.account-btn').forEach(b=>b.setAttribute('aria-label', t('accountMenu')(accountLabel(me))));
   if('name' in body && !document.querySelector('input:focus, textarea:focus')) render();

@@ -522,7 +522,7 @@
     if(!account) return fail('unauthorized', 401);
     let m;
     // Profiles (2026-12-11)
-    const labPeople = ()=>Object.fromEntries(['rozha', 'yunis', 'ahmad'].map(a=>[a, {name:db.profiles?.[a]?.name || null, photoV:db.profiles?.[a]?.photo ? db.profiles[a].v : 0}]));
+    const labPeople = ()=>Object.fromEntries(['rozha', 'yunis', 'ahmad'].map(a=>[a, {name:db.profiles?.[a]?.name || null, photoV:db.profiles?.[a]?.v || 0}]));
     if(method === 'GET' && path === 'people') return json(labPeople());
     if(method === 'GET' && /^people\/(rozha|yunis|ahmad)\/photo$/.test(path)){ const p = db.profiles?.[path.split('/')[1]]; return json({photo:p?.photo || null, v:p?.v || 0}); }
     if(method === 'PUT' && path === 'me/profile'){ db.profiles ||= {}; const p = db.profiles[account] ||= {v:0}; if('name' in body) p.name = body.name || null; if('photo' in body){ p.photo = body.photo; p.v = (p.v || 0) + 1; } save(); return json(labPeople()[account]); }

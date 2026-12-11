@@ -203,8 +203,8 @@ const tfIsPractice = r=> r.status === 'problem' && (r.mode === 'practice' || /^P
 const tfStatusText = r=> tfIsPractice(r) ? t('tfPracticeRun') : r.pendingSend && r.status === 'draft' ? t('rrWaitingToSend') : t('tfStatus_' + r.status);
 function tfLine(r){
   const n = (r.lines || []).filter(l=>l.item).length;
-  return [t('rrItemCount')(n), rrWhen(r.sentAt || r.createdAt), accountLabel(r.by), rrSourceName(r), r.yesterday ? t('tfForYesterday') : '', r.auto ? t('tfNoSecond') : '',
-    r.status === 'problem' ? r.problem || '' : ''].filter(Boolean).join(' · ');
+  return actionMeta([t('rrItemCount')(n), rrWhen(r.sentAt || r.createdAt), rrSourceName(r), r.yesterday ? t('tfForYesterday') : '', r.auto ? t('tfNoSecond') : '',
+    r.status === 'problem' ? r.problem || '' : ''], r.by);
 }
 const tfFiltered = list=> list.filter(r=>tf.filter.src === 'all' || (r.source === 'telegram' ? 'telegram' : 'app') === tf.filter.src);
 /* Under each line: what the To storage usually gets of this item, or that it never gets it. */
@@ -235,7 +235,7 @@ function renderTransfers(){
   return renderTransferEdit();
 }
 const tfRow = r=>`<button type="button" class="rr-row${r.status === 'cancelled' ? ' is-off' : ''}" data-tf-open="${esc(r.id)}">
-  <span class="rr-row-main"><b dir="auto">${esc(tfRoute(r))}</b><small>${esc(tfLine(r))}</small></span>${r.status === 'draft' && !r.pendingSend ? '' : stChip(r, tfStatusText(r))}</button>`;
+  <span class="rr-row-main"><b dir="auto">${esc(tfRoute(r))}</b><small class="action-meta">${tfLine(r)}</small></span>${r.status === 'draft' && !r.pendingSend ? '' : stChip(r, tfStatusText(r))}</button>`;
 function tfBelow(){
   const list = tf.data.transfers.filter(r=>!tfIsPractice(r)), shown = tfFiltered(list), today = tfToday();
   const isToday = r=> erbilDate(new Date(r.sentAt || r.createdAt)) === today;
@@ -1352,10 +1352,10 @@ function renderTransferView(){
     ? `<div class="rr-done"><span class="rr-done-tag">${ICON_CHECK}${esc(t('tfStatus_moved'))}</span><b dir="auto">${esc(tfRoute(r))}</b><small>${esc(r.result && r.result.checked === false ? t('tfNotConfirmed') + (r.result.note ? ': ' + r.result.note : '') : t('tfSeenRecent'))}</small></div>`
     : `<div class="rr-state ${tfIsPractice(r) ? 'practice' : r.status}">${rrRico()}<div><b>${esc(tfStatusText(r))}</b><small>${esc(r.status === 'problem' ? r.problem || '' : t('tfStatusHint_' + r.status))}</small></div></div>`;
   const facts = [[t('tfFrom'), r.from], [t('tfTo'), r.to], [t('tfDay'), tfDayLabel(r.forDay) + (r.yesterday ? ' · ' + t('tfForYesterday') : '')],
-    [t('rrMadeIn'), rrSourceName(r) + (accountLabel(r.by) ? ' · ' + accountLabel(r.by) : '')], [t('rrMadeAt'), rrWhen(r.createdAt)],
+    [t('rrMadeIn'), rrSourceName(r)], ...(accountLabel(r.by) ? [[t('rrCreatedBy'), '', r.by]] : []), [t('rrMadeAt'), rrWhen(r.createdAt)],
     ...(r.mode ? [[t('rrRicoMode'), t(r.mode === 'practice' ? 'rrModePracticeLong' : 'rrModeReal')]] : []),
-    ...(r.sentAt ? [[t('rrSentAt'), rrWhen(r.sentAt)]] : []),
-    ...(r.auto ? [[t('tfApproval'), t('tfApprovalAuto')(accountLabel(r.approvedBy) || '')]] : r.approvedAt ? [[t('rrApprovedAt'), rrWhen(r.approvedAt) + (accountLabel(r.approvedBy) ? ' · ' + accountLabel(r.approvedBy) : '')]] : []),
+    ...(r.sentAt ? [[t('rrSentAt'), rrWhen(r.sentAt), rrSender(r)]] : []),
+    ...(r.auto ? [[t('tfApproval'), t('tfApprovalAuto')(''), r.approvedBy]] : r.approvedAt ? [[t('rrApprovedAt'), rrWhen(r.approvedAt), r.approvedBy]] : []),
     ...(r.movedAt ? [[t('tfMovedAt'), rrWhen(r.movedAt)]] : [])];
   // What needs you (approve, cancel, retry) sits right under the status, never at the end of the page.
   const actions = `<div class="rr-view-actions">
@@ -1369,8 +1369,8 @@ function renderTransferView(){
     ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div>${tfPhotos(r)}` : ''}
     ${(r.warnings || []).filter(w=>w.code !== 'yesterday').length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.filter(w=>w.code !== 'yesterday').map(w=>`<p>${esc(tfWarnText(w, r))}</p>`).join('')}</div>` : ''}
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
-    <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b])=>`<dt>${esc(a)}</dt><dd dir="auto">${esc(b || '')}</dd>`).join('')}</dl>${tfLinesList(r)}</div>
-    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${r.log.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span dir="auto">${esc(e.text)}</span></p>`).join('')}</div>` : ''}
+    <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b, actor])=>`<dt>${esc(a)}</dt><dd ${actor ? 'class="action-meta"' : 'dir="auto"'}>${actor ? actionMeta([b], actor) : esc(b || '')}</dd>`).join('')}</dl>${tfLinesList(r)}</div>
+    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
     ${actFirst ? '' : actions}
   </div>`;
 }
@@ -1435,7 +1435,7 @@ function renderTransferHistory(){
       + list.map(r=>`<article class="hist-card rr-hist${r.status === 'cancelled' ? ' is-off' : ''}" data-search-row data-search-text="${esc([r.from, r.to, ...r.lines.map(l=>l.item)].join(' '))}">
         <div class="hist-top"><div class="hist-date"><b>${esc(formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'}))}</b>${stChip(r, tfStatusText(r))}</div>
           <span class="rr-hist-total">${esc(t('rrItemCount')(r.lines.length))}</span></div>
-        <div class="rr-hist-name"><b dir="auto">${esc(tfRoute(r))}</b><small>${esc([rrSourceName(r), accountLabel(r.by), r.yesterday ? t('tfForYesterday') : ''].filter(Boolean).join(' · '))}</small></div>
+        <div class="rr-hist-name"><b dir="auto">${esc(tfRoute(r))}</b><small class="action-meta">${actionMeta([rrSourceName(r), r.yesterday ? t('tfForYesterday') : ''], r.by)}</small></div>
         <ol class="rr-hist-lines tf-num">${r.lines.map((l, i)=>`<li><span dir="auto"><i>${i + 1}</i> ${esc(l.item)}</span><b>${esc(tfQty(l.qty))} <bdi>${esc(l.unit)}</bdi></b></li>`).join('')}</ol>
         ${tfPhotos(r)}
         <div class="hist-actions"><button type="button" class="btn btn-ghost" data-tf-hist-open="${esc(r.id)}">${esc(t('tfOpenOne'))}</button></div>

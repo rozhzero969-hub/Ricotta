@@ -2113,7 +2113,13 @@ document.addEventListener('mousedown', e=>{
 function whoBadge(account){
   const name = accountLabel(account);
   if(!name) return '';
-  return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(name.trim().charAt(0).toUpperCase())}</s>${esc(name)}</span>`;
+  return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(name.trim().charAt(0).toUpperCase())}</s><bdi class="who-name" dir="auto" data-person-name="${esc(account)}">${esc(name)}</bdi></span>`;
+}
+/* Metadata keeps the actor beside its text, while allowing the entire badge to wrap on phones. */
+function actionMeta(parts, account){
+  const actor = whoBadge(account);
+  const label = parts.filter(Boolean).join(' · ');
+  return (label ? `<span dir="auto">${esc(label)}</span>` : '') + actor;
 }
 /* Two display choices for the Order screen, kept per device (both start off). */
 const prefOn = key => featureOn(key);
@@ -3707,7 +3713,7 @@ function renderRecord(){
     const actLabel = ({add:t('actionAdded'), edit:t('actionEdited'), delete:t('actionDeleted')})[a.action] || a.action;
     const dt = formatIraqDateTime(a.ts,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     // Older entries (before the two accounts) may only have a device name, or nothing.
-    const who = accountLabel(a.actor) ? whoBadge(a.actor) : esc(a.by || t('unnamedDevice'));
+    const actor = accountLabel(a.actor) ? a.actor : null;
     const lines = (a.fields||[]).map(f=>{
       const label = esc(recordFieldLabel(f.k));
       if(a.action === 'edit'){
@@ -3721,7 +3727,7 @@ function renderRecord(){
       <div class="rec-top"><span class="rec-badge rec-${esc(a.action)}">${actLabel}</span><span class="rec-type">${typeLabel}</span></div>
       <div class="rec-name">${esc(a.name)}</div>
       ${lines}${extra}
-      <div class="rec-meta">${dt} \u00b7 ${who}</div>
+      <div class="rec-meta action-meta">${actionMeta([dt, actor ? '' : a.by || t('unnamedDevice')], actor)}</div>
     </div>`;
   }).join('');
   return `${wipeBanner()}${filterHtml}<div class="list-toolbar">${renderCatalogSearch()}${refreshBtn}</div>

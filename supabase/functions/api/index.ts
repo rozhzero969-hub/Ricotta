@@ -350,11 +350,12 @@ async function listInbox(s: Session) {
   if (error) throw error;
   return (data ?? []).reverse().map(toInbox);
 }
-/* Everyone's name (as they set it, else the standard one) and photo version. */
+/* Everyone's name and photo revision, without downloading JPEGs. Removing a photo also
+   advances its revision so that cached copies are invalidated on the other devices. */
 async function readPeople(): Promise<Record<string, { name: string | null; photoV: number }>> {
   const { data, error } = await app("accounts").select("id,display_name,photo_v").in("id", ["rozha", "yunis", "ahmad"]);
   if (error) throw error;
-  return Object.fromEntries((data ?? []).map((r: any) => [r.id, { name: r.display_name ?? null, photoV: r.photo ? (r.photo_v ?? 0) : 0 }]));
+  return Object.fromEntries((data ?? []).map((r: any) => [r.id, { name: r.display_name ?? null, photoV: r.photo_v ?? 0 }]));
 }
 async function readAccount(id: string) {
   const { data, error } = await app("accounts").select("id,name,pins,settings").eq("id", id).maybeSingle();
