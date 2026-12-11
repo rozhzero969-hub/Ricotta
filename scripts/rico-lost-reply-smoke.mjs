@@ -1,4 +1,4 @@
-// Lost answers between Gemini on the Mac and Ricotta Orders: the real request code (helper/orders-api.mjs)
+// Lost answers between Rico on the Mac and Ricotta Orders: the real request code (helper/orders-api.mjs)
 // talking to the real API code (receipts.ts helperRoute) on a small in-memory database, with the answer
 // lost before or after the server accepted the request. Each time: one receipt claimed, Save marked once,
 // each report written once, the right status, and after a restart the right message.
@@ -25,7 +25,7 @@ function fakeDb(rows) {
     };
     return q;
   };
-  // The claim function as in the database: the oldest approved receipt becomes "saving", held by Gemini.
+  // The claim function as in the database: the oldest approved receipt becomes "saving", held by Rico.
   const rpc = async (name) => {
     if (name !== "app_internal_rr_claim") return { data: null, error: null };
     const r = rows.app_rr_receipts.find((x) => ["approved", "queued"].includes(x.status));

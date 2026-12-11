@@ -1,4 +1,4 @@
-/* Check now shows the new lists at once: when Gemini writes Ricotta Restaurant's lists and something in
+/* Check now shows the new lists at once: when Rico writes Ricotta Restaurant's lists and something in
    them changed, the open apps hear it ('data' for the items and their stock lines, 'receipts' for
    Receipts, Transfers and Stock). A read that found nothing new (only stockAt moved) wakes nobody.
    Runs every migration in PGlite. Run: node scripts/catalog-signal-smoke.cjs */

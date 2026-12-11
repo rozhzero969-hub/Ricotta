@@ -89,5 +89,5 @@ try {
   assert.deepEqual(empty.map(e=>e.type),['text','done']);
   assert.match(empty[0].text,/hasn't read Stock/);
 } finally { globalThis.fetch = oldFetch; }
-console.log('Gemini missing purchase price: deterministic chat routing, Stock parity, no reads without access, and explicit data failure passed.');
+console.log('Rico missing purchase price: deterministic chat routing, Stock parity, no reads without access, and explicit data failure passed.');
 

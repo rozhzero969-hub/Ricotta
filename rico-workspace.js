@@ -16,6 +16,29 @@ const shiftLabels={
   'Delivery lead days':['ڕۆژ تا گەیاندن','المدة حتى التسليم بالأيام'],'Save schedule':['خشتەکە پاشەکەوت بکە','احفظ الجدول'],
   'Order or invoice reference':['ژمارەی داواکاری یان پسوولە','مرجع الطلب أو الفاتورة'],'Missing quantity':['بڕی کەم','الكمية الناقصة'],'Unit':['یەکە','الوحدة'],
   'Due date':['بەرواری گەیاندن','تاريخ الاستحقاق'],'Assigned to':['بەرپرس','المسؤول'],'Snooze until tomorrow':['بۆ سبەی','ذكّرني غداً'],'Reopen':['کردنەوە','إعادة فتح'],'Resolved':['تەواوکراو','تم الحل'],
+  'Choose a matching stock item.':['کاڵایەکی کۆگا هەڵبژێرە کە لە لیستەکەدا هەبێت.','اختر مادة مخزون من القائمة.'],
+  'Enter a whole number of portions.':['ژمارەیەکی تەواوی بەش بنووسە.','أدخل عددًا صحيحًا من الحصص.'],
+  'Choose a dish.':['خواردنێک هەڵبژێرە.','اختر طبقًا.'],
+  'Calculate the plan for this storage first. Main must have stock for a shortage.':['سەرەتا پلانەکە بۆ ئەم کۆگایە حیساب بکە. کۆگای سەرەکی دەبێت کاڵای هەبێت.','احسب الخطة لهذا المخزن أولاً. يجب أن يتوفر الرصيد في المخزن الرئيسي.'],
+  'Main stock changed. Review the plan again.':['کۆگای سەرەکی گۆڕا. دووبارە پلانەکە ببینەوە.','تغيّر رصيد المخزن الرئيسي. راجع الخطة مجددًا.'],
+  'Use keyboard dictation or type the count on this device.':['لەم ئامێرەدا ژمارەکە بنووسە یان دیکتەی کیبۆرد بەکاربهێنە.','اكتب العدد أو استخدم الإملاء من لوحة المفاتيح على هذا الجهاز.'],
+  'Enter a physical count.':['ژمارەی ژمێردراو بنووسە.','أدخل العدد الفعلي.'],
+  'Type the barcode or use a connected scanner on this device.':['بارکۆدەکە بنووسە یان سکانەرێکی بەستراو بەکاربهێنە.','اكتب الباركود أو استخدم ماسحًا متصلاً.'],
+  'No barcode detected. Try again or type the code.':['هیچ بارکۆدێک نەدۆزرایەوە. دووبارە هەوڵ بدە یان کۆدەکە بنووسە.','لم يُكتشف باركود. حاول مجددًا أو اكتب الرمز.'],
+  'Unknown barcode. Choose its item and pack size to link it.':['بارکۆدی نەناسراو. کاڵا و قەبارەی پاکەتەکەی هەڵبژێرە بۆ بەستنەوە.','باركود غير معروف. اختر مادته وحجم العبوة لربطه.'],
+  'Enter the code, package unit and pack size.':['کۆد، یەکەی پاکەت و قەبارەکەی بنووسە.','أدخل الرمز ووحدة العبوة وحجمها.'],
+  'Enter the amount received, up to the outstanding quantity.':['بڕی وەرگیراو بنووسە، تا ئەو بڕەی ماوە.','أدخل الكمية المستلمة، حتى الكمية المتبقية.'],
+  'Another device changed this record. Reopen it to see the latest version.':['ئامێرێکی تر ئەمەی گۆڕی. دووبارە بیکەرەوە بۆ بینینی نوێترین.','غيّر جهاز آخر هذا السجل. افتحه مجددًا لترى آخر نسخة.'],
+  'Barcode linked.':['بارکۆد بەسترا.','تم ربط الباركود.'],
+  'Dictation unavailable. Type the count.':['دیکتە بەردەست نییە. ژمارەکە بنووسە.','الإملاء غير متاح. اكتب العدد.'],
+  'Choose at least one order day.':['لانیکەم یەک ڕۆژ هەڵبژێرە.','اختر يومًا واحدًا على الأقل.'],
+  'Order days':['ڕۆژەکانی داواکردن','أيام الطلب'],
+  'Cutoff passed':['کاتەکە تێپەڕی','فات الموعد'],
+  'Order window open':['کاتی داواکردن کراوەیە','وقت الطلب مفتوح'],
+  'Order already sent today':['ئەمڕۆ داواکاری نێردراوە','أُرسل الطلب اليوم'],
+  'Physical count saved':['ژماردن پاشەکەوت کرا','حُفظ العد الفعلي'],
+  'Draft saved':['ڕەشنووس پاشەکەوت کرا','حُفظت المسودة'],
+  'Review before saving.':['پێش پاشەکەوتکردن بیپشکنە.','راجع قبل الحفظ.'],
   'Track shortage':['بەدواداچوونی کەمی','تابع النقص'],'Quantity received':['بڕی وەرگیراو','الكمية المستلمة'],'Record arrival':['تۆمارکردنی گەیاندن','سجّل الوصول']
 };
 const shiftText=label=>shiftLabels[label]?.[state.lang==='ku'?0:state.lang==='ar'?1:-1] || label;
@@ -147,7 +170,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
       if(i===2)body=field('Dish',`<select name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
       if(i===3)body=itemField+zoneField+field('Quantity in base units',input('qty','number'))+buttons(['voice','Dictate count'],['count','Save physical count'])+byKind('count').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,12).map(r=>`<p>${esc(r.data.zone)} · ${esc(r.data.item)} · ${esc(String(r.data.quantity))} ${esc(r.data.unit)}</p>`).join('');
       if(i===4)body=field('Barcode',input('code'))+buttons(['camera','Scan with camera'],['lookup','Look up code'])+itemField+field('Package unit',input('unit'))+field('Base units per package',input('factor','number',1))+buttons(['link','Link barcode']);
-      if(i===5)body=field('Supplier',`<select name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+field('Order days · Sun=0 … Sat=6',input('days','text','0,1,2,3,4,5,6'))+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
+      if(i===5)body=field('Supplier',`<select name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+`<fieldset class="shift-days"><legend>${esc(shiftText('Order days'))}</legend>${[0,1,2,3,4,5,6].map(d=>`<label class="shift-day"><input type="checkbox" name="day" value="${d}" checked><span>${esc(formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'}))}</span></label>`).join('')}</fieldset>`+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.map(d=>formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'})).join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
       if(i===6){
         const today=erbilNow().date;
         const follows=byKind('follow').sort((a,b)=>(a.data.due || '9999').localeCompare(b.data.due || '9999'));
@@ -169,7 +192,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
         output().textContent=due.map(r=>{
           const supplier=state.suppliers.find(s=>s.name===r.data.supplier),needs=state.items.filter(it=>it.supplierId===supplier?.id && (itemLowAlert(it)||it.stock?.level==='low'||it.stock?.empty));
           const [h,m]=r.data.time.split(':').map(Number);
-          return [r.data.supplier,r.data.time,now.minutes>=h*60+m?'Cutoff passed':'Order window open',supplier && sentToSupplierToday(supplier.id)?'Order already sent today':'',needs.map(it=>it.name).join(', ')].filter(Boolean).join(' · ');
+          return [r.data.supplier,r.data.time,now.minutes>=h*60+m?shiftText('Cutoff passed'):shiftText('Order window open'),supplier && sentToSupplierToday(supplier.id)?shiftText('Order already sent today'):'',needs.map(it=>it.name).join(', ')].filter(Boolean).join(' · ');
         }).join('\n');
       }
       area.onclick=async e=>{
@@ -179,7 +202,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
           const act=button.dataset.act, item=items.find(x=>x.name===area.querySelector('[name=item]')?.value.trim());
           zone=area.querySelector('[name=zone]')?.value || zone;
           if(item)picked=item.name;
-          if(['inspect','count','link'].includes(act)&&!item)throw Error('Choose a matching stock item.');
+          if(['inspect','count','link'].includes(act)&&!item)throw Error(shiftText('Choose a matching stock item.'));
           if(act==='inspect'){
             const s=stock.items.find(x=>x.name===item.name);
             const available=item.stock?.[zone] ?? (zone==='Main Storage' && s?.inMain?s.main:null);
@@ -191,8 +214,8 @@ async function openShiftWorkspace(mode=1, shortage=null){
             const currentMoves=await load('transfers');
             if(act==='reset')plan=[];
             else{
-              const portion=number('portions');if(!Number.isSafeInteger(portion)||portion<1||portion>100000)throw Error('Enter a whole number of portions.');
-              const dish=book.recipes.find(r=>r.id===val('dish'));if(!dish)throw Error('Choose a dish.');
+              const portion=number('portions');if(!Number.isSafeInteger(portion)||portion<1||portion>100000)throw Error(shiftText('Enter a whole number of portions.'));
+              const dish=book.recipes.find(r=>r.id===val('dish'));if(!dish)throw Error(shiftText('Choose a dish.'));
               plan.push({dish,portion});
             }
             const ctx=RC().context({ingredients:book.ingredients,titems:items,units:book.units,prices:book.prices});
@@ -215,39 +238,39 @@ async function openShiftWorkspace(mode=1, shortage=null){
             area.querySelector('[data-act=draft]').disabled=!draftLines.length;
           }
           if(act==='draft'){
-            if(!draftLines.length || planZone!==zone)throw Error('Calculate the plan for this storage first. Main must have stock for a shortage.');
+            if(!draftLines.length || planZone!==zone)throw Error(shiftText('Calculate the plan for this storage first. Main must have stock for a shortage.'));
             const latest=await api('transfers',{quiet:true});
             if(!latest.ok || !active())throw Error(t('loadFailed'));
             const snapshot=latest.data;
             for(const line of draftLines){
               const raw=snapshot.catalog?.titems?.find(it=>it.name===line.item);
-              if(!raw || (shiftAvailable(raw,'Main Storage',{...snapshot,transfers:snapshot.transfers?.filter(r=>r.id!==draftId)}) ?? -1)<line.qty)throw Error('Main stock changed. Review the plan again.');
+              if(!raw || (shiftAvailable(raw,'Main Storage',{...snapshot,transfers:snapshot.transfers?.filter(r=>r.id!==draftId)}) ?? -1)<line.qty)throw Error(shiftText('Main stock changed. Review the plan again.'));
             }
             draftId ||= crypto.randomUUID();
             const res=await api('transfers/'+draftId,{method:'PUT',body:{createOnly:true,from:'Main Storage',to:zone,lines:draftLines}});
             if(!res.ok)throw Error(t('saveFailed'));
-            output().textContent='Draft saved · '+draftLines.map(l=>l.item+' '+l.qty+' '+l.unit).join(', ');
+            output().textContent=shiftText('Draft saved')+' · '+draftLines.map(l=>l.item+' '+l.qty+' '+l.unit).join(', ');
             button.disabled=true;tf.stale=true;cache.delete('transfers');
             plan=[];draftLines=[];draftId=null;planZone=null;
           }
           if(act==='voice'){
             const Speech=window.SpeechRecognition || window.webkitSpeechRecognition;
-            if(!Speech)throw Error('Use keyboard dictation or type the count on this device.');
+            if(!Speech)throw Error(shiftText('Use keyboard dictation or type the count on this device.'));
             const speech=new Speech();speech.lang=state.lang==='ku'?'ckb-IQ':state.lang==='ar'?'ar-IQ':'en-US';
             speech.onresult=ev=>{if(!active()||seq!==epoch)return;const text=ev.results[0][0].transcript;const spokenItem=items.filter(it=>text.toLowerCase().includes(it.name.split(' - ')[0].toLowerCase()));const target=spokenItem.length===1?spokenItem[0]:item;
               if(target){const next=shiftSpokenCount(text,target,spoken?.item===target.name?spoken:null);if(next){spoken={...next,item:target.name};area.querySelector('[name=item]').value=target.name;area.querySelector('[name=qty]').value=next.quantity;}}
-              output().textContent=text+' · Review before saving.';};
-            speech.onerror=()=>{if(active()&&seq===epoch)output().textContent='Dictation unavailable. Type the count.';};cleanup=()=>speech.abort();speech.start();
+              output().textContent=text+' · '+shiftText('Review before saving.');};
+            speech.onerror=()=>{if(active()&&seq===epoch)output().textContent=shiftText('Dictation unavailable. Type the count.');};cleanup=()=>speech.abort();speech.start();
           }
           if(act==='count'){
-            const quantity=number('qty');if(!Number.isFinite(quantity)||quantity<0)throw Error('Enter a physical count.');
+            const quantity=number('qty');if(!Number.isFinite(quantity)||quantity<0)throw Error(shiftText('Enter a physical count.'));
             const prior=byKind('count').find(r=>r.id===lastCountId && r.data.item===item.name && r.data.zone===zone);
             lastCountId=prior?.id || crypto.randomUUID();
             await save('count',lastCountId,{item:item.name,zone,unit:item.base,quantity},prior);
-            output().textContent='Physical count saved · '+quantity+' '+item.base;
+            output().textContent=shiftText('Physical count saved')+' · '+quantity+' '+item.base;
           }
           if(act==='camera'){
-            if(!navigator.mediaDevices?.getUserMedia)throw Error('Type the barcode or use a connected scanner on this device.');
+            if(!navigator.mediaDevices?.getUserMedia)throw Error(shiftText('Type the barcode or use a connected scanner on this device.'));
             const detector=await shiftCameraDecoder(),video=document.createElement('video');video.muted=true;video.playsInline=true;
             const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
             const stop=()=>{stream.getTracks().forEach(track=>track.stop());video.remove();};cleanup=stop;
@@ -257,22 +280,22 @@ async function openShiftWorkspace(mode=1, shortage=null){
               const until=Date.now()+20000;
               while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;break;}await new Promise(resolve=>setTimeout(resolve,180));}
               if(!active())return;
-              if(!val('code'))throw Error('No barcode detected. Try again or type the code.');
+              if(!val('code'))throw Error(shiftText('No barcode detected. Try again or type the code.'));
             }finally{stop();}
           }
           if(act==='lookup'||act==='camera'){
-            const r=byKind('barcode').find(x=>x.id===val('code'));if(!r)throw Error('Unknown barcode. Choose its item and pack size to link it.');
+            const r=byKind('barcode').find(x=>x.id===val('code'));if(!r)throw Error(shiftText('Unknown barcode. Choose its item and pack size to link it.'));
             picked=r.data.item;busy=false;await draw(3);
             if(active()&&area.querySelector('[name=qty]')){area.querySelector('[name=qty]').value=r.data.factor;output().textContent=r.data.unit+' · review storage and quantity.';
               const match=byKind('follow').filter(f=>f.data.remaining>0 && f.data.item===picked);
               if(match.length){const link=document.createElement('button');link.className='btn';link.textContent=shiftName(6)+' ('+match.length+')';link.onclick=()=>draw(6);output().appendChild(link);}}
           }
           if(act==='link'){
-            const id=val('code'),unit=val('unit'),factor=number('factor');if(!id||!unit||!(factor>0))throw Error('Enter the code, package unit and pack size.');
-            await save('barcode',id,{item:item.name,unit,factor},byKind('barcode').find(x=>x.id===id));output().textContent='Barcode linked.';
+            const id=val('code'),unit=val('unit'),factor=number('factor');if(!id||!unit||!(factor>0))throw Error(shiftText('Enter the code, package unit and pack size.'));
+            await save('barcode',id,{item:item.name,unit,factor},byKind('barcode').find(x=>x.id===id));output().textContent=shiftText('Barcode linked.');
           }
           if(act==='cutoff'){
-            const supplier=val('supplier'),days=val('days').split(',').map(v=>v.trim()===''?NaN:Number(v));
+            const supplier=val('supplier'),days=[...area.querySelectorAll('[name=day]:checked')].map(x=>Number(x.value));if(!days.length)throw Error(shiftText('Choose at least one order day.'));
             await save('cutoff',supplier,{supplier,time:val('time'),days,lead:number('lead')},byKind('cutoff').find(x=>x.id===supplier));busy=false;await draw(i);
           }
           if(act==='follow'){
@@ -286,7 +309,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
           }
           if(button.dataset.received){
             const r=byKind('follow').find(x=>x.id===button.dataset.received),qty=Number(button.parentElement.querySelector('input').value);
-            if(!(qty>0 && qty<=r.data.remaining))throw Error('Enter the amount received, up to the outstanding quantity.');
+            if(!(qty>0 && qty<=r.data.remaining))throw Error(shiftText('Enter the amount received, up to the outstanding quantity.'));
             await save('follow',r.id,{...r.data,remaining:r.data.remaining-qty,lastReceived:qty},r);busy=false;await draw(i);
           }
         }catch(err){if(active() && output())output().textContent=err.message;}finally{busy=false;}

@@ -1,8 +1,8 @@
-// Gemini on Rozh's Mac: enters receipts from Ricotta Orders into Ricotta Restaurant.
+// Rico on Rozh's Mac: enters receipts from Ricotta Orders into Ricotta Restaurant.
 //   node helper/rico-helper.mjs              work: take receipts, fill them in, wait for approval, save
 //   node helper/rico-helper.mjs --practice   fill in each receipt, photograph it, then discard it
 //
-// Ricotta Restaurant (another team's web app) has no API for us, so Gemini uses it the way a person
+// Ricotta Restaurant (another team's web app) has no API for us, so Rico uses it the way a person
 // does, in a private browser session that keeps its own sign-in. His rules:
 //  - Names, units and numbers are matched exactly as Ricotta Restaurant writes them. Anything not
 //    found, or anything that reads back different from what was typed, stops the receipt with the reason.
@@ -35,7 +35,7 @@ const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
 const PROFILE = join(homedir(), "Library", "Application Support", "RicoHelper", "browser");
 const TOKEN = readSecret("helper-token");
-if (!TOKEN) { console.log("Gemini is not set up yet. Run: node helper/setup.mjs"); process.exit(1); }
+if (!TOKEN) { console.log("Rico is not set up yet. Run: node helper/setup.mjs"); process.exit(1); }
 const R = globalThis.RicottaReceipts;
 const TR = globalThis.RicottaTransfers;
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
@@ -92,7 +92,7 @@ async function ensureSignedIn(id) {
   if (!/\/login/.test(new URL(page.url()).pathname) && !(await passBox.isVisible().catch(() => false))) { signedIn = true; return; }
   signedIn = false;
   const user = readSecret("rr-username"), pass = readSecret("rr-password");
-  if (!user || !pass) stop("Ricotta Restaurant signed out and Gemini has no sign-in saved. Run node helper/setup.mjs");
+  if (!user || !pass) stop("Ricotta Restaurant signed out and Rico has no sign-in saved. Run node helper/setup.mjs");
   // The Password tab (not PIN), then the two boxes, found by their kind rather than their labels.
   await page.getByRole("tab", { name: /^Password$/ }).or(page.getByRole("button", { name: /^Password$/ })).first().click().catch(() => {});
   await passBox.waitFor({ timeout: 10_000 });
@@ -102,7 +102,7 @@ async function ensureSignedIn(id) {
   await passBox.fill(pass);
   requireRestaurantOrigin(page.url());
   await page.getByRole("button", { name: /^Sign in$/ }).click();
-  await page.waitForURL((u) => u.origin === RR && !/\/login/.test(u.pathname), { timeout: 20_000 }).catch(() => stop("Gemini could not sign in to Ricotta Restaurant (wrong sign-in or a new check on the page)."));
+  await page.waitForURL((u) => u.origin === RR && !/\/login/.test(u.pathname), { timeout: 20_000 }).catch(() => stop("Rico could not sign in to Ricotta Restaurant (wrong sign-in or a new check on the page)."));
   signedIn = true;
   log("signed in again");
   if (id) await report(id, { log: ["Ricotta Restaurant had signed out. Signed in again."] });
@@ -110,7 +110,7 @@ async function ensureSignedIn(id) {
 function requireRestaurantOrigin(url) {
   if (new URL(url).origin !== RR) {
     signedIn = false;
-    stop("Ricotta Restaurant opened an unexpected site. Gemini will only continue on Ricotta Restaurant.");
+    stop("Ricotta Restaurant opened an unexpected site. Rico will only continue on Ricotta Restaurant.");
   }
 }
 async function go(path, id) {
@@ -143,7 +143,7 @@ async function capture(paths, load) {
   }
 }
 
-/* What Gemini reads from Ricotta Restaurant for the app: suppliers, zones (not the two Breakfast ones)
+/* What Rico reads from Ricotta Restaurant for the app: suppliers, zones (not the two Breakfast ones)
    and the purchased items (not the ones named "-") with their units. */
 /* What usually happens, learnt from Ricotta Restaurant's own stock record of the last 3 weeks (read
    once a day, gently: 200 lines a page with a pause between pages; nothing is changed). Per item: how
@@ -151,14 +151,14 @@ async function capture(paths, load) {
    ("Main Storage>Appetizers") was used; and how many deliveries came and their usual and largest amount.
    The checks use it to ask about an amount far from the usual one (135 for 13.5) or a storage it has
    never gone to. */
-// What was learnt is kept on the Mac too, so starting Gemini again the same day doesn't read it all again.
+// What was learnt is kept on the Mac too, so starting Rico again the same day doesn't read it all again.
 const HISTORY_FILE = join(homedir(), "Library", "Application Support", "RicoHelper", "learnt.json");
 let historyNow = (() => { try { const h = JSON.parse(readFileSync(HISTORY_FILE, "utf8")); return h?.at && h.t && h.p ? h : null; } catch { return null; } })();
 const HISTORY_DAYS = 21;
 let historyBusy = false, lastCatalogBody = null;
-/* Gemini's sign-in to Ricotta Restaurant's server, read from his signed-in page and kept (read again if it
+/* Rico's sign-in to Ricotta Restaurant's server, read from his signed-in page and kept (read again if it
    stops working). Read calmly: the page may be loading, so it waits and tries again rather than
-   giving up (this is what kept Gemini from learning from 6 Nov: the page was moving as he read it). */
+   giving up (this is what kept Rico from learning from 6 Nov: the page was moving as he read it). */
 let rrTok = null;
 async function rrToken(fresh = false) {
   if (rrTok && !fresh) return rrTok;
@@ -168,9 +168,9 @@ async function rrToken(fresh = false) {
     await page.waitForLoadState("domcontentloaded").catch(() => {});
     await sleep(1000);
   }
-  throw new Error("could not read Gemini's sign-in to Ricotta Restaurant");
+  throw new Error("could not read Rico's sign-in to Ricotta Restaurant");
 }
-/* A read from Ricotta Restaurant's server with Gemini's sign-in (nothing is changed there). */
+/* A read from Ricotta Restaurant's server with Rico's sign-in (nothing is changed there). */
 async function rrGet(path) {
   for (const fresh of [false, true]) {
     const r = await fetch(RR + path, { headers: { Authorization: "Bearer " + (await rrToken(fresh)) }, redirect: "error", signal: AbortSignal.timeout(30_000) });
@@ -178,11 +178,11 @@ async function rrGet(path) {
     if (!r.ok) throw new Error(`Ricotta Restaurant answered ${r.status}`);
     return r.json();
   }
-  throw new Error("Ricotta Restaurant didn't accept Gemini's sign-in");
+  throw new Error("Ricotta Restaurant didn't accept Rico's sign-in");
 }
 async function readHistory() {
   const since = new Date(Date.now() - HISTORY_DAYS * 86400_000).toISOString();
-  // Read straight from Ricotta Restaurant's server with Gemini's own sign-in (no extra tab), so receipts
+  // Read straight from Ricotta Restaurant's server with Rico's own sign-in (no extra tab), so receipts
   // and transfers carry on meanwhile.
   const got = { rows: [] };
   for (let p = 1; p <= 150; p++) {
@@ -259,7 +259,7 @@ async function readCatalog({ sync = false } = {}) {
     stock: Object.fromEntries((i.stocks || []).filter((z) => z.zone_name && !/breakfast/i.test(z.zone_name)).map((z) => [z.zone_name, Number(z.quantity) || 0])),
   }));
   const allZones = (Array.isArray(zonesRaw) ? zonesRaw : zonesRaw?.zones ?? []).map((z) => z.name).filter(Boolean);
-  // The usual amounts and routes go with the lists (the server keeps the last ones until Gemini has
+  // The usual amounts and routes go with the lists (the server keeps the last ones until Rico has
   // learnt them); they are learnt again once a day, in the background.
   lastCatalogBody = { suppliers, zones: allZones.filter((n) => !/breakfast|بەیانی/i.test(n)), items, titems };
   // sync: this read is for "Check now" in the app, so the server keeps what changed for its answer.
@@ -326,11 +326,11 @@ async function freshReceiptForm(r) {
       (!form.invoice || (sameSupplier && sameInvoice && sameStorage));
     const previousDraft = !owner && r.retry && r.previousDraftPhoto && sameSupplier && sameInvoice && sameStorage;
     if (!ownDraft && !previousDraft) {
-      stop("An unfinished receipt in Ricotta Restaurant could not be matched to this receipt. Open Gemini in a separate browser window to review that form, then retry here.");
+      stop("An unfinished receipt in Ricotta Restaurant could not be matched to this receipt. Open Rico in a separate browser window to review that form, then retry here.");
     }
     await discard();
     form = await openReceiptForm(r);
-    if (!form.empty) stop("Ricotta Restaurant still shows the previous draft. Gemini stopped before entering the receipt again.");
+    if (!form.empty) stop("Ricotta Restaurant still shows the previous draft. Rico stopped before entering the receipt again.");
   }
   await page.evaluate(({key, id}) => localStorage.setItem(key, id), {key:receiptOwnerKey, id:r.id});
   return form.supplierBtn;
@@ -348,7 +348,7 @@ async function fill(r, takeForm) {
   for (const d of r.invoice) await page.getByRole("button", { name: d, exact: true }).last().click();
   await page.getByRole("button", { name: "Enter", exact: true }).click();
   if ((await inv.inputValue()).trim() !== r.invoice) stop(`The invoice reads "${await inv.inputValue()}" instead of ${r.invoice}.`);
-  if (await page.getByText(/already|same invoice/i).isVisible().catch(() => false)) stop("Ricotta Restaurant says this invoice was already entered for this supplier. Gemini stopped and left it for you.");
+  if (await page.getByText(/already|same invoice/i).isVisible().catch(() => false)) stop("Ricotta Restaurant says this invoice was already entered for this supplier. Rico stopped and left it for you.");
   steps.push(`Supplier, zone and invoice ${r.invoice} filled in and read back`);
   if (r.currency === "USD") {
     await page.getByRole("button", { name: /USD/ }).click();
@@ -384,10 +384,10 @@ async function fill(r, takeForm) {
 }
 /* Reads the whole form back and compares it with the receipt: supplier, zone, invoice, the rate or
    delivery, the number of item lines, and each line's item, unit, quantity and unit cost. Any difference
-   at all and Gemini stops. Done once the form is filled in, and again just before saving. */
+   at all and Rico stops. Done once the form is filled in, and again just before saving. */
 const flat = (x) => String(x ?? "").replace(/[\u200e\u200f\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
 async function verifyForm(r, when) {
-  const bad = (m) => stop(`Gemini checked the form ${when} and stopped: ${m}. Nothing was saved.`);
+  const bad = (m) => stop(`Rico checked the form ${when} and stopped: ${m}. Nothing was saved.`);
   const sup = flat(await page.getByRole("button", { name: "Supplier" }).innerText());
   if (sup !== flat(r.supplier)) bad(`the supplier reads "${sup}"`);
   const zone = flat(await page.getByRole("button", { name: "Zone" }).innerText());
@@ -442,25 +442,25 @@ async function rrInvoiceRows() {
   return lists.flat();
 }
 /* Never saved twice: the invoice must not be in Ricotta Restaurant yet, and after an earlier attempt
-   (Save pressed, then Gemini stopped) its stock record must not show the same delivery since then. If
-   either can't be read, Gemini stops rather than guess. */
+   (Save pressed, then Rico stopped) its stock record must not show the same delivery since then. If
+   either can't be read, Rico stops rather than guess. */
 async function checkNotInRestaurant(r, when) {
-  const rows = await rrInvoiceRows().catch((e) => stop(`Gemini couldn't read Ricotta Restaurant's invoice list ${when} (${e.message}), so it can't be sure invoice #${r.invoice} isn't there already. Nothing was saved.`));
+  const rows = await rrInvoiceRows().catch((e) => stop(`Rico couldn't read Ricotta Restaurant's invoice list ${when} (${e.message}), so it can't be sure invoice #${r.invoice} isn't there already. Nothing was saved.`));
   const hit = invoiceInList(rows, r);
-  if (hit) stop(`Ricotta Restaurant already has invoice #${r.invoice} from ${r.supplier}${hit.entry_date ? ` (dated ${String(hit.entry_date).slice(0, 10)})` : ""}. Gemini stopped ${when} so it isn't saved twice. Nothing was saved.`);
+  if (hit) stop(`Ricotta Restaurant already has invoice #${r.invoice} from ${r.supplier}${hit.entry_date ? ` (dated ${String(hit.entry_date).slice(0, 10)})` : ""}. Rico stopped ${when} so it isn't saved twice. Nothing was saved.`);
   if (!r.priorPressedAt) return "Invoice list checked: this invoice isn't in Ricotta Restaurant yet";
   const rec = await checkReceiptRecord(r, Date.parse(r.priorPressedAt), 1);
-  if (rec.unread) stop(`Save was pressed for this receipt before, and Gemini couldn't read Ricotta Restaurant's stock record to see whether that went through. Nothing was saved. Check Invoices there.`);
-  if (rec.ok !== null) stop(`Save was pressed for this receipt before, and Ricotta Restaurant's stock record shows these items arriving in ${r.zone} since then. Gemini stopped so it isn't saved twice. Check Invoices there.`);
+  if (rec.unread) stop(`Save was pressed for this receipt before, and Rico couldn't read Ricotta Restaurant's stock record to see whether that went through. Nothing was saved. Check Invoices there.`);
+  if (rec.ok !== null) stop(`Save was pressed for this receipt before, and Ricotta Restaurant's stock record shows these items arriving in ${r.zone} since then. Rico stopped so it isn't saved twice. Check Invoices there.`);
   return "Invoice list and stock record checked: the earlier attempt didn't save it";
 }
-/* The receipt as the app has it right now must be the approved one, exactly as Gemini filled it in. */
+/* The receipt as the app has it right now must be the approved one, exactly as Rico filled it in. */
 async function approvedNow(r, statuses) {
   const now = await api(`helper/receipts/${r.id}`);
   if (!statuses.includes(now.status)) stop(`The receipt is "${now.status}" in the app now, not approved. Nothing was saved.`);
   if (!approvedByPerson(now)) stop("The app doesn't show a person's approval for this receipt. Nothing was saved.");
-  if (now.pressedAt) stop("Save was already pressed for this receipt. Gemini won't press it again. Check Invoices in Ricotta Restaurant.");
-  if (!sameReceipt(now, r)) stop("The receipt changed in the app after Gemini filled it in. Nothing was saved; send it again for a new photo.");
+  if (now.pressedAt) stop("Save was already pressed for this receipt. Rico won't press it again. Check Invoices in Ricotta Restaurant.");
+  if (!sameReceipt(now, r)) stop("The receipt changed in the app after Rico filled it in. Nothing was saved; send it again for a new photo.");
   return now;
 }
 async function save(r, takeForm) {
@@ -478,7 +478,7 @@ async function save(r, takeForm) {
   const dup = await checkNotInRestaurant(r, "just before saving");
   requireRestaurantOrigin(page.url());
   await verifyForm(r, "just before saving");
-  // Recorded before pressing (if it can't be recorded, Gemini doesn't press): the app then knows Save may
+  // Recorded before pressing (if it can't be recorded, Rico doesn't press): the app then knows Save may
   // have happened, whatever comes after.
   await report(r.id, { pressed: true, log: [dup, "Whole form checked again just before saving: everything matches. Pressing Save."] });
   requireRestaurantOrigin(page.url());
@@ -489,9 +489,9 @@ async function save(r, takeForm) {
   if (!(await banner.waitFor({ timeout: 45_000 }).then(() => true, () => false))) {
     // No "Receipt sent": whether it was saved is looked up, and said plainly. Never pressed again.
     const hit = await rrInvoiceRows().then((rows) => invoiceInList(rows, r), () => undefined);
-    stop(hit ? `Ricotta Restaurant didn't say "Receipt sent", but invoice #${r.invoice} is now in its invoice list, so it was saved. Check it in Invoices; Gemini won't save it again.`
+    stop(hit ? `Ricotta Restaurant didn't say "Receipt sent", but invoice #${r.invoice} is now in its invoice list, so it was saved. Check it in Invoices; Rico won't save it again.`
       : hit === null ? `Ricotta Restaurant didn't say the receipt was sent, and invoice #${r.invoice} isn't in its invoice list. It's probably not saved. Check Invoices before sending it again.`
-      : `Ricotta Restaurant didn't say the receipt was sent, and Gemini couldn't read its invoice list. Check Invoices before doing anything.`);
+      : `Ricotta Restaurant didn't say the receipt was sent, and Rico couldn't read its invoice list. Check Invoices before doing anything.`);
   }
   requireRestaurantOrigin(page.url());
   await page.evaluate(key => localStorage.removeItem(key), receiptOwnerKey).catch(() => {});
@@ -510,7 +510,7 @@ async function save(r, takeForm) {
 /* Finds the saved receipt in Invoices and reads its number. Invoices has a "Purchases" tab with every
    receipt, and three suppliers (the butchers and the storekeeper) have a tab of their own where their
    receipts are listed instead. Which suppliers have one is Ricotta Restaurant's to decide and it has
-   changed (removed, then added back), so Gemini never assumes: he waits for the tab bar to be drawn (it
+   changed (removed, then added back), so Rico never assumes: he waits for the tab bar to be drawn (it
    appears a moment after the data), looks in the supplier's own tab first when there is one, then in
    Purchases, and tries the whole page once more before giving up.
    If the invoice still can't be found it is NOT a failed receipt (it was saved, and the stock record
@@ -545,7 +545,7 @@ async function findInInvoices(r) {
 
 /* ---------- One transfer between storages ---------- */
 /* Ricotta Restaurant's own stock record since a moment: what really happened there, line by line.
-   Read in Gemini's own signed-in page with its own sign-in; nothing is changed. Newest first, 100 a page. */
+   Read in Rico's own signed-in page with its own sign-in; nothing is changed. Newest first, 100 a page. */
 async function movementsSince(sinceMs, types) {
   const since = new Date(sinceMs).toISOString();
   let out = [];
@@ -572,7 +572,7 @@ async function checkMoveRecord(t, pressedAt) {
   for (let tries = 0; tries < 5; tries++) {
     if (tries) await sleep(2500);
     const rows = await movementsSince(pressedAt - 120_000, ["transfer_out"]).catch(() => null);
-    if (!rows) { note = "Gemini couldn't read Ricotta Restaurant's stock record"; continue; }
+    if (!rows) { note = "Rico couldn't read Ricotta Restaurant's stock record"; continue; }
     const mine = rows.filter((m) => flat(m.zone) === flat(t.from) && flat(m.other) === flat(t.to));
     const got = new Map();
     for (const m of mine) got.set(m.item, (got.get(m.item) ?? 0) + m.qty);
@@ -612,7 +612,7 @@ async function checkReceiptRecord(r, pressedAt, tries = 5) {
       return off.length || zones.length ? { ok: false, note: [off.join("; "), zones.length ? `received into ${zones.join(", ")}, not ${r.zone}` : ""].filter(Boolean).join("; ") } : { ok: true, note: "" };
     }
   }
-  return { ok: null, unread: !read, note: read ? "Gemini couldn't find this receipt in Ricotta Restaurant's stock record" : "Gemini couldn't read Ricotta Restaurant's stock record" };
+  return { ok: null, unread: !read, note: read ? "Rico couldn't find this receipt in Ricotta Restaurant's stock record" : "Rico couldn't read Ricotta Restaurant's stock record" };
 }
 const treport = (id, body) => api(`helper/transfers/${id}/report`, { method: "POST", body: { ...body, op: newId() } });
 const erbilDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -650,7 +650,7 @@ async function rowUnit(row) {
 /* The day: "Record for yesterday" puts a transfer on the day before, so it is only done on the day
    after the one it is for; a normal one only on its own day. Anything else would land on a wrong date. */
 /* The day: Ricotta Restaurant keeps its own day, which changes at 3:00 in the morning in Erbil (it runs
-   on UTC), and its "Record for yesterday" means the day before its own day. So Gemini decides from
+   on UTC), and its "Record for yesterday" means the day before its own day. So Rico decides from
    Ricotta Restaurant's day: the transfer's day is its today (switch off) or its yesterday (switch on);
    any other day can't be recorded there, and he stops before filling anything in. (On 7 Nov at 2:30
    in the morning its "yesterday" was 5 Nov, which is how 6 Nov's transfers got dated 5 Nov.) */
@@ -662,7 +662,7 @@ function checkDay(t) {
   if (t.forDay === dayBefore(R)) return { yesterday: true };
   stop(`This transfer is for ${t.forDay}, but Ricotta Restaurant is on ${R} now (its day changes at 3:00 in the morning, Erbil time), so it can't be recorded on ${t.forDay} there. Nothing was moved. Send it again after 3:00, or with Record for yesterday set for the day it belongs to.`);
 }
-let tfFillingAt = null;   // the line being filled in, for a readable message if Gemini gets stuck
+let tfFillingAt = null;   // the line being filled in, for a readable message if Rico gets stuck
 async function fillTransfer(t, takeForm) {
   tfFillingAt = null;
   t.rrYesterday = checkDay(t).yesterday;
@@ -675,7 +675,7 @@ async function fillTransfer(t, takeForm) {
   await go("/inventory/transfer", t.id);
   await page.getByText("Move stock between storages").first().waitFor({ timeout: 20_000 });
   const fromB = page.locator('button[aria-label="From storage"]'), toB = page.locator('button[aria-label="To storage"]');
-  if (!/Choose/.test(await fromB.innerText())) stop("The Move between storages form in Ricotta Restaurant was not empty. Gemini did not touch it.");
+  if (!/Choose/.test(await fromB.innerText())) stop("The Move between storages form in Ricotta Restaurant was not empty. Rico did not touch it.");
   takeForm();
   await pickByName(fromB, t.from, "Storage");
   await pickByName(toB, t.to, "Storage");
@@ -702,7 +702,7 @@ async function fillTransfer(t, takeForm) {
 /* Reads the whole form back: storages, Record for yesterday, the number of lines, and each line's
    item, unit and amount, and that each amount is there in the From storage right now. */
 async function verifyTransfer(t, items, when) {
-  const bad = (m) => stop(`Gemini checked the transfer ${when} and stopped: ${m}. Nothing was moved.`);
+  const bad = (m) => stop(`Rico checked the transfer ${when} and stopped: ${m}. Nothing was moved.`);
   const [from, to, yesterday, n] = await Promise.all([
     page.locator('button[aria-label="From storage"]').innerText().then(flat),
     page.locator('button[aria-label="To storage"]').innerText().then(flat),
@@ -737,7 +737,7 @@ async function verifyTransfer(t, items, when) {
 }
 /* After Move it: Ricotta Restaurant either refuses a line in red (and may have moved the others) or
    clears the form. Then the transfer is looked for in Recent transfers. */
-/* Each item's amount in base units (all its lines together), from the lists Gemini last read. */
+/* Each item's amount in base units (all its lines together), from the lists Rico last read. */
 function baseAmounts(t) {
   const items = new Map((catalogNow?.titems ?? []).map((i) => [i.name, i])), need = new Map();
   for (const l of t.lines) {
@@ -748,26 +748,26 @@ function baseAmounts(t) {
   return need;
 }
 /* Just before Move it: the transfer as the app has it now is the approved one, exactly as filled in,
-   and Move it was not pressed for it yet. After an earlier attempt (pressed, then Gemini stopped) the
-   stock record must not show it moved since then. If that can't be read, Gemini stops rather than guess. */
+   and Move it was not pressed for it yet. After an earlier attempt (pressed, then Rico stopped) the
+   stock record must not show it moved since then. If that can't be read, Rico stops rather than guess. */
 async function readyToMove(t) {
   const now = await api(`helper/transfers/${t.id}`);
   if (now.status !== "moving") stop(`The transfer is "${now.status}" in the app now, not approved. Nothing was moved.`);
   if (!approvedByPerson(now)) stop("The app doesn't show a person's approval for this transfer. Nothing was moved.");
-  if (now.pressedAt) stop("Move it was already pressed for this transfer. Gemini won't press it again. Check Recent transfers in Ricotta Restaurant.");
-  if (!sameTransfer(now, t)) stop("The transfer changed in the app after Gemini filled it in. Nothing was moved; send it again for a new photo.");
+  if (now.pressedAt) stop("Move it was already pressed for this transfer. Rico won't press it again. Check Recent transfers in Ricotta Restaurant.");
+  if (!sameTransfer(now, t)) stop("The transfer changed in the app after Rico filled it in. Nothing was moved; send it again for a new photo.");
   if (!now.priorPressedAt) return "Approval checked: this is the transfer that was approved";
   const need = baseAmounts(t);
   const rows = await movementsSince(Date.parse(now.priorPressedAt) - 120_000, ["transfer_out"]).catch(() => null);
-  if (!need || !rows) stop("Move it was pressed for this transfer before, and Gemini couldn't read Ricotta Restaurant's stock record to see whether that went through. Nothing was moved. Check Recent transfers there.");
-  if (moveInRecord(rows, t, need, Date.parse(now.priorPressedAt) - 120_000)) stop(`Move it was pressed for this transfer before, and Ricotta Restaurant's stock record shows these items moved from ${t.from} to ${t.to} since then. Gemini stopped so nothing moves twice. Check Recent transfers there.`);
+  if (!need || !rows) stop("Move it was pressed for this transfer before, and Rico couldn't read Ricotta Restaurant's stock record to see whether that went through. Nothing was moved. Check Recent transfers there.");
+  if (moveInRecord(rows, t, need, Date.parse(now.priorPressedAt) - 120_000)) stop(`Move it was pressed for this transfer before, and Ricotta Restaurant's stock record shows these items moved from ${t.from} to ${t.to} since then. Rico stopped so nothing moves twice. Check Recent transfers there.`);
   return "Approval and stock record checked: the earlier attempt didn't move it";
 }
 async function pressMove(t) {
   const ready = await readyToMove(t);
   requireRestaurantOrigin(page.url());
   await verifyTransfer(t, new Map((catalogNow?.titems ?? []).map((i) => [i.name, i])), "just before moving");
-  // Recorded before pressing (if it can't be recorded, Gemini doesn't press): the app then knows Move it
+  // Recorded before pressing (if it can't be recorded, Rico doesn't press): the app then knows Move it
   // may have happened, whatever comes after.
   await treport(t.id, { pressed: true, log: [ready, "Pressing Move it"] });
   requireRestaurantOrigin(page.url());
@@ -789,7 +789,7 @@ async function pressMove(t) {
     const msg = flat(await page.locator("main").innerText()).match(/(Insufficient stock[^.]*\.|[^.]*(cannot|failed|error)[^.]*\.)/i)?.[0] ?? "a line was refused";
     stop(`Ricotta Restaurant refused part of this transfer: "${msg}". Other lines may have moved. Check Recent transfers there before doing anything.`);
   }
-  if (outcome === "unknown") stop("Ricotta Restaurant didn't say the transfer moved, so Gemini can't tell whether it did. Check Recent transfers there before doing anything.");
+  if (outcome === "unknown") stop("Ricotta Restaurant didn't say the transfer moved, so Rico can't tell whether it did. Check Recent transfers there before doing anything.");
   // The "after" photo is the proof: taken on Ricotta Restaurant's own "Moved!" message.
   await photo(page, t.id, "after", "transfers");
   if (outcome === "cleared") return { found: false, note: "Ricotta Restaurant cleared the form without a Moved message; please check Recent transfers" };
@@ -808,7 +808,7 @@ async function workTransfer(t) {
   try {
     if (t.status === "filling") {
       const steps = await fillTransfer(t, takeForm);
-      if (!await photo(page, t.id, "before", "transfers")) stop("Gemini could not send a full photo of the transfer for approval. Retry to fill it in and take a new photo.");
+      if (!await photo(page, t.id, "before", "transfers")) stop("Rico could not send a full photo of the transfer for approval. Retry to fill it in and take a new photo.");
       if (PRACTICE) {
         await go("/inventory/transfer", t.id);   // a reload clears the form there: nothing moves
         await treport(t.id, { status: "problem", problem: "Practice run: filled in, checked, photographed and cleared. Nothing was moved.", log: [...steps, "Practice: cleared"] });
@@ -832,7 +832,7 @@ async function workTransfer(t) {
         if (now.status === "cancelled") { await go("/inventory/transfer", t.id); await treport(t.id, { status: "cancelled", log: ["Cleared in Ricotta Restaurant. Nothing was moved."] }); return; }
         if (now.status !== "approved") return;
         if (!approvedByPerson(now)) stop("The approval doesn't name a person. Nothing was moved.");
-        if (!sameTransfer(now, t)) stop("The transfer changed in the app after Gemini filled it in. Nothing was moved; send it again for a new photo.");
+        if (!sameTransfer(now, t)) stop("The transfer changed in the app after Rico filled it in. Nothing was moved; send it again for a new photo.");
         await treport(t.id, { status: "moving", log: [`Approved by ${now.approvedBy === "yunis" ? "Yunis" : "Rozh"}`] });
         t = { ...now, status: "moving", rrYesterday: t.rrYesterday };
         break;
@@ -850,7 +850,7 @@ async function workTransfer(t) {
   } catch (e) {
     const where = tfFillingAt ? ` on item ${tfFillingAt.n} (${tfFillingAt.item})` : "";
     const msg = e instanceof Stop ? e.message
-      : `Gemini got stuck${where} and stopped (${String(e.message).split("\n")[0].slice(0, 120)}). ${pressedMove ? "Move it was already pressed: check Recent transfers in Ricotta Restaurant before doing anything." : "Nothing was moved; use Retry to send it again."}`;
+      : `Rico got stuck${where} and stopped (${String(e.message).split("\n")[0].slice(0, 120)}). ${pressedMove ? "Move it was already pressed: check Recent transfers in Ricotta Restaurant before doing anything." : "Nothing was moved; use Retry to send it again."}`;
     log("STOPPED:", msg, e instanceof Stop ? "" : `(${String(e.message).split("\n")[0]})`);
     if (ownsForm) {
       await photo(page, t.id, "problem", "transfers").catch(() => {});
@@ -862,7 +862,7 @@ async function workTransfer(t) {
 
 /* ---------- One receipt ---------- */
 let pressedSave = false, lastSaveChecked = true;
-let catalogNow = null;   // the lists as Gemini last read them from Ricotta Restaurant
+let catalogNow = null;   // the lists as Rico last read them from Ricotta Restaurant
 async function work(r) {
   pressedSave = false;
   let ownsForm = false;
@@ -872,7 +872,7 @@ async function work(r) {
     if (r.status === "filling") {
       // First a check against Ricotta Restaurant's lists as they are now (re-read if older than 10
       // minutes): an item, unit, supplier or zone renamed or removed since the receipt was sent, and
-      // Gemini stops before touching anything instead of guessing.
+      // Rico stops before touching anything instead of guessing.
       if (!catalogNow || Date.now() - catalogNow.at > 2 * 60_000) await readCatalog().catch((e) => log("Could not re-read the lists:", e.message));
       if (catalogNow) {
         const c = R.check(r, catalogNow, {}, {});
@@ -882,13 +882,13 @@ async function work(r) {
       // nothing is filled in at all.
       const known = await checkNotInRestaurant(r, "before filling it in");
       const steps = [known, ...(await fill(r, takeForm))];
-      if (!await photo(page, r.id, "before")) stop("Gemini could not send a fresh photo for approval. Retry to fill the receipt and take a new photo.");
+      if (!await photo(page, r.id, "before")) stop("Rico could not send a fresh photo for approval. Retry to fill the receipt and take a new photo.");
       if (PRACTICE) {
         await discard();
         await report(r.id, { status: "problem", problem: "Practice run: filled in, photographed and discarded. Nothing was saved.", log: [...steps, "Practice: discarded"] });
         return;
       }
-      // Cancelled in the app while Gemini was typing: nothing is saved, the form is cleared.
+      // Cancelled in the app while Rico was typing: nothing is saved, the form is cleared.
       if ((await api(`helper/receipts/${r.id}`)).status === "cancelled") {
         await discard().catch(() => {});
         await report(r.id, { log: [...steps, "Cancelled in the app. Discarded in Ricotta Restaurant; nothing was saved."] });
@@ -915,8 +915,8 @@ async function work(r) {
     }
   } catch (e) {
     const msg = e instanceof Stop ? e.message : pressedSave
-      ? `Gemini ran into an error after pressing Save (${String(e.message).split("\n")[0]}). Check Invoices in Ricotta Restaurant before doing anything.`
-      : `Gemini ran into an error and stopped (${String(e.message).split("\n")[0]}). Nothing was saved.`;
+      ? `Rico ran into an error after pressing Save (${String(e.message).split("\n")[0]}). Check Invoices in Ricotta Restaurant before doing anything.`
+      : `Rico ran into an error and stopped (${String(e.message).split("\n")[0]}). Nothing was saved.`;
     log("STOPPED:", msg);
     if (ownsForm) {
       await photo(page, r.id, "problem").catch(() => {});
@@ -928,14 +928,14 @@ async function work(r) {
 /* Waits (keeping the filled-in form open) until the receipt is approved or cancelled in the app. */
 async function waitForApproval(r) {
   for (;;) {
-    // The server answers the moment it is approved or cancelled (or after 20 s, then Gemini asks again).
+    // The server answers the moment it is approved or cancelled (or after 20 s, then Rico asks again).
     await heartbeat(false);   // still here while waiting for approval (the app shows him on)
     await eveningCheck();
     const now = await api(`helper/receipts/${r.id}/wait`, { method: "POST", body: { wait: 50 } });
     // Marked "saving" before anything is pressed: if the Mac stops now, it is never saved a second time.
     if (now.status === "approved") {
       if (!approvedByPerson(now)) stop("The approval doesn't name a person. Nothing was saved.");
-      if (!sameReceipt(now, r)) stop("The receipt changed in the app after Gemini filled it in. Nothing was saved; send it again for a new photo.");
+      if (!sameReceipt(now, r)) stop("The receipt changed in the app after Rico filled it in. Nothing was saved; send it again for a new photo.");
       await report(r.id, { status: "saving", log: [`Approved by ${now.approvedBy === "yunis" ? "Yunis" : "Rozh"}`] });
       return { ...now, status: "saving" };
     }
@@ -950,7 +950,7 @@ async function waitForApproval(r) {
 
 /* ---------- Last prices: Ricotta Restaurant's invoices ----------
    This month's invoices every 15 minutes, last month's once a day, and both at once when someone
-   presses "Check all last prices" in Recipes. Gemini reads the list, the server says which receipts are
+   presses "Check all last prices" in Recipes. Rico reads the list, the server says which receipts are
    new or changed, and only their lines are read. Read only: nothing is changed in Ricotta Restaurant. */
 const monthOf = (day) => day.slice(0, 7);
 const prevMonthOf = (month) => { const [y, m] = month.split("-").map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); };
@@ -958,7 +958,7 @@ async function readInvoiceMonth(month, auto) {
   const [y, m] = month.split("-").map(Number);
   const to = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
   const j = await rrGet(`/api/v1/purchasing/receipts/summary?status=open&date_from=${month}-01&date_to=${to}&limit=2000`);
-  if (!Array.isArray(j?.rows)) throw new Error("Ricotta Restaurant's invoice list came back in a shape Gemini does not know");
+  if (!Array.isArray(j?.rows)) throw new Error("Ricotta Restaurant's invoice list came back in a shape Rico does not know");
   const plan = await api("helper/invoices/plan", { method: "POST", body: { month, rows: j.rows, auto } });
   if (plan?.skip) return { skipped: true, receipts: 0, read: 0 };
   const byId = new Map(j.rows.map((r) => [String(r.id), r]));
@@ -993,7 +993,7 @@ async function readPrices({ auto }) {
   }
 }
 
-/* ---------- Invoice research (asked in a Gemini chat, rico-research.ts) ----------
+/* ---------- Invoice research (asked in a Rico chat, rico-research.ts) ----------
    Open Ricotta Restaurant first, then read the selected ranges and receipts with its signed-in
    read-only endpoints. Native date/receipt clicks are only used when they can be verified. The viewer
    shows a labeled read-only preview of those same receipts if the native list can't open a row. */
@@ -1110,7 +1110,7 @@ const watch = inline ? startWatchServer({
   secret: TOKEN, capture: cachedCapture(page, RR, () => signedIn),
   onError: () => log("Local Ricotta viewer could not start"),
 }) : null;
-/* Watching from another device (her PC or phone): while someone watches, Gemini looks about 3 times a second
+/* Watching from another device (her PC or phone): while someone watches, Rico looks about 3 times a second
    and sends a picture through the server (smaller ones than on the Mac) only when his screen or hand
    moved; otherwise just "the same" (a few bytes), which spares the free plan's data. Nothing is sent when
    nobody watches. Never a sign-in or password screen (captureWatchFrame refuses those). */
@@ -1136,10 +1136,10 @@ if (inline) (async function remoteFrames() {
     }
   }
 })();
-// Stopped (Stop Gemini, Ctrl+C or closing Terminal): his browser windows close with him.
+// Stopped (Stop Rico, Ctrl+C or closing Terminal): his browser windows close with him.
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { try { watch?.close(); await browser?.close(); await closeJoiner(); } finally { process.exit(0); } });
-log(`Gemini ${VERSION}${PRACTICE ? " (practice: nothing is saved)" : ""}`);
-// Anything left half way when Gemini last stopped is sorted out first (see the API's helper/recover).
+log(`Rico ${VERSION}${PRACTICE ? " (practice: nothing is saved)" : ""}`);
+// Anything left half way when Rico last stopped is sorted out first (see the API's helper/recover).
 await api("helper/recover", { method: "POST" }).then((x) => { if (x?.recovered) log(`picked up ${x.recovered} receipt(s) left half way`); }, (e) => log("recover:", e.message));
 let lastCatalog = 0, summaryDay = null, summaryRetryAt = 0;
 /* After 22:00 Baghdad, once a day: the evening check on Telegram. It uses no page, so it is also asked
@@ -1167,13 +1167,13 @@ async function checkNow() {
   }
   await restHome();
 }
-/* Between jobs Gemini rests on Ricotta Restaurant's Inventory home page (as Rozh prefers). */
+/* Between jobs Rico rests on Ricotta Restaurant's Inventory home page (as Rozh prefers). */
 async function restHome() {
   if (new URL(page.url()).pathname === "/inventory") return;
   await go("/inventory").catch((e) => log("home:", e.message));
 }
-// Started for an invoice research in a Gemini chat: that comes first, before the lists (the server keeps
-// the lists fresh by itself), so she sees Gemini at work within seconds of asking.
+// Started for an invoice research in a Rico chat: that comes first, before the lists (the server keeps
+// the lists fresh by itself), so she sees Rico at work within seconds of asking.
 {
   const first = await api("helper/claim", { method: "POST", body: { wait: 0, only: "research", research: true } }).catch(() => ({}));
   if (first?.research) await research(first.research);
@@ -1181,7 +1181,7 @@ async function restHome() {
 await readCatalog().then(() => { lastCatalog = Date.now(); }, (e) => log("Could not read the lists yet:", e.message));
 await restHome();
 /* A live screenshot when someone asks for one on Telegram: waits on the server, so it comes in a second
-   or two, even while Gemini is in the middle of a receipt. */
+   or two, even while Rico is in the middle of a receipt. */
 (async function shots() {
   for (;;) {
     try {
@@ -1197,7 +1197,7 @@ await restHome();
       const what = await page.title().catch(() => "");
       requireRestaurantOrigin(page.url());
       // Sent once: a picture sent twice after a lost answer would arrive twice on Telegram.
-      await api("helper/shot", { method: "POST", retries: 0, timeout: 30_000, body: { chat: w.chat, image: img, caption: `Gemini's screen at ${new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit", hour12: true })}${PRACTICE ? " (practice mode)" : ""}${what ? ": " + what : ""}` } });
+      await api("helper/shot", { method: "POST", retries: 0, timeout: 30_000, body: { chat: w.chat, image: img, caption: `Rico's screen at ${new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "2-digit", hour12: true })}${PRACTICE ? " (practice mode)" : ""}${what ? ": " + what : ""}` } });
       log("sent a live screenshot");
     } catch (e) { log("screenshot:", e.message); await sleep(5000); }
   }
@@ -1210,7 +1210,7 @@ for (;;) {
   if (h && !h.stopped) {
     // Waits up to 20 s on the server for a receipt (or a Check now), so it starts within a second or two.
     const { receipt, transfer, research: job, checkNow: check, pricesNow } = await api("helper/claim", { method: "POST", body: { wait: 50, mode: PRACTICE ? "practice" : "real", transfers: true, sync: true, prices: true, research: true } }).catch((e) => { log("claim:", e.message); return {}; });
-    // After a job (its form finished or left, Gemini back on the home page) the overdue checks below get
+    // After a job (its form finished or left, Rico back on the home page) the overdue checks below get
     // their turn before the next job: a queue that never empties can't put them off for ever.
     if (check) { await checkNow(); busy = true; }
     else if (pricesNow) { await readPrices({ auto: false }); await restHome(); busy = true; }

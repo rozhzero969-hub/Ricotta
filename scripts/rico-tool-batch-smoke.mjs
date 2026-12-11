@@ -1,4 +1,4 @@
-// Gemini's lookups in one turn (assistant.ts execTools): read-only lookups run together (at most
+// Rico's lookups in one turn (assistant.ts execTools): read-only lookups run together (at most
 // TOOL_BATCH at once), anything that saves or proposes runs alone and in order, results and cards come
 // back in the AI's order, a stopped reply starts nothing new, and a reply that saved something is never
 // started again with another AI. Also the stop-aware pause. Fake tools with fixed delays, no AI calls.
@@ -60,4 +60,4 @@ const sig = c3.signal, add = sig.addEventListener.bind(sig), rem = sig.removeEve
 sig.addEventListener = (...a) => { added++; return add(...a); }; sig.removeEventListener = (...a) => { removed++; return rem(...a); };
 for (let n = 0; n < 5; n++) await I.pause(5, sig);
 assert.equal(added, 5); assert.equal(removed, 5, 'every finished wait took its stop listener off');
-console.log(`Gemini lookups PASS: three lookups in ${Math.round(together)} ms instead of about 900, results and cards in the AI order, at most ${I.TOOL_BATCH} at once, saves alone and in order, a save marks the reply as acted, a stopped reply starts nothing, the pause ends at once when stopped and cleans up after itself`);
+console.log(`Rico lookups PASS: three lookups in ${Math.round(together)} ms instead of about 900, results and cards in the AI order, at most ${I.TOOL_BATCH} at once, saves alone and in order, a save marks the reply as acted, a stopped reply starts nothing, the pause ends at once when stopped and cleans up after itself`);

@@ -151,7 +151,7 @@ const json = value=>JSON.parse(JSON.stringify(value));
     vm.runInContext(`handlePushIntent(${JSON.stringify(kind)}, '', ${JSON.stringify(view)})`, c);
     return opened;
   };
-  assert.deepEqual(tapped('assistant','history'),['history'],"Gemini's end-of-month message opens History");
+  assert.deepEqual(tapped('assistant','history'),['history'],"Rico's end-of-month message opens History");
   assert.deepEqual(tapped('assistant',''),['assistant']);
   assert.deepEqual(tapped('note',''),[],'a kitchen note sent before notes were removed opens nothing');
   assert.deepEqual(tapped('update',''),[],'an update message from before it was removed opens nothing');

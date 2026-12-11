@@ -1,4 +1,4 @@
-// The dollar rate: what Ricotta Restaurant shows in its top bar ($100 = …). Cloud Gemini reads it every
+// The dollar rate: what Ricotta Restaurant shows in its top bar ($100 = …). Cloud Rico reads it every
 // 5 minutes (GET /fx/usd-iqd, read-only); each change is kept, so the app can show which way it moved and
 // by how much. Everyone signed in sees it.
 const nowIso = () => new Date().toISOString();

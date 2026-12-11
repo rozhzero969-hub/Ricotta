@@ -1,5 +1,5 @@
 /* Number boxes on the Receipts and Transfers forms keep what was typed while the form is redrawn.
-   A redraw (a new line appearing, Gemini's status, the line's question, coming back online) rebuilds each
+   A redraw (a new line appearing, Rico's status, the line's question, coming back online) rebuilds each
    box; built from the number alone, "12." came back as "12" and the dot vanished.
    Run: node scripts/number-box-smoke.cjs */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
@@ -30,7 +30,7 @@ assert.equal(l.cost,1250.5);
 // Arabic and Kurdish digits and the Arabic decimal sign still read as a number with its dot.
 type(l,'qty','٣٫',false);
 assert.equal(l.qty,3);assert.equal(rrBoxText(l,'qty'),'3.');
-// Something else changed the number (Gemini read a photo, another device): the new number shows.
+// Something else changed the number (Rico read a photo, another device): the new number shows.
 type(l,'cost','90.',true);l.cost=300;
 assert.equal(rrBoxText(l,'cost',true),'300');
 // A box that can't be read keeps its text (in red), never "NaN".

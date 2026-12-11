@@ -1,9 +1,9 @@
 /* ============ Receipts ============
-   Receipts for Ricotta Restaurant, which Gemini enters there from Rozh's Mac (helper/ and the API's
+   Receipts for Ricotta Restaurant, which Rico enters there from Rozh's Mac (helper/ and the API's
    receipts.ts). Three pages in one tab: the list, a receipt being written (laid out like Ricotta
    Restaurant's own New receipt page: Receipt details, then Items received, then the total) and one
-   that was sent (Gemini's photo to approve, or the saved receipt with its finance number). Names are the
-   exact ones Gemini read from Ricotta Restaurant; the rules are shared with the API (RicottaReceipts). */
+   that was sent (Rico's photo to approve, or the saved receipt with its finance number). Names are the
+   exact ones Rico read from Ricotta Restaurant; the rules are shared with the API (RicottaReceipts). */
 const rr = {data:null, base:null, loading:false, page:'edit', id:null, formId:null, saveTimer:0, photos:{}, sending:false, filter:{src:'all'}, gen:0, fresh:false};
 /* Signing out keeps nothing of that account on the screen: its drafts stay on this device under its own
    name (rrKeepDrafts) and come back when it signs in again, never into the next person's list. */
@@ -73,7 +73,7 @@ async function rrLoad(quiet = false){
     rr.data = rrClone(full);
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
     if(editing && !rrFind(editing.id)) rr.data.receipts.unshift(editing);
-    // Sent, cancelled or taken by Gemini elsewhere: the server's copy shows (saving over it would only fail).
+    // Sent, cancelled or taken by Rico elsewhere: the server's copy shows (saving over it would only fail).
     else if(editing) rr.data.receipts = rr.data.receipts.map(x=>x.id === editing.id && x.status === 'draft' ? editing : x);
     rr.copyAt = null; rr.failed = false;
     rrKeepCopy('rr', rr.data);
@@ -127,7 +127,7 @@ function rrOneAtATime(id, fn){
 /* ---------- Working offline (Receipts and Transfers) ----------
    The last lists, stock, receipts and transfers are kept on this device, and so is every draft, even
    one written with no connection. One sent with no connection waits here ("Waiting to send") and goes
-   with Send once there is a connection. Nothing reaches Gemini until it is sent, and Gemini never acts
+   with Send once there is a connection. Nothing reaches Rico until it is sent, and Rico never acts
    before a person approves. */
 const rrOffline = ()=> !navigator.onLine || state.apiOnline === false;
 function rrKeepCopy(kind, data){
@@ -192,7 +192,7 @@ function rrWaitingHtml(list, row, kind){
 }
 
 /* ---------- The tab: a new receipt straight away (like Ricotta Restaurant's New receipt page), with
-   Gemini's switch above it and what needs you, drafts and today's receipts below it. ---------- */
+   Rico's switch above it and what needs you, drafts and today's receipts below it. ---------- */
 function renderReceipts(){
   rrFreshen();
   if(rr.page === 'view') return renderReceiptView();
@@ -217,7 +217,7 @@ const rrRow = r=>`<button type="button" class="rr-row${r.status === 'cancelled' 
     <span class="rr-row-main"><b dir="auto">${esc(r.supplier || t('rrNoSupplier'))}</b><small>${esc(rrStatusLine(r))}</small></span>
     ${r.status === 'draft' && !r.pendingSend ? '' : stChip(r, r.pendingSend && r.status === 'draft' ? t('rrWaitingToSend') : rrIsPractice(r) ? t('rrPracticeRun') : t('rrStatus_' + r.status))}
     <span class="rr-row-amt">${esc(r.total == null ? '' : rrMoney(r.total, r.currency))}</span></button>`;
-/* Under the form: what needs you (to approve, or that Gemini couldn't do), other drafts, and today's. */
+/* Under the form: what needs you (to approve, or that Rico couldn't do), other drafts, and today's. */
 function rrBelow(){
   const list = rr.data.receipts.filter(r=>!rrIsPractice(r)), shown = rrFiltered(list);
   const today = erbilDate(new Date()), isToday = r=> erbilDate(new Date(r.sentAt || r.createdAt)) === today;
@@ -237,15 +237,15 @@ function rrBelow(){
   </div>`;
 }
 /* The line under the lists: when Ricotta Restaurant's lists and stock were last read, said plainly, and
-   in orange when that is long ago (Gemini off) or when Gemini hasn't learnt the usual amounts for a day. */
+   in orange when that is long ago (Rico off) or when Rico hasn't learnt the usual amounts for a day. */
 function rrStockNote(at, learntAt){
   if(!at) return `<p class="rr-foot warn">${esc(t('rrNoCatalog'))}</p>`;
   const old = Date.now() - Date.parse(at) > 3 * 3600000, unlearnt = learntAt && Date.now() - Date.parse(learntAt) > 36 * 3600000;
   const when = formatIraqDateTime(new Date(at), {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
   return `<p class="rr-foot${old || unlearnt ? ' warn' : ''}">${esc(old ? t('rrStockOld')(when) : t('tfStockAt')(when))}${unlearnt ? ' ' + esc(t('rrNotLearnt')) : ''}</p>`;
 }
-/* Gemini's line with Start / Practice / Stop, at the top of both the Receipts and the Transfers tab. */
-/* Gemini Live's place on Receipts (it attaches here when started on this tab). */
+/* Rico's line with Start / Practice / Stop, at the top of both the Receipts and the Transfers tab. */
+/* Rico Live's place on Receipts (it attaches here when started on this tab). */
 const rrDockSlot = ()=>state.view === 'receipts' ? '<div class="rr-rico-dock" data-rr-rico-dock hidden></div>' : '';
 function rrRicoBar(h, copyAt){
   if(!h) return '';
@@ -253,7 +253,7 @@ function rrRicoBar(h, copyAt){
   const on = h.online && !h.stopped && !rrOffline();
   return `<section class="rr-card rr-ricobar"><div class="rr-ov-rico"><i class="rr-dot ${on ? 'ok' : ''}" aria-hidden="true"></i><span>${esc(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}</span>${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>${rrDockSlot()}`;
 }
-/* Check now: Gemini reads Ricotta Restaurant's suppliers, zones, items and units straight away (he also
+/* Check now: Rico reads Ricotta Restaurant's suppliers, zones, items and units straight away (he also
    does it by himself every 10 minutes). Only while he is on; one check at a time. */
 const rrChecking = h=> h?.sync?.state === 'asked' || h?.sync?.state === 'running';
 function rrCheckBtn(h){
@@ -288,16 +288,16 @@ function rrCheckSummary(c, when){
   const names = (label, list)=> list?.length ? ` ${label}: ${list.slice(0, 5).join(sep)}${list.length > 5 ? '…' : ''}.` : '';
   return t('rrCheckFound')(when, parts.join(sep)) + names(t('rrCheckNewLabel'), it.addedNames) + names(t('rrCheckChangedLabel'), it.changedNames);
 }
-/* ---------- Watch Gemini ----------
-   A small read-only picture of Gemini's browser on the Mac, like a picture-in-picture video: it opens in
+/* ---------- Watch Rico ----------
+   A small read-only picture of Rico's browser on the Mac, like a picture-in-picture video: it opens in
    the bottom corner, can be dragged anywhere, made bigger or smaller, and stays open while you move
    between screens. It only ever shows frames from the helper on this Mac (127.0.0.1), with a ticket
    that lets it read the screen and nothing else; it can't press or type anything in Ricotta Restaurant. */
 const RR_WATCH_URL = 'http://127.0.0.1:17692';
 const RR_WATCH_GROW = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>`;
 const RR_WATCH_SHRINK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg>`;
-/* Gemini's pointer, drawn like the Mac's own: the black arrow with a white edge, and the text beam while
-   he types. It is only a picture of where Gemini is working; it does nothing. */
+/* Rico's pointer, drawn like the Mac's own: the black arrow with a white edge, and the text beam while
+   he types. It is only a picture of where Rico is working; it does nothing. */
 const RR_WATCH_CURSOR = `<span class="rr-watch-cursor" data-mode="point" hidden aria-hidden="true">
   <svg class="rr-cur-arrow" viewBox="0 0 18 26"><path d="M1.6 1.4v19.3l4.6-4.4 3.3 7.6 3.4-1.5-3.2-7.3h6.4z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
   <svg class="rr-cur-beam" viewBox="0 0 10 20"><path d="M1.8 1.6h1.6c.9 0 1.6.6 1.6 1.4 0-.8.7-1.4 1.6-1.4h1.6M5 3v14M1.8 18.4h1.6c.9 0 1.6-.6 1.6-1.4 0 .8.7 1.4 1.6 1.4h1.6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M1.8 1.6h1.6c.9 0 1.6.6 1.6 1.4 0-.8.7-1.4 1.6-1.4h1.6M5 3v14M1.8 18.4h1.6c.9 0 1.6-.6 1.6-1.4 0 .8.7 1.4 1.6 1.4h1.6" fill="none" stroke="#000" stroke-width="1.2" stroke-linecap="round"/></svg>
@@ -306,7 +306,7 @@ const RR_WATCH_CURSOR = `<span class="rr-watch-cursor" data-mode="point" hidden 
 const RR_WATCH_WARN = `<svg class="rr-warn-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 1.6 20.6c-.5.9.1 2 1.2 2h18.4c1.1 0 1.7-1.1 1.2-2L12 2.8Z" fill="#1b1b1b"/><path d="M12 5.6 4 19.8h16L12 5.6Z" fill="#ffc21a"/><rect x="11" y="9.6" width="2" height="5.8" rx="1" fill="#1b1b1b"/><circle cx="12" cy="17.6" r="1.15" fill="#1b1b1b"/></svg>`;
 const RR_WATCH_MENU = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 let rrCloseWatch = null, rrLiveWatch = null;
-/* Where Gemini Live attaches: in Smart Transfer on Transfers, at the top of the page on Receipts. On any other
+/* Where Rico Live attaches: in Smart Transfer on Transfers, at the top of the page on Receipts. On any other
    tab it can't be attached. */
 const rrWatchDock = ()=>state.view === 'transfers' ? document.querySelector('#mainContent [data-tf-rico-dock]')
   : state.view === 'receipts' ? document.querySelector('#mainContent [data-rr-rico-dock]') : null;
@@ -320,7 +320,7 @@ function rrWatchPlayer(label){
   el.id = 'rrWatchFloating';
   el.setAttribute('role', 'region');
   el.setAttribute('aria-label', label);
-  // Option C (2026-12-02): an amber pill on the window's top edge while Gemini is driving Ricotta Restaurant.
+  // Option C (2026-12-02): an amber pill on the window's top edge while Rico is driving Ricotta Restaurant.
   el.innerHTML = `<span class="rr-watch-control" role="note">${RR_WATCH_WARN}<span>${esc(t('rrWatchControl'))}</span></span><header class="rr-watch-head" data-watch-grip>
       <span class="rr-watch-name"><i class="rr-watch-dot" aria-hidden="true"></i><strong>${esc(label)}</strong></span>
       <button type="button" class="rr-watch-btn" data-watch-size aria-expanded="false" aria-label="${esc(t('rrWatchExpand'))}">${RR_WATCH_GROW}</button>
@@ -540,11 +540,11 @@ function rrWatchPlayer(label){
   return {el, active, signal, shown};
 }
 
-/* Draws Gemini's pointer moving the way a hand moves a mouse: a quick start and a gentle stop (minimum-jerk
+/* Draws Rico's pointer moving the way a hand moves a mouse: a quick start and a gentle stop (minimum-jerk
    timing), a slight curve, and the time a move takes grows with the distance (about 0.15 s for a short hop,
-   up to 0.4 s across the screen), counted on Gemini's real screen (1440 px wide), not the small window. A
+   up to 0.4 s across the screen), counted on Rico's real screen (1440 px wide), not the small window. A
    press shows when the pointer arrives on the button. Positions are shares of the picture (0 to 1), so it
-   stays right at any window size. Only drawing: Gemini himself never waits for it. */
+   stays right at any window size. Only drawing: Rico himself never waits for it. */
 function rrWatchCursor(node, signal){
   let at = null, from = null, goal = null, t0 = 0, dur = 0, bend = 0, frame = 0, pressTimer = 0, pressAt = false;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -571,7 +571,7 @@ function rrWatchCursor(node, signal){
       goal = {x, y};
       if(!at || node.hidden || still.matches){ at = {...goal}; paint(); node.hidden = false; if(mode === 'press') press(); return; }
       from = {...at};
-      // Distance on Gemini's real screen (1440 x 960): a hand takes longer for a longer move.
+      // Distance on Rico's real screen (1440 x 960): a hand takes longer for a longer move.
       const px = Math.hypot((x - from.x) * 1440, (y - from.y) * 960);
       dur = px < 2 ? 0 : Math.min(400, 130 + px * 0.2);
       bend = px < 40 ? 0 : (x > from.x ? 1 : -1) * Math.min(0.06, 18 / Math.max(px, 1));
@@ -594,7 +594,7 @@ function rrOpenActivity(trigger, {starting = false} = {}){
   if(trigger === document.activeElement) el.querySelector('.rr-watch-btn')?.focus({preventScroll:true});
   rrWatchStream(el, {active, signal, starting, shown});
 }
-/* Read-only Gemini Live stream, shared by the floating window and Gemini chat.
+/* Read-only Rico Live stream, shared by the floating window and Rico chat.
    A dropped frame or temporary network failure does not mean the helper stopped. */
 function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000, shown = ()=>true}){
   const image = el.querySelector('.rr-watch-screen img'), cursor = rrWatchCursor(el.querySelector('.rr-watch-cursor'), signal);
@@ -648,7 +648,7 @@ function rrWatchStream(el, {active, signal, starting = false, waitMs = 20000, sh
     if(path === '/ready') return new Response(null, {status:r.data?.online ? 204 : 503});
     if(!r.data?.online) return new Response(null, {status:204});
     if(Number.isFinite(r.data.seq)) remoteSeq = r.data.seq;  // permits recovery if the server sequence resets
-    // "still": the picture shown is still Gemini's screen (nothing changed), so keep it up.
+    // "still": the picture shown is still Rico's screen (nothing changed), so keep it up.
     if(!r.data.image) return new Response(null, {status:304, headers:r.data.still ? {'X-Rico-Still':'1'} : {}});
     return new Response(Uint8Array.from(atob(r.data.image), byte=>byte.charCodeAt(0)), {status:200, headers:{'Content-Type':'image/jpeg', 'X-Rico-Pointer':r.data.pointer || ''}});
   };
@@ -854,7 +854,7 @@ function attachRrFilters(){
   document.querySelectorAll('[data-rr-filter]').forEach(s=>s.onchange = ()=>{ rr.filter[s.dataset.rrFilter] = s.value; rrRepaintKeep(); });
   const clear = document.getElementById('rrFilterClear'); if(clear) clear.onclick = ()=>{ rr.filter = {src:'all'}; rrRepaintKeep(); };
 }
-/* Start Gemini (real or practice) or stop him, through the launcher on the Mac. */
+/* Start Rico (real or practice) or stop him, through the launcher on the Mac. */
 function rrRicoControls(h){
   const l = h.launcher || {};
   const busy = !!l.command;
@@ -864,14 +864,14 @@ function rrRicoControls(h){
 }
 function rrRicoNote(h){
   const l = h.launcher || {};
-  // While Gemini is on, a launcher that hasn't checked in is not news ("the Mac is off" would contradict
-  // "Gemini is on"); it only matters for starting him.
+  // While Rico is on, a launcher that hasn't checked in is not news ("the Mac is off" would contradict
+  // "Rico is on"); it only matters for starting him.
   const line = !l.online ? (h.online ? '' : t('rrLauncherOff')) : l.command ? t('rrLauncherWorking') : l.result || '';
   return line ? `<p class="rr-ctl-note">${esc(line)}</p>` : '';
 }
 /* Practice runs end as "problem" on purpose: they are not something to fix. */
 const rrIsPractice = r=> r.status === 'problem' && (r.mode === 'practice' || /^Practice run/.test(r.problem || ''));
-/* Real or practice: set when Gemini takes the receipt (older ones are read from his message). */
+/* Real or practice: set when Rico takes the receipt (older ones are read from his message). */
 const rrModeOf = r=> r.mode || (/^Practice run/.test(r.problem || '') ? 'practice' : ['saving','saved'].includes(r.status) ? 'real' : null);
 function rrHelperLine(h){
   if(h.stopped) return t('rrRicoStopped');
@@ -1060,10 +1060,10 @@ function rrOnlyNum(el, dec, commas = false){
 const rrCommas = numGroup;
 const rrShowNum = v=> v == null || v === '' ? '' : rrCommas(String(v));
 /* What a number box shows. While a box is being typed in, the form keeps the text as it was typed
-   (key + 'Text', never sent): any redraw of the form (a new line appearing, the line's question, Gemini's
+   (key + 'Text', never sent): any redraw of the form (a new line appearing, the line's question, Rico's
    status, coming back online) used to rebuild the box from the number alone, so "12." came back as "12"
    and the dot vanished, and "1.50" lost its 0. The text is used only while it still reads as the number
-   kept, so a number changed some other way (a photo read by Gemini, another device) always shows. */
+   kept, so a number changed some other way (a photo read by Rico, another device) always shows. */
 const rrTextNum = s=> s === '' ? null : Number(String(s).replace(/,/g, ''));
 function rrBoxText(o, key, commas = true){
   const v = o?.[key] ?? null, typed = o?.[key + 'Text'];
@@ -1439,7 +1439,7 @@ async function rrSendNow(r, keepForm, gen){
     if(gen === rr.gen) rrMarkErrors(c.errors);
     return false;
   }
-  // Every warning is read and confirmed before Gemini gets the receipt.
+  // Every warning is read and confirmed before Rico gets the receipt.
   if(c.warnings.length && !await showConfirm(rrSummary(r, c.warnings.map(w=>rrWarnLine(w, r))), {title:t('rrCheckThese'), okLabel:t('rrSendAnyway'), okClass:'btn-primary', enter:true, wide:true})) return;
   if(gen !== rr.gen) return false;
   if(c.warnings.some(w=>w.code === 'bigTotal') && !await showConfirm(esc(t('rrBigAgain')(rrNum(c.iqd))), {title:t('rrSureTitle'), okLabel:t('rrSend'), okClass:'btn-primary'})) return;
@@ -1463,7 +1463,7 @@ async function rrSendNow(r, keepForm, gen){
   } finally { if(gen === rr.gen) rr.sending = false; }
 }
 
-/* Sends to Gemini. The server may ask about more than the app knows (Gemini already pressed Save for this
+/* Sends to Rico. The server may ask about more than the app knows (Rico already pressed Save for this
    receipt or one with the same invoice): that is shown and confirmed before it goes. */
 async function rrPost(r, codes, retryVersion){
   const gen = rr.gen, intent = retryVersion === undefined ? {} : {retry:true, version:retryVersion};
@@ -1595,8 +1595,8 @@ function attachReceiptView(){
   attachLightbox();
 }
 
-/* Retry: the same receipt to Gemini again, after it is checked against the lists as they are now. If it
-   had been approved, Gemini may already have pressed Save, so Ricotta Restaurant is to be checked first. */
+/* Retry: the same receipt to Rico again, after it is checked against the lists as they are now. If it
+   had been approved, Rico may already have pressed Save, so Ricotta Restaurant is to be checked first. */
 async function rrRetry(r){
   const version = r.version;
   const c = globalThis.RicottaReceipts.check(r, rr.data.catalog, rrLimits(), rr.data.last);
@@ -1611,8 +1611,8 @@ async function rrRetry(r){
   Object.assign(r, res.data); toast(t('rrSent')); render();
 }
 
-/* Setting "Start Gemini when the app opens" (Rozh, off unless she turns it on): each time the app opens
-   or comes back to the front, Gemini is started if he is off, the Mac's launcher is on and he isn't
+/* Setting "Start Rico when the app opens" (Rozh, off unless she turns it on): each time the app opens
+   or comes back to the front, Rico is started if he is off, the Mac's launcher is on and he isn't
    stopped in Settings. At most every 2 minutes. */
 let rrAutoAt = 0;
 async function ricoAutoStart(){
@@ -1629,8 +1629,8 @@ async function ricoAutoStart(){
   if(['receipts', 'transfers'].includes(state.view) && !document.activeElement?.closest?.('.rr-edit')) rrRepaintKeep();
 }
 
-/* ---------- Settings: Gemini ---------- */
-/* Settings > Gemini, as a plain settings list: his status, the approval rules, the receipt limits as
+/* ---------- Settings: Rico ---------- */
+/* Settings > Rico, as a plain settings list: his status, the approval rules, the receipt limits as
    values (Edit opens a small box to change them), Stop, and Telegram. */
 function rrHelperStatusRow(h){
   return `<div class="rs-row has-ico rs-status">${setIcon('ricoMac')}<span>${esc(t('rrRicoMac'))}</span><b><i class="rr-dot ${h.online && !h.stopped ? 'ok' : ''}" aria-hidden="true"></i>${esc(rrHelperLine(h))}</b></div>`;
@@ -1722,7 +1722,7 @@ async function rrEditLimits(put){
   put({limits:v});
 }
 
-/* ---------- Gemini's activity (Record tab, "Gemini") ----------
+/* ---------- Rico's activity (Record tab, "Rico") ----------
    Every step of every receipt, each Start / Practice / Stop pressed, and how each start went. */
 const rrAct = {list:null, loading:false};
 async function rrLoadActivity(){
@@ -1737,13 +1737,13 @@ async function rrLoadActivity(){
 function renderRicoActivity(){
   if(!rrAct.list){ rrLoadActivity(); return loadingLines(4); }
   if(!rrAct.list.length) return emptyState(t('rrNoActivity'));
-  const who = by => by === 'auto' ? t('rrByHimself') : by === 'telegram' ? 'Telegram' : by === 'rico' ? 'Gemini' : accountLabel(by) || by || '';
+  const who = by => by === 'auto' ? t('rrByHimself') : by === 'telegram' ? 'Telegram' : by === 'rico' ? 'Rico' : accountLabel(by) || by || '';
   return rrAct.list.map(e=>{
     const when = formatIraqDateTime(new Date(e.at), {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
     const practice = e.mode === 'practice' || /^Practice run/.test(e.text || '');
     let badge, tone, name, line = '';
     if(e.kind === 'command'){ badge = t('rrEvPressed'); tone = 'edit'; name = t(e.status === 'stop' ? 'rrStopRicoNow' : e.status === 'practice' ? 'rrPractice' : 'rrStartRico'); }
-    else if(e.kind === 'launch'){ badge = 'Gemini'; tone = 'add'; name = e.text || ''; }
+    else if(e.kind === 'launch'){ badge = 'Rico'; tone = 'add'; name = e.text || ''; }
     else {
       const tfr = e.what === 'transfer';
       badge = practice && e.status === 'problem' ? t(tfr ? 'tfPracticeRun' : 'rrPracticeRun') : t((tfr ? 'tfStatus_' : 'rrStatus_') + e.status);
@@ -1755,7 +1755,7 @@ function renderRicoActivity(){
     const isT = e.what === 'transfer';
     const open = e.receipt && (isT ? tf.data?.transfers?.some(r=>r.id === e.receipt) : rr.data?.receipts?.some(r=>r.id === e.receipt));
     return `<div class="rec-card rr-ev"${open ? ` role="button" tabindex="0" ${isT ? 'data-tf-open-from-record' : 'data-rr-open-from-record'}="${esc(e.receipt)}"` : ''}>
-      <div class="rec-top"><span class="rec-badge rec-${tone}">${esc(badge)}</span><span class="rec-type">${esc(e.kind === 'status' ? t(isT ? 'rrEvTransfer' : 'rrEvReceipt') : 'Gemini')}</span></div>
+      <div class="rec-top"><span class="rec-badge rec-${tone}">${esc(badge)}</span><span class="rec-type">${esc(e.kind === 'status' ? t(isT ? 'rrEvTransfer' : 'rrEvReceipt') : 'Rico')}</span></div>
       <div class="rec-name" dir="auto">${esc(name)}</div>${line ? `<div class="rec-line">${esc(line)}</div>` : ''}
       <div class="rec-meta">${esc(meta)}</div></div>`;
   }).join('');

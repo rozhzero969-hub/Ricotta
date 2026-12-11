@@ -90,7 +90,7 @@ const validPointer = raw => Array.isArray(raw) && raw.length === 3 &&
   raw.slice(0, 2).every(n => Number.isFinite(n) && n >= 0 && n <= 1) &&
   ['point', 'press', 'type'].includes(raw[2]) ? raw : null;
 
-/* What Gemini sends to a viewer on another device: the picture only when the screen or his hand changed since
+/* What Rico sends to a viewer on another device: the picture only when the screen or his hand changed since
    the last one he sent (and again every 20 s, in case); otherwise "same", a few bytes instead of ~100 KB. */
 export const REMOTE_RESEND_MS = 20_000;
 export function remoteFrameBody(shot, sent, at = Date.now()) {
@@ -112,10 +112,10 @@ export function pointerHeader(pointer) {
 /* Someone has the live window open: a frame was asked for in the last 3 seconds. */
 let lastWatched = -Infinity;
 export const isWatched = () => performance.now() - lastWatched < 3000;
-/* Someone is watching from another device (the frames go through the server): Gemini's hand glides too. */
+/* Someone is watching from another device (the frames go through the server): Rico's hand glides too. */
 export const markWatched = () => { lastWatched = performance.now(); };
 
-/* Gemini's pointer needs no extra steps while he types: focusing a box, typing in it or picking in a list
+/* Rico's pointer needs no extra steps while he types: focusing a box, typing in it or picking in a list
    marks the pointer on that box in the page itself (setupWatchCursor), and clicks move his mouse anyway.
    The smooth, hand-like movement is drawn in the window (rrWatchCursor in receipts.js). Earlier he looked
    up each box and moved the mouse to it before typing (up to 300 ms a box while watched); that is gone,

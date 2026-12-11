@@ -2,7 +2,7 @@
    Depends on: DEFAULT_UNITS, PIN consts (config.js), T (i18n.js), icon strings
    (icons.js), lget/lset/api/apiLogin/apiSession/sendOrQueue/flushOutbox
    (storage.js), showConfirm/showAlert/showPrompt/showFormModal/showForcedRefresh
-   (modals.js), push helpers (push.js), Gemini (assistant.js), the streak and report card (kitchen.js), hardReload
+   (modals.js), push helpers (push.js), Rico (assistant.js), the streak and report card (kitchen.js), hardReload
    (update-check.js). Load this file after all of those; it calls boot() at
    the end.
 
@@ -468,7 +468,7 @@ document.addEventListener('visibilitychange', ()=>{
 /* ============ Live changes ============
    While the app is on screen it keeps one question open with the server: "anything new?" (GET
    signals). The server answers within about a second of a change (an order or item saved anywhere, a
-   sign-in or sign-out, a Refresh or Sign Out for this phone, the security log, a message from Gemini), or
+   sign-in or sign-out, a Refresh or Sign Out for this phone, the security log, a message from Rico), or
    after 25 seconds with nothing new, and the app asks again; then only what changed is loaded. When
    the server cannot be reached the older checks run every 15 seconds instead (FALLBACK_POLL_MS). */
 const live = {id:0, account:null, stop:null, n:null, kinds:{}, healthyAt:0, fails:0};
@@ -510,12 +510,12 @@ function liveChanged(kinds, reset){
   if(moved('draft')) syncSharedDraft();
   if(moved('devices')) checkCommands();
   if(moved('admin') && state.view === 'admin' && isRozha()) ['security','problems'].forEach(k=>adminFetch(k, true));
-  if(moved('inbox')) ricoRefreshInbox();
+  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } }
   // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
   if(moved('receipts') && tf.data){ if(tfShown()) tfLoad(true); else tf.stale = true; }
-  // New lists from Ricotta Restaurant (Check now, or Gemini's own read) or Gemini's state changed: the Stock
+  // New lists from Ricotta Restaurant (Check now, or Rico's own read) or Rico's state changed: the Stock
   // list reloads at once too.
   if(moved('receipts') && stk.data && state.view === 'stock') stockLoad();   // opening Stock reloads it anyway
   // The stock items offered for linking (cached for the session where that exists) are read again too;
@@ -555,7 +555,7 @@ const ACCOUNT_VIEWS = {
 };
 const ACCOUNT_ROLES = {rozha:ALL_ROLES, yunis:ALL_ROLES.filter(r=>r!=='recipes'), ahmad:[]};
 /* The screens of the tab bar, in order, for whoever is signed in. With four or fewer they are all
-   tabs; with more, the first four are and the rest are under More. Gemini lives in the top bar and
+   tabs; with more, the first four are and the rest are under More. Rico lives in the top bar and
    Settings in the account sheet. */
 // Recipes is Ahmad's screen: first for him, after the daily ones (Transfers) for everyone else.
 // Recipes and Items (the recipe book's ingredients) are two tabs side by side; Stock (minibar) is Ahmad's
@@ -644,6 +644,8 @@ function applyData(d){
   state.sharedDraft = d.draft || null;
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
+  // Notes pinned on this screen and order requests waiting for this person (rico-people.js).
+  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); }
 }
 /* Keeps the saved session's name current, so an offline start shows the
    right person. */
@@ -698,6 +700,7 @@ function signOut(reason, {preserveSession = false} = {}){
     lset('rrCopy:' + state.account, null); lset('tfCopy:' + state.account, null); lset('photoLinks:' + state.account, null);
   }
   resetSharedDraft(); state.sharedDraft=null;
+  if(typeof snState !== 'undefined'){ snState.mine = []; snState.sent = []; orq.incoming = []; orq.outgoing = []; phoneState.data = null; document.getElementById('screenNotes')?.remove(); }
   ricoReset();
   if(!preserveSession) clearApiSession();
   forcedRefreshOpen = false;
@@ -905,7 +908,7 @@ const mapDirections = cls=>`<a class="map-directions ${cls}" href="${RICOTTA_DIR
 
 /* After a PIN sign-in: "Welcome back, Yunis" over Ricotta's street in green (it settles from a little
    closer), with a bar that fills while the workspace loads; then it fades and the app rises into place.
-   The earlier Welcome, with Gemini waving, is kept in git: tag snapshot-2026-10-26-rico-welcome. */
+   The earlier Welcome, with Rico waving, is kept in git: tag snapshot-2026-10-26-rico-welcome. */
 let welcomeShownAt = 0;
 function showWelcome(name){
   document.getElementById('welcome')?.remove();
@@ -983,7 +986,7 @@ const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.vie
 /* One screen's page, without its events (render() attaches them). */
 function pageHtml(view){
   const draw = (RENDERERS[view] || RENDERERS.order)[0];
-  // Gemini has his own header, and an Admin page its own (with Admin's back button).
+  // Rico has his own header, and an Admin page its own (with Admin's back button).
   return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && rr.page === 'view') || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
 }
 /* A neighbouring screen drawn for a swipe preview: the screens read state.view while they draw, so it
@@ -1001,10 +1004,10 @@ function render(){
   if(!state.account || state.view !== 'admin' || state.adminPage !== 'countdown') leaveCountdownAdmin();
   applyLangClasses();
   applyPrefs();
-  // On a computer Gemini takes the whole window: his chats replace the app's tabs (see style.css).
+  // On a computer Rico takes the whole window: his chats replace the app's tabs (see style.css).
   const html = document.documentElement, ricoWas = html.classList.contains('rico-mode');
   html.classList.toggle('rico-mode', !!state.account && state.view === 'assistant');
-  // His chats slide in once, when Gemini opens; a redraw never plays it again.
+  // His chats slide in once, when Rico opens; a redraw never plays it again.
   if(!ricoWas && html.classList.contains('rico-mode')){ html.classList.add('rico-enter'); setTimeout(()=>html.classList.remove('rico-enter'), 400); }
   syncAppearance();
   const app = document.getElementById('app');
@@ -1041,7 +1044,7 @@ function render(){
   app.classList.remove('static-update');
   macRailSync();
   app.dataset.shell = shellKey(); app.dataset.screen = state.view;
-  syncRicoSide();   // Gemini's own sidebar sits in the shell, beside the app's (never inside the sliding page)
+  syncRicoSide();   // Rico's own sidebar sits in the shell, beside the app's (never inside the sliding page)
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
   attach();
@@ -1065,7 +1068,7 @@ function render(){
   syncInstallPrompt();
 }
 
-/* Gemini in the top bar: a green pill with his sparkle and his name, that opens his screen. A red dot
+/* Rico in the top bar: a green pill with his sparkle and his name, that opens his screen. A red dot
    while he has written first or an order is late (checked every minute); the pill itself stays green. */
 function updateRicoBadge(){
   const btn = document.getElementById('ricoTopBtn');
@@ -1075,12 +1078,12 @@ function updateRicoBadge(){
   btn.setAttribute('aria-label', late ? t('ricoNavLate')(late) : unread ? t('ricoNavUnread') : t('ricoName'));
 }
 setInterval(()=>{ if(state.account && isVisible()) updateRicoBadge(); }, 60000);
-/* Gemini answers what just happened: the pill gives one small bounce and its sparkle a quick turn (a small
+/* Rico answers what just happened: the pill gives one small bounce and its sparkle a quick turn (a small
    dip when the order was cleared). Calling it again restarts the motion from the start. */
 
 /* ============ Navigation ============
    Phones: up to four tabs (Order, History, Manage, Record, Admin, whichever this person may
-   open); with more than four, the rest are under More. Computers: a sidebar with every screen. Gemini
+   open); with more than four, the rest are under More. Computers: a sidebar with every screen. Rico
    opens from the top bar and Settings from the account sheet. A lens glides to the current tab, the
    page can be swiped between the tabs, and the bar shrinks to its icons while you scroll down. */
 const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle', news:'whatsNew'};
@@ -1229,7 +1232,7 @@ function placeNavIndicator(opts = {}){
   nav.classList.add('has-indicator');
   if(!phone){
     // Measured against the bar itself: rows inside the "more" group have another offset parent, so
-    // offsetTop put the highlight at the top when a screen was opened from search, Gemini or Admin.
+    // offsetTop put the highlight at the top when a screen was opened from search, Rico or Admin.
     const y = active.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop, h = active.offsetHeight;
     const was = navNotch.y, wasH = navNotch.h;
     ind.style.setProperty('--iy', y+'px');
@@ -1495,7 +1498,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
   viewMemory.set(state.view, {query:state.catalogQuery || '', top:scrollBox().scrollTop});
   const ghost = frames?.out ? pageGhost(old) : null;
   const remembered = viewMemory.get(view);
-  if(view === 'assistant') state.ricoBack = state.view;   // Gemini's back button returns here
+  if(view === 'assistant') state.ricoBack = state.view;   // Rico's back button returns here
   state.catalogQuery = remembered?.query || ''; state.view = view;
   if(recipeView(view) && recipeBook.data && !recipeBook.editing)setTimeout(recipeLoad,0);
   if(view === 'minibar') minibarLoad();
@@ -1977,7 +1980,7 @@ function updateTopbar(fromScroll = false){
 }
 const updateTopbarOnScroll = ()=> updateTopbar(true);
 /* The screen's name sits in the middle of the bar when there is room on both sides; when the buttons
-   beside it (the streak, Offline, Gemini, the account) take that room, it moves into the free space
+   beside it (the streak, Offline, Rico, the account) take that room, it moves into the free space
    between them instead of sliding under them. */
 function placeTopbarTitle(bar, title){
   const b = bar.getBoundingClientRect();
@@ -2166,7 +2169,7 @@ function renderPushBanner(){
 /* ============ Top bar ============
    Like an iPhone app's navigation bar (2026-12-07, Drivn): the dollar rate and the streak share one glass
    capsule on the left, the screen's name appears in the middle once the page scrolls, and on the right
-   "Offline" (only while the connection is down), Gemini and the account button (the person's
+   "Offline" (only while the connection is down), Rico and the account button (the person's
    initial, which holds the language and Sign Out). Computers keep the ricotta mark at the start. */
 /* Ahmad's account has no dollar rate: the top bar shows the wordmark instead, like the old Ricotta Orders
    logo (ricotta. with a small spaced word after it), reading "ricotta. RECIPES". Not a button. */
@@ -2637,6 +2640,7 @@ function renderOrder(){
     <div id="sharedDraftStatus">${draftStatusHtml()}</div>
     ${renderOrderHero(selectedCount, selectedSupplierCount)}
     <div id="ricoSuggest">${renderRicoSuggestion()}</div>
+    <div id="orderRequests">${typeof renderOrderRequests === 'function' ? renderOrderRequests() : ''}</div>
     <div class="order-quick-actions">
       ${renderRicoOrderButton()}
       ${weekdayOrder().length ? `<button class="quick-btn" id="dayOrderBtn">${ICON_CALENDAR}<span>${esc(t('dayOrderBtn')(formatIraqDateTime(new Date(), {weekday:'long'})))}</span></button>` : ''}
@@ -2884,6 +2888,7 @@ function attachSupplierTabHold(tab){
 }
 function attachOrderEvents(){
   paintDraftStatus();
+  if(typeof attachOrderRequests === 'function') attachOrderRequests();
   document.querySelectorAll('[data-ordertab]').forEach(attachSupplierTabHold);
   document.querySelectorAll('[data-ordertab]').forEach(b=>b.onclick=()=>{
     if(state.orderTab===b.dataset.ordertab) return;
@@ -2965,7 +2970,7 @@ function attachOrderEvents(){
   options?.addEventListener('toggle',()=>{if(options.open)loadRicoSuggestion();});
 }
 /* Opens Send to suppliers with the current draft (the Send button, and
-   Gemini's "open send" shortcut). Returns false when there is nothing to send. */
+   Rico's "open send" shortcut). Returns false when there is nothing to send. */
 async function startSendQueue(){
   if(!canDo('send')){ toast(t('sendNoAccess'), 'warn'); return false; }
   if(sharedDraft.conflicts.length){ toast(t('draftConflict')); return false; }
@@ -3071,7 +3076,7 @@ function attachOrderResultEvents(root){
   });
 }
 
-/* ============ Order: steppers, press-and-hold menu, Gemini suggests ============ */
+/* ============ Order: steppers, press-and-hold menu, Rico suggests ============ */
 /* One step up or down, from a tap, a held button or the keyboard. */
 function stepQty(btn){
   playQtyTick(!!btn.dataset.inc);
@@ -3265,7 +3270,7 @@ async function editItemNote(id){
   toast(t('savedMsg')(i.name));
 }
 
-/* "Gemini suggests": today's most due supplier with its usual items, worked
+/* "Rico suggests": today's most due supplier with its usual items, worked
    out on the server from order history (no AI call). Loaded quietly after
    the Order screen appears and cached for a few minutes. */
 const ricoSuggestion = {data:null, at:0, busy:false};
@@ -4700,8 +4705,8 @@ function versionCmp(a, b){
 }
 function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
-  // Everyday choices first (notifications, ordering, sounds, look), then Gemini the helper (Rozh), then
-  // help and privacy. Gemini the chat assistant has his own settings in his tab.
+  // Everyday choices first (notifications, ordering, sounds, look), then Rico the helper (Rozh), then
+  // help and privacy. Rico the chat assistant has his own settings in his tab.
   return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
@@ -4728,16 +4733,17 @@ function openReportProblem(){
     }
   });
 }
-/* Privacy: Gemini's AI permission (asked the first time Gemini is used, and taken back here),
+/* Privacy: Rico's AI permission (asked the first time Rico is used, and taken back here),
    the privacy policy, and Sign Out at the very end, like the iPhone's Settings. */
 function renderPrivacySettings(){
   return `<div class="section-title">${esc(t('settingsPrivacy'))}</div><div class="form-card settings-rows">
+    ${typeof renderPhoneRow === 'function' ? renderPhoneRow() : ''}
     <a class="settings-link" href="${esc(privacyHref())}">${setIcon('privacy')}<span>${esc(t('privacyPolicy'))}</span><i class="sheet-chevron" aria-hidden="true"></i></a></div>
     <div class="form-card settings-signout-card"><button type="button" class="settings-signout" id="settingsSignOut">${esc(t('logout'))}</button></div>`;
 }
 /* ============ Notifications (shown in Settings) ============ */
 const reminderTimeLabel = time=>formatStoredIraqTime(time || DEFAULT_REMINDER_TIME);
-/* Notifications are this phone's: one switch. On, it gets Gemini's messages and the suppliers' reminders. */
+/* Notifications are this phone's: one switch. On, it gets Rico's messages and the suppliers' reminders. */
 function renderNotifSettings(){
   // The Mac app: alerts come from macOS (not the browser). Say whether they are on, and offer Turn on only when off.
   if(macShell()){
@@ -4755,7 +4761,7 @@ function keepRowInPlace(sel, redraw){
   const el = document.querySelector(sel);
   if(top != null && el) scrollBox().scrollTop += el.getBoundingClientRect().top - top;
 }
-/* Switches change only when the switch itself is pressed, not anywhere on its row (Settings and Gemini's
+/* Switches change only when the switch itself is pressed, not anywhere on its row (Settings and Rico's
    settings). The row's words still name the switch for screen readers. */
 document.addEventListener('click', e=>{
   const row = e.target.closest?.('label.preference-row, label.rico-set-row');
@@ -4820,6 +4826,13 @@ function attachSettingsEvents(){
   document.getElementById('settingsSignOut').onclick = ()=>doLogout();
   document.getElementById('reportProblemBtn').onclick = openReportProblem;
   document.getElementById('shortcutsBtn').onclick = openShortcuts;
+  const phoneBtn = document.getElementById('phoneLinkBtn');
+  if(phoneBtn){
+    phoneBtn.onclick = openPhoneLink;
+    // The linked number shows under the row once it is read (only the first time Settings opens).
+    if(!phoneState.data) phoneLoad().then(d=>{ const b = document.getElementById('phoneLinkBtn'); if(d?.linked && b){ b.outerHTML = renderPhoneRow(); document.getElementById('phoneLinkBtn').onclick = openPhoneLink; } });
+  }
+  if(phoneBtn){ phoneBtn.onclick = openPhoneLink; if(!phoneState.data) phoneLoad().then(d=>{ if(d?.linked && state.view === 'settings' && !document.querySelector('#phoneLinkBtn small')) phoneBtn.outerHTML && (phoneBtn.innerHTML = renderPhoneRow().replace(/^<button[^>]*>|<\/button>$/g, '')); }); }
   document.getElementById('tourBtn')?.addEventListener('click', openTour);
   document.getElementById('xtTourBtn')?.addEventListener('click', openExpensesTour);
   document.getElementById('rcTourBtn')?.addEventListener('click', openRecipesTour);

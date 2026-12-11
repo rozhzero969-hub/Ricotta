@@ -1,9 +1,9 @@
-/* Gemini answers reliably (2026-11-14): the reasons a question failed, each reproduced here with mocked AIs.
+/* Rico answers reliably (2026-11-14): the reasons a question failed, each reproduced here with mocked AIs.
    - Haiku's 4th round changed the system prompt, so Anthropic refused the thinking block it wrote a round
      earlier ("bound to a different conversation", seen in the live logs). The start of the conversation
      must never change between rounds.
    - A thinking block Anthropic won't take back, an overloaded answer, a dropped connection or an error in
-     the middle of the stream are asked once more before the backups; an empty or cut-off Gemini answer
+     the middle of the stream are asked once more before the backups; an empty or cut-off Rico answer
      lets the next AI answer instead of showing an error.
    Run: node scripts/rico-reliability-smoke.mjs */
 import assert from 'node:assert/strict';
@@ -72,7 +72,7 @@ const run = async (replies) => {
   r = await run([overloaded, overloaded]);
   assert.equal(r.out, 'busy');
 }
-// 4. Gemini: an empty answer or a cut-off stream with nothing shown lets the next AI answer.
+// 4. Rico: an empty answer or a cut-off stream with nothing shown lets the next AI answer.
 {
   const cfg = { provider: 'gemini', key: 'g', model: 'gemini-x', geminiKey: 'g' };
   const gem = async (reply) => {
@@ -82,10 +82,10 @@ const run = async (replies) => {
     return { out, events };
   };
   let g = await gem(sse([{ candidates: [{ content: { parts: [] } }] }]));
-  assert.equal(g.out, 'failed'); assert.equal(g.events.some(e => e.type === 'error'), false, 'an empty Gemini answer is not shown as an error');
+  assert.equal(g.out, 'failed'); assert.equal(g.events.some(e => e.type === 'error'), false, 'an empty Rico answer is not shown as an error');
   g = await gem(sse([{ error: { code: 503 } }]));
   assert.equal(g.out, 'busy');
   g = await gem(new Response('{}', { status: 500 }));
-  assert.equal(g.out, 'busy', 'a Gemini server error is busy, so the next AI answers');
+  assert.equal(g.out, 'busy', 'a Rico server error is busy, so the next AI answers');
 }
-console.log('Gemini reliability PASS: the conversation start never changes between rounds; thinking, overload, dropped and cut-off answers are retried or handed to the next AI');
+console.log('Rico reliability PASS: the conversation start never changes between rounds; thinking, overload, dropped and cut-off answers are retried or handed to the next AI');

@@ -182,7 +182,7 @@ async function reportSendResult(res){
 }
 /* ---------- Notification taps ---------- */
 /* kind: 'supplier' (a supplier's reminder -> Order on that
-   supplier's tab), 'assistant' (Gemini; his month-end message opens History) and 'security' (a sign-in
+   supplier's tab), 'assistant' (Rico; his month-end message opens History) and 'security' (a sign-in
    from a new device -> Admin, Security), 'low-stock' (items at their low stock level -> Order),
    'recipe' (a recipe alert -> Recipes), 'minibar' (Ahmad's 3:30 PM nudge -> his Stock tab). */
 function handlePushIntent(kind, supplierId, view){
@@ -191,6 +191,8 @@ function handlePushIntent(kind, supplierId, view){
   if(kind === 'assistant'){
     ricoRefreshInbox();
     if(view === 'history' && canOpen('history')) goView('history');
+    // Someone asked this person to order items: the request waits on top of the Order screen.
+    else if(view === 'order' && canOpen('order')){ if(typeof orderRequestsLoad === 'function') orderRequestsLoad(); if(state.view === 'order') render(); else goView('order'); }
     else if(canOpen('assistant')){
       goView('assistant');
       // A message about a supplier that is due: go straight to preparing its order.

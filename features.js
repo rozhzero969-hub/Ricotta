@@ -12,8 +12,8 @@ const SETTINGS = [
   {id:'soundError', group:'sound', on:true},
   {id:'soundMilestone', group:'sound', on:true},
   {id:'soundUndo', group:'sound', on:true},
-  {id:'ricoSheet', group:'ricoTab', on:true, role:'assistant'},             // in Gemini's own settings
-  {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Gemini the helper
+  {id:'ricoSheet', group:'ricoTab', on:true, role:'assistant'},             // in Rico's own settings
+  {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Rico the helper
   {id:'tfAuto', group:'none', on:false},
   {id:'recipeAlerts', group:'none', on:true},                              // Ahmad's Settings, Recipes
   {id:'recipeCompact', group:'none', on:false},                            // older switch, now Settings, Recipes: Recipe photos, Small rows
@@ -27,7 +27,7 @@ const SETTING_GROUPS = ['order', 'sound', 'look'];
 
 /* Settings icons, like the iPhone's Settings: a white symbol on a coloured rounded square. Drawn on a
    24 grid, filled where Apple fills them, 2px lines otherwise, centred by eye. Each group has its
-   colour family (sounds pink, Gemini green and purple, Look blue). */
+   colour family (sounds pink, Rico green and purple, Look blue). */
 const SF = (d, fill)=>`<svg viewBox="0 0 24 24" ${fill ? 'fill="#fff" stroke="none"' : 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
 const SETTING_ICONS = {
   notif:['#FF3B30', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
@@ -59,6 +59,7 @@ const SETTING_ICONS = {
   darkMode:['#007AFF', SF('<circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4Z" fill="#fff" stroke="none"/>')],
   tables:['#32ADE6', SF('<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="2.4"/><path d="M3.6 9.8h16.8M3.6 14.6h16.8M9.4 9.8v9.4M14.6 9.8v9.4"/>')],
   kitchenMode:['#5E5CE6', SF('<path d="M3.4 18.6 8.3 5.6h1.4l4.9 13M5.3 14h7.4"/><path d="M15.6 18.6l2.5-6.5h.8l2.5 6.5M16.6 16.2h3.8" stroke-width="1.7"/>')],
+  phoneLink:['#34C759', SF('<path d="M6.5 3.5h4l1.6 4.4-2.3 1.4a10 10 0 0 0 4.9 4.9l1.4-2.3 4.4 1.6v4a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>')],
   report:['#FF3B30', SF('<path d="M5.4 21V4.4"/><path d="M5.4 4.6h11.4l-2.4 4 2.4 4H5.4" fill="#fff"/>')],
   recipeAlerts:['#FF9500', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
   recipeStack:['#AF52DE', SF('<rect x="5" y="7.5" width="14" height="12.5" rx="2.6"/><path d="M7 4.8h10M9 2.6h6"/>')],
@@ -136,12 +137,12 @@ function applyFeatures(){
   document.documentElement.classList.toggle('simple-view', featureOn('simpleView'));
 }
 function renderFeatureSettings(){
-  // Ahmad (the recipe book) sees only the settings that apply to him: ordering, stock, Gemini and
+  // Ahmad (the recipe book) sees only the settings that apply to him: ordering, stock, Rico and
   // Interactive tables only once Rozh gives him those screens.
   const hidden = f=>state.account === 'ahmad' && ((f.id === 'tables' && !canOpen('manage')) || (!canOpen('order') && ['swipe','showLastQty','compactRows','soundQty','soundSent','milestones','soundMilestone','soundUndo'].includes(f.id)) || (f.role && !canOpen(f.role)));
   const row = f=>`<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${f.id}" ${featureOn(f.id) ? 'checked' : ''}>${setIcon(f.id)}<span>${esc(t('feat_' + f.id))}<small>${esc(t('feat_' + f.id + '_hint'))}</small></span></label>`;
   return SETTING_GROUPS.map(group=>{
-    // The chat Gemini's settings are in his own tab (the sliders button); Gemini the helper has his own section.
+    // The chat Rico's settings are in his own tab (the sliders button); Rico the helper has his own section.
     const rows = SETTINGS.filter(f=>f.group === group && (!f.role || canOpen(f.role) || state.account === 'ahmad') && (!f.rozha || isRozha()) && !hidden(f)).map(row).join('');
     if(!rows && group !== 'look') return '';
     return `<div class="section-title">${esc(t('settingsGroup_' + group))}</div><div class="form-card">${group === 'look' ? renderAppearanceRow() : ''}${rows}</div>`;
@@ -170,8 +171,8 @@ function wipeBanner(){
    A computer: resting the pointer on a setting for a moment shows a small card with what it does, in a
    sentence or two and a small picture of it. A phone: the round "i" button on the row opens the same in
    a sheet. Only explains: the switch itself is still the only thing that changes a setting. Works on the
-   Settings page and in Gemini's settings. */
-/* Read-only examples built with the same components as Order, Manage and Gemini.
+   Settings page and in Rico's settings. */
+/* Read-only examples built with the same components as Order, Manage and Rico.
    Demo data stays here. Previewing a setting never runs the action being shown. */
 const SETTING_PREVIEW_IDS = new Set([
   'notif', 'recipeAlerts', 'swipe', 'showLastQty', 'compactRows', 'soundQty', 'soundSent',

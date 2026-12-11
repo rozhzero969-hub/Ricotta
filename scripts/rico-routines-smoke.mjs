@@ -1,4 +1,4 @@
-// Gemini's routines (supabase/functions/_shared/routines.ts): checked input, the due-time rule, once a
+// Rico's routines (supabase/functions/_shared/routines.ts): checked input, the due-time rule, once a
 // Baghdad day even with two ticks at once, roles, the usual order from real past orders, and that a
 // prepared order only ever lands in the person's own inbox (nothing is sent to a supplier or saved as an order).
 import assert from 'node:assert/strict';
@@ -79,12 +79,12 @@ const again = await R.runRoutines(db, deps({ now: now(9 * 60 + 3) }));
 assert.deepEqual(again, { skipped: 'nothing due' }, 'a second tick the same day does nothing');
 assert.equal(pushes.length, 2);
 
-// Gemini's own message (written when it was saved) is what comes, in each language; without it, the plain words.
+// Rico's own message (written when it was saved) is what comes, in each language; without it, the plain words.
 const msg = { en: 'Time to do the transfers, Yunis. The kitchen is waiting.', ku: 'کاتی گواستنەوەکانە، یونس.', ar: 'حان وقت التحويلات يا يونس.' };
 const db5 = fakeDb([{ ...base, id: 'r5', message: msg }]);
 const p5 = pushes.length;
 await R.runRoutines(db5, deps());
-assert.deepEqual(pushes.slice(p5)[0].words, msg, 'Gemini\'s written message is sent');
+assert.deepEqual(pushes.slice(p5)[0].words, msg, 'Rico\'s written message is sent');
 assert.equal(db5.writes.find((w) => w.rows?.[0]?.kind === 'routine').rows[0].body_ku, msg.ku);
 assert.match(pushes[0].words.en, /^Reminder: /, 'no message: the plain words');
 const { cleanWords } = await import('../supabase/functions/api/routine-words.ts');
@@ -93,7 +93,7 @@ assert.equal(cleanWords({ en: 'Hi', ku: 'Hi', ar: 'مرحبا' }), null, 'Kurdis
 assert.equal(cleanWords({ en: 'x'.repeat(200), ku: 'ک', ar: 'ع' }), null, 'too long');
 assert.equal(cleanWords({ en: 'Send the order \u2014 now', ku: 'ک', ar: 'ع' }).en, 'Send the order , now'.replace(' ,', ','), 'no long dashes');
 
-// Roles: someone who lost Gemini (or History, for prepared orders) gets nothing.
+// Roles: someone who lost Rico (or History, for prepared orders) gets nothing.
 const db2 = fakeDb([{ ...base, id: 'r3' }]);
 assert.deepEqual(await R.runRoutines(db2, deps({ canUse: () => false })), { skipped: 'nothing due' });
 assert.equal(db2.writes.length, 0, 'a routine without access is not even claimed');
@@ -123,7 +123,7 @@ await R.runRoutines(db4, deps({ now: now(14 * 60 + 1), nowMs: T0 + 31000 }));
 assert.equal(pushes.length - p0, 1, 'the one-off reminder came');
 assert.ok(db4.writes.some((w) => w.deleted), 'and was removed');
 assert.deepEqual(await R.runRoutines(db4, deps({ now: now(14 * 60 + 2), nowMs: T0 + 91000 })), { skipped: 'nothing due' }, 'never twice');
-// The 'ask' kind: a question Gemini asks for you at its time; it lands in your own inbox as routine_ask.
+// The 'ask' kind: a question Rico asks for you at its time; it lands in your own inbox as routine_ask.
 assert.equal(R.cleanRoutine({ kind: 'ask', text: 'Which items are low?', time: '08:00' }).value.kind, 'ask');
 assert.equal(R.cleanRoutine({ kind: 'ask', text: 'x', run_at: T0 + 60000 }, T0).value.run_at, new Date(T0 + 60000).toISOString(), 'an ask can be one-off');
 const askDb = fakeDb([{ ...base, id: 'a1', kind: 'ask', text: 'Which items are low?' }]);
@@ -142,7 +142,7 @@ await R.runRoutines(retryDB,deps({notify:async()=>({sent:1,failed:0})}));
 assert.ok(retryRow.last_run_day);
 const retryTags = retryDB.writes.filter(x=>x.table==='app_rico_inbox').map(x=>x.rows[0].dedupe_key);
 assert.equal(new Set(retryTags).size,1,'retry updates the same inbox delivery, never a second reminder');
-console.log('Gemini routines PASS: ask kind writes routine_ask with its question, one-off reminders (in seconds, at a time, tomorrow) fire once and go, checked input, due within 3 hours once a day, roles, usual order from real orders, only the person\'s own inbox and push, never sent to a supplier');
+console.log('Rico routines PASS: ask kind writes routine_ask with its question, one-off reminders (in seconds, at a time, tomorrow) fire once and go, checked input, due within 3 hours once a day, roles, usual order from real orders, only the person\'s own inbox and push, never sent to a supplier');
 
 const reviewAt = Date.parse('2026-11-14T06:02:00Z');
 const reviewRow = {...rows[1], last_run_day:null, updated_at:'2026-11-14T05:59:30Z', whatsapp_review:true};
@@ -176,4 +176,4 @@ for (const [label,row,ch] of [
   assert.ok(fixture.writes.some(w=>w.rows?.[0]?.kind === 'routine_order'),label+': normal draft still created');
 }
 assert.equal(deliveries.length,1,'only explicit timely opt-in reaches the callback');
-console.log('Gemini review schedules PASS: owner opt-in, late/edited skip, concurrent claim, retained draft, and private status');
+console.log('Rico review schedules PASS: owner opt-in, late/edited skip, concurrent claim, retained draft, and private status');

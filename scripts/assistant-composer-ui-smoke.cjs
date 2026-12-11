@@ -25,10 +25,10 @@ const center = async locator=>{
 };
 async function checkRicoPromptLayout(page, phone){
   const grid=page.locator('#ricoChips');
-  // Gemini look: a phone shows no question lines; a computer shows them as one plain list.
+  // Rico look: a phone shows no question lines; a computer shows them as one plain list.
   if(phone){assert.equal(await grid.isVisible(),false,'no question lines on a phone'); return;}
   assert.equal(await grid.evaluate(el=>getComputedStyle(el).flexDirection),'column','question lines stack in one list');
-  for(const alignment of await grid.locator('.rico-chip').evaluateAll(buttons=>buttons.map(btn=>{
+  for(const alignment of await grid.locator('.rico-chip').evaluateAll(buttons=>buttons.filter(btn=>btn.offsetParent).map(btn=>{
     const b=btn.getBoundingClientRect(), i=btn.querySelector('.rico-chip-ic').getBoundingClientRect(),
       glyph=btn.querySelector('.rico-chip-ic svg').getBoundingClientRect(),
       label=btn.querySelector('.rico-chip-label'), t=label.getBoundingClientRect();
@@ -41,7 +41,7 @@ async function checkRicoPromptLayout(page, phone){
 }
 
 async function verifyComposer(page,phone){
-  // Gemini look (2026-12-08): the photo button lives inside the + menu, so the row is + and Send.
+  // Rico look (2026-12-08): the photo button lives inside the + menu, so the row is + and Send.
   assert.equal(await page.locator('#ricoAttachBtn').isVisible(),false,'photo button is inside the + menu');
   const {buttons,composerZone} = await page.locator('#ricoComposer').evaluate(form=>{
     const midpoint = el=>{
@@ -87,6 +87,8 @@ async function verifyPlusMenu(page){
   await page.locator('#ricoInput').press('Escape');
 }
 async function verifyShift(page){
+  // The shift tools speak the person's language, so expected messages are looked up the same way.
+  const T=label=>page.evaluate(x=>shiftText(x),label);
   await page.evaluate(()=>{state.views.push('recipes','transfers','stock','receipts'); state.suppliers=[{id:'s1',name:'Market'}];render();});
   await page.locator('[data-shift-open]:visible').first().click();
   const sheet=page.locator('.shift-sheet'), act=k=>sheet.locator('[data-act="'+k+'"]'), field=k=>sheet.locator('[name="'+k+'"]');
@@ -104,13 +106,13 @@ async function verifyShift(page){
   });
   assert.equal(scanned,'4006381333931');
   await go(4);await field('code').fill('123456');await field('item').fill('Orange');await field('unit').fill('box');await field('factor').fill('12');await act('link').click();
-  await sheet.getByText('Barcode linked.').waitFor();
+  await sheet.getByText(await T('Barcode linked.')).waitFor();
   await act('lookup').click();await act('count').waitFor();assert.equal(await field('qty').inputValue(),'12');
-  await act('count').click();await sheet.getByText(/Physical count saved/).waitFor();
+  await act('count').click();await sheet.getByText(await T('Physical count saved'),{exact:false}).waitFor();
   await go(1);await act('inspect').click();await sheet.locator('output').filter({hasText:'Last physical count · 12'}).waitFor();
   await go(2);await field('zone').selectOption('Kitchen');await field('portions').fill('4');await act('plan').click();assert.match(await sheet.locator('output').textContent(),/short 2/);
-  await act('draft').click();await sheet.getByText(/Draft saved/).waitFor();
-  await go(5);await act('cutoff').click();await sheet.getByText(/Market · 16:00 · 0/).waitFor();
+  await act('draft').click();await sheet.getByText(await T('Draft saved'),{exact:false}).waitFor();
+  await go(5);await act('cutoff').click();await sheet.locator("p").filter({hasText:"Market · 16:00"}).first().waitFor();assert.doesNotMatch(await sheet.locator("p").filter({hasText:"Market · 16:00"}).first().textContent(),/16:00 · 0/,"order days show as weekday names, not numbers");
   await go(6);await field('name').fill('Orange');await field('supplier').fill('Market');await field('source').fill('order-1');await field('unit').fill('box');await field('qty').fill('2');await act('follow').click();
   const delivery=sheet.locator('[data-arrived]').last();await delivery.fill('1');await sheet.locator('[data-received]').last().click();await sheet.getByText(/Market · Orange · 1 box/).first().waitFor();
   const bounds=await sheet.locator('.sel-panel').boundingBox();assert.ok(bounds.width<=page.viewportSize().width+1);

@@ -1,4 +1,4 @@
-// Gemini sends forwardable order text to the ONE server-configured owner account.
+// Rico sends forwardable order text to the ONE server-configured owner account.
 // There is intentionally no recipient parameter and no fallback to a supplier.
 const REASON = "WhatsApp owner review";
 const GRAPH = "https://graph.facebook.com/v26.0";

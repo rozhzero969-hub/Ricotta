@@ -67,7 +67,7 @@ await autoCheckNames(db, deps);
 assert.equal(told.length, 2);
 assert.equal(told[1].en, 'A name in Ricotta Restaurant has a mistake: "Tea  - چا". You can use: "Tea - چا". 2 to fix in all. See Admin, Stock names.');
 assert.ok(alertWords(['a', 'b'], 5).ku.includes('5'));
-// The alert gives the name to use when Gemini has one.
+// The alert gives the name to use when Rico has one.
 assert.match(alertWords(['Lemmon - لیمۆ'], 1, new Map([['Lemmon - لیمۆ', 'Lemon - لیمۆ']])).en, /You can use: "Lemon - لیمۆ"/);
 assert.match(alertWords(['a', 'b'], 2, new Map([['a', 'A - ئا']])).en, /"a" → "A - ئا"/);
 

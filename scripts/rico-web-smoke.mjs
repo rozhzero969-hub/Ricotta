@@ -1,4 +1,4 @@
-/* Gemini on the web and his newer abilities (2026-11-30), with every outside request mocked.
+/* Rico on the web and his newer abilities (2026-11-30), with every outside request mocked.
    - Web search and web fetch are offered to Claude Haiku only; the backups are told they can't browse.
    - Sources come only from what the search returned (cited first); a link is never invented.
    - Photos: only pages from this reply's results; the picture route serves only links the server signed,
@@ -184,13 +184,13 @@ assert.match(_internals.MANUAL, /WEB \(only when web_search is in your tools\)/)
 assert.match(_internals.MANUAL, /never paste raw links and never make one up/);
 assert.match(web.NO_WEB_NOTE, /can't look it up right now/);
 assert.ok(!_internals.TOOLS.some((t) => t.name === 'show_web_photos' || t.name === 'web_search'), 'Gemini and Groq never get the web tools');
-assert.doesNotMatch(_internals.MANUAL + web.WEB_MANUAL + more.MORE_MANUAL, /[—–]/, 'no dashes in Gemini\'s notes');
+assert.doesNotMatch(_internals.MANUAL + web.WEB_MANUAL + more.MORE_MANUAL, /[—–]/, 'no dashes in Rico\'s notes');
 assert.doesNotMatch(_internals.MANUAL, /No jokes/, 'personality is allowed now');
 // show_web_photos without a search in this reply.
 assert.equal((await _internals.runTool({}, { ...world(), web: false }, 'show_web_photos', { urls: ['https://x.com'] }, () => {}, false)).error, 'no_web');
 
 /* ---------- the newer abilities ---------- */
-for (const tool of ['convert_currency', 'recipe_what_if', 'day_summary']) assert.ok(_internals.TOOLS.some((t) => t.name === tool && t.input_schema), tool + ' is one of Gemini\'s tools');
+for (const tool of ['convert_currency', 'recipe_what_if', 'day_summary']) assert.ok(_internals.TOOLS.some((t) => t.name === tool && t.input_schema), tool + ' is one of Rico\'s tools');
 const fxDb = (rate) => ({ from(t) { const q = { select() { return q; }, eq() { return q; }, gte() { return q; }, lt() { return q; }, order() { return q; }, limit() { return Promise.resolve({ data: [] }); },
   maybeSingle() { return Promise.resolve({ data: t === 'app_rr_fx' && rate ? { rate_per_100: rate, read_at: '2026-11-30T09:00:00Z', changed_at: '2026-11-30T08:00:00Z' } : null, error: null }); } }; return q; } });
 let c = await more.convertCurrency(fxDb(146500), { from: 'USD', amounts: [100, 12.5] });

@@ -40,7 +40,7 @@ function fixture(){
 
 test('only a direct exact composer command posts the displayed synchronized draft',async()=>{
   const f=fixture();
-  f.input.value='Gemini, send this order!';
+  f.input.value='Rico, send this order!';
   await f.submit();
   assert.deepEqual(f.requests,[['rico/orders/review-send',{method:'POST',body:{cart:{tomato:1.25,onion:2},revision:17,language:'ku'},timeout:65000}]]);
   assert.equal(f.chats.length,0);
@@ -52,7 +52,7 @@ test('only a direct exact composer command posts the displayed synchronized draf
 
 test('Sorani and Arabic exact equivalents are recognized; schedule, negation, quoted, and extended text are not',async()=>{
   const f=fixture();
-  for(const cmd of ['Gemini، ئەم داواکارییە بنێرە','Gemini، أرسل هذا الطلب','ارسل هذا الطلب']) assert.equal(f.ctx.ricoReviewSendIntent(cmd),true,cmd);
+  for(const cmd of ['ریکۆ، ئەم داواکارییە بنێرە','ريكو، أرسل هذا الطلب','ارسل هذا الطلب']) assert.equal(f.ctx.ricoReviewSendIntent(cmd),true,cmd);
   for(const cmd of ["don't send this order",'send this order tomorrow','"send this order"','send this order to the suppliers','send this order\nand cancel it'])
     assert.equal(f.ctx.ricoReviewSendIntent(cmd),false,cmd);
   f.input.value='send this order tomorrow';

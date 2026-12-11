@@ -1,4 +1,4 @@
-// Gemini's requests to Ricotta Orders (used by rico-helper.mjs; tested by scripts/rico-helper-api-smoke.mjs).
+// Rico's requests to Ricotta Orders (used by rico-helper.mjs; tested by scripts/rico-helper-api-smoke.mjs).
 //
 // How long each kind of request may take. An ordinary read or report answers in seconds; a long wait
 // (claim, approval wait: {wait} seconds in the body) is held by the server up to that long; a photo
@@ -20,7 +20,7 @@ export function makeApi({ base, token, fetchFn = fetch, sleep = (ms) => new Prom
         const res = await fetchFn(`${base}/${path}`, { method, headers: { "content-type": "application/json", "x-helper-token": token }, body: body === undefined ? undefined : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(timeout) });
         const data = await res.json().catch(() => null);
         if (res.ok) return data;
-        if (res.status === 401) throw new Error("Ricotta Orders did not accept Gemini's token. Run node helper/setup.mjs --new-token");
+        if (res.status === 401) throw new Error("Ricotta Orders did not accept Rico's token. Run node helper/setup.mjs --new-token");
         if (res.status < 500 || tries >= retries) throw new Error(`Ricotta Orders answered ${res.status} ${data?.error ?? ""}`);
       } catch (e) {
         if (String(e.message).startsWith("Ricotta Orders") || tries >= retries) throw e;

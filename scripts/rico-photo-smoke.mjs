@@ -1,4 +1,4 @@
-// Gemini's approval photo (helper/photo.mjs) against a local fake receipt form with fake data:
+// Rico's approval photo (helper/photo.mjs) against a local fake receipt form with fake data:
 // a short form, one needing far more than 12 screens, a form that will not scroll to its end, and the
 // Total line. The joined pictures are read back (each row has its own colour band) to check the first
 // item, the last item and the Total are in the output, in order, nothing missing.
