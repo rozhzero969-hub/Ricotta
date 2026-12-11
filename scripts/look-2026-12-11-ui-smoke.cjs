@@ -15,6 +15,16 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','assistant'
   items:[{id:'ice',name:'Ice cream',unit:'pk',supplierId:'m',kind:'food'},{id:'cake',name:'Cheesecake',unit:'pc',supplierId:'m',kind:'food'},{id:'waf',name:'Waffles',unit:'pk',supplierId:'m',kind:'food'},
    {id:'tom',name:'Tomatoes',unit:'kg',supplierId:'s',kind:'food'},{id:'cuc',name:'Cucumbers',unit:'kg',supplierId:'s',kind:'food'},{id:'tea',name:'Tea',unit:'pk',supplierId:'c',kind:'expense'}],
   pins:[],history:[{id:'h1',date:'2026-12-08T14:30:00Z',by:'yunis',entries:[{supplierId:'s',supplierName:'Vegetables',items:[{itemId:'tom',name:'Tomatoes',qty:3,unit:'kg'},{itemId:'cuc',name:'Cucumbers',qty:2,unit:'kg'}]},{supplierId:'m',supplierName:'Magical Dessert Company',items:[{itemId:'ice',name:'Ice cream',qty:4,unit:'pk'}]}]}],devices:[],activity:[],inbox:[]};
+// A recipe whose cost moved: eggs went up, milk went up, so "Cost over time" has a then and a now.
+const dayAgo=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+const book={categories:[{id:'cakes',name:'Cakes',color:'butter',sort:1}],units:[{id:'pcs',en:'pcs'},{id:'g',en:'g'},{id:'ml',en:'ml'}],
+  ingredients:[{id:'egg',name:'Eggs',stock_item:'Eggs',unit:'pcs',category:'',version:1},{id:'flour',name:'Flour',stock_item:'Flour',unit:'g',category:'',version:1},{id:'milk',name:'Milk',stock_item:'Milk',unit:'ml',category:'',version:1}],
+  stock:[{name:'Eggs',base:'pcs',count:null,buy:null,state:'ok'},{name:'Flour',base:'g',count:null,buy:null,state:'ok'},{name:'Milk',base:'ml',count:null,buy:null,state:'ok'}],
+  prices:{Eggs:{perBase:250,base:'pcs',currency:'IQD',day:dayAgo(9),supplier:'Farm',unit:'pcs',cost:250},Flour:{perBase:1.5,base:'g',currency:'IQD',day:dayAgo(60),supplier:'Mill',unit:'kg',cost:1500},Milk:{perBase:2,base:'ml',currency:'IQD',day:dayAgo(20),supplier:'Dairy',unit:'L',cost:2000}},
+  history:{Eggs:[[dayAgo(60),200],[dayAgo(9),250]],Milk:[[dayAgo(60),1.5],[dayAgo(20),2]]},
+  recipes:[{id:'00000000-0000-4000-8000-0000000000c1',name:'Strawberry cake',version:1,data:{category:'cakes',price:6000,currency:'IQD',notes:'',steps:[''],lines:[{ingredient:'egg',qty:4,unit:'pcs'},{ingredient:'flour',qty:300,unit:'g'},{ingredient:'milk',qty:200,unit:'ml'}]}}],
+  pricesReady:true,stockAt:new Date().toISOString(),marginMin:60,covers:{},alerts:[]};
+const NO_THENNOW=`.rc-thennow{display:none!important}`;
 const variants=[['en','light'],['en','dark'],['ku','light'],['ar','dark']];
 // Other looks to compare, drawn on top of the app's own styles (option A is the one in style.css).
 const PILL_B=`.tb-glass{height:44px!important;padding:4px!important}.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{height:36px!important}.tb-stack{flex-direction:row!important;align-items:center!important;gap:6px!important}.tb-stack>small{font-size:.75rem!important}`;
@@ -34,6 +44,7 @@ const center=r=>r.top+r.height/2;
    await ctx.route('**/*',async route=>{const url=new URL(route.request().url());if(url.origin===origin)return route.continue();const key=url.pathname.split('/functions/v1/api/')[1];if(!key)return route.abort();
     let data={};if(key==='bootstrap')data={...fixture,draft:{cart:{},revision:0}};else if(key==='draft')data={cart:{},revision:0,conflicts:[]};else if(key==='auth/security')data={required:false};
     else if(['devices','activity','assistant/inbox'].includes(key))data=[];
+    else if(key==='recipes')data=book;
     else if(key==='fx')data={rate:166000,last:{rate:167000,change:-1000},day:{rate:167000,change:-1000},at:new Date().toISOString()};
     return route.fulfill({json:data});});
    const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -96,6 +107,14 @@ const center=r=>r.top+r.height/2;
    await page.waitForTimeout(150);
    assert.equal(await page.locator('#pullSpark svg.rico-mark').count(),1,'the pull-down spark is the new mark');
    await shot(page,'pull-down-'+tag);
+   // A recipe's cost over time: no chart, the first cost and today's side by side, then what moved it.
+   await page.evaluate(()=>goView('recipes'));await page.waitForFunction(()=>recipeBook.data?.recipes?.length);
+   await page.evaluate(()=>recipeOpen('00000000-0000-4000-8000-0000000000c1'));await page.locator('.rc-trend').waitFor();
+   assert.equal(await page.locator('.rc-trend svg.rc-trend-svg').count(),0,'no chart');
+   assert.equal(await page.locator('.rc-thennow .rc-tn-box').count(),2,'then and now');
+   await page.locator('.rc-trend').evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(150);
+   await shot(page,'cost-option-A-'+tag);
+   if(tag==='en-light'||tag==='en-dark')await withCss(page,NO_THENNOW,()=>shot(page,'cost-option-B-'+tag));
    assert.deepEqual(errors,[]);await ctx.close();
   }
 
@@ -113,6 +132,6 @@ const center=r=>r.top+r.height/2;
    await shot(page,'order-computer-en-light');
    await page.evaluate(()=>goView('assistant'));await page.locator('#ricoComposer').waitFor();await page.waitForTimeout(300);await shot(page,'rico-home-computer-en-light');
    assert.deepEqual(errors,[]);await ctx.close();}
-  console.log(JSON.stringify({result:'PASS',checks:'phone app hides the Food / Expenses switch and keeps the hint, computers keep it, new Rico mark on Ask Rico, the picker and the pull-down, no box behind the supplier count, Shift workspace icon centred, Order back on Food after a minute away, WhatsApp button on History orders',photos:report.length,artifacts:out}));
+  console.log(JSON.stringify({result:'PASS',checks:'phone app hides the Food / Expenses switch and keeps the hint, computers keep it, new Rico mark on Ask Rico, the picker and the pull-down, no box behind the supplier count, Shift workspace icon centred, Order back on Food after a minute away, WhatsApp button on History orders, recipe cost over time without a chart',photos:report.length,artifacts:out}));
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

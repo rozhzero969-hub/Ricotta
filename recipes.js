@@ -1843,35 +1843,15 @@ function recipeTrend(c){
   const top = events.filter(e=>Math.abs(e.effect) >= 10).sort((a, b)=>Math.abs(b.effect) - Math.abs(a.effect)).slice(0, 3).sort((a, b)=>b.day.localeCompare(a.day));
   return {points, events:top};
 }
-function recipeTrendSvg(points, dir = 'flat'){
-  // Redone (2026-12-08, Rozh: "the chart doesn't look good"): a price holds until it changes, so the
-  // line is flat steps joined by straight risers (no wobbly curves stretched across the card); a small
-  // dot marks each change, the last one is bigger. Soft fade under it, one faint line at the bottom.
-  const W = 320, H = 100;
-  const t0 = Date.parse(points[0][0]), t1 = Math.max(t0 + 86400000, Date.parse(points.at(-1)[0]));
-  const vs = points.map(p=>p[1]), lo0 = Math.min(...vs), hi0 = Math.max(...vs);
-  const room = Math.max((hi0 - lo0) * 0.5, hi0 * 0.05, 1), lo = lo0 - room, hi = hi0 + room * .6;
-  const x = d=>Math.min(W, Math.max(0, (Date.parse(d) - t0) / (t1 - t0) * W)), y = v=>H - (v - lo) / (hi - lo) * H;
-  let d = `M0,${y(points[0][1]).toFixed(1)}`;
-  const marks = [];
-  for(let k = 1; k < points.length; k++){
-    if(points[k][1] === points[k - 1][1]) continue;
-    const px = x(points[k][0]).toFixed(1);
-    d += `H${px}V${y(points[k][1]).toFixed(1)}`;
-    marks.push([px / W * 100, y(points[k][1]) / H * 100]);
-  }
-  const lastY = y(points.at(-1)[1]);
-  d += `H${W}`;
-  const gid = 'rcTrendFade' + (++recipeTrendSeq);
-  return `<div class="rc-trend-plot ${dir}"><svg class="rc-trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".14"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-    <path class="rc-trend-grid" d="M0,${H - .5}H${W}" vector-effect="non-scaling-stroke"/>
-    <path d="${d}V${H}H0Z" fill="url(#${gid})"/>
-    <path class="rc-trend-line" d="${d}" vector-effect="non-scaling-stroke"/></svg>
-    ${marks.slice(0, -1).map(([l, t])=>`<i class="rc-trend-mark" style="left:${l.toFixed(2)}%;top:${t.toFixed(2)}%"></i>`).join('')}
-    <i class="rc-trend-dot" style="top:${(lastY / H * 100).toFixed(2)}%"></i></div>`;
+/* Then and now, 2026-12-11 (Rozh: "i dont like charts"): no chart. The cost on the first day we know of
+   and today's cost side by side, with an arrow between them in the colour of the change; the list of
+   price changes under it says why. */
+function recipeThenNow(first, now, change){
+  const dir = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+  return `<div class="rc-thennow ${dir}"><div class="rc-tn-box"><small>${esc(recipeDay(first[0]))}</small><b>${esc(recipeMoney(Math.round(first[1] / 50) * 50))}</b></div>
+    <span class="rc-tn-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    <div class="rc-tn-box now"><small>${esc(rt('today'))}</small><b>${esc(recipeMoney(now))}</b></div></div>`;
 }
-let recipeTrendSeq = 0;
 function recipeTrendHtml(c){
   const tr = recipeTrend(c);
   if(!tr) return '';
@@ -1879,7 +1859,6 @@ function recipeTrendHtml(c){
   const since = tr.points.length < 2 ? '' : change > 0 ? `<span class="rc-trend-chg up">${esc(rt('since')('+' + recipeMoney(change), recipeDay(first[0])))}</span>`
     : change < 0 ? `<span class="rc-trend-chg down">${esc(rt('since')('−' + recipeMoney(-change), recipeDay(first[0])))}</span>`
     : `<span class="rc-trend-chg">${esc(rt('noChange')(recipeDay(first[0])))}</span>`;
-  const mid = tr.points.length > 2 ? tr.points[Math.floor(tr.points.length / 2)][0] : '';
   const ev = e=>{
     const a = recipePriceShort({perBase:e.from, base:e.base}), b = recipePriceShort({perBase:e.to, base:e.base});
     const eff = (e.effect > 0 ? '+' : '−') + recipeMoney(Math.abs(Math.round(e.effect)));
@@ -1888,7 +1867,7 @@ function recipeTrendHtml(c){
   };
   return `<section class="rc-trend"><div class="rc-trend-head"><b>${esc(rt('costOverTime'))}</b></div>
     <div class="rc-trend-num"><b>${esc(recipeMoney(c.cost))}</b>${since}</div>
-    ${tr.points.length > 1 ? recipeTrendSvg(tr.points, change > 0 ? 'up' : change < 0 ? 'down' : 'flat') + `<div class="rc-trend-axis"><span>${esc(recipeDay(first[0]))}</span>${mid ? `<span>${esc(recipeDay(mid))}</span>` : ''}<span>${esc(rt('today'))}</span></div>` : `<p class="rc-quiet">${esc(rt('historyFew'))}</p>`}
+    ${tr.points.length > 1 ? recipeThenNow(first, c.cost, change) : `<p class="rc-quiet">${esc(rt('historyFew'))}</p>`}
     ${tr.events.length ? `<div class="rc-trend-why">${tr.events.map(ev).join('')}</div>` : ''}</section>`;
 }
 
