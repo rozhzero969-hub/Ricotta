@@ -1926,13 +1926,24 @@ function recipeBindShare(r){
   recipeShareFilePrepare(r);
   a.addEventListener('click', e=>{
     const text = recipeShareText(r), url = recipeShareUrl(r);
-    const shareWith = f=>navigator.share({files:[f], text}).catch(err=>{ if(err?.name !== 'AbortError') location.href = recipeShareLink(text); });
+    /* 2026-12-11 (Rozh, iPhone Home Screen app: still no photo): iPhone drops the photo when text goes
+       with it (WebKit bug 251500; WhatsApp sends only the text). So on iPhone the photo is shared alone
+       and the recipe text is copied first, to paste under the photo. Android keeps photo + text. */
+    const ios = typeof isIOS === 'function' && isIOS();
+    const shareData = f=>ios ? {files:[f]} : {files:[f], text};
+    const shareWith = f=>{
+      if(ios) navigator.clipboard?.writeText?.(text).catch(()=>{});
+      return navigator.share(shareData(f))
+        .then(()=>{ if(ios) toast(rt('shareTextCopied')); })
+        .catch(err=>{ if(err?.name !== 'AbortError') location.href = recipeShareLink(text); });
+    };
     const kept = recipeBook.shareFile?.id === r.id && recipeBook.shareFile.url === url ? recipeBook.shareFile : null;
-    if(kept?.file && navigator.canShare?.({files:[kept.file], text})){ e.preventDefault(); shareWith(kept.file); return; }
+    if(kept?.file && navigator.canShare?.(shareData(kept.file))){ e.preventDefault(); shareWith(kept.file); return; }
     if(url && navigator.canShare && navigator.share && !(kept && kept.file === null && kept.done)){
       // A phone with the photo not ready yet: wait for it (it is read from the device), then share both.
       e.preventDefault();
-      recipeShareFilePrepare(r).then(f=>{ if(f && navigator.canShare({files:[f], text})) shareWith(f); else location.href = recipeShareLink(text); });
+      if(ios) navigator.clipboard?.writeText?.(text).catch(()=>{}); // copied while the tap still counts
+      recipeShareFilePrepare(r).then(f=>{ if(f && navigator.canShare(shareData(f))) shareWith(f); else location.href = recipeShareLink(text); });
       return;
     }
     // A computer: the photo goes to the clipboard first, so it can be pasted into the WhatsApp chat.
