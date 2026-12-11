@@ -718,6 +718,7 @@ function renderRicoIntro(){
     ${quiet ? `<div class="q-wrap" id="ricoQuiet">${renderRicoQuiet()}</div>` : ''}
     <div class="rico-comp-spot" id="ricoCompSpot"></div>
     <div class="rico-chips g-chips q-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}" aria-hidden="true">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-label" dir="auto">${esc(text)}</span></button>`).join('')}</div>
+    ${!rico.temp && shiftModes().length ? `<button type="button" class="q-shift" data-shift-open>${ICON_SHIFT}<span>${esc(shiftName(0))}</span></button>` : ''}
   </div>`;
 }
 /* The questions fade out at the edge that has more to scroll to (and not at an edge that has none). */

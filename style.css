@@ -5975,8 +5975,8 @@ html.dark .rico-composer#ricoComposer,html.dark .rico-intro.g-intro .rico-comp-s
   html .rico-composer#ricoComposer .rico-photo-chip{grid-area:pills}
 }
 html .rico-composer .rico-send{width:40px;height:40px;border-radius:50%}
-/* Phone: the box lines its buttons up at the bottom, so the smaller + is lifted to share Send's middle */
-@media (max-width:959px){html .rico-composer#ricoComposer .rico-plus-btn{margin-bottom:2px}}
+/* Phone: + and Send are both 36px circles at the bottom of the box, so they share one middle */
+@media (max-width:959px){html .rico-composer#ricoComposer .rico-plus-btn{margin-bottom:0}}
 /* The + popup: like Rico's, rows with outline icons, a tick column, thin lines between groups */
 html .rico-tools-menu.rico-plus-menu{background:var(--g-pop);border:1px solid var(--g-line);border-radius:20px;padding:8px 6px;box-shadow:0 12px 40px rgba(0,0,0,.28);width:min(300px,calc(100vw - 16px))!important}
 html .rico-plus-menu .rico-tools-list{max-height:none;overflow-y:auto}
@@ -6036,7 +6036,7 @@ html.dark .rc-tr-eff.up{color:#FF6961}html.dark .rc-tr-eff.down{color:#4CD98A}
    still under prefers-reduced-motion. */
 :root{--q-green:#1FA35C;--q-green-soft:rgba(31,163,92,.12);--q-spring:cubic-bezier(.34,1.36,.64,1)}
 /* The send button stays a small circle on every layout (Rozh: it was too wide). */
-html .rico-composer .rico-send,html .rico-composer#ricoComposer .rico-send{width:36px!important;height:36px!important;min-width:36px;max-width:36px;flex:0 0 36px;justify-self:end;align-self:end;border-radius:50%!important;padding:0}
+html .rico-composer .rico-send,html .rico-composer#ricoComposer .rico-send{width:36px!important;height:36px!important;min-width:36px;max-width:36px;flex:0 0 36px;justify-self:end;border-radius:50%!important;padding:0}
 /* Home */
 html .rico-intro.q-intro>.rico-hello.q-hello{gap:10px}
 html .rico-intro.q-intro .q-mark{width:48px;height:48px}
@@ -6065,7 +6065,7 @@ html.dark .q-list{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .q-act:active{transform:scale(.95)}
 @media (hover:hover){.q-act:hover{background:var(--fill-strong)}.q-row:hover{background:color-mix(in srgb,var(--fill) 55%,transparent)}}
 html .rico-intro.q-intro>.rico-chips.q-chips{order:4}
-html .rico-intro.q-intro .q-chips .rico-chip{color:var(--ink-soft);min-height:40px}
+html .rico-intro.q-intro .q-chips .rico-chip{color:var(--ink-soft);min-height:44px}
 html .rico-intro.q-intro .q-chips .rico-chip:nth-child(n+5){display:none}
 @media (max-width:959px){
   html .rico-intro.q-intro .rico-hello h2.q-hi{display:block!important;font-size:1.75rem}
@@ -6203,3 +6203,9 @@ html.dark .sn-preview.look-hearts{background:#3A1D26;color:#FFD7E1}html.dark .sn
 .shift-day input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .shift-job{background:var(--surface);border-radius:16px;padding:12px 14px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
 @media (min-width:960px){.sn-dock{left:auto;right:clamp(16px,2.4vw,32px);transform:none;top:calc(var(--safe-top,0px) + 70px);width:360px}}
+
+/* Shift tools sit quietly under the Rico home as one small pill. */
+html .rico-intro.q-intro>.q-shift{order:5;align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--g-line,var(--line));border-radius:999px;background:var(--surface);color:var(--ink);font:500 .9375rem var(--font);cursor:pointer;transition:background .15s ease,transform .15s ease}
+html .rico-intro.q-intro>.q-shift svg{width:18px;height:18px;color:var(--q-green,var(--accent))}
+html .rico-intro.q-intro>.q-shift:active{transform:scale(.97)}
+@media (hover:hover){html .rico-intro.q-intro>.q-shift:hover{background:var(--fill)}}
