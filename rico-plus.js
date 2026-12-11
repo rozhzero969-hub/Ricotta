@@ -56,7 +56,7 @@ async function openRicoMemory(){
   };
   const paintRoutines = rows=>{
     rbox.className = '';
-    rbox.innerHTML = rows.length ? rows.map(r=>`<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span dir="auto">${esc(r.text)}<small>${esc(routineLabel(r))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small></span>
+    rbox.innerHTML = rows.length ? rows.map(r=>`<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span dir="auto">${esc(r.text)}<small class="action-meta">${actionMeta([routineLabel(r)], r.account)}</small></span>
       ${r.runAt ? '' : `<input type="checkbox" role="switch" class="mem-switch" data-routine-on="${esc(r.id)}" ${r.enabled ? 'checked' : ''} aria-label="${esc(r.text)}">`}
       <button type="button" class="icon-btn danger" data-routine-del="${esc(r.id)}" aria-label="${esc(t('routineDelete'))}">${ICON_DELETE}</button></div>`).join('') : `<div class="empty-mini">${esc(t('routinesNone'))}</div>`;
     rbox.querySelectorAll('[data-routine-on]').forEach(b=>b.onchange = async ()=>{
@@ -169,7 +169,7 @@ function openRicoScheduled(){
     list.innerHTML = rows.length ? rows.map(r=>{ const next = routineNextLabel(r);
       const showWhatsApp = state.account === 'rozha' && r.account === 'rozha' && r.kind === 'prepare_order' &&
         !r.runAt && (r.whatsappReview === true || r.whatsappReviewReady === true);
-      return `<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span><b dir="auto">${esc(r.text)}</b><small>${esc(routineLabel(r))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small>${next ? `<small class="sched-next">${esc(next)}</small>` : ''}${showWhatsApp && r.whatsappReview ? `<small>${esc(wa.active)}</small>` : ''}</span>
+      return `<div class="mem-rule mem-routine${r.enabled ? '' : ' off'}"><span><b dir="auto">${esc(r.text)}</b><small class="action-meta">${actionMeta([routineLabel(r)], r.account)}</small>${next ? `<small class="sched-next">${esc(next)}</small>` : ''}${showWhatsApp && r.whatsappReview ? `<small>${esc(wa.active)}</small>` : ''}</span>
       ${showWhatsApp ? `<button type="button" class="btn btn-ghost" data-sched-whatsapp="${esc(r.id)}">${esc(r.whatsappReview ? wa.off : wa.on)}</button>` : ''}
       ${r.runAt ? '' : `<input type="checkbox" role="switch" class="mem-switch" data-sched-on="${esc(r.id)}" ${r.enabled ? 'checked' : ''} aria-label="${esc(r.text)}">`}
       <button type="button" class="icon-btn" data-sched-edit="${esc(r.id)}" aria-label="${esc(t('schedEdit'))}">${ICON_EDIT_ITEM}</button>

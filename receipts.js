@@ -214,7 +214,7 @@ function stKind(r){
 }
 const stChip = (r, label)=>`<span class="st st-${stKind(r)}">${esc(stKind(r) === 'check' ? t('stCheckThis') : label)}</span>`;
 const rrRow = r=>`<button type="button" class="rr-row${r.status === 'cancelled' ? ' is-off' : ''}" data-rr-open="${esc(r.id)}">
-    <span class="rr-row-main"><b dir="auto">${esc(r.supplier || t('rrNoSupplier'))}</b><small>${esc(rrStatusLine(r))}</small></span>
+    <span class="rr-row-main"><b dir="auto">${esc(r.supplier || t('rrNoSupplier'))}</b><small class="action-meta">${rrStatusLine(r)}</small></span>
     ${r.status === 'draft' && !r.pendingSend ? '' : stChip(r, r.pendingSend && r.status === 'draft' ? t('rrWaitingToSend') : rrIsPractice(r) ? t('rrPracticeRun') : t('rrStatus_' + r.status))}
     <span class="rr-row-amt">${esc(r.total == null ? '' : rrMoney(r.total, r.currency))}</span></button>`;
 /* Under the form: what needs you (to approve, or that Rico couldn't do), other drafts, and today's. */
@@ -881,12 +881,17 @@ function rrHelperLine(h){
 }
 const rrWhen = d=> d ? formatIraqDateTime(new Date(d), {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
 const rrSourceName = r=> t('rrSource_' + (['telegram','rico'].includes(r.source) ? r.source : 'app'));
+/* These logs name the person who actually sent or retried the job; the draft author can differ. */
+const rrSender = r=> r.sentAt && (r.log || []).find(e=>Date.parse(e.at) === Date.parse(r.sentAt) && accountLabel(e.who))?.who;
+function rrTaskLog(entries){
+  return entries.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span class="action-meta">${actionMeta([e.text], e.who)}</span></p>`).join('');
+}
 function rrStatusLine(r){
   // The status is the label beside it; this line says what else matters.
-  const base = [r.invoice ? '#' + r.invoice : '', rrWhen(r.sentAt || r.createdAt), accountLabel(r.by), rrSourceName(r)];
+  const base = [r.invoice ? '#' + r.invoice : '', rrWhen(r.sentAt || r.createdAt), rrSourceName(r)];
   if(r.status === 'saved' && r.finance?.tab) base.push(t('rrInInvoices')(r.finance.tab));
   if(r.status === 'problem' && !rrIsPractice(r)) base.push(r.problem || '');
-  return base.filter(Boolean).join(' · ');
+  return actionMeta(base, r.by);
 }
 function attachReceiptsEvents(){
   if(rr.page === 'view') return attachReceiptView();
@@ -1506,17 +1511,18 @@ function renderReceiptView(){
     ${(r.warnings || []).length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.map(w=>`<p>${esc(rrWarnLine(w, r))}</p>`).join('')}</div>` : ''}
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
     <div class="rr-card"><dl class="rr-facts"><dt>${esc(t('rrInvoice'))}</dt><dd>${esc(r.invoice ? '#' + r.invoice : '')}</dd>
-      <dt>${esc(t('rrMadeIn'))}</dt><dd>${esc(rrSourceName(r) + (accountLabel(r.by) ? ' · ' + accountLabel(r.by) : ''))}</dd>
+      <dt>${esc(t('rrMadeIn'))}</dt><dd>${esc(rrSourceName(r))}</dd>
+      ${accountLabel(r.by) ? `<dt>${esc(t('rrCreatedBy'))}</dt><dd class="action-meta">${whoBadge(r.by)}</dd>` : ''}
       <dt>${esc(t('rrMadeAt'))}</dt><dd>${esc(rrWhen(r.createdAt))}</dd>
       ${rrModeOf(r) ? `<dt>${esc(t('rrRicoMode'))}</dt><dd>${esc(t(rrModeOf(r) === 'practice' ? 'rrModePracticeLong' : 'rrModeReal'))}</dd>` : ''}
-      ${r.sentAt ? `<dt>${esc(t('rrSentAt'))}</dt><dd>${esc(rrWhen(r.sentAt))}</dd>` : ''}
-      ${r.approvedAt ? `<dt>${esc(t('rrApprovedAt'))}</dt><dd>${esc(rrWhen(r.approvedAt) + (accountLabel(r.approvedBy) ? ' · ' + accountLabel(r.approvedBy) : ''))}</dd>` : ''}
+      ${r.sentAt ? `<dt>${esc(t('rrSentAt'))}</dt><dd class="action-meta">${actionMeta([rrWhen(r.sentAt)], rrSender(r))}</dd>` : ''}
+      ${r.approvedAt ? `<dt>${esc(t('rrApprovedAt'))}</dt><dd class="action-meta">${actionMeta([rrWhen(r.approvedAt)], r.approvedBy)}</dd>` : ''}
       ${r.savedAt ? `<dt>${esc(t('rrSavedAt'))}</dt><dd>${esc(rrWhen(r.savedAt))}</dd>` : ''}
       <dt>${esc(t('rrZone'))}</dt><dd>${esc(r.zone)}</dd>
       ${r.currency === 'USD' ? `<dt>${esc(t('rrRate'))}</dt><dd>${esc(rrNum(r.rate, 3))}</dd>` : r.delivery ? `<dt>${esc(t('rrDelivery'))}</dt><dd>${esc(rrNum(r.delivery))}</dd>` : ''}</dl>
       <ol class="rr-view-lines">${lines}</ol>
       <div class="rr-sum-line"><span>${esc(t('rrTotal'))}</span><b>${esc(rrMoney(t2.total, r.currency))}${r.currency === 'USD' ? ` <small>= IQD ${esc(rrNum(t2.iqd))}</small>` : ''}</b></div></div>
-    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${r.log.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span dir="auto">${esc(e.text)}</span></p>`).join('')}</div>` : ''}
+    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
     ${actFirst ? '' : actions}
   </div>`;
 }
@@ -1751,13 +1757,13 @@ function renderRicoActivity(){
       name = (e.supplier || '') + (e.invoice ? ' #' + e.invoice : '');
       if(e.status === 'problem' && !practice && e.text) line = e.text;
     }
-    const meta = [when, who(e.by), e.kind === 'status' && e.mode ? t(practice ? 'rrModePractice' : 'rrModeReal') : '', e.source === 'telegram' ? 'Telegram' : ''].filter(Boolean).join(' · ');
+    const meta = actionMeta([when, e.kind === 'status' && e.mode ? t(practice ? 'rrModePractice' : 'rrModeReal') : '', accountLabel(e.by) ? '' : who(e.by), e.source === 'telegram' && e.by !== 'telegram' ? 'Telegram' : ''], e.by);
     const isT = e.what === 'transfer';
     const open = e.receipt && (isT ? tf.data?.transfers?.some(r=>r.id === e.receipt) : rr.data?.receipts?.some(r=>r.id === e.receipt));
     return `<div class="rec-card rr-ev"${open ? ` role="button" tabindex="0" ${isT ? 'data-tf-open-from-record' : 'data-rr-open-from-record'}="${esc(e.receipt)}"` : ''}>
       <div class="rec-top"><span class="rec-badge rec-${tone}">${esc(badge)}</span><span class="rec-type">${esc(e.kind === 'status' ? t(isT ? 'rrEvTransfer' : 'rrEvReceipt') : 'Rico')}</span></div>
       <div class="rec-name" dir="auto">${esc(name)}</div>${line ? `<div class="rec-line">${esc(line)}</div>` : ''}
-      <div class="rec-meta">${esc(meta)}</div></div>`;
+      <div class="rec-meta action-meta">${meta}</div></div>`;
   }).join('');
 }
 
@@ -1781,12 +1787,12 @@ function rrPaintPhotos(r){
 function rrHistCard(r){
   const when = formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'});
   const tone = rrIsPractice(r) || r.status === 'cancelled' ? 'draft' : r.status === 'saved' ? 'ok' : r.status === 'problem' ? 'bad' : r.status === 'review' ? 'wait' : 'busy';
-  const meta = [r.invoice ? '#' + r.invoice : '', rrSourceName(r), accountLabel(r.by), r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : ''].filter(Boolean).join(' · ');
+  const meta = actionMeta([r.invoice ? '#' + r.invoice : '', rrSourceName(r), r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : ''], r.by);
   const lines = r.lines.map(l=>`<li><span dir="auto">${esc(l.item)}</span><b>${esc(rrNum(l.qty, 3))} × <bdi>${esc(rrUnitShow(l.unit))}</bdi> · <bdi>${esc(rrMoney(l.cost, r.currency))}</bdi></b></li>`).join('');
   return `<article class="hist-card rr-hist${r.status === 'cancelled' ? ' is-off' : ''}" data-search-row data-search-text="${esc([r.supplier, r.invoice, ...r.lines.map(l=>l.item)].join(' '))}">
     <div class="hist-top"><div class="hist-date"><b>${esc(when)}</b>${stChip(r, rrIsPractice(r) ? t('rrPracticeRun') : t('rrStatus_' + r.status))}</div>
       <span class="rr-hist-total">${esc(r.total == null ? '' : rrMoney(r.total, r.currency))}</span></div>
-    <div class="rr-hist-name"><b dir="auto">${esc(r.supplier || '')}</b><small>${esc(meta)}</small></div>
+    <div class="rr-hist-name"><b dir="auto">${esc(r.supplier || '')}</b><small class="action-meta">${meta}</small></div>
     <ul class="rr-hist-lines">${lines}</ul>
     ${rrHistPhotos(r)}
     <div class="hist-actions"><button type="button" class="btn btn-ghost" data-rr-hist-open="${esc(r.id)}">${esc(t('rrOpenReceipt'))}</button></div>

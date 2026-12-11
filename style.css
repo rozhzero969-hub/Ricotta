@@ -1167,7 +1167,11 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 @media (min-width:600px){html.compact-rows .supplier-items-grid{gap:5px}html.compact-rows .supplier-group{padding:8px}}
 
 /* A person's badge: the colours of the theme they use. */
-.who-badge{--ws:var(--fill);--wi:var(--ink);display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 10px 2px 2px;border-radius:999px;background:var(--ws);color:var(--wi);font-size:.8125rem;font-weight:500;vertical-align:middle}
+.who-badge{--ws:var(--fill);--wi:var(--ink);display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding:2px;padding-inline-end:10px;box-sizing:border-box;border-radius:999px;background:var(--ws);color:var(--wi);font-size:.8125rem;font-weight:500;vertical-align:middle}
+.who-badge .who-name{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.action-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
+.action-meta>span:not(.who-badge){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.rr-row-main>.action-meta{display:flex;white-space:normal}
 .who-badge s{text-decoration:none;flex:none;width:20px;height:20px;border-radius:50%;background:linear-gradient(180deg,#A5ABB8,#858994);color:#fff;display:grid;place-items:center;font-family:var(--font-round);font-size:.6875rem;font-weight:600}
 
 .dark-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:4px 0}
