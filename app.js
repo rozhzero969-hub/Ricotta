@@ -654,7 +654,7 @@ function applyData(d){
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
   // Notes pinned on this screen and order requests waiting for this person (rico-people.js).
-  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); }
+  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); setTimeout(orderLinkOpen, 400); }
 }
 /* Keeps the saved session's name current, so an offline start shows the
    right person. */
@@ -2798,9 +2798,13 @@ function refreshCartSummary(){
     const send = document.getElementById('sendOrdersBtn');
     send.disabled = c === 0 || !canDo('send');
     send.querySelector('.send-meta').textContent = sendMeta();
+    const link = document.getElementById('shareOrderLinkBtn');
+    if(link) link.disabled = c === 0;
   }
   const clear=document.getElementById('clearOrderBtn');
   if(clear) clear.hidden = c===0;
+  // The "Rozh's order" banner goes with the last item (sent or cleared).
+  if(c===0) document.querySelector('.ol-banner')?.remove();
   // The other tab's count of picked items (one Send sends both).
   document.querySelectorAll('.kind-switch [data-kind]').forEach(pill=>{
     const n = pill.dataset.kind === orderKind() ? 0 : kindPicked(pill.dataset.kind);
@@ -2826,6 +2830,7 @@ function renderOrderBottomBar(){
   // Without the send role the draft is still made here and shared; Rozh sends it.
   const label = canDo('send') ? t('sendOrders') : t('sendNoAccess');
   return `<div class="bottom-bar ${c>0?'show':''}">
+    ${typeof renderOrderLinkButton === 'function' ? renderOrderLinkButton() : ''}
     <button class="send-btn" id="sendOrdersBtn" ${c===0 || !canDo('send')?'disabled':''}>
       <span class="send-text"><span class="send-label">${esc(label)}</span><span class="send-meta">${sendMeta()}</span></span>
       <span class="send-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span>
@@ -4727,7 +4732,7 @@ function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
   // Everyday choices first (notifications, ordering, sounds, look), then Rico the helper (Rozh), then
   // help and privacy. Rico the chat assistant has his own settings in his tab.
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${renderFeatureSettings()}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){

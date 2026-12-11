@@ -1998,7 +1998,7 @@ function renderRecipeSettings(){
   const row = ([role, label, hint])=>{ const on = canOpen(role); return `<div class="settings-row rc-access-row"><span class="rc-access-text"><span>${esc(label)}</span><small>${esc(hint)}</small></span><span class="rc-access-value${on ? ' on' : ''}">${esc(on ? rt('available') : rt('locked'))}</span></div>`; };
   const check = id=>`<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label>`;
   const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${check('recipeStack')}</div>`;
-  return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${alerts}${renderFeatureSettings()}
+  return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${alerts}${renderFeatureSettings()}
     <div class="section-title">${esc(rt('access'))}</div><div class="form-card settings-rows">${access.map(row).join('')}</div><p class="rc-settings-foot">${esc(rt('lockedHint'))}</p>
     ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }

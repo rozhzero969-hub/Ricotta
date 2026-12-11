@@ -131,7 +131,7 @@ const rolesOf = (account: string, saved: unknown) => account === "rozha" ? [...R
   : Array.isArray(saved) ? ROLES.filter((r) => saved.includes(r)) : account === "ahmad" ? [] : [...DEFAULT_ROLES];
 // Account settings the app may save (Settings), and the ones with a list of choices.
 const SETTING_KEYS = new Set(["ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
-const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"] };
+const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"], notesMode: ["show", "quiet", "off"] };
 // Rozh may undo an order she sent this long without typing her PIN.
 const UNDO_MS = 15 * 60_000;
 // Allowed browser origin for this app. Set ALLOWED_ORIGIN if the production
@@ -1209,7 +1209,9 @@ Deno.serve(async (req) => {
       return (await receiptsRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }
     // People reach each other through Rico: messages and order requests (rico-people.ts).
-    if (path === "screen-notes" || path.startsWith("screen-notes/") || path === "order-requests" || path.startsWith("order-requests/")) {
+    // Order links: only accounts with the Order screen make or open them.
+    if ((path === "order-links" || path.startsWith("order-links/")) && !can(s, "order")) return fail("forbidden", 403);
+    if (path === "screen-notes" || path.startsWith("screen-notes/") || path === "order-requests" || path.startsWith("order-requests/") || path === "order-links" || path.startsWith("order-links/")) {
       return (await peopleRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
     }
     // This person's own phone number, linked with a code (phone-link.ts).
@@ -1529,6 +1531,8 @@ Deno.serve(async (req) => {
       if(s.account === "ahmad" && !can(s,"transfers") && key === "tfAuto") return fail("forbidden",403);
       if(s.account === "ahmad" && !can(s,"manage") && key === "tables") return fail("forbidden",403);
       const ok_ = SETTING_KEYS.has(key) ? typeof value === "boolean"
+        // The day "Off today" was chosen for screen notes (they show again the next day).
+        : key === "notesOffDay" ? typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
         : key === "pinnedSuppliers" ? Array.isArray(value) && value.length <= 30 && value.every((v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 120)
         // Her own keys for the Receipts and Transfers line shortcuts ({add:"Alt+KeyN", ...}); {} is the standard ones.
         : key === "keys" ? !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length <= 12

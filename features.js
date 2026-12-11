@@ -69,6 +69,7 @@ const SETTING_ICONS = {
   tour:['#34C759', SF('<path d="M12 3.2a6.2 6.2 0 0 0-3.6 11.3c.6.4.9 1 .9 1.7v.6h5.4v-.6c0-.7.3-1.3.9-1.7A6.2 6.2 0 0 0 12 3.2Z"/><path d="M9.5 19h5M10.3 21.2h3.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>', true)],
   shortcuts:['#8E8E93', SF('<rect x="2.8" y="6" width="18.4" height="12" rx="2.4"/><path d="M6.6 9.8h.01M10.2 9.8h.01M13.8 9.8h.01M17.4 9.8h.01M8 14.2h8" stroke-width="2.2"/>')],
   ai:['#5E5CE6', SF('<rect x="6.6" y="6.6" width="10.8" height="10.8" rx="2.4"/><path d="M9.8 3.4v3.2M14.2 3.4v3.2M9.8 17.4v3.2M14.2 17.4v3.2M3.4 9.8h3.2M3.4 14.2h3.2M17.4 9.8h3.2M17.4 14.2h3.2"/>')],
+  screenNotes:['#FF2D55', SF('<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/>', true)],
   privacy:['#007AFF', SF('<path d="M12 2.9 5 5.7v5.6c0 4.5 3 8.4 7 9.8 4-1.4 7-5.3 7-9.8V5.7Z"/>', true)],
 };
 const setIcon = id=>{ const i = SETTING_ICONS[id]; return i ? `<i class="set-ico" style="background:${i[0]}">${i[1]}</i>` : ''; };
@@ -252,6 +253,7 @@ function settingPreview(id){
 /* Which setting a row is about (from its switch), or null. */
 function helpIdOf(row){
   if(!row) return null;
+  if(row.classList.contains('sn-set-row')) return null;   // Screen notes: its words say enough
   if(row.classList.contains('dark-row')) return 'darkMode';
   const box = row.querySelector('input[type=checkbox]');
   if(!box) return null;

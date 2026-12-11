@@ -27,8 +27,10 @@ async function orderRequestsLoad(){
 }
 function orqLineItem(l){ const it = state.items.find(i=>i.id === l.itemId); return it && it.available !== false ? it : null; }
 function renderOrderRequests(){
-  if(!canOpen('order') || !orq.incoming.length) return '';
-  return `<section class="orq" aria-label="${esc(t('orqTitle'))}">${orq.incoming.map(r=>{
+  if(!canOpen('order')) return '';
+  const banner = typeof renderOrderLinkBanner === 'function' ? renderOrderLinkBanner() : '';
+  if(!orq.incoming.length) return banner;
+  return banner + `<section class="orq" aria-label="${esc(t('orqTitle'))}">${orq.incoming.map(r=>{
     const name = personName(r.from) || t('orqSomeone');
     const lines = r.lines.map(l=>{
       const it = orqLineItem(l), unit = unitLabel(it?.unit || l.unitId);
@@ -118,7 +120,7 @@ async function ricoPeopleApply(p){
   const fail = async (res, map = {})=>{ await showAlert(t(map[res.data?.error] || map[res.status] || (res.status === 429 ? 'pmTooMany' : 'saveFailed'))); return false; };
   if(p.kind === 'screen_note'){
     const res = await api('screen-notes', {method:'POST', body:{to:p.to, text:p.message, look:p.look}});
-    if(!res.ok) return fail(res);
+    if(!res.ok) return fail(res, {too_many_today:'snTooMany'});
     p.doneLabel = t('snPinned');
     notesLoad();
     return true;
@@ -386,12 +388,18 @@ async function openConnections(){
   load();
 }
 
-/* ---------- Screen notes (2026-12-10) ----------
-   A note someone asked Rico to pin on this person's screen: a small card under the top bar on every
-   screen, with hearts, confetti or stars the first time it shows. It stays until they put it away; the
-   sender can take it back. No notification. */
+/* ---------- Screen notes (2026-12-10, calmer 2026-12-11) ----------
+   A note someone asked Rico to put on this person's screen. Rozh's picks (2026-12-11):
+   - On iPhone it grows out of the Dynamic Island as a black pill; on Android and computers it is a soft
+     popup at the top. Both have Love, Thanks and Reply.
+   - It waits for a calm moment (not while typing, with a sheet open, or straight after a tap), shows
+     once, and then turns into a heart that flies into Rico (or the account button). A small heart stays
+     there until it is answered; tapping it shows the note again.
+   - Love or Thanks goes back to the sender, who sees it the same way. A seen note clears by itself at
+     the end of the day. Settings: Show, Quiet (no animation or sound, only the heart) or Off today.
+   No notification. */
 const NOTE_LOOKS = ['hearts', 'confetti', 'stars', 'plain'];
-const snState = {mine:[], sent:[], open:false};
+const snState = {mine:[], sent:[], showing:null, timer:0, lastTouch:0, loadedAt:Date.now()};
 const SN_HEART = '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/>';
 const SN_STAR = '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>';
 function noteArt(look){
@@ -399,6 +407,21 @@ function noteArt(look){
   const fill = look === 'hearts' || look === 'stars';
   return `<svg viewBox="0 0 24 24" width="20" height="20" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${fill ? 0 : 2}" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`;
 }
+const snHeartSvg = cls=>`<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${SN_HEART}</svg>`;
+const snDay = (at = Date.now())=>new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Baghdad', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date(at));
+/* Show, quiet or off. "Off today" lasts until midnight. */
+function notesMode(){
+  const m = ['show', 'quiet', 'off'].includes(state.settings?.notesMode) ? state.settings.notesMode : 'show';
+  return m === 'off' && state.settings?.notesOffDay !== snDay() ? 'show' : m;
+}
+const snIsland = ()=>typeof isIOS === 'function' && isIOS() && !(typeof macShell === 'function' && macShell());
+const snStill = ()=>reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const snSeenHere = id=>!!lget('noteSeen:' + state.account + ':' + id);
+/* Not yet shown to this person. */
+const snUnseen = ()=>snState.mine.filter(n=>!n.seen?.[state.account] && !snSeenHere(n.id));
+/* Seen today and not answered: these keep the small heart on Rico. */
+const snWaiting = ()=>snState.mine.filter(n=>n.seen?.[state.account] || snSeenHere(n.id));
+
 async function notesLoad(){
   if(!state.account) return;
   const account = state.account;
@@ -408,37 +431,353 @@ async function notesLoad(){
   snState.sent = Array.isArray(r.data.sent) ? r.data.sent : [];
   paintNotes();
 }
-function noteSeen(id){ return !!lget('noteSeen:' + state.account + ':' + id); }
+/* Kept as the name the rest of the app calls. */
 function paintNotes(){
-  let box = document.getElementById('screenNotes');
-  const list = state.account ? snState.mine : [];
-  if(!list.length){ box?.remove(); snState.open = false; return; }
-  if(!box){ box = document.createElement('div'); box.id = 'screenNotes'; box.className = 'sn-dock'; document.body.appendChild(box); }
-  const top = list[0], fresh = !noteSeen(top.id), look = NOTE_LOOKS.includes(top.look) ? top.look : 'hearts';
-  const from = personName(top.from) || t('orqSomeone');
-  const enter = box.dataset.top !== top.id; box.dataset.top = top.id;
-  box.innerHTML = `<div class="sn-card look-${look}${snState.open ? ' open' : ''}${fresh ? ' fresh' : ''}${enter ? ' enter' : ''}" role="status">
-    <button type="button" class="sn-face" data-sn-toggle aria-expanded="${snState.open}">
-      <span class="sn-art" aria-hidden="true">${noteArt(look)}</span>
-      <span class="sn-main"><small>${esc(t('snFrom')(from))}${list.length > 1 ? ` <bdi class="sn-more">+${list.length - 1}</bdi>` : ''}</small><span class="sn-text" dir="auto">${esc(top.text)}</span></span>
-    </button>
-    <div class="sn-acts"><button type="button" class="btn btn-ghost sn-btn" data-sn-away="${esc(top.id)}">${esc(t('snPutAway'))}</button>${canOpen('assistant') ? `<button type="button" class="btn btn-primary sn-btn" data-sn-back="${esc(top.from)}">${esc(t('snSendBack'))}</button>` : ''}</div>
-    ${fresh && look !== 'plain' && !reducedMotion() ? `<div class="sn-burst" aria-hidden="true">${Array.from({length:14}, (_, i)=>`<i style="--x:${Math.round(Math.sin(i * 2.4) * 46)}vw;--d:${(i % 7) * 90}ms;--r:${(i * 47) % 360}deg">${noteArt(look)}</i>`).join('')}</div>` : ''}
-  </div>`;
-  if(fresh){ lset('noteSeen:' + state.account + ':' + top.id, 1); try{ playMilestone(); }catch{} }
-  box.querySelector('[data-sn-toggle]').onclick = ()=>{ snState.open = !snState.open; box.querySelector('.sn-card').classList.toggle('open', snState.open); box.querySelector('[data-sn-toggle]').setAttribute('aria-expanded', String(snState.open)); };
-  box.querySelector('[data-sn-away]').onclick = async e=>{
-    const b = e.currentTarget; b.disabled = true;
-    const r = await api('screen-notes/' + encodeURIComponent(b.dataset.snAway), {method:'DELETE'});
-    if(!r.ok && r.status !== 409){ b.disabled = false; toast(t('saveFailed'), 'warn'); return; }
-    snState.mine = snState.mine.filter(n=>n.id !== b.dataset.snAway); snState.open = false;
-    box.querySelector('.sn-card')?.classList.add('leaving');
-    setTimeout(paintNotes, reducedMotion() ? 0 : 220);
-  };
-  const back = box.querySelector('[data-sn-back]');
-  if(back) back.onclick = ()=>{
-    snState.open = false; paintNotes();
-    goView('assistant');
-    setTimeout(()=>{ const input = document.getElementById('ricoInput'); if(!input) return; input.value = t('pmReplyPrefill')(personName(back.dataset.snBack)); input.dispatchEvent(new Event('input', {bubbles:true})); input.focus(); }, 120);
-  };
+  document.getElementById('screenNotes')?.remove();   // the old pinned card (before 2026-12-11)
+  if(!state.account){ snClose(true); document.documentElement.classList.remove('sn-heart'); return; }
+  if(snState.showing && !snState.mine.some(n=>n.id === snState.showing.id) && snState.showing.kind === 'note') snClose(true);
+  snHeartBadge();
+  // After opening the app, other things (tours, What's new) get their turn first.
+  snSchedule(Date.now() - snState.loadedAt < 4000 ? 2800 : 900);
 }
+function snHeartBadge(){ document.documentElement.classList.toggle('sn-heart', !!state.account && snWaiting().length > 0 && !snState.showing); }
+
+/* ----- When to show: a calm moment ----- */
+function snBusy(){
+  const a = document.activeElement;
+  if(a && (a.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable="true"]'))) return true;
+  if(document.querySelector('.modal-overlay, .sel-sheet, .pad-sheet, dialog[open]')) return true;   // a sheet or a question is open
+  const vv = window.visualViewport;
+  if(vv && vv.height < window.innerHeight * .72) return true;              // the keyboard is up
+  if(Date.now() - snState.lastTouch < 1800) return true;                    // in the middle of tapping
+  return document.visibilityState !== 'visible';
+}
+document.addEventListener('pointerdown', e=>{ if(!e.target.closest?.('.sni, .snp')) snState.lastTouch = Date.now(); }, true);
+document.addEventListener('focusout', ()=>snSchedule(900));
+// A sheet or question opening over a note tucks the note into Rico (it can be opened again from there).
+new MutationObserver(()=>{ if(snState.showing && document.querySelector('.modal-overlay, .sel-sheet, .pad-sheet')) snClose(false); })
+  .observe(document.body, {childList:true, subtree:true});
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') snSchedule(1200); });
+function snSchedule(wait = 1500){
+  clearTimeout(snState.timer);
+  snState.timer = setTimeout(snTryShow, wait);
+}
+function snTryShow(){
+  if(!state.account || snState.showing) return;
+  const ack = snNextAck();
+  const next = snUnseen()[0];
+  if(!next && !ack) return;
+  if(notesMode() === 'off') return;                                         // they wait until tomorrow
+  if(snBusy()){ snSchedule(2500); return; }
+  if(next) snShow(next, {}); else snShowAck(ack);
+}
+
+/* ----- The note ----- */
+function snSafeTop(){
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;top:0;left:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden';
+  document.body.appendChild(p);
+  const v = parseFloat(getComputedStyle(p).paddingTop) || 0;
+  p.remove();
+  return v;
+}
+/* Where the pill starts: in the Home Screen app it grows out of the island itself; in Safari (which
+   keeps the status bar for itself) and on notch phones it sits just under the status bar. */
+function snIslandTop(){
+  const safe = snSafeTop();
+  const standalone = typeof isStandalone === 'function' && isStandalone();
+  if(standalone && safe >= 56) return safe - 48;
+  return standalone ? safe + 6 : 8;
+}
+const SN_COLORS = {rozha:['#E0457B', '#B0174E'], yunis:['#3E8BFF', '#1F5FD1'], ahmad:['#F2A33A', '#D97A0E']};
+function snAvatar(who){
+  const c = SN_COLORS[who] || ['#8E8E93', '#636366'];
+  return `<span class="sn-av" style="background:linear-gradient(140deg,${c[0]},${c[1]})" aria-hidden="true">${esc((personName(who) || '?').slice(0, 1))}</span>`;
+}
+function snShow(note, {replay = false} = {}){
+  if(snState.showing) snClose(true);                      // only ever one on the screen
+  const quiet = notesMode() === 'quiet' && !replay;
+  lset('noteSeen:' + state.account + ':' + note.id, 1);
+  if(!note.seen?.[state.account]) api('screen-notes/' + encodeURIComponent(note.id) + '/seen', {method:'POST', quiet:true});
+  note.seen = {...(note.seen || {}), [state.account]:new Date().toISOString()};
+  if(quiet){ snHeartBadge(); snBump(true); snSchedule(1500); return; }
+  const look = NOTE_LOOKS.includes(note.look) ? note.look : 'hearts';
+  const more = snUnseen().filter(n=>n.id !== note.id).length;
+  const from = personName(note.from) || t('orqSomeone');
+  const reply = canOpen('assistant');
+  const island = snIsland();
+  const el = document.createElement('div');
+  el.className = (island ? 'sni' : 'snp') + ' look-' + look;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', t('snFrom')(from));
+  if(island) el.style.setProperty('--sni-top', snIslandTop() + 'px');
+  el.innerHTML = `<div class="sn-body">
+      ${snAvatar(note.from)}
+      <div class="sn-words"><small><span dir="auto">${esc(from)}</span>${more ? ` <bdi class="sn-more">${esc(t('snMore')(more))}</bdi>` : ''}</small><p class="sn-text" dir="auto">${esc(note.text)}</p></div>
+      <span class="sn-look" aria-hidden="true">${noteArt(look)}</span>
+    </div>
+    <div class="sn-acts">
+      <button type="button" class="sn-btn" data-sn="love">${snHeartSvg('sn-btn-heart')}<span>${esc(t('snLove'))}</span></button>
+      <button type="button" class="sn-btn" data-sn="thanks"><span>${esc(t('snThanks'))}</span></button>
+      ${reply ? `<button type="button" class="sn-btn sn-main" data-sn="reply"><span>${esc(t('snReply'))}</span></button>` : ''}
+    </div>`;
+  document.body.appendChild(el);
+  snState.showing = {kind:'note', id:note.id, el, note};
+  snHeartBadge();
+  const still = snStill();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add(still ? 'open-still' : 'open')));
+  // The first note of the day gets the soft sound; later ones come quietly.
+  const soundKey = 'snSound:' + state.account;
+  if(lget(soundKey) !== snDay()){ lset(soundKey, snDay()); try{ playMilestone(); }catch{} }
+  try{ haptic('light'); }catch{}
+  el.querySelectorAll('[data-sn]').forEach(b=>b.addEventListener('click', ()=>snAnswer(b.dataset.sn, b)));
+  snSwipeUp(el, ()=>snClose(false));
+  // It tucks itself away after 12 seconds; while a finger or the mouse is on it, it waits.
+  const later = ()=>{ clearTimeout(snState.idle); snState.idle = setTimeout(()=>snClose(false), 12000); };
+  later();
+  el.addEventListener('pointerdown', later);
+  el.addEventListener('mouseenter', ()=>clearTimeout(snState.idle));
+  el.addEventListener('mouseleave', later);
+}
+/* A tap anywhere else, Escape, or a swipe up tucks it away into Rico. */
+document.addEventListener('pointerdown', e=>{ if(snState.showing && !e.target.closest?.('.sni, .snp')) snClose(false); }, true);
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && snState.showing) snClose(false); });
+function snSwipeUp(el, done){
+  let y0 = null;
+  el.addEventListener('pointerdown', e=>{ y0 = e.clientY; });
+  el.addEventListener('pointermove', e=>{ if(y0 != null && e.clientY - y0 < -28){ y0 = null; done(); } });
+  el.addEventListener('pointerup', ()=>{ y0 = null; });
+}
+async function snAnswer(kind, btn){
+  const s = snState.showing;
+  if(!s || s.kind !== 'note') return;
+  clearTimeout(snState.idle);
+  btn.classList.add('press');
+  const id = s.id, from = s.note.from;
+  if(kind === 'reply'){
+    // Reply puts the note away and opens Rico with "Write Rozh a note: ".
+    snState.mine = snState.mine.filter(n=>n.id !== id);
+    api('screen-notes/' + encodeURIComponent(id), {method:'DELETE', quiet:true});
+    snClose(true);
+    goView('assistant');
+    setTimeout(()=>{ const input = document.getElementById('ricoInput'); if(!input) return; input.value = t('pmReplyPrefill')(personName(from)); input.dispatchEvent(new Event('input', {bubbles:true})); input.focus(); }, 140);
+    return;
+  }
+  snState.mine = snState.mine.filter(n=>n.id !== id);
+  snFly(btn);
+  snClose(true, true);
+  try{ haptic('success'); }catch{}
+  const r = await api('screen-notes/' + encodeURIComponent(id) + '/react', {method:'POST', body:{kind}, quiet:true});
+  if(!r.ok && r.status !== 409) toast(t('saveFailed'), 'warn');
+}
+/* Closes the note. Not answered: it turns into a heart that flies into Rico and waits there. */
+function snClose(silent, answered = false){
+  const s = snState.showing;
+  clearTimeout(snState.idle);
+  if(!s) return;
+  snState.showing = null;
+  const el = s.el;
+  if(!silent && s.kind === 'note') snFly(el.querySelector('.sn-look') || el);
+  el.classList.remove('open', 'open-still');
+  el.classList.add(answered ? 'answered' : 'closing');
+  setTimeout(()=>el.remove(), snStill() ? 0 : 520);
+  setTimeout(()=>{ snHeartBadge(); snSchedule(1400); }, snStill() ? 0 : 900);
+}
+const snTarget = ()=>document.getElementById('ricoTopBtn') || document.getElementById('accountBtn');
+function snBump(badgeToo){
+  const tgt = snTarget();
+  if(!tgt || snStill()) return;
+  tgt.classList.remove('sn-bump'); void tgt.offsetWidth; tgt.classList.add('sn-bump');
+  if(badgeToo) snHeartBadge();
+}
+/* The heart flies from the button (or the note) into Rico. */
+function snFly(from){
+  const tgt = snTarget();
+  if(!tgt || snStill() || !from?.getBoundingClientRect){ snBump(); return; }
+  const a = from.getBoundingClientRect(), b = tgt.getBoundingClientRect();
+  if(!b.width) return;
+  const h = document.createElement('div');
+  h.className = 'sn-fly';
+  h.innerHTML = snHeartSvg('');
+  document.body.appendChild(h);
+  const x0 = a.left + a.width / 2 - 14, y0 = a.top + a.height / 2 - 14, x1 = b.left + b.width / 2 - 14, y1 = b.top + b.height / 2 - 14;
+  const mx = (x0 + x1) / 2 + (x1 > x0 ? 24 : -24), my = Math.max(y0, y1) + 64;
+  const anim = h.animate([
+    {transform:`translate(${x0}px,${y0}px) scale(.6)`, opacity:0},
+    {transform:`translate(${x0}px,${y0}px) scale(1.45)`, opacity:1, offset:.18},
+    {transform:`translate(${mx}px,${my}px) scale(1.05)`, opacity:1, offset:.6},
+    {transform:`translate(${x1}px,${y1}px) scale(.45)`, opacity:.9},
+  ], {duration:880, easing:'cubic-bezier(.45,0,.25,1)', fill:'forwards'});
+  anim.onfinish = ()=>{ h.remove(); snBump(); };
+}
+/* While the small heart shows, tapping Rico (or the account button) shows the note again. */
+document.addEventListener('click', e=>{
+  if(!document.documentElement.classList.contains('sn-heart') || snState.showing) return;
+  const tgt = e.target.closest?.('#ricoTopBtn, #accountBtn');
+  if(!tgt || tgt !== snTarget()) return;
+  const n = snWaiting().slice(-1)[0];
+  if(!n) return;
+  e.preventDefault(); e.stopPropagation();
+  snShow(n, {replay:true});
+}, true);
+
+/* ----- The sender sees the answer: "Ahmad loved your note" ----- */
+function snNextAck(){
+  const since = lget('snAck:' + state.account) || '';
+  const all = [];
+  for(const n of snState.sent) for(const [who, r] of Object.entries(n.reactions || {})) if(r?.at > since && ['love', 'thanks'].includes(r.kind)) all.push({who, kind:r.kind, at:r.at, text:n.text});
+  return all.sort((x, y)=>x.at < y.at ? -1 : 1)[0] || null;
+}
+function snShowAck(ack){
+  if(snState.showing) snClose(true);
+  lset('snAck:' + state.account, ack.at);
+  const island = snIsland();
+  const el = document.createElement('div');
+  el.className = (island ? 'sni' : 'snp') + ' sn-ack';
+  el.setAttribute('role', 'status');
+  if(island) el.style.setProperty('--sni-top', snIslandTop() + 'px');
+  const name = personName(ack.who) || t('orqSomeone');
+  el.innerHTML = `<div class="sn-body">${snAvatar(ack.who)}<div class="sn-words"><p class="sn-text" dir="auto">${esc(ack.kind === 'love' ? t('snAckLove')(name) : t('snAckThanks')(name))}</p></div><span class="sn-look" aria-hidden="true">${ack.kind === 'love' ? snHeartSvg('') : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#30D158" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16.2 9.5"/></svg>'}</span></div>`;
+  document.body.appendChild(el);
+  snState.showing = {kind:'ack', el};
+  const still = snStill();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add(still ? 'open-still' : 'open')));
+  try{ haptic('light'); }catch{}
+  snState.idle = setTimeout(()=>snClose(true), 3600);
+  el.addEventListener('click', ()=>snClose(true));
+}
+
+/* ----- Settings: Screen notes (Show / Quiet / Off today) ----- */
+function renderNotesSetting(){
+  const m = notesMode();
+  return `<div class="dark-row sn-set-row"><div class="set-head">${setIcon('screenNotes')}<span>${esc(t('snSetTitle'))}<small>${esc(t('snSetHint'))}</small></span></div><div class="pill-seg" role="radiogroup" aria-label="${esc(t('snSetTitle'))}">${[['show', 'snSetShow'], ['quiet', 'snSetQuiet'], ['off', 'snSetOff']].map(([v, k])=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${m === v}" data-sn-mode="${v}">${esc(t(k))}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest?.('[data-sn-mode]');
+  if(!b) return;
+  const v = b.dataset.snMode;
+  if(v === 'off') setSetting('notesOffDay', snDay());
+  setSetting('notesMode', v);
+  document.querySelectorAll('[data-sn-mode]').forEach(x=>x.setAttribute('aria-checked', String(x.dataset.snMode === v)));
+  if(v !== 'off') snSchedule(800);
+});
+
+/* ---------- Order links (2026-12-11) ----------
+   Rozh prepares an order and, instead of sending it to the suppliers, shares it as a link. Whoever opens
+   it (signed in, with the Order screen) gets it in their own basket: they can add, remove and change
+   amounts, then send it the usual way. A link works for 24 hours. */
+const OL_KEY = 'openOrderLink';
+const OL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const olState = {banner:null, busy:false};
+// ?order=<id> is kept until the person is signed in, and taken out of the address at once
+// (so a reload or a bookmark doesn't open it again).
+(function(){
+  try{
+    const u = new URL(location.href), id = u.searchParams.get('order');
+    if(!u.searchParams.has('order')) return;
+    if(id && OL_ID.test(id)) lset(OL_KEY, id.toLowerCase());
+    u.searchParams.delete('order');
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  }catch{}
+})();
+const olUntil = iso=>formatIraqDateTime(iso, {weekday:'short', hour:'numeric', minute:'2-digit'});
+
+/* The round link button next to Send. */
+function renderOrderLinkButton(){
+  return `<button type="button" class="send-link-btn" id="shareOrderLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}" ${cartCount() === 0 ? 'disabled' : ''}>${ICON_LINK}</button>`;
+}
+async function shareOrderLink(btn){
+  const lines = Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty)}));
+  if(!lines.length || !btn || btn.disabled) return;
+  if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
+  let link = null;
+  await withBusy(btn, async ()=>{
+    const r = await api('order-links', {method:'POST', body:{lines}});
+    if(r.ok && r.data?.id && OL_ID.test(r.data.id)){ link = r.data; return; }
+    await showAlert(esc(t(r.data?.error === 'not_orderable' ? 'olNotOrderable' : r.status === 429 ? 'pmTooMany' : 'olMakeFailed')));
+  });
+  if(!link) return;
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('order', link.id);
+  const href = url.href, text = t('olShareText')(accountLabel(state.account));
+  const n = link.lines.length;
+  showFormModal({
+    title:esc(t('olReadyTitle')),
+    bodyHtml:`<div class="ol-ready"><span class="ol-ready-ico" aria-hidden="true">${ICON_LINK}</span><div><b>${esc(t('olItems')(n))}</b><small>${esc(t('olWorksUntil')(olUntil(link.expiresAt)))}</small></div></div>
+      <div class="ol-url"><input type="text" readonly value="${esc(href)}" aria-label="${esc(t('olShare'))}" dir="ltr"><button type="button" class="btn btn-ghost ol-copy" id="olCopyBtn">${esc(t('olCopy'))}</button></div>
+      <p class="field-hint">${esc(t('olHint'))}</p>`,
+    okLabel:t('olShareBtn'),
+    cancelLabel:t('done'),
+    onSubmit:async ()=>{
+      if(!navigator.share){ return await olCopy(href) ? {keepOpen:true, message:t('olCopied')} : {error:t('saveFailed')}; }
+      try{ await navigator.share({title:t('olReadyTitle'), text, url:href}); return {}; }
+      catch(err){ return err?.name === 'AbortError' ? {keepOpen:true, message:''} : (await olCopy(href) ? {keepOpen:true, message:t('olCopied')} : {error:t('saveFailed')}); }
+    },
+  });
+  const copy = document.getElementById('olCopyBtn');
+  if(copy) copy.onclick = async ()=>{ if(await olCopy(href)){ copy.textContent = t('olCopiedShort'); setTimeout(()=>{ if(copy.isConnected) copy.textContent = t('olCopy'); }, 1600); } };
+  document.querySelector('.ol-url input')?.addEventListener('focus', e=>e.target.select());
+}
+async function olCopy(text){
+  try{ await navigator.clipboard.writeText(text); return true; }
+  catch{
+    const input = document.querySelector('.ol-url input');
+    if(!input) return false;
+    input.select();
+    try{ return document.execCommand('copy'); }catch{ return false; }
+  }
+}
+
+/* Opens a link that was followed (after sign-in, once the items are in). */
+async function orderLinkOpen(){
+  const id = lget(OL_KEY);
+  if(!id || olState.busy || !state.account || !Array.isArray(state.items) || !state.items.length) return;
+  if(!OL_ID.test(id)){ lset(OL_KEY, null); return; }
+  if(!canOpen('order')){ lset(OL_KEY, null); showAlert(esc(t('olNoOrder'))); return; }
+  if(appOffline()) return;                                  // tried again when back online
+  olState.busy = true;
+  const account = state.account;
+  let r;
+  try{ r = await api('order-links/' + encodeURIComponent(id), {quiet:true}); }
+  finally{ olState.busy = false; }
+  if(state.account !== account || lget(OL_KEY) !== id) return;
+  if(r.status === 0) return;                                 // no connection: kept for next time
+  lset(OL_KEY, null);
+  if(r.status === 410){ await showAlert(esc(t('olExpired')(personName(r.data?.from) || t('orqSomeone'))), {title:t('olExpiredTitle')}); return; }
+  if(!r.ok || !r.data || !Array.isArray(r.data.lines)){ await showAlert(esc(t(r.status === 404 ? 'olGone' : 'olFailed'))); return; }
+  const link = r.data, from = personName(link.from) || t('orqSomeone');
+  const usable = link.lines.filter(orqLineItem);
+  if(!usable.length){ await showAlert(esc(t('orqNothing'))); return; }
+  const mine = cartCount() > 0;
+  const replace = !mine || await showConfirm(esc(t('olReplaceAsk')(from, cartCount())), {title:t('olReplaceTitle')(from), okLabel:t('olReplace')(from), cancelLabel:t('olKeepBoth'), okClass:'btn-primary'});
+  if(state.account !== account) return;
+  const before = {...state.cart};
+  const cart = replace ? {} : {...state.cart};
+  for(const l of usable) cart[l.itemId] = Math.min(MAX_QTY, orqRound((cart[l.itemId] || 0) + Number(l.qty)));
+  state.cart = cart;
+  persistCartDraft();
+  olState.banner = {id:link.id, from:link.from, expiresAt:link.expiresAt, note:link.note || '', account};
+  lset('olBanner:' + account, olState.banner);
+  const skipped = link.lines.length - usable.length;
+  if(state.view !== 'order') goView('order'); else { refreshOrderView(); paintOrderRequests(); }
+  try{ haptic('success'); }catch{}
+  toast(t('olLoaded')(from) + (skipped ? ' ' + t('olSkipped')(skipped) : ''), 'ok', {undo:()=>{
+    state.cart = before; persistCartDraft(); olState.banner = null; lset('olBanner:' + account, null);
+    if(state.view === 'order'){ refreshOrderView(); paintOrderRequests(); }
+  }});
+}
+/* The banner on the Order screen: whose order this is and until when the link works. */
+function renderOrderLinkBanner(){
+  if(state.account && olState.banner?.account !== state.account) olState.banner = lget('olBanner:' + state.account) || null;
+  const b = olState.banner;
+  if(!b || b.account !== state.account) return '';
+  // Gone once the link has ended or the basket is empty (sent or cleared).
+  if(!(Date.parse(b.expiresAt) > Date.now()) || !cartCount()){ olState.banner = null; lset('olBanner:' + state.account, null); return ''; }
+  const name = personName(b.from) || t('orqSomeone');
+  return `<div class="ol-banner" role="status">${snAvatar(b.from)}<span class="ol-banner-text"><b dir="auto">${esc(t('olBannerTitle')(name))}</b><small>${esc(t('olBannerSub'))}</small>${b.note ? `<small class="ol-note" dir="auto">${esc(b.note)}</small>` : ''}</span><button type="button" class="orq-x" id="olBannerClose" aria-label="${esc(t('olClose'))}">${ICON_CLOSE_SM}</button></div>`;
+}
+document.addEventListener('click', e=>{
+  if(e.target.closest?.('#olBannerClose')){ olState.banner = null; if(state.account) lset('olBanner:' + state.account, null); document.querySelector('.ol-banner')?.remove(); return; }
+  const share = e.target.closest?.('#shareOrderLinkBtn');
+  if(share) shareOrderLink(share);
+});
