@@ -3392,6 +3392,7 @@ function renderQueueSummary(done, total, saveState){
   return `<div class="queue-head">
       <button class="queue-back" id="queueBackBtn" aria-label="${esc(t('backToOrder'))}">${ICON_BACK}</button>
       <div class="queue-progress"><div class="queue-progress-label">${t('sentProgress')(done,total)}</div><div class="queue-bar"><i style="--p:${Math.round(done/total*100)}%"></i></div></div>
+      <button type="button" class="queue-link" id="shareQueueLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}">${ICON_LINK}</button>
     </div>
     ${done===total ? `<div class="queue-done" role="status"><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${t('allSentTitle')}</b><small>${saveState === 'failed' ? esc(t('orderRetrySaveHint')) : saveState === 'saving' ? esc(t('loading')) : t('allSentSub')}</small></span>${saveState === 'failed' ? `<button type="button" class="btn btn-primary" id="queueRetrySave">${esc(t('retry'))}</button>` : ''}</div>` : ''}
     `;

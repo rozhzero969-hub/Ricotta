@@ -687,8 +687,17 @@ const olUntil = iso=>formatIraqDateTime(iso, {weekday:'short', hour:'numeric', m
 function renderOrderLinkButton(){
   return `<button type="button" class="send-link-btn" id="shareOrderLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}" ${cartCount() === 0 ? 'disabled' : ''}>${ICON_LINK}</button>`;
 }
-async function shareOrderLink(btn){
-  const lines = Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty)}));
+/* The order being shared: the basket, or (on Send to suppliers) every supplier's lines. */
+function orderLinkLines(fromQueue){
+  if(fromQueue && Array.isArray(state.queue)){
+    const want = new Map();
+    for(const e of state.queue) for(const i of e.items || []) if(i?.itemId && Number(i.qty) > 0) want.set(i.itemId, orqRound((want.get(i.itemId) || 0) + Number(i.qty)));
+    return [...want].map(([itemId, qty])=>({itemId, qty}));
+  }
+  return Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty)}));
+}
+async function shareOrderLink(btn, fromQueue = false){
+  const lines = orderLinkLines(fromQueue);
   if(!lines.length || !btn || btn.disabled) return;
   if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
   let link = null;
@@ -781,6 +790,8 @@ document.addEventListener('click', e=>{
   if(e.target.closest?.('#olBannerClose')){ olState.banner = null; if(state.account) lset('olBanner:' + state.account, null); document.querySelector('.ol-banner')?.remove(); return; }
   const share = e.target.closest?.('#shareOrderLinkBtn');
   if(share) shareOrderLink(share);
+  const queueShare = e.target.closest?.('#shareQueueLinkBtn');
+  if(queueShare) shareOrderLink(queueShare, true);
 });
 
 /* ---------- Profiles (2026-12-11) ----------

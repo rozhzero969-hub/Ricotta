@@ -6357,3 +6357,10 @@ html.dark .ol-banner{background:#2C2C2E;box-shadow:0 0 0 .5px rgba(255,255,255,.
 .pf-field input::placeholder{color:var(--ink-soft)}
 .pf-hint{margin:-6px 16px 14px;font-size:.8125rem;color:var(--ink-soft)}
 .pf-pin{letter-spacing:.3em;font-variant-numeric:tabular-nums}
+/* Share as link on Send to suppliers (2026-12-11): a round button at the end of the progress row. */
+.queue-link{width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;flex-shrink:0;cursor:pointer;background:var(--fill,rgba(120,120,128,.14));color:var(--accent-strong,#1F7A55);-webkit-tap-highlight-color:transparent;transition:transform .16s ease}
+.queue-link svg{width:20px;height:20px}
+.queue-link:not(:disabled):active{transform:scale(.92)}
+.queue-link.is-busy{opacity:.6}
+.queue-link:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:3px}
+html.dark .queue-link{color:#7DD3A8}
