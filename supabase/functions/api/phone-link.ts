@@ -35,7 +35,12 @@ function sameText(a: string, b: string) {
   let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
 }
-const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+// Every 6-digit code equally likely: draws above the last whole million are thrown away (rejection sampling).
+const CODE_LIMIT = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+function newCode() {
+  const buf = new Uint32Array(1);
+  for (;;) { crypto.getRandomValues(buf); if (buf[0] < CODE_LIMIT) return String(buf[0] % 1_000_000).padStart(6, "0"); }
+}
 const WORDS: Record<string, (c: string) => string> = {
   en: (c) => `Your Ricotta Orders code is ${c}. It works for 10 minutes. Don't share it.`,
   ku: (c) => `کۆدی ریکۆتا ئۆردەرز: ${c}. بۆ ١٠ خولەک کار دەکات. بە کەسی مەدە.`,
