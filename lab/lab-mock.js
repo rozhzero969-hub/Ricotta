@@ -521,6 +521,12 @@
     const account = tokenAccount(headers);
     if(!account) return fail('unauthorized', 401);
     let m;
+    // Profiles (2026-12-11)
+    const labPeople = ()=>Object.fromEntries(['rozha', 'yunis', 'ahmad'].map(a=>[a, {name:db.profiles?.[a]?.name || null, photoV:db.profiles?.[a]?.photo ? db.profiles[a].v : 0}]));
+    if(method === 'GET' && path === 'people') return json(labPeople());
+    if(method === 'GET' && /^people\/(rozha|yunis|ahmad)\/photo$/.test(path)){ const p = db.profiles?.[path.split('/')[1]]; return json({photo:p?.photo || null, v:p?.v || 0}); }
+    if(method === 'PUT' && path === 'me/profile'){ db.profiles ||= {}; const p = db.profiles[account] ||= {v:0}; if('name' in body) p.name = body.name || null; if('photo' in body){ p.photo = body.photo; p.v = (p.v || 0) + 1; } save(); return json(labPeople()[account]); }
+    if(method === 'PUT' && path === 'me/pin'){ if(body.currentPin !== '111222') return json({error:'wrong_pin'}, 403); if(/^(\d)\1{5}$|^123456$/.test(body.newPin)) return json({error:'weak_pin'}, 400); return ok(); }
     if(method === 'GET' && path === 'bootstrap'){
       const me = account;
       return json({
@@ -529,7 +535,7 @@
         history:db.history, historyMonth:monthStartIso().slice(0,7), settings:(db.settings ||= {})[me] || {}, devices:devices(me),
         activity:can(me,'record') ? db.activity : [], inbox:can(me,'assistant') ? db.inbox.slice(-20) : [],
         pins:db.pins[me] || [], streak:streakView(), weather:db.weather,
-        expenses:true, months:LAB_MONTHS, nextWipe:new Date(Date.now() + 86400000).toISOString().slice(0, 10), draft:db.drafts?.[account] || {cart:{},revision:0}
+        people:labPeople(), expenses:true, months:LAB_MONTHS, nextWipe:new Date(Date.now() + 86400000).toISOString().slice(0, 10), draft:db.drafts?.[account] || {cart:{},revision:0}
       });
     }
     // Check all last prices: Rico "reads" the invoices in about 4 seconds.
@@ -1156,9 +1162,17 @@
     db.notes ||= [{id:'00000000-0000-4000-8000-000000000001', from:'rozha', to:['yunis','ahmad'], text:'Great work this week, thank you both.', look:'confetti', at:new Date(Date.now() - 3600_000).toISOString(), hidden:[]}];
     db.requests ||= [{id:'00000000-0000-4000-8000-000000000002', from:'ahmad', to:'yunis', status:'open', note:'For the new fruit dessert', createdAt:new Date(Date.now() - 1800_000).toISOString(),
       lines:db.items.slice(0, 2).map(it=>({itemId:it.id, qty:3, name:it.name, unitId:it.unit, supplierId:it.supplierId}))}];
-    if(method === 'GET' && path === 'screen-notes') return json({mine:db.notes.filter(n=>n.to.includes(account) && !n.hidden.includes(account)), sent:db.notes.filter(n=>n.from === account)});
-    if(method === 'POST' && path === 'screen-notes'){ const n = {id:crypto.randomUUID(), from:account, to:[].concat(body.to).filter(p=>p !== account), text:String(body.text || '').slice(0, 300), look:body.look || 'hearts', at:new Date().toISOString(), hidden:[]}; db.notes.unshift(n); save(); return json(n); }
+    // Screen notes (calmer 2026-12-11): seen clears at the end of that day, Love/Thanks answer, 3 a day.
+    const noteDay = at=>new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Baghdad'}).format(new Date(at));
+    const noteOut = n=>({...n, seen:n.seen || {}, reactions:n.reactions || {}});
+    if(method === 'GET' && path === 'screen-notes') return json({mine:db.notes.filter(n=>n.to.includes(account) && !n.hidden.includes(account) && (!n.seen?.[account] || noteDay(n.seen[account]) === noteDay(Date.now()))).map(noteOut).reverse(), sent:db.notes.filter(n=>n.from === account).map(noteOut)});
+    const nm = /^screen-notes\/([0-9a-f-]{36})\/(seen|react)$/.exec(path);
+    if(method === 'POST' && nm){ const n = db.notes.find(x=>x.id === nm[1]); if(!n || !n.to.includes(account)) return fail('note_gone', 409); const now = new Date().toISOString(); n.seen = {...(n.seen || {}), [account]:n.seen?.[account] || now}; if(nm[2] === 'react'){ if(!['love', 'thanks'].includes(body.kind)) return fail('invalid_input', 400); n.reactions = {...(n.reactions || {}), [account]:{kind:body.kind, at:now}}; n.hidden.push(account); } save(); return ok(); }
+    if(method === 'POST' && path === 'screen-notes'){ const to0 = [].concat(body.to).filter(p=>p !== account); const today = noteDay(Date.now()); const full = to0.filter(p=>db.notes.filter(x=>x.from === account && x.to.includes(p) && noteDay(x.at) === today).length >= 3); if(full.length) return json({error:'too_many_today', full, limit:3}, 429); const n = {id:crypto.randomUUID(), from:account, to:[].concat(body.to).filter(p=>p !== account), text:String(body.text || '').slice(0, 300), look:body.look || 'hearts', at:new Date().toISOString(), hidden:[]}; db.notes.unshift(n); save(); return json(n); }
     if(method === 'DELETE' && path.startsWith('screen-notes/')){ const n = db.notes.find(x=>x.id === path.slice(13)); if(!n) return fail('note_gone', 409); if(n.from === account) db.notes = db.notes.filter(x=>x !== n); else n.hidden.push(account); save(); return ok(); }
+    // Order links (2026-12-11): 24 hours; the opener gets them in their basket.
+    if(method === 'POST' && path === 'order-links'){ const lines = (body.lines || []).filter(l=>db.items.some(i=>i.id === l.itemId)).map(l=>{ const it = db.items.find(i=>i.id === l.itemId); return {itemId:l.itemId, qty:Number(l.qty), name:it.name, unitId:it.unit || null, supplierId:it.supplierId || null}; }); if(!lines.length) return fail('invalid_lines', 400); const k = {id:crypto.randomUUID(), from:account, lines, note:'', createdAt:new Date().toISOString(), expiresAt:new Date(Date.now() + 86400000).toISOString()}; db.links ||= []; db.links.unshift(k); save(); return json(k); }
+    if(method === 'GET' && path.startsWith('order-links/')){ const k = (db.links || []).find(x=>x.id === path.slice(12)); if(!k) return fail('link_gone', 404); if(Date.parse(k.expiresAt) <= Date.now()) return json({error:'link_expired', from:k.from}, 410); return json(k); }
     if(method === 'GET' && path === 'order-requests') return json({incoming:db.requests.filter(r=>r.to === account && r.status === 'open'), outgoing:db.requests.filter(r=>r.from === account)});
     if(method === 'POST' && path === 'order-requests'){ const r = {id:crypto.randomUUID(), from:account, to:body.to, status:'open', note:body.note || '', createdAt:new Date().toISOString(), lines:(body.lines || []).map(l=>{ const it = db.items.find(x=>x.id === l.itemId); return {itemId:l.itemId, qty:l.qty, name:it?.name || l.itemId, unitId:it?.unit || null, supplierId:it?.supplierId || null}; })}; db.requests.unshift(r); save(); return json(r); }
     if(method === 'PUT' && path.startsWith('order-requests/')){ const r = db.requests.find(x=>x.id === path.slice(15)); if(!r || r.to !== account) return fail('request_gone', 409); r.status = body.status; save(); return json(r); }

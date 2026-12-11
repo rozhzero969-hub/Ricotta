@@ -16,6 +16,7 @@ const state = {
   lang: 'en',
   account: null,        // 'rozha' | 'yunis' | null (signed out)
   name: '',             // "Rozh" / "Yunis"
+  people: (typeof lget === 'function' && lget('people')) || {},   // everyone's Profile name and photo version
   tabs: ['order','history','manage'],   // the tab-bar screens (at most four; the rest go into More)
   views: [],            // every screen this account may open
   roles: [],            // what this account may do (Rozh: everything)
@@ -550,7 +551,8 @@ window.addEventListener('offline', ()=> setApiHealth(false));
 
 /* ============ Session ============ */
 /* An account's name written in the current language's script. */
-function accountLabel(a){ return ['rozha','yunis','ahmad'].includes(a) ? t('accountName')(a) : ''; }
+/* A person's name: the one they set in Profile, else the standard one. */
+function accountLabel(a){ return ['rozha','yunis','ahmad'].includes(a) ? (state.people?.[a]?.name || t('accountName')(a)) : ''; }
 /* Who sent an order, in the reports: the account's name, or its id for any other account ('unknown': not recorded). */
 function whoLabel(a){ return accountLabel(a) || (a && a !== 'unknown' ? String(a) : ''); }
 /* Screens each account may open. The server sends the real list with every
@@ -651,10 +653,11 @@ function applyData(d){
   ricoAutoStart();
   setTimeout(()=>{ maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
   state.sharedDraft = d.draft || null;
+  if(typeof peopleApply === 'function') peopleApply(d.people);
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
   // Notes pinned on this screen and order requests waiting for this person (rico-people.js).
-  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); }
+  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); setTimeout(orderLinkOpen, 400); }
 }
 /* Keeps the saved session's name current, so an offline start shows the
    right person. */
@@ -2110,7 +2113,7 @@ document.addEventListener('mousedown', e=>{
 function whoBadge(account){
   const name = accountLabel(account);
   if(!name) return '';
-  return `<span class="who-badge"><s aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase())}</s>${esc(name)}</span>`;
+  return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(name.trim().charAt(0).toUpperCase())}</s>${esc(name)}</span>`;
 }
 /* Two display choices for the Order screen, kept per device (both start off). */
 const prefOn = key => featureOn(key);
@@ -2194,7 +2197,7 @@ function renderTopbar(){
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
-      <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button>
+      <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>
   </header>`;
 }
@@ -2204,7 +2207,7 @@ function privacyHref(){ return 'privacy.html#' + state.lang; }
 function openAccountSheet(){
   const chevron = `<i class="sheet-chevron" aria-hidden="true"></i>`;
   const sheet = openKitchenSheet('account-sheet', `
-    <div class="account-head"><span class="account-mono" aria-hidden="true">${esc(accountInitial())}</span><div><b>${esc(accountLabel(state.account))}</b><small>Ricotta Orders</small></div></div>
+    <button type="button" class="account-head" id="profileOpen" aria-label="${esc(t('pfTitle'))}"><span class="account-mono${typeof personPhoto === 'function' && personPhoto(state.account) ? ' has-photo' : ''}" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><div><b dir="auto">${esc(accountLabel(state.account))}</b><small>${esc(t('pfOpen'))}</small></div><i class="sheet-chevron" aria-hidden="true"></i></button>
     <div class="sheet-group">
       <button type="button" class="sheet-row" id="langBtn" aria-haspopup="dialog">${ICON_GLOBE}<span>${esc(t('language'))}</span><em>${esc(LANG_NAMES[state.lang])}</em>${chevron}</button>
       ${canOpen('settings') ? `<button type="button" class="sheet-row" data-account-go="settings">${NAV_ICONS.settings || ''}<span>${esc(t('settings'))}</span>${chevron}</button>` : ''}
@@ -2798,9 +2801,13 @@ function refreshCartSummary(){
     const send = document.getElementById('sendOrdersBtn');
     send.disabled = c === 0 || !canDo('send');
     send.querySelector('.send-meta').textContent = sendMeta();
+    const link = document.getElementById('shareOrderLinkBtn');
+    if(link) link.disabled = c === 0;
   }
   const clear=document.getElementById('clearOrderBtn');
   if(clear) clear.hidden = c===0;
+  // The "Rozh's order" banner goes with the last item (sent or cleared).
+  if(c===0) document.querySelector('.ol-banner')?.remove();
   // The other tab's count of picked items (one Send sends both).
   document.querySelectorAll('.kind-switch [data-kind]').forEach(pill=>{
     const n = pill.dataset.kind === orderKind() ? 0 : kindPicked(pill.dataset.kind);
@@ -2826,6 +2833,7 @@ function renderOrderBottomBar(){
   // Without the send role the draft is still made here and shared; Rozh sends it.
   const label = canDo('send') ? t('sendOrders') : t('sendNoAccess');
   return `<div class="bottom-bar ${c>0?'show':''}">
+    ${typeof renderOrderLinkButton === 'function' ? renderOrderLinkButton() : ''}
     <button class="send-btn" id="sendOrdersBtn" ${c===0 || !canDo('send')?'disabled':''}>
       <span class="send-text"><span class="send-label">${esc(label)}</span><span class="send-meta">${sendMeta()}</span></span>
       <span class="send-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span>
@@ -3384,6 +3392,7 @@ function renderQueueSummary(done, total, saveState){
   return `<div class="queue-head">
       <button class="queue-back" id="queueBackBtn" aria-label="${esc(t('backToOrder'))}">${ICON_BACK}</button>
       <div class="queue-progress"><div class="queue-progress-label">${t('sentProgress')(done,total)}</div><div class="queue-bar"><i style="--p:${Math.round(done/total*100)}%"></i></div></div>
+      <button type="button" class="queue-link" id="shareQueueLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}">${ICON_LINK}</button>
     </div>
     ${done===total ? `<div class="queue-done" role="status"><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${t('allSentTitle')}</b><small>${saveState === 'failed' ? esc(t('orderRetrySaveHint')) : saveState === 'saving' ? esc(t('loading')) : t('allSentSub')}</small></span>${saveState === 'failed' ? `<button type="button" class="btn btn-primary" id="queueRetrySave">${esc(t('retry'))}</button>` : ''}</div>` : ''}
     `;
@@ -4727,7 +4736,7 @@ function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
   // Everyday choices first (notifications, ordering, sounds, look), then Rico the helper (Rozh), then
   // help and privacy. Rico the chat assistant has his own settings in his tab.
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${renderFeatureSettings()}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){
