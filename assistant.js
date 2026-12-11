@@ -275,7 +275,7 @@ function ricoOpenDrawer(){
         <button type="button" class="rd-item" data-rd-scheduled>${ICON_RD_SCHEDULED}<span>${esc(t('schedTitle'))}</span></button>
       </div>
       <div class="rd-list" id="rdList">${ricoDrawerRows()}</div>
-      <div class="rd-foot"><button type="button" class="rd-me" data-rd-me aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button><button type="button" class="rd-new" data-rd-new>${ICON_RD_NEW}<span>${esc(t('ricoNewChat'))}</span></button></div>
+      <div class="rd-foot"><button type="button" class="rd-me" data-rd-me data-pav="${esc(state.account)}" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button><button type="button" class="rd-new" data-rd-new>${ICON_RD_NEW}<span>${esc(t('ricoNewChat'))}</span></button></div>
     </nav>`;
   document.body.appendChild(wrap);
   const shade = ricoDrawerShade(app);
@@ -385,7 +385,7 @@ function renderRicoSide(){
       </div>
       <div class="rico-side-list" id="ricoSideList">${ricoSideRows()}</div>
       <div class="rico-side-foot">
-        <button type="button" class="rico-side-me" data-side-me aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}"><span class="rico-side-avatar" aria-hidden="true">${esc(accountInitial())}</span><span class="rico-side-name" dir="auto">${esc(accountLabel(state.account))}</span></button>
+        <button type="button" class="rico-side-me" data-side-me aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}"><span class="rico-side-avatar" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><span class="rico-side-name" dir="auto">${esc(accountLabel(state.account))}</span></button>
         <button type="button" class="rico-gear" data-rico-settings-open aria-label="${esc(t('ricoSettings'))}" title="${esc(t('ricoSettings'))}">${ICON_RS_GEAR}</button>
       </div>
     </aside>`;

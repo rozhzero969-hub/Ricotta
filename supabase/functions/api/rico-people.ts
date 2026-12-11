@@ -302,7 +302,7 @@ export async function runPeopleTool(db: any, w: any, name: string, a: any, emit:
     if (!r) return { error: "load_failed" };
     const v = (n: any) => ({ from: PEOPLE_NAMES[n.from as Person]?.en, to: n.to.map((p: Person) => PEOPLE_NAMES[p]?.en), text: n.text, at: n.at,
       seen_by: Object.fromEntries(Object.entries(n.seen ?? {}).map(([p, at]) => [PEOPLE_NAMES[p as Person]?.en ?? p, at])),
-      answers: Object.fromEntries(Object.entries(n.reactions ?? {}).map(([p, r]: [string, any]) => [PEOPLE_NAMES[p as Person]?.en ?? p, r?.kind]))) });
+      answers: Object.fromEntries(Object.entries(n.reactions ?? {}).map(([p, r]: [string, any]) => [PEOPLE_NAMES[p as Person]?.en ?? p, r?.kind])) });
     return { on_my_screen: r.mine.map(v), i_pinned: r.sent.map(v) };
   }
   if (name === "put_away_note") {

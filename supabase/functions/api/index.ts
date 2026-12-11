@@ -350,6 +350,12 @@ async function listInbox(s: Session) {
   if (error) throw error;
   return (data ?? []).reverse().map(toInbox);
 }
+/* Everyone's name (as they set it, else the standard one) and photo version. */
+async function readPeople(): Promise<Record<string, { name: string | null; photoV: number }>> {
+  const { data, error } = await app("accounts").select("id,display_name,photo_v").in("id", ["rozha", "yunis", "ahmad"]);
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((r: any) => [r.id, { name: r.display_name ?? null, photoV: r.photo ? (r.photo_v ?? 0) : 0 }]));
+}
 async function readAccount(id: string) {
   const { data, error } = await app("accounts").select("id,name,pins,settings").eq("id", id).maybeSingle();
   if (error) throw error;
@@ -440,7 +446,7 @@ async function withStock(items: any[]) {
 async function bootstrap(s: Session) {
   const catalogAccess=can(s,"order") || can(s,"manage");
   const historyAccess = can(s, "history");
-  const [me, suppliers, items, units, orders, devices, activity, inbox, streak, months, draft, wipe] = await Promise.all([
+  const [me, suppliers, items, units, orders, devices, activity, inbox, streak, months, draft, wipe, people] = await Promise.all([
     readAccount(s.account),
     catalogAccess ? readAll(() => app("suppliers").select("id,name,phone,reminder,buys").order("name").order("id")) : Promise.resolve([]),
     catalogAccess ? readAll(() => app("items").select("id,name,unit_id,supplier_id,sort_order,note,aliases,available,created_at,last_ordered_at,stock_item,stock_items,kind").order("name").order("id")) : Promise.resolve([]),
@@ -454,6 +460,7 @@ async function bootstrap(s: Session) {
     historyAccess ? listMonths(240) : Promise.resolve([]),
     can(s,"order") ? readDraft(s.account) : Promise.resolve(null),
     app("wipe").select("next_wipe").eq("id", true).maybeSingle(),
+    readPeople().catch(() => ({})),
   ]);
   if (wipe.error) throw wipe.error;
   // Without History, the phone gets only today's orders and which suppliers they went to (the Order
@@ -471,7 +478,7 @@ async function bootstrap(s: Session) {
     units,
     history,
     historyMonth: monthKey(),
-    settings: me?.settings ?? {}, devices, activity, inbox, months, draft, nextWipe: wipe.data?.next_wipe ?? null,
+    settings: me?.settings ?? {}, devices, activity, inbox, months, draft, nextWipe: wipe.data?.next_wipe ?? null, people,
     // This server saves what each supplier sells (food, expenses or both) and each item's kind.
     expenses: true,
   };
@@ -1521,6 +1528,55 @@ Deno.serve(async (req) => {
     if (M === "GET" && path === "months") return json(await listMonths());
 
     // Settings are the account's own: both of its phones share them.
+    // Profiles (2026-12-11): everyone's name and photo version, for the avatars shown across the app.
+    if (M === "GET" && path === "people") return json(await readPeople());
+    const ph = /^people\/(rozha|yunis|ahmad)\/photo$/.exec(path);
+    if (M === "GET" && ph) {
+      const { data, error } = await app("accounts").select("photo,photo_v").eq("id", ph[1]).maybeSingle();
+      if (error) return fail("load_failed", 503);
+      return json({ photo: data?.photo ?? null, v: data?.photo_v ?? 0 });
+    }
+    // My own name (empty: back to the standard one) and photo (a 256 x 256 JPEG; null removes it).
+    if (M === "PUT" && path === "me/profile") {
+      const patch: Record<string, unknown> = {};
+      if (Object.hasOwn(b, "name")) {
+        if (b.name !== null && typeof b.name !== "string") return fail("invalid_input");
+        const name = typeof b.name === "string" ? b.name.normalize("NFC").replace(/\s+/g, " ").trim() : "";
+        if (name && ([...name].length > 30 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'’-]*$/u.test(name))) return fail("invalid_name");
+        patch.display_name = name || null;
+      }
+      if (Object.hasOwn(b, "photo")) {
+        const photo = b.photo;
+        if (photo !== null && (typeof photo !== "string" || photo.length > 120000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) return fail("invalid_photo");
+        patch.photo = photo;
+      }
+      if (!Object.keys(patch).length) return fail("invalid_input");
+      const limited = await requestLimit([`account:${s.account}:profile`], [30]); if (limited) return limited;
+      if ("photo" in patch) {
+        const { data: cur, error: readError } = await app("accounts").select("photo_v").eq("id", s.account).maybeSingle();
+        if (readError || !cur) return fail("save_failed", 500);
+        patch.photo_v = (cur.photo_v ?? 0) + 1;
+      }
+      const { error } = await app("accounts").update({ ...patch, updated_at: nowIso() }).eq("id", s.account);
+      if (error) return fail("save_failed", 500);
+      return json((await readPeople())[s.account]);
+    }
+    // My own password: the current one first, then the new one.
+    if (M === "PUT" && path === "me/pin") {
+      const newPin = String(b.newPin ?? "");
+      if (!/^\d{6}$/.test(newPin)) return fail("invalid_pin");
+      if (isWeakPin(newPin)) return fail("weak_pin");
+      const attempt = await reserveLogin(await loginFingerprints(req));
+      if (!attempt) return fail("too_many_attempts", 429);
+      const { data: result, error } = await db.rpc("app_internal_set_own_pin", { p_account: s.account, p_current: String(b.currentPin ?? ""), p_new: newPin, p_session: s.id });
+      if (error) return fail("save_failed", 500);
+      if (result === "wrong") return fail("wrong_pin", 403);
+      await completeAttempt(attempt);
+      if (result === "same") return fail("same_pin");
+      if (result === "duplicate") return fail("duplicate_pin");
+      if (result !== "ok") return fail(result === "forbidden" ? "forbidden" : "save_failed", result === "forbidden" ? 403 : 500);
+      return ok();
+    }
     if (M === "PUT" && path === "settings") {
       const key = String(b.key ?? ""), value = b.value;
       if(key === "ricoInlineWindow" && !rozha) return fail("forbidden",403);

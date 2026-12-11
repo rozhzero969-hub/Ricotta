@@ -6333,3 +6333,27 @@ html.dark .ol-banner{background:#2C2C2E;box-shadow:0 0 0 .5px rgba(255,255,255,.
 .ol-banner-text .ol-note{opacity:.9;font-style:italic}
 @keyframes ol-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.ol-banner{animation:none}.send-link-btn{transition:none}}
+
+/* Profiles (2026-12-11): photos inside every round avatar, and the Profile page. */
+[data-pav] .pav-img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;pointer-events:none;-webkit-user-select:none;user-select:none}
+[data-pav]:has(.pav-img){padding:0;overflow:hidden;background:var(--fill,#ddd)!important}
+.account-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;padding:4px 6px 16px;cursor:pointer;border-radius:18px;-webkit-tap-highlight-color:transparent}
+.account-head>div{flex:1;min-width:0}
+.account-head:active{opacity:.7}
+.account-head:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:2px}
+.account-head .sheet-chevron{flex:none}
+.profile-sheet .pf-top{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 18px;text-align:center}
+.pf-photo{all:unset;position:relative;width:104px;height:104px;border-radius:50%;cursor:pointer;margin-bottom:8px;-webkit-tap-highlight-color:transparent}
+.pf-photo:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:3px}
+.pf-photo:active .pf-av{transform:scale(.96)}
+.pf-av{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:2.6rem;font-weight:600;font-family:var(--font-round,inherit);background:var(--grad,linear-gradient(180deg,#5E8C77,#2F5A48));overflow:hidden;transition:transform .16s ease}
+.pf-cam{position:absolute;right:0;bottom:2px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent-strong,#1F7A55);color:#fff;box-shadow:0 0 0 3px var(--bg,#F2F2F7)}
+.pf-cam svg{width:16px;height:16px}
+.pf-name{font-size:1.375rem;font-weight:700}
+.pf-top small{color:var(--ink-soft);font-size:.875rem}
+.pf-field{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px}
+.pf-field span{flex:none;font-size:1.0625rem}
+.pf-field input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:1.0625rem;text-align:end;color:var(--ink);padding:12px 0;outline:none;box-shadow:none}
+.pf-field input::placeholder{color:var(--ink-soft)}
+.pf-hint{margin:-6px 16px 14px;font-size:.8125rem;color:var(--ink-soft)}
+.pf-pin{letter-spacing:.3em;font-variant-numeric:tabular-nums}

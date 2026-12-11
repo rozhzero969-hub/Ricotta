@@ -39,7 +39,7 @@ function renderOrderRequests(){
     const busy = orq.busy.has(r.id), fresh = !orq.shown.has(r.id);
     orq.shown.add(r.id);
     return `<article class="orq-card${fresh ? ' enter' : ''}" data-orq="${esc(r.id)}">
-      <header class="orq-head"><span class="orq-av" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="orq-who"><b>${esc(t('orqFrom')(name))}</b><small>${esc(timeAgo(r.createdAt))}</small></span>
+      <header class="orq-head"><span class="orq-av${personPhoto(r.from) ? ' has-photo' : ''}" data-pav="${esc(r.from)}" aria-hidden="true">${personPhoto(r.from) ? avatarInner(r.from) : esc(name.charAt(0).toUpperCase())}</span><span class="orq-who"><b>${esc(t('orqFrom')(name))}</b><small>${esc(timeAgo(r.createdAt))}</small></span>
         <button type="button" class="orq-x" data-orq-act="dismiss" aria-label="${esc(t('orqDismiss'))}" title="${esc(t('orqDismiss'))}" ${busy ? 'disabled' : ''}>${ICON_CLOSE_SM}</button></header>
       <ul class="orq-lines">${lines}</ul>
       ${r.note ? `<p class="orq-note" dir="auto">${esc(r.note)}</p>` : ''}
@@ -492,7 +492,8 @@ function snIslandTop(){
 const SN_COLORS = {rozha:['#E0457B', '#B0174E'], yunis:['#3E8BFF', '#1F5FD1'], ahmad:['#F2A33A', '#D97A0E']};
 function snAvatar(who){
   const c = SN_COLORS[who] || ['#8E8E93', '#636366'];
-  return `<span class="sn-av" style="background:linear-gradient(140deg,${c[0]},${c[1]})" aria-hidden="true">${esc((personName(who) || '?').slice(0, 1))}</span>`;
+  const photo = personPhoto(who);
+  return `<span class="sn-av${photo ? ' has-photo' : ''}" data-pav="${esc(who)}" style="background:linear-gradient(140deg,${c[0]},${c[1]})" aria-hidden="true">${photo ? avatarInner(who) : esc((personName(who) || '?').slice(0, 1))}</span>`;
 }
 function snShow(note, {replay = false} = {}){
   if(snState.showing) snClose(true);                      // only ever one on the screen
@@ -780,4 +781,170 @@ document.addEventListener('click', e=>{
   if(e.target.closest?.('#olBannerClose')){ olState.banner = null; if(state.account) lset('olBanner:' + state.account, null); document.querySelector('.ol-banner')?.remove(); return; }
   const share = e.target.closest?.('#shareOrderLinkBtn');
   if(share) shareOrderLink(share);
+});
+
+/* ---------- Profiles (2026-12-11) ----------
+   Each person sets the name others see, a profile photo, and their own password. Photos show wherever
+   a person's initial showed (top bar, account sheet, History, notes, order links and requests).
+   A photo is kept on the phone by its version and fetched again only when it changes. */
+const PERSON_IDS = ['rozha', 'yunis', 'ahmad'];
+function peopleApply(people){
+  if(!people || typeof people !== 'object') return;
+  state.people = Object.fromEntries(PERSON_IDS.filter(a=>people[a]).map(a=>[a, {name:typeof people[a].name === 'string' && people[a].name ? people[a].name : null, photoV:Number(people[a].photoV) || 0}]));
+  lset('people', state.people);
+  for(const a of PERSON_IDS) peoplePhotoSync(a);
+}
+const peoplePhotoFetching = new Set();
+async function peoplePhotoSync(a){
+  const v = state.people?.[a]?.photoV || 0, cached = lget('photo:' + a);
+  if(!v){ if(cached){ lset('photo:' + a, null); paintAvatars(a); } return; }
+  if(cached?.v === v || peoplePhotoFetching.has(a) || appOffline()) return;
+  peoplePhotoFetching.add(a);
+  try{
+    const r = await api('people/' + a + '/photo', {quiet:true});
+    if(r.ok && typeof r.data?.photo === 'string' && r.data.photo.startsWith('data:image/jpeg;base64,')){ lset('photo:' + a, {v:r.data.v || v, data:r.data.photo}); paintAvatars(a); }
+  }finally{ peoplePhotoFetching.delete(a); }
+}
+function personPhoto(a){
+  const v = state.people?.[a]?.photoV || 0, c = lget('photo:' + a);
+  return v && c?.v === v && typeof c.data === 'string' && c.data.startsWith('data:image/jpeg;base64,') ? c.data : '';
+}
+/* What goes inside a round avatar: the photo, or the first letter of the name. */
+function avatarInner(a){
+  const photo = personPhoto(a);
+  return photo ? `<img class="pav-img" src="${esc(photo)}" alt="" draggable="false">` : esc((accountLabel(a) || '?').trim().charAt(0).toUpperCase());
+}
+function paintAvatars(a){
+  document.querySelectorAll(`[data-pav="${a}"]`).forEach(el=>{ el.innerHTML = avatarInner(a); el.classList.toggle('has-photo', !!personPhoto(a)); });
+}
+
+/* The Profile page: opened from the photo and name at the top of the account sheet. */
+function openProfile(){
+  const me = state.account;
+  if(!me) return;
+  const std = t('accountName')(me) || me;
+  const shown = accountLabel(me);
+  const has = !!personPhoto(me);
+  const others = PERSON_IDS.filter(a=>a !== me).map(a=>accountLabel(a)).filter(Boolean).join(t('snAnd'));
+  const sheet = openKitchenSheet('profile-sheet', `
+    <div class="pf-top">
+      <button type="button" class="pf-photo" id="pfPhotoBtn" aria-label="${esc(has ? t('pfChangePhoto') : t('pfAddPhoto'))}">
+        <span class="pf-av${has ? ' has-photo' : ''}" data-pav="${esc(me)}">${avatarInner(me)}</span>
+        <span class="pf-cam" aria-hidden="true">${ICON_CAMERA}</span>
+      </button>
+      <b class="pf-name" dir="auto">${esc(shown)}</b>
+      <small>${esc(t('pfSeenBy')(others))}</small>
+      <input type="file" id="pfFile" accept="image/*" hidden>
+    </div>
+    <div class="sheet-group pf-group">
+      <label class="pf-field"><span>${esc(t('pfName'))}</span><input id="pfName" type="text" maxlength="30" autocomplete="off" autocapitalize="words" spellcheck="false" dir="auto" value="${esc(state.people?.[me]?.name || '')}" placeholder="${esc(std)}" enterkeyhint="done"></label>
+    </div>
+    <p class="pf-hint">${esc(t('pfNameHint')(std))}</p>
+    <div class="sheet-group">
+      <button type="button" class="sheet-row" id="pfPhotoPick">${ICON_CAMERA}<span>${esc(has ? t('pfChangePhoto') : t('pfAddPhoto'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
+      ${has ? `<button type="button" class="sheet-row danger" id="pfPhotoRemove">${ICON_DELETE}<span>${esc(t('pfRemovePhoto'))}</span></button>` : ''}
+    </div>
+    <div class="sheet-group">
+      <button type="button" class="sheet-row" id="pfPin">${PF_LOCK}<span>${esc(t('pfPassword'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
+    </div>`, t('pfTitle'));
+  const el = sheet.el;
+  const file = el.querySelector('#pfFile');
+  const pick = ()=>file.click();
+  el.querySelector('#pfPhotoBtn').onclick = pick;
+  el.querySelector('#pfPhotoPick').onclick = pick;
+  file.onchange = async ()=>{
+    const f = file.files?.[0];
+    file.value = '';
+    if(!f) return;
+    const data = await pfSquare(f).catch(()=>null);
+    if(!data){ toast(t('pfPhotoBad'), 'warn'); return; }
+    if(await pfSave({photo:data}, data)){ toast(t('pfPhotoSaved')); sheet.close(); openProfile(); }
+  };
+  el.querySelector('#pfPhotoRemove')?.addEventListener('click', async ()=>{
+    if(!(await showConfirm(esc(t('pfRemoveAsk')), {okLabel:t('pfRemovePhoto')}))) return;
+    if(await pfSave({photo:null}, null)){ toast(t('pfPhotoRemoved')); sheet.close(); openProfile(); }
+  });
+  const name = el.querySelector('#pfName');
+  let savedName = name.value.trim();
+  const saveName = async ()=>{
+    const v = name.value.replace(/\s+/g, ' ').trim();
+    if(v === savedName) return;
+    if(v && !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'’-]*$/u.test(v)){ toast(t('pfNameBad'), 'warn'); return; }
+    if(await pfSave({name:v || null})){
+      savedName = v;
+      el.querySelector('.pf-name').textContent = accountLabel(me);
+      toast(t('pfNameSaved'));
+    }
+  };
+  name.addEventListener('change', saveName);
+  name.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); name.blur(); } });
+  el.querySelector('#pfPin').onclick = ()=>{ sheet.close(); openChangePin(); };
+}
+const PF_LOCK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>`;
+/* Saves my name or photo, then shows it everywhere at once. */
+async function pfSave(body, photoData){
+  const me = state.account;
+  if(appOffline()){ toast(t('olOffline').replace(/\..*$/, '.'), 'warn'); return false; }
+  const r = await api('me/profile', {method:'PUT', body});
+  if(state.account !== me) return false;
+  if(!r.ok || !r.data){ await showAlert(esc(t(r.data?.error === 'invalid_name' ? 'pfNameBad' : r.data?.error === 'invalid_photo' ? 'pfPhotoBad' : r.status === 429 ? 'pmTooMany' : 'saveFailed'))); return false; }
+  state.people = {...(state.people || {}), [me]:{name:r.data.name || null, photoV:Number(r.data.photoV) || 0}};
+  lset('people', state.people);
+  if('photo' in body) lset('photo:' + me, photoData ? {v:state.people[me].photoV, data:photoData} : null);
+  paintAvatars(me);
+  document.querySelectorAll('.account-btn').forEach(b=>b.setAttribute('aria-label', t('accountMenu')(accountLabel(me))));
+  if('name' in body && !document.querySelector('input:focus, textarea:focus')) render();
+  return true;
+}
+/* A square 256 x 256 JPEG from the middle of the picked photo. */
+function pfSquare(file){
+  return new Promise((resolve, reject)=>{
+    if(!/^image\//.test(file.type || 'image/') || file.size > 25 * 1024 * 1024) return reject(new Error('bad'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{
+      try{
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        if(!side) throw new Error('empty');
+        const c = document.createElement('canvas'); c.width = c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+        let out = c.toDataURL('image/jpeg', .84);
+        if(out.length > 110000) out = c.toDataURL('image/jpeg', .62);
+        if(!out.startsWith('data:image/jpeg;base64,') || out.length > 118000) throw new Error('big');
+        resolve(out);
+      }catch(e){ reject(e); }
+      finally{ URL.revokeObjectURL(url); }
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('load')); };
+    img.src = url;
+  });
+}
+/* Change password: the current one first, then the new one twice. */
+function openChangePin(){
+  const field = (id, label, auto)=>`<div class="field"><label for="${id}">${esc(label)}</label><input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="${auto}" class="pf-pin"></div>`;
+  showFormModal({
+    title:esc(t('pfPassword')),
+    bodyHtml:`<p class="modal-msg">${esc(t('pfPinHint'))}</p>${field('pfPinNow', t('pfPinNow'), 'current-password')}${field('pfPinNew', t('pfPinNew'), 'new-password')}${field('pfPinAgain', t('pfPinAgain'), 'new-password')}`,
+    okLabel:t('pfPinSave'),
+    onSubmit:async ()=>{
+      const v = id=>(document.getElementById(id)?.value || '').trim();
+      const now = v('pfPinNow'), next = v('pfPinNew'), again = v('pfPinAgain');
+      if(!/^\d{6}$/.test(now) || !/^\d{6}$/.test(next)) return {error:t('pfPinSix')};
+      if(next !== again) return {error:t('pfPinMismatch')};
+      if(next === now) return {error:t('pfPinSame')};
+      if(appOffline()) return {error:t('olOffline')};
+      const r = await api('me/pin', {method:'PUT', body:{currentPin:now, newPin:next}});
+      if(r.ok){ toast(t('pfPinDone')); return {}; }
+      const e = r.data?.error;
+      return {error:t(e === 'wrong_pin' ? 'pfPinWrong' : e === 'weak_pin' ? 'pfPinWeak' : e === 'duplicate_pin' ? 'pfPinTaken' : e === 'same_pin' ? 'pfPinSame' : e === 'too_many_attempts' || r.status === 429 ? 'pfPinTooMany' : 'saveFailed')};
+    },
+  });
+  document.querySelectorAll('.pf-pin').forEach(i=>i.addEventListener('input', ()=>{ i.value = i.value.replace(/\D/g, '').slice(0, 6); }));
+}
+document.addEventListener('click', e=>{
+  if(!e.target.closest?.('#profileOpen')) return;
+  closeSelSheet();
+  setTimeout(openProfile, 180);
 });

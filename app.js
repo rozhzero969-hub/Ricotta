@@ -16,6 +16,7 @@ const state = {
   lang: 'en',
   account: null,        // 'rozha' | 'yunis' | null (signed out)
   name: '',             // "Rozh" / "Yunis"
+  people: (typeof lget === 'function' && lget('people')) || {},   // everyone's Profile name and photo version
   tabs: ['order','history','manage'],   // the tab-bar screens (at most four; the rest go into More)
   views: [],            // every screen this account may open
   roles: [],            // what this account may do (Rozh: everything)
@@ -550,7 +551,8 @@ window.addEventListener('offline', ()=> setApiHealth(false));
 
 /* ============ Session ============ */
 /* An account's name written in the current language's script. */
-function accountLabel(a){ return ['rozha','yunis','ahmad'].includes(a) ? t('accountName')(a) : ''; }
+/* A person's name: the one they set in Profile, else the standard one. */
+function accountLabel(a){ return ['rozha','yunis','ahmad'].includes(a) ? (state.people?.[a]?.name || t('accountName')(a)) : ''; }
 /* Who sent an order, in the reports: the account's name, or its id for any other account ('unknown': not recorded). */
 function whoLabel(a){ return accountLabel(a) || (a && a !== 'unknown' ? String(a) : ''); }
 /* Screens each account may open. The server sends the real list with every
@@ -651,6 +653,7 @@ function applyData(d){
   ricoAutoStart();
   setTimeout(()=>{ maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
   state.sharedDraft = d.draft || null;
+  if(typeof peopleApply === 'function') peopleApply(d.people);
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
   // Notes pinned on this screen and order requests waiting for this person (rico-people.js).
@@ -2110,7 +2113,7 @@ document.addEventListener('mousedown', e=>{
 function whoBadge(account){
   const name = accountLabel(account);
   if(!name) return '';
-  return `<span class="who-badge"><s aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase())}</s>${esc(name)}</span>`;
+  return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(name.trim().charAt(0).toUpperCase())}</s>${esc(name)}</span>`;
 }
 /* Two display choices for the Order screen, kept per device (both start off). */
 const prefOn = key => featureOn(key);
@@ -2194,7 +2197,7 @@ function renderTopbar(){
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
-      <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${esc(accountInitial())}</button>
+      <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>
   </header>`;
 }
@@ -2204,7 +2207,7 @@ function privacyHref(){ return 'privacy.html#' + state.lang; }
 function openAccountSheet(){
   const chevron = `<i class="sheet-chevron" aria-hidden="true"></i>`;
   const sheet = openKitchenSheet('account-sheet', `
-    <div class="account-head"><span class="account-mono" aria-hidden="true">${esc(accountInitial())}</span><div><b>${esc(accountLabel(state.account))}</b><small>Ricotta Orders</small></div></div>
+    <button type="button" class="account-head" id="profileOpen" aria-label="${esc(t('pfTitle'))}"><span class="account-mono${typeof personPhoto === 'function' && personPhoto(state.account) ? ' has-photo' : ''}" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><div><b dir="auto">${esc(accountLabel(state.account))}</b><small>${esc(t('pfOpen'))}</small></div><i class="sheet-chevron" aria-hidden="true"></i></button>
     <div class="sheet-group">
       <button type="button" class="sheet-row" id="langBtn" aria-haspopup="dialog">${ICON_GLOBE}<span>${esc(t('language'))}</span><em>${esc(LANG_NAMES[state.lang])}</em>${chevron}</button>
       ${canOpen('settings') ? `<button type="button" class="sheet-row" data-account-go="settings">${NAV_ICONS.settings || ''}<span>${esc(t('settings'))}</span>${chevron}</button>` : ''}
