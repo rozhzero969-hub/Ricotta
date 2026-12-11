@@ -400,7 +400,7 @@ function renderWhatsNew(){
       ${ask ? `<button type="button" class="news-ask" data-news-ask="${esc(n.id)}">${ICON_ORB}<span>${esc(nw('ask'))}</span></button>` : ''}</section>`).join('');
   return `<div class="news-page" id="newsPage">
     <header class="news-head"><button type="button" class="page-back" id="newsBack">${ICON_BACK}<span>${esc(t('recipe_back'))}</span></button>
-      <h1 tabindex="-1">${esc(t('whatsNew'))}</h1><span class="news-mark" aria-hidden="true">${ICON_SPARKLE}</span></header>
+      <h1 tabindex="-1">${esc(t('whatsNew'))}</h1><span class="news-mark" aria-hidden="true">${RICO_MARK}</span></header>
     <div id="newsCountdown" hidden>${renderNewsCountdown()}</div>
     <section class="news-history" aria-label="${esc(nw('history'))}"><h2>${esc(nw('history'))}</h2><div class="news-list">${list}</div></section>
   </div>`;

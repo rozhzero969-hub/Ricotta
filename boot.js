@@ -30,9 +30,11 @@ window.__splashStart = performance.now();
     var mode = JSON.parse(localStorage.getItem('ricottaOrders:lookAtStart') || localStorage.getItem('ricottaOrders:darkMode') || 'null');
     if(mode === 'on' || (mode !== 'off' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
   }catch(e){}
-  // The loading screen is the app's dark green in both looks, and so is the strip behind the time and
-  // battery while it shows (index.html sets it; app.js syncAppearance switches to the page's colour
-  // once the loading screen lifts).
+  // The strip behind the time and battery is the page's own colour from the very start (2026-12-11, Rozh:
+  // it stayed green in light mode). An app opened from the Home Screen keeps the colour it opened with, so
+  // it is set here, before anything shows, and never to the loading screen's green.
+  var bar = document.querySelector('meta[name="theme-color"]');
+  if(bar) bar.content = document.documentElement.classList.contains('dark') ? '#000000' : '#F2F2F7';
 })();
 /* Text follows the iPhone's or iPad's text size (Settings > Display & Brightness > Text Size), like
    Apple's own apps. WebKit gives the chosen size as the -apple-system-body font (17px at the standard

@@ -51,7 +51,7 @@ const RICO_MOODS = ['happy','excited','grateful','calm','thinking','worried','sa
    (.rico-orb, in the theme's colours); the drawing only adds the light on the glass: a soft shine at the
    top, a bright rim at the bottom and a small glint. */
 // Look H (2026-12-08, Rozh's pick): a plain sparkle on a soft green circle instead of the glass orb.
-function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb rico-spark ${cls}" aria-hidden="true">${ICON_SPARK}</span>`; }
+function ricoFace(_mood, cls = ''){ return `<span class="rico-bot rico-plain rico-orb rico-spark rico-g ${cls}" aria-hidden="true">${RICO_MARK}</span>`; }
 
 /* Per account on this device: Rozh turning it on never turns it on for Yunis. Off unless turned on. */
 function ricoAutoOrder(){ return !!state.account && !!lget('ricoAutoOrder:' + state.account); }
@@ -636,16 +636,6 @@ function ricoTimeDivider(prev, m){
   if(!m.ts) return '';
   if(prev && prev.ts && erbilDate(prev.ts) === erbilDate(m.ts) && m.ts - prev.ts < 30*60000) return '';
   return `<div class="rico-time"><span>${esc(dayLabel(m.ts))} · ${esc(formatIraqDateTime(m.ts,{hour:'numeric',minute:'2-digit'}))}</span></div>`;
-}
-/* The newest few messages Rico wrote first, above the chat. */
-function renderRicoInbox(){
-  const list = rico.inbox.slice(-1);
-  if(!list.length) return '';
-  return `<div class="rico-inbox">${list.map(m=>`
-    <div class="rico-note ${m.read?'':'unread'}">
-      ${ricoFace('', 'rico-sm')}
-      <div class="rico-note-body"><div class="rico-note-meta">${esc(t('ricoWroteFirst'))} · ${esc(timeAgo(m.at))}</div><div class="rico-note-text">${ricoInboxHtml(m)}</div>${ricoNoteAction(m)}</div>
-    </div>`).join('')}${rico.inbox.length > 1 ? `<button type="button" class="rico-link rico-inbox-more" id="ricoInboxAll">${esc(t('inboxSeeAll')(rico.inbox.length))}</button>` : ''}</div>`;
 }
 /* A prepared order (from a routine) carries its own button that fills the Order screen. */
 function ricoNoteAction(m){
@@ -1634,7 +1624,6 @@ async function ricoSendDraftForReview(context, photo){
 
 /* ---------- Events ---------- */
 function attachAssistantEvents(){
-  document.getElementById('ricoInboxAll')?.addEventListener('click', openRicoInboxSheet);
   const input = document.getElementById('ricoInput');
   const form = document.getElementById('ricoComposer');
   if(input){
@@ -1831,7 +1820,6 @@ function ricoShowNewTurns(count = 2){
   if(start === 0){
     thread.closest('.rico-page')?.classList.remove('empty');
     ricoDockComposer(true);   // the message box goes back down before the welcome is cleared
-    thread.insertAdjacentHTML('beforebegin', renderRicoInbox());
     thread.replaceChildren();
   }
   const batch = document.createElement('template');

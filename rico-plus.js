@@ -323,9 +323,3 @@ function openRicoOrderSheet(){
     close(); goView('assistant'); ricoAsk(text);
   };
 }
-/* All of Rico's messages, from the "See all" link. */
-function openRicoInboxSheet(){
-  const {el, close} = openKitchenSheet('inbox-sheet', `<div class="sel-title">${esc(t('inboxTitle'))}</div><div class="rico-inbox-all">${[...rico.inbox].reverse().map(m=>`<div class="rico-note">${ricoFace(m.mood, 'rico-sm')}<div class="rico-note-body"><div class="rico-note-meta">${esc(timeAgo(m.at))}</div><div class="rico-note-text">${ricoInboxHtml(m)}</div>${ricoNoteAction(m)}</div></div>`).join('') || `<div class="empty-mini">${esc(t('inboxNone'))}</div>`}</div>`, t('inboxTitle'));
-  el.querySelectorAll('[data-routine-fill]').forEach(b=>b.onclick=()=>{ const m = rico.inbox.find(x=>String(x.id) === b.dataset.routineFill); close(); if(!ricoFillRoutineOrder(m)) toast(t('saveFailed'), 'warn'); });
-  el.querySelectorAll('[data-routine-ask]').forEach(b=>b.onclick=()=>{ close(); goView('assistant'); ricoAskScheduled(b.dataset.routineAsk); });
-}

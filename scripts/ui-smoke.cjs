@@ -727,7 +727,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await tp.locator('.login-hero .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
     const phoneRows=await tp.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {dir:r('.login-hero .map-directions'),panel:r('.login-panel')};});
     assert.ok(phoneRows.dir.bottom<=phoneRows.panel.top,'Directions is above the sheet');
-    assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),'#2F7A5F','the status bar is green above the welcome');
+    assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),await tp.evaluate(()=>document.documentElement.classList.contains('dark') ? '#000000' : '#F2F2F7'),'the status bar follows light or dark, never the green');
     await tp.evaluate(()=>window.originalKey=document.querySelector('[data-key="1"]'));
     await tp.locator('[data-key="1"]').click();
     assert.equal(await tp.evaluate(()=>originalKey===document.querySelector('[data-key="1"]')),true,'PIN keypad remains mounted');
