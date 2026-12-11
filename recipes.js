@@ -1913,30 +1913,52 @@ function recipeShareButton(r){
   const opens = typeof waOpensApp === 'function' && waOpensApp();
   return `<a class="rc-wa" id="rcShare" href="${esc(recipeShareLink(recipeShareText(r)))}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_CHAT}<span>${esc(rt('share'))}</span></a>`;
 }
-/* The cover photo as a file, made ready when the page opens (sharing must start straight from the tap). */
-async function recipeShareFilePrepare(r){
-  const url = recipeBook.data.covers?.[r.id];
-  if(!url || !navigator.canShare || recipeBook.shareFile?.id === r.id) return;
+/* The recipe's photo as a file, made ready when the page opens (sharing should start straight from the tap).
+   2026-12-11 (Rozh: the photo did not go with the text): the cover, or the first photo when there is no
+   cover; always a JPEG, which WhatsApp takes as a photo; and a tap before it is ready waits for it. */
+const recipeShareUrl = r=>recipeBook.data?.covers?.[r.id] || (recipeBook.photos?.id === r.id ? recipeBook.photos.list?.[0]?.url : '') || '';
+async function recipeJpeg(blob){
+  if(/jpe?g/i.test(blob.type) || typeof globalThis.createImageBitmap !== 'function') return blob;
   try{
-    const blob = await (await fetch(photoSrc(url))).blob();
-    const file = new File([blob], (r.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'recipe') + '.jpg', {type:blob.type || 'image/jpeg'});
-    if(navigator.canShare({files:[file]})) recipeBook.shareFile = {id:r.id, file};
-  }catch(_){}
+    const bmp = await globalThis.createImageBitmap(blob), c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+    return await new Promise(res=>c.toBlob(b=>res(b || blob), 'image/jpeg', .9));
+  }catch(_){ return blob; }
+}
+function recipeShareFilePrepare(r){
+  const url = recipeShareUrl(r);
+  if(!url || !navigator.canShare) return Promise.resolve(null);
+  const have = recipeBook.shareFile;
+  if(have?.id === r.id && have.url === url) return have.ready;
+  const ready = (async()=>{
+    try{
+      const blob = await recipeJpeg(await (await fetch(photoSrc(url))).blob());
+      const file = new File([blob], (r.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'recipe') + '.jpg', {type:'image/jpeg'});
+      return navigator.canShare({files:[file]}) ? file : null;
+    }catch(_){ return null; }
+  })();
+  recipeBook.shareFile = {id:r.id, url, ready, file:null};
+  ready.then(f=>{ if(recipeBook.shareFile?.ready === ready) Object.assign(recipeBook.shareFile, {file:f, done:true}); });
+  return ready;
 }
 function recipeBindShare(r){
   const a = document.getElementById('rcShare');
   if(!a) return;
   recipeShareFilePrepare(r);
   a.addEventListener('click', e=>{
-    const f = recipeBook.shareFile?.id === r.id ? recipeBook.shareFile.file : null, text = recipeShareText(r);
-    if(!f || !navigator.canShare?.({files:[f], text})){
-      // A computer: the photo goes to the clipboard first, so it can be pasted into the WhatsApp chat.
-      const cover = recipeBook.data.covers?.[r.id];
-      if(cover) recipeCopyImageQuiet(cover).then(ok=>{ if(ok) toast(rt('sharePhotoCopied')); });
-      return;   // the link opens WhatsApp with the text
+    const text = recipeShareText(r), url = recipeShareUrl(r);
+    const shareWith = f=>navigator.share({files:[f], text}).catch(err=>{ if(err?.name !== 'AbortError') location.href = recipeShareLink(text); });
+    const kept = recipeBook.shareFile?.id === r.id && recipeBook.shareFile.url === url ? recipeBook.shareFile : null;
+    if(kept?.file && navigator.canShare?.({files:[kept.file], text})){ e.preventDefault(); shareWith(kept.file); return; }
+    if(url && navigator.canShare && navigator.share && !(kept && kept.file === null && kept.done)){
+      // A phone with the photo not ready yet: wait for it (it is read from the device), then share both.
+      e.preventDefault();
+      recipeShareFilePrepare(r).then(f=>{ if(f && navigator.canShare({files:[f], text})) shareWith(f); else location.href = recipeShareLink(text); });
+      return;
     }
-    e.preventDefault();
-    navigator.share({files:[f], text}).catch(err=>{ if(err?.name !== 'AbortError') location.href = recipeShareLink(text); });
+    // A computer: the photo goes to the clipboard first, so it can be pasted into the WhatsApp chat.
+    if(url) recipeCopyImageQuiet(url).then(ok=>{ if(ok) toast(rt('sharePhotoCopied')); });
+    // the link opens WhatsApp with the text
   });
 }
 

@@ -459,10 +459,19 @@ setInterval(()=>{
   heartbeat();
   if(state.account && ['receipts','transfers'].includes(state.view) && document.querySelector('[data-rr-slow]')) rrCheckNetwork();
 }, HEARTBEAT_MS);
+/* The Order screen opens on Food, 2026-12-11 (Rozh): a phone keeps the app in memory, so reopening it
+   used to land back on Expenses. Back after more than 30 seconds away it starts on Food again, unless an
+   order is still being sent (a quick trip to WhatsApp keeps the tab). A fresh load starts on Food anyway. */
+let hiddenAt = 0;
+function backToFoodAfterAway(){
+  if(state.orderKind !== 'expense' || !hiddenAt || Date.now() - hiddenAt < 30000 || state.queue) return;
+  state.orderKind = 'food'; state.orderTab = 'all';
+  if(state.view === 'order') render();
+}
 document.addEventListener('visibilitychange', ()=>{
   // Back from WhatsApp: an order whose suppliers are all sent is saved now if it wasn't yet.
-  if(isVisible() && state.account){ checkCommands(); heartbeat(); maybeFinishQueue(); liveStart(); }
-  else liveStop();
+  if(isVisible() && state.account){ backToFoodAfterAway(); hiddenAt = 0; checkCommands(); heartbeat(); maybeFinishQueue(); liveStart(); }
+  else { if(!isVisible()) hiddenAt = hiddenAt || Date.now(); liveStop(); }
 });
 
 /* ============ Live changes ============
@@ -2021,22 +2030,17 @@ function bump(el){
   if(!el) return;
   el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
 }
-/* The browser bar and the iPhone's status bar match the page, light or dark, and the dark green of the
-   loading screen while it shows. */
+/* The browser bar and the iPhone's status bar match the page, light or dark (2026-12-11, Rozh: never the
+   loading screen's green; an app opened from the Home Screen keeps the colour it opened with). The iPhone
+   app (ios/) still shows its green behind the loading screen, because it can change its colour at any time. */
 function syncAppearance(){
   const meta=document.querySelector('meta[name="theme-color"]');
   const dark = document.documentElement.classList.contains('dark');
-  // Green behind the loading screen, Welcome back and a phone's sign-in (its map reaches the top).
+  // Green behind the iPhone app's loading screen, Welcome back and a phone's sign-in (its map reaches the top).
   const splash = document.documentElement.classList.contains('booting') || !!document.getElementById('welcome')
     || (!state.account && matchMedia('(max-width:959px)').matches);
-  const color = splash ? '#2F7A5F' : dark ? '#000000' : '#FFFFFF';
-  // A Home Screen app can keep the colour it opened with when the tag only changes, so the tag is
-  // replaced with a new one.
-  if(meta && meta.content !== color){
-    const next = document.createElement('meta');
-    next.name = 'theme-color'; next.content = color;
-    meta.replaceWith(next);
-  }
+  const color = dark ? '#000000' : '#F2F2F7';
+  if(meta && meta.content !== color) meta.content = color;
   // The iPhone app matches it behind the page and in the status bar.
   tellApp(splash ? 'page-splash' : dark ? 'page-dark' : 'page-light');
   if(typeof macRailSync === 'function') macRailSync();
@@ -3514,11 +3518,27 @@ function orderHistoryCard(rec){
     </div>
     ${sections}
     <div class="hist-actions">
+      ${orderShareButton(rec)}
       <button type="button" class="btn btn-ghost hist-again" data-reorderhist="${esc(rec.id)}">${ICON_REPEAT}<span>${esc(t('orderAgain'))}</span></button>
       ${canUndoOrder(rec) ? `<button type="button" class="btn btn-ghost hist-undo" data-undohist="${esc(rec.id)}">${esc(t('undo'))}</button>` : ''}
       ${isRozha() ? `<button type="button" class="icon-btn danger" data-delhist="${esc(rec.id)}" aria-label="${esc(t('delete'))}" title="${esc(t('delete'))}">${ICON_DELETE}</button>` : ''}
     </div>
   </article>`;
+}
+/* Send a past order on WhatsApp, 2026-12-11 (Rozh: "just like recipes"): one tap opens WhatsApp with the
+   order as text, ready to pick who gets it. The day and time (12-hour, Baghdad), then each supplier with
+   its items and amounts. It only shares: nothing is marked as sent and the order does not change. */
+function orderShareText(rec){
+  const when = formatIraqDateTime(rec.date,{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
+  const parts = rec.entries.map(e=>{
+    const live = state.suppliers.find(s=>s.id===e.supplierId);
+    return [`*${(live ? live.name : (e.supplierName || t('noSupplier'))).trim()}*`, ...e.items.map(i=>`• ${i.name} - ${i.qty} ${unitLabel(i.unit)}`)].join('\n');
+  });
+  return [`*${t('orderShareTitle')}*`, when, ...parts.flatMap(p=>['', p])].join('\n');
+}
+function orderShareButton(rec){
+  const opens = waOpensApp(), href = (opens ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(orderShareText(rec));
+  return `<a class="btn hist-wa" href="${esc(href)}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'} aria-label="${esc(t('orderShareLabel'))}" title="${esc(t('orderShareLabel'))}">${ICON_CHAT}<span>${esc(t('orderShare'))}</span></a>`;
 }
 /* Every order still kept (at least 60 days), newest first. */
 function renderHistory(){

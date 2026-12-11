@@ -78,7 +78,7 @@ function renderFxChip(){
   const ref = d.last ?? d.day, dir = fxDir(ref), ch = ref?.change || 0;
   const sign = dir === 'up' ? '+' : dir === 'down' ? '−' : '';
   return `<button type="button" class="chip fx-chip ${dir}${d.stale ? ' stale' : ''}" id="fxChip" dir="ltr" aria-label="${esc(t('fxChipLabel')(fxNum(d.rate), dir === 'flat' ? '' : sign + fxNum(Math.abs(ch))))}">
-    <span class="tb-stack"><small class="fx-cur">$100</small><span class="tb-line"><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta"><i aria-hidden="true">${dir === 'up' ? '▲' : '▼'}</i>${esc(fxNum(Math.abs(ch)))}</span>` : ''}</span></span></button>`;
+    <span class="tb-stack"><small class="fx-cur">$100</small><span class="tb-line"><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta"><i aria-hidden="true">${dir === 'up' ? '▲' : '▼'}</i><em class="fx-sign" aria-hidden="true">${sign}</em>${esc(fxNum(Math.abs(ch)))}</span>` : ''}</span></span></button>`;
 }
 function paintFxChip(changed){
   const old = document.getElementById('fxChip');

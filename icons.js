@@ -29,14 +29,16 @@ function ricoSparkSvg(color){
 const ICON_SPARKLE = ricoSparkSvg('currentColor');
 /* Rico's glass orb (the same look as his screen), small, for every place that stands for him. */
 const ORB_GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="orb-shine" cx="15.5" cy="12" rx="9" ry="5.2" transform="rotate(-28 15.5 12)"/><circle class="orb-ring" cx="20" cy="20" r="19.2"/><path class="orb-rim" d="M8.6 33.1A17.6 17.6 0 0 0 36.6 25.3"/><circle class="orb-glint" cx="27.5" cy="10.5" r="1.4"/></svg>`;
-// One four-point sparkle in the exact middle of its box (2026-12-08, Rozh: the second small star looked misplaced).
-const ICON_SPARK = `<svg class="spark-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="spark-big" d="M12 3c.68 4.84 4.16 8.32 9 9-4.84.68-8.32 4.16-9 9-.68-4.84-4.16-8.32-9-9 4.84-.68 8.32-4.16 9-9z"/></svg>`;
 /* The top bar's Ask button (Rozh's pick T1): the same sparkle in red, yellow, green and blue. */
 let gsparkN = 0;
 /* Each copy gets its own ids: a copy in a hidden button kept the others from drawing (a square on phones). */
 /* Rico's mark (2026-12-10): Ricotta green, a soft four-point spark with a light top edge. */
 function gspark(){ const k = 'gs' + (++gsparkN); return `<svg class="gspark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${k}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5FD38A"/><stop offset=".55" stop-color="#1FA35C"/><stop offset="1" stop-color="#0B7A47"/></linearGradient><linearGradient id="${k}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M12 1.5c.75 5.4 4.6 9.25 10.5 10.5-5.9 1.25-9.75 5.1-10.5 10.5-.75-5.4-4.6-9.25-10.5-10.5C7.4 10.75 11.25 6.9 12 1.5z" fill="url(#${k}f)"/><path d="M12 1.5c.75 5.4 4.6 9.25 10.5 10.5-5.9 1.25-9.75 5.1-10.5 10.5-.75-5.4-4.6-9.25-10.5-10.5C7.4 10.75 11.25 6.9 12 1.5z" fill="url(#${k}h)"/></svg>`; }
-const ICON_ORB = `<span class="rico-bot rico-plain rico-orb rico-spark rico-ic-orb" aria-hidden="true">${ICON_SPARK}</span>`;
+/* Rico's mark everywhere else (2026-12-11, Rozh: the old dark star in a pale green circle was still in a few
+   places): the same green spark as gspark(), painted from the gradients in index.html's rico-paints. */
+const RICO_MARK_D = 'M12 1.5c.75 5.4 4.6 9.25 10.5 10.5-5.9 1.25-9.75 5.1-10.5 10.5-.75-5.4-4.6-9.25-10.5-10.5C7.4 10.75 11.25 6.9 12 1.5z';
+const RICO_MARK = `<svg class="gspark rico-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="${RICO_MARK_D}" fill="url(#rico-g-fill)"/><path d="${RICO_MARK_D}" fill="url(#rico-g-hi)"/></svg>`;
+const ICON_ORB = `<span class="rico-bot rico-plain rico-orb rico-spark rico-g rico-ic-orb" aria-hidden="true">${RICO_MARK}</span>`;
 /* Back to the top (the round button beside the tab bar) and a check mark (success, chosen options). */
 const ICON_TO_TOP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/></svg>`;
 const ICON_LINK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4.5 4.5 0 0 0 6.4.4l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10.5a4.5 4.5 0 0 0-6.4-.4l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>`;

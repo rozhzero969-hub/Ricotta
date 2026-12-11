@@ -864,7 +864,6 @@ html.rtl .install-prompt{right:auto;left:22px}
 .rico-head-actions{display:flex;gap:2px;flex-shrink:0}
 
 /* Messages Rico wrote first, tinted with his mood */
-.rico-inbox{display:grid;gap:8px;margin:0 auto 16px;width:100%;max-width:820px}
 .rico-note{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:var(--r-card)}
 /* Not read yet: a small dot before "Rico wrote", like an unread mail (no coloured outline round the card). */
 .rico-note.unread .rico-note-meta::before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:6px;border-radius:50%;background:var(--accent);vertical-align:1px}
@@ -1773,8 +1772,6 @@ kbd{min-width:26px;height:26px;padding:0 7px;border-radius:7px;display:inline-gr
 .p-eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--tint)}
 html.rtl .p-eyebrow{letter-spacing:0}
 
-.rico-inbox-more{justify-self:start;padding:6px 2px}
-.rico-inbox-all{display:grid;gap:8px;margin-top:10px}
 
 .rico-receipts{display:grid;gap:8px}
 .rico-receipt{padding:12px 14px;border-radius:14px 14px 4px 4px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.06)}
@@ -2459,7 +2456,6 @@ html.rtl .nav-brand,[dir=rtl] .nav-brand{justify-content:flex-end}
 .rico-hello .rico-bot{--size:40px;margin-bottom:8px}
 .rico-hello h2{margin:0;font-size:1.625rem;font-weight:700;letter-spacing:-.02em}
 .rico-hello p{margin:0;font-size:1rem;color:var(--ink-soft)}
-.rico-intro .rico-inbox{margin:0;max-width:none}
 .rico-data{width:100%;max-width:560px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line);overflow:hidden;margin-top:4px}
 .rico-data-head{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
 .rico-data-head .rico-card-icon svg{width:16px;height:16px;color:#fff}
@@ -2520,7 +2516,7 @@ html.dark .rico-pct.up{color:#FF6961}html.dark .rico-pct.down{color:#30D158}
   html.rico-mode .rico-head>.rico-bot,html.rico-mode .rico-head-text{display:none}
   html.rico-mode .rico-head-title{display:block;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:1.0625rem}
   html.rico-mode .rico-page.empty .rico-head{display:none}
-  html.rico-mode :is(.rico-thread,.rico-main>.rico-inbox){max-width:760px}
+  html.rico-mode .rico-thread{max-width:760px}
   html.rico-mode .rico-page.empty .rico-intro{padding-top:min(9vh,90px)}
   html.rico-mode .rico-hello .rico-bot{--size:48px}
   html.rico-mode .rico-hello h2{font-size:2rem}
@@ -2813,7 +2809,7 @@ html.dark .help-pop{box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 .5px rgba
 /* Rico's first screen (2026-11-15): small pill-shaped questions instead of big tiles, like ChatGPT's.
    On a computer they sit centred under the greeting; on a phone they stack above the message box and
    scroll smoothly, fading out at the edge that has more. Each has a small coloured symbol. */
-.rico-intro>.rico-hello{order:1}.rico-intro>.rico-inbox{order:2}.rico-intro>.rico-chips{order:3}
+.rico-intro>.rico-hello{order:1}.rico-intro>.rico-chips{order:3}
 .rico-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .rico-chip{display:inline-flex;align-items:center;gap:10px;flex:none;max-width:100%;min-height:44px;padding:10px 18px;padding-inline-start:14px;border:0;border-radius:999px;
   background:var(--surface);color:var(--ink);font:500 .9688rem/1.25 var(--font);text-align:start;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line);
@@ -2856,7 +2852,6 @@ html.dark .help-pop{box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 .5px rgba
   .rico-page.empty{display:flex;flex-direction:column;min-height:calc(var(--vv-height,100dvh) - var(--safe-top) - var(--safe-bottom) - 68px - 150px)}
   .rico-page.empty>.rico-main,.rico-page.empty .rico-thread,.rico-page.empty .rico-intro{flex:1;display:flex;flex-direction:column}
   .rico-page.empty .rico-intro{gap:0;padding:4px 0 0}
-  .rico-intro>.rico-inbox{order:0;margin:0 0 20px}
   .rico-intro>.rico-hello{order:1;margin-top:auto;align-items:flex-start;text-align:start;padding:0 6px 14px}
   .rico-hello .rico-bot,.rico-hello p{display:none}
   .rico-hello h2{font-size:1.5rem;font-weight:600;letter-spacing:-.01em;line-height:1.25}
@@ -4326,8 +4321,7 @@ html.still .news-flap b.turn{animation:none}
    width, lined up on the same edges. */
 .rico-hello h2{color:var(--ink)}
 @media(min-width:960px){
-  html.rico-mode .rico-intro>.rico-inbox,html.rico-mode .rico-intro>.rico-chips{width:min(100%,680px);max-width:680px;margin-inline:auto}
-  html.rico-mode .rico-intro>.rico-inbox .rico-inbox-more{padding-inline:4px}
+  html.rico-mode .rico-intro>.rico-chips{width:min(100%,680px);max-width:680px;margin-inline:auto}
   html.rico-mode .rico-intro{gap:22px}
 }
 /* G in a Rico chat folds the live window away (the progress under it stays); G again brings it back. */
@@ -5862,7 +5856,6 @@ html .rico-intro.g-intro .g-chips .rico-chip-ic{width:20px;height:20px;flex:none
 html .rico-intro.g-intro .g-chips .rico-chip-ic svg{width:18px;height:18px}
 html .rico-intro.g-intro .g-chips .rico-chip-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (hover:hover){html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}}
-.rico-intro.g-intro>.rico-inbox{order:5}
 @media (max-width:700px){
   html .rico-intro.g-intro>.rico-hello.g-hello{margin-top:auto;align-items:center;text-align:center}
   .g-hero,.g-hero .gspark{width:44px;height:44px}
@@ -5880,7 +5873,6 @@ html .rico-intro.g-intro .g-chips .rico-chip-label{white-space:nowrap;overflow:h
   .g-hero,.g-hero .gspark{width:40px;height:40px}
   .g-hero::before{display:none}
   html .rico-intro.g-intro>.g-seg{order:3;margin:auto auto 10px}
-  html .rico-intro.g-intro>.rico-inbox{order:0;margin:0 0 8px}
   html .rico-page.empty:has(.g-intro){background:radial-gradient(120% 45% at 50% 100%,rgba(49,98,230,.20),transparent 70%)}
   html.dark .rico-page.empty:has(.g-intro){background:radial-gradient(120% 45% at 50% 100%,rgba(38,72,190,.45),transparent 70%)}
   html .rico-composer#ricoComposer{border:1px solid rgba(66,133,244,.35);background:#EEF3FD;box-shadow:0 6px 22px rgba(49,98,230,.14)}
@@ -6209,3 +6201,87 @@ html .rico-intro.q-intro>.q-shift{order:5;align-self:center;display:inline-flex;
 html .rico-intro.q-intro>.q-shift svg{width:18px;height:18px;color:var(--q-green,var(--accent))}
 html .rico-intro.q-intro>.q-shift:active{transform:scale(.97)}
 @media (hover:hover){html .rico-intro.q-intro>.q-shift:hover{background:var(--fill)}}
+
+/* ======================================================================================================
+   2026-12-11 fixes (Rozh): Rico's new mark everywhere, the rate and streak pill, the Shift workspace pill,
+   a softer green glow on Rico's home, and a calmer message box above the tab bar.
+   ====================================================================================================== */
+/* Rico's mark: the green spark on its own, never the old dark star in a pale green circle. */
+span.rico-bot.rico-orb.rico-spark.rico-g,html .rico-hello span.rico-bot.rico-orb.rico-spark.rico-g{background:transparent;box-shadow:none;color:inherit}
+span.rico-bot.rico-orb.rico-spark.rico-g>svg.rico-mark{position:static;inset:auto;display:block;width:88%;height:88%;transform:none;overflow:visible}
+@media (prefers-reduced-motion:no-preference){.rico-msg.bot.streaming .rico-spark.rico-g>svg.rico-mark{transform-origin:center;animation:sparkTwinkle 1.4s ease-in-out infinite}}
+.rico-pill-ic .rico-bot.rico-g{--size:20px;height:20px}
+.rico-pill-ic .rico-bot.rico-g>svg.rico-mark{width:100%;height:100%}
+.news-ask .rico-ic-orb{--size:18px}
+.news-ask svg.rico-mark{width:100%;height:100%}
+.news-mark{background:transparent;width:42px;height:42px}
+.news-mark svg.rico-mark{width:30px;height:30px}
+
+/* The rate and streak pill (option A): two small widgets in one glass capsule. A grey label over each
+   number, the change in its own small coloured capsule, the flame in a soft round. */
+.tb-glass{height:50px;padding:5px;gap:0}
+.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{height:40px;padding:0 12px;border-radius:999px}
+.tb-stack{gap:3px}
+.tb-stack>small{font-size:.6875rem;font-weight:500;letter-spacing:.01em;line-height:1;color:var(--ink-soft)}
+.tb-line{align-items:center;gap:6px}
+.tb-glass .fx-val,.tb-glass .streak-chip b{font-size:1.0625rem;line-height:1;font-weight:700;letter-spacing:-.015em}
+.tb-glass .fx-delta{align-items:center;gap:1px;height:18px;padding:0 6px;border-radius:999px;font-size:.6875rem;font-weight:700;line-height:1;
+  color:var(--fx-ink,var(--ink-soft));background:color-mix(in srgb,var(--fx-ink,var(--ink-soft)) 13%,transparent)}
+.tb-glass .fx-delta i{display:none}
+.tb-glass .fx-sign{font-style:normal}
+.streak-chip .tb-line{gap:5px}
+.tb-flame{width:20px;height:20px;border-radius:50%;place-items:center;display:inline-grid;background:var(--fill)}
+.streak-chip.lit .tb-flame{background:rgba(255,122,26,.14)}
+.tb-flame .flame{width:10px;height:13px}
+.tb-glass>.chip:not([hidden])+.chip::before{top:12px;bottom:12px;width:.5px;background:var(--line-strong);opacity:1}
+@media(max-width:480px){.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{padding:0 10px}.tb-glass .fx-val,.tb-glass .streak-chip b{font-size:1rem}}
+@media(max-width:400px){.tb-glass .fx-delta{display:none}}
+
+/* The Shift workspace pill: the four squares sit on the words' middle line. */
+html .rico-intro.q-intro>.q-shift{justify-content:center;gap:8px;line-height:1;padding:0 18px 0 14px}
+html .rico-intro.q-intro>.q-shift svg{display:block;flex:none;margin:0;align-self:center;position:static;vertical-align:middle}
+html .rico-intro.q-intro>.q-shift>span{display:block;line-height:1.2}
+
+/* Rico's home: the green glow fades out before every edge, so no box shows. */
+@media (max-width:959px){
+  html .rico-page.empty:has(.q-intro),html.dark .rico-page.empty:has(.q-intro){background:none}
+  html .rico-page.empty:has(.q-intro)>.rico-main{position:relative;isolation:isolate}
+  html .rico-page.empty:has(.q-intro)>.rico-main::before{content:"";position:absolute;z-index:-1;inset:auto -16px -40px;height:min(460px,62%);pointer-events:none;
+    background:radial-gradient(closest-side,rgba(31,163,92,.13),rgba(31,163,92,.06) 55%,rgba(31,163,92,0))}
+  html.dark .rico-page.empty:has(.q-intro)>.rico-main::before{background:radial-gradient(closest-side,rgba(31,163,92,.22),rgba(31,163,92,.09) 55%,rgba(31,163,92,0))}
+}
+
+/* Food / Expenses on phones, 2026-12-11 (Rozh): in the phone app the pull-down already switches between
+   Food and Expenses, so the switch itself shows only on laptops, desktops and the Mac app. The small
+   "Pull down for ..." line stays so the pull is easy to find. */
+@media (max-width:959px){
+  html.app-shell .kind-switch{display:none}
+  html.app-shell .kind-switch-row{margin:-2px 0 10px}
+}
+
+/* The item count beside a supplier's name, 2026-12-11 (Rozh: no pale green box). Just the number in
+   quiet grey, the way iOS counts a list, so the name stays the strong thing on the line. */
+html .supplier-item-count{min-width:0;height:auto;padding:0;border-radius:0;background:none;box-shadow:none;
+  color:var(--ink-faint);font-size:.9375rem;font-weight:500;letter-spacing:0;line-height:1}
+
+/* The message box on a phone, 2026-12-11 (Rozh: it looked odd above the tab bar). The same frosted
+   glass, shadow and roundness as the tab bar under it, no green border, and + and Send as two equal
+   circles inside, so the two bars read as one set. */
+@media (max-width:959px){
+  html .rico-composer#ricoComposer,html.dark .rico-composer#ricoComposer{min-height:52px;padding:8px!important;gap:0 4px;border-radius:26px!important;align-items:end;
+    background:var(--lg)!important;border:0!important;box-shadow:var(--lg-hi),var(--lg-shadow)!important;
+    -webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur)}
+  html .rico-composer#ricoComposer textarea{align-self:center;padding:7px 6px;font-size:1rem;line-height:1.35}
+  html .rico-composer#ricoComposer .rico-plus-btn{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--ink-soft);box-shadow:none}
+  html .rico-composer#ricoComposer .rico-plus-btn svg{width:20px;height:20px}
+  html .rico-composer#ricoComposer:not(.has-text) .rico-send:not(.stop){background:var(--fill);color:var(--ink-faint)}
+  html .rico-composer#ricoComposer.has-text .rico-send:not(.stop){background:var(--q-green,var(--accent));color:#fff}
+  .bottom-stack:has(.rico-composer){gap:10px}
+}
+
+/* Send a past order on WhatsApp (History), 2026-12-11 (Rozh): a small WhatsApp-green pill beside Send again. */
+.hist-actions .hist-wa{display:inline-flex;align-items:center;gap:6px;min-height:36px;height:36px;padding:0 14px;border-radius:999px;border:0;
+  background:#25D366;color:#fff;font:600 .875rem var(--font);text-decoration:none;-webkit-tap-highlight-color:transparent;transition:transform .15s var(--ease-out,ease)}
+.hist-actions .hist-wa:active{transform:scale(.96)}
+.hist-actions .hist-wa svg{width:16px;height:16px;flex:none}
+html.dark .hist-actions .hist-wa{background:#1DA851}
