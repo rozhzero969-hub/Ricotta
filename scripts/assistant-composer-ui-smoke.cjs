@@ -25,8 +25,7 @@ const center = async locator=>{
 };
 async function checkRicoPromptLayout(page, phone){
   const grid=page.locator('#ricoChips');
-  // Rico look: a phone shows no question lines; a computer shows them as one plain list.
-  if(phone){assert.equal(await grid.isVisible(),false,'no question lines on a phone'); return;}
+  assert.ok(await grid.isVisible(),'starter questions are available on both layouts');
   assert.equal(await grid.evaluate(el=>getComputedStyle(el).flexDirection),'column','question lines stack in one list');
   for(const alignment of await grid.locator('.rico-chip').evaluateAll(buttons=>buttons.filter(btn=>btn.offsetParent).map(btn=>{
     const b=btn.getBoundingClientRect(), i=btn.querySelector('.rico-chip-ic').getBoundingClientRect(),
@@ -62,6 +61,17 @@ async function verifyComposer(page,phone){
     near(ix,x,'icon horizontal center');
     assert.equal(b.appearance,'none','no native button-content inset');
   }
+  const input=page.locator('#ricoInput'), original=await input.inputValue();
+  await input.fill('Keep this message');
+  await page.evaluate(()=>{rico.photo={thumb:'/icon-192.png'};ricoRepaintPhoto();});
+  const remove=page.locator('[data-rico-photo-x]'), icon=remove.locator('svg');
+  const box=await remove.boundingBox(), glyph=await icon.boundingBox();
+  assert.ok(glyph.width<=14 && glyph.height<=14 && box.width>=24);
+  for(const [axis,size] of [['x','width'],['y','height']]) near(box[axis]+box[size]/2,glyph[axis]+glyph[size]/2,'centered removal icon');
+  await remove.click();
+  assert.equal(await page.locator('.rico-photo-chip').count(),0);
+  assert.equal(await input.inputValue(),'Keep this message');
+  await input.fill(original);
   assert.match(composerZone,phone ? /bottom-stack/ : /rico-comp-spot/);
 }
 async function verifyPlusMenu(page){
@@ -109,8 +119,13 @@ async function verifyShift(page){
   await sheet.getByText(await T('Barcode linked.')).waitFor();
   await act('lookup').click();await act('count').waitFor();assert.equal(await field('qty').inputValue(),'12');
   await act('count').click();await sheet.getByText(await T('Physical count saved'),{exact:false}).waitFor();
-  await go(1);await act('inspect').click();await sheet.locator('output').filter({hasText:'Last physical count · 12'}).waitFor();
-  await go(2);await field('zone').selectOption('Kitchen');await field('portions').fill('4');await act('plan').click();assert.match(await sheet.locator('output').textContent(),/short 2/);
+  await go(1);await act('inspect').click();await sheet.locator('output .sh-result').filter({hasText:'12 piece'}).first().waitFor();
+  assert.doesNotMatch(await sheet.locator('output').textContent(),/T\d\d:\d\d:/);
+  assert.equal(await sheet.locator('select:not([data-native])').count(),0);
+  await go(2);await field('zone').selectOption('Kitchen');await field('portions').fill('4');await act('plan').click();assert.match(await sheet.locator('output .sh-result.warn').last().textContent(),/2 piece/);
+  await sheet.locator('[data-remove]').first().click();
+  assert.ok(await act('draft').isHidden());
+  await act('plan').click();
   await act('draft').click();await sheet.getByText(await T('Draft saved'),{exact:false}).waitFor();
   await go(5);await act('cutoff').click();await sheet.locator("p").filter({hasText:"Market · 16:00"}).first().waitFor();assert.doesNotMatch(await sheet.locator("p").filter({hasText:"Market · 16:00"}).first().textContent(),/16:00 · 0/,"order days show as weekday names, not numbers");
   await go(6);await field('name').fill('Orange');await field('supplier').fill('Market');await field('source').fill('order-1');await field('unit').fill('box');await field('qty').fill('2');await act('follow').click();
@@ -158,6 +173,13 @@ async function run(){
       const rico = page.locator('#ricoTopBtn');
       await rico.click();
       await checkRicoPromptLayout(page,phone);
+      assert.deepEqual(await page.evaluate(()=>{
+        const previous=rico.inbox;
+        ricoSetInbox([{id:1,kind:'overdue'},{id:2,kind:'note'}]);
+        const ids=rico.inbox.map(m=>m.id);
+        ricoSetInbox(previous);
+        return ids;
+      }),[2]);
       await verifyComposer(page,phone);
       await page.evaluate(()=>{rico.streaming=true; ricoRefreshComposer();});
             assert.equal(await page.locator('#ricoSendBtn.stop svg rect').count(),1);

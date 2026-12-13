@@ -15,7 +15,7 @@ const server=http.createServer((req,res)=>{
  for(const [lang,width] of [['en',1280],['en',320],['ku',320],['ar',320]]){
   const ctx=await browser.newContext({viewport:{width,height:850},isMobile:width===320,hasTouch:width===320,serviceWorkers:'block',reducedMotion:'reduce'});
   const people={rozha:{name:'Fixture Owner',photoV:0},yunis:{name:'یونس ناوی درێژ — Team fixture',photoV:2},ahmad:{name:'Ahmad Fixture Approver',photoV:0}};
-  const photos={}, gets={};
+  const photos={}, gets={}, sent=[];
   await ctx.addInitScript(lang=>{
    for(const k of ['toured','xtSeen','aiConsent2'])localStorage.setItem('ricottaOrders:'+k+':rozha','true');
    localStorage.setItem('ricottaOrders:apiSession',JSON.stringify({token:'fixture',account:'rozha',name:'Fixture Owner',expiresAt:'2099-01-01T00:00:00Z'}));
@@ -28,6 +28,10 @@ const server=http.createServer((req,res)=>{
    let data={};
    const m=k.match(/^people\/(\w+)\/photo$/);
    if(k==='bootstrap')data={account:'rozha',name:'Fixture Owner',views:['order','receipts','transfers','history','assistant','manage','settings'],people,suppliers:[],items:[],history:[],devices:[],activity:[],draft:{cart:{},revision:0}};
+   else if(k==='people/yunis/summary')data={role:'Fixture role',since:'2026-11-01',seconds:7260,tasks:[{kind:'Order',at:new Date().toISOString()}]};
+   else if(k==='order-requests' && req.method()==='POST'){sent.push(req.postDataJSON());data={id:'fixture'};}
+   else if(k==='order-links')data={id:'12121212-3456-4890-aabb-ffeeddccbbaa',lines:req.postDataJSON().lines,recipients:['yunis'],expiresAt:'2099-01-01T00:00:00Z'};
+   else if(k==='order-links/12121212-3456-4890-aabb-ffeeddccbbaa')data={id:k.split('/')[1],from:'yunis',lines:[{itemId:'orange',qty:2}],expiresAt:'2099-01-01T00:00:00Z'};
    else if(k==='draft')data={cart:{},revision:0};
    else if(k==='auth/security')data={required:false};
    else if(k==='me/profile'&&req.method()==='PUT'){
@@ -45,9 +49,53 @@ const server=http.createServer((req,res)=>{
   await page.locator('#accountBtn').click();
   await page.locator('#profileOpen').click();
   await page.locator('#pfFile').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.locator('.pf-crop').waitFor();
+  await page.locator('.pf-zoom input').fill('2');
+  await page.locator('#modalFormOk').click();
   await page.waitForFunction(()=>document.querySelector('#accountBtn img')?.naturalWidth===256);
   await page.reload();await page.waitForFunction(()=>document.querySelector('#accountBtn img')?.naturalWidth===256);
   await page.waitForFunction(()=>personPhoto('yunis').startsWith('data:image/jpeg;'));
+  page.setDefaultTimeout(5000);
+  await page.locator('#accountBtn').click();
+  await page.locator('.pf-viewer [data-more]').click();
+  await page.locator('#teamOpen').click();
+  await page.locator('.pf-directory input').fill('Team fixture');
+  assert.equal(await page.locator('.pf-directory [data-person]:visible').count(),1);
+  await page.locator('[data-person=yunis] .pf-thumb').click();
+  await page.locator('.pf-viewer [data-done]').click();
+  await page.locator('[data-person=yunis] span:nth-child(2)').click();
+  await page.locator('.pf-time strong').waitFor();
+  assert.equal(await page.locator('.pf-time strong').textContent(),await page.evaluate(()=>fmtDuration(7260)));
+  assert.equal(await page.locator('.pf-task').count(),1);
+  await page.evaluate(()=>{closeSelSheet();state.cart={orange:2};});
+  await page.evaluate(()=>shareOrderLink(document.createElement('button')));
+  const link=await page.locator('.ol-url input').inputValue();
+  assert.equal(await page.evaluate(link=>orderId(new URL(link).searchParams.get('order')),link),'12121212-3456-4890-aabb-ffeeddccbbaa');
+  assert.ok(decodeURIComponent(await page.locator('.ol-wa').getAttribute('href')).includes(link));
+  assert.equal(await page.locator('[data-direct]').count(),1);
+  await page.locator('[data-direct=yunis]').click();
+  await page.locator('[data-direct][data-sent]').waitFor();
+  assert.deepEqual(sent,[{to:'yunis',lines:[{itemId:'orange',qty:2}]}]);
+  await page.locator('#modalFormCancel').click();
+  await page.locator('.ol-url').waitFor({state:'detached'});
+  await page.evaluate(()=>{state.cart={};state.items=[{id:'orange',name:'Orange',unit:'kg',available:true}];openAccountSheet();});
+  await page.locator('#olOpen').click();
+  await page.locator('#olPaste').fill(link.replace(new URL(link).origin,'https://example.invalid'));
+  await page.locator('#modalFormOk').click();
+  await page.locator('#modalFormStatus.error').waitFor();
+  await page.locator('#olPaste').fill(link);
+  await page.locator('#modalFormOk').click();
+  await page.waitForFunction(()=>state.cart.orange===2);
+  await page.evaluate(()=>{
+    state.cart={};state.items=[];
+    state.history=[{by:'yunis',date:new Date().toISOString(),entries:[]}];
+    openReportSheet();
+  });
+  await page.locator('.rp-chart input').press('Home');
+  assert.equal(await page.locator('.rp-readout').textContent(),await page.locator('.rp-cols li').first().getAttribute('title'));
+  assert.ok(await page.locator('#reportFull').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.locator('[data-report-close]').click();
+  await page.locator('#reportFull').waitFor({state:'detached'});
   {
    const geometry=await page.evaluate(()=>{
     const stamp='2026-12-11T12:00:00Z',base={id:'r',by:'yunis',status:'cancelled',source:'app',lines:[],warnings:[],log:[{at:stamp,who:'rozha',text:'Sent to Rico'},{at:'2026-12-11T12:02:00Z',who:'ahmad',text:'Approved'}],photos:[],createdAt:stamp,sentAt:stamp,approvedBy:'ahmad',approvedAt:stamp,zone:'Storage',currency:'IQD'};
@@ -77,6 +125,34 @@ const server=http.createServer((req,res)=>{
    const task=page.locator('.mem-routine .who-badge');
    await task.waitFor();assert.equal(await task.locator('s').getAttribute('data-pav'),'yunis');assert.equal(await task.locator('.who-name').textContent(),people.yunis.name);
   }
+  await page.evaluate(()=>{
+    closeSelSheet();
+    state.orderTab='all';state.orderKind='food';
+    state.suppliers=['A','B','C'].map(id=>({id,name:'Supplier '+id}));
+    state.units=[{id:'kg',en:'kg'}];
+    state.items=state.suppliers.map(({id})=>({id,name:'Item '+id,supplierId:id,unit:'kg',available:true}));
+    state.items[0].stockItem='A';
+    state.items[0].stock={at:new Date().toISOString(),count:{qty:1,unit:'kg'}};
+    const order=(id,qty)=>({date:new Date().toISOString(),entries:[{supplierId:id,items:[{itemId:id,qty,unit:'kg'}]}]});
+    state.history=[order('A',5),order('A',5),order('B',3),order('B',3),order('B',3)];
+    state.cart={B:8};
+    loadWeekdayOrder();
+  });
+  const sheet=page.locator('.usual-sheet:not(.out)');
+  assert.deepEqual(await sheet.locator('input').evaluateAll(els=>els.map(el=>el.value)),['4','8']);
+  await sheet.locator('input').first().fill('2.5');
+  await sheet.locator('[data-update]').click();
+  assert.deepEqual(await page.evaluate(()=>state.cart),{A:2.5,B:8});
+  await page.evaluate(()=>{state.orderTab='C';loadWeekdayOrder();});
+  assert.equal(await sheet.locator('input').count(),0);
+  await sheet.locator('[data-dismiss]').click();
+  await page.evaluate(()=>{state.orderTab='A';loadWeekdayOrder();});
+  assert.equal(await sheet.locator('input').count(),1);
+  await sheet.locator('[data-update]').click();
+  assert.deepEqual(await page.evaluate(()=>state.cart),{A:4,B:8});
+  assert.deepEqual(await page.evaluate(()=>{state.items[0].supplierId='C';return weekdayOrder(erbilNow().weekday,'C');}),[]);
+  assert.equal(await page.evaluate(()=>usualAmount('A')),0);
+  assert.deepEqual(await page.evaluate(()=>[[4,5],[4,4,5,5],[4,4,5]].map(repeatedAmount)),[0,0,4]);
   const deletedGets=gets.yunis;
   photos.yunis=null;people.yunis.photoV++;
   await page.evaluate(p=>peopleApply(p),people);
@@ -86,6 +162,6 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(errors,[]);
   await ctx.close();
  }
- console.log('Profile upload/reload/removal and actor alignment passed on desktop and 320px English, Sorani and Arabic.');
+ console.log('Profiles, order sharing, Usual, reports and actor alignment passed on desktop and 320px English, Sorani and Arabic.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

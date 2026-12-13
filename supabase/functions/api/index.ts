@@ -1531,6 +1531,27 @@ Deno.serve(async (req) => {
     // Settings are the account's own: both of its phones share them.
     // Profiles (2026-12-11): everyone's name and photo version, for the avatars shown across the app.
     if (M === "GET" && path === "people") return json(await readPeople());
+    const profile = /^people\/(rozha|yunis|ahmad)\/summary$/.exec(path);
+    if (M === "GET" && profile) {
+      const who = profile[1];
+      // Return only account totals and task types. Device details stay in Admin.
+      const recent = async (kind: string, query: any, column: string) => {
+        const { data, error } = await query.order(column, { ascending: false }).limit(6);
+        if (error) throw error;
+        return data.filter((row: any) => row[column]).map((row: any) => ({ kind, at: row[column] }));
+      };
+      const [person, days, orders, receipts, transfers] = await Promise.all([
+        app("accounts").select("role_label").eq("id", who).single(),
+        readAll(() => app("usage_time").select("day,seconds").eq("account", who).order("day").order("device_id")),
+        can(s,"history") ? recent("Order", app("orders").select("sent_at").eq("sent_by", who).eq("status","sent"), "sent_at") : [],
+        can(s,"receipts") ? recent("Receipt", app("rr_receipts").select("saved_at").eq("created_by", who).eq("status","saved").eq("mode","real"), "saved_at") : [],
+        can(s,"transfers") ? recent("Transfer", app("rr_transfers").select("moved_at").eq("created_by", who).eq("status","moved").eq("mode","real"), "moved_at") : []
+      ]);
+      if (person.error) return fail("load_failed", 503);
+      const tasks = [...orders, ...receipts, ...transfers].sort((a,b) => Date.parse(b.at)-Date.parse(a.at)).slice(0,6);
+      return json({role: person.data.role_label, seconds: days.reduce((total,row)=>total+Number(row.seconds),0),
+        since: days[0]?.day ?? null, tasks});
+    }
     const ph = /^people\/(rozha|yunis|ahmad)\/photo$/.exec(path);
     if (M === "GET" && ph) {
       const { data, error } = await app("accounts").select("photo,photo_v").eq("id", ph[1]).maybeSingle();

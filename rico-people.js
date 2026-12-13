@@ -159,11 +159,8 @@ function ricoQuietRows(){
   const rows = [];
   if(canOpen('order')) for(const r of orq.incoming.slice(0, 3))
     rows.push({icon:NAV_ICONS.order, tone:'req', title:t('orqFrom')(personName(r.from) || t('orqSomeone')), text:r.lines.map(l=>l.name).join(', '), at:r.createdAt, attr:'data-q-order', act:t('orqOpen')});
-  if(canOpen('order')) for(const l of ricoLateOrders().slice(0, 2))
-    rows.push({icon:ICON_CLOCK_Q, tone:'late', title:t('qLate')(l.name), text:t('qLateSub')(formatStoredIraqTime(l.time)), attr:'data-q-order', act:t('orqOpen')});
   return rows;
 }
-const ICON_CLOCK_Q = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`;
 function renderRicoQuiet(){
   const rows = ricoQuietRows();
   if(!rows.length) return '';
@@ -670,11 +667,22 @@ document.addEventListener('click', e=>{
 const OL_KEY = 'openOrderLink';
 const OL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const olState = {banner:null, busy:false};
+// Encode all 128 bits of the existing order ID in a shorter, URL-safe form.
+function orderCode(id){
+  const bytes = id.replaceAll('-', '').match(/../g).map(hex=>parseInt(hex,16));
+  return btoa(String.fromCharCode(...bytes)).slice(0,22).replaceAll('+','-').replaceAll('/','_');
+}
+function orderId(code){
+  if(!/^[A-Za-z0-9_-]{22}$/.test(code || '')) return code;
+  const bytes = atob(code.replaceAll('-','+').replaceAll('_','/')+'==');
+  const hex = Array.from(bytes, c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
 // ?order=<id> is kept until the person is signed in, and taken out of the address at once
 // (so a reload or a bookmark doesn't open it again).
 (function(){
   try{
-    const u = new URL(location.href), id = u.searchParams.get('order');
+    const u = new URL(location.href), id = orderId(u.searchParams.get('order'));
     if(!u.searchParams.has('order')) return;
     if(id && OL_ID.test(id)) lset(OL_KEY, id.toLowerCase());
     u.searchParams.delete('order');
@@ -697,6 +705,7 @@ function orderLinkLines(fromQueue){
   return Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty)}));
 }
 async function shareOrderLink(btn, fromQueue = false){
+  const sender = state.account;
   const lines = orderLinkLines(fromQueue);
   if(!lines.length || !btn || btn.disabled) return;
   if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
@@ -706,16 +715,23 @@ async function shareOrderLink(btn, fromQueue = false){
     if(r.ok && r.data?.id && OL_ID.test(r.data.id)){ link = r.data; return; }
     await showAlert(esc(t(r.data?.error === 'not_orderable' ? 'olNotOrderable' : r.status === 429 ? 'pmTooMany' : 'olMakeFailed')));
   });
-  if(!link) return;
+  if(!link || sender !== state.account) return;
   const url = new URL(location.pathname, location.origin);
-  url.searchParams.set('order', link.id);
+  url.searchParams.set('order', orderCode(link.id));
   const href = url.href, text = t('olShareText')(accountLabel(state.account));
   const n = link.lines.length;
+  const recipients = PERSON_IDS.filter(id=>id!==sender && link.recipients?.includes(id));
+  const message = ['*Ricotta Orders · '+t('olItems')(n)+'*',text,href].join('\n');
+  const whatsapp = (waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message);
   showFormModal({
     title:esc(t('olReadyTitle')),
     bodyHtml:`<div class="ol-ready"><span class="ol-ready-ico" aria-hidden="true">${ICON_LINK}</span><div><b>${esc(t('olItems')(n))}</b><small>${esc(t('olWorksUntil')(olUntil(link.expiresAt)))}</small></div></div>
       <div class="ol-url"><input type="text" readonly value="${esc(href)}" aria-label="${esc(t('olShare'))}" dir="ltr"><button type="button" class="btn btn-ghost ol-copy" id="olCopyBtn">${esc(t('olCopy'))}</button></div>
-      <p class="field-hint">${esc(t('olHint'))}</p>`,
+      <a class="btn ol-wa" href="${esc(whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <p class="field-hint">${esc(t('olHint'))}</p>
+      ${recipients.length ? `<div class="ol-direct"><b>${esc(t('olDirect'))}</b>
+        ${recipients.map(id=>`<button type="button" class="btn btn-ghost" data-direct="${id}">${esc(t('olTo')(accountLabel(id)))}</button>`).join('')}
+      </div>` : ''}`,
     okLabel:t('olShareBtn'),
     cancelLabel:t('done'),
     onSubmit:async ()=>{
@@ -724,8 +740,25 @@ async function shareOrderLink(btn, fromQueue = false){
       catch(err){ return err?.name === 'AbortError' ? {keepOpen:true, message:''} : (await olCopy(href) ? {keepOpen:true, message:t('olCopied')} : {error:t('saveFailed')}); }
     },
   });
+  document.querySelectorAll('[data-direct]').forEach(button=>{
+    button.onclick = async ()=>{
+      if(button.disabled || button.dataset.sent || state.account!==sender) return;
+      button.disabled = true;
+      try{
+        const r = await api('order-requests',{method:'POST',body:{to:button.dataset.direct, lines}});
+        if(!r.ok){
+          button.disabled = false;
+          toast(t(r.data?.error==='cannot_order' ? 'olNoOrder' : 'saveFailed'),'warn');
+          return;
+        }
+        button.dataset.sent = 'true';
+        button.textContent = '✓ '+accountLabel(button.dataset.direct);
+        void orderRequestsLoad();
+      }catch{ button.disabled = false; toast(t('saveFailed'),'warn'); }
+    };
+  });
   const copy = document.getElementById('olCopyBtn');
-  if(copy) copy.onclick = async ()=>{ if(await olCopy(href)){ copy.textContent = t('olCopiedShort'); setTimeout(()=>{ if(copy.isConnected) copy.textContent = t('olCopy'); }, 1600); } };
+  if(copy) copy.onclick = async ()=>{ if(await olCopy(href)){ copy.textContent = t('olCopiedShort'); setTimeout(()=>{ if(copy.isConnected) copy.textContent = t('olCopy'); }, 1600); } else toast(t('saveFailed'),'warn'); };
   document.querySelector('.ol-url input')?.addEventListener('focus', e=>e.target.select());
 }
 async function olCopy(text){
@@ -736,6 +769,28 @@ async function olCopy(text){
     input.select();
     try{ return document.execCommand('copy'); }catch{ return false; }
   }
+}
+
+async function pasteOrderLink(){
+  let id;
+  const account = state.account;
+  await showFormModal({
+    title:esc(t('olOpen')), okLabel:t('olOpen'),
+    bodyHtml:`<div class="field"><label for="olPaste">${esc(t('olPaste'))}</label><input type="url" dir="ltr" id="olPaste" autocomplete="off"></div>`,
+    onSubmit:()=>{
+      if(olState.busy || appOffline() || !state.items?.length) return {error:t('olOffline')};
+      try{
+        const url = new URL(document.getElementById('olPaste').value.trim());
+        const value = orderId(url.searchParams.get('order'));
+        if(url.origin === location.origin && OL_ID.test(value)){
+          id = value.toLowerCase();
+          return {};
+        }
+      }catch{}
+      return {error:t('olInvalid')};
+    }
+  });
+  if(id && state.account===account && !olState.busy){ lset(OL_KEY,id); await orderLinkOpen(); }
 }
 
 /* Opens a link that was followed (after sign-in, once the items are in). */
@@ -882,7 +937,8 @@ function openProfile(){
     const f = file.files?.[0];
     file.value = '';
     if(!f) return;
-    const data = await pfSquare(f).catch(()=>null);
+    const data = await pfSquare(f, true).catch(()=>null);
+    if(data === false || me !== state.account || !el.isConnected) return;
     if(!data){ toast(t('pfPhotoBad'), 'warn'); return; }
     if(await pfSave({photo:data}, data)){ toast(t('pfPhotoSaved')); sheet.close(); openProfile(); }
   };
@@ -922,12 +978,12 @@ async function pfSave(body, photoData){
   if('name' in body && !document.querySelector('input:focus, textarea:focus')) render();
   return true;
 }
-/* A square 256 x 256 JPEG from the middle of the picked photo. */
-function pfSquare(file){
+/* Export only the selected square, locally, before upload. */
+function pfSquare(file, adjust = false){
   return new Promise((resolve, reject)=>{
     if(!/^image\//.test(file.type || 'image/') || file.size > 25 * 1024 * 1024) return reject(new Error('bad'));
     const url = URL.createObjectURL(file), img = new Image();
-    img.onload = ()=>{
+    img.onload = async ()=>{
       try{
         const side = Math.min(img.naturalWidth, img.naturalHeight);
         if(!side) throw new Error('empty');
@@ -935,7 +991,9 @@ function pfSquare(file){
         const g = c.getContext('2d');
         g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
         g.imageSmoothingQuality = 'high';
-        g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+        const crop = adjust ? await selectPhotoCrop(img, side) : {x:(img.width-side)/2, y:(img.height-side)/2, size:side};
+        if(!crop){ resolve(false); return; }
+        g.drawImage(img, crop.x, crop.y, crop.size, crop.size, 0, 0, 256, 256);
         let out = c.toDataURL('image/jpeg', .84);
         if(out.length > 110000) out = c.toDataURL('image/jpeg', .62);
         if(!out.startsWith('data:image/jpeg;base64,') || out.length > 118000) throw new Error('big');
@@ -974,3 +1032,115 @@ document.addEventListener('click', e=>{
   closeSelSheet();
   setTimeout(openProfile, 180);
 });
+
+async function selectPhotoCrop(img, side){
+  let x = img.width / 2, y = img.height / 2, size = side, result = null;
+  await showFormModal({
+    title:esc(t('pfCrop')),
+    bodyHtml:`<canvas class="pf-crop" width="512" height="512" tabindex="0" aria-label="${esc(t('pfDrag'))}"></canvas>
+      <p class="pf-drag">${esc(t('pfDrag'))}</p><label class="pf-zoom">${esc(t('pfZoom'))}<input type="range" min="1" max="5" step=".01" value="1"></label>`,
+    onOpen(box){
+      const canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
+      const zoom = box.querySelector('input');
+      function draw(){
+        x = Math.max(size/2, Math.min(img.width-size/2, x));
+        y = Math.max(size/2, Math.min(img.height-size/2, y));
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0,0,512,512);
+        ctx.drawImage(img,x-size/2,y-size/2,size,size,0,0,512,512);
+      }
+      zoom.oninput = ()=>{ size = side / Number(zoom.value); draw(); };
+      let drag;
+      canvas.onpointerdown = e=>{
+        canvas.setPointerCapture(e.pointerId);
+        drag = {id:e.pointerId, left:e.clientX, top:e.clientY, x,y};
+      };
+      canvas.onpointermove = e=>{
+        if(drag?.id !== e.pointerId) return;
+        x = drag.x - (e.clientX-drag.left)*size/canvas.clientWidth;
+        y = drag.y - (e.clientY-drag.top)*size/canvas.clientHeight;
+        draw();
+      };
+      canvas.onlostpointercapture = ()=>{ drag = null; };
+      canvas.onkeydown = e=>{
+        const delta = {ArrowLeft:[1,0], ArrowRight:[-1,0], ArrowUp:[0,1], ArrowDown:[0,-1]}[e.key];
+        if(!delta) return;
+        e.preventDefault();
+        x += delta[0]*size/40;
+        y += delta[1]*size/40;
+        draw();
+      };
+      draw();
+    },
+    onSubmit(){ result = {x:x-size/2, y:y-size/2, size}; }
+  });
+  return result;
+}
+
+function openTeam(){
+  const sheet = openKitchenSheet('account-sheet pf-directory', `
+    <h2>${esc(t('pfTeam'))}</h2>
+    <input type="search" aria-label="${esc(t('pfSearch'))}" placeholder="${esc(t('pfSearch'))}">
+    <div class="sheet-group">${PERSON_IDS.map(id=>`<button class="sheet-row" data-person="${id}">
+      <span class="pf-thumb" data-pav="${id}">${avatarInner(id)}</span><span dir="auto">${esc(accountLabel(id))}</span>
+      <i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>
+    <button class="btn btn-ghost" data-close>${esc(t('done'))}</button>`, t('pfTeam'));
+  const search = sheet.el.querySelector('input');
+  const rows = sheet.el.querySelectorAll('[data-person]');
+  search.oninput = ()=>{
+    const term = foldText(search.value.trim());
+    for(const row of rows){
+      const id = row.dataset.person;
+      row.hidden = !foldText([id,accountLabel(id),t('accountName')(id)].join(' ')).includes(term);
+    }
+  };
+  for(const row of rows) row.onclick = ()=>openTeamMember(row.dataset.person);
+  sheet.el.querySelector('[data-close]').onclick = ()=>sheet.close();
+}
+async function openTeamMember(id){
+  const me = state.account, name = accountLabel(id);
+  const sheet = openKitchenSheet('account-sheet pf-directory', `
+    <button class="btn btn-ghost" data-team>${esc(t('pfTeam'))}</button>
+    <div class="pf-top"><button class="pf-av" data-pav="${id}" aria-label="${esc(t('pfView'))}">${avatarInner(id)}</button>
+      <b class="pf-name" dir="auto">${esc(name)}</b></div>
+    <div data-details aria-live="polite">${loadingLines(3)}</div>`, name);
+  sheet.el.querySelector('[data-team]').onclick = openTeam;
+  const result = await api('people/'+id+'/summary', {quiet:true});
+  if(!sheet.el.isConnected || state.account !== me) return;
+  const out = sheet.el.querySelector('[data-details]');
+  if(!result.ok || !Array.isArray(result.data?.tasks)){ out.textContent = t('loadFailed'); return; }
+  const data = result.data;
+  out.innerHTML = `<div class="pf-role">${esc(data.role || t('adRoleDefault_'+id))}</div>
+    <section class="pf-time"><small>${esc(t('pfTotal'))}</small>
+      <strong>${esc(data.since ? fmtDuration(data.seconds) : t('pfNoTime'))}</strong>
+      ${data.since ? `<small>${esc(t('pfSince'))} ${esc(formatIraqDateTime(new Date(data.since+'T12:00:00Z'),{dateStyle:'medium'}))}</small>` : ''}</section>
+    <h3>${esc(t('pfRecent'))}</h3>
+    ${data.tasks.map(task=>`<div class="pf-task"><span>${esc(t('pf'+task.kind))}</span><small>${esc(timeAgo(task.at))}</small></div>`).join('') || esc(t('pfEmpty'))}`;
+}
+
+// A photo inside a history row opens above it without activating the row.
+document.addEventListener('click', e=>{
+  const avatar = e.target.closest?.('[data-pav]');
+  const id = avatar?.dataset.pav;
+  if(!state.account || !PERSON_IDS.includes(id) || !personPhoto(id)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const menu = avatar.closest('#accountBtn,[data-rd-me],[data-side-me]');
+  const dialog = createModal(ensureModalRoot(), `<div class="modal-overlay"><div class="modal-box pf-viewer">
+    <div class="modal-title" dir="auto">${esc(accountLabel(id))}</div>
+    <img src="${esc(personPhoto(id))}" alt="${esc(accountLabel(id))}">
+    <div class="modal-actions"><button class="btn btn-ghost" data-done>${esc(t('done'))}</button>
+    <button class="btn btn-primary" data-more>${esc(menu ? t('accountMenu')(accountLabel(id)) : t('pfTitle'))}</button></div>
+    </div></div>`);
+  const done = dialog.box.querySelector('[data-done]');
+  done.onclick = dialog.onCancel = ()=>dialog.finish();
+  dialog.box.querySelector('[data-more]').onclick = async ()=>{
+    dialog.finish();
+    await dialog.promise;
+    if(!state.account) return;
+    if(menu) openAccountSheet();
+    else if(id === state.account) openProfile();
+    else openTeamMember(id);
+  };
+  dialog.focus(done);
+},true);

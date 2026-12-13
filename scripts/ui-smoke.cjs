@@ -588,7 +588,7 @@ const server=http.createServer((req,res)=>{
     await page.evaluate(()=>{ setLang('en'); rico.messages=[]; render(); });
     assert.equal(await page.locator('#ricoTopbar').isVisible(),true,'Rico has his own top bar on a phone');
     assert.equal(await page.locator('.topbar:not(.rico-topbar)').isVisible(),false,'the app bar steps aside for it');
-    assert.equal(await page.locator('#ricoChips').isVisible(),false,'Rico look: no question chips on a phone');
+    assert.equal(await page.locator('#ricoChips').isVisible(),true,'Rico starter questions on a phone');
     await snapshot(page,'phone-rico-en.png');
     // The two-line button slides out a side menu of recent chats, like ChatGPT's; Escape puts it away.
     await page.locator('#ricoTopbar [data-rt-chats]').click();
@@ -732,7 +732,11 @@ const server=http.createServer((req,res)=>{
     await tp.locator('[data-key="1"]').click();
     assert.equal(await tp.evaluate(()=>originalKey===document.querySelector('[data-key="1"]')),true,'PIN keypad remains mounted');
     assert.equal(await tp.locator('.pin-box.filled').count(),1,'a tapped key fills the first box');
-    assert.equal(await tp.locator('.pin-box').nth(1).evaluate(el=>el.classList.contains('on')),true,'the next box waits with a ring');
+    await tp.waitForFunction(()=>{
+      const ring=document.querySelector('.pin-cursor').getBoundingClientRect();
+      const next=document.querySelectorAll('.pin-box')[1].getBoundingClientRect();
+      return Math.abs(next.x-ring.x)<1 && Math.abs(next.width-ring.width)<1 && ring.height>0;
+    },null,{timeout:2500});
     await tp.locator('[data-key="back"]').click();
     assert.equal(await tp.locator('.pin-box.filled').count(),0,'Delete takes the digit back');
     await tp.locator('[data-key="2"]').click();await tp.locator('[data-key="3"]').click();await tp.locator('[data-key="clear"]').click();

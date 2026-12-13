@@ -2348,7 +2348,7 @@ Object.assign(T.ar, {
 });
 
 Object.assign(T.en, {
-  dayOrderBtn:d=>'Usual '+d, dayOrderLoaded:n=>n+' usual items added',
+  dayOrderBtn:'Usual', usualTitle:d=>d+'’s usual', usualAll:'All suppliers', usualHint:'Only repeated orders count. Fresh stock in the same unit is deducted. Larger draft amounts stay as they are.', usualStock:(n,u)=>n+' '+u+' in stock', usualEmpty:'No repeated orders for this weekday yet.', usualUpdate:'Update order', usualInvalid:'Enter a quantity from 0 to 99,999 with up to three decimal places.', dayOrderLoaded:n=>n+' usual items added',
 
   swipeNoUsual:'No usual amount yet for this item', swipeAdded:(q,u)=>'Added '+q+' '+u,
 
@@ -2380,7 +2380,7 @@ Object.assign(T.en, {
   adminPage_restore:'Restore', restoreBtn:'Restore', restoreNone:'The first copy is made tonight.', restoreCounts:(o,i,s,r)=>o+' orders, '+i+' items, '+s+' suppliers, '+(r||0)+' recipes', restoreConfirm:'This brings back anything deleted since this day. Enter your PIN to continue.', restorePin:'Your PIN', restoreDone:(o,i,s,r)=>'Brought back '+o+' orders, '+i+' items, '+s+' suppliers and '+(r||0)+' recipes',
 });
 Object.assign(T.ku, {
-  dayOrderBtn:d=>'ئاسایی '+d, dayOrderLoaded:n=>n+' کاڵای ئاسایی زیاد کرا',
+  dayOrderBtn:'ئاسایی', usualTitle:d=>'ئاسایی '+d, usualAll:'هەموو دابینکەرەکان', usualHint:'تەنها داواکاریی دووبارە. کۆگای تازە بە هەمان یەکە کەم دەکرێتەوە. بڕی گەورەتر ناگۆڕێت.', usualStock:(n,u)=>n+' '+u+' لە کۆگا', usualEmpty:'بۆ ئەم ڕۆژە داواکاریی دووبارە نییە.', usualUpdate:'نوێکردنەوەی داواکاری', usualInvalid:'بڕێکی دروست بنووسە.', dayOrderLoaded:n=>n+' کاڵای ئاسایی زیاد کرا',
 
   swipeNoUsual:'هێشتا بڕی ئاسایی بۆ ئەم کاڵایە نییە', swipeAdded:(q,u)=>q+' '+u+' زیاد کرا',
 
@@ -2412,7 +2412,7 @@ Object.assign(T.ku, {
   adminPage_restore:'گەڕاندنەوە', restoreBtn:'گەڕاندنەوە', restoreNone:'یەکەم کۆپی ئەمشەو دروست دەکرێت.', restoreCounts:(o,i,s,r)=>o+' داواکاری، '+i+' کاڵا، '+s+' دابینکەر، '+(r||0)+' ڕێسیپی', restoreConfirm:"ئەمە هەرچی لەم ڕۆژەوە سڕاوەتەوە دەیهێنێتەوە. کۆدی نهێنییەکەت بنووسە بۆ بەردەوامبوون.", restorePin:"کۆدی نهێنییەکەت", restoreDone:(o,i,s,r)=>o+' داواکاری، '+i+' کاڵا، '+s+' دابینکەر و '+(r||0)+' ڕێسیپی گەڕێندرانەوە',
 });
 Object.assign(T.ar, {
-  dayOrderBtn:d=>'المعتاد ليوم '+d, dayOrderLoaded:n=>'أُضيفت '+AR_N(n,'مادة معتادة واحدة','مادتان معتادتان','مواد معتادة','مادة معتادة'),
+  dayOrderBtn:'المعتاد', usualTitle:d=>'المعتاد ليوم '+d, usualAll:'كل الموردين', usualHint:'الطلبات المتكررة فقط. نخصم المخزون الحديث بنفس الوحدة ونحتفظ بالكميات الأكبر في المسودة.', usualStock:(n,u)=>n+' '+u+' في المخزون', usualEmpty:'لا توجد طلبات متكررة لهذا اليوم بعد.', usualUpdate:'تحديث الطلب', usualInvalid:'أدخل كمية صحيحة.', dayOrderLoaded:n=>'أُضيفت '+AR_N(n,'مادة معتادة واحدة','مادتان معتادتان','مواد معتادة','مادة معتادة'),
 
   swipeNoUsual:'لا توجد كمية معتادة لهذا الصنف بعد', swipeAdded:(q,u)=>'أُضيف '+q+' '+u,
 
@@ -2784,7 +2784,8 @@ Object.assign(T.en, {
   snTooMany:'They already got 3 notes from you today. Send it tomorrow.', snSetGroup:'Notes', snSetTitle:'Screen notes', snSetHint:'Notes your team sends you through Rico',
   snSetShow:'Show', snSetQuiet:'Quiet', snSetOff:'Off today',
   olShare:'Share as link', olShareBtn:'Share', olReadyTitle:'Order link', olItems:n=>n === 1 ? '1 item' : n+' items', olWorksUntil:when=>'Works for 24 hours, until '+when,
-  olCopy:'Copy', olCopied:'Link copied', olCopiedShort:'Copied', olHint:'Whoever opens it can change the items and amounts, then send it. Your basket stays as it is.',
+  olTo:n=>'Send to '+n, olOpen:'Open order link', olPaste:'Paste a Ricotta order link', olInvalid:'Check the link and try again.',
+  olDirect:'Send in Ricotta', olCopy:'Copy link', olCopied:'Link copied', olCopiedShort:'Copied', olHint:'Whoever opens it can change the items and amounts, then send it. Your basket stays as it is.',
   olShareText:name=>name+' prepared an order in Ricotta Orders. Open it to check and send:', olOffline:'You’re offline. Connect to make a link.',
   olMakeFailed:'The link couldn’t be made. Try again.', olNotOrderable:'Some of these items can’t be ordered now. Take them out and try again.',
   olNoOrder:'This account has no Order screen, so the order link can’t open here.', olExpiredTitle:'This link has ended', olExpired:name=>'Order links work for 24 hours. Ask '+name+' for a new one.',
@@ -2792,6 +2793,7 @@ Object.assign(T.en, {
   olReplaceTitle:name=>'Open '+name+'’s order?', olReplaceAsk:(name, n)=>'Your basket already has '+(n === 1 ? '1 item' : n+' items')+'. Use '+name+'’s order instead, or keep both together?',
   olReplace:name=>'Use '+name+'’s', olKeepBoth:'Keep both', olLoaded:name=>name+'’s order is in your basket.', olSkipped:n=>(n === 1 ? '1 item' : n+' items')+' can’t be ordered now and were left out.',
   olBannerTitle:name=>name+'’s order', olBannerSub:'Change anything you need, then send it.', olClose:'Close',
+  pfTeam:'Team', pfSearch:'Search people', pfRecent:'Recent tasks', pfTotal:'All devices combined', pfSince:'Recorded since', pfEmpty:'No recent tasks visible', pfCrop:'Adjust photo', pfDrag:'Drag to reposition', pfZoom:'Zoom', pfOrder:'Order sent', pfReceipt:'Receipt created · saved', pfTransfer:'Transfer created · moved', pfNoTime:'No time recorded', pfView:'View photo',
   pfTitle:'Profile', pfOpen:'Profile, photo and password', pfSeenBy:names=>names ? names+' see your name and photo' : 'Your name and photo', pfName:'Name',
   pfNameHint:std=>'Leave it empty to use '+std+'.', pfNameSaved:'Name saved', pfNameBad:'Use letters and numbers only, up to 30.',
   pfAddPhoto:'Add photo', pfChangePhoto:'Change photo', pfRemovePhoto:'Remove photo', pfRemoveAsk:'Remove your profile photo? Everyone will see your first letter again.',
@@ -2838,7 +2840,8 @@ Object.assign(T.ku, {
   snTooMany:'ئەمڕۆ 3 تێبینیی لە تۆوە پێگەیشتووە. سبەی بینێرە.', snSetGroup:'تێبینییەکان', snSetTitle:'تێبینیی سەر شاشە', snSetHint:'ئەو تێبینیانەی تیمەکەت لە ڕێگەی ریکۆوە بۆت دەنێرن',
   snSetShow:'پیشاندان', snSetQuiet:'بێدەنگ', snSetOff:'ئەمڕۆ کوژاوە',
   olShare:'وەک بەستەر هاوبەشی بکە', olShareBtn:'هاوبەشکردن', olReadyTitle:'بەستەری داواکاری', olItems:n=>n+' کاڵا', olWorksUntil:when=>'بۆ 24 کاتژمێر کار دەکات، تا '+when,
-  olCopy:'کۆپی', olCopied:'بەستەرەکە کۆپی کرا', olCopiedShort:'کۆپی کرا', olHint:'هەر کەسێک بیکاتەوە دەتوانێت کاڵا و بڕەکان بگۆڕێت و بینێرێت. سەبەتەکەی تۆ وەک خۆی دەمێنێتەوە.',
+  olTo:n=>'ناردن بۆ '+n, olOpen:'کردنەوەی بەستەری داواکاری', olPaste:'بەستەری داواکاری ڕیکۆتا دابنێ', olInvalid:'بەستەرەکە بپشکنە و دووبارە هەوڵ بدە.',
+  olDirect:'ناردن لە ڕیکۆتا', olCopy:'کۆپیکردنی بەستەر', olCopied:'بەستەرەکە کۆپی کرا', olCopiedShort:'کۆپی کرا', olHint:'هەر کەسێک بیکاتەوە دەتوانێت کاڵا و بڕەکان بگۆڕێت و بینێرێت. سەبەتەکەی تۆ وەک خۆی دەمێنێتەوە.',
   olShareText:name=>name+' داواکارییەکی لە ریکۆتا ئامادە کردووە. بیکەرەوە بۆ پشکنین و ناردن:', olOffline:'ئینتەرنێتت نییە. پەیوەست بە بۆ دروستکردنی بەستەر.',
   olMakeFailed:'بەستەرەکە دروست نەکرا. دووبارە هەوڵ بدەوە.', olNotOrderable:'هەندێک لەم کاڵایانە ئێستا داوا ناکرێن. لایان ببە و دووبارە هەوڵ بدەوە.',
   olNoOrder:'ئەم هەژمارە شاشەی داواکاری نییە، بۆیە بەستەرەکە لێرە ناکرێتەوە.', olExpiredTitle:'ئەم بەستەرە کۆتایی هاتووە', olExpired:name=>'بەستەری داواکاری بۆ 24 کاتژمێر کار دەکات. داوای یەکێکی نوێ لە '+name+' بکە.',
@@ -2846,6 +2849,7 @@ Object.assign(T.ku, {
   olReplaceTitle:name=>'داواکاریی '+name+' بکەیتەوە؟', olReplaceAsk:(name, n)=>'سەبەتەکەت '+n+' کاڵای تێدایە. داواکاریی '+name+' لە جیاتی بەکاربهێنە، یان هەردووکیان پێکەوە بهێڵەوە؟',
   olReplace:name=>'هی '+name+' بەکاربهێنە', olKeepBoth:'هەردووکیان بهێڵەوە', olLoaded:name=>'داواکاریی '+name+' لە سەبەتەکەتدایە.', olSkipped:n=>n+' کاڵا ئێستا داوا ناکرێن و لابران.',
   olBannerTitle:name=>'داواکاریی '+name, olBannerSub:'هەرچی پێویستە بیگۆڕە، پاشان بینێرە.', olClose:'داخستن',
+  pfTeam:'تیم', pfSearch:'گەڕان بۆ کەس', pfRecent:'کارەکانی دوایی', pfTotal:'کۆی هەموو ئامێرەکان', pfSince:'تۆمارکراو لە', pfEmpty:'هیچ کارێکی نوێ دیار نییە', pfCrop:'ڕێکخستنی وێنە', pfDrag:'وێنەکە ڕابکێشە', pfZoom:'گەورەکردن', pfOrder:'داواکاری نێردرا', pfReceipt:'پسوولە پاشەکەوت کرا', pfTransfer:'گواستنەوە تەواو بوو', pfNoTime:'کات تۆمار نەکراوە', pfView:'بینینی وێنە',
   pfTitle:'پرۆفایل', pfOpen:'پرۆفایل، وێنە و وشەی نهێنی', pfSeenBy:names=>names ? names+' ناو و وێنەکەت دەبینن' : 'ناو و وێنەکەت', pfName:'ناو',
   pfNameHint:std=>'بە بەتاڵی بیهێڵەوە بۆ بەکارهێنانی '+std+'.', pfNameSaved:'ناوەکە پاشەکەوت کرا', pfNameBad:'تەنها پیت و ژمارە، تا 30.',
   pfAddPhoto:'زیادکردنی وێنە', pfChangePhoto:'گۆڕینی وێنە', pfRemovePhoto:'لابردنی وێنە', pfRemoveAsk:'وێنەی پرۆفایلەکەت لاببەیت؟ هەمووان دووبارە یەکەم پیتی ناوەکەت دەبینن.',
@@ -2892,7 +2896,8 @@ Object.assign(T.ar, {
   snTooMany:'وصلته 3 ملاحظات منك اليوم. أرسلها غدًا.', snSetGroup:'الملاحظات', snSetTitle:'ملاحظات الشاشة', snSetHint:'الملاحظات التي يرسلها فريقك إليك عبر ريكو',
   snSetShow:'إظهار', snSetQuiet:'هادئ', snSetOff:'إيقاف اليوم',
   olShare:'مشاركة كرابط', olShareBtn:'مشاركة', olReadyTitle:'رابط الطلب', olItems:n=>n === 1 ? 'صنف واحد' : n+' أصناف', olWorksUntil:when=>'يعمل لمدة 24 ساعة، حتى '+when,
-  olCopy:'نسخ', olCopied:'تم نسخ الرابط', olCopiedShort:'تم النسخ', olHint:'من يفتحه يمكنه تعديل الأصناف والكميات ثم إرساله. تبقى سلتك كما هي.',
+  olTo:n=>'إرسال إلى '+n, olOpen:'فتح رابط الطلب', olPaste:'ألصق رابط طلب ريكوتا', olInvalid:'تحقق من الرابط وحاول مرة أخرى.',
+  olDirect:'إرسال في ريكوتا', olCopy:'نسخ الرابط', olCopied:'تم نسخ الرابط', olCopiedShort:'تم النسخ', olHint:'من يفتحه يمكنه تعديل الأصناف والكميات ثم إرساله. تبقى سلتك كما هي.',
   olShareText:name=>'جهّز '+name+' طلبًا في ريكوتا. افتحه للمراجعة والإرسال:', olOffline:'أنت غير متصل. اتصل لإنشاء رابط.',
   olMakeFailed:'تعذر إنشاء الرابط. حاول مرة أخرى.', olNotOrderable:'بعض هذه الأصناف لا يمكن طلبها الآن. أزلها وحاول مرة أخرى.',
   olNoOrder:'هذا الحساب ليس لديه شاشة الطلب، لذلك لا يمكن فتح الرابط هنا.', olExpiredTitle:'انتهى هذا الرابط', olExpired:name=>'روابط الطلب تعمل لمدة 24 ساعة. اطلب من '+name+' رابطًا جديدًا.',
@@ -2900,6 +2905,7 @@ Object.assign(T.ar, {
   olReplaceTitle:name=>'فتح طلب '+name+'؟', olReplaceAsk:(name, n)=>'في سلتك '+n+' أصناف. استخدم طلب '+name+' بدلًا منها، أم أبقِ الاثنين معًا؟',
   olReplace:name=>'استخدم طلب '+name, olKeepBoth:'أبقِ الاثنين', olLoaded:name=>'طلب '+name+' في سلتك.', olSkipped:n=>n+' أصناف لا يمكن طلبها الآن وتُركت.',
   olBannerTitle:name=>'طلب '+name, olBannerSub:'عدّل ما تحتاجه ثم أرسله.', olClose:'إغلاق',
+  pfTeam:'الفريق', pfSearch:'ابحث عن شخص', pfRecent:'المهام الأخيرة', pfTotal:'مجموع الوقت على كل الأجهزة', pfSince:'مسجّل منذ', pfEmpty:'لا توجد مهام حديثة ظاهرة', pfCrop:'ضبط الصورة', pfDrag:'اسحب لتغيير موضع الصورة', pfZoom:'تكبير', pfOrder:'أُرسل الطلب', pfReceipt:'حُفظ الإيصال', pfTransfer:'اكتمل النقل', pfNoTime:'لا يوجد وقت مسجّل', pfView:'عرض الصورة',
   pfTitle:'الملف الشخصي', pfOpen:'الملف الشخصي والصورة وكلمة المرور', pfSeenBy:names=>names ? 'يرى '+names+' اسمك وصورتك' : 'اسمك وصورتك', pfName:'الاسم',
   pfNameHint:std=>'اتركه فارغًا لاستخدام '+std+'.', pfNameSaved:'تم حفظ الاسم', pfNameBad:'أحرف وأرقام فقط، حتى 30.',
   pfAddPhoto:'إضافة صورة', pfChangePhoto:'تغيير الصورة', pfRemovePhoto:'إزالة الصورة', pfRemoveAsk:'إزالة صورة ملفك؟ سيرى الجميع الحرف الأول من اسمك مجددًا.',
