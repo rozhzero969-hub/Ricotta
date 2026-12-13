@@ -1,6 +1,11 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-13-shift', date:'2026-12-13', notes:{
+    en:["Rico’s shift tools have more room. Stock Detective shows stock movements and discrepancies more clearly, and Prep Planner highlights missing ingredients.","Create one-time or repeating tasks in Schedules. Supplier order reminders now come through notifications instead of showing in Rico.","On phones, Rico suggests messages you can tap and gives you a clearer button to remove an attached photo. The monthly report and usual-order preview also have new layouts."],
+    ku:["ئامرازەکانی شەفتی ریکۆ شوێنی زیاتریان هەیە. پشکنینی کۆگا جووڵە و جیاوازییەکانی کۆگا ڕوونتر پیشان دەدات و پلانی ئامادەکاری پێکهاتە کەمەکان دەردەخات.","لە خشتەکاندا کاری یەکجارەیی یان دووبارەبووەوە دروست بکە. بیرخستنەوەی داواکاریی دابینکەر ئێستا بە ئاگادارکردنەوە دێت، نەک لە ناو ریکۆ.","لە مۆبایلدا ریکۆ پەیامی ئامادە پێشنیار دەکات و دوگمەی لابردنی وێنەی هاوپێچ ڕوونترە. ڕاپۆرتی مانگانە و پێشبینینی داواکاریی ئاسایی شێوازی نوێیان هەیە."],
+    ar:["أدوات الوردية في ريكو أصبحت أوسع. يعرض فحص المخزون الحركات والفروقات بوضوح أكبر، ويبرز مخطط التحضير المكونات الناقصة.","أنشئ مهام لمرة واحدة أو مهام متكررة من الجداول. تذكيرات طلبات الموردين أصبحت تصل عبر الإشعارات بدلًا من ظهورها في ريكو.","على الهاتف، يعرض ريكو رسائل مقترحة يمكنك الضغط عليها وزرًا أوضح لإزالة الصورة المرفقة. كما تغيّر تصميم التقرير الشهري ومعاينة الطلب المعتاد."],
+  }},
   {id:'2026-12-11-attribution', date:'2026-12-11', notes:{
     en:['Profile photos stay visible after saving. Orders, receipts, transfers, scheduled tasks and activity show the name and photo for the person recorded on each action.'],
     ku:['وێنەی پرۆفایل دوای پاشەکەوتکردن دەمێنێتەوە. داواکارییەکان، پسووڵەکان، گواستنەوەکان، کارە خشتەکراوەکان و چالاکییەکان ناو و وێنەی ئەو کەسە پیشان دەدەن کە کارەکەی کردووە.'],
