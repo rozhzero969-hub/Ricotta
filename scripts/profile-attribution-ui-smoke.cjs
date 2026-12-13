@@ -86,6 +86,11 @@ const server=http.createServer((req,res)=>{
   await page.locator('#olPaste').fill(link);
   await page.locator('#modalFormOk').click();
   await page.waitForFunction(()=>state.cart.orange===2);
+  // Keep a real Undo toast visible long enough to check the report while it is active.
+  await page.evaluate(()=>toast(document.querySelector('#toast span')?.textContent || 'Basket added','ok',{
+    undo:()=>{document.body.dataset.reportUndo='yes';},ms:20000
+  }));
+  await page.locator('#toast.show .toast-undo').waitFor();
   await page.evaluate(()=>{
     state.cart={};state.items=[];
     state.history=[{by:'yunis',date:new Date().toISOString(),entries:[]}];
@@ -94,8 +99,13 @@ const server=http.createServer((req,res)=>{
   await page.locator('.rp-chart input').press('Home');
   assert.equal(await page.locator('.rp-readout').textContent(),await page.locator('.rp-cols li').first().getAttribute('title'));
   assert.ok(await page.locator('#reportFull').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await page.locator('[data-report-close]').click();
+  assert.equal(await page.locator('#toast.show .toast-undo').count(),1,'Undo is still active while the report is open');
+  assert.ok(await page.evaluate(()=>document.querySelector('#toast').getBoundingClientRect().top >=
+    document.querySelector('.report-full-top').getBoundingClientRect().bottom),'Undo toast stays below the report controls');
+  await page.locator('[data-report-close]').click({timeout:5000});
   await page.locator('#reportFull').waitFor({state:'detached'});
+  await page.locator('#toast.show .toast-undo').click();
+  assert.equal(await page.locator('body').getAttribute('data-report-undo'),'yes','Closing the report keeps Undo usable');
   {
    const geometry=await page.evaluate(()=>{
     const stamp='2026-12-11T12:00:00Z',base={id:'r',by:'yunis',status:'cancelled',source:'app',lines:[],warnings:[],log:[{at:stamp,who:'rozha',text:'Sent to Rico'},{at:'2026-12-11T12:02:00Z',who:'ahmad',text:'Approved'}],photos:[],createdAt:stamp,sentAt:stamp,approvedBy:'ahmad',approvedAt:stamp,zone:'Storage',currency:'IQD'};

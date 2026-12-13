@@ -4366,6 +4366,9 @@ html.still .news-flap b.turn{animation:none}
   transition:opacity .2s ease,transform .2s ease;padding:calc(16px + var(--safe-top,0px)) max(16px,env(safe-area-inset-right)) calc(28px + var(--safe-bottom,0px)) max(16px,env(safe-area-inset-left))}
 .report-full.in{opacity:1;transform:none}
 .report-full.out{opacity:0;transform:translateY(8px);pointer-events:none}
+/* An active Undo toast must not cover the report’s header controls on narrow screens. */
+body:has(> #reportFull) > #toast{top:auto;bottom:calc(10px + var(--safe-bottom,0px))}
+body:has(> #reportFull) > #toast:not(.show){transform:translate(-50%,150%)}
 html.mac-shell .report-full{padding-top:calc(46px + var(--safe-top,0px))}
 .report-full-in{width:min(100%,1100px);margin-inline:auto}
 .report-full-top,.report-overview-controls,.report-overview-brand{display:flex;align-items:center;gap:12px}
