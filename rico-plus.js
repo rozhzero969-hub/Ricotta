@@ -1,18 +1,6 @@
 /* The Rico tab's parts: the next step (for the morning briefing, his mood and his sheet on the Order
    screen), his messages, answers as receipts, and What Rico remembers. */
 
-/* The one thing that needs the person now: late, closing soon, due today, or nothing. */
-function ricoNextStep(){
-  const late = ricoLateOrders();
-  if(late.length){ const l = late[0]; return {supplierId:l.supplierId, title:t('nextLate')(l.name), sub:t('ricoLateSub')(formatStoredIraqTime(l.time), Math.floor(l.mins / 60), l.mins % 60), others:late.length - 1, urgent:true}; }
-  if(!canOpen('order')) return null;
-  const now = erbilNow();
-  const unsent = state.suppliers.filter(s=>!sentTodayTo(s.id, now.date) && state.items.some(i=>i.supplierId === s.id));
-  const due = unsent.filter(s=>s.reminder?.enabled && (!s.reminder.days?.length || s.reminder.days.map(Number).includes(now.weekday))).sort((a, b)=>String(a.reminder.time).localeCompare(String(b.reminder.time)))[0];
-  if(due) return {supplierId:due.id, title:t('nextDue')(due.name), sub:t('nextUsualAt')(reminderTimeLabel(due.reminder.time))};
-  return {done:true, title:t('nextDone'), sub:t('nextDoneSub')};
-}
-
 /* ---------- Answers worked out on this phone: no AI needed ---------- */
 function ricoLocalAnswer(question, answer){
   if(rico.viewing){ rico.viewing = null; rico.messages = []; rico.chatId = null; }
@@ -91,6 +79,7 @@ function routineLabel(r){
 /* When a task runs next, as a time (Baghdad clock, +03:00 all year): its date for a one-off, the next of
    its days at its time for a repeating one. null when paused or never. */
 function routineNextAt(r){
+  if(!r.enabled) return null;
   if(r.runAt) return Date.parse(r.runAt) || null;
   if(!r.enabled || !r.days?.length || !/^\d{2}:\d{2}$/.test(r.time || '')) return null;
   const now = erbilNow(), [h, m] = r.time.split(':').map(Number), at = h * 60 + m;
@@ -123,6 +112,7 @@ const ricoScheduleWhatsAppWords = () => ({
   paused:'Turn this schedule on before enabling WhatsApp copies.',
 };
 function openRicoScheduled(){
+  const word=(en,ku,ar)=>state.lang==='ku'?ku:state.lang==='ar'?ar:en;
   const wa = ricoScheduleWhatsAppWords();
   const days = t('routineDays'), isMac = window.RICOTTA_MAC_SHELL === true;
   // Only when alerts are really off: on the Mac, macOS is asked (the box appears only if it says no);
@@ -132,11 +122,12 @@ function openRicoScheduled(){
     ? `<div class="sched-delivery"><span>${esc(t(isMac ? 'schedMacDelivery' : 'schedPushDelivery'))}</span><button type="button" class="btn btn-ghost" data-sched-notify>${esc(t('notifEnable'))}</button></div>`
     : !isMac && !pushStatus.subscribed ? `<p class="sched-delivery">${esc(t('schedInboxDelivery'))}</p>` : '';
   const opener = document.activeElement;
-  const {el, close} = openKitchenSheet('sched-sheet', `<div class="sched-head"><div class="sel-title">${esc(t('schedTitle'))}</div><button type="button" class="btn btn-primary sched-new" data-sched-new>${esc(t('schedNew'))}</button></div>
-    <div class="notif-sub">${esc(t('schedChatHint'))}</div>${delivery}
+  const {el, close} = openKitchenSheet('sched-sheet', `<div class="sched-head"><div class="sel-title">${esc(t('schedTitle'))}</div><button type="button" class="btn btn-primary sched-new" data-sched-new>${esc(t('schedNew'))}</button><button type="button" class="icon-btn" data-sched-close aria-label="${esc(t('done'))}">${ICON_CLOSE_SM}</button></div>
+    <div class="notif-sub">${esc(t('schedBaghdad'))}</div>${delivery}
     <div class="sched-list status-line" id="schedList">${esc(t('memoryLoading'))}</div>
     <form class="sched-form" hidden novalidate>
       <h3 class="sched-form-title">${esc(t('schedEdit'))}</h3>
+      <div class="field" data-frequency><label for="schedFrequency">${esc(t('schedRepeat'))}</label><select data-native id="schedFrequency"><option value="once">${word('Once','جارێک','مرة واحدة')}</option><option value="weekly">${word('Every week','هەموو هەفتەیەک','أسبوعياً')}</option></select></div>
       <div class="field"><label for="schedText">${esc(t('schedWhat'))}</label><textarea id="schedText" rows="2" maxlength="200" dir="auto"></textarea></div>
       <div id="schedDateRow" class="field" hidden><label for="schedDate">${esc(t('schedDay'))}</label><input id="schedDate" type="date" dir="ltr"></div>
       <div id="schedRepeatRow" class="field"><span>${esc(t('schedRepeat'))}</span><div class="sched-days">${days.map((d,i)=>`<label><input type="checkbox" name="schedDay" value="${i}"><span>${esc(d)}</span></label>`).join('')}</div></div>
@@ -146,11 +137,20 @@ function openRicoScheduled(){
     </form>`, t('schedTitle'), {returnFocus:opener});
   const list = el.querySelector('#schedList'), form = el.querySelector('form'), newBtn = el.querySelector('[data-sched-new]');
   const err = form.querySelector('.sched-error'), clock = form.querySelector('#schedClock'), date = form.querySelector('#schedDate'), title = form.querySelector('#schedText');
-  let editing = null, loaded = [];
+  let editing = null, loaded = [], generation = 0;
+  const frequency=form.querySelector('#schedFrequency');
+  el.querySelector('[data-sched-close]').onclick=()=>close();
+  frequency.onchange=()=>{
+    form.querySelector('#schedDateRow').hidden=frequency.value!=='once';
+    form.querySelector('#schedRepeatRow').hidden=frequency.value==='once';
+  };
   const showEdit = row=>{
     editing = row;
     form.hidden = !row; list.hidden = !!row; newBtn.hidden = !!row; err.textContent = '';
     if(!row) return;
+    form.querySelector('[data-frequency]').hidden=!!row.id;
+    form.querySelector('h3').textContent=t(row.id?'schedEdit':'schedNew');
+    frequency.value=row.runAt?'once':'weekly';
     title.value = row.text;
     date.value = row.runAt ? erbilDate(row.runAt) : '';
     date.min = erbilNow().date; date.max = erbilDate(new Date(Date.now() + 30 * 86400_000).toISOString());
@@ -158,7 +158,7 @@ function openRicoScheduled(){
     clock.value = h12 + ':' + String(min).padStart(2,'0') + (pm ? ' PM' : ' AM');
     form.querySelector('#schedDateRow').hidden = !row.runAt;
     form.querySelector('#schedRepeatRow').hidden = !!row.runAt;
-    form.querySelectorAll('[name=schedDay]').forEach(x=>{ x.checked = row.days.includes(Number(x.value)); });
+    form.querySelectorAll('[name=schedDay]').forEach(x=>{ x.checked = row.days?.includes(Number(x.value)); });
     title.focus({preventScroll:true});
   };
   const paint = rows=>{
@@ -202,7 +202,16 @@ function openRicoScheduled(){
       if(r.ok) load(); else toast(t('saveFailed'), 'warn');
     }));
   };
-  const load = async ()=>{ const r = await apiCached('rico-routines'); if(el.isConnected){ if(r.ok) paint(r.data || []); else list.textContent = t('saveFailed'); } };
+  const load = async ()=>{
+    const version=++generation;
+    const r=await api('rico-routines',{quiet:true});
+    if(!el.isConnected || version!==generation)return;
+    if(r.ok && Array.isArray(r.data)) paint(r.data);
+    else {
+      list.innerHTML=`<button class="btn btn-ghost" type="button">${esc(t('loadFailed'))} · ${esc(t('retry'))}</button>`;
+      list.firstElementChild.onclick=load;
+    }
+  };
   if(isMac){
     // Ask macOS each time the sheet opens; show or hide the box when it answers (and after turning on).
     const sync = ()=>{
@@ -227,10 +236,10 @@ function openRicoScheduled(){
   };
   bindNotify();
   newBtn.onclick = ()=>{
-    close();
-    if(state.view !== 'assistant') goView('assistant');
-    const input = document.getElementById('ricoInput');
-    if(input){ input.focus({preventScroll:true}); toast(t('schedChatExample'), 'ok'); }
+    const next = new Date(Date.now()+3600000);
+    showEdit({text:'',kind:'remind',runAt:next.toISOString(),time:next.toISOString().slice(11,16),days:[erbilNow().weekday]});
+    const mins=(erbilNow().minutes+60)%1440;
+    clock.value=(Math.floor(mins/60)%12||12)+':'+String(mins%60).padStart(2,'0')+(mins>=720?' PM':' AM');
   };
   el.querySelector('[data-sched-cancel]').onclick = ()=>{
     const id = editing?.id; showEdit(null);
@@ -241,7 +250,7 @@ function openRicoScheduled(){
     const row = editing, text = title.value.trim(), time = scheduleClock(clock.value);
     if(!row || !text || !time){ err.textContent = t(!text ? 'schedNeedText' : 'schedClockError'); return; }
     const body = {text};
-    if(row.runAt){
+    if(frequency.value==='once'){
       const day = date.value.trim(), at = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(day + 'T' + time + ':00+03:00') : NaN;
       if(!Number.isFinite(at) || erbilDate(new Date(at)) !== day || at <= Date.now() || at > Date.now() + 30 * 86400_000){ err.textContent = t('schedBadWhen'); return; }
       body.runAt = new Date(at).toISOString();
@@ -251,7 +260,8 @@ function openRicoScheduled(){
       if(!body.days.length){ err.textContent = t('schedNeedDay'); return; }
     }
     await withBusy(form.querySelector('[type=submit]'), async ()=>{
-      const r = await api('rico-routines/' + row.id, {method:'PUT', body});
+      const r = row.id ? await api('rico-routines/' + row.id, {method:'PUT', body})
+        : await api('rico-routines',{method:'POST',body:{kind:'remind',...body}});
       if(!el.isConnected || editing !== row) return;
       if(!r.ok){ err.textContent = t(r.status === 409 ? 'schedChanged' : 'saveFailed'); return; }
       toast(t('schedSaved'), 'ok'); showEdit(null); load();
@@ -313,8 +323,7 @@ function ricoOrderSheetHtml(subtitle){
     <form id="sheetAsk" class="mem-add"><label class="sr-only" for="sheetInput">${esc(t('sheetAsk'))}</label><input id="sheetInput" maxlength="2000" dir="auto" placeholder="${esc(t('sheetAsk'))}"><button type="submit" class="btn btn-primary">${esc(t('ricoSend'))}</button></form>`;
 }
 function openRicoOrderSheet(){
-  const n = ricoNextStep();
-  const subtitle = !cartCount() ? t('sheetEmpty') : n && !n.done ? n.title : t('sheetAskAbout');
+  const subtitle = !cartCount() ? t('sheetEmpty') : t('sheetAskAbout');
   const {el, close} = openKitchenSheet('rico-order-sheet', ricoOrderSheetHtml(subtitle), t('ricoName'));
   el.querySelector('#sheetAsk').onsubmit = e=>{
     e.preventDefault();

@@ -103,6 +103,7 @@ const db = {
       update(row) { action = 'update'; change = row; return q; },
       upsert(row) { action = 'upsert'; change = row; return q; },
       delete() { action = 'delete'; return q; },
+      single() { return q.maybeSingle(); },
       maybeSingle() { const result = run(); return Promise.resolve({ ...result, data: result.data?.[0] ?? null }); },
       then(resolve, reject) { return Promise.resolve(run()).then(resolve, reject); },
     };
@@ -250,6 +251,19 @@ try {
   assert.equal((await call('items/merge',{keepId:'a',removeId:'b'})).status,404,'item merging was removed');
   reset();
   tables.app_accounts.push({id:'yunis',roles:['history'],role_label:'Night shift'},{id:'ahmad',roles:[]});
+  tables.app_usage_time = [
+    {account:'yunis',device_id:'phone',day:'2026-12-01',seconds:60},
+    {account:'yunis',device_id:'mac',day:'2026-12-02',seconds:240},
+    {account:'rozha',device_id:'mac',day:'2026-12-02',seconds:900}
+  ];
+  tables.app_orders = [{sent_by:'yunis',status:'sent',sent_at:'2026-12-01T14:00:00Z'}];
+  tables.app_rr_receipts = [{created_by:'yunis',mode:'real',status:'saved',saved_at:'2026-12-02T14:00:00Z'}];
+  tables.app_rr_transfers = [];
+  const summary=await call('people/yunis/summary',null,'GET');
+  assert.equal(summary.status,200);
+  assert.deepEqual(await summary.json(),{role:'Night shift',since:'2026-12-01',seconds:300,tasks:[
+    {kind:'Receipt',at:'2026-12-02T14:00:00Z'}, {kind:'Order',at:'2026-12-01T14:00:00Z'}
+  ]});
   const rolesBefore = await (await call('admin/roles',null,'GET')).json();
   assert.deepEqual(rolesBefore.roleNames,{yunis:'Night shift',ahmad:null});
   assert.equal(rolesBefore.roleNamesEditable,true);

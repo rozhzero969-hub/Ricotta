@@ -82,7 +82,7 @@ function ricoReset(){
 
 /* ---------- Rico's inbox ---------- */
 function ricoSetInbox(list){
-  rico.inbox = Array.isArray(list) ? list : [];
+  rico.inbox = Array.isArray(list) ? list.filter(m=>m.kind!=='overdue') : [];
   if(typeof ricoAutoFillRoutines === 'function') ricoAutoFillRoutines();
   if(window.RICOTTA_MAC_SHELL === true && state.account && apiSession()){
     for(const m of rico.inbox){
@@ -135,34 +135,6 @@ function erbilNow(){
    uses the one shared formatter (BAGHDAD_DAY): creating formatters is slow on phones. */
 const BAGHDAD_DAY = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Baghdad',year:'numeric',month:'2-digit',day:'2-digit'});
 function erbilDate(iso){ return BAGHDAD_DAY.format(new Date(iso)); }
-function ricoLateOrders(){
-  if(!state.account) return [];
-  const now = erbilNow();
-  /* Yesterday too, so a late-evening reminder (e.g. 23:00) still shows after midnight,
-     for the same 4 hours the server's late-order push covers. */
-  const y = new Date(now.date+'T12:00:00Z'); y.setUTCDate(y.getUTCDate()-1);
-  const yest = {date:y.toISOString().slice(0,10), weekday:y.getUTCDay()};
-  const sentOn = {[now.date]:new Set(), [yest.date]:new Set()};
-  state.history.forEach(o=>{ const d = erbilDate(o.date); if(sentOn[d]) o.entries.forEach(e=>sentOn[d].add(e.supplierId)); });
-  const late = [];
-  state.suppliers.forEach(s=>{
-    const r = s.reminder;
-    if(!r || !r.enabled || !/^\d\d:\d\d$/.test(r.time||'')) return;
-    const days = Array.isArray(r.days) && r.days.length ? r.days.map(Number) : [0,1,2,3,4,5,6];
-    const [h,m] = r.time.split(':').map(Number);
-    const at = h*60+m;
-    let mins = -1, day = null;
-    if(days.includes(now.weekday) && now.minutes >= at){ mins = now.minutes - at; day = now.date; }
-    else if(days.includes(yest.weekday) && now.minutes + 1440 - at < RICO_LATE_WINDOW_MIN){ mins = now.minutes + 1440 - at; day = yest.date; }
-    if(mins < RICO_LATE_AFTER_MIN) return;
-    /* A reminder set up after its time had passed starts next time (same rule as the server). */
-    if(r.updatedAt && Date.parse(`${day}T${r.time}:00+03:00`) + 60000 < Date.parse(r.updatedAt)) return;
-    const sent = sentOn[day].has(s.id) || (day === yest.date && sentOn[now.date].has(s.id));
-    if(!sent) late.push({supplierId:s.id, name:s.name, time:r.time, mins});
-  });
-  return late;
-}
-
 /* ---------- Rendering ---------- */
 function ricoGreeting(){
   const h = +new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',hour:'2-digit',hourCycle:'h23'}).format(new Date());
@@ -666,7 +638,7 @@ function ricoStarterChips(){
   ];
   if(isRozha()) return [
     ...shift,
-    ['', q.ownDue, 'late'],
+
     ...(receipts ? [['', q.ownSpend, 'reports'], ['', q.ownPrices, 'price'], ['', q.ownInvoices, 'history']] : []),
     ...(stock ? [['', q.ownLow, 'stock']] : []),
     ...(receipts || stock ? [['', q.ownNeeds, 'needs']] : []),
@@ -677,10 +649,10 @@ function ricoStarterChips(){
   return [
     ...shift,
     ...(past ? [['prepare_order', q.ordPrepare, 'order']] : []),
-    ['', q.ordToday, 'late'],
+
     ['', q.ordLow, 'stock'],
     ...(past ? [['check_order', q.ordCheck, 'check'], ['last_order', q.ordLast, 'history']] : []),
-    ['late_orders', q.ordLate, 'late'],
+
     ...(canDo('catalog') ? [['add_item', q.ordAdd, 'add']] : []),
   ];
 }
@@ -1642,12 +1614,14 @@ function attachAssistantEvents(){
     });
     input.addEventListener('focus', ()=>document.body.classList.add('rico-composing'));
     // Leaving the box gives the page more room at the bottom: stay at the newest message if we were there.
-    input.addEventListener('blur', ()=>setTimeout(()=>{ const near = ricoNearBottom(); document.body.classList.remove('rico-composing'); if(near && rico.messages.length) ricoScroll(false); }, 120));
+    input.addEventListener('blur', ()=>setTimeout(()=>{ if(document.activeElement?.id==='ricoInput') return; const near = ricoNearBottom(); document.body.classList.remove('rico-composing'); if(near && rico.messages.length) ricoScroll(false); }, 120));
     const draft = ricoReadDraft(); if(draft && !input.value){ input.value = draft; grow(); }
     const draftAccount = state.account;
     input.addEventListener('input', ()=>{ if(state.account === draftAccount) lset(ricoDraftKey(draftAccount), input.value || null); });
   }
   document.getElementById('ricoAttachBtn')?.addEventListener('click', ricoPickPhoto);
+  // Keep the composer in place between press and release while typing.
+  document.getElementById('ricoToolsBtn')?.addEventListener('mousedown',e=>{ if(document.activeElement===input) e.preventDefault(); });
   document.getElementById('ricoToolsBtn')?.addEventListener('click', ()=>ricoTM?.mode === 'menu' ? ricoCloseTools() : ricoOpenTools('menu'));
   ricoTM = null;
   ricoRepaintPhoto(); ricoRepaintTools();

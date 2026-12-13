@@ -444,10 +444,15 @@ function reportActivity(d){
     : (d.byWeekday || []).map((n, day)=>({n, label:weekdayName(day).slice(0, 3), tip:weekdayName(day) + ': ' + reportCount(n)}));
   if(!cols.some(c=>c.n > 0)) return '';
   const max = Math.max(...cols.map(c=>c.n)), many = cols.length > 10;
+  const selected = d.live ? cols.length-1 : cols.findIndex(c=>c.n===max);
   const axis = many ? [cols[0], cols[Math.floor((cols.length - 1) / 2)], cols.at(-1)].map(c=>`<span>${esc(c.label)}</span>`).join('') : '';
   return `<section class="report-overview-panel report-overview-activity" aria-labelledby="reportActivityTitle"><h3 id="reportActivityTitle">${esc(t('reportActivity'))}</h3>
     <p class="report-overview-caption">${esc(t(d.live ? 'reportEachDay' : 'reportByWeekday'))}</p>
+    <output class="rp-readout">${esc(cols[selected].tip)}</output>
+    <div class="rp-chart">
     <ul class="rp-cols${many ? ' many' : ''}" role="list">${cols.map(c=>`<li class="${c.n ? '' : 'zero'}${c.now ? ' now' : ''}" title="${esc(c.tip)}"><span class="sr-only">${esc(c.tip)}</span><i aria-hidden="true" style="--h:${c.n ? Math.max(8, Math.round(c.n / max * 100)) : 4}%">${!many && c.n ? `<b>${esc(reportCount(c.n))}</b>` : ''}</i>${many ? '' : `<small aria-hidden="true">${esc(c.label)}</small>`}</li>`).join('')}</ul>
+    <input type="range" min="0" max="${cols.length-1}" value="${selected}" aria-label="${esc(t('reportActivity'))}" aria-valuetext="${esc(cols[selected].tip)}">
+    </div>
     ${many ? `<div class="rp-axis" aria-hidden="true">${axis}</div>` : ''}
   </section>`;
 }
@@ -499,7 +504,7 @@ function openReportSheet(opener = document.activeElement){
     if(e.defaultPrevented) return;
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
     else if(e.key === 'Tab'){
-      const focus = [...layer.querySelectorAll('button:not(:disabled), select:not(:disabled), summary')];
+      const focus = [...layer.querySelectorAll('button:not(:disabled), select:not(:disabled), input[type=range], summary')];
       const edge = e.shiftKey ? focus[0] : focus.at(-1);
       if(!layer.contains(document.activeElement) || document.activeElement === edge){
         e.preventDefault();
@@ -541,6 +546,18 @@ function openReportSheet(opener = document.activeElement){
       ${canDo('exports') && (d.live || d.past) ? `<footer class="report-overview-footer">
         <p>${esc(t('reportExportTitle'))}</p><div class="form-actions">${d.live ? `<button type="button" class="btn btn-primary" data-report-file="excel">${ICON_SHEET} ${esc(t('reportExcel'))}</button>` : ''}<button type="button" class="btn ${d.live ? 'btn-ghost' : 'btn-primary'}" data-report-file="pdf">${NAV_ICONS.record} ${esc(t('reportPrint'))}</button></div></footer>` : ''}
     </div>`;
+    const slider = layer.querySelector('.rp-chart input');
+    if(slider){
+      const bars = layer.querySelectorAll('.rp-cols li');
+      slider.oninput = ()=>{
+        const bar = bars[Number(slider.value)];
+        layer.querySelector('.rp-cols .selected')?.classList.remove('selected');
+        bar.classList.add('selected');
+        layer.querySelector('.rp-readout').textContent = bar.title;
+        slider.setAttribute('aria-valuetext',bar.title);
+      };
+      slider.oninput();
+    }
     layer.querySelector('[data-report-close]').onclick = close;
     layer.querySelector('[data-report-period]').onchange = e=>{ reportKey = e.currentTarget.value; paint(); layer.querySelector('[data-report-period]').focus({preventScroll:true}); };
     layer.querySelectorAll('[data-report-file]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
@@ -549,7 +566,11 @@ function openReportSheet(opener = document.activeElement){
     }));
   };
   paint();
-  requestAnimationFrame(()=>{ layer.classList.add('in'); layer.querySelector('[data-report-close]').focus({preventScroll:true}); });
+  requestAnimationFrame(()=>{
+    if(!layer.isConnected || layer.classList.contains('out')) return;
+    layer.classList.add('in');
+    if(!layer.contains(document.activeElement)) layer.querySelector('[data-report-close]').focus({preventScroll:true});
+  });
 }
 /* ---------- Undo a just-sent order (Rozh's own, for 15 minutes) ---------- */
 const UNDO_MS = 15 * 60 * 1000;

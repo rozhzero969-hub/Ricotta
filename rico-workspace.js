@@ -96,6 +96,10 @@ function shiftAvailable(item,zone,moves){
   const drafts=tfDrafted(item,zone,null,moves).reduce((sum,row)=>sum+row.base,0);
   return Math.max(0,measured-drafts-tfTakenElsewhere(item,zone,null,moves));
 }
+const shiftWord=(en,ku,ar)=>state.lang==='ku'?ku:state.lang==='ar'?ar:en;
+const shiftWhen=at=>Number.isFinite(Date.parse(at))?formatIraqDateTime(at,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+const shiftQty=(q,u)=>`<bdi>${esc(ricoNum(q))} ${esc(u)}</bdi>`;
+const shiftRow=(label,value,small='',tone='')=>`<div class="sh-result ${tone}"><div><strong dir="auto">${esc(label)}</strong><small>${esc(small)}</small></div><b>${value}</b></div>`;
 function shiftStockTrace(item,zone,start,stockAt,measured,receipts,moves){
   const history=[];
   const from=Date.parse(start?.updated_at), to=new Date(stockAt).getTime();
@@ -104,30 +108,43 @@ function shiftStockTrace(item,zone,start,stockAt,measured,receipts,moves){
     if(record.mode==='practice')return;
     for(const line of record.lines || []){
       if(line.item!==item.name)continue;
-      history.push({at,text:description+' · '+line.qty+' '+line.unit});
+      history.push({at,dir,description,qty:line.qty,unit:line.unit});
       if(Date.parse(at)>from && Date.parse(at)<=to && balance!==null){
         const factor=RC().factor(item,line.unit);
         balance=factor>0 && Number.isFinite(line.qty)?balance+dir*line.qty*factor:null;
       }
     }
   };
-  for(const r of receipts || [])if(r.zone===zone && r.status==='saved')append(r,r.savedAt,1,'Receipt #'+r.invoice);
+  for(const r of receipts || [])if(r.zone===zone && r.status==='saved')append(r,r.savedAt,1,shiftWord('Received','وەرگیرا','استلام')+' #'+(r.invoice || '—'));
   for(const r of moves || [])if(r.status==='moved' && (r.from===zone || r.to===zone))append(r,r.movedAt,r.to===zone?1:-1,r.from+' → '+r.to);
   const current=balance!==null && to>=from && measured!=null;
-  return [zone+' · '+(measured??'Unknown')+' '+item.base,stockAt?'Stock read '+stockAt:'',
-    start?'Last physical count · '+start.data.quantity+' '+start.data.unit+' · '+start.updated_at:'No saved physical count',
-    ...history.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).map(h=>h.at+' · '+h.text),
-    current?'Count plus known movements · '+ricoNum(balance)+' '+item.base+' · difference from recorded stock '+ricoNum(measured-balance):'',
-    'Includes available Ricotta Orders records. Waste, adjustments and other unrecorded movements may explain a difference.'].filter(Boolean).join('\n');
+  const w=shiftWord;
+  const delta=current?Math.round((measured-balance)*1000)/1000:null;
+  const summary=measured==null?w('Stock unknown','بڕ نادیارە','الرصيد غير معروف'):shiftQty(measured,item.base);
+  const list=history.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).map(h=>shiftRow(h.description,(h.dir>0?'+':'−')+shiftQty(h.qty,h.unit),shiftWhen(h.at),h.dir>0?'positive':'')).join('');
+  return `<div class="sh-stock"><span dir="auto">${esc(item.name)} · ${esc(zone)}</span><strong>${summary}</strong><small>${esc(shiftWhen(stockAt))}</small></div>
+    ${start?shiftRow(w('Last physical count','دوا ژماردن','آخر جرد'),shiftQty(start.data.quantity,start.data.unit),shiftWhen(start.updated_at)):`<p>${w('Save a physical count to compare stock.','ژماردنێک تۆمار بکە بۆ بەراورد.','احفظ جرداً لمقارنة الرصيد.')}</p>`}
+    ${current?shiftRow(w('Expected after movements','دوای گواستنەوە','المتوقع بعد الحركات'),shiftQty(balance,item.base))+shiftRow(delta===0?w('Matches the count','یەکسانە','متطابق'):delta<0?w('Less than expected','کەمتر لە چاوەڕوانکراو','أقل من المتوقع'):w('More than expected','زیاتر لە چاوەڕوانکراو','أكثر من المتوقع'),shiftQty(Math.abs(delta),item.base),'',delta?'warn':'positive'):''}
+    <h3>${w('Recorded movements','جوڵە تۆمارکراوەکان','الحركات المسجّلة')}</h3>
+    ${list||w('No movements found','هیچ جوڵەیەک نییە','لا توجد حركات')}
+    <p>${w('Only accessible receipts and transfers are included. Waste and other adjustments may change the balance.','تەنها وەسڵ و گواستنەوەی بەردەست. لەناوچوون کاریگەری هەیە.','يشمل الإيصالات والتحويلات المتاحة فقط. قد يؤثر الهدر والتعديلات الأخرى على الرصيد.')}</p>`;
 }
 async function openShiftWorkspace(mode=1, shortage=null){
   const modes=shiftModes();
   if(!modes.length) return;
   if(!modes.includes(mode)) mode=modes[0];
-  const {el,close}=openKitchenSheet('shift-sheet',`<header><strong>${esc(shiftName(0))}</strong><button type="button" class="btn" data-close aria-label="${esc(t('done'))}">×</button></header><nav>${modes.map(i=>`<button data-mode="${i}">${esc(shiftName(i))}</button>`).join('')}</nav><section class="shift-body"></section>`,shiftName(0));
+  const w=shiftWord;
+  const icons=['','history','order','stock','reports','late','check'];
+  const hints=['',w('See what came in, what went out and what’s left.','هاتن و چوون و ماوە ببینە.','راجع الوارد والصادر والرصيد.'),
+    w('Add dishes to see what you need. Choose a destination to draft shortages from Main Storage.','خواردن زیاد بکە و شوێنی مەبەست دیاری بکە.','أضف الأطباق وحدد الوجهة لتحضير مسودة بالنواقص من المخزن الرئيسي.'),
+    w('Record what you counted. This does not change inventory.','ژماردنەکە کۆگا ناگۆڕێت.','سجّل الكمية الفعلية دون تغيير المخزون.'),
+    w('Scan or enter a barcode. Link a package only if it’s new.','بارکۆد بخوێنەوە یان بینووسە.','امسح الرمز أو اكتبه. اربطه فقط إذا كان جديداً.'),
+    w('Review order windows in Baghdad time.','کاتەکان بە کاتی بەغدا.','راجع المواعيد بتوقيت بغداد.'),
+    w('Track missing items until they arrive.','کاڵای کەم بەدواداچوون بکە.','تابع النواقص حتى وصولها.')];
+  const {el,close}=openKitchenSheet('shift-sheet',`<header><strong>${esc(shiftName(0))}</strong><button type="button" class="btn" data-close aria-label="${esc(t('done'))}">×</button></header><nav>${modes.map(i=>`<button type="button" data-mode="${i}">${RICO_TILE_ICONS[icons[i]]}<span>${esc(shiftName(i))}</span></button>`).join('')}</nav><section class="shift-body"></section>`,shiftName(0));
   el.querySelector('[data-close]').onclick=()=>close();
   const area=el.querySelector('.shift-body'), account=state.account;
-  const active=()=>el.isConnected && state.account===account;
+  const active=()=>el.isConnected && !el.classList.contains("out") && state.account===account;
   const cache=new Map();
   const load=async path=>{
     if(!cache.has(path)) cache.set(path,api(path,{quiet:true}).then(r=>{if(!r.ok) throw Error(t('loadFailed'));return r.data;}).catch(e=>{cache.delete(path);throw e;}));
@@ -155,6 +172,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
     if(busy || !active()) return;
     cleanup();cleanup=()=>{};mode=i;const seq=++epoch;
     el.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===i)));
+    area.scrollTop=0;
     area.innerHTML=loadingLines(3);
     try{
       const [records,stock,moves,book]=await Promise.all([i===2?{rows:[]}:load('rico/shift'),i<=4 && i!==2?load('stock'):null,(i===1||i===2||i===3||i===4)&&canOpen('transfers')?load('transfers'):null,i===2?load('recipes'):null]);
@@ -163,14 +181,14 @@ async function openShiftWorkspace(mode=1, shortage=null){
       const items=moves?.catalog?.titems || stock?.items || [], zones=moves?.catalog?.zones || ['Main Storage'];
       if(!zones.includes(zone))zone=zones[0];
       const itemField=field('Item',`<input list="shiftItems" name="item" value="${esc(picked)}" required><datalist id="shiftItems">${options(items.map(x=>x.name))}</datalist>`);
-      const zoneField=field('Storage',`<select name="zone">${options(zones,zone)}</select>`);
+      const zoneField=field('Storage',`<select data-native name="zone">${options(zones,zone)}</select>`);
       const buttons=(...names)=>names.map(([id,label])=>`<button type="button" class="btn" data-act="${id}">${esc(shiftText(label))}</button>`).join('');
       let body='';
       if(i===1)body=itemField+zoneField+buttons(['inspect','Trace stock']);
-      if(i===2)body=field('Dish',`<select name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
+      if(i===2)body=field('Dish',`<select data-native name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
       if(i===3)body=itemField+zoneField+field('Quantity in base units',input('qty','number'))+buttons(['voice','Dictate count'],['count','Save physical count'])+byKind('count').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,12).map(r=>`<p>${esc(r.data.zone)} · ${esc(r.data.item)} · ${esc(String(r.data.quantity))} ${esc(r.data.unit)}</p>`).join('');
       if(i===4)body=field('Barcode',input('code'))+buttons(['camera','Scan with camera'],['lookup','Look up code'])+itemField+field('Package unit',input('unit'))+field('Base units per package',input('factor','number',1))+buttons(['link','Link barcode']);
-      if(i===5)body=field('Supplier',`<select name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+`<fieldset class="shift-days"><legend>${esc(shiftText('Order days'))}</legend>${[0,1,2,3,4,5,6].map(d=>`<label class="shift-day"><input type="checkbox" name="day" value="${d}" checked><span>${esc(formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'}))}</span></label>`).join('')}</fieldset>`+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.map(d=>formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'})).join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
+      if(i===5)body=field('Supplier',`<select data-native name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+`<fieldset class="shift-days"><legend>${esc(shiftText('Order days'))}</legend>${[0,1,2,3,4,5,6].map(d=>`<label class="shift-day"><input type="checkbox" name="day" value="${d}" checked><span>${esc(formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'}))}</span></label>`).join('')}</fieldset>`+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.map(d=>formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'})).join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
       if(i===6){
         const today=erbilNow().date;
         const follows=byKind('follow').sort((a,b)=>(a.data.due || '9999').localeCompare(b.data.due || '9999'));
@@ -183,7 +201,25 @@ async function openShiftWorkspace(mode=1, shortage=null){
             `<span>${esc(shiftText('Resolved'))}</span><button class="btn" data-reopen="${id}">${esc(shiftText('Reopen'))}</button>`)+'</article>';
         }
       }
-      area.innerHTML=`<h2>${esc(shiftName(i))}</h2><div class="shift-fields">${body}</div><output aria-live="polite"></output>`;
+      area.innerHTML=`<h2>${esc(shiftName(i))}</h2><p class="sh-hint">${hints[i]}</p><div class="shift-fields">${body}</div><output aria-live="polite"></output>`;
+      if(i===2){
+        const draft=area.querySelector('[data-act=draft]');
+        area.appendChild(draft);
+        draft.disabled=true;
+        const storage=area.querySelector('[name=zone]');
+        storage.onchange=()=>{zone=storage.value;calculate();};
+        calculate();
+      }
+      if(i===5){
+        const supplier=area.querySelector('[name=supplier]');
+        supplier.onchange=()=>{
+          const data=byKind('cutoff').find(r=>r.data.supplier===supplier.value)?.data;
+          area.querySelector('[name=time]').value=data?.time || '16:00';
+          area.querySelector('[name=lead]').value=data?.lead ?? 1;
+          area.querySelectorAll('[name=day]').forEach(x=>x.checked=!data || data.days.includes(+x.value));
+        };
+        supplier.onchange();
+      }
       if(i===6 && shortage){
         for(const [key,v] of Object.entries({supplier:shortage.supplier,name:shortage.item,source:shortage.source,qty:shortage.quantity,unit:shortage.unit}))area.querySelector('[name="'+key+'"]').value=v ?? '';
       }
@@ -195,29 +231,8 @@ async function openShiftWorkspace(mode=1, shortage=null){
           return [r.data.supplier,r.data.time,now.minutes>=h*60+m?shiftText('Cutoff passed'):shiftText('Order window open'),supplier && sentToSupplierToday(supplier.id)?shiftText('Order already sent today'):'',needs.map(it=>it.name).join(', ')].filter(Boolean).join(' · ');
         }).join('\n');
       }
-      area.onclick=async e=>{
-        const button=e.target.closest('button');if(!button || busy)return;
-        busy=true;
-        try{
-          const act=button.dataset.act, item=items.find(x=>x.name===area.querySelector('[name=item]')?.value.trim());
-          zone=area.querySelector('[name=zone]')?.value || zone;
-          if(item)picked=item.name;
-          if(['inspect','count','link'].includes(act)&&!item)throw Error(shiftText('Choose a matching stock item.'));
-          if(act==='inspect'){
-            const s=stock.items.find(x=>x.name===item.name);
-            const available=item.stock?.[zone] ?? (zone==='Main Storage' && s?.inMain?s.main:null);
-            const counts=byKind('count').filter(r=>r.data.item===item.name && r.data.zone===zone).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
-            const receipts=canOpen('receipts')?await load('receipts'):null;
-            if(active())output().textContent=shiftStockTrace(item,zone,counts[0],stock.at,available,receipts?.receipts,moves?.transfers);
-          }
-          if(act==='plan' || act==='reset'){
-            const currentMoves=await load('transfers');
-            if(act==='reset')plan=[];
-            else{
-              const portion=number('portions');if(!Number.isSafeInteger(portion)||portion<1||portion>100000)throw Error(shiftText('Enter a whole number of portions.'));
-              const dish=book.recipes.find(r=>r.id===val('dish'));if(!dish)throw Error(shiftText('Choose a dish.'));
-              plan.push({dish,portion});
-            }
+      function calculate(){
+        const currentMoves=moves;
             const ctx=RC().context({ingredients:book.ingredients,titems:items,units:book.units,prices:book.prices});
             const needs=new Map(),unknown=[];
             for(const {dish,portion} of plan){
@@ -229,29 +244,70 @@ async function openShiftWorkspace(mode=1, shortage=null){
               }
             }
             draftLines=[];draftId=null;planZone=zone;
-            output().textContent=[...plan.map(p=>p.dish.name+' × '+p.portion),...Array.from(needs,([name,need])=>{
-              const it=ctx.titem(name),available=shiftAvailable(it,zone,currentMoves);
-              const gap=available==null?0:Math.max(0,need-available);
-              if(gap>0 && zone!=='Main Storage' && shiftAvailable(it,'Main Storage',currentMoves)>=Math.ceil(gap*1000)/1000)draftLines.push({item:name,qty:Math.ceil(gap*1000)/1000,unit:it.base});
-              return name+' · need '+ricoNum(need)+' '+it.base+' · '+(available==null?'stock unknown':zone+' '+ricoNum(available)+' · short '+ricoNum(Math.max(0,need-available)));
-            }),...unknown.map(n=>n+' · stock or conversion unknown')].join('\n');
-            area.querySelector('[data-act=draft]').disabled=!draftLines.length;
+        const dishes=plan.map(({dish,portion},index)=>shiftRow(dish.name,`× ${portion} <button type="button" class="sh-remove" data-remove="${index}" aria-label="${esc(t('delete'))}">${ICON_CLOSE_SM}</button>`)).join('');
+        const ingredients=Array.from(needs,([name,need])=>{
+          const it=ctx.titem(name);
+          if(!it){unknown.push(name);return '';}
+          const available=shiftAvailable(it,zone,currentMoves);
+          const gap=available==null?null:Math.max(0,Math.ceil((need-available-1e-9)*1000)/1000);
+          const eligible=gap>0 && zone!=='Main Storage' && shiftAvailable(it,'Main Storage',currentMoves)>=gap;
+          if(eligible)draftLines.push({item:name,qty:gap,unit:it.base});
+          const detail=w('Need','پێویست','المطلوب')+' '+ricoNum(need)+' '+it.base+(available==null?'':' · '+w('Available','بەردەست','المتاح')+' '+ricoNum(available)+' '+it.base);
+          const status=gap===null?w('Unknown','نادیار','غير معروف'):gap===0?w('Enough','بەسە','يكفي'):w('Short','کەمە','ينقص')+' '+shiftQty(gap,it.base);
+          return shiftRow(name,status,detail,gap?'warn':'');
+        }).join('');
+        output().innerHTML=plan.length?dishes+`<h3>${w('Ingredients','پێکهاتەکان','المكونات')}</h3>`+ingredients+unknown.map(n=>shiftRow(n,w('Check recipe','پشکنین','راجع الوصفة'))).join(''):'';
+        const draft=area.querySelector('[data-act=draft]');
+        draft.disabled=!draftLines.length;
+        draft.hidden=!draftLines.length;
+        if(draftLines.length)output().insertAdjacentHTML('beforeend',`<h3>${esc(shiftText('Draft transfer from Main'))} → ${esc(zone)}</h3>`+draftLines.map(l=>shiftRow(l.item,shiftQty(l.qty,l.unit))).join(''));
+        area.querySelector('[data-act=reset]').disabled=!plan.length;
+      }
+      area.onclick=async e=>{
+        const button=e.target.closest('button');if(!button || busy)return;
+        busy=true;
+        try{
+          const act=button.dataset.act, item=items.find(x=>x.name===area.querySelector('[name=item]')?.value.trim());
+          zone=area.querySelector('[name=zone]')?.value || zone;
+          if(item)picked=item.name;
+          if(['inspect','count','link'].includes(act)&&!item)throw Error(shiftText('Choose a matching stock item.'));
+          if(act==='inspect'){
+            const s=stock.items.find(x=>x.name===item.name);
+            const available=tfSourceStock(item,zone) ?? (zone==='Main Storage' && s?.inMain?s.main:null);
+            const counts=byKind('count').filter(r=>r.data.item===item.name && r.data.zone===zone).sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
+            const receipts=canOpen('receipts')?await load('receipts'):null;
+            if(active())output().innerHTML=shiftStockTrace(item,zone,counts[0],moves?.catalog?.at || stock.at,available,receipts?.receipts,moves?.transfers);
+          }
+          if(button.hasAttribute('data-remove')){
+            plan.splice(Number(button.dataset.remove),1);calculate();
+          }
+          if(act==='plan' || act==='reset'){
+            if(act==='reset')plan=[];
+            else{
+              const portion=number('portions');if(!Number.isSafeInteger(portion)||portion<1||portion>100000)throw Error(shiftText('Enter a whole number of portions.'));
+              const dish=book.recipes.find(r=>r.id===val('dish'));if(!dish)throw Error(shiftText('Choose a dish.'));
+              plan.push({dish,portion});
+            }
+            calculate();
           }
           if(act==='draft'){
             if(!draftLines.length || planZone!==zone)throw Error(shiftText('Calculate the plan for this storage first. Main must have stock for a shortage.'));
+            const storage=area.querySelector('[name=zone]');
+            storage.disabled=true;button.disabled=true;
             const latest=await api('transfers',{quiet:true});
             if(!latest.ok || !active())throw Error(t('loadFailed'));
             const snapshot=latest.data;
             for(const line of draftLines){
               const raw=snapshot.catalog?.titems?.find(it=>it.name===line.item);
-              if(!raw || (shiftAvailable(raw,'Main Storage',{...snapshot,transfers:snapshot.transfers?.filter(r=>r.id!==draftId)}) ?? -1)<line.qty)throw Error(shiftText('Main stock changed. Review the plan again.'));
+              if(!raw || raw.base!==line.unit || shiftAvailable(raw,zone,snapshot)!==shiftAvailable(items.find(x=>x.name===line.item),zone,moves) || (shiftAvailable(raw,'Main Storage',{...snapshot,transfers:snapshot.transfers?.filter(r=>r.id!==draftId)}) ?? -1)<line.qty)throw Error(shiftText('Main stock changed. Review the plan again.'));
             }
             draftId ||= crypto.randomUUID();
             const res=await api('transfers/'+draftId,{method:'PUT',body:{createOnly:true,from:'Main Storage',to:zone,lines:draftLines}});
             if(!res.ok)throw Error(t('saveFailed'));
             output().textContent=shiftText('Draft saved')+' · '+draftLines.map(l=>l.item+' '+l.qty+' '+l.unit).join(', ');
-            button.disabled=true;tf.stale=true;cache.delete('transfers');
+            button.hidden=true;area.querySelector('[data-act=reset]').disabled=true;tf.stale=true;cache.delete('transfers');
             plan=[];draftLines=[];draftId=null;planZone=null;
+            await load('transfers').then(data=>Object.assign(moves,data)).catch(()=>{});
           }
           if(act==='voice'){
             const Speech=window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -272,10 +328,13 @@ async function openShiftWorkspace(mode=1, shortage=null){
           if(act==='camera'){
             if(!navigator.mediaDevices?.getUserMedia)throw Error(shiftText('Type the barcode or use a connected scanner on this device.'));
             const detector=await shiftCameraDecoder(),video=document.createElement('video');video.muted=true;video.playsInline=true;
+            if(!active())return;
             const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
             const stop=()=>{stream.getTracks().forEach(track=>track.stop());video.remove();};cleanup=stop;
             try{
-              video.srcObject=stream;area.appendChild(video);await video.play();
+              if(!active())return;
+              video.srcObject=stream;area.prepend(video);area.scrollTop=0;await video.play();
+              if(!active())return;
               area.querySelector('[name=code]').value='';
               const until=Date.now()+20000;
               while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;break;}await new Promise(resolve=>setTimeout(resolve,180));}
@@ -312,7 +371,16 @@ async function openShiftWorkspace(mode=1, shortage=null){
             if(!(qty>0 && qty<=r.data.remaining))throw Error(shiftText('Enter the amount received, up to the outstanding quantity.'));
             await save('follow',r.id,{...r.data,remaining:r.data.remaining-qty,lastReceived:qty},r);busy=false;await draw(i);
           }
-        }catch(err){if(active() && output())output().textContent=err.message;}finally{busy=false;}
+          if(active() && seq===epoch && output()?.textContent && ['plan','inspect','count','draft','link'].includes(act)){
+            output().scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+          }
+        }catch(err){if(active() && output()){output().textContent=err.message;output().scrollIntoView({block:'nearest'});}}finally{
+          if(button.dataset.act==='draft' && active() && seq===epoch){
+            area.querySelector('[name=zone]').disabled=false;
+            button.disabled=!draftLines.length;
+          }
+          busy=false;
+        }
       };
     }catch(err){if(active()&&seq===epoch)area.textContent=err.message;}
   }

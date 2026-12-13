@@ -169,7 +169,10 @@ export async function peopleRoute(c: Ctx, M: string, path: string, b: any): Prom
     if (checked.error) return fail(checked.error, checked.error === "load_failed" ? 503 : 400);
     const note = clean(b?.note, 300) || null;
     const { data, error } = await db.from("app_order_links").insert({ from_account: account, lines: checked.lines, note }).select("*").single();
-    return error ? fail("save_failed", 503) : json(toLink(data));
+    if (error) return fail("save_failed", 503);
+    const candidates = PEOPLE.filter(id => id !== account && checked.lines!.length <= 40);
+    const roles = await Promise.all(candidates.map(id => personRoles(db, id)));
+    return json({ ...toLink(data), recipients: candidates.filter((_, i) => roles[i]?.order) });
   }
   const ol = /^order-links\/([0-9a-f-]{36})$/.exec(path);
   if (M === "GET" && ol) {

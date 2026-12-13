@@ -196,6 +196,10 @@ function createModal(root, html, {role = 'dialog', cancelValue, onCancel} = {}) 
     if (!keepVisible) await closeModal(overlay);
     resolve(value);
   };
+  if(root.id === 'modalRoot' && document.querySelector('.sel-sheet:not(.out)')){
+    dialog.overSheet = true;
+    overlay.classList.add('over-sheet');
+  }
   dialog.promise = promise;
   root.appendChild(overlay);
   modalDialogs.push(dialog);

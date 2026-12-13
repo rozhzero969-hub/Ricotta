@@ -300,13 +300,11 @@ async function overdueTick() {
     if (sentSince(s.date, s.id)) continue;
     // The time on the 12-hour clock, in each language's AM/PM words (Erbil reads 3:30 PM, not 15:30).
     const name = String(s.name).slice(0, 60), at = clock12(s.reminder.time);
-    const said = await saysOnce(`overdue|${s.id}|${s.date}`, "overdue", s.id, () => ricoSays("overdue", `overdue|${s.id}|${s.date}`, {
-      en: () => `${iso(name)}: not sent yet, due at ${iso(at.en)}.`,
-      ku: () => `${iso(name)}: هێشتا نەنێردراوە، کاتەکەی ${iso(at.ku)} بوو.`,
-      ar: () => `${iso(name)}: لم يُرسل بعد، موعده ${iso(at.ar)}.`,
-    }, { supplierId: String(s.id), title: name, push: {
-      en: `Not sent yet, due at ${at.en}.`, ku: `هێشتا نەنێردراوە، کاتەکەی ${iso(at.ku)} بوو.`, ar: `لم يُرسل بعد، موعده ${iso(at.ar)}.`,
-    } }));
+    const allowed = await orderAccounts();
+    const said = await saysOnce(`overdue|${s.id}|${s.date}`, "overdue", s.id, () => sendReminder(lang => ({
+      title:name, kind:"supplier", supplierId:String(s.id), tag:`ricotta-overdue-${s.id}-${s.date}`,
+      body:lang==="ar" ? `لم يُرسل بعد، موعده ${iso(at.ar)}.` : lang==="ku" ? `هێشتا نەنێردراوە، کاتەکەی ${iso(at.ku)} بوو.` : `Not sent yet, due at ${at.en}.`,
+    }), allowed));
     if (said) out.push({ supplier: name, ...said });
   }
   return out;

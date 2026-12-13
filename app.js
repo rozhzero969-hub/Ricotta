@@ -1085,9 +1085,9 @@ function render(){
 function updateRicoBadge(){
   const btn = document.getElementById('ricoTopBtn');
   if(!btn) return;
-  const late = ricoLateOrders().length, unread = ricoUnread();
-  btn.querySelector('.rico-badge').hidden = !(late || unread);
-  btn.setAttribute('aria-label', late ? t('ricoNavLate')(late) : unread ? t('ricoNavUnread') : t('ricoName'));
+  const unread = ricoUnread();
+  btn.querySelector('.rico-badge').hidden = !unread;
+  btn.setAttribute('aria-label', unread ? t('ricoNavUnread') : t('ricoName'));
 }
 setInterval(()=>{ if(state.account && isVisible()) updateRicoBadge(); }, 60000);
 /* Rico answers what just happened: the pill gives one small bounce and its sparkle a quick turn (a small
@@ -2215,6 +2215,8 @@ function openAccountSheet(){
   const sheet = openKitchenSheet('account-sheet', `
     <button type="button" class="account-head" id="profileOpen" aria-label="${esc(t('pfTitle'))}"><span class="account-mono${typeof personPhoto === 'function' && personPhoto(state.account) ? ' has-photo' : ''}" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><div><b dir="auto">${esc(accountLabel(state.account))}</b><small>${esc(t('pfOpen'))}</small></div><i class="sheet-chevron" aria-hidden="true"></i></button>
     <div class="sheet-group">
+      ${canOpen('order') ? `<button type="button" class="sheet-row" id="olOpen">${ICON_LINK}<span>${esc(t('olOpen'))}</span>${chevron}</button>` : ''}
+      <button type="button" class="sheet-row" id="teamOpen">${NAV_ICONS.manage}<span>${esc(t('pfTeam'))}</span>${chevron}</button>
       <button type="button" class="sheet-row" id="langBtn" aria-haspopup="dialog">${ICON_GLOBE}<span>${esc(t('language'))}</span><em>${esc(LANG_NAMES[state.lang])}</em>${chevron}</button>
       ${canOpen('settings') ? `<button type="button" class="sheet-row" data-account-go="settings">${NAV_ICONS.settings || ''}<span>${esc(t('settings'))}</span>${chevron}</button>` : ''}
       <button type="button" class="sheet-row" id="newsBtn">${ICON_SPARKLE}<span>${esc(t('whatsNew'))}</span>${newsUnread() ? '<i class="news-dot" aria-hidden="true"></i>' : ''}${chevron}</button>
@@ -2222,6 +2224,8 @@ function openAccountSheet(){
     </div>
     <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(t('logout'))}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
   const el = sheet.el;
+  el.querySelector('#olOpen')?.addEventListener('click', ()=>{ sheet.close(); pasteOrderLink(); });
+  el.querySelector('#teamOpen').onclick = ()=>{ sheet.close(); openTeam(); };
   el.querySelector('#langBtn').onclick = ()=>{ sheet.close(); openLangMenu(document.getElementById('accountBtn')); };
   el.querySelector('[data-account-go]')?.addEventListener('click', ()=>{ sheet.close(); goView('settings'); });
   el.querySelector('#logoutBtn').onclick = ()=>{ sheet.close(); doLogout(); };
@@ -2368,7 +2372,7 @@ function renderLogin(){
   return `
   <div class="login-wrap">
     <section class="login-map login-hero" id="loginMap" aria-label="Ricotta">
-      <i class="hero-ring hero-ring-a" aria-hidden="true"></i><i class="hero-ring hero-ring-b" aria-hidden="true"></i>
+      <div class="login-plate" aria-hidden="true"></div>
       <div class="login-map-top">
         <p class="login-date map-glass">${date}</p>
       </div>
@@ -2388,7 +2392,7 @@ function renderLogin(){
         <h1 class="login-title">${esc(t('loginTitle'))}</h1>
         <p class="login-sub" id="pinLabel" aria-live="polite"></p>
         <div class="pin-field">
-          <div class="pin-boxes" role="img" aria-labelledby="pinLabel" aria-describedby="pinCount"><span class="sr-only" id="pinCount"></span>${'<span class="pin-box"><i></i></span>'.repeat(MAX_PIN_LEN)}</div>
+          <div class="pin-boxes" role="img" aria-labelledby="pinLabel" aria-describedby="pinCount"><span class="sr-only" id="pinCount"></span>${'<span class="pin-box"><i></i></span>'.repeat(MAX_PIN_LEN)}<span class="pin-cursor" aria-hidden="true"></span></div>
           <input class="pin-input" id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="${MAX_PIN_LEN}" aria-label="${esc(t('loginEnterPin'))}" aria-describedby="pinCount">
         </div>
         <p class="login-hint">${esc(t('loginKeysHint')).replace('Esc', '<kbd>Esc</kbd>')}</p>
@@ -2411,11 +2415,11 @@ function updateLoginFeedback(){
   const boxes = document.querySelector('.pin-boxes');
   if(!boxes) return;
   const n = state.pinBuffer.length, bad = LOGIN_ERRORS.includes(state.pinError), msg = loginMessage();
+  boxes.style.setProperty('--pin-index', Math.min(n, MAX_PIN_LEN - 1));
   boxes.classList.toggle('err', bad);
   boxes.classList.toggle('busy', state.pinBusy);
   boxes.querySelectorAll('.pin-box').forEach((box, i)=>{
     box.classList.toggle('filled', i < n);
-    box.classList.toggle('on', !state.pinBusy && !bad && i === n);
   });
   document.getElementById('pinCount').textContent = t('pinTyped')(n, MAX_PIN_LEN);
   const sub = document.getElementById('pinLabel');
@@ -2656,7 +2660,7 @@ function renderOrder(){
     <div id="orderRequests">${typeof renderOrderRequests === 'function' ? renderOrderRequests() : ''}</div>
     <div class="order-quick-actions">
       ${renderRicoOrderButton()}
-      ${weekdayOrder().length ? `<button class="quick-btn" id="dayOrderBtn">${ICON_CALENDAR}<span>${esc(t('dayOrderBtn')(formatIraqDateTime(new Date(), {weekday:'long'})))}</span></button>` : ''}
+      <button class="quick-btn" id="dayOrderBtn" aria-haspopup="dialog">${ICON_CALENDAR}<span>${esc(t('dayOrderBtn'))}</span></button>
       <button class="quick-btn clear-order-btn" id="clearOrderBtn" ${cartCount()===0?'hidden':''}>${ICON_DELETE}<span>${t('clearOrder')}</span></button>
     </div>
     ${tabsHtml}
@@ -3297,7 +3301,7 @@ function ricoSuggestionKey(sg){ return sg ? erbilNow().date+'|'+sg.supplierId : 
 function currentRicoSuggestion(){
   if(!canOpen('assistant')) return null;
   const sg = ricoSuggestion.data;
-  if(!sg || !Array.isArray(sg.lines) || !sg.lines.length) return null;
+  if(!sg || sg.due || !Array.isArray(sg.lines) || !sg.lines.length) return null;
   if(lget('ricoSuggestHidden') === ricoSuggestionKey(sg)) return null;
   const lines = sg.lines.filter(l=>state.items.some(i=>i.id===l.itemId));
   if(!lines.length || lines.every(l=>(state.cart[l.itemId]||0) >= l.qty)) return null;
