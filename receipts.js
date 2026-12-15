@@ -1146,12 +1146,21 @@ function rrMathReset(l){
   delete l.mathCost;
 }
 const RR_MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
+/* Phones, one question at a time: a line is finished with its item, unit, amount and price. */
+const rrQaDone = l=> !!(l.item && l.unit && l.qty > 0 && l.cost > 0);
+function rrQaSum(l, currency){
+  const total = globalThis.RicottaReceipts.lineTotal(l, currency);
+  return `<b dir="auto">${esc(l.item || '')}</b><span class="qa-sum-val">${esc(rrNum(l.qty, 3) + ' ' + rrUnitShow(l.unit))} · <span dir="ltr">${esc(rrMoney(total, currency))}</span></span>`;
+}
+const rrQaDetailsDone = (r, cat)=> !!(r.supplier && cat.zones.includes(r.zone) && (r.currency !== 'USD' || r.rate > 0));
+const rrQaDetailsSum = r=> `<b dir="auto">${esc(r.supplier || '')}</b><span class="qa-sum-val">${esc([r.zone, r.invoice ? '#' + r.invoice : '', r.currency].filter(Boolean).join(' · '))}</span>`;
 function renderReceiptEdit(){
   const r = rrFind(rr.id); if(!r){ rr.page = 'edit'; rr.formId = null; return renderReceipts(); }
   const cat = rr.data.catalog;
   const opt = (v, label, on)=>`<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   const c = globalThis.RicottaReceipts.check(r, cat, rrLimits(), rr.data.last);
   const usd = r.currency === 'USD', deliveryOn = !usd && (r.deliveryOn ?? r.delivery != null);
+  const typingAt = rrQaTyping();
   const lines = r.lines.map((l, i)=>{
     const item = rrItem(l.item), units = item ? globalThis.RicottaReceipts.unitOptions(item) : [];
     // A unit the item no longer has (changed in Ricotta Restaurant) is cleared, so it is picked again: put in
@@ -1161,7 +1170,10 @@ function renderReceiptEdit(){
     const typingTotal = r.math && (l.mathText != null || l.cost == null);
     // The line being typed in isn't judged until its box is left (8 on the way to 800 is not "price down").
     const warn = rr.typingLine === i ? '' : c.warnings.filter(w=>w.line === i + 1).map(w=>rrWarnText(w)).join(' ');
-    return `<div class="rr-line${warn ? ' warn' : ''}" data-line="${i}">
+    // Phones: one question at a time (qaBind). A line with a question about it stays open.
+    const qa = rrQa() ? ` qa-box${typingAt !== i && rrQaDone(l) && !warn && !l.mathError ? ' done' : ''}${l.item ? '' : ' no-item'}` : '';
+    return `<div class="rr-line${warn ? ' warn' : ''}${qa}" data-line="${i}">
+      ${qa ? qaSum(rrQaSum(l, r.currency), t('rrItem') + ' ' + (i + 1)) : ''}
       <div class="rr-field rr-f-item"><label for="rrItem${i}">${esc(t('rrItem'))} ${i + 1}</label>${rrCombo('rrItem' + i, l.item, t('rrSearchItem'), `data-l-item="${i}"`)}</div>
       <div class="rr-field rr-f-unit"><label for="rrUnit${i}">${esc(t('rrUnit'))}</label><select id="rrUnit${i}" data-l-unit="${i}" data-inline ${item ? '' : 'disabled'}>${!l.unit ? `<option value="" selected hidden>${esc(t(item ? 'rrErrUnit' : 'rrBaseUnit'))}</option>` : ''}${units.map(u=>opt(u.label, rrUnitShow(u.label), u.label === l.unit)).join('')}</select></div>
       <div class="rr-field"><label for="rrQty${i}">${esc(t('rrQty'))}</label><input id="rrQty${i}" class="rr-input rr-n" inputmode="decimal" autocomplete="off" data-l-qty="${i}" value="${esc(rrBoxText(l, 'qty'))}" placeholder="0"></div>
@@ -1177,7 +1189,7 @@ function renderReceiptEdit(){
   const paperFirst = matchMedia('(max-width:699px)').matches;
   return `<div class="rr-page rr-edit">${rrRicoBar(rr.data.helper, rr.copyAt)}
     ${paperFirst ? rrPaperCard(r) : ''}
-    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
+    <section class="rr-card${rrQa() ? ` qa-box rr-qa-details${rrQaDetailsDone(r, cat) ? ' done' : ''}` : ''}">${rrQa() ? qaSum(rrQaDetailsSum(r), t('rrDetails')) : ''}<h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
       <div class="rr-grid">
         <div class="rr-field"><label for="rrSupplier">${esc(t('rrSupplier'))}</label>${rrCombo('rrSupplier', r.supplier, t('rrSearchSupplier'))}</div>
         <div class="rr-field"><label for="rrZone">${esc(t('rrZone'))}</label><select id="rrZone">${cat.zones.includes(r.zone) ? '' : `<option value="" selected hidden>${esc(t('rrErrZone'))}</option>`}${cat.zones.map(z=>opt(z, z, z === r.zone)).join('')}</select></div>
@@ -1298,7 +1310,7 @@ function attachReceiptEdit(){
   const cat = rr.data.catalog;
   const repaint = ()=>{ const top = scrollBox().scrollTop; render(); scrollBox().scrollTop = top; };
   const changed = (redraw = false)=>{ rrSaveSoon(r); if(redraw) repaint(); else rrPaintTotals(r); };
-  const go = id=>{ const el = document.getElementById(id); if(!el) return; el.focus({preventScroll:true}); if(!el.matches('[role=combobox]')) el.select?.(); rrReveal(el); };
+  const go = id=>{ const el = document.getElementById(id); if(!el) return; el.closest('.qa-box.done')?.classList.add('open'); el.focus({preventScroll:true}); if(!el.matches('[role=combobox]')) el.select?.(); rrReveal(el); };
   const enter = (el, fn)=>{ if(el) el.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.isComposing){ e.preventDefault(); fn(); } }); };
   const firstItem = ()=>{ const i = r.lines.findIndex(l=>!l.item); return 'rrItem' + (i < 0 ? 0 : i); };
   const moneyBox = ()=> r.currency === 'USD' ? 'rrRate' : document.getElementById('rrDelivery') ? 'rrDelivery' : firstItem();
@@ -1446,6 +1458,8 @@ function attachReceiptEdit(){
     rrNewDraft(r.zone ? {zone:r.zone} : null);
   };
   document.getElementById('rrSend').onclick = ()=>rrSend(r);
+  if(rrQa()) qaBind(document.querySelector('.rr-edit'), box=>box.classList.contains('rr-qa-details') ? rrQaDetailsDone(r, rr.data.catalog) : (()=>{ const l = r.lines[+box.dataset.line]; return !!l && rrQaDone(l) && !l.mathError && !box.classList.contains('warn'); })(),
+    box=>box.classList.contains('rr-qa-details') ? rrQaDetailsSum(r) : rrQaSum(r.lines[+box.dataset.line] || {}, r.currency));
   document.getElementById('rrCheck')?.addEventListener('click', ()=>rrCheckOpen(r));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
   document.getElementById('rrKeepDraft').onclick = ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rrNewDraft({zone:r.zone}); };
@@ -2159,4 +2173,45 @@ function rrCheckOpen(r){
   el.querySelectorAll('[data-ck-close]').forEach(b=>b.onclick = ()=>close());
   el.querySelector('[data-ck-send]').onclick = ()=>{ close(); rrSend(r); };
   paint();
+}
+
+/* ---------- Phones: one question at a time (Rozh, 2026-12-15) ----------
+   Receipts and Transfers on a phone ask one thing at a time: a line asks for its item first, and its
+   amount (unit, price) only once the item is there. A finished line folds into one row (tap it to
+   change it), and so do the storages or the receipt's details once they are answered. Enter still goes
+   straight on to the next item, so many items go in quickly. Everything stays the same form underneath:
+   the same boxes, the same saving; only what is shown changes. */
+const rrQa = ()=>matchMedia('(max-width:699px)').matches;
+/* The line (its number) that has the cursor right now, or -1. */
+const rrQaTyping = ()=>{ const l = document.activeElement?.closest?.('.rr-line.qa-box'); return l ? +l.dataset.line : -1; };
+const ICON_QA_EDIT = `<svg class="qa-edit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>`;
+/* The folded row: what it says, and a pencil at the end. */
+function qaSum(inner, label){
+  return `<button type="button" class="qa-sum" data-qa-open aria-label="${esc(label)}"><span class="qa-sum-in">${inner}</span>${ICON_QA_EDIT}</button>`;
+}
+/* Opens a folded box on tap and folds it again when you leave it, if it is finished.
+   isDone(box) says whether it is; sum(box) gives the row's words again (they may have changed). */
+function qaBind(root, isDone, sum){
+  if(!root) return;
+  root.querySelectorAll('.qa-box').forEach(box=>{
+    box.querySelector(':scope > [data-qa-open]')?.addEventListener('click', ()=>{
+      box.classList.add('open');
+      const first = box.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), button.sel-btn');
+      first?.focus({preventScroll:true});
+      box.scrollIntoView({block:'nearest'});
+    });
+    // Its own row taking focus on a tap must not open it yet (the row would vanish under the finger).
+    box.addEventListener('focusin', e=>{ if(box.classList.contains('done') && !e.target.closest('.qa-sum')) box.classList.add('open'); });
+    box.addEventListener('focusout', e=>{
+      if(e.relatedTarget && box.contains(e.relatedTarget)) return;
+      setTimeout(()=>{
+        // A list or menu of this box (they sit on the page, outside the box) keeps it open.
+        if(!box.isConnected || box.contains(document.activeElement) || document.querySelector('.sel-pop, .sel-sheet:not(.out)')) return;
+        const done = isDone(box);
+        if(done){ const s = box.querySelector(':scope > [data-qa-open] .qa-sum-in'); if(s) s.innerHTML = sum(box); }
+        box.classList.toggle('done', done);
+        box.classList.remove('open');
+      }, 0);
+    });
+  });
 }

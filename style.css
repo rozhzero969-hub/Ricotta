@@ -7245,9 +7245,9 @@ html[dir=rtl] .shift-fields select{background-position:left 14px center}
 html.dark .rr-ricobar,html.dark .rr-edit .rr-ricobar{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.05));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 .5px rgba(255,255,255,.1),0 8px 28px -14px rgba(0,0,0,.6)}
 .rr-aura{display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;
-  background:radial-gradient(120px 80px at 34px 50%,color-mix(in srgb,#30d158 22%,transparent),transparent 70%)}
+  background:radial-gradient(120px 80px at 38px 36px,color-mix(in srgb,#30d158 22%,transparent),transparent 70%)}
 .rr-ricobar.is-on .rr-aura{opacity:1}
-.rr-ricobar.is-practice .rr-aura{background:radial-gradient(120px 80px at 34px 50%,color-mix(in srgb,#ff9f0a 22%,transparent),transparent 70%)}
+.rr-ricobar.is-practice .rr-aura{background:radial-gradient(120px 80px at 38px 36px,color-mix(in srgb,#ff9f0a 22%,transparent),transparent 70%)}
 .rr-ricobar .rr-ov-rico{gap:12px}
 .rr-ricobar .rr-rico-tile{width:44px;height:44px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.45));
   box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgba(0,0,0,.08),0 2px 8px -2px rgba(0,0,0,.15)}
@@ -7359,3 +7359,34 @@ html.dark{--lq-bg:linear-gradient(180deg,rgba(58,58,62,.6),rgba(30,30,32,.5));--
 @media (prefers-reduced-transparency:reduce){
   .bottomnav,.to-top,.topbar-actions,.tb-glass,.toast{background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
+/* Phones: one question at a time (receipts.js qaBind) */
+.qa-sum{display:none}
+@media (max-width:699px){
+  .qa-box>.qa-sum{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 14px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+  .qa-sum-in{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .qa-sum-in b{font-weight:600;font-size:1rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .qa-sum-val{flex:none;color:var(--ink-soft);font-size:.9375rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .qa-sum .qa-edit{flex:none;color:var(--ink-faint)}
+  .qa-arrow{flex:none;color:var(--ink-soft)}
+  html[dir=rtl] .qa-arrow{transform:scaleX(-1)}
+  .tf-route .qa-sum-in{justify-content:flex-start}
+  /* Folded: only the row shows */
+  .qa-box.done:not(.open)>:not(.qa-sum){display:none!important}
+  .qa-box:is(:not(.done),.open)>.qa-sum{display:none}
+  .rr-line.qa-box.done:not(.open){padding:2px;grid-template-columns:1fr;background:var(--surface);animation:qaFold .32s cubic-bezier(.22,1,.36,1)}
+  .rr-card.qa-box.done:not(.open){padding:4px}
+  @keyframes qaFold{from{opacity:.4;transform:scale(.985)}}
+  /* A line asks for its item first */
+  .rr-line.qa-box.no-item>.rr-field:not(.rr-f-item),.rr-line.qa-box.no-item>.tf-avail,.rr-line.qa-box.no-item>.rr-total-edit{display:none}
+  .rr-line.qa-box.no-item{grid-template-columns:1fr}
+  /* The open question stands out */
+  .rr-line.qa-box:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);animation:qaOpen .3s cubic-bezier(.22,1,.36,1)}
+  @keyframes qaOpen{from{transform:scale(.99)}}
+  .rr-line.qa-box .rr-field>label{font-size:.8125rem}
+  .rr-line.qa-box:focus-within .rr-f-item>label{color:var(--accent-ink,var(--accent));font-weight:600}
+  .rr-edit .rr-keys{display:none}
+  .rr-lines:has(.qa-box){gap:8px}
+}
+@media (max-width:699px) and (prefers-reduced-motion:reduce){.rr-line.qa-box{animation:none!important}}
+@media (max-width:599px){.rr-ricobar .rr-ctls{margin-inline-start:0}.rr-ricobar .rr-ov-rico>.rr-rico-words{flex-basis:calc(100% - 56px)}}
+@media (max-width:699px){.rr-card-title .tp-open{white-space:nowrap;flex:none}}
