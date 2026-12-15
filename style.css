@@ -6928,3 +6928,24 @@ html.dark .rico-mini{background:#1E1F22}
 .rm-send:disabled{background:rgba(0,0,0,.08);color:var(--ink-faint);cursor:default}
 html.dark .rm-send:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.4)}
 .rico-mini .rico-msg{opacity:1!important;transform:none!important}
+/* Temporary chat (2026-12-15): a quiet grey look that says "not saved" without a toast. A dashed ring in
+   place of Rico's spark, a small "Not saved" pill, and a dashed edge on the message box. */
+#app .rico-page.temp .g-temp-mark{width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:var(--fill);color:var(--ink-soft);box-shadow:none}
+#app .rico-page.temp .g-temp-mark::before,#app .rico-page.temp .g-temp-mark::after{display:none}
+#app .rico-page.temp .g-temp-mark svg{width:34px;height:34px}
+#app .rico-page.temp .g-temp-pill{display:inline-flex;align-items:center;gap:6px;height:28px;margin-top:10px;padding:0 12px;border-radius:999px;background:var(--fill);color:var(--ink-soft);font-size:.8125rem;font-weight:600}
+#app .rico-page.temp .g-temp-pill svg{width:14px;height:14px}
+#app .rico-page.temp .rico-hello{display:flex;flex-direction:column;align-items:center;gap:6px}
+html #app .rico-page.temp ~ * .rico-composer,html #app:has(.rico-page.temp) .rico-composer:not(.rico-composer-viewing){border:1.5px dashed color-mix(in srgb,var(--ink) 22%,transparent)!important;box-shadow:none!important}
+/* The switch between temporary and regular: the page blends, the mark, title and box move in place. */
+#app .rico-hello{view-transition-name:rico-hello}
+#app .rico-composer#ricoComposer{view-transition-name:rico-composer}
+::view-transition-old(rico-hello),::view-transition-new(rico-hello){animation-duration:.32s;animation-timing-function:cubic-bezier(.3,.8,.25,1)}
+::view-transition-old(rico-hello){animation-name:rtOut}
+::view-transition-new(rico-hello){animation-name:rtIn}
+::view-transition-group(rico-composer){animation-duration:.32s;animation-timing-function:cubic-bezier(.3,.8,.25,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}
+@keyframes rtOut{to{opacity:0;transform:scale(.96) translateY(-4px);filter:blur(3px)}}
+@keyframes rtIn{from{opacity:0;transform:scale(.96) translateY(6px);filter:blur(3px)}}
+html #app .rico-page.temp,html #app .rico-page.empty.temp{background:none!important}
+html #app .rico-page.temp .q-mark::before,html #app .rico-page.temp .g-hero::before{display:none!important}

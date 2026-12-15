@@ -360,7 +360,7 @@ const T = {
     ricoAutoOrderLabel:'Let Rico fill my order', ricoNewChat:'New chat',
     ricoLateSub:(time,h,m)=>'Due at '+time+' · not sent yet ('+[h?h+' h':'',m||!h?m+' min':''].filter(Boolean).join(' ')+')',
 
-    ricoHello:n=>n?'Hello, '+n:'Hello', ricoTabChat:'Chat', ricoTempChat:'Temporary chat', ricoTempSub:'This chat will not be saved in your chats.', ricoTempOn:'Temporary chat: it will not be saved', ricoPlusMenu:'Add a photo or a tool', ricoHiAsk:n=>(n?'Hi '+n+', ':'')+'what can I help with?',
+    ricoHello:n=>n?'Hello, '+n:'Hello', ricoTabChat:'Chat', ricoTempChat:'Temporary chat', ricoTempPill:'Not saved', ricoTempSub:'This chat will not be saved in your chats.', ricoTempOn:'Temporary chat: it will not be saved', ricoPlusMenu:'Add a photo or a tool', ricoHiAsk:n=>(n?'Hi '+n+', ':'')+'what can I help with?',
     ricoGreeting:(part,name)=>'Good '+part+(name?', '+name:'')+'.',
     ricoHowHelp:['How can I ','help',' you today?'],
     ricoTools:'Tools',ricoToolsSearch:'Search tools',ricoToolsNone:'No tool with that name',ricoToolsHint:'Pick a tool, or type @ and its name in your message',
@@ -1318,7 +1318,7 @@ const T = {
     ricoAutoOrderLabel:'با ریکۆ داواکارییەکەم پڕ بکاتەوە', ricoNewChat:'گفتوگۆی نوێ',
     ricoLateSub:(time,h,m)=>'کاتی '+time+' بوو · هێشتا نەنێردراوە ('+[h?h+' کاتژمێر':'',m||!h?m+' خولەک':''].filter(Boolean).join(' و ')+')',
 
-    ricoHello:n=>n?'سڵاو، '+n:'سڵاو', ricoTabChat:'چات', ricoTempChat:'چاتی کاتی', ricoTempSub:'ئەم چاتە لە چاتەکانتدا پاشەکەوت ناکرێت.', ricoTempOn:'چاتی کاتی: پاشەکەوت ناکرێت', ricoPlusMenu:'وێنە یان ئامرازێک زیاد بکە', ricoHiAsk:n=>(n?'سڵاو '+n+'، ':'')+'چۆن یارمەتیت بدەم؟',
+    ricoHello:n=>n?'سڵاو، '+n:'سڵاو', ricoTabChat:'چات', ricoTempChat:'چاتی کاتی', ricoTempPill:'پاشەکەوت ناکرێت', ricoTempSub:'ئەم چاتە لە چاتەکانتدا پاشەکەوت ناکرێت.', ricoTempOn:'چاتی کاتی: پاشەکەوت ناکرێت', ricoPlusMenu:'وێنە یان ئامرازێک زیاد بکە', ricoHiAsk:n=>(n?'سڵاو '+n+'، ':'')+'چۆن یارمەتیت بدەم؟',
     ricoGreeting:(part,name)=>({morning:'بەیانیت باش',afternoon:'ڕۆژت باش',evening:'ئێوارەت باش'})[part]+(name?'، '+name:'')+'.',
     ricoHowHelp:['ئەمڕۆ چۆن ','یارمەتیت',' بدەم؟'],
     ricoTools:'ئامرازەکان',ricoToolsSearch:'گەڕان لە ئامرازەکان',ricoToolsNone:'ئامرازێک بەو ناوە نییە',ricoToolsHint:'ئامرازێک هەڵبژێرە، یان لە نامەکەتدا @ و ناوەکەی بنووسە',
@@ -1774,7 +1774,7 @@ const T = {
     ricoAutoOrderLabel:'دع ريكو يملأ طلبي', ricoNewChat:'محادثة جديدة',
     ricoLateSub:(time,h,m)=>'موعده '+time+' · لم يُرسل بعد ('+[h?h+' ساعة':'',m||!h?m+' دقيقة':''].filter(Boolean).join(' و')+')',
 
-    ricoHello:n=>n?'مرحبًا، '+n:'مرحبًا', ricoTabChat:'محادثة', ricoTempChat:'محادثة مؤقتة', ricoTempSub:'لن تُحفظ هذه المحادثة في محادثاتك.', ricoTempOn:'محادثة مؤقتة: لن تُحفظ', ricoPlusMenu:'أضف صورة أو أداة', ricoHiAsk:n=>(n?'مرحبًا '+n+'، ':'')+'كيف أساعدك؟',
+    ricoHello:n=>n?'مرحبًا، '+n:'مرحبًا', ricoTabChat:'محادثة', ricoTempChat:'محادثة مؤقتة', ricoTempPill:'لا يُحفظ', ricoTempSub:'لن تُحفظ هذه المحادثة في محادثاتك.', ricoTempOn:'محادثة مؤقتة: لن تُحفظ', ricoPlusMenu:'أضف صورة أو أداة', ricoHiAsk:n=>(n?'مرحبًا '+n+'، ':'')+'كيف أساعدك؟',
     ricoGreeting:(part,name)=>({morning:'صباح الخير',afternoon:'نهارك سعيد',evening:'مساء الخير'})[part]+(name?' يا '+name:'')+'.',
     ricoHowHelp:['كيف يمكنني ','مساعدتك',' اليوم؟'],
     ricoTools:'الأدوات',ricoToolsSearch:'ابحث في الأدوات',ricoToolsNone:'لا توجد أداة بهذا الاسم',ricoToolsHint:'اختر أداة، أو اكتب @ واسمها في رسالتك',

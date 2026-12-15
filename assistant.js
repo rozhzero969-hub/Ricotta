@@ -165,7 +165,7 @@ function renderAssistant(){
   // Someone else's chat (Rozh, 2026-12-15): a quiet card with their photo and an eye, nothing to press.
   const viewing = rico.viewing ? `<div class="rico-viewing" role="status"><span class="rv-av" data-pav="${esc(rico.viewing)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(rico.viewing) : esc(accountLabel(rico.viewing).charAt(0))}</span><span class="rv-tx"><strong>${esc(t('ricoViewTitle')(accountLabel(rico.viewing)))}</strong><small>${esc(t('ricoViewSub'))}</small></span><span class="rv-chip">${ICON_EYE_RO}<span>${esc(t('ricoViewChip'))}</span></span></div>` : '';
   const empty = !rico.messages.length;
-  return `<div class="rico-page${empty ? ' empty' : ''}"><div class="rico-main">${head}${viewing}<div class="rico-thread${rico.viewing ? ' read-only' : ''}" id="ricoThread" aria-live="polite">${thread}</div></div></div>`;
+  return `<div class="rico-page${empty ? ' empty' : ''}${rico.temp ? ' temp' : ''}"><div class="rico-main">${head}${viewing}<div class="rico-thread${rico.viewing ? ' read-only' : ''}" id="ricoThread" aria-live="polite">${thread}</div></div></div>`;
 }
 /* The open chat's name, shown above it on a computer (like a chat app). */
 function ricoHeadTitle(){
@@ -715,7 +715,7 @@ function renderRicoIntro(){
   // The entrance plays once when the home opens, never again when the same screen is drawn again.
   const enter = Date.now() - ricoHomeAt > 4000; ricoHomeAt = Date.now();
   return `<div class="rico-intro g-intro q-intro${enter ? ' q-enter' : ''}">
-    <div class="rico-hello g-hello q-hello"><span class="g-hero q-mark">${gspark()}</span>${rico.temp ? `<h2 class="g-temp-t">${esc(t('ricoTempChat'))}</h2><p class="g-temp-s">${esc(t('ricoTempSub'))}</p>` : `<h2 class="g-hi q-hi">${esc(ricoGreeting())}</h2><p class="q-sub" id="ricoQuietSub">${esc(quiet ? ricoQuietSub() : '')}</p>`}</div>
+    <div class="rico-hello g-hello q-hello">${rico.temp ? `<span class="g-hero q-mark g-temp-mark">${ICON_TEMP_BIG}</span><h2 class="g-temp-t">${esc(t('ricoTempChat'))}</h2><p class="g-temp-s">${esc(t('ricoTempSub'))}</p><span class="g-temp-pill">${ICON_LOCK_RO}<span>${esc(t('ricoTempPill'))}</span></span>` : `<span class="g-hero q-mark">${gspark()}</span>`}${rico.temp ? '' : `<h2 class="g-hi q-hi">${esc(ricoGreeting())}</h2><p class="q-sub" id="ricoQuietSub">${esc(quiet ? ricoQuietSub() : '')}</p>`}</div>
     ${quiet ? `<div class="q-wrap" id="ricoQuiet">${renderRicoQuiet()}</div>` : ''}
     <div class="rico-comp-spot" id="ricoCompSpot"></div>
     <div class="rico-chips g-chips q-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}" aria-hidden="true">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-label" dir="auto">${esc(text)}</span></button>`).join('')}</div>
@@ -2198,6 +2198,7 @@ function ricoSerialize(){
 const ricoRecentFirst = (a,b)=>Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt);
 /* Top corner on Rico's screen (2026-12-08, like Rico's): Temporary chat and New chat. A temporary
    chat is never saved to the chat list and is gone after New chat, another chat or a reload. */
+const ICON_TEMP_BIG = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke-dasharray="4.2 5"/><path d="M16.5 21.5h15M16.5 27.5h9"/></svg>`;
 const ICON_TEMP_CHAT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3.2-6.4" stroke-dasharray="2 3.1"/><path d="M15.5 4.5l3 3L12 14l-3.5.5.5-3.5z"/></svg>`;
 const ICON_G_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5l3 3L13 14l-3.5.5.5-3.5z"/></svg>`;
 function ricoCornerHtml(){
@@ -2205,7 +2206,13 @@ function ricoCornerHtml(){
 }
 document.addEventListener('click', e=>{
   if(e.target.closest?.('#ricoCornerNew')){ ricoNewChat(); return; }
-  if(e.target.closest?.('#ricoTempBtn')){ const on = !rico.temp; ricoNewChat(); rico.temp = on; render(); const b = document.getElementById('ricoTempBtn'); b?.classList.toggle('on', on); b?.setAttribute('aria-pressed', String(on)); if(on) toast(t('ricoTempOn')); }
+  if(e.target.closest?.('#ricoTempBtn')){
+    // Temporary and regular cross over smoothly (2026-12-15): the browser blends the old page into the new one,
+    // the mark and the title moving in place, instead of a jump.
+    const on = !rico.temp;
+    const go = ()=>{ ricoNewChat(); rico.temp = on; render(); const b = document.getElementById('ricoTempBtn'); b?.classList.toggle('on', on); b?.setAttribute('aria-pressed', String(on)); };
+    if(document.startViewTransition && !reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go); else go();
+  }
 });
 function ricoSaveSoon(){
   clearTimeout(ricoSaveTimer); ricoSaveTimer = 0;
