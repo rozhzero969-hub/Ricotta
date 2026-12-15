@@ -1020,6 +1020,7 @@ function render(){
   const html = document.documentElement, ricoWas = html.classList.contains('rico-mode');
   html.classList.toggle('rico-mode', !!state.account && state.view === 'assistant');
   if(!html.classList.contains('rico-mode') && html.classList.contains('ask-session')){
+    document.getElementById('app')?.getAnimations().find(a=>a.id === 'rico-ask-reveal')?.cancel();
     html.classList.remove('ask-session');
     html.classList.toggle('side-hidden', !!lget('sideHidden'));
   }

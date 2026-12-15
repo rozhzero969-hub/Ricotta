@@ -191,7 +191,8 @@ async function run(){
       const popup = await mini.boundingBox(), ask = await rico.boundingBox();
       assert.ok(Math.abs(popup.y-ask.y-ask.height-12)<2 && popup.x>=0 && popup.x+popup.width<=page.viewportSize().width, JSON.stringify({popup,ask}));
       await mini.locator('[data-rm-full]').click();
-      await page.waitForFunction(()=>document.documentElement.classList.contains('ask-session') && !document.documentElement.classList.contains('ask-expanding'));
+      assert.equal(await page.evaluate(()=>state.view),'assistant');
+      await page.locator('#app').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
       assert.equal(await page.locator('#ricoInput').inputValue(),'Keep this draft');
       await page.locator('#ricoInput').fill('');
       await page.emulateMedia({reducedMotion:'reduce'});

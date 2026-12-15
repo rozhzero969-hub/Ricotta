@@ -325,23 +325,18 @@ function ricoMiniExpand(box){
   if(box.inert || !canOpen('assistant')) return;
   const open = ()=>{ if(box.isConnected && box.id) goView('assistant',{fromAsk:true}); };
   if(reducedMotion() || (recipeView(state.view) && recipeBook.dirty)) return open();
-  const root = document.documentElement, r = box.getBoundingClientRect();
+  const r = box.getBoundingClientRect();
   const start = `inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px round 24px)`;
-  if(!document.startViewTransition){
-    open();
-    document.getElementById('app')?.animate?.([{clipPath:start},{clipPath:'inset(0 round 0px)'}],
-      {duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
-    return;
-  }
-  box.inert = true;
-  root.style.setProperty('--ask-start',start);
-  root.classList.add('ask-expanding');
-  const transition = document.startViewTransition(open);
-  transition.finished.finally(()=>{
-    root.classList.remove('ask-expanding');
-    root.style.removeProperty('--ask-start');
-    box.inert = false;
-  });
+  // Commit navigation immediately so a second tap can safely interrupt the reveal.
+  open();
+  if(state.view !== 'assistant') return;
+  const app = document.getElementById('app');
+  const reveal = app.animate([{clipPath:start},{clipPath:'inset(0px round 0px)'}],
+    {duration:440,easing:'cubic-bezier(.2,.82,.18,1)'});
+  reveal.id = 'rico-ask-reveal';
+  const composer = document.getElementById('ricoComposer');
+  composer?.animate([{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}],
+    {delay:90,duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
 }
 function ricoMiniPaint(){
   const thread = document.querySelector('#ricoMini #ricoThread');
