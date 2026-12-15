@@ -275,8 +275,7 @@ function ricoDriveCard(p){
 }
 
 /* ---------- Talk to Rico from any screen (Rozh, 2026-12-15) ----------
-   The top-bar Ask opens a small chat over the screen you are on (bottom right on a computer, a sheet from
-   the bottom on a phone), so you can ask while you work, or while Rico works. Rico is told which screen
+   The top-bar Ask opens a small chat over the screen you are on beneath Ask, so you can ask while you work, or while Rico works. Rico is told which screen
    you are on, so "how do I ..." gets an answer for that screen. "Open" moves to Rico's own page. */
 function ricoMiniOpen(){
   if(document.getElementById('ricoMini')) return ricoMiniClose();
@@ -288,19 +287,61 @@ function ricoMiniOpen(){
       <button type="button" class="rm-ic" data-rm-full aria-label="${esc(t('rmOpenFull'))}" title="${esc(t('rmOpenFull'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
       <button type="button" class="rm-ic" data-rm-close aria-label="${esc(t('cancel'))}" title="${esc(t('cancel'))}">${ICON_CLOSE_SM}</button></header>
     <div class="rico-thread rm-thread" id="ricoThread"></div>
-    <form class="rm-form" autocomplete="off"><textarea rows="1" placeholder="${esc(t('rmPlaceholder'))}" aria-label="${esc(t('rmPlaceholder'))}" dir="auto"></textarea>
+    <form class="rm-form" autocomplete="off"><textarea rows="1" maxlength="2000" placeholder="${esc(t('rmPlaceholder'))}" aria-label="${esc(t('rmPlaceholder'))}" dir="auto"></textarea>
       <button type="submit" class="rm-send" aria-label="${esc(t('ricoSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>`;
   document.body.appendChild(box);
   ricoMiniPaint();
   const input = box.querySelector('textarea'), send = box.querySelector('.rm-send');
   const grow = ()=>{ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; send.disabled = !input.value.trim() || rico.streaming; };
-  input.oninput = grow;
+  const account = state.account;
+  const anchor = ()=>{
+    const ask = document.getElementById('ricoTopBtn');
+    if(!ask || account !== state.account){ ricoMiniClose(true); return; }
+    const r = ask.getBoundingClientRect(), v = window.visualViewport;
+    const y = v?.offsetTop || 0, h = v?.height || innerHeight, w = v?.width || innerWidth;
+    const x = v?.offsetLeft || 0, width = Math.min(400, w - 20);
+    const left = Math.max(x+10, Math.min(x+w-width-10, (r.left+r.right-width)/2));
+    const top = Math.max(y+6, Math.min(r.bottom+12, y+Math.max(6,h-260)));
+    box.classList.toggle('phone', isPhoneLayout());
+    Object.assign(box.style,{left:left+'px',right:'auto',bottom:'auto',top:top+'px',width:width+'px',
+      height:Math.min(560,h+y-top-10)+'px', transformOrigin:((r.left+r.right)/2-left)+'px 0'});
+  };
+  const watch = new AbortController();
+  box.stopAnchor = ()=>watch.abort();
+  for(const target of [window,window.visualViewport]){
+    for(const type of ['resize','scroll']) target?.addEventListener(type,anchor,{signal:watch.signal,passive:true});
+  }
+  anchor();
+  input.value = ricoReadDraft() || ''; grow();
+  input.oninput = ()=>{ grow(); if(account === state.account) lset(ricoDraftKey(),input.value || null); };
   input.onkeydown = e=>{ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); box.querySelector('form').requestSubmit(); } if(e.key === 'Escape') ricoMiniClose(); };
-  box.querySelector('form').onsubmit = e=>{ e.preventDefault(); const text = input.value.trim(); if(!text || rico.streaming) return; input.value = ''; grow(); ricoAsk(text); };
+  box.querySelector('form').onsubmit = e=>{ e.preventDefault(); const text = input.value.trim(); if(!text || rico.streaming) return; input.value = ''; input.oninput(); ricoAsk(text); };
   box.querySelector('[data-rm-close]').onclick = ()=>ricoMiniClose();
-  box.querySelector('[data-rm-full]').onclick = ()=>{ ricoMiniClose(true); goView('assistant'); };
-  requestAnimationFrame(()=>{ box.classList.add('on'); input.focus({preventScroll:true}); });
+  box.querySelector('[data-rm-full]').onclick = ()=>ricoMiniExpand(box);
+  requestAnimationFrame(()=>{ if(!box.id || !box.isConnected) return; box.classList.add('on'); input.focus({preventScroll:true}); });
   if(!rico.chats && typeof ricoLoadChats === 'function') ricoLoadChats();
+}
+function ricoMiniExpand(box){
+  if(box.inert || !canOpen('assistant')) return;
+  const open = ()=>{ if(box.isConnected && box.id) goView('assistant',{fromAsk:true}); };
+  if(reducedMotion() || (recipeView(state.view) && recipeBook.dirty)) return open();
+  const root = document.documentElement, r = box.getBoundingClientRect();
+  const start = `inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px round 24px)`;
+  if(!document.startViewTransition){
+    open();
+    document.getElementById('app')?.animate?.([{clipPath:start},{clipPath:'inset(0 round 0px)'}],
+      {duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+    return;
+  }
+  box.inert = true;
+  root.style.setProperty('--ask-start',start);
+  root.classList.add('ask-expanding');
+  const transition = document.startViewTransition(open);
+  transition.finished.finally(()=>{
+    root.classList.remove('ask-expanding');
+    root.style.removeProperty('--ask-start');
+    box.inert = false;
+  });
 }
 function ricoMiniPaint(){
   const thread = document.querySelector('#ricoMini #ricoThread');
@@ -315,6 +356,7 @@ function ricoMiniPaint(){
 function ricoMiniClose(instant){
   const box = document.getElementById('ricoMini');
   if(!box) return;
+  box.stopAnchor?.();
   // Going to Rico's own page: gone at once, so his messages and buttons are never on the page twice.
   if(instant === true){ box.remove(); return; }
   box.classList.remove('on');

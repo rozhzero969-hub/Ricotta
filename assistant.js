@@ -219,15 +219,32 @@ function ricoChatsShown(){
 function ricoWhoPicker(cls){
   const others = [...new Set((rico.chats || []).map(c=>c.account).filter(a=>a && a !== state.account))];
   if(!others.length) return '';
-  const who = ricoChatWho(), opt = (v, label)=>`<option value="${esc(v)}"${who === v ? ' selected' : ''}>${esc(label)}</option>`;
-  return `<label class="rico-who ${cls}"><span class="sr-only">${esc(t('ricoChatWho'))}</span><select data-rico-who>${opt('all', t('ricoChatAll'))}${opt('mine', t('ricoChatMine'))}${others.map(a=>opt(a, accountLabel(a))).join('')}</select></label>`;
+  const who = ricoChatWho(), choices = [['all',t('ricoChatAll')],['mine',t('ricoChatMine')],...others.map(a=>[a,accountLabel(a)])];
+  const label = choices.find(([v])=>v === who)?.[1] || t('ricoChatAll');
+  return `<details class="chat-filter ${cls}"><summary aria-label="${esc(t('ricoChatWho'))} · ${esc(label)}"><span>${esc(t('ricoChats'))}</span>
+    <bdi>${esc(label)}</bdi><i aria-hidden="true"></i></summary>
+    <div class="chat-people">${choices.map(([v,name])=>{
+      const account = v === 'mine' ? state.account : v;
+      return `<button type="button" data-rico-who="${esc(v)}" aria-pressed="${v === who}">
+        <span class="chat-face" aria-hidden="true">${v === 'all' ? ICON_SIDEBAR : avatarInner(account)}</span>
+        <bdi>${esc(name)}</bdi>${v === who ? ICON_CHECK : ''}</button>`;
+    }).join('')}</div></details>`;
 }
-document.addEventListener('change', e=>{
+document.addEventListener('click', e=>{
   const sel = e.target.closest?.('[data-rico-who]');
+  document.querySelectorAll('.chat-filter[open]').forEach(f=>{ if(!f.contains(e.target)) f.open = false; });
   if(!sel) return;
-  rico.chatWho = sel.value; lset('ricoChatWho', sel.value === 'all' ? null : sel.value);
+  const list = sel.closest('.rd-who') ? '#rdList' : '#ricoSideList';
+  rico.chatWho = sel.dataset.ricoWho;
+  lset('ricoChatWho', rico.chatWho === 'all' ? null : rico.chatWho);
   ricoRepaintChats();
+  document.querySelector(list+' summary')?.focus({preventScroll:true});
 });
+document.addEventListener('keydown', e=>{
+  if(e.key !== 'Escape') return;
+  const filter = e.target.closest?.('.chat-filter[open]');
+  if(filter){ e.preventDefault(); e.stopPropagation(); filter.open = false; filter.querySelector('summary').focus(); }
+},true);
 function ricoChatGroups(list){ return {pinned:list.filter(c=>c.pinned), rest:list.filter(c=>!c.pinned)}; }
 const ICON_RD_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M17.6 3.9a1.9 1.9 0 0 1 2.7 2.7L12.6 14.3l-3.4.7.7-3.4Z"/></svg>`;
 const RD_RECENT = 12;
@@ -373,7 +390,7 @@ function ricoSideRows(){
   };
   const g = ricoChatGroups(list);
   return pick + (g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}` : '')
-    + (g.rest.length ? `<div class="rico-side-label">${esc(t('ricoChats'))}</div>${g.rest.map(row).join('')}` : '');
+    + (g.rest.length ? `${!pick || g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoChats'))}</div>` : ''}${g.rest.map(row).join('')}` : '');
 }
 function renderRicoSide(){
   return `<aside class="rico-side" id="ricoSide" aria-label="${esc(t('ricoChats'))}">
@@ -1378,6 +1395,7 @@ const ICON_RICO_PLUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 const ICON_RICO_TOOLS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`;
 const RT_SVG = d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const RICO_TOOLS = [
+  {id:'use_app', group:'app', name:()=>t('ricoToolApp'), sub:()=>t('ricoToolAppSub'), words:'use app control screen navigate settings', icon:RT_SVG('<path d="M5 4l14 6-6 2 5 6-3 2-5-6-2 6z"/><path d="M12 2v2M18 4l-2 2M3 11H1"/>')},
   {id:'rr_computer', can:()=>canOpen('receipts'), group:'rr', name:()=>t('ricoToolRr'), sub:()=>t('ricoToolRrSub'), words:'computer mac restaurant rr', icon:RT_SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')},
   {id:'stock', can:()=>canOpen('stock') || canOpen('transfers'), group:'rr', name:()=>t('ricoToolStock'), sub:()=>t('ricoToolStockSub'), words:'stock storage low', icon:RT_SVG('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>')},
   {id:'invoices', can:()=>canOpen('receipts') || canOpen('recipes'), group:'rr', name:()=>t('ricoToolInvoices'), sub:()=>t('ricoToolInvoicesSub'), words:'invoice price last', icon:RT_SVG('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')},
@@ -1394,7 +1412,7 @@ const ICON_CHECK_SM = `<svg width="16" height="16" viewBox="0 0 24 24" fill="non
 const ricoToolsOpen = ()=>RICO_TOOLS.filter(x=>!x.can || x.can());
 const ricoToolById = id=>ricoToolsOpen().find(x=>x.id === id);
 let ricoTM = null;   // the open tools list: {mode:'menu'|'mention', q, i}
-const RICO_TOOL_GROUPS = {rr:()=>t('ricoToolsGroupRr'), money:()=>t('ricoToolsGroupMoney'), more:()=>t('ricoToolsGroupMore')};
+const RICO_TOOL_GROUPS = {app:()=>t('ricoName'), rr:()=>t('ricoToolsGroupRr'), money:()=>t('ricoToolsGroupMoney'), more:()=>t('ricoToolsGroupMore')};
 function ricoToolsFor(q, deep = false){
   // A word in the name (or a few English words) that starts with what was typed: "@st" finds Live stock.
   // The search box also looks in each tool's line, after the names (2026-12-04).
@@ -1504,7 +1522,7 @@ function ricoPaintToolsList(){
   const photo = plus ? `<button type="button" role="option" class="rico-tool-row rico-plus-photo" data-plus-photo ${rico.streaming ? 'disabled' : ''}><span class="rico-plus-check"></span><span class="rico-tool-ic">${ICON_CAMERA}</span><span class="rico-tool-tx"><b>${esc(t('ricoAddPhoto'))}</b></span></button>` : '';
   list.innerHTML = photo + (found.length ? found.map((x, n)=>{ const on = rico.tools.includes(x.id);
     const head = plus ? (x.group !== last ? '<div class="rico-plus-sep" role="separator"></div>' : '') : grouped && x.group !== last ? `<div class="rico-tools-group" data-tool-group="${esc(x.group)}" role="presentation">${esc(RICO_TOOL_GROUPS[x.group]())}</div>` : '';
-    if(plus){ last = x.group; return `${head}<button type="button" role="option" class="rico-tool-row${on ? ' picked' : ''}" data-tool="${esc(x.id)}" data-tool-group="${esc(x.group)}" aria-selected="${on}"><span class="rico-plus-check">${on ? ICON_CHECK_SM : ''}</span><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b>${on ? `<small dir="auto">${esc(x.sub())}</small>` : ''}</span></button>`; }
+    if(plus){ last = x.group; return `${head}<button type="button" role="option" class="rico-tool-row${n === ricoTM.i ? ' hl' : ''}${on ? ' picked' : ''}" data-tool="${esc(x.id)}" data-tool-group="${esc(x.group)}" aria-selected="${on}"><span class="rico-plus-check">${on ? ICON_CHECK_SM : ''}</span><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b><small dir="auto">${esc(x.sub())}</small></span></button>`; }
     last = x.group;
     return `${head}<button type="button" role="option" class="rico-tool-row${n === ricoTM.i ? ' hl' : ''}${on ? ' picked' : ''}" data-tool="${esc(x.id)}" data-tool-group="${esc(x.group)}" aria-selected="${on}"><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b><small dir="auto">${esc(x.sub())}</small></span><span class="rico-tool-on" aria-hidden="true">${ICON_CHECK_SM}</span></button>`; }).join('')
     : `<div class="rico-tools-none">${esc(t('ricoToolsNone'))}</div>`);
@@ -1514,7 +1532,7 @@ function ricoPaintToolsList(){
     row.onpointerdown = e=>e.preventDefault();   // keeps the typing place in the message
     row.onclick = ()=>ricoPickTool(row.dataset.tool);
   });
-  list.querySelector('.hl')?.scrollIntoView?.({block:'nearest'});
+  if(!plus || ricoTM.i) list.querySelector('.hl')?.scrollIntoView?.({block:'nearest'});
 }
 function ricoPickTool(id){
   if(!ricoToolById(id) || !ricoTM) return;
@@ -1816,7 +1834,7 @@ function attachRicoThreadEvents(root){
     const failure = ricoRetryExchange(rico.messages, Number(b.dataset.ricoRetry));
     if(!failure || rico.viewing || rico.streaming) return;
     const {question} = failure;
-    ricoAsk(question.text, {retryFrom:failure, ...(question.photoData ? {photo:{data:question.photoData, thumb:question.photoThumb}} : {})});
+    ricoAsk(question.text, {retryFrom:failure, tools:question.tools, ...(question.photoData ? {photo:{data:question.photoData, thumb:question.photoThumb}} : {})});
   });
 }
 

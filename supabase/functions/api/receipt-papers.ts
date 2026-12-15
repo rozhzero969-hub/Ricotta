@@ -38,6 +38,16 @@ type Ctx = { db: any; json: (b: unknown, s?: number) => Response; fail: (e: stri
 export async function papersRoute(ctx: Ctx, M: string, path: string, b: any): Promise<Response | null> {
   const { db, json, fail } = ctx, account = ctx.account ?? "rozha";
   let m: RegExpMatchArray | null;
+  if (path === "receipt-papers/drafts" && M === "GET") {
+    if (!ctx.account) return fail("forbidden", 403);
+    const { data, error } = await rr(db, "receipts")
+      .select("id,supplier,invoice,zone,updated_at,paper_at")
+      .eq("created_by", account).eq("status", "draft").order("updated_at", { ascending: false });
+    if (error) throw error;
+    return json({ drafts: data.filter((r: any) => r.supplier).map((r: any) => ({
+      id:r.id, supplier:r.supplier, invoice:r.invoice, zone:r.zone, at:r.updated_at, paperAt:r.paper_at,
+    })) });
+  }
   // The tray: photos waiting for a receipt.
   if (path === "receipt-papers") {
     if (M === "GET") return json({ papers: await trayOf(db, account) });
@@ -62,12 +72,16 @@ export async function papersRoute(ctx: Ctx, M: string, path: string, b: any): Pr
   // A receipt's photo: put on (from the tray or a new photo), taken off, or its link.
   if ((m = path.match(/^receipts\/([0-9a-f-]{36})\/paper$/))) {
     const id = m[1];
-    const { data: r, error } = await rr(db, "receipts").select("id,status,created_by,version,paper_path").eq("id", id).maybeSingle();
+    const { data: r, error } = await rr(db, "receipts").select("id,status,created_by,version,paper_path,paper_at,supplier,invoice").eq("id", id).maybeSingle();
     if (error) throw error;
     if (!r) return fail("not_found", 404);
-    if (M === "GET") return json({ url: r.paper_path ? await link(db, r.paper_path) : null });
+    if (M === "GET") return json({ version:r.version, paper:!!r.paper_path, paperAt:r.paper_at, url: r.paper_path ? await link(db, r.paper_path) : null });
     // Only a draft, by the person typing it: once sent, Rico fills in exactly what was sent.
     if (r.status !== "draft" || r.created_by !== account) return fail("not_a_draft", 409);
+    // A camera can stay open while another device edits or sends this draft.
+    if (M === "POST" && b?.target && (b.target.supplier !== r.supplier ||
+      b.target.invoice !== r.invoice || b.target.paperAt !== r.paper_at)) return fail("draft_changed", 409);
+    if (M === "POST" && b?.expectedPaperAt !== undefined && b.expectedPaperAt !== r.paper_at) return fail("draft_changed", 409);
     const old = r.paper_path as string | null;
     let next: string | null = null, fromTray: any = null;
     if (M === "POST") {
@@ -86,7 +100,7 @@ export async function papersRoute(ctx: Ctx, M: string, path: string, b: any): Pr
       }
     } else if (M !== "DELETE") return fail("not_found", 404);
     const { data: u, error: e2 } = await rr(db, "receipts").update({ paper_path: next, paper_at: next ? new Date().toISOString() : null, version: r.version + 1, updated_at: new Date().toISOString() })
-      .eq("id", id).eq("version", r.version).eq("status", "draft").select("version").maybeSingle();
+      .eq("id", id).eq("version", r.version).eq("status", "draft").select("version,paper_at").maybeSingle();
     if (e2 || !u) {
       // Not put on: a photo from the tray goes back to the tray, a new one is removed.
       if (next && fromTray) await db.storage.from(BUCKET).move(next, fromTray.path);
@@ -95,7 +109,7 @@ export async function papersRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     }
     if (fromTray) await rr(db, "papers").delete().eq("id", fromTray.id);
     if (old) await db.storage.from(BUCKET).remove([old]);
-    return json({ version: u.version, paper: !!next, url: next ? await link(db, next) : null, papers: await trayOf(db, account) });
+    return json({ version: u.version, paperAt:u.paper_at, paper: !!next, url: next ? await link(db, next) : null, ...(fromTray ? { papers: await trayOf(db, account) } : {}) });
   }
   return null;
 }

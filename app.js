@@ -1019,6 +1019,10 @@ function render(){
   // On a computer Rico takes the whole window: his chats replace the app's tabs (see style.css).
   const html = document.documentElement, ricoWas = html.classList.contains('rico-mode');
   html.classList.toggle('rico-mode', !!state.account && state.view === 'assistant');
+  if(!html.classList.contains('rico-mode') && html.classList.contains('ask-session')){
+    html.classList.remove('ask-session');
+    html.classList.toggle('side-hidden', !!lget('sideHidden'));
+  }
   // His chats slide in once, when Rico opens; a redraw never plays it again.
   if(!ricoWas && html.classList.contains('rico-mode')){ html.classList.add('rico-enter'); setTimeout(()=>html.classList.remove('rico-enter'), 400); }
   syncAppearance();
@@ -1159,7 +1163,7 @@ const ICON_SIDE_CHEV = `<svg width="16" height="16" viewBox="0 0 24 24" fill="no
 const sideFolded = ()=>document.documentElement.classList.contains('side-hidden');
 function setSidebarHidden(hide){
   document.documentElement.classList.toggle('side-hidden', hide);
-  lset('sideHidden', hide || null);
+  if(!document.documentElement.classList.contains('ask-session')) lset('sideHidden', hide || null);
   const fold = document.querySelector('.bottomnav .side-fold');
   if(fold){ const label = t(hide ? 'sideShow' : 'sideHide') + ' (' + sideKeysText() + ')'; fold.setAttribute('aria-label', t(hide ? 'sideShow' : 'sideHide')); fold.title = label; }
   // The notch follows the sidebar as it folds or opens, then settles on its tab.
@@ -1514,10 +1518,13 @@ function pageGhost(content){
   if(scrolled) copy.scrollTop = scrolled;
   return {layer, copy};
 }
-function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
-  if(recipeView(state.view) && view!==state.view && recipeBook.dirty){peek?.layer.remove();recipeLeave().then(ok=>{if(ok)goView(view);});return;}
+function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk=false} = {}){
+  if(recipeView(state.view) && view!==state.view && recipeBook.dirty){peek?.layer.remove();recipeLeave().then(ok=>{if(ok)goView(view,{fromAsk});});return;}
   if(recipeView(state.view) && view!==state.view) recipeBook.page = recipeBook.editing ? recipeBook.page : 'list';
   closeLangMenu();setMoreOpen(false);
+  if(fromAsk && view === 'assistant' && canOpen(view)){
+    document.documentElement.classList.add('ask-session','side-hidden');
+  }
   if(view === 'assistant' && typeof ricoMiniClose === 'function') ricoMiniClose(true);
   if(!view || view === state.view || !canOpen(view)){ peek?.layer.remove(); return; }
   if(view !== 'admin') state.adminPage = null;
@@ -1528,7 +1535,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
   // Within Manage the sections switch like a segmented control: a quick fade. Everything else is the card stack.
   const slide = !!fromOffset || !(managedView(state.view) && managedView(view));
   const start = fromOffset ? Math.min(1, Math.abs(fromOffset) / (width || 1)) : 0;
-  const frames = old && old.animate && !reducedMotion() ? (slide ? cardFrames(dir, width, start, speed) : {inn:[...FADE_FRAMES.inn], out:[...FADE_FRAMES.out]}) : null;
+  const frames = !fromAsk && old && old.animate && !reducedMotion() ? (slide ? cardFrames(dir, width, start, speed) : {inn:[...FADE_FRAMES.inn], out:[...FADE_FRAMES.out]}) : null;
   // The place is saved before the old page moves into its slide-out copy (that empties the page).
   viewMemory.set(state.view, {query:state.catalogQuery || '', top:scrollBox().scrollTop});
   const ghost = frames?.out ? pageGhost(old) : null;
@@ -1555,7 +1562,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
   if(view === 'admin') refreshDevices();
   if(!keepLens) placeNavIndicator();
   const content = document.querySelector('.content');
-  if(!remembered && content) listsComeIn(content);
+  if(!fromAsk && !remembered && content) listsComeIn(content);
   if(!frames || !content){ ghost?.layer.remove(); if(content) paintCard(content, {transform:''}); if(growAfter) quietBar(); return; }
   // After a swipe the pages carry on from where the finger left them, at its speed.
   const opts = slide ? {duration:Math.max(16, frames.ms), easing:'linear'} : {duration:160, easing:PAGE_EASE};
@@ -2223,6 +2230,7 @@ function renderTopbar(){
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
       ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
+      ${canOpen('receipts') ? `<button type="button" id="rpCamera" aria-label="${esc(t('rpCamera'))}" aria-haspopup="dialog">${ICON_CAMERA}</button>` : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>
@@ -2233,8 +2241,8 @@ function renderTopbar(){
 function privacyHref(){ return 'privacy.html#' + state.lang; }
 /* The account menu hangs from your photo in the top bar and drops down, its rows arriving one by one
    (Rozh picked option C, 2026-12-15). Without the photo in view it stays a normal sheet. */
-function anchorAccountMenu(wrap){
-  const btn = document.getElementById('accountBtn'), panel = wrap.querySelector('.sel-panel');
+function anchorAccountMenu(wrap, btn = document.getElementById('accountBtn')){
+  const panel = wrap.querySelector('.sel-panel');
   const r = btn?.getBoundingClientRect();
   if(!r || !r.width || r.bottom < 0 || r.top > innerHeight / 2) return;
   wrap.classList.add('acct-pop');
@@ -2323,6 +2331,7 @@ function setLang(lang){
 function attachShellEvents(){
   attachNavEvents();
   document.getElementById('accountBtn').onclick = openAccountSheet;
+  document.getElementById('rpCamera')?.addEventListener('click',rrCameraMenu);
   const ricoBtn = document.getElementById('ricoTopBtn');
   if(ricoBtn){
     // From another screen: a small chat over it, so you can keep working (2026-12-15). Rico's page: as before.
