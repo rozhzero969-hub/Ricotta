@@ -297,8 +297,8 @@ function ricoMiniOpen(){
   input.oninput = grow;
   input.onkeydown = e=>{ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); box.querySelector('form').requestSubmit(); } if(e.key === 'Escape') ricoMiniClose(); };
   box.querySelector('form').onsubmit = e=>{ e.preventDefault(); const text = input.value.trim(); if(!text || rico.streaming) return; input.value = ''; grow(); ricoAsk(text); };
-  box.querySelector('[data-rm-close]').onclick = ricoMiniClose;
-  box.querySelector('[data-rm-full]').onclick = ()=>{ ricoMiniClose(); goView('assistant'); };
+  box.querySelector('[data-rm-close]').onclick = ()=>ricoMiniClose();
+  box.querySelector('[data-rm-full]').onclick = ()=>{ ricoMiniClose(true); goView('assistant'); };
   requestAnimationFrame(()=>{ box.classList.add('on'); input.focus({preventScroll:true}); });
   if(!rico.chats && typeof ricoLoadChats === 'function') ricoLoadChats();
 }
@@ -312,9 +312,11 @@ function ricoMiniPaint(){
   thread.querySelectorAll('.rico-msg').forEach(m=>{ try{ attachRicoThreadEvents(m); }catch(_){ /* a card's buttons */ } });
   thread.scrollTop = thread.scrollHeight;
 }
-function ricoMiniClose(){
+function ricoMiniClose(instant){
   const box = document.getElementById('ricoMini');
   if(!box) return;
+  // Going to Rico's own page: gone at once, so his messages and buttons are never on the page twice.
+  if(instant === true){ box.remove(); return; }
   box.classList.remove('on');
   box.id = '';   // its thread stops taking new messages at once
   box.querySelector('#ricoThread')?.removeAttribute('id');

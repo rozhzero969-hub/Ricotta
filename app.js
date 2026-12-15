@@ -1518,7 +1518,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
   if(recipeView(state.view) && view!==state.view && recipeBook.dirty){peek?.layer.remove();recipeLeave().then(ok=>{if(ok)goView(view);});return;}
   if(recipeView(state.view) && view!==state.view) recipeBook.page = recipeBook.editing ? recipeBook.page : 'list';
   closeLangMenu();setMoreOpen(false);
-  if(view === 'assistant' && typeof ricoMiniClose === 'function') ricoMiniClose();
+  if(view === 'assistant' && typeof ricoMiniClose === 'function') ricoMiniClose(true);
   if(!view || view === state.view || !canOpen(view)){ peek?.layer.remove(); return; }
   if(view !== 'admin') state.adminPage = null;
   endGlide();
