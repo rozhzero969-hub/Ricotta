@@ -4222,14 +4222,14 @@ function openItemModal(id, opts = {}){
     bodyHtml: `
       ${kindField}
       <div class="field"><label>${t('name')}</label><input id="mfName" data-clear="1" autocomplete="off" value="${esc(existing?.name||'')}"></div>
-      <div class="field"><label>${t('unit')}</label><select id="mfUnit" data-clear="1">${unitOptions}</select></div>
+      <div class="field"><label>${t('unit')}</label><select id="mfUnit">${unitOptions}</select></div>
       <div class="field">
         <label>${t('supplier')}</label>
-        <select id="mfSupplier" data-clear="1">${supOptions}</select>
+        <select id="mfSupplier">${supOptions}</select>
         ${existing ? '' : `<div class="field-hint" id="mfSupHint">${lockedSupplier ? esc(t('supplierStaysSelected')(lockedSupplier.name)) : ''}</div>`}
         <div class="field-hint warn" id="mfKindNone" ${noneSell(startKind) ? '' : 'hidden'}>${esc(t('noSupplierForKind'))}</div>
       </div>
-      <label class="check-row"><input type="checkbox" id="mfAvailable" ${existing?.available===false?'':'checked'}>${esc(t('availableToOrder'))}</label><div class="field"><label for="mfAliases">${esc(t('searchAliases'))}</label><input id="mfAliases" value="${esc((existing?.aliases||[]).join(', '))}" maxlength="1440" dir="auto"><small class="field-hint">${esc(t('aliasesHint'))}</small></div><div class="field"><label for="mfNote">${esc(t('itemNoteLabel'))}</label><input id="mfNote" maxlength="120" autocomplete="off" dir="auto" value="${esc(existing?.note||'')}"><div class="field-hint">${esc(t('itemNoteHint'))}</div></div>
+      <label class="check-row"><input type="checkbox" id="mfAvailable" ${existing?.available===false?'':'checked'}>${esc(t('availableToOrder'))}</label><div class="field"><label for="mfAliases">${esc(t('searchAliases'))}</label><input id="mfAliases" data-clear="1" value="${esc((existing?.aliases||[]).join(', '))}" maxlength="1440" dir="auto"><small class="field-hint">${esc(t('aliasesHint'))}</small></div><div class="field"><label for="mfNote">${esc(t('itemNoteLabel'))}</label><input id="mfNote" data-clear="1" maxlength="120" autocomplete="off" dir="auto" value="${esc(existing?.note||'')}"><div class="field-hint">${esc(t('itemNoteHint'))}</div></div>
       ${existing ? `<div class="field stock-link" id="mfStock"></div><div class="field low-alert" id="mfLow"></div>` : `<div class="field"><label>${esc(t('stockLinkLabel'))}</label><div class="field-hint">${esc(t('stockLinkAfterSave'))}</div></div>`}
       `,
     okLabel: t('save'),

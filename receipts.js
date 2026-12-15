@@ -262,11 +262,22 @@ function rrStatusWords(line){
   const m = String(line).match(/^(.*?)\s*\(([^)]+)\)\s*$/) || String(line).match(/^(.*?)\s+·\s+(.+)$/);
   return `<span class="rr-rico-words"><b>${esc(m ? m[1] : line)}</b>${m ? `<small>${esc(m[2])}</small>` : ''}</span>`;
 }
+let rrBarWasOn = null;
+/* The glass buttons catch the light where the cursor is. */
+document.addEventListener('pointermove', e=>{
+  const b = e.target.closest?.('.rr-ricobar .rr-ctl'); if(!b) return;
+  const r = b.getBoundingClientRect();
+  b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+  b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+}, {passive:true});
 function rrRicoBar(h, copyAt){
   if(!h) return '';
   if(h.stopped && rrCloseWatch) queueMicrotask(()=>rrCloseWatch?.());
   const on = h.online && !h.stopped && !rrOffline();
-  return `<section class="rr-card rr-ricobar${on ? ' is-on' : ''}${h.busyWith ? ' is-busy' : ''}${h.mode === 'practice' ? ' is-practice' : ''}"><i class="rr-aura" aria-hidden="true"></i><div class="rr-ov-rico"><span class="rr-rico-tile${on ? ' on' : ''}${h.busyWith ? ' busy' : ''}" aria-hidden="true">${RICO_MARK}</span>${rrStatusWords(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>${rrDockSlot()}`;
+  // Turning on (or off) plays once, when the bar is drawn with the new state; any later redraw is still.
+  const flip = rrBarWasOn === null || rrBarWasOn === on ? '' : on ? ' waking' : ' sleeping';
+  rrBarWasOn = on;
+  return `<section class="rr-card rr-ricobar${flip}${on ? ' is-on' : ''}${h.busyWith ? ' is-busy' : ''}${h.mode === 'practice' ? ' is-practice' : ''}"><i class="rr-aura" aria-hidden="true"></i><div class="rr-ov-rico"><span class="rr-rico-tile${on ? ' on' : ''}${h.busyWith ? ' busy' : ''}" aria-hidden="true">${RICO_MARK}</span>${rrStatusWords(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>${rrDockSlot()}`;
 }
 /* Check now: Rico reads Ricotta Restaurant's suppliers, zones, items and units straight away (he also
    does it by himself every 10 minutes). Only while he is on; one check at a time. */
