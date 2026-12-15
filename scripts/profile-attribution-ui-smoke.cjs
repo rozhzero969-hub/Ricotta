@@ -51,13 +51,17 @@ const server=http.createServer((req,res)=>{
   await page.locator('#pfFile').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await page.locator('.pf-crop').waitFor();
   await page.locator('.pf-zoom input').fill('2');
+  // The photo can be moved freely: dragging changes the picked part.
+  const crop=page.locator('.pf-crop'), box=await crop.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+40,box.y+box.height/2+30,{steps:4});await page.mouse.up();
   await page.locator('#modalFormOk').click();
   await page.waitForFunction(()=>document.querySelector('#accountBtn img')?.naturalWidth===256);
   await page.reload();await page.waitForFunction(()=>document.querySelector('#accountBtn img')?.naturalWidth===256);
   await page.waitForFunction(()=>personPhoto('yunis').startsWith('data:image/jpeg;'));
   page.setDefaultTimeout(5000);
   await page.locator('#accountBtn').click();
-  await page.locator('.pf-viewer [data-more]').click();
+  // With a photo, tapping your own picture still opens the account menu straight away (Rozh, 2026-12-15).
+  assert.equal(await page.locator('.pf-viewer').count(),0,'no big photo popup for your own picture');
   await page.locator('#teamOpen').click();
   await page.locator('.pf-directory input').fill('Team fixture');
   assert.equal(await page.locator('.pf-directory [data-person]:visible').count(),1);

@@ -1,5 +1,7 @@
 /* Uses the actual forms and a local fixture. No real receipts or transfers are sent. */
 const {chromium} = require('playwright');
+// A new Smart Transfer session first asks today or yesterday (Rozh, 2026-12-15); these checks work on today.
+const answerSession=async page=>{const today=page.locator('[data-tf-session="0"]');if(await today.count())await today.click();};
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
@@ -118,7 +120,7 @@ async function run(){
     await page.locator('.stk-sheet').waitFor({state:'detached'});
     await page.evaluate(()=>goView('transfers'));
     await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');
+    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await page.locator('#tfItem0').fill('Donuts');
     const reserved = page.locator('#tfItem0List [role=option]');
     assert.equal(await reserved.getAttribute('aria-disabled'),'true');
@@ -153,7 +155,7 @@ async function run(){
     assert.equal(await page.locator('#'+chosenManual).getAttribute('aria-disabled'),'false');
     await manualItem.fill('Fixture unmeasured');
     assert.equal(await page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture unmeasured',{exact:true})}).count(),0,'an unknown source quantity is not listed as measured zero in regular Transfers');
-    await page.locator('[data-tf-mode=smart]').click();
+    await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     const smartCheck = page.locator('#tfSmartEntry');
     await smartCheck.fill('Fixture barley');
     const emptySmart = page.locator('#tfSmartMatches [role=option]').filter({has:page.getByText('Fixture barley',{exact:true})});
@@ -372,9 +374,9 @@ async function run(){
     assert.equal(queue.length,3);
     assert.equal(queue[1].yesterday,false);
     assert.equal(queue[2].yesterday,true);
-    await page.locator('[data-tf-mode=smart]').click();
+    await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');
+    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await page.locator('#tfYestLabel').click();
     await page.keyboard.press('Alt+y');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the label and the former shortcut cannot turn it on');
@@ -399,12 +401,12 @@ async function run(){
     await page.locator('[data-tf-mode=manual]').click();
     assert.equal(await page.locator('#tfTo').inputValue(),'');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
-    await page.locator('[data-tf-mode=smart]').click();
+    await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true','Manual did not clear the Smart preference');
     await page.locator('#tfYest').click();
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the explicit switch turns it off');
     await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');
+    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await entry.fill('/he');
     await entry.press('Tab');
     assert.equal(await entry.inputValue(),'/help');

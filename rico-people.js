@@ -993,7 +993,9 @@ function pfSquare(file, adjust = false){
         g.imageSmoothingQuality = 'high';
         const crop = adjust ? await selectPhotoCrop(img, side) : {x:(img.width-side)/2, y:(img.height-side)/2, size:side};
         if(!crop){ resolve(false); return; }
-        g.drawImage(img, crop.x, crop.y, crop.size, crop.size, 0, 0, 256, 256);
+        // Drawn through a scale, so a crop larger than the photo (zoomed out) keeps white edges.
+        const k = 256 / crop.size;
+        g.drawImage(img, -crop.x * k, -crop.y * k, (img.naturalWidth || img.width) * k, (img.naturalHeight || img.height) * k);
         let out = c.toDataURL('image/jpeg', .84);
         if(out.length > 110000) out = c.toDataURL('image/jpeg', .62);
         if(!out.startsWith('data:image/jpeg;base64,') || out.length > 118000) throw new Error('big');
@@ -1033,46 +1035,99 @@ document.addEventListener('click', e=>{
   setTimeout(openProfile, 180);
 });
 
+/* Choose any part of a photo (Rozh, 2026-12-15): the whole picture shows around the circle (dimmed
+   outside it), drag to move it anywhere, pinch, scroll or use the slider to zoom in, and zoom out until
+   the whole photo fits inside the circle. What is inside the circle becomes the profile picture. */
+const PF_VIEW = 1.3;   // the stage shows this much more than the circle, so you see what is around it
 async function selectPhotoCrop(img, side){
-  let x = img.width / 2, y = img.height / 2, size = side, result = null;
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const zMin = side / Math.max(W, H), zMax = 6;
+  let z = 1, x = W / 2, y = H / 2, result = null;
+  const sizeOf = ()=> side / z;
+  const clampAxis = (v, full, size)=> Math.max(Math.min(size/2, full - size/2), Math.min(Math.max(size/2, full - size/2), v));
   await showFormModal({
     title:esc(t('pfCrop')),
-    bodyHtml:`<canvas class="pf-crop" width="512" height="512" tabindex="0" aria-label="${esc(t('pfDrag'))}"></canvas>
-      <p class="pf-drag">${esc(t('pfDrag'))}</p><label class="pf-zoom">${esc(t('pfZoom'))}<input type="range" min="1" max="5" step=".01" value="1"></label>`,
+    bodyHtml:`<canvas class="pf-crop" width="600" height="600" tabindex="0" aria-label="${esc(t('pfDrag'))}"></canvas>
+      <p class="pf-drag">${esc(t('pfDrag'))}</p><label class="pf-zoom">${esc(t('pfZoom'))}<input type="range" min="${zMin.toFixed(3)}" max="${zMax}" step=".01" value="1"></label>`,
     onOpen(box){
       const canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
-      const zoom = box.querySelector('input');
+      const zoom = box.querySelector('input'), S = canvas.width, D = S / PF_VIEW;
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches || document.documentElement.classList.contains('dark');
       function draw(){
-        x = Math.max(size/2, Math.min(img.width-size/2, x));
-        y = Math.max(size/2, Math.min(img.height-size/2, y));
-        ctx.fillStyle = 'white';
-        ctx.fillRect(0,0,512,512);
-        ctx.drawImage(img,x-size/2,y-size/2,size,size,0,0,512,512);
+        const size = sizeOf();
+        x = clampAxis(x, W, size); y = clampAxis(y, H, size);
+        const k = D / size, ox = S/2 - x*k, oy = S/2 - y*k;
+        ctx.clearRect(0, 0, S, S);
+        ctx.fillStyle = dark ? '#1c1c1e' : '#f2f2f7'; ctx.fillRect(0, 0, S, S);
+        ctx.save(); ctx.beginPath(); ctx.arc(S/2, S/2, D/2, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, ox, oy, W*k, H*k);
+        // Dim everything outside the circle, then a thin white ring.
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.arc(S/2, S/2, D/2, 0, Math.PI*2, true);
+        ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fill('evenodd'); ctx.restore();
+        ctx.beginPath(); ctx.arc(S/2, S/2, D/2, 0, Math.PI*2); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.stroke();
       }
-      zoom.oninput = ()=>{ size = side / Number(zoom.value); draw(); };
-      let drag;
-      canvas.onpointerdown = e=>{
-        canvas.setPointerCapture(e.pointerId);
-        drag = {id:e.pointerId, left:e.clientX, top:e.clientY, x,y};
-      };
-      canvas.onpointermove = e=>{
-        if(drag?.id !== e.pointerId) return;
-        x = drag.x - (e.clientX-drag.left)*size/canvas.clientWidth;
-        y = drag.y - (e.clientY-drag.top)*size/canvas.clientHeight;
+      const setZoom = (next, cx, cy)=>{
+        // Zoom around the point under the fingers or the pointer, so that spot stays put.
+        const before = sizeOf();
+        z = Math.max(zMin, Math.min(zMax, next));
+        const after = sizeOf();
+        if(cx != null){
+          const r = canvas.getBoundingClientRect(), scale = S / r.width;
+          const dx = ((cx - r.left) * scale - S/2) / (D / before), dy = ((cy - r.top) * scale - S/2) / (D / before);
+          x += dx - dx * after / before; y += dy - dy * after / before;
+        }
+        zoom.value = String(z);
         draw();
       };
-      canvas.onlostpointercapture = ()=>{ drag = null; };
+      zoom.oninput = ()=> setZoom(Number(zoom.value));
+      const pointers = new Map();
+      let drag = null, pinch = null;
+      canvas.onpointerdown = e=>{
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+        if(pointers.size === 1) drag = {left:e.clientX, top:e.clientY, x, y};
+        if(pointers.size === 2){
+          const [a, b] = [...pointers.values()];
+          pinch = {dist:Math.hypot(a.x-b.x, a.y-b.y), z};
+          drag = null;
+        }
+      };
+      canvas.onpointermove = e=>{
+        if(!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+        if(pinch && pointers.size === 2){
+          const [a, b] = [...pointers.values()];
+          setZoom(pinch.z * Math.hypot(a.x-b.x, a.y-b.y) / (pinch.dist || 1), (a.x+b.x)/2, (a.y+b.y)/2);
+          return;
+        }
+        if(!drag) return;
+        const r = canvas.getBoundingClientRect(), per = sizeOf() / (r.width / PF_VIEW);
+        x = drag.x - (e.clientX - drag.left) * per;
+        y = drag.y - (e.clientY - drag.top) * per;
+        draw();
+      };
+      const lift = e=>{
+        pointers.delete(e.pointerId);
+        if(pointers.size < 2) pinch = null;
+        if(pointers.size === 1){ const [p] = [...pointers.values()]; drag = {left:p.x, top:p.y, x, y}; }
+        if(!pointers.size) drag = null;
+      };
+      canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = lift;
+      canvas.addEventListener('wheel', e=>{ e.preventDefault(); setZoom(z * Math.exp(-e.deltaY / 400), e.clientX, e.clientY); }, {passive:false});
       canvas.onkeydown = e=>{
         const delta = {ArrowLeft:[1,0], ArrowRight:[-1,0], ArrowUp:[0,1], ArrowDown:[0,-1]}[e.key];
+        if(e.key === '+' || e.key === '='){ e.preventDefault(); setZoom(z * 1.1); return; }
+        if(e.key === '-'){ e.preventDefault(); setZoom(z / 1.1); return; }
         if(!delta) return;
         e.preventDefault();
-        x += delta[0]*size/40;
-        y += delta[1]*size/40;
+        x += delta[0]*sizeOf()/40;
+        y += delta[1]*sizeOf()/40;
         draw();
       };
       draw();
     },
-    onSubmit(){ result = {x:x-size/2, y:y-size/2, size}; }
+    onSubmit(){ const size = sizeOf(); result = {x:x-size/2, y:y-size/2, size}; }
   });
   return result;
 }
@@ -1123,9 +1178,11 @@ document.addEventListener('click', e=>{
   const avatar = e.target.closest?.('[data-pav]');
   const id = avatar?.dataset.pav;
   if(!state.account || !PERSON_IDS.includes(id) || !personPhoto(id)) return;
+  // Your own picture in the top bar or a sidebar opens the account menu straight away (Rozh, 2026-12-15).
+  const menu = avatar.closest('#accountBtn,[data-rd-me],[data-side-me]');
+  if(menu) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  const menu = avatar.closest('#accountBtn,[data-rd-me],[data-side-me]');
   const dialog = createModal(ensureModalRoot(), `<div class="modal-overlay"><div class="modal-box pf-viewer">
     <div class="modal-title" dir="auto">${esc(accountLabel(id))}</div>
     <img src="${esc(personPhoto(id))}" alt="${esc(accountLabel(id))}">

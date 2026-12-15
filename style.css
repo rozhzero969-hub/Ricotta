@@ -6392,8 +6392,9 @@ html.dark .queue-link{color:#7DD3A8}
 }
 @keyframes plateSettle{from{transform:translateY(-14px) rotate(-6deg);opacity:0}}
 
-.pf-crop,.pf-viewer img{width:min(100%,38dvh,340px);aspect-ratio:1;border-radius:50%;display:block;margin:12px auto}
-.pf-crop{touch-action:none;cursor:grab;box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--accent)}
+.pf-viewer img{width:min(100%,38dvh,340px);aspect-ratio:1;border-radius:50%;display:block;margin:12px auto}
+/* The crop stage is square: the photo shows around the circle so you can pick any part (2026-12-15). */
+.pf-crop{width:min(100%,46dvh,380px);aspect-ratio:1;border-radius:20px;display:block;margin:12px auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .pf-crop:active{cursor:grabbing}
 .pf-zoom,.pf-task,.ol-direct{display:flex;align-items:center;gap:12px}
 .pf-zoom input{flex:1;min-width:0;accent-color:var(--accent-strong);height:44px}
@@ -6538,3 +6539,16 @@ html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}
 .shift-body output{white-space:normal}
 .shift-body output:not(:has(>*)){white-space:pre-line}
 .shift-body output h3{margin:16px 0 0;font-size:1.03rem}
+/* Smart Transfer: today or yesterday for the whole session (2026-12-15) */
+.tf-session-ask{display:grid;gap:4px;padding:14px;border-radius:16px;background:var(--fill);animation:tf-session-in .32s var(--ease-out,cubic-bezier(.2,.8,.2,1)) both}
+.tf-session-ask>b{font-size:1rem;font-weight:650;color:var(--ink)}
+.tf-session-ask>small{color:var(--ink-soft)}
+.tf-session-days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.tf-session-day{appearance:none;display:grid;gap:2px;justify-items:start;min-height:56px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:start;cursor:pointer;transition:transform .15s ease,border-color .15s ease}
+.tf-session-day b{font-weight:650}
+.tf-session-day small{color:var(--ink-soft);font-size:.8125rem}
+.tf-session-day:active{transform:scale(.97)}
+.tf-session-day:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:hover){.tf-session-day:hover{border-color:var(--accent)}}
+@keyframes tf-session-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tf-session-ask{animation:none}}

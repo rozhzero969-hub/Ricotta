@@ -2945,3 +2945,32 @@ Object.assign(T.ar, {
   connUrl:'عنوان الويب', connBadUrl:'أدخل اسمًا وعنوان ويب يبدأ بـ https://', connTooMany:'يمكنك إضافة 20 موقعًا كحد أقصى.',
   connTest:'اختبار', connTestOk:'ردّ الموقع', connTestBad:'لم يرد الموقع', connLastOk:when=>'نجح '+when, connLastBad:'فشلت آخر محاولة',
 });
+/* Smart Transfer sessions and /skip (2026-12-15) */
+Object.assign(T.en, {
+  tfSessionAsk:'Is this session for today or yesterday?', tfSessionAskHint:'Every transfer in this session uses your answer. A new session asks again.',
+  tfSessionToday:'Today', tfSessionYesterday:'Yesterday',
+  tfCommand_skip:'Nothing for this zone today: go to the next zone without sending.',
+  tfCommand_yesterday:'Turn on Record for yesterday for the rest of this session. Use the switch to turn it off.',
+  tfSkipped:(a,b)=>a+' skipped. Next: '+b, tfSkipHasItems:'This zone has items. Send or draft them, or remove them, before skipping.',
+  tfSkipNoZone:'Choose a zone first.', tfSkipLast:'This is the last zone.',
+});
+Object.assign(T.ku, {
+  tfSessionAsk:'ئەم دانیشتنە بۆ ئەمڕۆیە یان دوێنێ؟', tfSessionAskHint:'هەموو گواستنەوەکانی ئەم دانیشتنە وەڵامەکەت بەکاردەهێنن. دانیشتنێکی نوێ دیسان دەپرسێت.',
+  tfSessionToday:'ئەمڕۆ', tfSessionYesterday:'دوێنێ',
+  tfCommand_skip:'ئەمڕۆ هیچ بۆ ئەم ناوچەیە نییە: بێ ناردن بڕۆ بۆ ناوچەی دواتر.',
+  tfCommand_yesterday:'تۆمارکردن بۆ دوێنێ بۆ ماوەی ئەم دانیشتنە چالاک بکە. بۆ ناچالاککردن دوگمەکە بەکاربهێنە.',
+  tfSkipped:(a,b)=>a+' تێپەڕێنرا. دواتر: '+b, tfSkipHasItems:'ئەم ناوچەیە کاڵای تێدایە. پێش تێپەڕاندن بیاننێرە، ڕەشنووسیان بکە، یان لایانبە.',
+  tfSkipNoZone:'سەرەتا ناوچەیەک هەڵبژێرە.', tfSkipLast:'ئەمە دوایین ناوچەیە.',
+});
+Object.assign(T.ar, {
+  tfSessionAsk:'هل هذه الجلسة لليوم أم لأمس؟', tfSessionAskHint:'كل التحويلات في هذه الجلسة تستخدم إجابتك. الجلسة الجديدة تسأل من جديد.',
+  tfSessionToday:'اليوم', tfSessionYesterday:'أمس',
+  tfCommand_skip:'لا شيء لهذه المنطقة اليوم: انتقل إلى المنطقة التالية دون إرسال.',
+  tfCommand_yesterday:'شغّل التسجيل لأمس لبقية هذه الجلسة. استخدم المفتاح لإيقافه.',
+  tfSkipped:(a,b)=>'تم تخطي '+a+'. التالي: '+b, tfSkipHasItems:'في هذه المنطقة مواد. أرسلها أو احفظها كمسودة أو احذفها قبل التخطي.',
+  tfSkipNoZone:'اختر منطقة أولًا.', tfSkipLast:'هذه آخر منطقة.',
+});
+/* Free photo crop (2026-12-15) */
+Object.assign(T.en, {pfDrag:'Drag to move the photo. Pinch or use the slider to zoom in or out.'});
+Object.assign(T.ku, {pfDrag:'وێنەکە ڕابکێشە بۆ جووڵاندن. بە دوو پەنجە یان بە سلایدەرەکە گەورە و بچووکی بکە.'});
+Object.assign(T.ar, {pfDrag:'اسحب لتحريك الصورة. استخدم إصبعين أو الشريط للتكبير أو التصغير.'});

@@ -65,7 +65,7 @@ test('Smart yesterday stays on after successive sends; switching or sending in M
   f.choose(true);
   assert.equal(await f.cx.tfSend(f.withLine()),true);
   assert.equal(f.draft().yesterday,false,'Manual resets after successful Send');
-  assert.equal(f.storage.get('tfSmartYesterday:rozha'),true,'Manual does not change the Smart preference');
+  assert.equal(f.evaluate('tfSmartYesterday()'),true,'Manual does not change the Smart session');
   f.mode(true);
   assert.equal(f.draft().yesterday,true);
   f.choose(false);
@@ -73,16 +73,31 @@ test('Smart yesterday stays on after successive sends; switching or sending in M
   assert.equal(f.draft().yesterday,false,'explicit off persists across future Smart transfers');
 });
 
-test('the Smart preference survives reload only for that browser account',()=>{
+test('a new session starts on today: after reload, for another account and on a new day (Rozh, 2026-12-15)',()=>{
   const first=fixture();
   first.mode(true); first.choose(true);
+  assert.equal(first.evaluate('tfSessionAsked()'),true,'answering starts the session');
   const same=fixture(first.storage);
-  assert.equal(same.draft().yesterday,false,'the default editor is Manual after reload');
   same.mode(true);
-  assert.equal(same.draft().yesterday,true);
-  const other=fixture(first.storage,'yunis');
-  other.mode(true);
-  assert.equal(other.draft().yesterday,false);
+  assert.equal(same.draft().yesterday,false,'reopening the app starts a new session on today');
+  assert.equal(same.evaluate('tfSessionAsked()'),false,'and asks again');
+  first.state.account='yunis';
+  assert.equal(first.evaluate('tfSmartYesterday()'),false,'another account has its own session');
+  first.state.account='rozha';
+  assert.equal(first.evaluate('tfSmartYesterday()'),true);
+  first.clock('2026-12-05T21:00:00Z');
+  assert.equal(first.evaluate('tfSessionAsked()'),false,'a new day in Erbil starts a new session');
+  assert.equal(first.evaluate('tfSmartYesterday()'),false);
+});
+
+test('commands work with or without the slash, including skip and yesterday',()=>{
+  const f=fixture();
+  for(const word of ['skip','yesterday','ok','draft']){
+    assert.equal(f.cx.tfSmartCommandInput(word)?.name,word);
+    assert.equal(f.cx.tfSmartCommandInput('/'+word)?.name,word);
+  }
+  assert.equal(f.cx.tfSmartCommandInput('find cheese')?.query,'cheese');
+  assert.equal(f.cx.tfSmartCommandInput('skip 5'),null,'a bare word with an amount is an item, not a command');
 });
 
 test('failed sends and overnight waiting drafts retain their original day for review',async()=>{
@@ -110,9 +125,9 @@ test('failed sends and overnight waiting drafts retain their original day for re
   assert.equal(f.attempted.length,0);
 });
 
-test('Smart yesterday command is offered verbatim without stealing a plain text item search',()=>{
+test('Smart yesterday command works with or without the slash (Rozh, 2026-12-15)',()=>{
   const f=fixture();
   assert.equal(f.evaluate("TF_COMMANDS.includes('yesterday')"),true);
   assert.equal(f.cx.tfSmartCommandInput('/YeSterDaY').name,'yesterday');
-  assert.equal(f.cx.tfSmartCommandInput('yesterday'),null);
+  assert.equal(f.cx.tfSmartCommandInput('yesterday').name,'yesterday');
 });
