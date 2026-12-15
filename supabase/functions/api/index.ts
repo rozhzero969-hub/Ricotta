@@ -1154,7 +1154,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
     if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "transfers/read-page" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "transfers/read-page" || path === "receipt-papers" || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
@@ -1214,7 +1214,7 @@ Deno.serve(async (req) => {
       const r = await askSync(db, s.account);
       return r.error ? json({ error: r.error, helper: r.helper }, 409) : json(r.helper);
     }
-    if (path === "receipts" || path === "receipts-settings" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/")) {
+    if (path === "receipts" || path === "receipts-settings" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/") || path === "receipt-papers" || path.startsWith("receipt-papers/")) {
       if (!can(s, "receipts")) return fail("forbidden", 403);
       return (await receiptsRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }

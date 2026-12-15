@@ -11,7 +11,7 @@ function rrReset(){
   rrCloseWatch?.(); rrWatchPosition = null;
   clearTimeout(rr.saveTimer);
   Object.assign(rr, {data:null, base:null, loading:false, loadAgain:false, stale:false, page:'edit', id:null, formId:null, saveTimer:0, gen:rr.gen + 1, photos:{}, sending:false, filter:{src:'all'}, fresh:false,
-    copyAt:null, failed:false, netDown:false, asking:false, typingLine:null, tg:null, tgLoading:false});
+    copyAt:null, failed:false, netDown:false, asking:false, typingLine:null, tg:null, tgLoading:false, papers:[], paperUrl:{}});
 }
 const rrNum = (n, d = 0)=> Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:d});
 const rrMoney = (n, cur)=> cur === 'USD' ? '$' + rrNum(n, 3) : 'IQD ' + rrNum(n, 3);
@@ -77,6 +77,7 @@ async function rrLoad(quiet = false){
     else if(editing) rr.data.receipts = rr.data.receipts.map(x=>x.id === editing.id && x.status === 'draft' ? editing : x);
     rr.copyAt = null; rr.failed = false;
     rrKeepCopy('rr', rr.data);
+    rrPapersLoad();
     rrMergeDrafts('rr', rr.data.receipts).forEach(d=>rrSaveDraft(d));
   }
   else if(!rr.data){
@@ -1136,7 +1137,10 @@ function renderReceiptEdit(){
       ${l.mathError ? `<p class="rr-line-warn rr-math-error" role="alert">${esc(t(l.mathError))}</p>` : ''}
       ${warn ? `<p class="rr-line-warn">${esc(warn)}</p>` : ''}</div>`;
   }).join('');
+  // On a phone the photo comes first: that is where the photo is taken (Rozh, 2026-12-15).
+  const paperFirst = matchMedia('(max-width:699px)').matches;
   return `<div class="rr-page rr-edit">${rrRicoBar(rr.data.helper, rr.copyAt)}
+    ${paperFirst ? rrPaperCard(r) : ''}
     <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
       <div class="rr-grid">
         <div class="rr-field"><label for="rrSupplier">${esc(t('rrSupplier'))}</label>${rrCombo('rrSupplier', r.supplier, t('rrSearchSupplier'))}</div>
@@ -1155,6 +1159,7 @@ function renderReceiptEdit(){
         ${usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="${esc(typeof fxData !== 'undefined' && fxData?.perDollar ? String(Math.round(fxData.perDollar * 1000) / 1000) : '1500')}">${typeof fxData !== 'undefined' && fxData?.perDollar ? `<small class="field-hint">${esc(t('fxUseRate')('$1 = ' + fxNum(fxData.perDollar)))}</small>` : ''}</div>`
           : deliveryOn ? `<div class="rr-field"><label for="rrDelivery">${esc(t('rrDelivery'))}</label><input id="rrDelivery" class="rr-input rr-n" inputmode="numeric" autocomplete="off" value="${esc(rrBoxText(r, 'delivery', true))}" placeholder="${esc(t('rrNoDelivery'))}"></div>` : ''}
       </div></section>
+    ${paperFirst ? '' : rrPaperCard(r)}
     <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrItems'))}</span><span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
       ${r.math ? `<p class="rr-math-hint">${esc(t('rrMathHint'))}</p>` : ''}
       <div class="rr-lines">${lines}</div>
@@ -1246,6 +1251,7 @@ function rrSaveDraft(r){
 }
 function attachReceiptEdit(){
   const r = rrFind(rr.id); if(!r) return;
+  rrPaperBind(r);
   const cat = rr.data.catalog;
   const repaint = ()=>{ const top = scrollBox().scrollTop; render(); scrollBox().scrollTop = top; };
   const changed = (redraw = false)=>{ rrSaveSoon(r); if(redraw) repaint(); else rrPaintTotals(r); };
@@ -1509,6 +1515,7 @@ function renderReceiptView(){
   const next = r.status !== 'draft' && rr.data?.catalog?.items?.length ? `<button type="button" class="btn btn-primary rr-next" id="rrNext">${ICON_PLUS}<span>${esc(t('rrNewReceipt'))}</span></button>` : '';
   return `<div class="rr-page">${rrBackBar(r.supplier || '', next)}
     ${head}${actFirst ? actions : ''}
+    ${r.paper ? `<div class="section-title">${esc(t('rpTitle'))}</div><div class="rr-photos rp-view" data-rp-view="${esc(r.id)}">${rr.paperUrl?.[r.id] ? `<button type="button" class="rr-photo" data-rp-open="${esc(r.id)}"><img src="${esc(rr.paperUrl[r.id])}" alt="${esc(t('rpTitle'))}" loading="lazy"><span>${esc(t('rpTitle'))}</span></button>` : loadingLines(1)}</div>` : ''}
     ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div><div class="rr-photos">${pics || loadingLines(1)}</div>` : ''}
     ${(r.warnings || []).length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.map(w=>`<p>${esc(rrWarnLine(w, r))}</p>`).join('')}</div>` : ''}
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
@@ -1573,6 +1580,7 @@ function rrReceiptPhotos(r){
 }
 function attachReceiptView(){
   const r = rrFind(rr.id); if(!r) return;
+  rrPaperViewBind(r);
   document.getElementById('rrBack').onclick = rrBack;
   const next = document.getElementById('rrNext');
   if(next) next.onclick = ()=>rrNewDraft();
@@ -1844,4 +1852,117 @@ function openLightbox(id, at){
   });
   document.addEventListener('keydown', key, true);
   paint(); document.body.appendChild(box);
+}
+
+/* ---------- The receipt's own photo, for the accountant (Rozh, 2026-12-15) ----------
+   Take the photo on the phone, type the receipt on the computer: the photo waits in the tray, shows on
+   every device straight away, and one tap puts it on the receipt. Rico then adds it to the receipt's
+   photo field in Ricotta Restaurant and checks it was kept. A photo taken on the same device while the
+   receipt already has a supplier or an item goes on that receipt directly. */
+rr.papers = rr.papers || [];
+rr.paperUrl = rr.paperUrl || {};
+const RP_ICON_TRAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>`;
+let rpLoading = null;
+function rrPapersLoad(){
+  if(rpLoading || !canOpen('receipts')) return rpLoading;
+  rpLoading = api('receipt-papers', {quiet:true}).then(res=>{
+    rpLoading = null;
+    if(!res.ok || !Array.isArray(res.data?.papers)) return;
+    const before = rr.papers.map(p=>p.id).join();
+    rr.papers = res.data.papers;
+    if(before !== rr.papers.map(p=>p.id).join()) rrPaperRepaint(true);
+  });
+  return rpLoading;
+}
+function rrPaperRepaint(fresh = false){
+  const card = document.getElementById('rpCard'), r = rrFind(rr.id);
+  if(!card || !r) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = rrPaperCard(r, fresh);
+  card.replaceWith(tmp.firstElementChild);
+  rrPaperBind(r);
+}
+const rpAgo = at=>{ const m = Math.round((Date.now() - Date.parse(at)) / 60000); return m < 1 ? t('rpNow') : m < 60 ? t('rpMin')(m) : m < 1440 ? t('rpHour')(Math.round(m / 60)) : rrWhen(at); };
+function rrPaperCard(r, fresh = false){
+  if(r.paper && !rr.paperUrl[r.id]) rrPaperUrl(r.id);
+  const url = rr.paperUrl[r.id];
+  const tray = rr.papers.filter(p=>p.url);
+  const on = r.paper ? `<div class="rp-on">
+      <button type="button" class="rp-thumb big" data-rp-open="${esc(r.id)}" aria-label="${esc(t('rpOpen'))}">${url ? `<img src="${esc(url)}" alt="">` : '<span class="rp-wait"></span>'}</button>
+      <div class="rp-on-text"><b>${esc(t('rpOnReceipt'))}</b><small>${esc(t('rpRicoAdds'))}</small>
+        <div class="rp-on-acts"><button type="button" class="rp-link danger" data-rp-remove>${esc(t('rpRemove'))}</button></div></div></div>` : '';
+  const list = tray.length ? `<div class="rp-tray${fresh ? ' fresh' : ''}">${tray.map((p, i)=>`<figure class="rp-item" style="--i:${i}">
+      <button type="button" class="rp-thumb" data-rp-peek="${esc(p.id)}" aria-label="${esc(t('rpOpen'))}"><img src="${esc(p.url)}" alt="" loading="lazy">${i === 0 && Date.now() - Date.parse(p.at) < 3600e3 ? `<i class="rp-new">${esc(t('rpNew'))}</i>` : ''}</button>
+      <figcaption>${esc(rpAgo(p.at))}</figcaption>
+      <button type="button" class="btn btn-primary rp-use" data-rp-use="${esc(p.id)}">${esc(t(r.paper ? 'rpSwap' : 'rpUse'))}</button>
+      <button type="button" class="rp-x" data-rp-del="${esc(p.id)}" aria-label="${esc(t('rpDelete'))}">${ICON_CLOSE_SM}</button></figure>`).join('')}</div>` : '';
+  const empty = !r.paper && !tray.length ? `<p class="rp-hint">${esc(t('rpHint'))}</p>` : '';
+  return `<section class="rr-card rp-card" id="rpCard"><h2 class="rr-card-title"><span>${esc(t('rpTitle'))}</span>
+      <button type="button" class="btn btn-ghost rp-add" data-rp-add>${ICON_CAMERA}<span>${esc(t(r.paper ? 'rpChange' : 'rpAdd'))}</span></button></h2>
+    ${on}${tray.length ? `<div class="rp-tray-label">${RP_ICON_TRAY}<span>${esc(t('rpWaiting')(tray.length))}</span></div>` : ''}${list}${empty}</section>`;
+}
+async function rrPaperUrl(id){
+  if(rrPaperUrl.busy?.[id]) return;
+  (rrPaperUrl.busy ||= {})[id] = true;
+  const res = await api('receipts/' + id + '/paper', {quiet:true});
+  delete rrPaperUrl.busy[id];
+  if(res.ok && res.data?.url){ rr.paperUrl[id] = res.data.url; if(rr.page === 'view') { const v = document.querySelector(`[data-rp-view="${CSS.escape(id)}"]`); if(v) v.innerHTML = `<button type="button" class="rr-photo" data-rp-open="${esc(id)}"><img src="${esc(res.data.url)}" alt="${esc(t('rpTitle'))}"><span>${esc(t('rpTitle'))}</span></button>`, rrPaperViewBind(rrFind(id)); } else rrPaperRepaint(); }
+}
+async function rrPaperFile(){
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*';
+  const file = await new Promise(done=>{ input.onchange = ()=>done(input.files?.[0] || null); addEventListener('focus', ()=>setTimeout(()=>done(input.files?.[0] || null), 800), {once:true}); input.click(); });
+  if(!file) return null;
+  try{
+    const blob = await tpJpeg(file, 2000, .82);
+    return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
+  }catch(_){ toast(t('rpFailed'), 'error'); return null; }
+}
+/* Puts a tray photo (id) or a new photo (base64) on the receipt. The draft is saved first if it is new. */
+async function rrPaperPut(r, body){
+  if(!r.version || r.dirty){ const ok = await rrSaveDraft(r); if(!ok && !r.version){ toast(t('saveFailed'), 'error'); return false; } }
+  const res = await api('receipts/' + r.id + '/paper', {method:'POST', body});
+  if(!res.ok){ toast(t(res.data?.error === 'paper_gone' ? 'rpGone' : 'saveFailed'), 'error'); rrPapersLoad(); return false; }
+  r.paper = true; r.version = res.data.version; rr.paperUrl[r.id] = res.data.url;
+  if(Array.isArray(res.data.papers)) rr.papers = res.data.papers;
+  rrKeep(); haptic('success'); rrPaperRepaint();
+  return true;
+}
+function rrPaperBind(r){
+  const card = document.getElementById('rpCard'); if(!card) return;
+  card.querySelectorAll('[data-rp-add]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
+    const photo = await rrPaperFile(); if(!photo) return;
+    // A blank receipt on this device (the phone): the photo goes to the tray, for the receipt being typed elsewhere.
+    const blank = !r.paper && !r.supplier && !r.lines.some(l=>l.item);
+    if(!blank){ if(await rrPaperPut(r, {photo})) toast(t('rpAdded'), 'ok'); return; }
+    const res = await api('receipt-papers', {method:'POST', body:{photo}});
+    if(!res.ok){ toast(t(res.data?.error === 'tray_full' ? 'rpFull' : 'rpFailed'), 'error'); return; }
+    rr.papers = res.data.papers || rr.papers; haptic('success'); rrPaperRepaint(true);
+    toast(t('rpSentTray'), 'ok');
+  }));
+  card.querySelectorAll('[data-rp-use]').forEach(b=>b.onclick = ()=>withBusy(b, ()=>rrPaperPut(r, {paper:b.dataset.rpUse})));
+  card.querySelectorAll('[data-rp-del]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{
+    if(!await showConfirm(esc(t('rpDeleteAsk')), {okLabel:t('delete'), okClass:'btn-danger'})) return;
+    const res = await api('receipt-papers/' + b.dataset.rpDel, {method:'DELETE'});
+    if(res.ok && Array.isArray(res.data?.papers)){ rr.papers = res.data.papers; rrPaperRepaint(); } else toast(t('saveFailed'), 'error');
+  }));
+  card.querySelector('[data-rp-remove]')?.addEventListener('click', e=>withBusy(e.currentTarget, async ()=>{
+    const res = await api('receipts/' + r.id + '/paper', {method:'DELETE'});
+    if(!res.ok){ toast(t('saveFailed'), 'error'); return; }
+    r.paper = false; r.version = res.data.version; delete rr.paperUrl[r.id]; rrKeep(); rrPaperRepaint();
+  }));
+  card.querySelectorAll('[data-rp-open]').forEach(b=>b.onclick = ()=>rpViewer(rr.paperUrl[r.id], b));
+  card.querySelectorAll('[data-rp-peek]').forEach(b=>b.onclick = ()=>rpViewer(rr.papers.find(p=>p.id === b.dataset.rpPeek)?.url, b));
+}
+function rrPaperViewBind(r){
+  if(!r) return;
+  if(r.paper && !rr.paperUrl[r.id]) rrPaperUrl(r.id);
+  document.querySelectorAll('[data-rp-open]').forEach(b=>b.onclick = ()=>rpViewer(rr.paperUrl[r.id], b));
+}
+/* The photo big, to read the receipt: pinch or scroll to zoom, like the written pages. */
+function rpViewer(url, from){
+  if(!url) return;
+  const {el, close} = openKitchenSheet('rp-sheet', `<div class="rp-viewer-head"><div class="sel-title">${esc(t('rpTitle'))}</div><button type="button" class="icon-btn sched-x" data-rp-close aria-label="${esc(t('done'))}">${ICON_CLOSE_SM}</button></div>
+    <div class="rp-viewer"><img src="${esc(url)}" alt="${esc(t('rpTitle'))}"></div>`, t('rpTitle'), {returnFocus:from});
+  el.querySelector('[data-rp-close]').onclick = ()=>close();
+  if(typeof popFromButton === 'function') popFromButton(el, from);
 }

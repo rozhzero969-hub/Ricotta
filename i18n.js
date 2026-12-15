@@ -3031,3 +3031,25 @@ Object.assign(T.ar, {
   tpNextUp:'التالي في الصفحة', tpUse:'استخدم', tpAllDone:'كل ما قرأه ريكو من هذه الصفحة موجود في التحويل.', tpNoMatch:'غير متأكد', tpGuessNote:'هذه تخمينات ريكو من خط اليد. تحقق من كل واحدة قبل إضافتها.',
   tpPickFirst:'اختر المخازن أولًا.', tpPhotoFailed:'تعذر فتح هذه الصورة.',
 });
+/* The receipt's own photo (2026-12-15) */
+Object.assign(T.en, {
+  rpTitle:'Receipt photo', rpAdd:'Add photo', rpChange:'Change', rpRemove:'Remove', rpUse:'Use this', rpSwap:'Use instead', rpDelete:'Delete photo', rpOpen:'Open the photo',
+  rpOnReceipt:'On this receipt', rpRicoAdds:'Rico adds it to the receipt in Ricotta Restaurant for the accountant.', rpNew:'New',
+  rpWaiting:n=>n === 1 ? '1 photo waiting' : n + ' photos waiting', rpHint:'Take a photo of the paper receipt on your phone. It shows here on every device, ready to add.',
+  rpNow:'Just now', rpMin:m=>m + ' min ago', rpHour:h=>h + ' h ago', rpAdded:'Photo added to this receipt.', rpSentTray:'Photo saved. Open the receipt on your computer to add it.',
+  rpFailed:'That photo could not be added.', rpFull:'Too many photos waiting. Delete some first.', rpGone:'That photo was already used or deleted.', rpDeleteAsk:'Delete this photo?',
+});
+Object.assign(T.ku, {
+  rpTitle:'وێنەی پسوڵە', rpAdd:'زیادکردنی وێنە', rpChange:'گۆڕین', rpRemove:'لابردن', rpUse:'ئەمە بەکاربهێنە', rpSwap:'ئەمە دابنێ', rpDelete:'سڕینەوەی وێنە', rpOpen:'کردنەوەی وێنەکە',
+  rpOnReceipt:'لەسەر ئەم پسوڵەیە', rpRicoAdds:'ڕیکۆ بۆ ژمێریار زیادی دەکات بۆ پسوڵەکە لە ریکۆتا ڕێستۆرانت.', rpNew:'نوێ',
+  rpWaiting:n=>n + ' وێنە چاوەڕێن', rpHint:'بە مۆبایلەکەت وێنەی پسوڵە کاغەزەکە بگرە. لێرە لەسەر هەموو ئامێرێک دەردەکەوێت، ئامادەی زیادکردن.',
+  rpNow:'ئێستا', rpMin:m=>m + ' خولەک لەمەوبەر', rpHour:h=>h + ' کاتژمێر لەمەوبەر', rpAdded:'وێنەکە زیادکرا بۆ ئەم پسوڵەیە.', rpSentTray:'وێنەکە پاشەکەوت کرا. پسوڵەکە لە کۆمپیوتەرەکەت بکەرەوە بۆ زیادکردنی.',
+  rpFailed:'ئەو وێنەیە زیاد نەکرا.', rpFull:'وێنەی چاوەڕێکراو زۆرن. سەرەتا هەندێکیان بسڕەوە.', rpGone:'ئەو وێنەیە پێشتر بەکارهات یان سڕایەوە.', rpDeleteAsk:'ئەم وێنەیە بسڕدرێتەوە؟',
+});
+Object.assign(T.ar, {
+  rpTitle:'صورة الفاتورة', rpAdd:'إضافة صورة', rpChange:'تغيير', rpRemove:'إزالة', rpUse:'استخدم هذه', rpSwap:'استخدمها بدلًا', rpDelete:'حذف الصورة', rpOpen:'فتح الصورة',
+  rpOnReceipt:'على هذه الفاتورة', rpRicoAdds:'يضيفها ريكو إلى الفاتورة في ريكوتا ريستورانت للمحاسب.', rpNew:'جديدة',
+  rpWaiting:n=>n === 1 ? 'صورة واحدة بالانتظار' : n + ' صور بالانتظار', rpHint:'التقط صورة الفاتورة الورقية بهاتفك. تظهر هنا على كل جهاز، جاهزة للإضافة.',
+  rpNow:'الآن', rpMin:m=>'قبل ' + m + ' دقيقة', rpHour:h=>'قبل ' + h + ' ساعة', rpAdded:'أُضيفت الصورة إلى هذه الفاتورة.', rpSentTray:'حُفظت الصورة. افتح الفاتورة على حاسوبك لإضافتها.',
+  rpFailed:'تعذرت إضافة هذه الصورة.', rpFull:'صور كثيرة بالانتظار. احذف بعضها أولًا.', rpGone:'هذه الصورة استُخدمت أو حُذفت.', rpDeleteAsk:'حذف هذه الصورة؟',
+});
