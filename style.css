@@ -6847,3 +6847,53 @@ html.dark #app .g-corner{background:none}
 #app .rico-who .sel-btn,.rico-who .sel-btn{width:auto;max-width:100%;min-height:32px;height:32px;padding:0 12px;gap:8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.8125rem;font-weight:600}
 .rico-who .sel-btn i{width:6px;height:6px}
 .rd-who{margin:4px 14px 10px}
+/* Rico working the app (2026-12-15): his own cursor with a small "Rico" tag, a status pill with Stop at the
+   bottom (computers), or a calm working panel over the app (phones). */
+.rico-drive-ui{position:fixed;inset:0;z-index:2147483000;pointer-events:none}
+.rdv-cursor{position:fixed;left:0;top:0;width:24px;height:24px;transition:transform .56s cubic-bezier(.3,.8,.25,1),opacity .3s ease;opacity:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.28));will-change:transform}
+.rico-drive-ui.on .rdv-cursor{opacity:1}
+.rdv-cursor.gone{opacity:0!important}
+.rdv-cursor>svg{width:24px;height:24px;display:block;transition:scale .14s ease}
+.rdv-cursor.press>svg{animation:rdvPress .28s ease}
+@keyframes rdvPress{40%{scale:.82}}
+.rdv-tag{position:absolute;left:18px;top:20px;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 6px;border-radius:999px;background:#111;color:#fff;font-size:.75rem;white-space:nowrap}
+.rdv-tag .gspark{width:13px;height:13px}
+.rdv-pill{position:fixed;left:50%;bottom:24px;translate:-50% 12px;display:flex;align-items:center;gap:10px;max-width:min(620px,calc(100vw - 32px));min-height:48px;padding:6px 6px 6px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:0 18px 50px -12px rgba(0,0,0,.35);color:var(--ink);font-size:.9375rem;pointer-events:auto;opacity:0;transition:opacity .25s ease,translate .35s cubic-bezier(.3,.8,.25,1)}
+html.dark .rdv-pill{background:#1E1F22}
+.rico-drive-ui.on .rdv-pill{opacity:1;translate:-50% 0}
+.rdv-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#1FA35C;animation:rdvBlink 1.2s ease-in-out infinite}
+.rdv-dot.ok{animation:none}.rdv-dot.bad{animation:none;background:#D9534F}
+@keyframes rdvBlink{50%{opacity:.35}}
+.rdv-say{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rdv-ask{display:flex;align-items:center;gap:8px}
+.rdv-ask[hidden]{display:none}
+.rdv-pill .rdv-ask{flex:none;font-weight:600}
+.rdv-yes,.rdv-stop{height:36px;padding:0 16px;border-radius:999px;border:0;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;flex:none}
+.rdv-yes{background:var(--accent);color:#fff}
+.rdv-stop{background:var(--fill);color:var(--ink)}
+.rico-drive-ui.asking .rdv-say{display:none}
+.rico-drive-ui.phone{pointer-events:auto}
+.rdv-cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 64px) 24px calc(env(safe-area-inset-bottom) + 24px);background:var(--bg);color:var(--ink);text-align:center;opacity:0;transition:opacity .25s ease}
+.rico-drive-ui.on .rdv-cover{opacity:1}
+.rdv-cover .rdv-spark .gspark{width:44px;height:44px;animation:rdvBlink 1.6s ease-in-out infinite}
+.rdv-cover h2{margin:6px 0 0;font-size:1.375rem;font-weight:700}
+.rdv-task{margin:0;max-width:340px;color:var(--ink-soft);font-size:.9375rem}
+.rdv-steps{flex:1;width:100%;max-width:360px;margin:14px 0 0;padding:0;list-style:none;overflow:auto;text-align:start}
+.rdv-steps li{padding:10px 0;border-bottom:1px solid var(--line);font-size:.9375rem;color:var(--ink-soft)}
+.rdv-steps li:last-child{color:var(--ink);font-weight:600}
+.rdv-cover .rdv-ask{flex-direction:column;gap:10px;width:100%;max-width:360px;padding:14px;border-radius:18px;background:var(--surface);font-weight:600}
+.rdv-cover .rdv-yes,.rdv-cover .rdv-stop{width:100%;max-width:360px;height:48px;font-size:1rem}
+/* The card in the chat. */
+.rico-drive-card{display:flex;align-items:center;gap:12px;margin:8px 0;padding:12px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.rdc-ic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--fill)}
+.rdc-ic svg{width:17px;height:17px}
+.rdc-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:.9375rem}
+.rdc-tx small{font-size:.75rem;font-weight:600;color:var(--ink-faint)}
+.rdc-tx em{font-style:normal;font-size:.8125rem;color:var(--ink-soft)}
+.rico-drive-card.running .rdc-tx em::before{content:"";display:inline-block;width:7px;height:7px;margin-inline-end:6px;border-radius:50%;background:#1FA35C;animation:rdvBlink 1.2s ease-in-out infinite}
+.rico-drive-card.failed .rdc-tx em{color:#C0392B}
+.rdc-again{height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--fill);color:var(--ink);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.rdv-cursor{transition:opacity .2s ease}.rdv-dot,.rdv-cover .gspark{animation:none}}
+/* Profiles without a photo (Rozh, 2026-12-15): a plain grey circle with the first letter, not green. */
+[data-pav]:not(:has(.pav-img)),.account-mono:not(.has-photo),.who-badge s,.adh-avatar{background:#E3E4E8!important;background-image:none!important;color:#3C3C43!important}
+html.dark [data-pav]:not(:has(.pav-img)),html.dark .account-mono:not(.has-photo),html.dark .who-badge s,html.dark .adh-avatar{background:#3A3B40!important;color:#E8E8ED!important}

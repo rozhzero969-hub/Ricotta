@@ -1,4 +1,5 @@
 import { readTransferPage } from "./transfer-pages.ts";
+import { appStep } from "./rico-app.ts";
 import { messagesRoute } from "./messages.ts";
 import { shiftRoute } from "./rico-shift-records.ts";
 import { peopleRoute } from "./rico-people.ts";
@@ -1226,6 +1227,12 @@ Deno.serve(async (req) => {
       if (!can(s, "transfers")) return fail("forbidden", 403);
       const limited = await requestLimit([`account:${s.account}:read-page`], [40]); if (limited) return limited;
       const out = await readTransferPage(db, b);
+      return "error" in out ? fail(out.error, out.status) : json(out);
+    }
+    // Rico working the app for the person: one next step from what is on their screen (rico-app.ts).
+    if (M === "POST" && path === "assistant/app-step") {
+      const limited = await requestLimit([`account:${s.account}:app-step`], [240]); if (limited) return limited;
+      const out = await appStep(db, b);
       return "error" in out ? fail(out.error, out.status) : json(out);
     }
     if (path === "messages" || path.startsWith("messages/")) {

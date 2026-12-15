@@ -1,0 +1,273 @@
+/* Rico works the app for the person (Rozh, 2026-12-15).
+   "Turn off sounds", "open Recipes and add a category": Rico does it on the person's own screen, one step
+   at a time, like a person would. Each step: the app reads what is on the screen (buttons, fields, switches
+   and their labels), the server's AI picks one next step (rico-app.ts), the app does it, and so on until
+   it is done. It runs with the person's own access, so Rico can never do more than they can.
+   On a computer you watch his own cursor move and press things. On a phone his work happens under a quiet
+   "Rico is working" panel and you see each step as a line. Pressing anything that sends, deletes or
+   signs out is always shown to the person first; Stop (or Escape) ends it at any moment. */
+const DRIVE_MAX_STEPS = 30;
+const DRIVE_ASK = /\b(send|sent|whatsapp|delete|remove|erase|discard|clear all|reset|archive|submit|publish|pay)\b|ناردن|بنێرە|سڕینەوە|بسڕەوە|لابردن|إرسال|ارسل|أرسل|حذف|احذف|مسح|إزالة/i;
+const DRIVE_NEVER = /\b(sign out|log out|logout|signout)\b|چوونەدەرەوە|تسجيل الخروج|خروج/i;
+const ICON_DRIVE_ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5l13.5 8.2-6.1 1.3-3.2 5.6L5 3.5Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+let ricoDrive = null;
+
+/* ---------- What is on the screen ---------- */
+function driveVisible(el){
+  if(!el.isConnected || el.closest('[hidden], [aria-hidden="true"]:not(select), .rico-drive-ui')) return false;
+  const r = el.getBoundingClientRect();
+  if(r.width < 2 || r.height < 2) return false;
+  const cs = getComputedStyle(el);
+  return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > .05;
+}
+function driveLabel(el){
+  const txt = v=>String(v || '').replace(/\s+/g, ' ').trim();
+  let l = txt(el.getAttribute('aria-label')) || txt(el.getAttribute('title'));
+  if(!l && el.id) l = txt(document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent);
+  if(!l) l = txt(el.closest('label')?.innerText || el.closest('label')?.textContent);
+  if(!l && el.matches('input, textarea')) l = txt(el.placeholder) || txt(el.name);
+  if(!l) l = txt(el.innerText || el.textContent);
+  // A switch or field inside a settings row: the row's own words say what it is.
+  if(el.matches('input[type=checkbox], [role=switch]') && l.length < 3) l = txt(el.closest('.set-row, .setting, li, .row, .card')?.innerText);
+  return l.slice(0, 120);
+}
+function driveRoot(){
+  // An open panel on top (a sheet, a menu, a dialog) is what the person sees; otherwise the page.
+  const sheets = [...document.querySelectorAll('.sel-sheet, .kitchen-sheet, [role="dialog"], [role="alertdialog"], .sheet')]
+    .filter(x=>!x.closest('.rico-drive-ui') && x.id !== 'ricoDrawer' && driveVisible(x));
+  return sheets[sheets.length - 1] || null;
+}
+function driveScreen(){
+  const sheet = driveRoot(), roots = sheet ? [sheet] : [document.getElementById('app')].filter(Boolean);
+  const map = new Map(), els = [];
+  const sel = 'button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="tab"], [role="option"], [role="menuitem"], [role="checkbox"], [contenteditable="true"], [data-view]';
+  let n = 0;
+  for(const root of roots) for(const el of root.querySelectorAll(sel)){
+    if(els.length >= 220) break;
+    if(el.matches('input[type=password], [autocomplete="one-time-code"], [data-pin], .pin-input')) continue;   // never a PIN or a password
+    if(el.closest('#ricoSide, .rico-composer, .rico-drive-ui')) continue;
+    const native = el.matches('select.sel-native');
+    if(!native && !driveVisible(el)) continue;
+    if(el.matches('button, input, select, textarea') && el.disabled) continue;
+    if(el.matches('.sel-btn')) continue;   // its select stands for it (picked with "choose")
+    const label = driveLabel(el);
+    if(!label && !el.matches('input, textarea, select')) continue;
+    const id = 'e' + (++n);
+    map.set(id, el);
+    let role = el.getAttribute('role') || el.tagName.toLowerCase(), state = '';
+    if(el.matches('input[type=checkbox], [role=switch], [role=checkbox]')){
+      role = 'switch';
+      const on = el.matches('input') ? el.checked : el.getAttribute('aria-checked') === 'true';
+      state = on ? 'on' : 'off';
+    } else if(el.matches('select')){
+      role = 'dropdown';
+      state = ('now: ' + (el.options[el.selectedIndex]?.textContent || '') + '; options: ' + [...el.options].map(o=>o.textContent.trim()).slice(0, 25).join(', ')).slice(0, 300);
+    } else if(el.matches('input, textarea, [contenteditable="true"]')){
+      role = 'field';
+      const v = el.matches('[contenteditable]') ? el.textContent : el.value;
+      state = v ? 'now: ' + String(v).slice(0, 60) : 'empty';
+    } else if(el.matches('[aria-current], .active, [aria-selected="true"], [aria-pressed="true"]')) state = 'selected';
+    const where = el.closest('section, .card, .set-group, fieldset')?.querySelector('h2, h3, legend, .set-title, .card-title')?.textContent?.trim() || '';
+    el._driveKey = role + '|' + label;
+    els.push({id, role, label, state, where:where && where !== label ? where.slice(0, 40) : ''});
+  }
+  const views = [...new Set([...(state.tabs || []), ...(state.views || []), 'settings'])].filter(v=>v === 'settings' || canOpen(v));
+  const title = (document.querySelector('#app h1')?.textContent || '').trim();
+  return {map, screen:{view:mainView(state.view), title, sheet:sheet ? driveLabel(sheet).slice(0, 80) : '', views, els}};
+}
+
+/* ---------- Rico's cursor (computers) and the working panel (phones) ---------- */
+function driveUi(){
+  let ui = document.getElementById('ricoDriveUi');
+  if(ui) return ui;
+  ui = document.createElement('div');
+  ui.id = 'ricoDriveUi'; ui.className = 'rico-drive-ui' + (isPhoneLayout() ? ' phone' : '');
+  ui.innerHTML = `${isPhoneLayout() ? `<div class="rdv-cover" role="dialog" aria-modal="true" aria-label="${esc(t('driveWorking'))}">
+      <div class="rdv-spark">${typeof gspark === 'function' ? gspark() : ''}</div>
+      <h2>${esc(t('driveWorking'))}</h2><p class="rdv-task" dir="auto"></p>
+      <ol class="rdv-steps" aria-live="polite"></ol>
+      <div class="rdv-ask" hidden></div>
+      <button type="button" class="rdv-stop" data-drive-stop>${esc(t('driveStop'))}</button></div>`
+    : `<div class="rdv-cursor" aria-hidden="true">${ICON_DRIVE_ARROW}<span class="rdv-tag">${typeof gspark === 'function' ? gspark() : ''}<b>Rico</b></span></div>
+      <div class="rdv-pill" role="status" aria-live="polite"><span class="rdv-dot"></span><span class="rdv-say" dir="auto">${esc(t('driveStarting'))}</span><span class="rdv-ask" hidden></span><button type="button" class="rdv-stop" data-drive-stop>${esc(t('driveStop'))}</button></div>`}`;
+  document.body.appendChild(ui);
+  ui.querySelectorAll('[data-drive-stop]').forEach(b=>b.onclick = ()=>ricoDriveStop());
+  if(!isPhoneLayout()){
+    const c = ui.querySelector('.rdv-cursor');
+    // Starts from Rico's own place (the top-bar Rico button or the middle of the screen).
+    const from = document.getElementById('ricoTopBtn')?.getBoundingClientRect();
+    const x = from ? from.left + from.width / 2 : innerWidth / 2, y = from ? from.top + from.height / 2 : innerHeight / 2;
+    c.style.transform = `translate(${x}px, ${y}px)`;
+    requestAnimationFrame(()=>ui.classList.add('on'));
+  } else requestAnimationFrame(()=>ui.classList.add('on'));
+  return ui;
+}
+function driveSay(text){
+  const ui = driveUi(), line = String(text || '').trim();
+  if(!line) return;
+  const say = ui.querySelector('.rdv-say'); if(say) say.textContent = line;
+  const list = ui.querySelector('.rdv-steps');
+  if(list){ list.insertAdjacentHTML('beforeend', `<li dir="auto">${esc(line)}</li>`); list.lastElementChild.scrollIntoView?.({block:'nearest'}); }
+}
+const driveWait = ms=>new Promise(r=>setTimeout(r, ms));
+async function driveMoveTo(el){
+  el.scrollIntoView?.({block:'center', inline:'nearest', behavior:'instant'});
+  await driveWait(60);
+  const c = document.querySelector('#ricoDriveUi .rdv-cursor');
+  if(!c) return;
+  const r = (el.matches('select.sel-native') && el._selBtn ? el._selBtn : el).getBoundingClientRect();
+  c.style.transform = `translate(${Math.round(r.left + Math.min(r.width / 2, 40))}px, ${Math.round(r.top + r.height / 2)}px)`;
+  await driveWait(window.__ricottaStillForTests ? 0 : 560);
+}
+async function drivePress(el){
+  const c = document.querySelector('#ricoDriveUi .rdv-cursor');
+  if(c){ c.classList.remove('press'); void c.offsetWidth; c.classList.add('press'); }
+  await driveWait(window.__ricottaStillForTests ? 0 : 140);
+}
+/* Something that sends, deletes or resets: the person says yes first. */
+function driveAsk(label){
+  return new Promise(resolve=>{
+    const ui = driveUi(), box = ui.querySelector('.rdv-ask');
+    box.hidden = false;
+    box.innerHTML = `<span dir="auto">${esc(t('driveAsk')(label))}</span><button type="button" class="rdv-yes">${esc(t('driveAllow'))}</button>`;
+    ui.classList.add('asking');
+    const done = ok=>{ box.hidden = true; box.innerHTML = ''; ui.classList.remove('asking'); ricoDrive && (ricoDrive.asking = null); resolve(ok); };
+    box.querySelector('.rdv-yes').onclick = ()=>done(true);
+    ricoDrive.asking = ()=>done(false);
+  });
+}
+
+/* ---------- One step ---------- */
+function driveSetValue(el, value){
+  const proto = el.tagName === "TEXTAREA" ? globalThis.HTMLTextAreaElement.prototype : globalThis.HTMLInputElement.prototype;
+  const set = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+  if(set) set.call(el, value); else el.value = value;
+  el.dispatchEvent(new Event('input', {bubbles:true}));
+  el.dispatchEvent(new Event('change', {bubbles:true}));
+}
+async function driveDo(step, map){
+  if(step.do === 'go'){
+    if(!canOpen(step.view) && step.view !== 'settings') return 'that screen is not open to this person';
+    goView(step.view);
+    return 'opened ' + step.view;
+  }
+  if(step.do === 'scroll'){
+    const box = driveRoot()?.querySelector('.sel-panel, .ks-body, .sheet-body') || document.scrollingElement;
+    box.scrollBy({top:(step.dir === 'up' ? -1 : 1) * Math.round(innerHeight * .6), behavior:window.__ricottaStillForTests ? 'instant' : 'smooth'});
+    return 'scrolled ' + step.dir;
+  }
+  let el = map.get(step.id);
+  // The screen drew itself again since Rico looked (a list refreshed): the same thing, found again by its words.
+  if(el && !el.isConnected){ const key = el._driveKey; el = [...driveScreen().map.values()].find(x=>x._driveKey === key) || null; }
+  if(!el) return 'that thing is no longer on the screen';
+  const label = driveLabel(el);
+  if(DRIVE_NEVER.test(label)) return 'not allowed: signing out';
+  if(step.do === 'click' && DRIVE_ASK.test(label)){
+    await driveMoveTo(el);
+    if(!await driveAsk(label)) return 'the person said no to "' + label + '"';
+  }
+  await driveMoveTo(el);
+  // The screen may have drawn itself again while the cursor moved: press the one that is there now.
+  const fresh = ()=>{ if(!el.isConnected){ const key = el._driveKey; el = [...driveScreen().map.values()].find(x=>x._driveKey === key) || el; } };
+  fresh();
+  if(step.do === 'type'){
+    await drivePress(el);
+    el.focus?.({preventScroll:true});
+    if(el.matches('[contenteditable="true"]')){ el.textContent = step.text || ''; el.dispatchEvent(new Event('input', {bubbles:true})); }
+    else driveSetValue(el, step.text || '');
+    return `wrote "${String(step.text || '').slice(0, 60)}" in "${label}"`;
+  }
+  if(step.do === 'choose'){
+    if(!el.matches('select')) return '"' + label + '" is not a dropdown';
+    const want = String(step.option || '').toLocaleLowerCase();
+    const o = [...el.options].find(x=>x.textContent.trim().toLocaleLowerCase() === want) || [...el.options].find(x=>x.textContent.toLocaleLowerCase().includes(want));
+    if(!o) return `no option "${step.option}" in "${label}"`;
+    await drivePress(el);
+    el.value = o.value;
+    el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true}));
+    return `picked "${o.textContent.trim()}" in "${label}"`;
+  }
+  await drivePress(el);
+  fresh();
+  el.click();
+  return `pressed "${label}"`;
+}
+
+/* ---------- The run ---------- */
+async function ricoDriveStart(p){
+  if(!p || ricoDrive) return;
+  const msgIdx = ()=>rico.messages.findIndex(m=>m.proposals?.includes(p));
+  const repaint = ()=>{ const i = msgIdx(); if(i >= 0 && state.view === 'assistant') ricoPaintMessage(i); ricoSaveSoon?.(); };
+  ricoDrive = {p, stopped:false, asking:null, back:state.view};
+  p.status = 'running'; p.steps = []; p.result = ''; repaint();
+  driveUi();
+  driveSay(t('driveStarting'));
+  const task = document.querySelector('#ricoDriveUi .rdv-task'); if(task) task.textContent = p.task;
+  // On a computer Rico leaves his own screen so you can watch him work in the app.
+  if(!isPhoneLayout() && state.view === 'assistant'){ goView(state.ricoBack && state.ricoBack !== 'assistant' && canOpen(state.ricoBack) ? state.ricoBack : (state.tabs.find(v=>v !== 'assistant') || 'order')); await driveWait(450); }
+  const done = [];
+  let last = '', same = 0, end = 'stop', say = '';
+  for(let n = 0; n < DRIVE_MAX_STEPS; n++){
+    if(ricoDrive?.stopped) break;
+    const {map, screen} = driveScreen();
+    const r = await api('assistant/app-step', {method:'POST', body:{task:p.task, screen, steps:done, lang:state.lang}});
+    if(ricoDrive?.stopped) break;
+    if(!r.ok || !r.data?.step){ end = 'fail'; say = t('driveFailed'); break; }
+    const step = r.data.step;
+    if(step.do === 'done' || step.do === 'stop'){ end = step.do; say = step.say; break; }
+    if(step.say) driveSay(step.say);
+    const key = JSON.stringify([step.do, step.id && driveLabel(map.get(step.id) || document.body).slice(0, 40), step.text, step.option, step.view, step.dir]);
+    same = key === last ? same + 1 : 0; last = key;
+    if(same >= 2){ end = 'stop'; say = t('driveStuck'); break; }
+    let what;
+    try{ what = await driveDo(step, map); }catch(_){ what = 'that step did not work'; }
+    done.push(`${step.say ? step.say + ': ' : ''}${what}`);
+    p.steps = done.slice(-30);
+    if(/^the person said no/.test(what)){ end = 'stop'; say = t('driveDeclined'); break; }
+    await driveWait(window.__ricottaStillForTests ? 120 : 650);   // the screen settles before Rico looks again
+  }
+  if(ricoDrive?.stopped){ end = 'stop'; say = t('driveStopped'); }
+  else if(done.length >= DRIVE_MAX_STEPS && end !== 'done'){ end = 'stop'; say = t('driveTooLong'); }
+  p.status = end === 'done' ? 'done' : 'failed';
+  p.result = say || (end === 'done' ? t('driveDone') : t('driveFailed'));
+  ricoDriveFinish(end === 'done');
+  repaint();
+}
+function ricoDriveFinish(ok){
+  const ui = document.getElementById('ricoDriveUi'), p = ricoDrive?.p;
+  ricoDrive = null;
+  if(!ui) return;
+  if(isPhoneLayout()){
+    // The phone goes back to the chat, where the card says what Rico did.
+    ui.classList.remove('on');
+    setTimeout(()=>ui.remove(), 260);
+    if(state.view !== 'assistant') goView('assistant');
+    return;
+  }
+  ui.classList.add('ending');
+  const say = ui.querySelector('.rdv-say'); if(say) say.textContent = p?.result || '';
+  ui.querySelector('.rdv-dot')?.classList.add(ok ? 'ok' : 'bad');
+  const stop = ui.querySelector('[data-drive-stop]');
+  if(stop){ stop.textContent = t('driveBackToRico'); stop.onclick = ()=>{ ui.remove(); goView('assistant'); }; }
+  ui.querySelector('.rdv-cursor')?.classList.add('gone');
+  setTimeout(()=>{ if(ui.isConnected && !ui.matches(':hover')){ ui.classList.remove('on'); setTimeout(()=>ui.remove(), 300); } }, 7000);
+}
+function ricoDriveStop(){
+  if(!ricoDrive) return;
+  ricoDrive.stopped = true;
+  ricoDrive.asking?.();
+}
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && ricoDrive){ e.preventDefault(); ricoDriveStop(); } }, true);
+document.addEventListener('click', e=>{
+  const again = e.target.closest?.('[data-drive-again]');
+  if(!again) return;
+  const p = rico.messages.flatMap(m=>m.proposals || []).find(x=>x.id === again.dataset.driveAgain);
+  if(p && !ricoDrive){ p.status = 'pending'; ricoDriveStart(p); }
+});
+
+/* The card in the chat: what Rico was asked to do in the app, and how it went. */
+function ricoDriveCard(p){
+  const st = p.status || 'pending';
+  const line = st === 'running' ? t('driveWorking') : st === 'done' ? (p.result || t('driveDone')) : st === 'failed' ? (p.result || t('driveFailed')) : t('driveStarting');
+  return `<div class="rico-drive-card ${esc(st)}"><span class="rdc-ic">${ICON_DRIVE_ARROW}</span><span class="rdc-tx"><small>${esc(t('driveCardKind'))}</small><span dir="auto">${esc(p.task || '')}</span><em dir="auto">${esc(line)}</em></span>${st === 'failed' && !rico.viewing ? `<button type="button" class="rdc-again" data-drive-again="${esc(p.id)}">${esc(t('driveAgain'))}</button>` : ''}</div>`;
+}

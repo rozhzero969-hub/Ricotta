@@ -274,6 +274,7 @@ function ricoOpenDrawer(){
       <div class="rd-menu">
         <button type="button" class="rd-item" data-rd-settings>${ICON_RS_GEAR}<span>${esc(t('ricoSettings'))}</span></button>
         <button type="button" class="rd-item" data-rd-scheduled>${ICON_RD_SCHEDULED}<span>${esc(t('schedTitle'))}</span></button>
+        ${shiftModes().length ? `<button type="button" class="rd-item" data-rd-shift>${ICON_SHIFT}<span>${esc(shiftName(0))}</span></button>` : ''}
       </div>
       <div class="rd-list" id="rdList">${ricoDrawerRows()}</div>
       <div class="rd-foot"><button type="button" class="rd-me" data-rd-me data-pav="${esc(state.account)}" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button><button type="button" class="rd-new" data-rd-new>${ICON_RD_NEW}<span>${esc(t('ricoNewChat'))}</span></button></div>
@@ -303,6 +304,7 @@ function ricoOpenDrawer(){
   rico.drawerClose = close;
   wrap.querySelector('[data-rd-settings]').onclick = ()=>{ close(); openRicoSettings(); };
   wrap.querySelector('[data-rd-scheduled]').onclick = e=>{ const at = e.currentTarget.getBoundingClientRect(); close(); openRicoScheduled(at); };
+  const rdShift = wrap.querySelector('[data-rd-shift]'); if(rdShift) rdShift.onclick = ()=>{ close(); openShiftWorkspace(); };
   wrap.querySelector('[data-rd-new]').onclick = ()=>{ close(); ricoNewChat(); };
   wrap.querySelector('[data-rd-me]').onclick = ()=>{ close(); openAccountSheet(); };
   const box = wrap.querySelector('.rd-search'), input = wrap.querySelector('[data-rd-search]');
@@ -387,6 +389,7 @@ function renderRicoSide(){
       <div class="rico-side-actions">
         <button type="button" class="rico-side-item${rico.messages.length || rico.viewing ? '' : ' on'}" data-side-new>${ICON_G_NEW}<span>${esc(t('ricoNewChat'))}</span></button>
         <button type="button" class="rico-side-item" data-side-scheduled>${ICON_RD_SCHEDULED}<span>${esc(t('schedTitle'))}</span></button>
+        ${shiftModes().length ? `<button type="button" class="rico-side-item" data-side-shift>${ICON_SHIFT}<span>${esc(shiftName(0))}</span></button>` : ''}
       </div>
       <div class="rico-side-list" id="ricoSideList">${ricoSideRows()}</div>
       <div class="rico-side-foot">
@@ -414,6 +417,7 @@ function attachRicoSideEvents(side){
   if(findClose) findClose.onclick = ()=>{ rico.sideSearch = false; rico.sideQuery = ''; syncRicoSide(); document.querySelector('#ricoSide [data-side-find]')?.focus(); };
   side.querySelector('[data-rico-settings-open]').onclick = openRicoSettings;
   side.querySelector('[data-side-scheduled]').onclick = e=>openRicoScheduled(e.currentTarget);
+  const shift = side.querySelector('[data-side-shift]'); if(shift) shift.onclick = ()=>openShiftWorkspace();
   side.querySelector('[data-side-me]').onclick = ()=>openAccountSheet();
   const find = side.querySelector('[data-side-find]');
   if(find) find.onclick = ()=>{ rico.sideSearch = true; syncRicoSide(); document.querySelector('#ricoSide [data-side-search]')?.focus(); };
@@ -984,6 +988,7 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="auto"><b>${esc(r.text)}</b></div>${p.action === 'rename' && p.before && p.before !== r.text ? `<div class="rico-card-note" dir="auto"><s>${esc(p.before)}</s></div>` : ''}<div class="rico-card-note">${esc(routineLabel({...r, supplierIds:r.supplierIds || []}))}</div>`;
     return ricoCard(ICON_BELL, what, body, actions(t('routineSave')), p);
   }
+  if(p.kind === 'app_task') return typeof ricoDriveCard === 'function' ? ricoDriveCard(p) : '';
   if(p.kind === 'open'){
     // A place in the app Rico found (find_in_app): opens exactly that tab, page or setting.
     if(p.place){
@@ -1955,6 +1960,9 @@ async function ricoAsk(text, options = {}){
   if(!controller.signal.aborted && !bot.text && !bot.proposals.length && !bot.error){ bot.error = 'failed'; }
   rico.streaming = false; rico.abort = null;
   if(bot.text && !bot.error) playRicoReply();
+  // Rico was asked to do something in the app: he starts once his answer is there (rico-drive.js).
+  const task = !controller.signal.aborted && bot.proposals.find(x=>x.kind === 'app_task' && x.status === 'pending');
+  if(task && typeof ricoDriveStart === 'function') setTimeout(()=>ricoDriveStart(task), 350);
   // The first answer in a new chat: the AI gives the chat a short name about its topic.
   // The chat gets its topic name after the first answer; if that failed (or the first turn had no answer,
   // like choosing suppliers), the next answers try again, twice at most.
