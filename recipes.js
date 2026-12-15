@@ -416,7 +416,10 @@ function recipeCard({r, c}){
   const badge = c.complete && c.margin !== null ? `<span class="rc-card-badge ${tone}">${esc(st.text)}</span>` : '';
   // The name and the menu price sit on the photo (2026-12-08, Rozh); only what still needs doing goes under it.
   const under = `${badge ? '' : `<small class="rc-tile-state ${st.tone}">${esc(st.text)}</small>`}${recipePendingTag(r)}`;
-  return `<button type="button" class="rc-li rc-rrow rc-card" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}
+  // Cost, price and what we keep on a glass panel over the photo (Rozh's pick C, 2026-12-15): on a
+  // computer it slides up when the cursor is on the card, or always shows (Settings); a phone always shows it.
+  const glass = c.complete && c.price && c.cost !== null && c.cost !== undefined ? `<span class="rc-card-glass" aria-hidden="true"><span class="rc-glass-name" dir="auto">${esc(r.name)}</span><span class="rc-glass-rows">${[[rt('costs'), c.cost], [rt('sellsFor'), c.price], [rt('weKeep'), c.profit]].map(([k, v], i)=>`<span class="rc-glass-row${i === 2 ? ' keep' : ''}"><i>${esc(k)}</i><b dir="ltr">${esc(recipeMoney(v))}</b></span>`).join('')}</span></span>` : '';
+  return `<button type="button" class="rc-li rc-rrow rc-card${glass ? ' has-glass glass-' + recipeInfoMode() : ''}" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}${glass}
     <span class="rc-card-top rc-card-over"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span></span>
     ${under ? `<span class="rc-li-main">${under}</span>` : ''}</button>`;
 }
@@ -1625,12 +1628,28 @@ function recipeSetLook(v){
   lset(deviceSettingKey('recipeLook'), v);
   lset(deviceSettingKey('recipeCompact'), null);   // the older Small recipe list switch, now one of the looks
 }
+/* Price details on the recipe photos: 'hover' (when the cursor is on a card) or 'always'. A phone has no
+   cursor, so it always shows them. */
+function recipeInfoMode(){
+  if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return 'always';
+  return lget(deviceSettingKey('recipeInfo')) === 'always' ? 'always' : 'hover';
+}
+function renderRecipeInfoRow(){
+  if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return '';
+  const cur = recipeInfoMode();
+  return `<div class="dark-row"><div class="set-head">${setIcon('recipeInfo')}<span>${esc(t('feat_recipeInfo'))}<small>${esc(t('feat_recipeInfo_hint'))}</small></span></div>
+    <div class="pill-seg dark-seg" role="radiogroup" aria-label="${esc(t('feat_recipeInfo'))}">${['hover', 'always'].map(v=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${cur === v}" data-rc-info="${v}">${esc(t('recipeInfo_' + v))}</button>`).join('')}</div></div>`;
+}
 function renderRecipeLookRow(){
   const look = recipeLook();
   return `<div class="dark-row"><div class="set-head">${setIcon('recipeCompact')}<span>${esc(t('feat_recipeLook'))}<small>${esc(t('feat_recipeLook_hint'))}</small></span></div>
     <div class="pill-seg dark-seg" role="radiogroup" aria-label="${esc(t('feat_recipeLook'))}">${RECIPE_LOOKS.map(v=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${look === v}" data-rc-look="${v}">${esc(rt('look_' + v))}</button>`).join('')}</div></div>`;
 }
 function attachRecipeLookRow(){
+  document.querySelectorAll('[data-rc-info]').forEach(b=>b.onclick = ()=>{
+    lset(deviceSettingKey('recipeInfo'), b.dataset.rcInfo); haptic('light');
+    document.querySelectorAll('[data-rc-info]').forEach(x=>x.setAttribute('aria-checked', String(x === b)));
+  });
   document.querySelectorAll('[data-rc-look]').forEach(b=>b.onclick = ()=>{
     recipeSetLook(b.dataset.rcLook); haptic('light');
     document.querySelectorAll('[data-rc-look]').forEach(x=>x.setAttribute('aria-checked', String(x === b)));
@@ -2003,7 +2022,7 @@ function renderRecipeSettings(){
   const access = [['order', t('order'), rt('accessOrder')], ['assistant', t('ricoName'), rt('accessRico')], ['receipts', t('rrTitle'), rt('accessReceipts')], ['transfers', t('tfTitle'), rt('accessTransfers')]];
   const row = ([role, label, hint])=>{ const on = canOpen(role); return `<div class="settings-row rc-access-row"><span class="rc-access-text"><span>${esc(label)}</span><small>${esc(hint)}</small></span><span class="rc-access-value${on ? ' on' : ''}">${esc(on ? rt('available') : rt('locked'))}</span></div>`; };
   const check = id=>`<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label>`;
-  const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${check('recipeStack')}</div>`;
+  const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${renderRecipeInfoRow()}${check('recipeStack')}</div>`;
   return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${alerts}${renderFeatureSettings()}
     <div class="section-title">${esc(rt('access'))}</div><div class="form-card settings-rows">${access.map(row).join('')}</div><p class="rc-settings-foot">${esc(rt('lockedHint'))}</p>
     ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;

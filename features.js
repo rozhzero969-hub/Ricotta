@@ -62,6 +62,7 @@ const SETTING_ICONS = {
   phoneLink:['#34C759', SF('<path d="M6.5 3.5h4l1.6 4.4-2.3 1.4a10 10 0 0 0 4.9 4.9l1.4-2.3 4.4 1.6v4a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>')],
   report:['#FF3B30', SF('<path d="M5.4 21V4.4"/><path d="M5.4 4.6h11.4l-2.4 4 2.4 4H5.4" fill="#fff"/>')],
   recipeAlerts:['#FF9500', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
+  recipeInfo:['#FF9500', SF('<path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4L20.5 11.6a1.5 1.5 0 0 1 0 2.1l-6.8 6.8a1.5 1.5 0 0 1-2.1 0Z"/><circle cx="8" cy="8" r="1.6"/>')],
   recipeStack:['#AF52DE', SF('<rect x="5" y="7.5" width="14" height="12.5" rx="2.6"/><path d="M7 4.8h10M9 2.6h6"/>')],
   recipeCompact:['#34C759', SF('<rect x="4" y="4.6" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="10.8" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="17" width="4.4" height="2.6" rx="1"/><path d="M11.4 6.8h8.6M11.4 13h8.6M11.4 18.4h6"/>')],
   rcTour:['#FF9500', SF('<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17Z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>')],

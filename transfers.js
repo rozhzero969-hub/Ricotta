@@ -985,12 +985,21 @@ function tfBindSmart(r, changed, go){
   });
 }
 
+/* Phones, one question at a time: a line is finished with its item and an amount. */
+const tfQaDone = l=> !!(l.item && l.qty > 0 && !Number.isNaN(l.qty));
+function tfQaSum(l){
+  const item = tfItem(l.item), unit = item ? (TF().unitOptions(item).find(u=>u.name === l.unit)?.name || l.unit) : l.unit;
+  return `<b dir="auto">${esc(l.item || '')}</b><span class="qa-sum-val">${esc(tfQty(l.qty) + ' ' + (unit || ''))}</span>`;
+}
+const tfQaRouteSum = r=> `<b dir="auto">${esc(r.from || '')}</b><span class="qa-arrow" aria-hidden="true">→</span><b dir="auto">${esc(r.to || '')}</b>`;
 function renderTransferEdit(){
   const r = tfFind(tf.id); if(!r){ tf.page = 'edit'; tf.formId = null; return renderTransfers(); }
   tfRefreshBlankYesterday(r);
   const cat = tf.data.catalog, need = tfNeedByItem(r);
   const opt = (v, label, on)=>`<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   const ready = r.from && r.to && r.from !== r.to;
+  // The line being typed in never folds while the form is drawn again (a new empty line appearing).
+  const typingAt = rrQaTyping();
   const lines = r.lines.map((l, i)=>{
     const item = tfItem(l.item), units = item ? TF().unitOptions(item) : [];
     // Picking an item gives its counting unit (see the item box below). A unit it no longer has (changed
@@ -999,7 +1008,10 @@ function renderTransferEdit(){
     if(item && units.length && l.unit && !units.some(u=>u.name === l.unit)){ l.unit = ''; tfSaveSoon(r); }
     const have = item ? tfLeft(item, r.from, r.id) : 0, short = item && need.get(l.item) > have + 1e-9;
     const drafted = !!item && tfDrafted(item, r.from, r.id).length > 0;
-    return `<div class="rr-line tf-line${short ? ' warn' : ''}${drafted ? ' drafted' : ''}" data-line="${i}">
+    // Phones: one question at a time (see qaBind in receipts.js).
+    const qa = rrQa() ? ` qa-box${typingAt !== i && tfQaDone(l) ? ' done' : ''}${l.item ? '' : ' no-item'}` : '';
+    return `<div class="rr-line tf-line${short ? ' warn' : ''}${drafted ? ' drafted' : ''}${qa}" data-line="${i}">
+      ${qa ? qaSum(tfQaSum(l), t('rrItem') + ' ' + (i + 1)) : ''}
       <div class="rr-field rr-f-item"><label for="tfItem${i}">${esc(t('rrItem'))} ${i + 1}</label>${rrCombo('tfItem' + i, l.item, t('rrSearchItem'), `data-l-item="${i}"`)}</div>
       <div class="rr-field"><label for="tfQty${i}">${esc(t('tfAmount'))}</label><input id="tfQty${i}" class="rr-input rr-n" inputmode="decimal" autocomplete="off" data-l-qty="${i}" value="${esc(rrBoxText(l, 'qty', true))}" placeholder="${esc(t('tfAmountHint'))}"></div>
       <div class="rr-field rr-f-unit"><label for="tfUnit${i}">${esc(t('rrUnit'))}</label><select id="tfUnit${i}" data-l-unit="${i}" data-inline ${item ? '' : 'disabled'}>${units.length ? (l.unit ? '' : `<option value="" selected hidden>${esc(t('rrErrUnit'))}</option>`) + units.map(u=>opt(u.name, u.name + (u.unclear ? ' (?)' : ''), u.name === l.unit)).join('') : opt('', t('rrUnit'), true)}</select></div>
@@ -1012,7 +1024,7 @@ function renderTransferEdit(){
       <button type="button" class="pill-seg-btn" aria-pressed="${!tf.smartMode}" data-tf-mode="manual">${esc(t('tfManual'))}</button>
       <button type="button" class="pill-seg-btn" aria-pressed="${!!tf.smartMode}" data-tf-mode="smart">${esc(t('tfSmart'))}</button>
     </div>
-    <section class="rr-card"><h2 class="rr-card-title">${esc(t('tfStorages'))}</h2>
+    <section class="rr-card${rrQa() ? ` qa-box tf-route${r.from && r.to && r.from !== r.to ? ' done' : ''}` : ''}">${rrQa() ? qaSum(tfQaRouteSum(r), t('tfStorages')) : ''}<h2 class="rr-card-title">${esc(t('tfStorages'))}</h2>
       <div class="tf-zones">
         <div class="rr-field"><label for="tfFrom">${esc(t('tfFrom'))}</label>${rrCombo('tfFrom', r.from, t('tfChoose'))}</div>
         <span class="tf-arrow" aria-hidden="true">→</span>
@@ -1063,7 +1075,7 @@ function attachTransferEdit(){
     if((!r.nextDefaults || r.lines.some(l=>l.item || l.qty)) && (r.version || !r.modeDateDefault || !tfIsEmpty(r))) tfSaveSoon(r);
     if(redraw) repaint();
   };
-  const go = id=>{ const el = document.getElementById(id); if(!el) return; el.focus({preventScroll:true}); if(!el.matches('[role=combobox]')) el.select?.(); rrReveal(el); };
+  const go = id=>{ const el = document.getElementById(id); if(!el) return; el.closest('.qa-box.done')?.classList.add('open'); el.focus({preventScroll:true}); if(!el.matches('[role=combobox]')) el.select?.(); rrReveal(el); };
   const firstBox = ()=>tf.smartMode ? 'tfSmartEntry' : 'tfItem' + Math.max(0, r.lines.findIndex(l=>!l.item));
   document.querySelectorAll('[data-tf-mode]').forEach(b=>b.onclick = ()=>{
     if(tfDateLocked()) return;
@@ -1151,6 +1163,8 @@ function attachTransferEdit(){
     tfNewDraft(null, true, tf.smartMode ? {to:r.to} : null);
   };
   document.getElementById('tfSend').onclick = ()=>tfSend(r);
+  if(rrQa()) qaBind(document.querySelector('.tf-edit'), box=>box.classList.contains('tf-route') ? !!(r.from && r.to && r.from !== r.to) : tfQaDone(r.lines[+box.dataset.line] || {}),
+    box=>box.classList.contains('tf-route') ? tfQaRouteSum(r) : tfQaSum(r.lines[+box.dataset.line] || {}));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
   document.getElementById('tfKeepDraft').onclick = ()=>{ if(tfIsEmpty(r) || tfUnfinishedSmart(r)) return; r.modeDateDefault = false; r.dirty = true; tfKeep(); tfSaveDraft(r); toast(t('rrDraftKept')); tfNextDraft(r); };
   document.onkeydown = e=>{

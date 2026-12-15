@@ -1839,7 +1839,9 @@ function openSelPop(sel, {followAnchor=false} = {}){
   pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span dir="auto">${esc(o.label)}</span>${o.on ? ICON_CHECK : ''}</button>`).join('');
   document.body.appendChild(pop);
   const position = () => {
-    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width,180)), h = pop.offsetHeight;
+    // Wide enough for the longest option on one line (a chosen "App and Telegram" never wraps).
+    pop.style.width = 'max-content';
+    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width, 200, Math.ceil(pop.offsetWidth) + 2)), h = pop.offsetHeight;
     const below = innerHeight - r.bottom > h + 12;
     pop.style.width = w + 'px';
     pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
@@ -2730,7 +2732,7 @@ function renderOrder(){
   const tabsHtml = `<div class="order-tabs-shell">
     <button class="tab-scroll tab-scroll-prev" id="orderTabsPrev" aria-label="${t('previousSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="order-tabs" id="orderTabs">${tabs.map(tb=>`
-      <button class="tab-pill ${state.orderTab===tb.id?'active':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?orderable.length:orderable.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
+      <button class="tab-pill ${state.orderTab===tb.id?'active':''}${tb.pinned?' pinned':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?orderable.length:orderable.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
     `).join('')}</div>
     <button class="tab-scroll tab-scroll-next" id="orderTabsNext" aria-label="${t('nextSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>`;
@@ -2786,7 +2788,7 @@ function renderOrderResults(){
   }).join('');
 
   const pinnedHtml = pinned.length ? `<div class="supplier-group pinned-group">
-      <div class="supplier-head"><span class="supplier-heading-name">${esc(t('pinnedTitle'))}<span class="supplier-item-count">${pinned.length}</span></span></div>
+      <div class="supplier-head"><span class="supplier-heading-name"><span class="pin-head-ic" aria-hidden="true">${ICON_PIN}</span>${esc(t('pinnedTitle'))}<span class="supplier-item-count">${pinned.length}</span></span></div>
       <div class="supplier-items-grid">${pinned.map(i=>itemRowHtml(i, lastQty)).join('')}</div>
     </div>` : '';
   return groupHtml || pinnedHtml ? pinnedHtml + groupHtml : groupHtml;
@@ -2795,7 +2797,7 @@ function renderOrderResults(){
    under Pinned (not again in its supplier's group). */
 function itemRowHtml(i, lastQty, {qty = state.cart[i.id] || 0, unit = unitLabel(i.unit), pinned = state.pins.includes(i.id)} = {}){
   return `
-      <div class="item-row ${qty>0?'has-qty':''}${itemLowAlert(i) ? ' low-alert' : ''}" data-item-id="${esc(i.id)}">
+      <div class="item-row ${qty>0?'has-qty':''}${itemLowAlert(i) ? ' low-alert' : ''}${pinned ? ' pinned' : ''}" data-item-id="${esc(i.id)}">
         <div class="item-info">
           <div class="item-name">${pinned ? `<span class="item-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(i.name)}</div>
 
@@ -4220,14 +4222,14 @@ function openItemModal(id, opts = {}){
     bodyHtml: `
       ${kindField}
       <div class="field"><label>${t('name')}</label><input id="mfName" data-clear="1" autocomplete="off" value="${esc(existing?.name||'')}"></div>
-      <div class="field"><label>${t('unit')}</label><select id="mfUnit" data-clear="1">${unitOptions}</select></div>
+      <div class="field"><label>${t('unit')}</label><select id="mfUnit">${unitOptions}</select></div>
       <div class="field">
         <label>${t('supplier')}</label>
-        <select id="mfSupplier" data-clear="1">${supOptions}</select>
+        <select id="mfSupplier">${supOptions}</select>
         ${existing ? '' : `<div class="field-hint" id="mfSupHint">${lockedSupplier ? esc(t('supplierStaysSelected')(lockedSupplier.name)) : ''}</div>`}
         <div class="field-hint warn" id="mfKindNone" ${noneSell(startKind) ? '' : 'hidden'}>${esc(t('noSupplierForKind'))}</div>
       </div>
-      <label class="check-row"><input type="checkbox" id="mfAvailable" ${existing?.available===false?'':'checked'}>${esc(t('availableToOrder'))}</label><div class="field"><label for="mfAliases">${esc(t('searchAliases'))}</label><input id="mfAliases" value="${esc((existing?.aliases||[]).join(', '))}" maxlength="1440" dir="auto"><small class="field-hint">${esc(t('aliasesHint'))}</small></div><div class="field"><label for="mfNote">${esc(t('itemNoteLabel'))}</label><input id="mfNote" maxlength="120" autocomplete="off" dir="auto" value="${esc(existing?.note||'')}"><div class="field-hint">${esc(t('itemNoteHint'))}</div></div>
+      <label class="check-row"><input type="checkbox" id="mfAvailable" ${existing?.available===false?'':'checked'}>${esc(t('availableToOrder'))}</label><div class="field"><label for="mfAliases">${esc(t('searchAliases'))}</label><input id="mfAliases" data-clear="1" value="${esc((existing?.aliases||[]).join(', '))}" maxlength="1440" dir="auto"><small class="field-hint">${esc(t('aliasesHint'))}</small></div><div class="field"><label for="mfNote">${esc(t('itemNoteLabel'))}</label><input id="mfNote" data-clear="1" maxlength="120" autocomplete="off" dir="auto" value="${esc(existing?.note||'')}"><div class="field-hint">${esc(t('itemNoteHint'))}</div></div>
       ${existing ? `<div class="field stock-link" id="mfStock"></div><div class="field low-alert" id="mfLow"></div>` : `<div class="field"><label>${esc(t('stockLinkLabel'))}</label><div class="field-hint">${esc(t('stockLinkAfterSave'))}</div></div>`}
       `,
     okLabel: t('save'),
