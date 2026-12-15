@@ -1059,7 +1059,7 @@ function render(){
   syncRicoSide();   // Rico's own sidebar sits in the shell, beside the app's (never inside the sliding page)
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
-  attach();
+  attach(); if(typeof tfPaperSync === 'function') tfPaperSync();
   if(keepReportFocus) document.getElementById('reportOpen')?.focus({preventScroll:true});
   rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');

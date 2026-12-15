@@ -1,3 +1,4 @@
+import { readTransferPage } from "./transfer-pages.ts";
 import { messagesRoute } from "./messages.ts";
 import { shiftRoute } from "./rico-shift-records.ts";
 import { peopleRoute } from "./rico-people.ts";
@@ -1153,7 +1154,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
     if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "transfers/read-page" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
@@ -1220,6 +1221,13 @@ Deno.serve(async (req) => {
     // People reach each other through Rico: messages and order requests (rico-people.ts).
     // Order links: only accounts with the Order screen make or open them.
     if ((path === "order-links" || path.startsWith("order-links/")) && !can(s, "order")) return fail("forbidden", 403);
+    // A zone's handwritten page, read by the AI as suggestions for Smart Transfer (transfer-pages.ts).
+    if (M === "POST" && path === "transfers/read-page") {
+      if (!can(s, "transfers")) return fail("forbidden", 403);
+      const limited = await requestLimit([`account:${s.account}:read-page`], [40]); if (limited) return limited;
+      const out = await readTransferPage(db, b);
+      return "error" in out ? fail(out.error, out.status) : json(out);
+    }
     if (path === "messages" || path.startsWith("messages/")) {
       return (await messagesRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
     }

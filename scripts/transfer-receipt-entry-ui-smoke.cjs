@@ -39,7 +39,7 @@ const date = '2026-11-22T12:00:00.000Z';
 const transfers = ids.map((id,i)=>({id, by:'rozha', status:'draft', source:'app', version:1,
   from:zones[0], to:zones[i+1], yesterday:i===1, createdAt:date, lines:[i===0
     ? {item:'Donuts', qty:10, unit:'piece'} : {item:'Potatoes', qty:5, unit:'کیلۆ'}]}));
-const queue = [], receiptSaves = [];
+const queue = [], receiptSaves = [], readPages = [];
 let flagNewWarning = false;
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -58,6 +58,7 @@ async function run(){
       let data = {ok:true}, status = 200;
       if(key === 'bootstrap') data = {account:'rozha',name:'Rozh',views,suppliers:[{id:'produce',name:'Produce'}],items:[{id:'p',supplierId:'produce',name:'Potatoes'}],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
       else if(key === 'auth/security') data = {required:false};
+      else if(key === 'transfers/read-page'){ readPages.push(req.postDataJSON()); data = {rows:[{written:'بطاطا ٥',item:'Potatoes',qty:5,unit:'kg'},{written:'شي غير واضح',item:null,qty:null,unit:null}]}; }
       else if(key === 'receipts-settings/rico') data = {online:true,launcher:{online:true}};
       else if(key === 'rico/watch') data = {ticket:'watch-fixture',expires:Date.now() + 60_000};
       else if(key === 'draft') data = {cart:{},revision:0};
@@ -414,6 +415,24 @@ async function run(){
     await page.locator('.tf-command-help').getByText('/yesterday',{exact:true}).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.tf-command-help').waitFor({state:'detached'});
+    // Written pages (Rozh, 2026-12-15): a zone's photo shows beside the form, moves and zooms, and Rico's reading fills the box.
+    await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=600;c.height=900;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,900);g.fillStyle='#123';g.font='40px sans-serif';g.fillText('بطاطا ٥',200,200);
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));await tpAdd('Kitchen',[new File([blob],'page.jpg',{type:'image/jpeg'})]);});
+    await page.locator('#tfPaper:not([hidden]) .tp-stage img').waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('tp-on')),true,'the page sits beside the form on a computer');
+    const before = await page.locator('#tfPaper .tp-stage img').evaluate(el=>el.style.transform);
+    await page.locator('#tfPaper [data-tp-z="1"]').click();
+    assert.notEqual(await page.locator('#tfPaper .tp-stage img').evaluate(el=>el.style.transform),before,'zoom in changes the view');
+    const st = await page.locator('#tfPaper .tp-stage').boundingBox();
+    await page.mouse.move(st.x+st.width/2,st.y+st.height/2);await page.mouse.down();await page.mouse.move(st.x+st.width/2+50,st.y+st.height/2+40,{steps:3});await page.mouse.up();
+    await page.locator('#tfPaper [data-tp-read]').click();
+    await page.locator('#tfPaper .tp-next').waitFor();
+    assert.equal(readPages.length,1);assert.equal(readPages[0].zone,'Kitchen');assert.ok(readPages[0].photo.startsWith('/9j/'));assert.ok(readPages[0].items.includes('Potatoes'));
+    await page.locator('#tfPaper .tp-next [data-tp-use]').click();
+    assert.equal(await entry.inputValue(),'Potatoes 5 kg');
+    await entry.fill('');
+    await page.locator('#tfPaper [data-tp-hide]').click();
+    await page.locator('#tfPaper').waitFor({state:'hidden'});
     await entry.fill('Yamama Pomegranate Molasses ha');
     await page.locator('[data-tf-command-guide]').click();
     await page.locator('.tf-command-help').getByText('/draft', {exact:true}).waitFor();

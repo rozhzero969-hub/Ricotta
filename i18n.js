@@ -2997,3 +2997,37 @@ Object.assign(T.ar, { yearMonthsCount:'الأشهر المسجلة', yearBestTil
 Object.assign(T.en, { rrNewReceipt:'New receipt' });
 Object.assign(T.ku, { rrNewReceipt:'پسوولەی نوێ' });
 Object.assign(T.ar, { rrNewReceipt:'إيصال جديد' });
+/* Written pages for transfers (2026-12-15) */
+Object.assign(T.en, {
+  tpButton:'Written pages', tpTitle:'Written pages', tpIntro:'Add a photo of each zone\'s written page. While you transfer to a zone, its page shows beside the form. The photos stay on this device for 3 days.',
+  tpAdd:'Add photo', tpRemove:'Remove photo', tpNoPage:'No page yet', tpPages:n=>n === 1 ? '1 page' : n+' pages', tpPageOf:(a,b)=>'Page '+a+' of '+b, tpWritten:'Written page',
+  tpPrev:'Previous page', tpNext:'Next page', tpRotate:'Turn the photo', tpHide:'Hide the page', tpHidden:'Page hidden. Open it again from Written pages.',
+  tpStage:'The written page. Drag to move, pinch or use + and - to zoom.', tpPhotoOf:z=>'Written page for '+z, tpZoomIn:'Zoom in', tpZoomOut:'Zoom out', tpFit:'Show the whole page',
+  tpRead:'Read the page', tpReadAgain:'Read again', tpReading:'Reading...', tpReadingHint:'Rico is reading the handwriting. This takes a few seconds.',
+  tpReadHint:'Rico can try to read the page and match each line to an item. Only the photo of this page is sent.',
+  tpReadFailed:'Rico could not read the page. Try again, or turn the photo so the writing is upright.', tpReadOff:'Rico is turned off for your account.', tpReadNone:'Rico could not find any items on this page.',
+  tpNextUp:'Next on the page', tpUse:'Use', tpAllDone:'Everything Rico read from this page is in the transfer.', tpNoMatch:'Not sure', tpGuessNote:'These are Rico\'s guesses from the handwriting. Check each one before adding it.',
+  tpPickFirst:'Choose the storages first.', tpPhotoFailed:'That photo could not be opened.',
+});
+Object.assign(T.ku, {
+  tpButton:'لاپەڕە نووسراوەکان', tpTitle:'لاپەڕە نووسراوەکان', tpIntro:'وێنەی لاپەڕەی نووسراوی هەر بەشێک زیاد بکە. کاتێک بۆ بەشێک دەگوازیتەوە، لاپەڕەکەی لە تەنیشت فۆرمەکە دەردەکەوێت. وێنەکان 3 ڕۆژ لەسەر ئەم ئامێرە دەمێننەوە.',
+  tpAdd:'زیادکردنی وێنە', tpRemove:'لابردنی وێنە', tpNoPage:'هێشتا لاپەڕە نییە', tpPages:n=>n+' لاپەڕە', tpPageOf:(a,b)=>'لاپەڕەی '+a+' لە '+b, tpWritten:'لاپەڕەی نووسراو',
+  tpPrev:'لاپەڕەی پێشوو', tpNext:'لاپەڕەی دواتر', tpRotate:'سووڕاندنی وێنە', tpHide:'شاردنەوەی لاپەڕە', tpHidden:'لاپەڕە شاردرایەوە. لە لاپەڕە نووسراوەکان دووبارە بیکەرەوە.',
+  tpStage:'لاپەڕەی نووسراو. ڕایبکێشە بۆ جووڵاندن، بە دوو پەنجە یان + و - گەورە و بچووکی بکە.', tpPhotoOf:z=>'لاپەڕەی نووسراوی '+z, tpZoomIn:'گەورەکردن', tpZoomOut:'بچووککردنەوە', tpFit:'پیشاندانی هەموو لاپەڕەکە',
+  tpRead:'خوێندنەوەی لاپەڕە', tpReadAgain:'دووبارە بیخوێنەوە', tpReading:'دەخوێنێتەوە...', tpReadingHint:'ڕیکۆ دەستنووسەکە دەخوێنێتەوە. چەند چرکەیەک دەخایەنێت.',
+  tpReadHint:'ڕیکۆ دەتوانێت هەوڵ بدات لاپەڕەکە بخوێنێتەوە و هەر دێڕێک بە کاڵایەک ببەستێتەوە. تەنها وێنەی ئەم لاپەڕەیە دەنێردرێت.',
+  tpReadFailed:'ڕیکۆ نەیتوانی لاپەڕەکە بخوێنێتەوە. دووبارە هەوڵ بدەرەوە، یان وێنەکە بسووڕێنە تا نووسینەکە ڕاست بێت.', tpReadOff:'ڕیکۆ بۆ هەژمارەکەت کوژاوەتەوە.', tpReadNone:'ڕیکۆ هیچ کاڵایەکی لەم لاپەڕەیەدا نەدۆزییەوە.',
+  tpNextUp:'دواتر لە لاپەڕەکەدا', tpUse:'بەکارهێنان', tpAllDone:'هەموو ئەوەی ڕیکۆ لەم لاپەڕەیە خوێندییەوە لە گواستنەوەکەدایە.', tpNoMatch:'دڵنیا نییە', tpGuessNote:'ئەمانە مەزەندەی ڕیکۆن لە دەستنووسەکە. پێش زیادکردن هەریەکەیان بپشکنە.',
+  tpPickFirst:'سەرەتا کۆگاکان هەڵبژێرە.', tpPhotoFailed:'ئەو وێنەیە نەکرایەوە.',
+});
+Object.assign(T.ar, {
+  tpButton:'الصفحات المكتوبة', tpTitle:'الصفحات المكتوبة', tpIntro:'أضف صورة للصفحة المكتوبة لكل قسم. عند التحويل إلى قسم تظهر صفحته بجانب النموذج. تبقى الصور على هذا الجهاز 3 أيام.',
+  tpAdd:'إضافة صورة', tpRemove:'إزالة الصورة', tpNoPage:'لا توجد صفحة بعد', tpPages:n=>n === 1 ? 'صفحة واحدة' : n+' صفحات', tpPageOf:(a,b)=>'الصفحة '+a+' من '+b, tpWritten:'الصفحة المكتوبة',
+  tpPrev:'الصفحة السابقة', tpNext:'الصفحة التالية', tpRotate:'تدوير الصورة', tpHide:'إخفاء الصفحة', tpHidden:'أُخفيت الصفحة. افتحها مجددًا من الصفحات المكتوبة.',
+  tpStage:'الصفحة المكتوبة. اسحب للتحريك، واستخدم إصبعين أو + و - للتكبير.', tpPhotoOf:z=>'الصفحة المكتوبة لـ'+z, tpZoomIn:'تكبير', tpZoomOut:'تصغير', tpFit:'عرض الصفحة كاملة',
+  tpRead:'قراءة الصفحة', tpReadAgain:'اقرأ مجددًا', tpReading:'جارٍ القراءة...', tpReadingHint:'ريكو يقرأ خط اليد. يستغرق ذلك بضع ثوانٍ.',
+  tpReadHint:'يمكن لريكو محاولة قراءة الصفحة ومطابقة كل سطر بمادة. تُرسل صورة هذه الصفحة فقط.',
+  tpReadFailed:'لم يتمكن ريكو من قراءة الصفحة. حاول مجددًا، أو دوّر الصورة لتكون الكتابة مستقيمة.', tpReadOff:'ريكو متوقف لحسابك.', tpReadNone:'لم يجد ريكو أي مواد في هذه الصفحة.',
+  tpNextUp:'التالي في الصفحة', tpUse:'استخدم', tpAllDone:'كل ما قرأه ريكو من هذه الصفحة موجود في التحويل.', tpNoMatch:'غير متأكد', tpGuessNote:'هذه تخمينات ريكو من خط اليد. تحقق من كل واحدة قبل إضافتها.',
+  tpPickFirst:'اختر المخازن أولًا.', tpPhotoFailed:'تعذر فتح هذه الصورة.',
+});

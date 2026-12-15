@@ -16,6 +16,8 @@ const code=[
   between('const TF_COMMANDS','function tfSmartSplitZones'),
   between('const tfIsEmpty','function tfSaveSoon'),
   between('async function tfSend(r,','/* A transfer at a glance'),
+  between('function tfSumAmount','function tfSmartMatch'),
+  (()=>{ const r=fs.readFileSync(path.join(__dirname,'../receipts.js'),'utf8'), a=r.indexOf('function rrStrictAmount'); return r.slice(a, r.indexOf('function rrCostFromTotal', a)); })(),
 ].join('\n');
 function fixture(storage=new Map(), account='rozha'){
   const attempted=[], notifications=[], confirmations=[];
@@ -130,4 +132,11 @@ test('Smart yesterday command works with or without the slash (Rozh, 2026-12-15)
   assert.equal(f.evaluate("TF_COMMANDS.includes('yesterday')"),true);
   assert.equal(f.cx.tfSmartCommandInput('/YeSterDaY').name,'yesterday');
   assert.equal(f.cx.tfSmartCommandInput('yesterday').name,'yesterday');
+});
+
+test('an amount written as a sum is added up: Lettuce 9.26+11 moves 20.26 (Rozh, 2026-12-15)',()=>{
+  const f=fixture();
+  assert.equal(f.cx.tfSumAmount('9.26+11'),20.26);
+  assert.equal(f.cx.tfSumAmount('1+2+3.5'),6.5);
+  assert.equal(f.cx.tfSumAmount('2+'),null);
 });

@@ -348,15 +348,21 @@ function tfSmartStockCommand(text){
   if(!m || (['all','half','usual','هەموو','الكل'].includes(m[2].toLowerCase()) && m[3])) return null;
   return {name:m[1], mode:m[2].toLowerCase().replace(/^(هەموو|الكل)$/u,'all'), rest:m[3] || ''};
 }
+function tfSumAmount(amount){
+  const pieces = String(amount).split('+').map(p=>rrStrictAmount(p.trim(), 3));
+  if(pieces.some(p=>!(p > 0))) return null;
+  return Number(pieces.reduce((a, b)=>a + b, 0).toFixed(3));
+}
 function tfSmartMatch(text, items, linked, selectedUnit, picked, available, route){
-  text = text.replaceAll("\u200e", "");
+  text = text.replaceAll("\u200e", "").replace(/([0-9٠-٩۰-۹])\s*\+\s*(?=[0-9٠-٩۰-۹])/gu, "$1+");
   const search = globalThis.RicottaSearch, norm = search.normalize;
-  const parts = text.trim().match(/^(.+)\s+([0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*)(?:\s*([^0-9٠-٩۰-۹].*))?$/u);
+  // An amount can be a sum, as written on the page: "Lettuce 9.26+11" moves 20.26 (Rozh, 2026-12-15).
+  const parts = text.trim().match(/^(.+)\s+([0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*(?:\s*\+\s*[0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*)*)(?:\s*([^0-9٠-٩۰-۹+\s].*))?$/u);
   const command = tfSmartStockCommand(text);
   const increment = text.trim().match(/^(.+?)\s+\+\s*([0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*)(?:\s*([^0-9٠-٩۰-۹].*))?$/u);
   const [, inputName = text.trim(), amount, unit = ''] = increment || parts || [];
   const name = command?.name || inputName;
-  const qty = amount ? rrStrictAmount(amount, 3) : null;
+  const qty = !amount ? null : increment ? rrStrictAmount(amount, 3) : tfSumAmount(amount);
   const simplify = value=>norm(value).split(' ').map(word=>word.replace(/^([a-z]{3,})ies$/, '$1y').replace(/^([a-z]{3,}(?:t|s|h|x|z|o))es$/, '$1').replace(/^([a-z]{3,}[^s])s$/, '$1')).join(' ');
   const aliases = item=>[item.name, ...item.name.split(' - ').map(n=>n.trim()), ...(linked.get(item.name) || [])];
   const query = simplify(name), words = query.split(' ');
@@ -430,7 +436,7 @@ function tfSmartPanel(r, ready){
   const added = r.lines.map((line,i)=>({line,i})).filter(({line})=>line.item).reverse();
   const ask = ready && tfAskSession(r);
   return `<section class="rr-card tf-smart">
-    <h2 class="rr-card-title">${esc(t('tfSmart'))}</h2><div class="tf-smart-body"><div class="tf-smart-form">
+    <h2 class="rr-card-title"><span>${esc(t('tfSmart'))}</span><button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button></h2><div class="tf-smart-body"><div class="tf-smart-form">
     ${ask ? `<div class="tf-session-ask" role="group" aria-labelledby="tfSessionQ">
       <b id="tfSessionQ">${esc(t('tfSessionAsk'))}</b><small>${esc(t('tfSessionAskHint'))}</small>
       <div class="tf-session-days">
@@ -630,7 +636,9 @@ function tfSmartSupplier(r, pick, trigger, query){
     pop.show(supplierView(typed));
   });
 }
+const ICON_PAGE_PHOTO = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg>`;
 function tfBindSmart(r, changed, go){
+  document.querySelector('[data-tp-open]')?.addEventListener('click', ()=>{ if(typeof openTransferPages === 'function'){ tp.hidden = false; openTransferPages(); } });
   const entry = document.getElementById('tfSmartEntry'), matches = document.getElementById('tfSmartMatches');
   const status = document.getElementById('tfSmartStatus'), choices = document.getElementById('tfSmartChoices');
   const linked = tfSmartAliases(), items = tf.data.catalog.titems;
@@ -768,6 +776,9 @@ function tfBindSmart(r, changed, go){
         return;
       }
     }
+    // Out of stock always goes last, keeping the rest in their order (Rozh, 2026-12-15).
+    options = options.map((option, at)=>({option, at, out:option.item ? tfUnavailableStock(option.item, r.from, available(option.item)) ? 1 : 0 : 0}))
+      .sort((a, b)=>a.out - b.out || a.at - b.at).map(x=>x.option);
     matches.innerHTML = options.map((option,i)=>{
       const {item} = option, left = available(item), counting = TF().inCounting(item, left, true);
       const stockReason = tfUnavailableStock(item, r.from, left);
