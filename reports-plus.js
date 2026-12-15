@@ -31,14 +31,7 @@ function compareMonthsHtml(a, b){
   const ta = top(a), tb = top(b), names = [...new Set([...ta.keys(), ...tb.keys()])].slice(0, 8);
   return `<div class="compare-scroll"><table class="compare"><thead><tr><th></th><th scope="col">${esc(monthLabel(a.month))}</th><th scope="col">${esc(monthLabel(b.month))}</th><th scope="col">${esc(t('compareChange'))}</th></tr></thead><tbody>${row(t('reportOrders'), a.orders, b.orders)}${row(t('reportDays'), a.activeDays, b.activeDays)}${row(t('reportLines'), a.lines, b.lines)}${names.map(n=>row(n, ta.get(n)?.times, tb.get(n)?.times)).join('')}</tbody></table></div>`;
 }
-function openCompareMonths(){
-  const list = state.months || [];
-  if(list.length < 2) return;
-  const options = sel=>list.map((m, i)=>`<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(monthLabel(m.month))}</option>`).join('');
-  const {el} = openKitchenSheet('months-sheet', `<div class="sel-title">${esc(t('compareTitle'))}</div><div class="compare-pick"><label class="sr-only" for="cmpA">${esc(t('compareFirst'))}</label><select id="cmpA">${options(0)}</select><label class="sr-only" for="cmpB">${esc(t('compareSecond'))}</label><select id="cmpB">${options(1)}</select></div><div id="cmpOut">${compareMonthsHtml(list[0], list[1])}</div>`, t('compareTitle'));
-  const paint = ()=>{ el.querySelector('#cmpOut').innerHTML = compareMonthsHtml(list[+el.querySelector('#cmpA').value], list[+el.querySelector('#cmpB').value]); };
-  el.querySelector('#cmpA').onchange = paint; el.querySelector('#cmpB').onchange = paint;
-}
+function openCompareMonths(){ if((state.months || []).length >= 2) openMonthsSheet('compare'); }
 /* A past month's report as a PDF, from its summary. */
 async function exportPastMonth(m){
   const rows = (m.topItems || []).map((x, i)=>[String(i + 1), x.name, String(x.times), `${Number(x.qty)} ${unitLabel(x.unit)}`]);
@@ -57,12 +50,16 @@ function yearSummary(year = String(new Date().getFullYear())){
   const best = [...months].sort((a, b)=>(b.orders || 0) - (a.orders || 0))[0];
   return {year, orders:months.reduce((n, m)=>n + (Number(m.orders) || 0), 0) + thisYear.length, months:months.length, top:[...items].sort((a, b)=>b[1] - a[1]).slice(0, 3), best, streak:Math.max(state.streak?.best || 0, state.streak?.count || 0)};
 }
-function openYearReview(){
-  const y = yearSummary();
-  openKitchenSheet('year-sheet', `<div class="year-hero">${ricoFace('excited', 'rico-xl')}<div class="sel-title">${esc(t('yearTitle')(y.year))}</div></div>
-    <div class="report-stats"><div><b>${y.orders}</b><span>${esc(t('reportOrders'))}</span></div><div><b>${y.streak}</b><span>${esc(t('yearStreak'))}</span></div>${y.best ? `<div><b>${y.best.orders || 0}</b><span>${esc(t('yearBest')(monthLabel(y.best.month)))}</span></div>` : ''}</div>
-    ${y.top.length ? `<div class="report-sec"><div class="report-sec-title">${esc(t('reportTop'))}</div><ol class="year-top">${y.top.map(([n])=>`<li dir="auto">${esc(n)}</li>`).join('')}</ol></div>` : ''}
-    <p class="notif-sub">${esc(t('yearHint'))}</p>`, t('yearTitle')(y.year));
+function openYearReview(){ openMonthsSheet('year'); }
+/* Orders in each month of the year so far: finished months from their summaries, this month from History. */
+function yearMonthBars(year){
+  const now = erbilClock().date.slice(0, 7), last = now.startsWith(year) ? +now.slice(5, 7) : 12, out = [];
+  for(let m = 1; m <= last; m++){
+    const key = `${year}-${String(m).padStart(2, '0')}`, sum = (state.months || []).find(x=>x.month === key);
+    const orders = key === now ? thisMonthOrders().length : Number(sum?.orders) || 0;
+    out.push({orders, now:key === now, label:formatIraqDateTime(new Date(Date.UTC(+year, m - 1, 15, 9)).toISOString(), {month:'narrow'})});
+  }
+  return out;
 }
 
 /* ---------- A short tour, once for someone new ---------- */

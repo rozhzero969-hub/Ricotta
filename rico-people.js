@@ -1132,12 +1132,34 @@ async function selectPhotoCrop(img, side){
   return result;
 }
 
+/* Team (Rozh, 2026-12-15): everyone, Rico included, as tidy rows: a round photo, the name and role, and
+   a count of unread messages. Tapping a row opens that person's profile with their recent tasks and a
+   Message button; it never opens the big photo. */
+const TEAM_IDS = ['rico', ...PERSON_IDS];
+const dm = {unread:{}, open:null, threads:{}};
+async function messagesLoad(){
+  if(!state.account) return;
+  const r = await api('messages', {quiet:true});
+  if(!r.ok || !r.data?.unread) return;
+  dm.unread = r.data.unread;
+  const total = Object.values(dm.unread).reduce((a,b)=>a+b, 0);
+  document.querySelectorAll('.account-btn').forEach(b=>b.classList.toggle('has-dm', total > 0));
+  document.querySelectorAll('[data-team-unread]').forEach(el=>{ const n = dm.unread[el.dataset.teamUnread] || 0; el.textContent = n ? String(n) : ''; el.hidden = !n; });
+  if(dm.open) dmRefresh(dm.open);
+}
+const teamAvatar = (id, cls)=> id === 'rico'
+  ? `<span class="${cls} team-rico" aria-hidden="true">${RICO_MARK}</span>`
+  : `<span class="${cls}" data-pav="${id}" aria-hidden="true">${avatarInner(id)}</span>`;
+const teamName = id=> id === 'rico' ? t('ricoName') : accountLabel(id);
+const teamRole = id=> id === 'rico' ? t('pfRicoRole') : t('adRoleDefault_'+id);
 function openTeam(){
   const sheet = openKitchenSheet('account-sheet pf-directory', `
     <h2>${esc(t('pfTeam'))}</h2>
     <input type="search" aria-label="${esc(t('pfSearch'))}" placeholder="${esc(t('pfSearch'))}">
-    <div class="sheet-group">${PERSON_IDS.map(id=>`<button class="sheet-row" data-person="${id}">
-      <span class="pf-thumb" data-pav="${id}">${avatarInner(id)}</span><span dir="auto">${esc(accountLabel(id))}</span>
+    <div class="sheet-group team-list">${TEAM_IDS.map(id=>`<button class="team-row" data-person="${id}">
+      ${teamAvatar(id, 'team-av')}
+      <span class="team-text"><b dir="auto">${esc(teamName(id))}${id === state.account ? ` <small>${esc(t('pfYou'))}</small>` : ''}</b><small dir="auto">${esc(teamRole(id))}</small></span>
+      <span class="team-unread" data-team-unread="${id}"${dm.unread[id] ? '' : ' hidden'}>${dm.unread[id] || ''}</span>
       <i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>
     <button class="btn btn-ghost" data-close>${esc(t('done'))}</button>`, t('pfTeam'));
   const search = sheet.el.querySelector('input');
@@ -1146,31 +1168,101 @@ function openTeam(){
     const term = foldText(search.value.trim());
     for(const row of rows){
       const id = row.dataset.person;
-      row.hidden = !foldText([id,accountLabel(id),t('accountName')(id)].join(' ')).includes(term);
+      row.hidden = !foldText([id, teamName(id), teamRole(id), id === 'rico' ? 'ریکۆ ريكو' : t('accountName')(id)].join(' ')).includes(term);
     }
   };
   for(const row of rows) row.onclick = ()=>openTeamMember(row.dataset.person);
   sheet.el.querySelector('[data-close]').onclick = ()=>sheet.close();
+  messagesLoad();
 }
 async function openTeamMember(id){
-  const me = state.account, name = accountLabel(id);
-  const sheet = openKitchenSheet('account-sheet pf-directory', `
-    <button class="btn btn-ghost" data-team>${esc(t('pfTeam'))}</button>
-    <div class="pf-top"><button class="pf-av" data-pav="${id}" aria-label="${esc(t('pfView'))}">${avatarInner(id)}</button>
-      <b class="pf-name" dir="auto">${esc(name)}</b></div>
+  const me = state.account, name = teamName(id), isRico = id === 'rico';
+  const canMessage = isRico ? canOpen('assistant') : id !== me;
+  const sheet = openKitchenSheet('account-sheet pf-directory pf-member', `
+    <button class="btn btn-ghost pf-back" data-team>${esc(t('pfTeam'))}</button>
+    <div class="pf-top">${isRico ? teamAvatar('rico', 'pf-av') : `<button class="pf-av" data-pav="${id}" aria-label="${esc(t('pfView'))}">${avatarInner(id)}</button>`}
+      <b class="pf-name" dir="auto">${esc(name)}</b><small class="pf-role" dir="auto">${esc(teamRole(id))}</small>
+      ${canMessage ? `<button class="btn btn-primary pf-message" data-message>${ICON_CHAT}<span>${esc(t('pfMessage'))}</span></button>` : ''}</div>
     <div data-details aria-live="polite">${loadingLines(3)}</div>`, name);
   sheet.el.querySelector('[data-team]').onclick = openTeam;
+  sheet.el.querySelector('[data-message]')?.addEventListener('click', ()=>{
+    if(isRico){ sheet.close(); setTimeout(()=>{ goView('assistant'); if(typeof ricoNewChat === 'function' && rico.messages?.length) ricoNewChat(); }, 180); return; }
+    openMessages(id);
+  });
   const result = await api('people/'+id+'/summary', {quiet:true});
   if(!sheet.el.isConnected || state.account !== me) return;
   const out = sheet.el.querySelector('[data-details]');
   if(!result.ok || !Array.isArray(result.data?.tasks)){ out.textContent = t('loadFailed'); return; }
   const data = result.data;
-  out.innerHTML = `<div class="pf-role">${esc(data.role || t('adRoleDefault_'+id))}</div>
-    <section class="pf-time"><small>${esc(t('pfTotal'))}</small>
+  const taskLine = task=>{ const label = t('pf'+task.kind); return typeof label === 'function' ? label(task.for ? accountLabel(task.for) : '') : label; };
+  out.innerHTML = `${isRico ? '' : `<section class="pf-time"><small>${esc(t('pfTotal'))}</small>
       <strong>${esc(data.since ? fmtDuration(data.seconds) : t('pfNoTime'))}</strong>
-      ${data.since ? `<small>${esc(t('pfSince'))} ${esc(formatIraqDateTime(new Date(data.since+'T12:00:00Z'),{dateStyle:'medium'}))}</small>` : ''}</section>
+      ${data.since ? `<small>${esc(t('pfSince'))} ${esc(formatIraqDateTime(new Date(data.since+'T12:00:00Z'),{dateStyle:'medium'}))}</small>` : ''}</section>`}
     <h3>${esc(t('pfRecent'))}</h3>
-    ${data.tasks.map(task=>`<div class="pf-task"><span>${esc(t('pf'+task.kind))}</span><small>${esc(timeAgo(task.at))}</small></div>`).join('') || esc(t('pfEmpty'))}`;
+    <div class="pf-tasks">${data.tasks.map(task=>`<div class="pf-task"><span>${esc(taskLine(task))}</span><small>${esc(timeAgo(task.at))}</small></div>`).join('') || `<p class="pf-empty">${esc(t('pfEmpty'))}</p>`}</div>`;
+}
+
+/* A conversation with one person: bubbles, newest at the bottom, a box with a small round send button. */
+function dmBubbles(id){
+  const list = dm.threads[id] || [];
+  if(!list.length) return `<p class="dm-empty">${esc(t('dmEmpty')(accountLabel(id)))}</p>`;
+  let lastDay = '';
+  return list.map(m=>{
+    const day = erbilDate(new Date(m.at)), mine = m.from === state.account;
+    const divider = day !== lastDay ? `<div class="dm-day">${esc(formatIraqDateTime(new Date(m.at), {weekday:'short', day:'numeric', month:'short'}))}</div>` : '';
+    lastDay = day;
+    return `${divider}<div class="dm-msg${mine ? ' mine' : ''}${m.pending ? ' pending' : ''}"><p dir="auto">${esc(m.text)}</p><small>${esc(formatIraqDateTime(new Date(m.at), {hour:'numeric', minute:'2-digit'}))}${mine && m.read ? ' · ' + esc(t('dmSeen')) : ''}</small></div>`;
+  }).join('');
+}
+async function dmRefresh(id){
+  const r = await api('messages/'+id, {quiet:true});
+  if(!r.ok || !Array.isArray(r.data?.messages) || dm.open !== id) return;
+  dm.threads[id] = r.data.messages;
+  const box = document.querySelector('.dm-thread');
+  if(box){
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    box.innerHTML = dmBubbles(id);
+    if(atEnd) box.scrollTop = box.scrollHeight;
+  }
+  if(r.data.messages.some(m=>m.from === id && !m.read)){
+    await api('messages/'+id+'/read', {method:'PUT', quiet:true});
+    dm.unread[id] = 0;
+    messagesLoad();
+  }
+}
+function openMessages(id){
+  const me = state.account;
+  dm.open = id;
+  const sheet = openKitchenSheet('account-sheet pf-directory dm-sheet', `
+    <div class="dm-head"><button class="btn btn-ghost pf-back" data-profile>${esc(t('pfBack'))}</button>
+      ${teamAvatar(id, 'team-av')}<b dir="auto">${esc(accountLabel(id))}</b></div>
+    <div class="dm-thread" role="log" aria-live="polite">${dm.threads[id] ? dmBubbles(id) : loadingLines(3)}</div>
+    <form class="dm-compose"><textarea rows="1" maxlength="1000" dir="auto" aria-label="${esc(t('dmWrite')(accountLabel(id)))}" placeholder="${esc(t('dmWrite')(accountLabel(id)))}"></textarea>
+      <button class="dm-send" type="submit" aria-label="${esc(t('dmSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>`, accountLabel(id));
+  const thread = sheet.el.querySelector('.dm-thread'), form = sheet.el.querySelector('form'), box = form.querySelector('textarea'), send = form.querySelector('.dm-send');
+  const closeObs = new MutationObserver(()=>{ if(!sheet.el.isConnected){ if(dm.open === id) dm.open = null; closeObs.disconnect(); } });
+  closeObs.observe(document.body, {childList:true, subtree:true});
+  sheet.el.querySelector('[data-profile]').onclick = ()=>{ dm.open = null; openTeamMember(id); };
+  const grow = ()=>{ box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 140) + 'px'; send.disabled = !box.value.trim(); };
+  box.oninput = grow;
+  box.onkeydown = e=>{ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches){ e.preventDefault(); form.requestSubmit(); } };
+  form.onsubmit = async e=>{
+    e.preventDefault();
+    const text = box.value.trim();
+    if(!text || state.account !== me) return;
+    if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
+    const temp = {id:'tmp'+Date.now(), from:me, to:id, text, at:new Date().toISOString(), pending:true};
+    (dm.threads[id] = dm.threads[id] || []).push(temp);
+    box.value = ''; grow();
+    thread.innerHTML = dmBubbles(id); thread.scrollTop = thread.scrollHeight;
+    const r = await api('messages/'+id, {method:'POST', body:{text}});
+    const list = dm.threads[id], i = list.indexOf(temp);
+    if(r.ok && r.data?.message){ if(i >= 0) list[i] = r.data.message; }
+    else { if(i >= 0) list.splice(i, 1); box.value = text; grow(); toast(t('saveFailed'), 'error'); }
+    if(dm.open === id){ thread.innerHTML = dmBubbles(id); thread.scrollTop = thread.scrollHeight; }
+  };
+  requestAnimationFrame(()=>{ thread.scrollTop = thread.scrollHeight; box.focus({preventScroll:true}); });
+  dmRefresh(id);
 }
 
 // A photo inside a history row opens above it without activating the row.
@@ -1180,7 +1272,7 @@ document.addEventListener('click', e=>{
   if(!state.account || !PERSON_IDS.includes(id) || !personPhoto(id)) return;
   // Your own picture in the top bar or a sidebar opens the account menu straight away (Rozh, 2026-12-15).
   const menu = avatar.closest('#accountBtn,[data-rd-me],[data-side-me]');
-  if(menu) return;
+  if(menu || avatar.closest('[data-person]')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   const dialog = createModal(ensureModalRoot(), `<div class="modal-overlay"><div class="modal-box pf-viewer">

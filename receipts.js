@@ -1505,7 +1505,9 @@ function renderReceiptView(){
       ${['problem','cancelled','saved'].includes(r.status) ? `<button type="button" class="btn btn-ghost" id="rrCopy">${esc(t('rrCopy'))}</button>` : ''}
       ${['review','problem'].includes(r.status) && !rrIsPractice(r) ? `<button type="button" class="btn ${r.status === 'review' ? 'btn-ghost' : 'btn-primary'}" id="rrRetry">${esc(t('rrRetry'))}</button>` : ''}
     </div>`, actFirst = ['review', 'problem', 'queued'].includes(r.status);
-  return `<div class="rr-page">${rrBackBar(r.supplier || '')}
+  // Once a receipt has gone to Rico, a New receipt button starts the next one (Rozh, 2026-12-15).
+  const next = r.status !== 'draft' && rr.data?.catalog?.items?.length ? `<button type="button" class="btn btn-primary rr-next" id="rrNext">${ICON_PLUS}<span>${esc(t('rrNewReceipt'))}</span></button>` : '';
+  return `<div class="rr-page">${rrBackBar(r.supplier || '', next)}
     ${head}${actFirst ? actions : ''}
     ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div><div class="rr-photos">${pics || loadingLines(1)}</div>` : ''}
     ${(r.warnings || []).length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.map(w=>`<p>${esc(rrWarnLine(w, r))}</p>`).join('')}</div>` : ''}
@@ -1572,6 +1574,8 @@ function rrReceiptPhotos(r){
 function attachReceiptView(){
   const r = rrFind(rr.id); if(!r) return;
   document.getElementById('rrBack').onclick = rrBack;
+  const next = document.getElementById('rrNext');
+  if(next) next.onclick = ()=>rrNewDraft();
   const act = async (action)=>{
     // Approving shows the receipt once more (and anything to check), and Enter approves; cancelling asks plainly.
     const ws = (r.warnings || []).map(w=>rrWarnLine(w, r)).filter(Boolean);

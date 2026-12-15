@@ -65,9 +65,11 @@ const server=http.createServer((req,res)=>{
   await page.locator('#teamOpen').click();
   await page.locator('.pf-directory input').fill('Team fixture');
   assert.equal(await page.locator('.pf-directory [data-person]:visible').count(),1);
-  await page.locator('[data-person=yunis] .pf-thumb').click();
-  await page.locator('.pf-viewer [data-done]').click();
-  await page.locator('[data-person=yunis] span:nth-child(2)').click();
+  assert.equal(await page.locator('[data-person=rico]').count(),1,'Rico is on the team');
+  // Tapping a teammate's photo opens their profile, never the big photo (Rozh, 2026-12-15).
+  await page.locator('[data-person=yunis] .team-av').click();
+  assert.equal(await page.locator('.pf-viewer').count(),0,'no big photo popup from Team');
+  assert.equal(await page.locator('.pf-member [data-message]').count(),1,'Message button on the profile');
   await page.locator('.pf-time strong').waitFor();
   assert.equal(await page.locator('.pf-time strong').textContent(),await page.evaluate(()=>fmtDuration(7260)));
   assert.equal(await page.locator('.pf-task').count(),1);

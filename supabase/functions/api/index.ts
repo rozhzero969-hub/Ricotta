@@ -1,3 +1,4 @@
+import { messagesRoute } from "./messages.ts";
 import { shiftRoute } from "./rico-shift-records.ts";
 import { peopleRoute } from "./rico-people.ts";
 import { phoneRoute } from "./phone-link.ts";
@@ -1219,6 +1220,9 @@ Deno.serve(async (req) => {
     // People reach each other through Rico: messages and order requests (rico-people.ts).
     // Order links: only accounts with the Order screen make or open them.
     if ((path === "order-links" || path.startsWith("order-links/")) && !can(s, "order")) return fail("forbidden", 403);
+    if (path === "messages" || path.startsWith("messages/")) {
+      return (await messagesRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
+    }
     if (path === "screen-notes" || path.startsWith("screen-notes/") || path === "order-requests" || path.startsWith("order-requests/") || path === "order-links" || path.startsWith("order-links/")) {
       return (await peopleRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
     }
@@ -1531,6 +1535,20 @@ Deno.serve(async (req) => {
     // Settings are the account's own: both of its phones share them.
     // Profiles (2026-12-11): everyone's name and photo version, for the avatars shown across the app.
     if (M === "GET" && path === "people") return json(await readPeople());
+    // Rico is on the team too (2026-12-15): his recent work is what he did in Ricotta Restaurant for people.
+    if (M === "GET" && path === "people/rico/summary") {
+      const recent = async (kind: string, query: any, column: string) => {
+        const { data, error } = await query.order(column, { ascending: false }).limit(8);
+        if (error) throw error;
+        return data.filter((row: any) => row[column]).map((row: any) => ({ kind, at: row[column], for: row.created_by ?? null }));
+      };
+      const [receipts, transfers] = await Promise.all([
+        can(s,"receipts") ? recent("RicoReceipt", app("rr_receipts").select("saved_at,created_by").eq("status","saved").eq("mode","real"), "saved_at") : [],
+        can(s,"transfers") ? recent("RicoTransfer", app("rr_transfers").select("moved_at,created_by").eq("status","moved").eq("mode","real"), "moved_at") : [],
+      ]);
+      const tasks = [...receipts, ...transfers].sort((a,b) => Date.parse(b.at)-Date.parse(a.at)).slice(0,8);
+      return json({ role: null, seconds: 0, since: null, tasks });
+    }
     const profile = /^people\/(rozha|yunis|ahmad)\/summary$/.exec(path);
     if (M === "GET" && profile) {
       const who = profile[1];

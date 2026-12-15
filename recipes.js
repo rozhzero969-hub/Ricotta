@@ -1154,7 +1154,8 @@ function recipeDragStart(row){
   const scroller = ()=>box && box.scrollHeight > box.clientHeight + 4 ? box : null;
   // Near the top or bottom edge the list scrolls, so a far category can be reached.
   const edge = ()=>{
-    const h = window.innerHeight, zone = 70, s = py < zone ? -(zone - py) / 4 : py > h - zone ? (py - (h - zone)) / 4 : 0;
+    const h = window.innerHeight, zone = 64, f = py < zone ? -(zone - py) / zone : py > h - zone ? (py - (h - zone)) / zone : 0;
+    const s = Math.sign(f) * Math.round(Math.min(1, Math.abs(f)) ** 2 * 9);
     if(s){ const el = scroller(); if(el) el.scrollTop += s; else window.scrollBy(0, s); mark(); }
     raf = requestAnimationFrame(edge);
   };
@@ -1214,7 +1215,12 @@ function recipeBindDrag(row){
     const p = e.touches[0];
     if(!p) return;
     if(!tdrag){
-      if(Date.now() - t0 < 470 || !document.getElementById('ctxLayer') || Math.hypot(p.clientX - sx, p.clientY - sy) < 10) return;
+      const held = Date.now() - t0 >= 470 && document.getElementById('ctxLayer');
+      if(!held) return;
+      // Once the hold has opened the menu, the page must not start scrolling under the finger
+      // (Rozh, 2026-12-15: the list followed the finger and the recipe was hard to move).
+      e.preventDefault();
+      if(Math.hypot(p.clientX - sx, p.clientY - sy) < 10) return;
       if(typeof closeContextMenu === 'function') closeContextMenu(); else document.getElementById('ctxLayer')?.remove();
       tdrag = recipeDragStart(row);
       if(!tdrag) return;

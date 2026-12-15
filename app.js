@@ -520,7 +520,7 @@ function liveChanged(kinds, reset){
   if(moved('draft')) syncSharedDraft();
   if(moved('devices')) checkCommands();
   if(moved('admin') && state.view === 'admin' && isRozha()) ['security','problems'].forEach(k=>adminFetch(k, true));
-  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } }
+  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } if(typeof messagesLoad === 'function') messagesLoad(); }
   // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
@@ -657,7 +657,7 @@ function applyData(d){
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
   // Notes pinned on this screen and order requests waiting for this person (rico-people.js).
-  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); setTimeout(orderLinkOpen, 400); }
+  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); setTimeout(orderLinkOpen, 400); } if(typeof messagesLoad === 'function') messagesLoad();
 }
 /* Keeps the saved session's name current, so an offline start shows the
    right person. */
@@ -2192,16 +2192,14 @@ function renderRecipeWordmark(){
 const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
 function renderTopbar(){
   return `
-  <header class="topbar">
+  <header class="topbar${state.account === 'ahmad' ? '' : ' tb-one'}">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : `<div class="topbar-lead tb-glass">
-      ${renderFxChip()}
-      ${renderStreakChip()}
-    </div>`}
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : ''}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
+      ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>
@@ -2210,6 +2208,22 @@ function renderTopbar(){
 /* The account sheet: who is signed in, the language, Settings, the privacy
    policy and Sign Out, as grouped rows like the iPhone's own account page. */
 function privacyHref(){ return 'privacy.html#' + state.lang; }
+/* The account menu hangs from your photo in the top bar and drops down, its rows arriving one by one
+   (Rozh picked option C, 2026-12-15). Without the photo in view it stays a normal sheet. */
+function anchorAccountMenu(wrap){
+  const btn = document.getElementById('accountBtn'), panel = wrap.querySelector('.sel-panel');
+  const r = btn?.getBoundingClientRect();
+  if(!r || !r.width || r.bottom < 0 || r.top > innerHeight / 2) return;
+  wrap.classList.add('acct-pop');
+  const rtl = document.documentElement.dir === 'rtl', gap = 10, edge = 12;
+  const width = Math.min(340, innerWidth - edge * 2);
+  // Line the menu's edge up with the photo's edge, kept inside the screen.
+  const left = rtl ? Math.max(edge, Math.min(r.left, innerWidth - edge - width)) : Math.max(edge, Math.min(r.right - width, innerWidth - edge - width));
+  const top = r.bottom + gap;
+  Object.assign(panel.style, {left:left + 'px', top:top + 'px', width:width + 'px', maxHeight:`calc(100dvh - ${Math.round(top) + edge}px)`,
+    transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px -${gap + Math.round(r.height / 2)}px`});
+  panel.querySelectorAll(':scope > .account-head, :scope > .sheet-group > .sheet-row, :scope > .sheet-group:last-child').forEach((row, i)=>row.style.setProperty('--i', i));
+}
 function openAccountSheet(){
   const chevron = `<i class="sheet-chevron" aria-hidden="true"></i>`;
   const sheet = openKitchenSheet('account-sheet', `
@@ -2224,6 +2238,7 @@ function openAccountSheet(){
     </div>
     <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(t('logout'))}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
   const el = sheet.el;
+  anchorAccountMenu(el);
   el.querySelector('#olOpen')?.addEventListener('click', ()=>{ sheet.close(); pasteOrderLink(); });
   el.querySelector('#teamOpen').onclick = ()=>{ sheet.close(); openTeam(); };
   el.querySelector('#langBtn').onclick = ()=>{ sheet.close(); openLangMenu(document.getElementById('accountBtn')); };

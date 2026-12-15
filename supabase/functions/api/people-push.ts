@@ -1,7 +1,7 @@
 // A notification for some people only (send-push's "person" type): a message from one person to another,
 // an order request and its answer. Never fails the change that caused it.
 type Words = { en: string; ku: string; ar: string };
-export async function pushToPeople(accounts: string[], p: { title: Words; body: Words; view: "assistant" | "order"; tag: string }) {
+export async function pushToPeople(accounts: string[], p: { title: Words; body: Words; view: "assistant" | "order" | "messages"; tag: string }) {
   const url = Deno.env.get("SUPABASE_URL"), anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "", secret = Deno.env.get("CRON_SECRET");
   if (!url || !secret || !accounts.length) return;
   try {

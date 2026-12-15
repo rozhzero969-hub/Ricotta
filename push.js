@@ -189,6 +189,8 @@ function handlePushIntent(kind, supplierId, view){
   if(!state.account) return;
   if(kind === 'security'){ if(canOpen('admin')){ goView('admin'); openAdminPage('security'); } return; }
   if(kind === 'assistant'){
+    // A direct message from someone (2026-12-15): open Team, where conversations with news are on top.
+    if(view === 'messages'){ if(typeof openTeam === 'function'){ if(typeof messagesLoad === 'function') messagesLoad(); openTeam(); } return; }
     ricoRefreshInbox();
     if(view === 'history' && canOpen('history')) goView('history');
     // Someone asked this person to order items: the request waits on top of the Order screen.

@@ -47,7 +47,7 @@ function streakRing(n, size, stroke){
 function streakNow(){ return state.streak || {count:0, best:0, lit:false, alive:false, recoverable:0}; }
 function renderStreakChip(s = streakNow()){
   const n = s.count;
-  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="tb-stack"><small>${esc(t('tbStreak'))}</small><span class="tb-line"><span class="tb-flame">${renderStreakMark()}</span><b>${n}</b></span></span></button>`;
+  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="tb-line"><span class="tb-flame">${renderStreakMark()}</span><b>${n}</b></span></button>`;
 }
 function paintStreakChip(pop){
   const old = document.getElementById('streakChip');
@@ -70,6 +70,12 @@ let fxData = null, fxTimer = 0, fxBusy = false;
 const fxNum = n=>Number(n || 0).toLocaleString('en-US', {maximumFractionDigits:2});
 const fxDir = d=>!d || !d.change ? 'flat' : d.change > 0 ? 'up' : 'down';
 const fxArrow = dir=>dir === 'up' ? '▲' : dir === 'down' ? '▼' : '';
+/* The glass bar's small 7-day line (Rozh picked option D, 2026-12-15): green going up, red going down. */
+function fxSpark(d, dir){
+  const days = fxDays(d), ys = days.map(p=>p.r), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const W = 34, H = 16, pts = days.map((p, i)=>`${(i / (days.length - 1) * (W - 2) + 1).toFixed(1)},${(H - 2 - (p.r - lo) / span * (H - 4)).toFixed(1)}`);
+  return `<svg class="fx-spark ${dir}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
 function renderFxChip(){
   const d = fxData;
   if(!d?.rate) return `<button type="button" class="chip fx-chip flat" id="fxChip" hidden aria-label="${esc(t('fxTitle'))}"></button>`;
@@ -78,7 +84,7 @@ function renderFxChip(){
   const ref = d.last ?? d.day, dir = fxDir(ref), ch = ref?.change || 0;
   const sign = dir === 'up' ? '+' : dir === 'down' ? '−' : '';
   return `<button type="button" class="chip fx-chip ${dir}${d.stale ? ' stale' : ''}" id="fxChip" dir="ltr" aria-label="${esc(t('fxChipLabel')(fxNum(d.rate), dir === 'flat' ? '' : sign + fxNum(Math.abs(ch))))}">
-    <span class="tb-stack"><small class="fx-cur">$100</small><span class="tb-line"><b class="fx-val">${esc(fxNum(d.rate))}</b>${dir !== 'flat' ? `<span class="fx-delta"><i aria-hidden="true">${dir === 'up' ? '▲' : '▼'}</i><em class="fx-sign" aria-hidden="true">${sign}</em>${esc(fxNum(Math.abs(ch)))}</span>` : ''}</span></span></button>`;
+    <b class="fx-val">${esc(fxNum(d.rate))}</b>${fxSpark(d, dir)}</button>`;
 }
 function paintFxChip(changed){
   const old = document.getElementById('fxChip');
@@ -602,8 +608,13 @@ const sentTodayTo = (supplierId, today)=>state.history.some(h=>erbilDate(h.date)
 const monthKeyOf = d=>d.toISOString().slice(0, 7);
 function prevMonthKey(){ const [y, m] = erbilClock().date.split('-').map(Number); return monthKeyOf(new Date(Date.UTC(y, m - 2, 15))); }
 function monthLabel(key){ const [y, m] = key.split('-').map(Number); return formatIraqDateTime(new Date(Date.UTC(y, m - 1, 15, 9)).toISOString(), {month:'long', year:'numeric'}); }
-function openMonthsSheet(){
+/* Past months as a full page (Rozh, 2026-12-15): the months, Compare two months and Your year all open
+   inside it, each with a Back button, and nothing in it opens a popup that could close it. */
+function openMonthsSheet(start = 'list'){
+  closeSelSheet();
+  document.getElementById('monthsPage')?.remove();
   const list = state.months || [];
+  const ret = document.activeElement;
   const card = (m, i)=>{
     const before = list[i + 1], delta = before ? (m.orders || 0) - (before.orders || 0) : null;
     const top = (m.topItems || []).slice(0, 5).map(x=>`<li><span dir="auto">${esc(x.name)}</span><b>${esc(t('monthsTimes')(x.times))} · ${Number(x.qty)} ${esc(unitLabel(x.unit))}</b></li>`).join('');
@@ -617,18 +628,74 @@ function openMonthsSheet(){
       ${canDo('exports') ? `<button type="button" class="btn btn-ghost month-pdf" data-month-pdf="${i}">${ICON_SHEET}<span>${esc(t('monthPdf'))}</span></button>` : ''}
     </details>`;
   };
-  const {el, close} = openKitchenSheet('months-sheet', `<div class="sel-title">${esc(t('monthsTitle'))}</div>
-    <div class="notif-sub">${esc(t('monthsHint'))}</div>
-    <div class="months-tools">${list.length >= 2 ? `<button type="button" class="btn btn-ghost" id="compareBtn">${esc(t('compareBtn'))}</button>` : ''}<button type="button" class="btn btn-ghost" id="yearBtn">${esc(t('yearBtn'))}</button></div>
-    <div class="months-list">${list.length ? list.map(card).join('') : `<div class="empty-mini">${esc(t('monthsNone'))}</div>`}</div>`, t('monthsTitle'));
-  el.querySelector('#compareBtn')?.addEventListener('click', ()=>{ close(); openCompareMonths(); });
-  el.querySelector('#yearBtn').addEventListener('click', ()=>{ close(); openYearReview(); });
-  el.querySelectorAll('[data-month-pdf]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
-    try{ await exportPastMonth(list[+b.dataset.monthPdf]); }
-    catch(e){ console.error('Month file failed', e); await showAlert(esc(t('exportFailed'))); }
-  }));
+  const page = document.createElement('div');
+  page.id = 'monthsPage'; page.className = 'mp-page';
+  page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true');
+  page.innerHTML = `<header class="mp-head"><button type="button" class="mp-back" data-mp-back></button><b class="mp-title" dir="auto"></b><span class="mp-gap"></span></header><div class="mp-body"></div>`;
+  document.body.appendChild(page);
+  const body = page.querySelector('.mp-body'), back = page.querySelector('[data-mp-back]'), title = page.querySelector('.mp-title');
+  const stack = [];
+  const chev = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
+  const views = {
+    list(){
+      title.textContent = t('monthsTitle');
+      body.innerHTML = `<p class="notif-sub">${esc(t('monthsHint'))}</p>
+        <div class="months-tools">${list.length >= 2 ? `<button type="button" class="btn btn-ghost" data-mp-go="compare">${esc(t('compareBtn'))}</button>` : ''}<button type="button" class="btn btn-ghost" data-mp-go="year">${esc(t('yearBtn'))}</button></div>
+        <div class="months-list">${list.length ? list.map(card).join('') : `<div class="empty-mini">${esc(t('monthsNone'))}</div>`}</div>`;
+      body.querySelectorAll('[data-month-pdf]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
+        try{ await exportPastMonth(list[+b.dataset.monthPdf]); }
+        catch(e){ console.error('Month file failed', e); await showAlert(esc(t('exportFailed'))); }
+      }));
+    },
+    compare(){
+      title.textContent = t('compareTitle');
+      let ia = 0, ib = 1;
+      const chips = (which, on)=>`<div class="mp-chips" role="radiogroup" aria-label="${esc(t(which === 'a' ? 'compareFirst' : 'compareSecond'))}">${list.map((m, i)=>`<button type="button" class="mp-chip${i === on ? ' on' : ''}" role="radio" aria-checked="${i === on}" data-mp-${which}="${i}">${esc(monthLabel(m.month))}</button>`).join('')}</div>`;
+      const paint = ()=>{
+        body.innerHTML = `<div class="mp-pick"><small>${esc(t('compareFirst'))}</small>${chips('a', ia)}<small>${esc(t('compareSecond'))}</small>${chips('b', ib)}</div>${compareMonthsHtml(list[ia], list[ib])}`;
+        body.querySelectorAll('[data-mp-a]').forEach(b=>b.onclick = ()=>{ ia = +b.dataset.mpA; paint(); });
+        body.querySelectorAll('[data-mp-b]').forEach(b=>b.onclick = ()=>{ ib = +b.dataset.mpB; paint(); });
+      };
+      paint();
+    },
+    year(){
+      const y = yearSummary();
+      title.textContent = t('yearTitle')(y.year);
+      const bars = yearMonthBars(y.year), max = Math.max(1, ...bars.map(b=>b.orders));
+      body.innerHTML = `<section class="yr-hero"><span class="yr-year">${esc(y.year)}</span><b class="yr-big">${y.orders}</b><span class="yr-cap">${esc(t('reportOrders'))}</span></section>
+        <div class="yr-tiles">
+          <div class="yr-tile"><b>${y.streak}</b><span>${esc(t('yearStreak'))}</span></div>
+          <div class="yr-tile"><b>${bars.filter(b=>b.orders).length}</b><span>${esc(t('yearMonthsCount'))}</span></div>
+          ${y.best ? `<div class="yr-tile yr-wide"><b dir="auto">${esc(monthLabel(y.best.month))}</b><span>${esc(t('yearBestTile')(y.best.orders || 0))}</span></div>` : ''}
+        </div>
+        <section class="yr-card"><h3>${esc(t('yearByMonth'))}</h3><div class="yr-bars">${bars.map(b=>`<div class="yr-bar${b.now ? ' now' : ''}"><i style="height:${Math.max(3, Math.round(b.orders / max * 100))}%"></i><small>${esc(b.label)}</small></div>`).join('')}</div></section>
+        ${y.top.length ? `<section class="yr-card"><h3>${esc(t('reportTop'))}</h3><ol class="yr-top">${y.top.map(([n, c], i)=>`<li><span class="yr-rank">${i + 1}</span><span dir="auto">${esc(n)}</span><em>${esc(t('monthsTimes')(c))}</em></li>`).join('')}</ol></section>` : ''}
+        <p class="notif-sub">${esc(t('yearHint'))}</p>`;
+    },
+  };
+  const show = (view, dir = 1)=>{
+    views[view]();
+    back.innerHTML = stack.length ? `${chev}<span>${esc(t('pfBack'))}</span>` : `<span>${esc(t('done'))}</span>`;
+    back.classList.toggle('is-back', !!stack.length);
+    body.scrollTop = 0;
+    if(!reducedMotion()) body.animate?.([{opacity:0, transform:`translateX(${(document.documentElement.dir === 'rtl' ? -1 : 1) * dir * 24}px)`}, {opacity:1, transform:'none'}], {duration:260, easing:'cubic-bezier(.32,.72,0,1)'});
+    stack.push(view);
+    body.querySelectorAll('[data-mp-go]').forEach(b=>b.onclick = ()=>show(b.dataset.mpGo));
+  };
+  const close = ()=>{
+    document.removeEventListener('keydown', onKey, true);
+    const done = ()=>{ page.remove(); if(ret?.isConnected) ret.focus({preventScroll:true}); };
+    if(reducedMotion() || !page.animate) return done();
+    page.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(24px)'}], {duration:220, easing:'ease', fill:'forwards'}).finished.then(done, done);
+  };
+  const goBack = ()=>{ if(stack.length > 1){ stack.pop(); const prev = stack.pop(); show(prev, -1); } else close(); };
+  const onKey = e=>{ if(e.key === 'Escape' && !document.querySelector('.modal-backdrop')){ e.preventDefault(); e.stopImmediatePropagation(); goBack(); } };
+  document.addEventListener('keydown', onKey, true);
+  back.onclick = goBack;
+  // Opened straight on Compare or Your year: Back still leads to the months.
+  if(start !== 'list'){ stack.push('list'); }
+  show(start);
 }
-
 /* Rico's orders (TEST): orders Rico sent by himself over WhatsApp, kept apart from the kitchen's own
    History. While testing they go only to Rozh's own WhatsApp. Rozh only. */
 async function openRicoOrdersSheet(){
