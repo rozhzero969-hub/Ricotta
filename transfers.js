@@ -437,15 +437,11 @@ function tfSmartPanel(r, ready){
   const ask = ready && tfAskSession(r);
   return `<section class="rr-card tf-smart">
     <h2 class="rr-card-title"><span>${esc(t('tfSmart'))}</span><button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button></h2><div class="tf-smart-body"><div class="tf-smart-form">
-    <button type="button" class="tf-date-summary" aria-controls="tfSessionPicker" aria-expanded="${ask}" ${ask || r.pendingSend?'hidden':''}>${ICON_CALENDAR}<span id="tfSmartDate">${esc(tfSmartDateText(r))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
-    <div id="tfSessionPicker" class="tf-session-ask" role="group" aria-labelledby="tfSessionQ" ${ask?'':'hidden'}>
-      <b id="tfSessionQ">${esc(t('tfSessionAsk'))}</b>
-      <small>${esc(t('tfSessionAskHint'))}</small>
-      <div class="tf-session-days">
-        ${[tfToday(),tfYesterday()].map((day,i)=>`<button type="button" class="tf-session-day" data-tf-session="${i}" ${ask?'':'aria-pressed="'+(!!i===!!r.yesterday)+'"'}>
-          <span aria-hidden="true">${i?NAV_ICONS.history:ICON_CALENDAR}</span><b>${esc(t(i?'tfSessionYesterday':'tfSessionToday'))}</b><small>${esc(tfDayLabel(day))}</small></button>`).join('')}
-      </div>
+    <div id="tfSessionPicker" class="tf-slider${ask ? ' ask' : r.yesterday ? ' y' : ''}" role="radiogroup" aria-labelledby="tfSessionQ">
+      <span class="tf-knob" aria-hidden="true"></span>
+      ${[0,1].map(i=>`<button type="button" class="tf-session-day" role="radio" data-tf-session="${i}" aria-checked="${!ask && !!i === !!r.yesterday}" ${r.pendingSend ? 'disabled' : ''}>${esc(t(i?'tfSessionYesterday':'tfSessionToday'))}</button>`).join('')}
     </div>
+    <p class="tf-slider-note"><span id="tfSessionQ" class="sr-only">${esc(t('tfSessionAsk'))}</span>${ask ? esc(t('tfSessionAskHint')) : ''}<span id="tfSmartDate"${ask ? ' hidden' : ''}>${esc(tfSmartDateText(r))}</span></p>
     <label for="tfSmartEntry">${esc(t('tfSmartEntry'))}</label>
     <input type="text" id="tfSmartEntry" class="rr-input" maxlength="250" value="${esc(r.smartText || '')}" placeholder="${esc(t('tfSmartExample'))}"
       autocomplete="off" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tfSmartMatches"
@@ -949,15 +945,33 @@ function tfBindSmart(r, changed, go){
   };
   if(entry.value) entry.oninput();
   document.querySelector('[data-tf-command-guide]').onclick = openHelp;
-  const dayButton=document.querySelector('.tf-date-summary'), picker=document.getElementById('tfSessionPicker');
-  dayButton.onclick=()=>{
-    if(tfDateLocked())return;
-    picker.hidden=!picker.hidden;
-    dayButton.setAttribute('aria-expanded',String(!picker.hidden));
-  };
+  // The day slider (Rozh, 2026-12-15): tap a side, or drag the knob with a thumb and let go on a side.
+  const slider = document.getElementById('tfSessionPicker');
+  slider?.addEventListener('pointerdown', e=>{
+    if(e.button !== 0 || r.pendingSend || tfDateLocked() || slider.classList.contains('ask')) return;
+    const knob = slider.querySelector('.tf-knob'), box = slider.getBoundingClientRect(), x0 = e.clientX, rtl = isRtl();
+    let moved = false;
+    const move = ev=>{
+      if(!moved && Math.abs(ev.clientX - x0) < 6) return;
+      moved = true; slider.classList.add('drag');
+      const half = box.width / 2 - 5, x = Math.max(0, Math.min(half, (rtl ? box.right - ev.clientX : ev.clientX - box.left) - box.width / 4));
+      knob.style.transform = `translateX(${rtl ? -x : x}px)`;
+    };
+    const up = ev=>{
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); slider.classList.remove('drag'); knob.style.transform = '';
+      if(!moved) return;   // a plain tap is the button's own click
+      const right = ev.clientX - box.left > box.width / 2, yesterday = rtl ? !right : right;
+      document.querySelector(`[data-tf-session="${yesterday ? 1 : 0}"]`)?.click();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
   document.querySelectorAll('[data-tf-session]').forEach(button=>button.onclick = ()=>{
     const yesterday = button.dataset.tfSession === '1';
+    if(!slider?.classList.contains('ask') && !!r.yesterday === yesterday) return;
     if(!tfSetYesterday(r, yesterday)) return;
+    // The knob slides across at once; the page is drawn again just after.
+    slider?.classList.remove('ask'); slider?.classList.toggle('y', yesterday);
+    slider?.querySelectorAll('[data-tf-session]').forEach(b=>b.setAttribute('aria-checked', String(b === button)));
     r.smartAdded = '';
     changed(true); go('tfSmartEntry');
   });
@@ -1007,7 +1021,7 @@ function renderTransferEdit(){
           : rrCombo('tfTo', r.to, t('tfChoose'))}</div>
       </div></section>
     ${tf.smartMode ? tfSmartPanel(r, ready) : ''}
-    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('tfWhat'))}</span><span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
+    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('tfWhat'))}</span>${tf.smartMode ? '' : `<button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button>`}<span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
       ${!r.from ? `<p class="tf-empty">${esc(t('tfPickFrom'))}</p>` : !r.to ? `<p class="tf-empty">${esc(t('tfPickTo'))}</p>` : `<div class="rr-lines">${lines}</div>
       <div class="tf-adds"><button type="button" class="rr-add" id="tfAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button><button type="button" class="tf-addn" data-add="5">+5</button><button type="button" class="tf-addn" data-add="10">+10</button></div>
       <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p>`}
@@ -1058,6 +1072,7 @@ function attachTransferEdit(){
     if(dateChanged && !tfIsEmpty(r)) tfSaveSoon(r);
     repaint();
   });
+  if(!tf.smartMode) document.querySelector('[data-tp-open]')?.addEventListener('click', ()=>{ if(typeof openTransferPages === 'function'){ tp.hidden = false; openTransferPages(); } });
   if(tf.smartMode) tfBindSmart(r, changed, go);
   // From, then To (never the same storage), then the first item.
   rrComboBind(document.getElementById('tfFrom'), zones, (v, again)=>{

@@ -2219,10 +2219,35 @@ const ricoRecentFirst = (a,b)=>Date.parse(b.updatedAt || b.createdAt) - Date.par
 const ICON_TEMP_BIG = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke-dasharray="4.2 5"/><path d="M16.5 21.5h15M16.5 27.5h9"/></svg>`;
 const ICON_TEMP_CHAT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3.2-6.4" stroke-dasharray="2 3.1"/><path d="M15.5 4.5l3 3L12 14l-3.5.5.5-3.5z"/></svg>`;
 const ICON_G_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5l3 3L13 14l-3.5.5.5-3.5z"/></svg>`;
+/* Back to the small chat (Rozh, 2026-12-15): when Rico's page was opened from the small Ask chat, a third
+   corner button shrinks it back into the small chat over the screen she was on. */
+const ICON_MINIMIZE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5"/></svg>`;
+const ricoCanMinimize = ()=>!!rico.askFrom && rico.askFrom !== 'assistant' && document.documentElement.classList.contains('ask-session');
+function ricoMinimize(){
+  const back = rico.askFrom; rico.askFrom = null;
+  const go = ()=>{ goView(back); if(state.view === back && typeof ricoMiniOpen === 'function') ricoMiniOpen(); };
+  const app = document.getElementById('app'), ask = document.getElementById('ricoTopBtn');
+  if(!app || !ask || reducedMotion()) return go();
+  // The page shrinks toward where the small chat sits under Ask, then the small chat takes its place.
+  const r = ask.getBoundingClientRect(), w = Math.min(400, innerWidth - 20);
+  const left = Math.max(10, Math.min(innerWidth - w - 10, (r.left + r.right - w) / 2)), top = Math.min(r.bottom + 12, innerHeight - 260);
+  const h = Math.min(560, innerHeight - top - 10);
+  const end = `inset(${top}px ${innerWidth - left - w}px ${innerHeight - top - h}px ${left}px round 24px)`;
+  const anim = app.animate([{clipPath:'inset(0px round 0px)'},{clipPath:end}], {duration:300, easing:'cubic-bezier(.4,0,.2,1)'});
+  anim.onfinish = anim.oncancel = go;
+}
+const ricoMinHtml = ()=>`<button type="button" class="g-corner-btn" id="ricoMinBtn" aria-label="${esc(t('ricoMinimize'))}" title="${esc(t('ricoMinimize'))}">${ICON_MINIMIZE}</button>`;
+/* The top bar is not drawn again on every screen change, so the button is added or taken away here. */
+function ricoMinSync(){
+  const corner = document.querySelector('.g-corner'), btn = document.getElementById('ricoMinBtn'), on = ricoCanMinimize() && state.view === 'assistant';
+  if(!on){ btn?.remove(); if(state.view !== 'assistant') rico.askFrom = null; return; }
+  if(corner && !btn) corner.insertAdjacentHTML('afterbegin', ricoMinHtml());
+}
 function ricoCornerHtml(){
-  return `<div class="g-corner" role="group"><button type="button" class="g-corner-btn${rico.temp ? ' on' : ''}" id="ricoTempBtn" aria-pressed="${!!rico.temp}" aria-label="${esc(t('ricoTempChat'))}" title="${esc(t('ricoTempChat'))}">${ICON_TEMP_CHAT}</button><button type="button" class="g-corner-btn" id="ricoCornerNew" aria-label="${esc(t('ricoNewChat'))}" title="${esc(t('ricoNewChat'))}">${ICON_G_NEW}</button></div>`;
+  return `<div class="g-corner" role="group">${ricoCanMinimize() && state.view === 'assistant' ? ricoMinHtml() : ''}<button type="button" class="g-corner-btn${rico.temp ? ' on' : ''}" id="ricoTempBtn" aria-pressed="${!!rico.temp}" aria-label="${esc(t('ricoTempChat'))}" title="${esc(t('ricoTempChat'))}">${ICON_TEMP_CHAT}</button><button type="button" class="g-corner-btn" id="ricoCornerNew" aria-label="${esc(t('ricoNewChat'))}" title="${esc(t('ricoNewChat'))}">${ICON_G_NEW}</button></div>`;
 }
 document.addEventListener('click', e=>{
+  if(e.target.closest?.('#ricoMinBtn')){ ricoMinimize(); return; }
   if(e.target.closest?.('#ricoCornerNew')){ ricoNewChat(); return; }
   if(e.target.closest?.('#ricoTempBtn')){
     // Temporary and regular cross over smoothly (2026-12-15): the browser blends the old page into the new one,

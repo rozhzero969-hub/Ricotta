@@ -7061,3 +7061,31 @@ html #app .rico-page.temp .q-mark::before,html #app .rico-page.temp .g-hero::bef
 #app .rico-tool-pill>svg{width:17px;height:17px}
 #app .rico-tool-pill button svg{width:14px;height:14px}
 #app .rico-msg-tool{min-width:0;overflow-wrap:anywhere}
+
+/* Liquid stretch: the back edge of the notch and the band that joins it to the front edge (app.js notchGlide). */
+@media (min-width:960px){
+  .bottomnav .nav-indicator.nav-tail,.bottomnav .nav-indicator.nav-band{pointer-events:none;will-change:transform}
+  .bottomnav .nav-indicator.nav-band{height:1px!important;border-radius:0!important;transform-origin:0 0}
+  .bottomnav .nav-indicator.nav-band::before,.bottomnav .nav-indicator.nav-band::after{display:none!important}
+  /* the new tab's words turn dark as the front edge arrives, not half a second later */
+  html:not(.see-through) .bottomnav .navbtn{transition:height 460ms var(--spring-soft),color .18s ease}
+  html:not(.see-through) .bottomnav .navbtn svg{transition:color .18s ease,transform 300ms var(--ease-out)}
+}
+
+/* Session day slider (Rozh picked H, 2026-12-15): a thick pill; the knob is green on today, amber on yesterday. */
+.tf-slider{position:relative;display:grid;grid-template-columns:1fr 1fr;height:56px;padding:5px;border-radius:999px;background:var(--fill);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tf-slider .tf-knob{position:absolute;top:5px;bottom:5px;inset-inline-start:5px;width:calc(50% - 5px);border-radius:999px;background:var(--accent);box-shadow:0 6px 16px rgba(47,122,95,.3);transition:transform .35s cubic-bezier(.3,1.25,.5,1),background-color .25s ease,opacity .2s ease;will-change:transform}
+.tf-slider.y .tf-knob{transform:translateX(100%);background:#B26B00;box-shadow:0 6px 16px rgba(178,107,0,.3)}
+html.rtl .tf-slider.y .tf-knob{transform:translateX(-100%)}
+.tf-slider.ask .tf-knob{opacity:0}
+.tf-slider.drag .tf-knob{transition:background-color .25s ease}
+.tf-slider .tf-session-day{position:relative;z-index:1;display:grid;place-items:center;min-height:0;height:100%;padding:0 8px;border:0;border-radius:999px;background:none;color:var(--ink-soft);font:inherit;font-weight:650;font-size:1rem;cursor:pointer;transition:color .2s ease}
+.tf-slider .tf-session-day[aria-checked=true]{color:#fff}
+.tf-slider.ask .tf-session-day{color:var(--ink)}
+@media (hover:hover){.tf-slider.ask .tf-session-day:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}}
+.tf-slider .tf-session-day:disabled{cursor:default;opacity:.6}
+.tf-slider-note{margin:8px 2px 12px;color:var(--ink-soft);font-size:.875rem;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.tf-slider .tf-knob{transition:none}}
+
+/* Older direct messages load on request; nothing is ever deleted (messages.ts). */
+.dm-earlier{display:flex;margin:4px auto 10px;min-height:36px;font-size:.875rem}

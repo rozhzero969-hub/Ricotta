@@ -1236,7 +1236,7 @@ Deno.serve(async (req) => {
       return "error" in out ? fail(out.error, out.status) : json(out);
     }
     if (path === "messages" || path.startsWith("messages/")) {
-      return (await messagesRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
+      return (await messagesRoute({ db, json, fail, account: s.account, limit: requestLimit, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }
     if (path === "screen-notes" || path.startsWith("screen-notes/") || path === "order-requests" || path.startsWith("order-requests/") || path === "order-links" || path.startsWith("order-links/")) {
       return (await peopleRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
