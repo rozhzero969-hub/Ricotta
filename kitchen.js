@@ -192,6 +192,8 @@ function fxBindConvert(root){
 }
 function openFxSheet(){
   const {el} = openKitchenSheet('fx-sheet', `<div class="fx-body">${fxSheetBody()}</div>`, t('fxTitle'), {returnFocus:document.getElementById('fxChip')});
+  // It grows out of the rate pill in the top bar and sits right under it (Rozh, 2026-12-15).
+  if(typeof popFromButton === 'function') popFromButton(el, document.getElementById('fxChip'), {below:true});
   fxBindConvert(el);
   fxLoad();
 }
@@ -233,6 +235,7 @@ function openStreakSheet(){
     ${!n && s.recoverable && canOpen('assistant') ? `<button type="button" class="btn btn-primary streak-rico" data-streak-rico>${ricoFace('worried', 'rico-xs')}<span>${esc(t('streakAskRico'))}</span></button>` : ''}
     <p class="streak-how">${esc(t('streakHow'))}</p>
     ${fact ? `<div class="fun-fact">${ricoFace('excited', 'rico-sm')}<div><b>${esc(t('funFactTitle'))}</b><span dir="auto">${esc(fact)}</span></div></div>` : ''}`, t('streakTitle'));
+  if(typeof popFromButton === 'function') popFromButton(el, document.getElementById('streakChip'), {below:true});
   el.querySelector('[data-streak-rico]')?.addEventListener('click', ()=>{ close(); ricoAsk(t('streakAskPrompt')); });
 }
 /* After an order is saved (or undone): take the server's streak, and celebrate a new day or a milestone. */

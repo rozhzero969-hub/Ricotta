@@ -337,7 +337,7 @@ function openRicoOrderSheet(){
 /* A popup that grows out of the button that opened it, with a small spring (Rozh's pick A, 2026-12-15).
    On a computer it sits beside the button; on a phone, just under where the button was. `from` is the
    button or its place on screen (a drawer that closed first passes the place it had). */
-function popFromButton(wrap, from){
+function popFromButton(wrap, from, {below = false} = {}){
   const r = from?.getBoundingClientRect ? from.getBoundingClientRect() : from;
   const panel = wrap.querySelector('.sel-panel');
   if(!r || !r.width || !panel) return;
@@ -345,7 +345,7 @@ function popFromButton(wrap, from){
   const rtl = document.documentElement.dir === 'rtl', edge = 12, gap = 10, wide = innerWidth >= 700;
   const width = Math.min(wide ? 460 : 520, innerWidth - edge * 2);
   let left, top;
-  if(wide && (rtl ? r.left - gap - width >= edge : r.right + gap + width <= innerWidth - edge)){
+  if(!below && wide && (rtl ? r.left - gap - width >= edge : r.right + gap + width <= innerWidth - edge)){
     left = rtl ? r.left - gap - width : r.right + gap;
     top = Math.max(edge, Math.min(r.top - 14, innerHeight - edge - 360));
   } else {

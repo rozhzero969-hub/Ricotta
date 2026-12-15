@@ -3062,3 +3062,22 @@ Object.assign(T.ar, {
   rpNow:'الآن', rpMin:m=>'قبل ' + m + ' دقيقة', rpHour:h=>'قبل ' + h + ' ساعة', rpAdded:'أُضيفت الصورة إلى هذه الفاتورة.', rpSentTray:'حُفظت الصورة. افتح الفاتورة على حاسوبك لإضافتها.',
   rpFailed:'تعذرت إضافة هذه الصورة.', rpFull:'صور كثيرة بالانتظار. احذف بعضها أولًا.', rpGone:'هذه الصورة استُخدمت أو حُذفت.', rpDeleteAsk:'حذف هذه الصورة؟',
 });
+/* Check the receipt window (2026-12-15) */
+Object.assign(T.en, {
+  rrCkButton:'Check', rrCkTitle:'Check the receipt', rrCkHint:'Read each line against the paper and tick it when it matches. Tap a line to change it.',
+  rrCkProgress:(a,b)=>a+' of '+b+' checked', rrCkItem:'Item', rrCkQty:'Amount', rrCkPrice:'Price per unit', rrCkTotal:'Total',
+  rrCkBase:b=>'Base unit: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'Mark line '+n+' as checked', rrCkNoItem:'No item yet',
+  rrCkSave:'Save', rrCkBack:'Back to the form', rrCkFix:'Pick an item and a unit, and type an amount and a price above 0.',
+});
+Object.assign(T.ku, {
+  rrCkButton:'پشکنین', rrCkTitle:'پشکنینی پسوڵە', rrCkHint:'هەر دێڕێک لەگەڵ کاغەزەکە بەراورد بکە و کاتێک وەک یەک بوو نیشانەی لێ بدە. بۆ گۆڕینی دێڕێک لێی بدە.',
+  rrCkProgress:(a,b)=>a+' لە '+b+' پشکنرا', rrCkItem:'کاڵا', rrCkQty:'بڕ', rrCkPrice:'نرخی یەکە', rrCkTotal:'کۆ',
+  rrCkBase:b=>'یەکەی بنەڕەت: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'دێڕی '+n+' وەک پشکنراو نیشان بکە', rrCkNoItem:'هێشتا کاڵا نییە',
+  rrCkSave:'پاشەکەوت', rrCkBack:'گەڕانەوە بۆ فۆرمەکە', rrCkFix:'کاڵایەک و یەکەیەک هەڵبژێرە، و بڕ و نرخێکی سەروو 0 بنووسە.',
+});
+Object.assign(T.ar, {
+  rrCkButton:'تدقيق', rrCkTitle:'تدقيق الإيصال', rrCkHint:'طابق كل سطر مع الورقة وضع علامة عليه عندما يتطابق. اضغط على سطر لتغييره.',
+  rrCkProgress:(a,b)=>a+' من '+b+' تم تدقيقها', rrCkItem:'المادة', rrCkQty:'الكمية', rrCkPrice:'سعر الوحدة', rrCkTotal:'المجموع',
+  rrCkBase:b=>'الوحدة الأساسية: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'علّم السطر '+n+' كمدقّق', rrCkNoItem:'لا توجد مادة بعد',
+  rrCkSave:'حفظ', rrCkBack:'العودة إلى النموذج', rrCkFix:'اختر مادة ووحدة، واكتب كمية وسعرًا أكبر من 0.',
+});

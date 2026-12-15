@@ -1839,7 +1839,9 @@ function openSelPop(sel, {followAnchor=false} = {}){
   pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span dir="auto">${esc(o.label)}</span>${o.on ? ICON_CHECK : ''}</button>`).join('');
   document.body.appendChild(pop);
   const position = () => {
-    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width,180)), h = pop.offsetHeight;
+    // Wide enough for the longest option on one line (a chosen "App and Telegram" never wraps).
+    pop.style.width = 'max-content';
+    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width, 200, Math.ceil(pop.offsetWidth) + 2)), h = pop.offsetHeight;
     const below = innerHeight - r.bottom > h + 12;
     pop.style.width = w + 'px';
     pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
