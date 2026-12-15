@@ -6812,3 +6812,14 @@ html.dark #app .g-corner{background:none}
 .rr-edit .rp-card>.rp-hint{margin-top:10px}
 .rr-edit .rp-card>.rp-tray{padding-inline:2px}
 @media (max-width:520px){.rr-edit .rp-card>:not(.rr-card-title){margin-inline:16px}}
+/* Rico's + menu: drops from the + button and its rows arrive one by one (Rozh picked C, 2026-12-15).
+   Opening upward it rises from the button instead, the row nearest the button first. */
+.rico-tools-menu.rico-plus-menu{animation:rpmDrop .38s cubic-bezier(.32,.72,0,1) both}
+.rico-tools-menu.rico-plus-menu:not(.down){animation-name:rpmRise}
+.rico-plus-menu.rpm-enter .rico-tools-list>*{animation:rpmRow .34s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0) * 35ms + 60ms)}
+.rico-plus-menu.rpm-enter:not(.down) .rico-tools-list>*{animation-name:rpmRowUp;animation-delay:calc((var(--n,1) - var(--i,0) - 1) * 35ms + 60ms)}
+@keyframes rpmDrop{from{opacity:0;transform:translateY(-14px) scale(.96)}}
+@keyframes rpmRise{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes rpmRow{from{opacity:0;transform:translateY(-6px)}}
+@keyframes rpmRowUp{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.rico-tools-menu.rico-plus-menu,.rico-plus-menu .rico-tools-list>*{animation:fadeIn .15s ease both!important}}

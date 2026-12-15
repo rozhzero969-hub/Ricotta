@@ -1398,7 +1398,15 @@ function ricoPaintToolsMenu(){
   const form = document.getElementById('ricoComposer'), btn = document.getElementById('ricoToolsBtn');
   let menu = document.getElementById('ricoToolsMenu');
   btn?.setAttribute('aria-expanded', String(!!ricoTM && ricoTM.mode === 'menu'));
-  if(!ricoTM || !form){ menu?.remove(); return; }
+  if(!ricoTM || !form){
+    // The + menu goes back up into the + button (Rozh's pick C, 2026-12-15); the others just close.
+    if(menu?.classList.contains('rico-plus-menu') && menu.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches){
+      menu.id = ''; menu.inert = true;
+      const up = menu.classList.contains('down') ? -8 : 8;
+      menu.animate([{opacity:1, transform:'none'}, {opacity:0, transform:`translateY(${up}px) scale(.96)`}], {duration:180, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'}).finished.catch(()=>{}).then(()=>menu.remove());
+    } else menu?.remove();
+    return;
+  }
   if(menu && menu.dataset.mode !== ricoTM.mode){ menu.remove(); menu = null; }
   if(!menu){
     form.insertAdjacentHTML('beforeend', `<div class="rico-tools-menu" id="ricoToolsMenu" data-mode="${ricoTM.mode}" role="dialog" aria-label="${esc(t('ricoTools'))}">
@@ -1421,9 +1429,25 @@ function ricoPaintToolsMenu(){
     }
     // Never past a side of the screen (a narrow phone in Arabic or Kurdish): moved back inside, 8px in.
     // The + menu opens from the + button itself (2026-12-08, like Rico's).
-    if(ricoTM.mode === 'menu' && btn){ const br = btn.getBoundingClientRect(); menu.classList.add('rico-plus-menu'); menu.style.right = 'auto'; menu.style.left = (br.left - r.left) + 'px'; menu.style.width = 'min(300px, calc(100vw - 16px))'; }
+    // It hangs from the + button: its edge lined up with the button's, 8px from it, and it drops from the
+    // button with its rows arriving one by one (Rozh picked C, 2026-12-15).
+    const plusBr = ricoTM.mode === 'menu' && btn ? btn.getBoundingClientRect() : null;
+    if(plusBr){
+      const rtl = document.documentElement.dir === 'rtl';
+      menu.classList.add('rico-plus-menu', 'rpm-enter'); menu.style.right = 'auto'; menu.style.width = 'min(300px, calc(100vw - 16px))';
+      menu.style.left = (rtl ? plusBr.right - menu.offsetWidth : plusBr.left) - r.left + 'px';
+      if(!menu.classList.contains('tight')){
+        if(down){ menu.style.top = (plusBr.bottom - r.top + 8) + 'px'; menu.style.bottom = 'auto'; menu.style.maxHeight = Math.max(180, Math.min(440, innerHeight - plusBr.bottom - 24)) + 'px'; }
+        else { menu.style.bottom = (r.bottom - plusBr.top + 8) + 'px'; menu.style.top = 'auto'; menu.style.maxHeight = Math.max(180, Math.min(440, plusBr.top - top - 24)) + 'px'; }
+      }
+      setTimeout(()=>menu.classList.remove('rpm-enter'), 900);
+    }
     const mr = menu.getBoundingClientRect(), fit = Math.min(Math.max(8, mr.left), Math.max(8, innerWidth - 8 - mr.width));
     if(Math.abs(fit - mr.left) > .5){ menu.style.left = (fit - r.left) + 'px'; menu.style.right = 'auto'; }
+    if(plusBr){
+      const m2 = menu.getBoundingClientRect();
+      menu.style.transformOrigin = `${Math.round(plusBr.left + plusBr.width / 2 - m2.left)}px ${Math.round(menu.classList.contains('down') ? plusBr.top + plusBr.height / 2 - m2.top : plusBr.top + plusBr.height / 2 - m2.top)}px`;
+    }
     const q = document.getElementById('ricoToolsQ');
     if(q){
       q.oninput = ()=>{ if(!ricoTM) return; ricoTM.q = q.value; ricoTM.i = 0; ricoPaintToolsList(); };
@@ -1449,6 +1473,7 @@ function ricoPaintToolsList(){
     last = x.group;
     return `${head}<button type="button" role="option" class="rico-tool-row${n === ricoTM.i ? ' hl' : ''}${on ? ' picked' : ''}" data-tool="${esc(x.id)}" data-tool-group="${esc(x.group)}" aria-selected="${on}"><span class="rico-tool-ic">${x.icon}</span><span class="rico-tool-tx"><b dir="auto">${esc(x.name())}</b><small dir="auto">${esc(x.sub())}</small></span><span class="rico-tool-on" aria-hidden="true">${ICON_CHECK_SM}</span></button>`; }).join('')
     : `<div class="rico-tools-none">${esc(t('ricoToolsNone'))}</div>`);
+  if(plus){ const rows = [...list.children]; rows.forEach((el, i)=>{ el.style.setProperty('--i', i); el.style.setProperty('--n', rows.length); }); }
   list.querySelector('[data-plus-photo]')?.addEventListener('click', ()=>{ ricoCloseTools(); ricoPickPhoto(); });
   list.querySelectorAll('[data-tool]').forEach(row=>{
     row.onpointerdown = e=>e.preventDefault();   // keeps the typing place in the message
