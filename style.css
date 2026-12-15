@@ -7311,3 +7311,51 @@ html.dark{--pin:#ffcc4d;--pin-bg:color-mix(in srgb,#ffc233 12%,var(--surface));-
 .item-row.pinned.has-qty{box-shadow:inset 0 0 0 1.5px var(--pin-line)}
 .tab-pill.pinned:not(.active){background:var(--pin-bg);box-shadow:inset 0 0 0 1px var(--pin-line)}
 .tab-pill.pinned.active .tab-pin{color:inherit}
+/* Recipe photos: cost, price and profit on liquid glass (Rozh's pick C, 2026-12-15) */
+.rc-card-glass{position:absolute;inset:auto 10px 10px;z-index:2;display:grid;gap:6px;padding:12px 14px;border-radius:18px;color:#fff;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.1));-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 .5px rgba(255,255,255,.3),0 8px 24px -10px rgba(0,0,0,.45)}
+.rc-glass-name{font-size:1.0625rem;font-weight:700;line-height:1.25;text-shadow:0 1px 8px rgba(0,0,0,.3);overflow-wrap:anywhere}
+.rc-glass-rows{display:grid;gap:3px}
+.rc-glass-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.8125rem}
+.rc-glass-row i{font-style:normal;opacity:.85}
+.rc-glass-row b{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-glass-row.keep{padding-top:4px;margin-top:2px;border-top:.5px solid rgba(255,255,255,.3);font-size:.875rem}
+.rc-glass-row.keep b{font-weight:750}
+/* Always: the panel takes the place of the name and price line */
+.rc-card.glass-always .rc-card-over{display:none}
+/* When pointed at: the panel slides up, the name and price step aside */
+.rc-card.glass-hover .rc-card-glass{opacity:0;transform:translateY(calc(100% + 14px));transition:transform .55s cubic-bezier(.22,1,.36,1),opacity .25s ease}
+.rc-card.glass-hover .rc-card-over{transition:opacity .25s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.rc-card.glass-hover .rc-thumb{transition:transform .8s cubic-bezier(.22,1,.36,1)}
+@media (hover:hover) and (pointer:fine){
+  .rc-card.glass-hover:is(:hover,:focus-visible) .rc-card-glass{opacity:1;transform:none}
+  .rc-card.glass-hover:is(:hover,:focus-visible) .rc-card-over{opacity:0;transform:translateY(-10px)}
+  .rc-card.glass-hover:hover .rc-thumb{transform:scale(1.05)}
+}
+/* Two a row: too small for the panel; the name and price stay as they are */
+.rc-two .rc-card-glass{display:none}
+.rc-two .rc-card.glass-always .rc-card-over{display:flex}
+@media (prefers-reduced-motion:reduce){.rc-card.glass-hover .rc-card-glass,.rc-card.glass-hover .rc-card-over,.rc-card.glass-hover .rc-thumb{transition:opacity .15s ease}.rc-card.glass-hover .rc-card-glass{transform:none}}
+.rc-glass-name{text-align:start}
+/* Liquid glass, the iOS way (Rozh, 2026-12-15): clear glass that bends the colour behind it, a bright
+   rim on top, a faint one below, a soft shadow. The phone tab bar, its back-to-top button, the top-right
+   controls and the toasts share it; the selected tab sits on a soft glass capsule. */
+:root{--lq-bg:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.46));--lq-blur:blur(18px) saturate(1.9) brightness(1.04);
+  --lq-rim:inset 0 1px .5px rgba(255,255,255,.95),inset 0 -1px .5px rgba(255,255,255,.45),inset 0 0 0 .5px rgba(255,255,255,.55),0 0 0 .5px rgba(0,0,0,.06);
+  --lq-shadow:0 10px 30px -8px rgba(0,0,0,.18),0 2px 6px -2px rgba(0,0,0,.08);--lq-pill:rgba(0,0,0,.06)}
+html.dark{--lq-bg:linear-gradient(180deg,rgba(58,58,62,.6),rgba(30,30,32,.5));--lq-blur:blur(18px) saturate(1.7) brightness(.95);
+  --lq-rim:inset 0 1px .5px rgba(255,255,255,.22),inset 0 -1px .5px rgba(255,255,255,.06),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(0,0,0,.5);
+  --lq-shadow:0 10px 30px -8px rgba(0,0,0,.6);--lq-pill:rgba(255,255,255,.13)}
+@media (max-width:959px){
+  .bottomnav,html.dark .bottomnav,.to-top{border:0;background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+  .bottomnav:not(.held) .nav-indicator{background:var(--lq-pill);box-shadow:inset 0 .5px 0 rgba(255,255,255,.5)}
+  html.dark .bottomnav:not(.held) .nav-indicator{box-shadow:inset 0 .5px 0 rgba(255,255,255,.18)}
+  .bottomnav .navbtn:not(.active){color:var(--ink)}
+  .bottomnav .navbtn:active svg{transform:scale(.9)}
+}
+.topbar-actions,.tb-glass{background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+.toast{background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+@media (prefers-reduced-transparency:reduce){
+  .bottomnav,.to-top,.topbar-actions,.tb-glass,.toast{background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}

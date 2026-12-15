@@ -3081,3 +3081,7 @@ Object.assign(T.ar, {
   rrCkBase:b=>'الوحدة الأساسية: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'علّم السطر '+n+' كمدقّق', rrCkNoItem:'لا توجد مادة بعد',
   rrCkSave:'حفظ', rrCkBack:'العودة إلى النموذج', rrCkFix:'اختر مادة ووحدة، واكتب كمية وسعرًا أكبر من 0.',
 });
+/* Recipe price details on the photos (2026-12-15) */
+Object.assign(T.en, {feat_recipeInfo:'Price details on photos', feat_recipeInfo_hint:'Cost, price and profit on a glass panel over each recipe photo.', recipeInfo_hover:'When pointed at', recipeInfo_always:'Always'});
+Object.assign(T.ku, {feat_recipeInfo:'وردەکاری نرخ لەسەر وێنەکان', feat_recipeInfo_hint:'تێچوو، نرخ و قازانج لەسەر پەنجەرەیەکی شووشەیی لەسەر وێنەی هەر ڕێسیپییەک.', recipeInfo_hover:'کاتێک ماوسی لەسەرە', recipeInfo_always:'هەمیشە'});
+Object.assign(T.ar, {feat_recipeInfo:'تفاصيل السعر على الصور', feat_recipeInfo_hint:'التكلفة والسعر والربح على لوح زجاجي فوق صورة كل وصفة.', recipeInfo_hover:'عند تمرير المؤشر', recipeInfo_always:'دائمًا'});
