@@ -1,6 +1,4 @@
-/* The receipt's own photo (Rozh, 2026-12-15): a photo taken on the phone waits in the tray and shows on the
-   computer's receipt; one tap puts it on the receipt; a photo on a receipt that has an item goes on it
-   directly; Remove takes it off. Local fixture only. */
+/* Single receipt photo, targeted phone capture and live updates with local fixtures. */
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -24,6 +22,7 @@ async function run(){
   const browser = await chromium.launch();
   const tray = [{id:'11111111-1111-4111-8111-111111111111', at:new Date(Date.now() - 120e3).toISOString(), url:img}];
   const calls = [];
+  let synced=[], target;
   let paperOn = false, version = 1;
   try {
     for(const width of [1280, 390]){
@@ -38,14 +37,15 @@ async function run(){
       await context.route('**/functions/v1/api/**', async route=>{
         const req = route.request(), key = new URL(req.url()).pathname.split('/api/')[1], method = req.method();
         let data = {ok:true};
-        if(key === 'bootstrap') data = {account:'rozha',name:'Rozh',views:['order','receipts','settings'],suppliers:[],items:[],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
+        if(key === 'bootstrap') data = {account:'rozha',name:'Rozh',views:['order','receipts','assistant','settings'],suppliers:[],items:[],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
         else if(key === 'draft') data = {cart:{},revision:0};
-        else if(key === 'receipts') data = {receipts:[], helper:{online:true}, catalog:{zones:['Main Storage'],suppliers:['Produce'],items:[{name:'Lettuce',base:'kg'}]}};
+        else if(key === 'receipts') data = {receipts:synced, helper:{online:true}, catalog:{zones:['Main Storage'],suppliers:['Produce'],items:[{name:'Lettuce',base:'kg'}]}};
+        else if(key === 'receipt-papers/drafts') data={drafts:[{id:'33333333-3333-4333-8333-333333333333',supplier:'Golden Bread',invoice:'451',zone:'Main Storage',at:new Date().toISOString(),paperAt:null}]};
         else if(key === 'receipt-papers' && method === 'GET') data = {papers:tray};
         else if(key === 'receipt-papers' && method === 'POST'){ calls.push(['tray', req.postDataJSON().photo.slice(0, 4)]); tray.unshift({id:'22222222-2222-4222-8222-222222222222', at:new Date().toISOString(), url:img}); data = {papers:tray}; }
         else if(/^receipts\/[0-9a-f-]{36}\/paper$/.test(key)){
-          if(method === 'GET') data = {url:paperOn ? img : null};
-          else if(method === 'POST'){ const b = req.postDataJSON(); calls.push(['put', b.paper || b.photo.slice(0, 4)]); if(b.paper) tray.splice(tray.findIndex(p=>p.id === b.paper), 1); paperOn = true; data = {version:++version, paper:true, url:img, papers:tray}; }
+          if(method === 'GET') data = {version,paper:paperOn,paperAt:paperOn?synced[0]?.paperAt:null,url:paperOn ? img : null};
+          else if(method === 'POST'){ const b = req.postDataJSON(); target=b.target; calls.push(['put', b.paper || b.photo.slice(0, 4)]); if(b.paper) tray.splice(tray.findIndex(p=>p.id === b.paper), 1); paperOn = true; data = {version:++version, paper:true, url:img, papers:tray}; }
           else { calls.push(['remove']); paperOn = false; data = {version:++version, paper:false, url:null, papers:tray}; }
         }
         else if(/^receipts\/[0-9a-f-]{36}$/.test(key) && method === 'PUT') data = {id:key.split('/')[1], version:++version, status:'draft'};
@@ -53,38 +53,78 @@ async function run(){
       });
       const page = await context.newPage(), errors = [];
       page.on('pageerror', e=>errors.push(e.message));
+      page.setDefaultTimeout(6500);
       await page.goto(origin);
       await page.locator('#splash').waitFor({state:'detached'});
       await page.evaluate(()=>goView('receipts'));
       const card = page.locator('#rpCard');
       await card.waitFor();
+      const jpeg = await fs.readFile(path.resolve(__dirname, '../ricotta-map.jpg'));
+      page.on('filechooser', fc=>fc.setFiles({name:'r.jpg', mimeType:'image/jpeg', buffer:jpeg}));
+      await card.locator('[data-rp-add]').click();
+      await card.locator('.rp-on img').waitFor();
+      assert.deepEqual(calls.at(-1),['put','/9j/']);
+      assert.equal(await card.locator('.rp-tray,[data-rp-use]').count(),0);
+      await card.locator('[data-rp-open]').click();
+      const viewer=page.locator('.rp-sheet .rp-viewer');
+      await viewer.waitFor();
+      assert.equal(await page.locator('.rp-sheet [data-rp-close]').count(),0);
+      assert.ok(await viewer.evaluate(async el=>{
+        const image=el.querySelector('img');
+        image.src='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="2000"></svg>';
+        await image.decode();
+        const panel=el.closest('.sel-panel');
+        return panel.scrollHeight<=panel.clientHeight+1 && image.getBoundingClientRect().bottom<=innerHeight && getComputedStyle(image).objectFit==='contain';
+      }));
+      await viewer.click();
+      await viewer.waitFor({state:'detached'});
+      await card.locator('[data-rp-open]').click();
+      await page.locator('.rp-sheet .sel-scrim').click({position:{x:4,y:4}});
+      await viewer.waitFor({state:'detached'});
+      await card.locator('[data-rp-add]').click();
+      await page.waitForFunction(()=>rrFind(rr.id).paper && !document.querySelector('[data-rp-add]:disabled'));
+      assert.equal(await card.locator('.rp-on img').count(),1);
       if(width === 1280){
-        // The photo from the phone is waiting on the computer's receipt, marked New; one tap puts it on.
-        await card.locator('.rp-item').first().waitFor();
-        assert.equal(await card.locator('.rp-new').count(), 1, 'the newest photo is marked New');
-        if(shot) await page.screenshot({path:shot + '/rp-tray.png'});
-        await card.locator('[data-rp-use]').first().click();
-        await card.locator('.rp-on').waitFor();
-        assert.deepEqual(calls.at(-1), ['put', '11111111-1111-4111-8111-111111111111']);
-        assert.equal(await card.locator('.rp-item').count(), 0, 'the used photo leaves the tray');
         if(shot) await page.screenshot({path:shot + '/rp-on.png'});
         await card.locator('[data-rp-remove]').click();
         await card.locator('.rp-on').waitFor({state:'detached'});
         assert.deepEqual(calls.at(-1), ['remove']);
+        const row=await page.evaluate(()=>{
+          window.oldInvoice=document.querySelector('#rrInvoice');
+          oldInvoice.focus();
+          oldInvoice.value='12345';oldInvoice.setSelectionRange(2,2);
+          return rrFind(rr.id);
+        });
+        synced=[{...row,paper:true,paperAt:new Date().toISOString(),version:++version}];paperOn=true;
+        await page.evaluate(()=>liveChanged({...live.kinds,receipts:12345},false));
+        await card.locator('.rp-on img').waitFor();
+        assert.ok(await page.evaluate(()=>document.activeElement===oldInvoice && oldInvoice.value==='12345' && oldInvoice.selectionStart===2));
+        synced=[];paperOn=false;
+        await card.locator('[data-rp-refresh]').click();
+        await page.locator('.toast').filter({hasText:'Photo updated'}).waitFor();
+        await page.locator('[data-cur=USD]').click();
+        await page.locator('#rrRate').waitFor();
+        if(shot)await page.screenshot({path:shot+'/rate.png'});
+
       } else {
-        // The phone's blank receipt: a new photo goes to the tray, for the receipt typed on the computer.
-        const jpeg = await fs.readFile(path.resolve(__dirname, '../ricotta-map.jpg'));
-        page.on('filechooser', fc=>fc.setFiles({name:'r.jpg', mimeType:'image/jpeg', buffer:jpeg}));
-        await card.locator('[data-rp-add]').first().click();
-        await page.locator('.toast').filter({hasText:'Open the receipt on your computer'}).waitFor();
-        assert.deepEqual(calls.at(-1), ['tray', '/9j/']);
-        await card.locator('.rp-new').waitFor();
-        if(shot) await page.screenshot({path:shot + '/rp-phone.png'});
+        if(shot)await page.locator('.toast.show').first().waitFor({state:'hidden'});
+        await page.locator('#rpCamera').click();
+        const entry=page.getByRole('button',{name:/Golden Bread/});
+        await entry.waitFor();
+        if(shot){await page.waitForTimeout(500);await page.screenshot({path:shot+'/photo-menu.png'});}
+        const picking=page.waitForEvent('filechooser');
+        const uploading=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/33333333-3333-4333-8333-333333333333/paper')).catch(()=>null);
+        await entry.click();
+        assert.equal(await (await picking).element().getAttribute('capture'),'environment');
+        assert.ok(await uploading,JSON.stringify({calls,errors,target}));
+        await page.locator('.toast').filter({hasText:'Golden Bread'}).waitFor();
+        assert.equal(target.invoice,'451');
+        assert.equal(target.supplier,'Golden Bread');
       }
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('Receipt photo UI PASS: the waiting photo shows on the computer marked New, Use puts it on the receipt and takes it out of the tray, Remove takes it off, a photo from a blank receipt on the phone goes to the tray');
+    console.log('Receipt photo UI PASS: direct add, replace, remove, fitted viewer, live sync, phone draft camera');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(e=>{ console.error(e); process.exit(1); });

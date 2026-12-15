@@ -164,6 +164,7 @@ const server=http.createServer((req,res)=>{
     }else{
       // On a computer Rico hides the app's tabs: his back arrow brings them back first.
       if(await page.evaluate(()=>document.documentElement.classList.contains('rico-mode') && innerWidth>=960)){
+        if(await page.locator('.side-show').isVisible()) await page.locator('.side-show').click();
         await page.locator('[data-rico-leave]').click(); await settle(page);
         if(await page.evaluate(()=>state.view)===destination) return;
       }

@@ -1005,8 +1005,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { what: { type: "string", enum: ["day", "transfers_day", "receipts_day", "receipt", "photos", "zip"] }, format: { type: "string", enum: ["pdf", "excel"] }, day: { type: "string", description: "YYYY-MM-DD (Erbil); the first day of a ZIP" }, to: { type: "string", description: "YYYY-MM-DD, the last day of a ZIP (optional)" }, receipt_id: { type: "string" }, transfer_id: { type: "string" }, label: { type: "string", description: "Short button text, in their language" } }, required: ["what"] } },
   { name: "open_screen", description: "Show a button that opens a screen of the app (order, manage, send, history, suppliers, itemsAdmin, units, record, admin, settings, recipes). 'send' opens Send to suppliers with the current draft, ready for WhatsApp. For order you can pass a supplier_id to open that supplier's tab. Or pass place (an id from find_in_app) instead of screen: the button then opens exactly that tab, page or setting.",
     input_schema: { type: "object", properties: { screen: { type: "string" }, place: { type: "string", description: "An id from find_in_app" }, supplier_id: { type: "string" }, label: { type: "string" } } } },
-  { name: "use_app", description: "Do something in the app for the person, on their own screen, step by step, like they would: change a setting (dark mode, sounds, language, notifications...), open a screen and fill something in, add or edit an item, start an order, anything they can do in the app themselves. Give one clear goal in English. It works with only this person's access. Use your own tools instead when one does the job (a reminder, an order draft, a report). Anything that sends, deletes or signs out is shown to the person to confirm first.",
-    input_schema: { type: "object", properties: { task: { type: "string", description: "The goal, one or two plain sentences, with the exact names and amounts they said." } }, required: ["task"] } },
+  { name: "use_app", description: "Do something in the app for the person, on their own screen, step by step, like they would: change a setting (dark mode, sounds, language, notifications...), open a screen and fill something in, add or edit an item, start an order, anything they can do in the app themselves. Give one clear goal in English. It works with only this person's access. Unless the person explicitly selected Use app, use your own tools instead when one does the job (a reminder, an order draft, a report). Anything that sends, deletes or signs out is shown to the person to confirm first.",
+    input_schema: { type: "object", properties: { task: { type: "string", description: "The goal, one or two plain sentences, with the exact names and amounts they said. Send an empty string if the goal is unclear or missing." } }, required: ["task"] } },
   { name: "find_in_app", description: "Find where something is in the app: any tab, page, setting or thing to do (for example dark mode, bigger text, notifications, sounds, language, a PIN, who can open what, sign-in safety, restoring something deleted, Rico's settings, adding an item, downloading a list). It only finds what this person can use. Use it whenever someone asks where something is, how to change a setting or how to do something in the app, then show the match with open_screen and place.",
     input_schema: { type: "object", properties: { query: { type: "string", description: "What they are looking for, in their own words (any language)" } }, required: ["query"] } },
   { name: "propose_item_measures", description: "Recipes items: choose how each item is measured (its usual unit, from Manage's units only, one its stock item can be measured in) and, for an item bought by weight but poured (milk, syrup, honey, oil, blended fruit), how many grams one ml weighs. Shows a card with every change ticked; the person unticks any and saves. Read the items first with recipes action 'ingredients' (it gives each item's unit now, the units it fits and its stock item's base). Pick what a recipe really uses: grams for powders, solids and ice cream by the scoop, ml for liquids, piece for counted things (an egg, a cookie, an Oreo). When a choice is not clear, ask the person about that item instead of guessing, and put only the clear ones on the card. When asked to fix many, ask how many first (for example 10, 25 or all) unless they said.",
@@ -1076,7 +1076,7 @@ WHAT YOU CAN DO (never say you can't do one of these)
 - Stuck on something: you know the whole app (use find_in_app for exact places). When they ask from another screen, answer for that screen: exactly what to tap, in order, in two or three short lines, and offer to do it for them with use_app.
 - A tool that fails or gives something odd: tell them right away, plainly, that this tool isn't working properly for you right now either, that it is not their fault, and the best other way to get it done. Never pretend it worked and never blame them.
 - The Shift workspace (from Rico's sidebar or the Shift button): Where stock went (what came in, went out and is left for an item in a storage), Plan prep (dishes and portions, what is short, a transfer draft from Main Storage), Count stock (save a physical count; it does not change stock), Barcodes (look up or link a package barcode), Order times (each supplier's last time to order and days), Missing deliveries (track what a supplier still owes until it arrives). use_app can use all of it.
-- Doing things in the app for them ("turn off sounds", "switch to dark mode", "open Recipes and add a category"): use_app with a clear goal. They see you work. Only when your own tools can't do it.
+- Doing things in the app for them ("turn off sounds", "switch to dark mode", "open Recipes and add a category"): use_app with a clear goal. They see you work. Use it when explicitly selected or when your own tools cannot do it.
 - Where things are in the app: find_in_app, then open_screen with place (a button that takes them there). Say in one short line where it is.
 - The kitchen streak: recover_streak brings a broken streak back (free, up to 7 days).
 - A supplier's Call and WhatsApp card, with a drafted message if they want one: contact_supplier. Write the message in the language they ask for, short and polite; they send it themselves.
@@ -1330,7 +1330,7 @@ async function streamGemini(db: any, w: World, cfg: ProviderCfg,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instruction }] }, contents,
         tools: [{ functionDeclarations: declarations }],
-        ...(turn === 0 && mustUse.length ? { toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: mustUse } } } : {}),
+        ...(turn === 0 && mustUse.length ? { toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: mustUse.includes("use_app") ? ["use_app"] : mustUse } } } : {}),
         generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: "minimal" } },
       }),
     }).catch((e) => { if (turn === 0 && call.signal.aborted && !signal.aborted) return null; if (call.signal.aborted) throw e; return "network" as const; })
@@ -1460,7 +1460,8 @@ async function streamAnthropic(db: any, w: World, key: string,
       body: JSON.stringify({
         model: ANTHROPIC_MODEL, max_tokens: MAX_OUTPUT_TOKENS, stream: true,
         system: blocks, tools, messages: conversation, output_config: { effort: ANTHROPIC_EFFORT },
-        ...(turn === 0 && force ? { tool_choice: { type: "any" } } : {}),
+        ...(turn === 0 && force ? { tool_choice: (w as any).mustUse.includes("use_app")
+          ? { type: "tool", name: "use_app", disable_parallel_tool_use: true } : { type: "any" } } : {}),
       }),
     }).catch((e) => {
       if (turn === 0 && call.signal.aborted && !signal.aborted) return null;
@@ -1610,7 +1611,9 @@ async function streamGroq(db: any, w: World, cfg: ProviderCfg,
       method: "POST", signal,
       headers: { "authorization": `Bearer ${cfg.key}`, "content-type": "application/json" },
       body: JSON.stringify({
-        model: cfg.model, messages: conversation, tools, tool_choice: turn === 0 && ((w as any).mustUse ?? []).some((n: string) => TOOLS.some((t) => t.name === n)) ? "required" : "auto",
+        model: cfg.model, messages: conversation, tools, tool_choice: turn === 0 && (w as any).mustUse?.includes("use_app")
+          ? { type: "function", function: { name: "use_app" } }
+          : turn === 0 && ((w as any).mustUse ?? []).some((n: string) => TOOLS.some((t) => t.name === n)) ? "required" : "auto",
         parallel_tool_calls: false, stream: true, reasoning_effort: "low", reasoning_format: "hidden",
         max_completion_tokens: MAX_OUTPUT_TOKENS,
       }),
@@ -1788,6 +1791,7 @@ export async function finishUsage(db: any, id: number, model: string, input = 0,
 /* Tools the person picked in the message box (Tools menu or "@name"). Only these fixed ids are read; anything else
    is ignored. Picking a tool never grants one: the usual access rules still decide what may run. */
 export const PICKABLE_TOOLS: Record<string, string> = {
+  use_app: "control this app on my screen with use_app for my explicit goal, keeping all confirmation steps",
   rr_computer: "the Ricotta Restaurant computer (invoice_research: open Ricotta Restaurant on the Mac helper and read it receipt by receipt)",
   stock: "live stock (stock_levels, stock_search, low_stock)",
   invoices: "invoices and last prices (invoice_report, price_lookup)",
@@ -1801,6 +1805,7 @@ export const PICKABLE_TOOLS: Record<string, string> = {
 };
 /* The real tools behind each pick in the Tools menu (2026-12-08): a picked tool is run first, not just hinted at. */
 export const PICKABLE_REAL: Record<string, string[]> = {
+  use_app: ["use_app"],
   rr_computer: ["invoice_research"], stock: ["stock_levels", "stock_search", "low_stock"],
   invoices: ["invoice_report", "price_lookup"], prices: ["price_history", "price_changes"],
   spending: ["spending_summary"], transfers: ["transfers_summary", "propose_transfer_draft"],
@@ -1811,6 +1816,7 @@ export function pickedIds(v: unknown): string[] {
 }
 /* Added to the person's newest message (never the system prompt, which is cached): the order to use the tools. */
 export function pickedNudge(ids: string[]): string {
+  if (ids.includes("use_app")) return `[I selected Use app for this message. Use use_app for the action I requested in Ricotta Orders, even if a shortcut exists. Do not substitute instructions or the Restaurant computer. Never guess an action or use defaults. If the goal is unclear, request clarification without making changes. Other selected tools: ${ids.filter(id => id !== "use_app").map(id => PICKABLE_TOOLS[id]).join(", ") || "none"}.]`;
   return ids.length ? `[I picked these tools for this message: ${ids.map((id) => PICKABLE_TOOLS[id]).join("; ")}. Run them now, before you answer, and answer from what they return, never from memory. If my message gives no details, run them with sensible defaults (this month, all storages, everything low) and show the result.]` : "";
 }
 export function pickedToolsLine(v: unknown): string {
@@ -2202,7 +2208,7 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
     case "open_screen": return proposeOpen(w, a, emit);
     case "use_app": {
       const task = text(a.task, 600);
-      if (!task) return { error: "no_task" };
+      if (!task) return { error: "no_task", instruction: "Ask for the missing goal. Do not act." };
       emit({ type: "proposal", proposal: { id: pid(), kind: "app_task", task } });
       return { started: true, what_happens: "The app now does it on their screen, step by step, and says when it is done. Say in one short line that you're on it; don't describe the steps or say it is done yet." };
     }

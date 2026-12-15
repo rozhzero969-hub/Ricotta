@@ -6,7 +6,7 @@
    put into Smart Transfer with one tap. The photos stay on this device (IndexedDB) and are removed after
    3 days; a photo leaves the device only when "Read the page" is tapped. */
 const TP_DB = 'ricotta-transfer-pages', TP_KEEP_DAYS = 3;
-const tp = {ready:false, pages:[], urls:new Map(), zone:null, index:0, open:true, small:false, view:new Map(), reading:new Set(), hidden:false};
+const tp = {ready:false, pages:[], urls:new Map(), zone:null, index:0, open:true, small:false, view:new Map(), removing:new Set(), reading:new Map(), hidden:false};
 let tpDbP = null;
 function tpDb(){
   tpDbP ??= new Promise(done=>{
@@ -19,7 +19,7 @@ function tpDb(){
   return tpDbP;
 }
 async function tpTx(mode, fn){
-  const db = await tpDb(); if(!db) return null;
+  const db = await tpDb(); if(!db){ tpDbP = null; return null; }
   return new Promise(done=>{
     try{
       const tx = db.transaction('pages', mode), store = tx.objectStore('pages');
@@ -28,15 +28,19 @@ async function tpTx(mode, fn){
     }catch{ done(null); }
   });
 }
-async function tpLoad(){
+function tpLoad(){
   if(tp.ready || !state.account) return;
+  return tp.loading ??= tpLoadPages().finally(()=>{ tp.loading = null; });
+}
+async function tpLoadPages(){
+  const all = await tpTx('readonly', s=>s.getAll());
+  if(!all){ toast(t('tpStorageError'), 'error'); return; }
   tp.ready = true;
-  const all = (await tpTx('readonly', s=>s.getAll())) || [];
   const cut = Date.now() - TP_KEEP_DAYS * 86_400_000;
   const old = all.filter(p=>p.at < cut);
   if(old.length) tpTx('readwrite', s=>{ old.forEach(p=>s.delete(p.id)); });
   tp.pages = all.filter(p=>p.at >= cut).sort((a, b)=>a.at - b.at);
-  tfPaperSync();
+  tfPaperSync(true);
 }
 const tpMine = ()=>tp.pages.filter(p=>p.account === state.account);
 const tpFor = zone=>tpMine().filter(p=>p.zone === zone);
@@ -55,39 +59,61 @@ async function tpJpeg(src, side, quality){
   return new Promise(done=>c.toBlob(done, 'image/jpeg', quality));
 }
 async function tpRotate(p){
-  const bmp = await globalThis.createImageBitmap(p.blob);
-  const c = document.createElement('canvas'); c.width = bmp.height; c.height = bmp.width;
-  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(bmp, 0, 0); bmp.close?.();
-  const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .88));
-  if(!blob) return;
-  tpForget(p); p.blob = blob; p.read = null;
-  await tpTx('readwrite', s=>s.put(p));
-  tfPaperSync(true);
+  if(tp.reading.has(p.id)) return;
+  tp.reading.set(p.id, null);
+  try{
+    const bmp = await globalThis.createImageBitmap(p.blob);
+    const c = document.createElement('canvas'); c.width = bmp.height; c.height = bmp.width;
+    const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(bmp, 0, 0); bmp.close?.();
+    const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .88));
+    if(!blob) throw new Error('JPEG');
+    if(tp.removing.has(p.id) || !tpMine().includes(p)) return;
+    if(!await tpTx('readwrite', s=>s.put({...p, blob, read:null}))) return toast(t('tpStorageError'), 'error');
+    tpForget(p); p.blob = blob; p.read = null;
+  }catch{ toast(t('tpPhotoFailed'), 'error'); }
+  finally{ tp.reading.delete(p.id); tfPaperSync(true); }
 }
-async function tpAdd(zone, files){
+async function tpAdd(zone, files, account = state.account){
+  await tpLoad();
+  if(!tp.ready || !account) return;
+  let added = false;
   for(const file of files){
-    if(!file?.type?.startsWith('image/')) continue;
     let blob = null;
     try{ blob = await tpJpeg(file, 2600, .88); }catch(e){ console.error('page photo failed', e); }
+    if(state.account !== account) return;
     if(!blob){ toast(t('tpPhotoFailed'), 'error'); continue; }
-    const p = {id:crypto.randomUUID(), account:state.account, zone, blob, at:Date.now(), read:null};
-    await tpTx('readwrite', s=>s.put(p));
-    tp.pages.push(p);
+    const p = {id:crypto.randomUUID(), account, zone, blob, at:Date.now(), read:null};
+    if(!await tpTx('readwrite', s=>s.put(p))){ toast(t('tpStorageError'), 'error'); break; }
+    tp.pages.push(p); added = true;
   }
-  tp.hidden = false; tp.small = false;
-  if(tf?.data && tfFind(tf.id)?.to === zone){ tp.zone = zone; tp.index = tpFor(zone).length - 1; }
+  if(!added || state.account !== account) return;
+  if(tf?.data && tfFind(tf.id)?.to === zone){
+    tp.hidden = false; tp.small = false; tp.zone = zone; tp.index = tpFor(zone).length - 1;
+  }
   tfPaperSync(true);
 }
 async function tpRemove(p){
-  await tpTx('readwrite', s=>s.delete(p.id));
+  if(tp.removing.has(p.id) || !tpMine().includes(p)) return;
+  tp.removing.add(p.id); tp.reading.get(p.id)?.abort();
+  const result = await tpTx('readwrite', s=>s.delete(p.id));
+  tp.removing.delete(p.id);
+  if(result === null) return toast(t('tpStorageError'), 'error');
+  const current = tpFor(tp.zone)[tp.index];
   tpForget(p); tp.pages = tp.pages.filter(x=>x.id !== p.id);
-  tp.index = Math.max(0, Math.min(tp.index, tpFor(tp.zone).length - 1));
+  const list = tpFor(tp.zone);
+  tp.index = Math.max(0, list.includes(current) ? list.indexOf(current) : Math.min(tp.index, list.length - 1));
   tfPaperSync(true);
 }
-function tpPickFiles(zone){
+function tpPickFiles(zone, button){
+  const account = state.account;
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
-  input.onchange = ()=>{ if(input.files?.length) tpAdd(zone, [...input.files]); };
+  input.onchange = async()=>{
+    if(!input.files?.length) return;
+    button.disabled = true; button.setAttribute('aria-busy','true');
+    try{ await tpAdd(zone, [...input.files], account); }
+    finally{ button.disabled = false; button.removeAttribute('aria-busy'); }
+  };
   input.click();
 }
 
@@ -95,19 +121,40 @@ function tpPickFiles(zone){
 function tpZones(){ return TF().zonesOf(tf.data.catalog).filter(z=>z !== 'Main Storage'); }
 function openTransferPages(){
   if(!tf?.data) return;
-  const paint = ()=>tpZones().map(z=>{
+  const active = tfFind(tf.id)?.to;
+  tp.hidden = false; tp.small = false; tfPaperSync();
+  const paint = ()=>tpZones().sort((a,b)=>Number(b === active)-Number(a === active)).map(z=>{
     const list = tpFor(z);
-    return `<div class="tp-zone"><div class="tp-zone-head"><b dir="auto">${esc(z)}</b><small>${esc(list.length ? t('tpPages')(list.length) : t('tpNoPage'))}</small>
+    return `<div class="tp-zone${z === active ? ' current' : ''}"><div class="tp-zone-head"><b dir="auto">${esc(z)}</b><small>${esc(list.length ? t('tpPages')(list.length) : t('tpNoPage'))}</small>
       <button type="button" class="btn btn-ghost tp-add" data-tp-add="${esc(z)}">${ICON_PLUS}<span>${esc(t('tpAdd'))}</span></button></div>
-      ${list.length ? `<div class="tp-thumbs">${list.map(p=>`<span class="tp-thumb"><img src="${esc(tpUrl(p))}" alt="" draggable="false"><button type="button" data-tp-del="${esc(p.id)}" aria-label="${esc(t('tpRemove'))}">×</button></span>`).join('')}</div>` : ''}</div>`;
+      ${list.length ? `<div class="tp-thumbs">${list.map((p,i)=>`<span class="tp-thumb"><button type="button" data-tp-view="${esc(p.id)}" aria-label="${esc(t('tpPhotoOf')(z))} · ${esc(t('tpPageOf')(i+1,list.length))}"><img src="${esc(tpUrl(p))}" alt="" draggable="false"></button><button type="button" data-tp-del="${esc(p.id)}" aria-label="${esc(t('tpRemove'))}">×</button></span>`).join('')}</div>` : ''}</div>`;
   }).join('');
-  const {el} = openKitchenSheet('tp-sheet', `<div class="sel-title">${esc(t('tpTitle'))}</div><p class="notif-sub">${esc(t('tpIntro'))}</p><div class="tp-zones">${paint()}</div>`, t('tpTitle'));
-  const bind = ()=>{
-    el.querySelectorAll('[data-tp-add]').forEach(b=>b.onclick = ()=>tpPickFiles(b.dataset.tpAdd));
-    el.querySelectorAll('[data-tp-del]').forEach(b=>b.onclick = ()=>{ const p = tp.pages.find(x=>x.id === b.dataset.tpDel); if(p) tpRemove(p); });
+  const {el, close} = openKitchenSheet('tp-sheet', `<header class="tp-heading"><div class="sel-title">${esc(t('tpTitle'))}</div>
+    <button type="button" class="tp-btn" data-tp-close aria-label="${esc(t('olClose'))}">${TP_ICONS.x}</button></header>
+    <p class="notif-sub">${esc(t('tpIntro'))}</p><div class="tp-zones">${paint()}</div>
+    <button type="button" class="tp-preview" hidden aria-label="${esc(t('olClose'))}"><img alt=""></button>`, t('tpTitle'), {returnFocus:document.querySelector('[data-tp-open]')});
+  const preview = el.querySelector('.tp-preview');
+  preview.onclick = ()=>{ preview.hidden = true; preview.querySelector('img').removeAttribute('src'); };
+  el.querySelector('[data-tp-close]').onclick = ()=>close();
+  el.querySelector('.tp-zones').onclick = async e=>{
+    const b = e.target.closest('button');
+    if(!b) return;
+    if(b.dataset.tpAdd) return tpPickFiles(b.dataset.tpAdd, b);
+    const p = tpMine().find(x=>x.id === (b.dataset.tpDel || b.dataset.tpView));
+    if(!p) return;
+    if(b.dataset.tpDel){
+      if(await showConfirm(esc(t('tpPhotoOf')(p.zone)), {title:t('tpRemove'), okLabel:t('tpRemove')})) await tpRemove(p);
+    }else if(tfFind(tf.id)?.to === p.zone){
+      tp.zone = p.zone; tp.index = tpFor(p.zone).indexOf(p); tp.small = tp.hidden = false;
+      close(); tfPaperSync(true);
+    }else{
+      preview.querySelector('img').src = tpUrl(p); preview.hidden = false; preview.focus();
+    }
   };
-  bind();
-  tp.repaintSheet = ()=>{ if(!el.isConnected){ tp.repaintSheet = null; return; } el.querySelector('.tp-zones').innerHTML = paint(); bind(); };
+  tp.repaintSheet = ()=>{
+    if(!el.isConnected){ tp.repaintSheet = null; return; }
+    el.querySelector('.tp-zones').innerHTML = paint();
+  };
 }
 
 /* ---------- The page beside the form ---------- */
@@ -127,14 +174,15 @@ function tfPaperSync(force = false){
   const r = state.view === 'transfers' && tf?.data && tf.page === 'edit' && tf.smartMode ? tfFind(tf.id) : null;
   if(!tp.ready && state.account && r){ tpLoad(); }
   const zone = r?.to || '';
+  if(zone && zone !== tp.zone){ tp.hidden = tp.small = false; tp.zone = zone; tp.index = 0; force = true; }
   const list = zone ? tpFor(zone) : [];
   const on = !!(r && list.length && !tp.hidden);
   document.documentElement.classList.toggle('tp-on', on && tpWide() && !tp.small);
   document.documentElement.classList.toggle('tp-on-phone', on && !tpWide());
-  tp.repaintSheet?.();
-  if(!on){ if(el) el.hidden = true; tpUpdateButton(r); return; }
+  if(force) tp.repaintSheet?.();
+  if(!on){ tp.observer?.disconnect(); if(el){ el.hidden = true; el.dataset.page = ""; } tpUpdateButton(r); return; }
   const dock = tpEl();
-  if(zone !== tp.zone){ tp.zone = zone; tp.index = 0; force = true; }
+
   tp.index = Math.min(tp.index, list.length - 1);
   const page = list[tp.index];
   dock.hidden = false;
@@ -193,16 +241,24 @@ function tpPanZoom(stage, img, page){
     const b = box(), w = img.naturalWidth * v.s, h = img.naturalHeight * v.s, keep = 60;
     v.x = Math.min(b.width - keep, Math.max(keep - w, v.x)); v.y = Math.min(b.height - keep, Math.max(keep - h, v.y));
   };
-  const fit = ()=>{ const b = box(), s = fitScale(); v = {s, x:(b.width - img.naturalWidth * s) / 2, y:(b.height - img.naturalHeight * s) / 2}; apply(); };
+  const fit = ()=>{ const b = box(); if(!img.naturalWidth || !b.width || !b.height) return; const s = fitScale(); v = {s, fitted:true, x:(b.width - img.naturalWidth * s) / 2, y:(b.height - img.naturalHeight * s) / 2}; apply(); };
   const zoomAt = (k, cx, cy)=>{
+    if(!v) return;
     const min = fitScale() * .5, max = fitScale() * 8, s = Math.min(max, Math.max(min, v.s * k)); k = s / v.s;
     v = {s, x:cx - (cx - v.x) * k, y:cy - (cy - v.y) * k}; clamp(); apply();
   };
   const zoomBy = k=>{ const b = box(); zoomAt(k, b.width / 2, b.height / 2); };
-  const ready = ()=>{ if(!v) fit(); else apply(); };
+  const ready = ()=>{
+    if(!img.isConnected || !img.naturalWidth || !box().width) return;
+    if(!v || v.fitted) fit(); else { clamp(); apply(); }
+  };
+  tp.observer?.disconnect();
+  tp.observer = new ResizeObserver(ready);
+  tp.observer.observe(stage);
   if(img.complete && img.naturalWidth) ready(); else img.onload = ready;
   const pts = new Map(); let last = null, lastTap = 0;
   stage.addEventListener('pointerdown', e=>{
+    if(!v) return;
     stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); last = null;
     stage.classList.add('grab');
     if(pts.size === 1 && e.pointerType !== 'mouse'){
@@ -226,7 +282,7 @@ function tpPanZoom(stage, img, page){
   });
   const up = e=>{ pts.delete(e.pointerId); last = null; if(!pts.size) stage.classList.remove('grab'); };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-  stage.addEventListener('dblclick', e=>{ const b = box(); zoomAt(v.s > fitScale() * 1.6 ? fitScale() / v.s : 2.5, e.clientX - b.left, e.clientY - b.top); });
+  stage.addEventListener('dblclick', e=>{ if(!v) return; const b = box(); zoomAt(v.s > fitScale() * 1.6 ? fitScale() / v.s : 2.5, e.clientX - b.left, e.clientY - b.top); });
   stage.addEventListener('wheel', e=>{
     e.preventDefault(); if(!v) return;
     const b = box();
@@ -234,6 +290,7 @@ function tpPanZoom(stage, img, page){
     else { v.x -= e.deltaX; v.y -= e.deltaY; clamp(); apply(); }
   }, {passive:false});
   stage.addEventListener('keydown', e=>{
+    if(!v) return;
     const step = 60, k = e.key;
     if(k === '+' || k === '=') zoomBy(1.4); else if(k === '-') zoomBy(1 / 1.4); else if(k === '0') fit();
     else if(k.startsWith('Arrow')){ v.x += k === 'ArrowLeft' ? step : k === 'ArrowRight' ? -step : 0; v.y += k === 'ArrowUp' ? step : k === 'ArrowDown' ? -step : 0; clamp(); apply(); }
@@ -245,18 +302,23 @@ function tpPanZoom(stage, img, page){
 
 /* ---------- Rico reads the page ---------- */
 async function tpRead(page){
-  if(tp.reading.has(page.id)) return;
+  if(tp.reading.has(page.id)){ tp.reading.get(page.id)?.abort(); return; }
+  if(tp.removing.has(page.id) || !tpMine().includes(page)) return;
   if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
   const r = tfFind(tf.id);
   const items = TF().itemsIn(tf.data.catalog, r?.from || 'Main Storage').map(i=>i.name).slice(0, 800);
-  tp.reading.add(page.id); tfPaperSync();
+  const controller = new AbortController(), {signal} = controller;
+  tp.reading.set(page.id, controller); tfPaperSync();
   try{
     const blob = await tpJpeg(page.blob, 1800, .82);
     const photo = await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || ''); fr.onerror = ()=>done(''); fr.readAsDataURL(blob); });
-    const res = await api('transfers/read-page', {method:'POST', body:{photo, zone:page.zone, items, lang:state.lang}});
+    if(signal.aborted || !tpMine().includes(page)) return;
+    // The server can try three readers with up to a minute each.
+    const res = await api('transfers/read-page', {method:'POST', signal, timeout:190000, quiet:true, body:{photo, zone:page.zone, items, lang:state.lang}});
+    if(signal.aborted || tp.removing.has(page.id) || !tpMine().includes(page)) return;
     if(!res.ok || !Array.isArray(res.data?.rows)){ toast(t(res.data?.error === 'ai_off' ? 'tpReadOff' : 'tpReadFailed'), 'error'); return; }
     page.read = {rows:res.data.rows, at:Date.now()};
-    await tpTx('readwrite', s=>s.put(page));
+    if(!await tpTx('readwrite', s=>s.put(page))) toast(t('tpStorageError'), 'error');
     if(!page.read.rows.length) toast(t('tpReadNone'), 'warn');
   }catch(e){ console.error('read page failed', e); toast(t('tpReadFailed'), 'error'); }
   finally{ tp.reading.delete(page.id); tfPaperSync(); }
@@ -266,25 +328,38 @@ function tpPaintRead(dock, page, r){
   const btn = dock.querySelector('[data-tp-read]'), out = dock.querySelector('.tp-found');
   if(!btn || !out) return;
   const busy = tp.reading.has(page.id);
-  btn.disabled = busy;
-  btn.querySelector('span').textContent = busy ? t('tpReading') : page.read ? t('tpReadAgain') : t('tpRead');
-  if(!page.read?.rows?.length){ out.innerHTML = busy ? `<p class="tp-note">${esc(t('tpReadingHint'))}</p>` : `<p class="tp-note">${esc(t('tpReadHint'))}</p>`; return; }
-  const inForm = new Set((r?.lines || []).filter(l=>l.item).map(l=>l.item));
-  const rows = page.read.rows.map((row, i)=>({...row, i, done:!!row.item && inForm.has(row.item)}));
+  btn.disabled = busy && !tp.reading.get(page.id);
+  dock.querySelector('[data-tp-rotate]').disabled = busy;
+  btn.querySelector('span').textContent = busy ? t('cancel') : page.read ? t('tpReadAgain') : t('tpRead');
+  if(busy || !page.read?.rows?.length){ out.innerHTML = busy ? `<p class="tp-note">${esc(t('tpReadingHint'))}</p>` : `<p class="tp-note">${esc(t(page.read ? 'tpReadNone' : 'tpReadHint'))}</p>`; return; }
+  const remaining = (r?.lines || []).filter(l=>l.item && Number(l.qty)>0);
+  const rows = page.read.rows.map((row, i)=>{
+    const index = remaining.findIndex(l=>l.item === row.item && Number(l.qty) === Number(row.qty) &&
+      (!row.unit || String(l.unit).toLowerCase() === row.unit.toLowerCase()));
+    if(index >= 0) remaining.splice(index, 1);
+    return {...row, i, done:index >= 0};
+  });
   const next = rows.find(x=>x.item && !x.done);
   const text = x=>[x.item, x.qty != null ? tfQty(x.qty) : '', x.unit || ''].filter(Boolean).join(' ');
   out.innerHTML = `${next ? `<div class="tp-next"><span><small>${esc(t('tpNextUp'))}</small><bdi>${esc(text(next))}</bdi></span><button type="button" class="btn btn-primary" data-tp-use="${next.i}">${esc(t('tpUse'))}</button></div>`
-      : `<p class="tp-note">${esc(t('tpAllDone'))}</p>`}
-    <ul class="tp-rows">${rows.map(x=>`<li class="${x.done ? 'done' : ''}${x.item ? '' : ' unsure'}"><button type="button" data-tp-use="${x.i}" ${x.item ? '' : 'disabled'}>
+      : `<p class="tp-note">${esc(t(rows.every(x=>x.done) ? 'tpAllDone' : 'tpReview'))}</p>`}
+    <ul class="tp-rows">${rows.map(x=>`<li class="${x.done ? 'done' : ''}${x.item ? '' : ' unsure'}"><button type="button" data-tp-use="${x.i}" ${x.item && !x.done ? '' : 'disabled'}>
       <bdi class="tp-written" dir="auto">${esc(x.written || '')}</bdi><bdi class="tp-match">${esc(x.item ? text(x) : t('tpNoMatch'))}</bdi>${x.done ? ICON_CHECK : ''}</button></li>`).join('')}</ul>
     <small class="tp-note">${esc(t('tpGuessNote'))}</small>`;
   out.querySelectorAll('[data-tp-use]').forEach(b=>b.onclick = ()=>{
     const row = rows[+b.dataset.tpUse]; if(!row?.item) return;
     const entry = document.getElementById('tfSmartEntry');
-    if(!entry || entry.disabled){ toast(t('tpPickFirst'), 'warn'); return; }
+    if(!entry || entry.disabled){
+      const picker = document.querySelector('#tfSessionPicker:not([hidden])');
+      toast(t(picker ? 'tfSessionAsk' : 'tpPickFirst'), 'warn');
+      if(picker) rrReveal(picker);
+      return;
+    }
+    if(!tpWide()){ tp.small = true; tfPaperSync(true); }
     entry.value = text(row) + (row.qty != null ? '' : ' ');
     entry.dispatchEvent(new Event('input', {bubbles:true}));
     entry.focus({preventScroll:true});
+    rrReveal(entry);
     entry.setSelectionRange(entry.value.length, entry.value.length);
   });
 }

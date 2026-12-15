@@ -365,6 +365,7 @@ const T = {
     ricoHowHelp:['How can I ','help',' you today?'],
     ricoTools:'Tools',ricoToolsSearch:'Search tools',ricoToolsNone:'No tool with that name',ricoToolsHint:'Pick a tool, or type @ and its name in your message',
     ricoToolRemove:n=>`Remove ${n}`,ricoToolsUsed:'Tools',ricoToolsGroupRr:'Ricotta Restaurant',ricoToolsGroupMoney:'Money',ricoToolsGroupMore:'Everyday',
+    ricoToolApp:'Use app', ricoToolAppSub:'Let Rico work on your screen, step by step',
     ricoToolRr:'Ricotta Restaurant computer',ricoToolRrSub:'Opens Ricotta Restaurant on its own Mac and reads it for you',
     ricoToolStock:'Live stock',ricoToolStockSub:'How much is in each storage, and what is low',
     ricoToolInvoices:'Invoices and last prices',ricoToolInvoicesSub:'Every invoice for a month, and the last price paid',
@@ -1323,6 +1324,7 @@ const T = {
     ricoHowHelp:['ئەمڕۆ چۆن ','یارمەتیت',' بدەم؟'],
     ricoTools:'ئامرازەکان',ricoToolsSearch:'گەڕان لە ئامرازەکان',ricoToolsNone:'ئامرازێک بەو ناوە نییە',ricoToolsHint:'ئامرازێک هەڵبژێرە، یان لە نامەکەتدا @ و ناوەکەی بنووسە',
     ricoToolRemove:n=>`لابردنی ${n}`,ricoToolsUsed:'ئامرازەکان',ricoToolsGroupRr:'ریکۆتا ڕێستۆرانت',ricoToolsGroupMoney:'پارە',ricoToolsGroupMore:'ڕۆژانە',
+    ricoToolApp:'ئەپەکە بەکاربهێنە', ricoToolAppSub:'ڕیکۆ لەسەر شاشەکەت هەنگاو بە هەنگاو داواکەت جێبەجێ دەکات',
     ricoToolRr:'کۆمپیوتەری ریکۆتا ڕێستۆرانت',ricoToolRrSub:'ریکۆتا ڕێستۆرانت لەسەر ماکی خۆی دەکاتەوە و بۆت دەیخوێنێتەوە',
     ricoToolStock:'کۆگای ئێستا',ricoToolStockSub:'لە هەر کۆگایەک چەندە هەیە و چی کەمە',
     ricoToolInvoices:'فاتورە و دوایین نرخ',ricoToolInvoicesSub:'هەموو فاتورەکانی مانگێک و دوایین نرخی دراو',
@@ -1779,6 +1781,7 @@ const T = {
     ricoHowHelp:['كيف يمكنني ','مساعدتك',' اليوم؟'],
     ricoTools:'الأدوات',ricoToolsSearch:'ابحث في الأدوات',ricoToolsNone:'لا توجد أداة بهذا الاسم',ricoToolsHint:'اختر أداة، أو اكتب @ واسمها في رسالتك',
     ricoToolRemove:n=>`إزالة ${n}`,ricoToolsUsed:'الأدوات',ricoToolsGroupRr:'ريكوتا ريستورانت',ricoToolsGroupMoney:'المال',ricoToolsGroupMore:'يومي',
+    ricoToolApp:'استخدم التطبيق', ricoToolAppSub:'ينفّذ ريكو طلبك على شاشتك خطوة بخطوة',
     ricoToolRr:'حاسوب ريكوتا ريستورانت',ricoToolRrSub:'يفتح ريكوتا ريستورانت على حاسوب ماك الخاص به ويقرأه لك',
     ricoToolStock:'المخزون الآن',ricoToolStockSub:'الكمية في كل مخزن وما هو ناقص',
     ricoToolInvoices:'الفواتير وآخر الأسعار',ricoToolInvoicesSub:'كل فواتير الشهر وآخر سعر مدفوع',
@@ -2625,7 +2628,7 @@ T.ar.settingHelp.swipe = 'اسحب الصنف إلى اليسار في شاشة 
 Object.assign(T.en, {
   tfManual:'Manual Transfer', tfSmart:'Smart Transfer', tfReserved:'Reserved · unavailable', tfOutOfStock:'Out of stock', tfStockUnknown:'Stock not confirmed',
   tfSmartAdded:'Added to this transfer', tfSmartEntry:'Item, quantity and unit', tfSmartExample:'Oranges 5 kilos',
-  tfCommand_yesterday:"Turn on Record for yesterday for this and future Smart Transfers. Use the switch to turn it off.",
+  tfCommand_yesterday:'Use yesterday for this session. Tap the date to change it.',
   tfLockedDestination:"Destination locked", tfCommand_help:"Command guide", tfCommand_repeat:"Repeat last transfer", tfCommand_undo:"Undo last addition", tfCommand_draft:"Keep as draft", tfCommand_ok:"Review and send", tfCommand_related:"Items usually sent to this zone", tfCommand_find:"Find an item in stock", tfCommand_example_0:"Add half of the unreserved stock.", tfCommand_example_1:"Add the usual amount for this route.", tfCommand_example_2:"Keep the specified amount in the source and add the rest.", tfCommand_example_3:"Split the available stock evenly between two drafts.", tfCommand_example_4:"Add to the existing line in this draft.", tfCommandSplitZone:"Choose a storage", tfCommandSplitZones:"Choose two different destinations, including the current one.", tfCommandNoUsual:"There is no usual amount for this item and route yet.", tfCommandLeaveFormat:"Enter an amount and an available unit after leave.", tfCommandOneLine:"Use + with exactly one existing line for this item.", tfCommandNothingUndo:"There is no Smart Transfer edit to undo.", tfCommandUndone:"Last addition undone.", tfCommandRepeatEmpty:"Start with an empty draft and a previous completed transfer for this route.", ricoJumpLatest:"Jump to latest",
   tfSmartHint:'Enter adds the highlighted match. Try Oranges 1.5, Oranges 1500, or Oranges all.', tfSmartAddAmount:'Add', tfSmartAllPrecision:'This exact amount cannot be entered using this item’s units. Enter a smaller amount manually.',
   tfSmartFormat:'Enter the item, quantity and unit in that order.', tfSmartAmount:'Enter a positive quantity with up to 3 decimal places.',
@@ -2652,7 +2655,7 @@ Object.assign(T.en, {
 Object.assign(T.ku, {
   tfManual:'گواستنەوەی دەستی', tfSmart:'گواستنەوەی زیرەک', tfReserved:'گیراوە · بەردەست نییە', tfOutOfStock:'لە کۆگا بەردەست نییە', tfStockUnknown:'بڕی کۆگا پشتڕاست نەکراوەتەوە',
   tfSmartAdded:'زیاد کراوە بۆ ئەم گواستنەوەیە', tfSmartEntry:'کاڵا، بڕ و یەکە', tfSmartExample:'پرتەقاڵ 5 کیلۆ',
-  tfCommand_yesterday:"تۆمارکردن بۆ دوێنێ بۆ ئەم گواستنەوە زیرەکە و گواستنەوەکانی داهاتوو چالاک بکە. بۆ ناچالاککردن دوگمەکە بەکاربهێنە.",
+  tfCommand_yesterday:'دوێنێ بۆ ئەم دانیشتنە بەکاربهێنە. بۆ گۆڕین بەروارەکە دابگرە.',
   tfLockedDestination:"کۆگای مەبەست داخراوە", tfCommand_help:"ڕێبەری فەرمانەکان", tfCommand_repeat:"دووبارەکردنەوەی دوا گواستنەوە", tfCommand_undo:"گەڕاندنەوەی دوا زیادکردن", tfCommand_draft:"هەڵگرتن وەک ڕەشنووس", tfCommand_ok:"پێداچوونەوە و ناردن", tfCommand_related:"کاڵاکانی ئەم کۆگایە", tfCommand_find:"گەڕان بۆ کاڵا لە کۆگا", tfCommand_example_0:"نیوەی بڕی بەردەست زیاد بکە.", tfCommand_example_1:"بڕی ئاسایی ئەم ڕێگایە زیاد بکە.", tfCommand_example_2:"بڕێک لە سەرچاوە بهێڵەوە و ماوەکە زیاد بکە.", tfCommand_example_3:"بڕی بەردەست بە یەکسانی بۆ دوو ڕەشنووس دابەش بکە.", tfCommand_example_4:"بڕەکە بۆ هەمان دێڕ زیاد بکە.", tfCommandSplitZone:"کۆگایەک هەڵبژێرە", tfCommandSplitZones:"دوو کۆگای جیاواز هەڵبژێرە، لەگەڵ کۆگای ئێستا.", tfCommandNoUsual:"بڕی ئاسایی بۆ ئەم ڕێگایە نییە.", tfCommandLeaveFormat:"دوای leave بڕ و یەکەیەک بنووسە.", tfCommandOneLine:"بۆ + تەنها یەک دێڕی ئەم کاڵایە پێویستە.", tfCommandNothingUndo:"دەستکارییەک نییە بگەڕێندرێتەوە.", tfCommandUndone:"دوا زیادکردن گەڕایەوە.", tfCommandRepeatEmpty:"ڕەشنووسێکی بەتاڵ و گواستنەوەیەکی تەواوکراو پێویستە.", ricoJumpLatest:"بڕۆ بۆ نوێترین",
   tfSmartHint:'Enter بۆ زیادکردنی هاوتای هەڵبژێردراو. تاقی بکەوە: پرتەقاڵ 1.5 یان پرتەقاڵ هەموو.', tfSmartAddAmount:'زیادکردن', tfSmartAllPrecision:'ئەم بڕە وردە بە یەکەکانی ئەم کاڵایە تۆمار ناکرێت. بڕێکی کەمتر بنووسە.',
   tfSmartFormat:'ناوی کاڵا، بڕ و یەکە بەم ڕیزە بنووسە.', tfSmartAmount:'بڕێکی پۆزەتیڤ بە زۆرترین 3 ژمارەی دوای خاڵ بنووسە.',
@@ -2679,7 +2682,7 @@ Object.assign(T.ku, {
 Object.assign(T.ar, {
   tfManual:'تحويل يدوي', tfSmart:'تحويل ذكي', tfReserved:'محجوز · غير متاح', tfOutOfStock:'نفد المخزون', tfStockUnknown:'المخزون غير مؤكد',
   tfSmartAdded:'أضيف إلى هذا التحويل', tfSmartEntry:'الصنف والكمية والوحدة', tfSmartExample:'برتقال 5 كيلو',
-  tfCommand_yesterday:"شغّل التسجيل لأمس لهذا التحويل الذكي والتحويلات الذكية التالية. استخدم المفتاح لإيقافه.",
+  tfCommand_yesterday:'استخدم تاريخ أمس لهذه الجلسة. اضغط على التاريخ لتغييره.',
   tfLockedDestination:"الوجهة مثبّتة", tfCommand_help:"دليل الأوامر", tfCommand_repeat:"تكرار آخر تحويل", tfCommand_undo:"التراجع عن آخر إضافة", tfCommand_draft:"حفظ كمسودة", tfCommand_ok:"مراجعة وإرسال", tfCommand_related:"الأصناف المعتادة لهذه المنطقة", tfCommand_find:"البحث عن صنف في المخزون", tfCommand_example_0:"إضافة نصف المخزون غير المحجوز.", tfCommand_example_1:"إضافة الكمية المعتادة لهذا المسار.", tfCommand_example_2:"ترك الكمية المحددة في المصدر وإضافة الباقي.", tfCommand_example_3:"تقسيم المخزون المتاح بالتساوي بين مسودتين.", tfCommand_example_4:"إضافة الكمية إلى السطر الموجود.", tfCommandSplitZone:"اختر مخزنًا", tfCommandSplitZones:"اختر وجهتين مختلفتين، إحداهما الوجهة الحالية.", tfCommandNoUsual:"لا توجد كمية معتادة لهذا الصنف والمسار بعد.", tfCommandLeaveFormat:"أدخل كمية ووحدة متاحة بعد leave.", tfCommandOneLine:"استخدم + إذا كان لهذا الصنف سطر واحد موجود.", tfCommandNothingUndo:"لا توجد إضافة يمكن التراجع عنها.", tfCommandUndone:"تم التراجع عن آخر إضافة.", tfCommandRepeatEmpty:"ابدأ بمسودة فارغة وتحويل سابق مكتمل لهذا المسار.", ricoJumpLatest:"انتقل إلى الأحدث",
   tfSmartHint:'اضغط Enter لإضافة العنصر المحدد. جرّب برتقال 1.5 أو برتقال الكل.', tfSmartAddAmount:'إضافة', tfSmartAllPrecision:'لا يمكن إدخال هذه الكمية بدقة بوحدات هذا العنصر. أدخل كمية أقل يدويًا.',
   tfSmartFormat:'أدخل الصنف ثم الكمية ثم الوحدة.', tfSmartAmount:'أدخل كمية موجبة بما لا يزيد على 3 منازل عشرية.',
@@ -2947,26 +2950,26 @@ Object.assign(T.ar, {
 });
 /* Smart Transfer sessions and /skip (2026-12-15) */
 Object.assign(T.en, {
-  tfSessionAsk:'Is this session for today or yesterday?', tfSessionAskHint:'Every transfer in this session uses your answer. A new session asks again.',
+  tfSessionAsk:'Session date', tfSessionAskHint:'This date applies to every transfer in this session.',
   tfSessionToday:'Today', tfSessionYesterday:'Yesterday',
   tfCommand_skip:'Nothing for this zone today: go to the next zone without sending.',
-  tfCommand_yesterday:'Turn on Record for yesterday for the rest of this session. Use the switch to turn it off.',
+  tfCommand_yesterday:'Use yesterday for this session. Tap the date to change it.',
   tfSkipped:(a,b)=>a+' skipped. Next: '+b, tfSkipHasItems:'This zone has items. Send or draft them, or remove them, before skipping.',
   tfSkipNoZone:'Choose a zone first.', tfSkipLast:'This is the last zone.',
 });
 Object.assign(T.ku, {
-  tfSessionAsk:'ئەم دانیشتنە بۆ ئەمڕۆیە یان دوێنێ؟', tfSessionAskHint:'هەموو گواستنەوەکانی ئەم دانیشتنە وەڵامەکەت بەکاردەهێنن. دانیشتنێکی نوێ دیسان دەپرسێت.',
+  tfSessionAsk:'بەرواری دانیشتن', tfSessionAskHint:'ئەم بەروارە بۆ هەموو گواستنەوەکانی ئەم دانیشتنەیە.',
   tfSessionToday:'ئەمڕۆ', tfSessionYesterday:'دوێنێ',
   tfCommand_skip:'ئەمڕۆ هیچ بۆ ئەم ناوچەیە نییە: بێ ناردن بڕۆ بۆ ناوچەی دواتر.',
-  tfCommand_yesterday:'تۆمارکردن بۆ دوێنێ بۆ ماوەی ئەم دانیشتنە چالاک بکە. بۆ ناچالاککردن دوگمەکە بەکاربهێنە.',
+  tfCommand_yesterday:'دوێنێ بۆ ئەم دانیشتنە بەکاربهێنە. بۆ گۆڕین بەروارەکە دابگرە.',
   tfSkipped:(a,b)=>a+' تێپەڕێنرا. دواتر: '+b, tfSkipHasItems:'ئەم ناوچەیە کاڵای تێدایە. پێش تێپەڕاندن بیاننێرە، ڕەشنووسیان بکە، یان لایانبە.',
   tfSkipNoZone:'سەرەتا ناوچەیەک هەڵبژێرە.', tfSkipLast:'ئەمە دوایین ناوچەیە.',
 });
 Object.assign(T.ar, {
-  tfSessionAsk:'هل هذه الجلسة لليوم أم لأمس؟', tfSessionAskHint:'كل التحويلات في هذه الجلسة تستخدم إجابتك. الجلسة الجديدة تسأل من جديد.',
+  tfSessionAsk:'تاريخ الجلسة', tfSessionAskHint:'ينطبق هذا التاريخ على كل التحويلات في هذه الجلسة.',
   tfSessionToday:'اليوم', tfSessionYesterday:'أمس',
   tfCommand_skip:'لا شيء لهذه المنطقة اليوم: انتقل إلى المنطقة التالية دون إرسال.',
-  tfCommand_yesterday:'شغّل التسجيل لأمس لبقية هذه الجلسة. استخدم المفتاح لإيقافه.',
+  tfCommand_yesterday:'استخدم تاريخ أمس لهذه الجلسة. اضغط على التاريخ لتغييره.',
   tfSkipped:(a,b)=>'تم تخطي '+a+'. التالي: '+b, tfSkipHasItems:'في هذه المنطقة مواد. أرسلها أو احفظها كمسودة أو احذفها قبل التخطي.',
   tfSkipNoZone:'اختر منطقة أولًا.', tfSkipLast:'هذه آخر منطقة.',
 });
@@ -2999,6 +3002,7 @@ Object.assign(T.ku, { rrNewReceipt:'پسوولەی نوێ' });
 Object.assign(T.ar, { rrNewReceipt:'إيصال جديد' });
 /* Written pages for transfers (2026-12-15) */
 Object.assign(T.en, {
+  tpStorageError:'Could not save or load pages. Check device storage.', tpReview:'Check the unmatched lines below.',
   tpButton:'Written pages', tpTitle:'Written pages', tpIntro:'Add a photo of each zone\'s written page. While you transfer to a zone, its page shows beside the form. The photos stay on this device for 3 days.',
   tpAdd:'Add photo', tpRemove:'Remove photo', tpNoPage:'No page yet', tpPages:n=>n === 1 ? '1 page' : n+' pages', tpPageOf:(a,b)=>'Page '+a+' of '+b, tpWritten:'Written page',
   tpPrev:'Previous page', tpNext:'Next page', tpRotate:'Turn the photo', tpHide:'Hide the page', tpHidden:'Page hidden. Open it again from Written pages.',
@@ -3010,6 +3014,7 @@ Object.assign(T.en, {
   tpPickFirst:'Choose the storages first.', tpPhotoFailed:'That photo could not be opened.',
 });
 Object.assign(T.ku, {
+  tpStorageError:'پاشەکەوتکردن یان خوێندنەوە سەرکەوتوو نەبوو. بیرگەی ئامێرەکەت بپشکنە.', tpReview:'دێڕە نەناسراوەکان بپشکنە.',
   tpButton:'لاپەڕە نووسراوەکان', tpTitle:'لاپەڕە نووسراوەکان', tpIntro:'وێنەی لاپەڕەی نووسراوی هەر بەشێک زیاد بکە. کاتێک بۆ بەشێک دەگوازیتەوە، لاپەڕەکەی لە تەنیشت فۆرمەکە دەردەکەوێت. وێنەکان 3 ڕۆژ لەسەر ئەم ئامێرە دەمێننەوە.',
   tpAdd:'زیادکردنی وێنە', tpRemove:'لابردنی وێنە', tpNoPage:'هێشتا لاپەڕە نییە', tpPages:n=>n+' لاپەڕە', tpPageOf:(a,b)=>'لاپەڕەی '+a+' لە '+b, tpWritten:'لاپەڕەی نووسراو',
   tpPrev:'لاپەڕەی پێشوو', tpNext:'لاپەڕەی دواتر', tpRotate:'سووڕاندنی وێنە', tpHide:'شاردنەوەی لاپەڕە', tpHidden:'لاپەڕە شاردرایەوە. لە لاپەڕە نووسراوەکان دووبارە بیکەرەوە.',
@@ -3021,6 +3026,7 @@ Object.assign(T.ku, {
   tpPickFirst:'سەرەتا کۆگاکان هەڵبژێرە.', tpPhotoFailed:'ئەو وێنەیە نەکرایەوە.',
 });
 Object.assign(T.ar, {
+  tpStorageError:'تعذر حفظ الصفحات أو تحميلها. تحقق من مساحة الجهاز.', tpReview:'راجع السطور غير المطابقة أدناه.',
   tpButton:'الصفحات المكتوبة', tpTitle:'الصفحات المكتوبة', tpIntro:'أضف صورة للصفحة المكتوبة لكل قسم. عند التحويل إلى قسم تظهر صفحته بجانب النموذج. تبقى الصور على هذا الجهاز 3 أيام.',
   tpAdd:'إضافة صورة', tpRemove:'إزالة الصورة', tpNoPage:'لا توجد صفحة بعد', tpPages:n=>n === 1 ? 'صفحة واحدة' : n+' صفحات', tpPageOf:(a,b)=>'الصفحة '+a+' من '+b, tpWritten:'الصفحة المكتوبة',
   tpPrev:'الصفحة السابقة', tpNext:'الصفحة التالية', tpRotate:'تدوير الصورة', tpHide:'إخفاء الصفحة', tpHidden:'أُخفيت الصفحة. افتحها مجددًا من الصفحات المكتوبة.',
@@ -3033,23 +3039,26 @@ Object.assign(T.ar, {
 });
 /* The receipt's own photo (2026-12-15) */
 Object.assign(T.en, {
+  rpCamera:'Photograph a draft', rpNoDraft:'Choose a supplier on your computer first.', rpChanged:'Draft changed. Check the receipt and take the photo again.', rpUpdated:'Photo updated',
   rpTitle:'Receipt photo', rpAdd:'Add photo', rpChange:'Change', rpRemove:'Remove', rpUse:'Use this', rpSwap:'Use instead', rpDelete:'Delete photo', rpOpen:'Open the photo',
   rpOnReceipt:'On this receipt', rpRicoAdds:'Rico adds it to the receipt in Ricotta Restaurant for the accountant.', rpNew:'New',
-  rpWaiting:n=>n === 1 ? '1 photo waiting' : n + ' photos waiting', rpHint:'Take a photo of the paper receipt on your phone. It shows here on every device, ready to add.',
+  rpWaiting:n=>n === 1 ? '1 photo waiting' : n + ' photos waiting', rpHint:'On your phone, tap the camera in the top bar and choose this supplier. The photo will appear here.',
   rpNow:'Just now', rpMin:m=>m + ' min ago', rpHour:h=>h + ' h ago', rpAdded:'Photo added to this receipt.', rpSentTray:'Photo saved. Open the receipt on your computer to add it.',
   rpFailed:'That photo could not be added.', rpFull:'Too many photos waiting. Delete some first.', rpGone:'That photo was already used or deleted.', rpDeleteAsk:'Delete this photo?',
 });
 Object.assign(T.ku, {
+  rpCamera:'وێنەی ڕەشنووس', rpNoDraft:'سەرەتا لە کۆمپیوتەر دابینکەر هەڵبژێرە.', rpChanged:'ڕەشنووس گۆڕا. پسوڵەکە بپشکنە و دووبارە وێنە بگرە.', rpUpdated:'وێنە نوێکرایەوە',
   rpTitle:'وێنەی پسوڵە', rpAdd:'زیادکردنی وێنە', rpChange:'گۆڕین', rpRemove:'لابردن', rpUse:'ئەمە بەکاربهێنە', rpSwap:'ئەمە دابنێ', rpDelete:'سڕینەوەی وێنە', rpOpen:'کردنەوەی وێنەکە',
   rpOnReceipt:'لەسەر ئەم پسوڵەیە', rpRicoAdds:'ڕیکۆ بۆ ژمێریار زیادی دەکات بۆ پسوڵەکە لە ریکۆتا ڕێستۆرانت.', rpNew:'نوێ',
-  rpWaiting:n=>n + ' وێنە چاوەڕێن', rpHint:'بە مۆبایلەکەت وێنەی پسوڵە کاغەزەکە بگرە. لێرە لەسەر هەموو ئامێرێک دەردەکەوێت، ئامادەی زیادکردن.',
+  rpWaiting:n=>n + ' وێنە چاوەڕێن', rpHint:'لە مۆبایلەکەت کامێرای سەرەوە دابگرە و ئەم دابینکەرە هەڵبژێرە. وێنەکە لێرە دەردەکەوێت.',
   rpNow:'ئێستا', rpMin:m=>m + ' خولەک لەمەوبەر', rpHour:h=>h + ' کاتژمێر لەمەوبەر', rpAdded:'وێنەکە زیادکرا بۆ ئەم پسوڵەیە.', rpSentTray:'وێنەکە پاشەکەوت کرا. پسوڵەکە لە کۆمپیوتەرەکەت بکەرەوە بۆ زیادکردنی.',
   rpFailed:'ئەو وێنەیە زیاد نەکرا.', rpFull:'وێنەی چاوەڕێکراو زۆرن. سەرەتا هەندێکیان بسڕەوە.', rpGone:'ئەو وێنەیە پێشتر بەکارهات یان سڕایەوە.', rpDeleteAsk:'ئەم وێنەیە بسڕدرێتەوە؟',
 });
 Object.assign(T.ar, {
+  rpCamera:'تصوير مسودة', rpNoDraft:'اختر مورّداً على الكمبيوتر أولاً.', rpChanged:'تغيّرت المسودة. تحقق من الفاتورة والتقط الصورة مجدداً.', rpUpdated:'تم تحديث الصورة',
   rpTitle:'صورة الفاتورة', rpAdd:'إضافة صورة', rpChange:'تغيير', rpRemove:'إزالة', rpUse:'استخدم هذه', rpSwap:'استخدمها بدلًا', rpDelete:'حذف الصورة', rpOpen:'فتح الصورة',
   rpOnReceipt:'على هذه الفاتورة', rpRicoAdds:'يضيفها ريكو إلى الفاتورة في ريكوتا ريستورانت للمحاسب.', rpNew:'جديدة',
-  rpWaiting:n=>n === 1 ? 'صورة واحدة بالانتظار' : n + ' صور بالانتظار', rpHint:'التقط صورة الفاتورة الورقية بهاتفك. تظهر هنا على كل جهاز، جاهزة للإضافة.',
+  rpWaiting:n=>n === 1 ? 'صورة واحدة بالانتظار' : n + ' صور بالانتظار', rpHint:'على هاتفك، اضغط على الكاميرا في الشريط العلوي واختر هذا المورّد. ستظهر الصورة هنا.',
   rpNow:'الآن', rpMin:m=>'قبل ' + m + ' دقيقة', rpHour:h=>'قبل ' + h + ' ساعة', rpAdded:'أُضيفت الصورة إلى هذه الفاتورة.', rpSentTray:'حُفظت الصورة. افتح الفاتورة على حاسوبك لإضافتها.',
   rpFailed:'تعذرت إضافة هذه الصورة.', rpFull:'صور كثيرة بالانتظار. احذف بعضها أولًا.', rpGone:'هذه الصورة استُخدمت أو حُذفت.', rpDeleteAsk:'حذف هذه الصورة؟',
 });

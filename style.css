@@ -1901,7 +1901,7 @@ html.rtl .list-row .name,html.rtl .list-row .meta{text-align:right}
    between them, so a long receipt stays easy to follow. ---------- */
 .rr-page{display:flex;flex-direction:column;gap:14px}
 /* Rico Live docked in the corner: room below the page so its last buttons can scroll out from under it. */
-.rr-page{padding-bottom:var(--rr-watch-room,0px)}
+html.rr-floating-open .rr-page{padding-bottom:min(280px,40dvh)}
 .rr-page>.section-title{margin:10px 16px 0}
 .rr-rico{display:inline-grid;place-items:center;width:20px;height:20px;color:var(--accent)}
 .rr-rico svg{width:18px;height:18px}
@@ -3928,7 +3928,10 @@ html[dir=rtl] .rr-watch-status{direction:rtl}
   transition:opacity .25s var(--ease-out),transform .3s var(--ease-out)}
 .rr-watch-control > span{overflow:hidden;text-overflow:ellipsis}
 .rr-warn-ico{flex:none;width:13px;height:13px}
-.rr-watch.live .rr-watch-head{padding-top:18px}
+.rr-watch .rr-watch-head{padding-top:18px}
+.rr-watch{overflow-anchor:none}
+.rr-watch-screen{contain:layout paint;min-height:0}
+.rr-watch.floating{touch-action:none}
 .rr-watch.live .rr-watch-control{opacity:1;transform:translate(-50%,0);animation:rrControlGlow 2.4s ease-in-out infinite}
 .rr-watch.live{box-shadow:0 0 0 2px #ffc21a,var(--float-shadow)}
 @keyframes rrControlGlow{0%,100%{box-shadow:0 6px 16px -6px #b07a0099,0 0 0 3px var(--menu-solid,var(--surface))}50%{box-shadow:0 6px 22px -4px #ffc21acc,0 0 0 3px var(--menu-solid,var(--surface))}}
@@ -6722,7 +6725,7 @@ html.tp-on .tf-edit{margin-inline-end:calc(min(38vw,600px) + 8px)}
 .tp-thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:10px}
 .tp-thumb{position:relative;flex:none;width:72px;height:96px;border-radius:12px;overflow:hidden;background:var(--surface)}
 .tp-thumb img{width:100%;height:100%;object-fit:cover}
-.tp-thumb button{position:absolute;top:4px;inset-inline-end:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer}
+.tp-thumb [data-tp-del]{position:absolute;top:4px;inset-inline-end:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.tp-dock{animation:none}}
 /* Scheduled: cleaner head, an empty state, and a popup that grows out of its button (2026-12-15) */
 .sched-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;margin-bottom:2px}
@@ -6786,31 +6789,18 @@ html.dark #app .g-corner{background:none}
 .rp-thumb:active{transform:scale(.96)}
 .rp-wait{display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--fill),color-mix(in srgb,var(--ink) 6%,var(--fill)),var(--fill));background-size:200% 100%;animation:rpShimmer 1.2s linear infinite}
 @keyframes rpShimmer{to{background-position:-200% 0}}
-.rp-new{position:absolute;top:5px;inset-inline-start:5px;padding:2px 7px;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font:600 .6875rem/1.4 var(--font);font-style:normal}
-.rp-tray-label{display:flex;align-items:center;gap:6px;margin:12px 0 8px;color:var(--ink-soft);font-size:.8125rem;font-weight:500}
-.rp-tray-label svg{width:16px;height:16px}
-.rp-on+.rp-tray-label{padding-top:12px;border-top:1px solid var(--line)}
-.rp-tray{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 4px;scroll-snap-type:x proximity}
-.rp-item{position:relative;flex:none;display:grid;justify-items:center;gap:6px;margin:0;scroll-snap-align:start}
-.rp-tray.fresh .rp-item{animation:rpIn .45s cubic-bezier(.32,1.25,.5,1) both;animation-delay:calc(var(--i) * 40ms)}
 @keyframes rpIn{from{opacity:0;transform:scale(.6)}}
-.rp-item figcaption{color:var(--ink-soft);font-size:.75rem}
-.rp-use{min-height:30px;padding:0 12px;border-radius:999px;font-size:.8125rem}
-.rp-x{position:absolute;top:-6px;inset-inline-end:-6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);background:var(--ink);color:var(--surface);display:grid;place-items:center;padding:0;cursor:pointer}
-.rp-x svg{width:10px;height:10px}
-.rp-hint{margin:2px 0 0;color:var(--ink-soft);font-size:.875rem;line-height:1.45}
-.rp-sheet .sel-panel{padding:14px}
-.rp-viewer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.rp-viewer-head .sel-title{margin:0;padding:0;font-size:1.125rem;font-weight:700}
-.rp-viewer{border-radius:16px;overflow:auto;max-height:calc(100dvh - 140px);background:var(--fill)}
-.rp-viewer img{display:block;width:100%;height:auto}
-@media (prefers-reduced-motion:reduce){.rp-tray.fresh .rp-item,.rp-wait{animation:none}}
+.sel-sheet.rp-sheet .sel-panel{padding:6px;overflow:hidden;display:flex;flex-direction:column}
+.rp-sheet .sel-grab{display:none}
+.rp-viewer{display:flex;width:100%;min-height:0;overflow:hidden;border:0;padding:0;cursor:zoom-out;border-radius:18px;background:none}
+.rp-viewer img{display:block;width:100%;min-height:0;object-fit:contain;border-radius:inherit;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.rp-wait{animation:none}}
 .rr-edit .rp-card{padding-bottom:18px}
 .rr-edit .rp-card .rr-card-title{justify-content:space-between}
 .rr-edit .rp-card>:not(.rr-card-title){margin-inline:20px}
 .rr-edit .rp-card>.rp-on{margin-top:16px}
 .rr-edit .rp-card>.rp-hint{margin-top:10px}
-.rr-edit .rp-card>.rp-tray{padding-inline:2px}
+
 @media (max-width:520px){.rr-edit .rp-card>:not(.rr-card-title){margin-inline:16px}}
 /* Rico's + menu: drops from the + button and its rows arrive one by one (Rozh picked C, 2026-12-15).
    Opening upward it rises from the button instead, the row nearest the button first. */
@@ -6949,3 +6939,125 @@ html #app .rico-page.temp ~ * .rico-composer,html #app:has(.rico-page.temp) .ric
 @keyframes rtIn{from{opacity:0;transform:scale(.96) translateY(6px);filter:blur(3px)}}
 html #app .rico-page.temp,html #app .rico-page.empty.temp{background:none!important}
 html #app .rico-page.temp .q-mark::before,html #app .rico-page.temp .g-hero::before{display:none!important}
+
+/* Receipt camera and profile indicator */
+#accountBtn[data-pav]{overflow:visible}
+#accountBtn:is(.has-news,.has-dm)::after{top:-2px;inset-inline-end:-2px;z-index:1;pointer-events:none}
+#rpCamera{display:none}
+@media(max-width:959px){
+  #rpCamera{display:grid;place-items:center;width:38px;height:40px;padding:0;border:0;background:none;color:var(--ink);flex:none}
+  #rpCamera svg{width:21px;height:21px}
+}
+.rp-heading,.rp-menu .sheet-row{display:flex;align-items:center;gap:12px}
+.rp-heading{justify-content:space-between;padding:2px 8px 10px 12px}
+.rp-heading button,[data-rp-refresh]{display:grid;place-items:center;background:var(--fill);border:0;color:var(--ink);border-radius:50%;width:38px;height:38px;flex:none;padding:0;cursor:pointer}
+[data-rp-refresh]{margin-inline-start:auto}
+.rp-card .rr-card-title{flex-wrap:wrap}
+.rp-menu .sheet-group{overflow-wrap:anywhere;padding:6px}
+.rp-menu .sheet-row{text-align:start;min-height:64px;width:100%}
+.rp-menu .sheet-row>svg{width:22px;height:22px;flex:none;color:var(--q-green)}
+.rp-menu .sheet-row span{display:grid;gap:4px;min-width:0}
+.rp-menu .sheet-row small{font-size:.8rem;color:var(--ink-soft);white-space:normal}
+.rr-edit .rr-grid:has(.rr-options){grid-template-columns:repeat(3,minmax(0,1fr))}
+.rr-edit .rr-options{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.rr-edit .rr-options:has(> :nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.rr-options .rr-cur{display:flex;align-self:stretch;padding:3px;border-radius:14px;background:var(--fill);min-height:48px;width:100%}
+.rr-choice{border:0;flex:1;min-width:0;color:var(--ink-soft);font:inherit;font-size:.9rem;background:none;border-radius:11px;cursor:pointer;padding:4px}
+.rr-choice[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px #0002;font-weight:600}
+.rr-choice:disabled{opacity:.45;cursor:default}
+@media(max-width:800px){
+  .rr-edit .rr-grid:has(.rr-options){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rr-edit .rr-grid:has(.rr-options)>:first-child{grid-column:1/-1}
+  .rr-edit .rr-options,.rr-edit .rr-options:has(> :nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .rr-options>:nth-child(3):last-child{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+  .rr-options>:nth-child(3):last-child .rr-cur{width:calc(50% - 6px)}
+}
+.rp-hint{margin:2px 0 0;color:var(--ink-soft);font-size:.875rem;line-height:1.45}
+
+/* Smart Transfer uses one date choice for the session. */
+.tf-session-ask[hidden],.tf-date-summary[hidden]{display:none}
+.tf-smart-form .tf-session-ask{padding:16px;border-radius:20px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));border:1px solid var(--line)}
+.tf-session-ask>small{line-height:1.45;font-size:.85rem}
+.tf-session-days .tf-session-day{min-width:0;align-content:start;gap:4px;padding:12px;border-radius:16px}
+.tf-session-day>span{display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:var(--fill);color:var(--ink-soft);margin-bottom:4px}
+.tf-session-day:first-child>span{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.tf-session-day svg,.tf-date-summary svg{width:18px;height:18px;flex:none}
+.tf-session-day[aria-pressed=true]{border-color:var(--accent)}
+.tf-date-summary{display:flex;width:fit-content;max-width:100%;align-items:center;gap:8px;min-height:40px;border-radius:14px;border:0;background:var(--fill);padding:8px 14px;color:var(--ink);font:600 .86rem/1.4 var(--font);cursor:pointer;text-align:start}
+.tf-date-summary svg{color:var(--accent)}
+.tf-date-summary .sheet-chevron{transform:rotate(135deg);margin:0 2px 3px}
+
+/* Written pages stays scrollable with touch, wheel and keyboard. */
+.tp-sheet .sel-panel{max-width:600px;max-height:86dvh;overflow:hidden}
+.tp-heading{display:flex;align-items:center;justify-content:space-between;flex:none}
+.tp-heading .sel-title{padding:0;font-size:1.25rem;letter-spacing:-.025em}
+.tp-heading .tp-btn{width:40px;height:40px;background:var(--fill)}
+.tp-sheet .notif-sub{margin:4px 0 10px;line-height:1.45}
+.tp-sheet .tp-zones{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;min-height:0;padding:1px 1px 10px;gap:8px}
+.tp-zone.current{background:color-mix(in srgb,var(--accent) 9%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+.tp-zone.current b{color:var(--accent)}
+.tp-zone-head b{overflow-wrap:anywhere}
+.tp-zone-head .tp-add{background:var(--surface);color:var(--accent);min-height:44px}
+.tp-zone-head .tp-add[aria-busy]{opacity:.5}
+.tp-thumb [data-tp-view],.tp-preview{border:0;cursor:zoom-in;padding:0;width:100%;height:100%;background:none}
+.tp-thumb [data-tp-del]{width:30px;height:30px}
+.tp-preview{position:absolute;inset:0;background:var(--surface);cursor:zoom-out;padding:12px}
+.tp-preview img{object-fit:contain;width:100%;height:100%}
+.tp-sheet .tp-thumbs{flex-wrap:wrap}
+.tp-sheet .tp-zones::-webkit-scrollbar{display:none}
+.tp-dock[hidden],.tp-preview[hidden],.tp-dock.small :is(.tp-stage,.tp-zoom,.tp-found){display:none}
+.tp-dock.small{top:auto;height:auto;width:min(340px,calc(100vw - 16px))}
+.tp-dock.small .tp-title small{display:none}
+.tp-rows bdi{overflow-wrap:anywhere}
+.tp-found{overscroll-behavior:contain}
+@media(max-width:999px){
+  .tp-dock .tp-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px}
+  .tp-title small{grid-row:2}
+  .tp-title svg{grid-column:2;grid-row:1}
+  .tp-found{max-height:40%}
+  .tp-read{padding-inline:10px}
+  html.tp-on-phone:has(.tp-dock.small) .tf-edit{padding-bottom:80px}
+}
+.tp-sheet .sel-panel::-webkit-scrollbar{display:none}
+
+/* Ask keeps its entrance. The expanded chat opens through the same rounded frame. */
+.rico-mini.phone{border-radius:24px;border:1px solid var(--line);padding-bottom:0}
+.rico-mini.phone textarea{font-size:16px}
+.rico-mini .rm-thread{overscroll-behavior:contain}
+.chat-filter{margin:4px 4px 8px;border-top:1px solid var(--line);padding-top:6px;color:var(--ink)}
+.chat-filter summary,.chat-people button{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 10px;cursor:pointer;border-radius:14px}
+.chat-filter summary{list-style:none;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.chat-filter summary::-webkit-details-marker{display:none}
+.chat-filter bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-filter summary bdi{margin-inline-start:auto;color:var(--accent)}
+.chat-filter summary i{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .18s}
+.chat-filter[open] summary i{transform:rotate(225deg)}
+.chat-people{padding:4px;border-radius:18px;background:var(--surface);box-shadow:0 1px 4px #0001;max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+.chat-people button{border:0;width:100%;background:none;color:inherit;font:inherit;font-size:.875rem}
+.chat-people button[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
+.chat-people button>svg{width:16px;height:16px;margin-inline-start:auto}
+.chat-face{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--fill);overflow:hidden;font-weight:600;font-size:.75rem}
+.chat-face img{width:100%;height:100%;object-fit:cover}
+@media(hover:hover){.chat-filter summary:hover,.chat-people button:hover{background:var(--fill)}}
+@media(prefers-reduced-motion:no-preference){.chat-filter[open] .chat-people{animation:fadeIn .18s ease both}}
+@media(prefers-reduced-motion:reduce){.rico-mini,.chat-filter summary i{transition:none}}
+
+/* One alignment for menu icons, tool selections and sent messages. */
+#app .rico-tools-menu.rico-plus-menu{width:min(354px,calc(100vw - 16px))!important;padding:6px;border-radius:22px}
+#ricoToolsMenu .rico-tool-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 10px;text-align:start;border-radius:15px}
+#ricoToolsMenu .rico-tool-row .rico-tool-ic{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;margin:0;border-radius:11px;background:var(--fill)!important;color:var(--ink)!important}
+#ricoToolsMenu [data-tool-group=app] .rico-tool-ic,#ricoToolsMenu [data-tool-group=rr] .rico-tool-ic{background:color-mix(in srgb,var(--accent) 12%,transparent)!important;color:var(--tint)!important}
+#ricoToolsMenu [data-tool-group=money] .rico-tool-ic{background:color-mix(in srgb,#d79726 14%,transparent)!important;color:light-dark(#895918,#ffd388)!important}
+#ricoToolsMenu .rico-tool-tx{flex:1;min-width:0;gap:2px;white-space:normal;overflow-wrap:anywhere}
+#ricoToolsMenu .rico-tool-tx b{font-size:.92rem;font-weight:600}
+#ricoToolsMenu .rico-tool-tx small{font-size:.79rem;line-height:1.32;color:var(--ink-soft);white-space:normal}
+#ricoToolsMenu .rico-plus-check{order:3;display:grid;place-items:center;color:var(--tint)}
+#ricoToolsMenu .rico-tool-row.picked{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+#ricoToolsMenu .rico-plus-sep{margin:4px 12px}
+#app .rico-tool-pill{display:inline-flex;align-items:center;min-width:0;height:34px;padding-inline:10px 3px;gap:7px;border-radius:17px;line-height:1.2}
+#app .rico-tool-pill>span{min-width:0}
+#app .rico-tool-pill button{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;margin:0;appearance:none}
+#app .rico-tool-pill>svg,#app .rico-msg-tool>svg,#app .rico-tool-pill button svg,#ricoToolsMenu .rico-tool-row svg{position:static;align-self:center;display:block;flex:none;margin:0;padding:0;transform:none}
+#app .rico-tool-pill>svg{width:17px;height:17px}
+#app .rico-tool-pill button svg{width:14px;height:14px}
+#app .rico-msg-tool{min-width:0;overflow-wrap:anywhere}

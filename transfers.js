@@ -137,7 +137,7 @@ function tfStartSession(yesterday){ tf.session = {account:state.account, on:tfTo
 const tfDateLocked = ()=> tf.asking || tf.sending;
 function tfSetYesterday(r, on){
   if(tfDateLocked()) return false;
-  // Manual selection is one draft only. Smart's switch is also this account's local preference.
+  // Manual dates apply to one draft. Smart dates last for this session.
   if(tf.smartMode && state.account) tfStartSession(on);
   r.modeDateDefault = !!tf.smartMode && !r.pendingSend;
   r.yesterday = on;
@@ -166,7 +166,7 @@ function tfRefreshBlankYesterday(r){
   return true;
 }
 const tfPickedYesterdayText = r=> t('tfYesterdayOn')(tfDayLabel(tfDraftDay(r)));
-const tfSmartDateText = r=> r.yesterday ? t('tfForDay')(tfDayLabel(tfDraftDay(r))) : '';
+const tfSmartDateText = r=>r.yesterday ? t('tfForDay')(tfDayLabel(tfDraftDay(r))) : [t('tfSessionToday'),tfDayLabel(tfToday())].join(' · ');
 
 const tfShown = ()=> state.view === 'transfers' || (state.view === 'history' && ['transfers', 'days'].includes(state.histMode));
 function tfFreshen(){ if(tf.stale && tf.data && !tf.loading){ tf.stale = false; tfLoad(true); } }
@@ -437,19 +437,21 @@ function tfSmartPanel(r, ready){
   const ask = ready && tfAskSession(r);
   return `<section class="rr-card tf-smart">
     <h2 class="rr-card-title"><span>${esc(t('tfSmart'))}</span><button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button></h2><div class="tf-smart-body"><div class="tf-smart-form">
-    ${ask ? `<div class="tf-session-ask" role="group" aria-labelledby="tfSessionQ">
-      <b id="tfSessionQ">${esc(t('tfSessionAsk'))}</b><small>${esc(t('tfSessionAskHint'))}</small>
+    <button type="button" class="tf-date-summary" aria-controls="tfSessionPicker" aria-expanded="${ask}" ${ask || r.pendingSend?'hidden':''}>${ICON_CALENDAR}<span id="tfSmartDate">${esc(tfSmartDateText(r))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
+    <div id="tfSessionPicker" class="tf-session-ask" role="group" aria-labelledby="tfSessionQ" ${ask?'':'hidden'}>
+      <b id="tfSessionQ">${esc(t('tfSessionAsk'))}</b>
+      <small>${esc(t('tfSessionAskHint'))}</small>
       <div class="tf-session-days">
-        <button type="button" class="tf-session-day" data-tf-session="0"><b>${esc(t('tfSessionToday'))}</b><small>${esc(tfDayLabel(tfToday()))}</small></button>
-        <button type="button" class="tf-session-day" data-tf-session="1"><b>${esc(t('tfSessionYesterday'))}</b><small>${esc(tfDayLabel(tfYesterday()))}</small></button>
-      </div></div>` : ''}
+        ${[tfToday(),tfYesterday()].map((day,i)=>`<button type="button" class="tf-session-day" data-tf-session="${i}" ${ask?'':'aria-pressed="'+(!!i===!!r.yesterday)+'"'}>
+          <span aria-hidden="true">${i?NAV_ICONS.history:ICON_CALENDAR}</span><b>${esc(t(i?'tfSessionYesterday':'tfSessionToday'))}</b><small>${esc(tfDayLabel(day))}</small></button>`).join('')}
+      </div>
+    </div>
     <label for="tfSmartEntry">${esc(t('tfSmartEntry'))}</label>
     <input type="text" id="tfSmartEntry" class="rr-input" maxlength="250" value="${esc(r.smartText || '')}" placeholder="${esc(t('tfSmartExample'))}"
       autocomplete="off" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tfSmartMatches"
       dir="ltr" aria-describedby="tfSmartHelp tfSmartDate tfSmartStatus" ${ready && !ask ? '' : 'disabled'}>
     <small id="tfSmartHelp">${esc(t('tfSmartHint'))} <button type="button" class="tf-command-guide" data-tf-command-guide>/help</button></small>
     <span class="tf-command-token" id="tfCommandToken" hidden></span>
-    <small id="tfSmartDate" role="status"${r.yesterday ? '' : ' hidden'}>${esc(tfSmartDateText(r))}</small>
     <div id="tfSmartStatus" class="tf-smart-status" role="status">${esc(r.smartAdded ? t('tfSmartMatched') + ' · ' + r.smartAdded : '')}</div>
     <div id="tfSmartMatches" role="listbox" aria-label="${esc(t('rrSearchItem'))}"></div>
     <div id="tfSmartChoices"></div>
@@ -901,7 +903,6 @@ function tfBindSmart(r, changed, go){
     }
     if(tfRefreshBlankYesterday(r)){
       document.getElementById('tfSmartDate').textContent = tfSmartDateText(r);
-      document.getElementById('tfYestHint').textContent = tfPickedYesterdayText(r);
     }
     r.smartText = plain;
     r.smartAdded = ''; tfKeep();
@@ -948,10 +949,15 @@ function tfBindSmart(r, changed, go){
   };
   if(entry.value) entry.oninput();
   document.querySelector('[data-tf-command-guide]').onclick = openHelp;
+  const dayButton=document.querySelector('.tf-date-summary'), picker=document.getElementById('tfSessionPicker');
+  dayButton.onclick=()=>{
+    if(tfDateLocked())return;
+    picker.hidden=!picker.hidden;
+    dayButton.setAttribute('aria-expanded',String(!picker.hidden));
+  };
   document.querySelectorAll('[data-tf-session]').forEach(button=>button.onclick = ()=>{
     const yesterday = button.dataset.tfSession === '1';
     if(!tfSetYesterday(r, yesterday)) return;
-    tfStartSession(yesterday);
     r.smartAdded = '';
     changed(true); go('tfSmartEntry');
   });
@@ -1006,9 +1012,9 @@ function renderTransferEdit(){
       <div class="tf-adds"><button type="button" class="rr-add" id="tfAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button><button type="button" class="tf-addn" data-add="5">+5</button><button type="button" class="tf-addn" data-add="10">+10</button></div>
       <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p>`}
     </section>
-    <div class="tf-yest${r.yesterday ? ' on' : ''}">
+    ${tf.smartMode ? '' : `<div class="tf-yest${r.yesterday ? ' on' : ''}">
       <span><b id="tfYestLabel">${esc(t('tfYesterday'))}</b><small id="tfYestHint">${esc(r.yesterday ? tfPickedYesterdayText(r) : t('tfYesterdayHint'))}</small></span>
-      <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>
+      <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>`}
     <div class="rr-sum">
       <div class="rr-sum-total"><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small></div>
       <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
@@ -1117,8 +1123,7 @@ function attachTransferEdit(){
   document.querySelectorAll('[data-l-del]').forEach(b=>b.onclick = ()=>{ r.lines.splice(+b.dataset.lDel, 1); if(!r.lines.length) r.lines.push({item:'', unit:'', qty:null}); changed(true); });
   document.getElementById('tfAdd')?.addEventListener('click', ()=>addLine());
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick = ()=>addLine(+b.dataset.add));
-  // The switch works in both modes; /yesterday is also available in Smart Transfer.
-  document.getElementById('tfYest').onclick = ()=>{
+  if(!tf.smartMode) document.getElementById('tfYest').onclick = ()=>{
     if(!tfSetYesterday(r, !r.yesterday)) return;
     changed(true);
     document.getElementById('tfYest')?.focus({preventScroll:true});

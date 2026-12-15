@@ -1,7 +1,7 @@
 /* Uses the actual forms and a local fixture. No real receipts or transfers are sent. */
 const {chromium} = require('playwright');
 // A new Smart Transfer session first asks today or yesterday (Rozh, 2026-12-15); these checks work on today.
-const answerSession=async page=>{const today=page.locator('[data-tf-session="0"]');if(await today.count())await today.click();};
+const answerSession=async page=>{const today=page.locator('[data-tf-session="0"]');if(await today.isVisible())await today.click();};
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
@@ -184,6 +184,13 @@ async function run(){
     await dock.locator('#rrWatchFloating').waitFor();
     const formBounds = await page.locator('.tf-smart-form').boundingBox();
     const watchBounds = await player.boundingBox();
+    assert.ok(await player.evaluate(el=>{
+      const before=el.offsetHeight, top=scrollBox().scrollTop;
+      el.classList.toggle('live');
+      const stable=el.offsetHeight===before && scrollBox().scrollTop===top;
+      el.classList.toggle('live');
+      return stable;
+    }),'the control warning never changes layout');
     const reviewBounds = await page.locator('.tf-smart-review').boundingBox();
     assert.ok(formBounds.x + formBounds.width <= watchBounds.x && watchBounds.x + watchBounds.width <= reviewBounds.x,
       'the attached viewer is between the compact composer and Added to this transfer');
@@ -219,6 +226,7 @@ async function run(){
 
     const heading = await player.locator('.rr-watch-head').boundingBox();
     const mini = await player.boundingBox();
+    const beforeDrag=await page.evaluate(()=>[scrollBox().scrollTop,scrollBox().scrollHeight]);
     const target = {x:400, y:300};
     const grip = {x:heading.x+20, y:heading.y+heading.height/2};
     await page.mouse.move(grip.x,grip.y);
@@ -227,6 +235,7 @@ async function run(){
     await page.mouse.up();
     const near = ({x,y})=>{ const box = document.getElementById('rrWatchFloating').getBoundingClientRect(); return Math.abs(box.x-x) < 6 && Math.abs(box.y-y) < 6; };
     await page.waitForFunction(near, target);
+    assert.deepEqual(await page.evaluate(()=>[scrollBox().scrollTop,scrollBox().scrollHeight]),beforeDrag,'dragging keeps the document still');
     await page.locator('#tfSmartEntry').focus();
     assert.equal(await page.evaluate(near, target),true,'typing does not reposition the floating viewer');
     await page.evaluate(()=>goView('stock'));
@@ -378,9 +387,9 @@ async function run(){
     await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     await page.locator('#tfTo').fill('Kitchen');
     await page.locator('#tfTo').press('Enter');await answerSession(page);
-    await page.locator('#tfYestLabel').click();
+    assert.equal(await page.locator('#tfYest').count(),0);
     await page.keyboard.press('Alt+y');
-    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the label and the former shortcut cannot turn it on');
+    assert.match(await page.locator('#tfSmartDate').innerText(),/Today/);
     await entry.fill('/ye');
     await page.locator('#tfSmartMatches').getByRole('option',{name:/^\/yesterday/}).waitFor();
     await entry.press('Tab');
@@ -390,22 +399,22 @@ async function run(){
     await entry.fill('/yesterday');
     await entry.press('Enter');
     assert.equal(await page.locator('.modal-overlay').count(),0,'the explicit switch needs no confirmation');
-    await page.locator('#tfYest[aria-checked=true]').waitFor();
-    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true');
+    assert.equal(await page.locator('#tfYest').count(),0);
+    assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
     await entry.fill('apple 2 kilos');
     await entry.press('Enter');
     await page.locator('#tfKeepDraft').click();
     assert.equal(await page.locator('#tfFrom').inputValue(),'Main Storage');
     assert.equal(await page.locator('.tf-route-locked bdi').innerText(),'Minibar');
     assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
-    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true','a new Smart draft keeps the yesterday preference');
+    assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
     await page.locator('[data-tf-mode=manual]').click();
     assert.equal(await page.locator('#tfTo').inputValue(),'');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
     await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
-    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true','Manual did not clear the Smart preference');
-    await page.locator('#tfYest').click();
-    assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the explicit switch turns it off');
+    assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
+    await page.locator('.tf-date-summary').click();await page.locator('[data-tf-session="0"]').click();
+    assert.match(await page.locator('#tfSmartDate').innerText(),/Today/);
     await page.locator('#tfTo').fill('Kitchen');
     await page.locator('#tfTo').press('Enter');await answerSession(page);
     await entry.fill('/he');
@@ -433,6 +442,35 @@ async function run(){
     await entry.fill('');
     await page.locator('#tfPaper [data-tp-hide]').click();
     await page.locator('#tfPaper').waitFor({state:'hidden'});
+    await page.setViewportSize({width:390,height:720});
+    await page.locator('[data-tp-open]').click();
+    const sheet = page.locator('.tp-sheet');
+    assert.equal(await sheet.locator('.tp-zone').first().locator('b').textContent(), 'Kitchen');
+    assert.equal(await sheet.locator('.tp-zones').evaluate(el=>getComputedStyle(el).scrollbarWidth),'none');
+    const chooser = page.waitForEvent('filechooser');
+    await sheet.locator('[data-tp-add="Kitchen"]').click();
+    await (await chooser).setFiles({name:'another.png',mimeType:'image/png',buffer:await page.screenshot()});
+    await sheet.locator('[data-tp-view]').nth(1).waitFor();
+    await sheet.locator('[data-tp-view]').first().click();
+    await sheet.waitFor({state:'detached'});
+    const paper = page.locator('#tfPaper');
+    await paper.locator('.tp-next').waitFor();
+    await paper.locator('[data-tp-next]').click();
+    assert.equal(await paper.locator('.tp-next').count(),0);
+    await paper.locator('[data-tp-prev]').click();
+    await paper.locator('.tp-next [data-tp-use]').click();
+    assert.equal(await entry.inputValue(),'Potatoes 5 kg');
+    assert.equal(await paper.locator('.tp-stage').isVisible(),false);
+    await entry.fill('');
+    await paper.locator('[data-tp-small]').click();
+    await paper.locator('.tp-stage').waitFor();
+    await page.evaluate(()=>{
+      const draft=tfFind(tf.id);
+      tpPaintRead(tpEl(),tpFor('Kitchen')[0],{...draft,lines:[{item:'Potatoes',qty:5,unit:'kg'}]});
+    });
+    assert.match(await paper.locator('.tp-found').textContent(),/unmatched lines/);
+    await paper.locator('[data-tp-hide]').click();
+    await page.setViewportSize({width:1320,height:900});
     await entry.fill('Yamama Pomegranate Molasses ha');
     await page.locator('[data-tf-command-guide]').click();
     await page.locator('.tf-command-help').getByText('/draft', {exact:true}).waitFor();

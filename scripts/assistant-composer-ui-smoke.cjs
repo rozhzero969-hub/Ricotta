@@ -84,6 +84,18 @@ async function verifyPlusMenu(page){
   const bounds = await menu.boundingBox();
   assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width + 1,'menu stays on-screen horizontally');
   assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= page.viewportSize().height + 1,'menu stays on-screen vertically');
+  for(const id of ['rr_computer','use_app']){
+    const item = menu.locator('[data-tool='+id+']');
+    await item.click();
+    const pill = page.locator('.rico-tool-pill').filter({has:page.locator('[data-tool-x='+id+']')});
+    const offsets = await pill.evaluate(el=>{
+      const y=n=>{const b=n.getBoundingClientRect();return b.y+b.height/2;};
+      return [...el.querySelectorAll('svg')].map(svg=>y(svg)-y(el));
+    });
+    assert.ok(offsets.length===2 && offsets.every(n=>Math.abs(n)<1),id+': '+offsets);
+    await pill.locator('button').click();
+    await plus.click();
+  }
   const stock = menu.locator('[data-tool=stock]');
   await stock.click();
   assert.equal(await page.locator('[data-tool-x=stock]').count(),1,'picked tool shows on the message box');
@@ -171,8 +183,42 @@ async function run(){
       await page.goto(origin);
       await page.locator('#splash').waitFor({state:'detached'});
       const rico = page.locator('#ricoTopBtn');
+      await page.emulateMedia({reducedMotion:'no-preference'});
       await rico.click();
-      if(await page.locator('#ricoMini [data-rm-full]').count()) await page.locator('#ricoMini [data-rm-full]').click();
+      const mini = page.locator('#ricoMini');
+      await mini.locator('textarea').fill('Keep this draft');
+      await page.locator("#ricoMini.on").waitFor(); await mini.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      const popup = await mini.boundingBox(), ask = await rico.boundingBox();
+      assert.ok(Math.abs(popup.y-ask.y-ask.height-12)<2 && popup.x>=0 && popup.x+popup.width<=page.viewportSize().width, JSON.stringify({popup,ask}));
+      await mini.locator('[data-rm-full]').click();
+      assert.equal(await page.evaluate(()=>state.view),'assistant');
+      await page.locator('#app').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      assert.equal(await page.locator('#ricoInput').inputValue(),'Keep this draft');
+      await page.locator('#ricoInput').fill('');
+      await page.emulateMedia({reducedMotion:'reduce'});
+      if(!phone){
+        assert.ok(!await page.locator('#ricoSide').isVisible());
+        await page.locator('.side-show').click({timeout:2500});
+        await page.locator('#ricoSide').waitFor({timeout:2500});
+      }
+      await page.evaluate(()=>{
+        rico.chats=[{id:'1',account:'rozha',title:'My chat'},{id:'2',account:'yunis',title:'Team chat'}];
+        ricoRepaintChats();
+      });
+      if(phone) await page.locator('[data-rt-chats]').click();
+      const list=page.locator(phone?'#rdList':'#ricoSideList');
+      await list.locator('summary').click({timeout:2500});
+      await list.locator('[data-rico-who="yunis"]').click();
+      assert.equal(await list.locator('[data-side-open]').count(),1);
+      assert.equal(await list.locator('[data-side-open]').getAttribute('data-side-open'),'2');
+      await list.locator('summary').click();
+      await list.locator('[data-rico-who="all"]').click();
+      if(phone) await page.evaluate(()=>rico.drawerClose?.());
+      await page.evaluate(()=>{ricoLeave();});
+      assert.equal(await page.evaluate(()=>sideFolded()),false);
+      await rico.click();
+      await page.locator('#ricoMini [data-rm-full]').click();
+      assert.equal(await page.evaluate(()=>sideFolded()),true);
       await checkRicoPromptLayout(page,phone);
       assert.deepEqual(await page.evaluate(()=>{
         const previous=rico.inbox;
