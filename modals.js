@@ -431,6 +431,12 @@ function sheetLeave(wrap, velocity = 0){
   if(!panel || !panel.animate){ wrap.remove(); return Promise.resolve(); }
   const from = getComputedStyle(panel).transform, fromOpacity = getComputedStyle(scrim).opacity;
   panel.getAnimations().forEach(a=>a.cancel()); scrim.getAnimations().forEach(a=>a.cancel());
+  if(wrap.classList.contains('pop-grow')){
+    // Back into the button it came from.
+    scrim.animate([{opacity:fromOpacity}, {opacity:0}], {duration:240, easing:'ease', fill:'forwards'});
+    return panel.animate([{transform:'none', opacity:1, offset:0}, {opacity:1, offset:.4}, {transform:'scale(.18)', opacity:0}], {duration:260, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'})
+      .finished.catch(()=>{}).then(()=>wrap.remove());
+  }
   if(wrap.classList.contains('acct-pop')){
     // The account menu goes back up into the photo.
     scrim.animate([{opacity:fromOpacity}, {opacity:0}], {duration:200, easing:'ease', fill:'forwards'});

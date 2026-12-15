@@ -273,7 +273,7 @@ function ricoOpenDrawer(){
   document.addEventListener('keydown', onKey, true);
   rico.drawerClose = close;
   wrap.querySelector('[data-rd-settings]').onclick = ()=>{ close(); openRicoSettings(); };
-  wrap.querySelector('[data-rd-scheduled]').onclick = ()=>{ close(); openRicoScheduled(); };
+  wrap.querySelector('[data-rd-scheduled]').onclick = e=>{ const at = e.currentTarget.getBoundingClientRect(); close(); openRicoScheduled(at); };
   wrap.querySelector('[data-rd-new]').onclick = ()=>{ close(); ricoNewChat(); };
   wrap.querySelector('[data-rd-me]').onclick = ()=>{ close(); openAccountSheet(); };
   const box = wrap.querySelector('.rd-search'), input = wrap.querySelector('[data-rd-search]');
@@ -345,13 +345,16 @@ function ricoSideRows(){
 }
 function renderRicoSide(){
   return `<aside class="rico-side" id="ricoSide" aria-label="${esc(t('ricoChats'))}">
-      <div class="g-side-head">
-        <button type="button" class="rico-back g-side-brand" data-rico-leave aria-label="${esc(t('ricoBack'))}" title="${esc(t('ricoBack'))}">${ICON_RS_BACK}${gspark()}<span>Rico</span></button>
+      <div class="g-side-head${rico.sideSearch ? ' finding' : ''}">
+        ${rico.sideSearch
+          // Search takes the place of the head (Rozh, 2026-12-15): one field where the search button was, and a round close.
+          ? `<label class="g-side-find">${ICON_RS_SEARCH}<input type="search" data-side-search value="${esc(rico.sideQuery || '')}" placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off" enterkeyhint="search"></label>
+        <button type="button" class="g-side-ic g-side-find-x" data-side-find-close aria-label="${esc(t('cancel'))}" title="${esc(t('cancel'))}">${ICON_CLOSE_SM}</button>`
+          : `<button type="button" class="rico-back g-side-brand" data-rico-leave aria-label="${esc(t('ricoBack'))}" title="${esc(t('ricoBack'))}">${ICON_RS_BACK}${gspark()}<span>Rico</span></button>
         <button type="button" class="g-side-ic" data-side-find aria-label="${esc(t('ricoSearchChats'))}" title="${esc(t('ricoSearchChats'))}">${ICON_RS_SEARCH}</button>
-        <button type="button" class="side-toggle g-side-ic" data-side-toggle aria-label="${esc(t('sideHide'))}" title="${esc(t('sideHide'))}">${ICON_SIDEBAR}</button>
+        <button type="button" class="side-toggle g-side-ic" data-side-toggle aria-label="${esc(t('sideHide'))}" title="${esc(t('sideHide'))}">${ICON_SIDEBAR}</button>`}
       </div>
       <div class="rico-side-actions">
-        ${rico.sideSearch ? `<label class="rico-side-search">${ICON_RS_SEARCH}<input type="search" data-side-search value="${esc(rico.sideQuery || '')}" placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off"></label>` : ''}
         <button type="button" class="rico-side-item${rico.messages.length || rico.viewing ? '' : ' on'}" data-side-new>${ICON_G_NEW}<span>${esc(t('ricoNewChat'))}</span></button>
         <button type="button" class="rico-side-item" data-side-scheduled>${ICON_RD_SCHEDULED}<span>${esc(t('schedTitle'))}</span></button>
       </div>
@@ -376,9 +379,11 @@ function syncRicoSide(){
 }
 function attachRicoSideEvents(side){
   side.querySelector('[data-side-new]').onclick = ()=>ricoNewChat();
-  side.querySelector('[data-rico-leave]').onclick = ricoLeave;
+  const leave = side.querySelector('[data-rico-leave]'); if(leave) leave.onclick = ricoLeave;
+  const findClose = side.querySelector('[data-side-find-close]');
+  if(findClose) findClose.onclick = ()=>{ rico.sideSearch = false; rico.sideQuery = ''; syncRicoSide(); document.querySelector('#ricoSide [data-side-find]')?.focus(); };
   side.querySelector('[data-rico-settings-open]').onclick = openRicoSettings;
-  side.querySelector('[data-side-scheduled]').onclick = openRicoScheduled;
+  side.querySelector('[data-side-scheduled]').onclick = e=>openRicoScheduled(e.currentTarget);
   side.querySelector('[data-side-me]').onclick = ()=>openAccountSheet();
   const find = side.querySelector('[data-side-find]');
   if(find) find.onclick = ()=>{ rico.sideSearch = true; syncRicoSide(); document.querySelector('#ricoSide [data-side-search]')?.focus(); };
@@ -386,7 +391,7 @@ function attachRicoSideEvents(side){
   if(input){
     input.oninput = ()=>{ rico.sideQuery = input.value; const list = side.querySelector('#ricoSideList'); list.innerHTML = ricoSideRows(); attachRicoChatRows(list); };
     input.onkeydown = e=>{ if(e.key === 'Escape'){ rico.sideSearch = false; rico.sideQuery = ''; syncRicoSide(); } };
-    input.onblur = ()=>{ if(!input.value.trim()) setTimeout(()=>{ if(rico.sideSearch && !rico.sideQuery){ rico.sideSearch = false; syncRicoSide(); } }, 150); };
+    input.onblur = e=>{ if(e.relatedTarget?.closest?.('[data-side-find-close]')) return; if(!input.value.trim()) setTimeout(()=>{ if(rico.sideSearch && !rico.sideQuery && !document.activeElement?.matches?.('[data-side-search]')){ rico.sideSearch = false; syncRicoSide(); } }, 150); };
   }
   attachRicoChatRows(side);
 }
