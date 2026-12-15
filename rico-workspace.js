@@ -180,6 +180,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
     if(busy || !active()) return;
     cleanup();cleanup=()=>{};mode=i;const seq=++epoch;
     el.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===i)));
+    el.querySelector(`[data-mode="${i}"]`)?.scrollIntoView?.({block:'nearest',inline:'nearest'});
     area.scrollTop=0;
     area.innerHTML=loadingLines(3);
     try{
@@ -190,23 +191,27 @@ async function openShiftWorkspace(mode=1, shortage=null){
       if(!zones.includes(zone))zone=zones[0];
       const itemField=field('Item',`<input list="shiftItems" name="item" value="${esc(picked)}" required><datalist id="shiftItems">${options(items.map(x=>x.name))}</datalist>`);
       const zoneField=field('Storage',`<select data-native name="zone">${options(zones,zone)}</select>`);
-      const buttons=(...names)=>names.map(([id,label])=>`<button type="button" class="btn" data-act="${id}">${esc(shiftText(label))}</button>`).join('');
+      // One row of round buttons under the fields; the main action is the green one (2026-12-15 tidy-up).
+      const MAIN=['inspect','plan','count','lookup','link','cutoff','follow'];
+      const buttons=(...names)=>`<div class="sh-acts">${names.map(([id,label])=>`<button type="button" class="btn ${MAIN.includes(id)?'btn-primary':'sh-btn2'}" data-act="${id}">${esc(shiftText(label))}</button>`).join('')}</div>`;
       let body='';
       if(i===1)body=itemField+zoneField+buttons(['inspect','Trace stock']);
       if(i===2)body=field('Dish',`<select data-native name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
-      if(i===3)body=itemField+zoneField+field('Quantity in base units',input('qty','number'))+buttons(['voice','Dictate count'],['count','Save physical count'])+byKind('count').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,12).map(r=>`<p>${esc(r.data.zone)} · ${esc(r.data.item)} · ${esc(String(r.data.quantity))} ${esc(r.data.unit)}</p>`).join('');
+      if(i===3)body=itemField+zoneField+field('Quantity in base units',input('qty','number'))+buttons(['voice','Dictate count'],['count','Save physical count'])+(()=>{const recent=byKind('count').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,12);
+        return recent.length?`<section class="sh-list"><h3>${esc(w('Recent counts','دوایین ژماردنەکان','آخر الجرد'))}</h3>${recent.map(r=>shiftRow(r.data.item,shiftQty(r.data.quantity,r.data.unit),[r.data.zone,shiftWhen(r.updated_at)].filter(Boolean).join(' · '))).join('')}</section>`:'';})();
       if(i===4)body=field('Barcode',input('code'))+buttons(['camera','Scan with camera'],['lookup','Look up code'])+itemField+field('Package unit',input('unit'))+field('Base units per package',input('factor','number',1))+buttons(['link','Link barcode']);
       if(i===5)body=field('Supplier',`<select data-native name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+`<fieldset class="shift-days"><legend>${esc(shiftText('Order days'))}</legend>${[0,1,2,3,4,5,6].map(d=>`<label class="shift-day"><input type="checkbox" name="day" value="${d}" checked><span>${esc(formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'}))}</span></label>`).join('')}</fieldset>`+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.map(d=>formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'})).join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
       if(i===6){
         const today=erbilNow().date;
         const follows=byKind('follow').sort((a,b)=>(a.data.due || '9999').localeCompare(b.data.due || '9999'));
         body=field('Supplier',input('supplier'))+field('Item',input('name'))+field('Order or invoice reference',input('source'))+field('Missing quantity',input('qty','number'))+field('Unit',input('unit'))+field('Due date',input('due','date',today))+field('Assigned to',input('owner','text',accountLabel(account)))+buttons(['follow','Track shortage']);
+        if(follows.length)body+=`<h3 class="sh-list-title">${esc(w('Being tracked','بەدواداچوون','قيد المتابعة'))} · ${follows.filter(r=>r.data.remaining>0).length}</h3>`;
         for(const r of follows){
           const d=r.data,id=esc(r.id),title=[d.supplier,d.item,d.remaining+' '+d.unit,d.source].join(' · ');
           const detail=[d.owner,d.due].filter(Boolean).join(' · ');
           body+=`<article class="shift-job"><strong dir="auto">${esc(title)}</strong><small>${esc(detail)}</small>`+
-            (d.remaining>0?`<label>${esc(shiftText('Quantity received'))}<input type="number" min="0" step="any" data-arrived="${id}"><button type="button" class="btn" data-received="${id}">${esc(shiftText('Record arrival'))}</button></label><button type="button" class="btn" data-snooze="${id}">${esc(shiftText('Snooze until tomorrow'))}</button>`:
-            `<span>${esc(shiftText('Resolved'))}</span><button class="btn" data-reopen="${id}">${esc(shiftText('Reopen'))}</button>`)+'</article>';
+            (d.remaining>0?`<div class="sh-job-acts"><label class="sh-arrive"><span>${esc(shiftText('Quantity received'))}</span><input type="number" min="0" step="any" inputmode="decimal" data-arrived="${id}"></label><button type="button" class="btn btn-primary" data-received="${id}">${esc(shiftText('Record arrival'))}</button><button type="button" class="btn sh-btn2" data-snooze="${id}">${esc(shiftText('Snooze until tomorrow'))}</button></div>`:
+            `<div class="sh-job-acts"><span class="sh-done">${esc(shiftText('Resolved'))}</span><button type="button" class="btn sh-btn2" data-reopen="${id}">${esc(shiftText('Reopen'))}</button></div>`)+'</article>';
         }
       }
       area.innerHTML=`<h2>${esc(shiftName(i))}</h2><p class="sh-hint">${hints[i]}</p><div class="shift-fields">${body}</div><output aria-live="polite"></output>`;
@@ -233,11 +238,12 @@ async function openShiftWorkspace(mode=1, shortage=null){
       }
       if(i===5){
         const now=erbilNow(),due=byKind('cutoff').filter(r=>r.data.days.includes(now.weekday));
-        output().textContent=due.map(r=>{
+        output().innerHTML=(due.length?`<h3>${esc(w('Today','ئەمڕۆ','اليوم'))}</h3>`:'')+due.map(r=>{
           const supplier=state.suppliers.find(s=>s.name===r.data.supplier),needs=state.items.filter(it=>it.supplierId===supplier?.id && (itemLowAlert(it)||it.stock?.level==='low'||it.stock?.empty));
           const [h,m]=r.data.time.split(':').map(Number);
-          return [r.data.supplier,r.data.time,now.minutes>=h*60+m?shiftText('Cutoff passed'):shiftText('Order window open'),supplier && sentToSupplierToday(supplier.id)?shiftText('Order already sent today'):'',needs.map(it=>it.name).join(', ')].filter(Boolean).join(' · ');
-        }).join('\n');
+          const passed=now.minutes>=h*60+m, sent=supplier && sentToSupplierToday(supplier.id);
+          return shiftRow(r.data.supplier,esc(sent?shiftText('Order already sent today'):passed?shiftText('Cutoff passed'):shiftText('Order window open')),[r.data.time,needs.map(it=>it.name).join(', ')].filter(Boolean).join(' · '),sent?'positive':passed?'warn':'');
+        }).join('');
       }
       function calculate(){
         const currentMoves=moves;

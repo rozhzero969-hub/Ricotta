@@ -7178,3 +7178,92 @@ html.still .rr-rico-tile.on::after{animation-play-state:paused}
 .sel-pop-opt.on.kb{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 @media (hover:hover){.sel-pop-opt:not(.on):hover{background:var(--fill)}}
 .sel-pop-opt+.sel-pop-opt{margin-top:1px}
+/* Shift workspace tidy-up (Rozh, 2026-12-15: "the UI is so random"). Same fields, buttons, lists and
+   colours as the rest of the app. */
+.shift-sheet .sel-panel{background:var(--bg)}
+.shift-sheet header{background:var(--surface);border-bottom:.5px solid var(--line)}
+.shift-sheet header strong{font-size:1.0625rem;font-weight:650;letter-spacing:-.01em}
+.shift-sheet nav{background:var(--surface);border-inline-end:.5px solid var(--line);gap:2px;padding:12px 10px}
+.shift-sheet nav button{min-height:42px;padding:0 12px;border-radius:999px;font-size:.9375rem;font-weight:500;color:var(--ink)}
+.shift-sheet nav button svg{color:var(--ink-soft)}
+@media (hover:hover){.shift-sheet nav button:not([aria-pressed=true]):hover{background:var(--fill)}}
+.shift-sheet nav button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
+.shift-sheet nav button[aria-pressed=true] svg{color:#fff}
+.shift-body{background:var(--bg)}
+.shift-body h2{font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+.sh-hint{margin:4px 0 18px;font-size:.9375rem}
+.shift-fields{background:var(--surface);border-radius:20px;padding:18px;gap:14px 12px;box-shadow:0 0 0 .5px var(--line)}
+.shift-fields label{font-size:.8125rem;font-weight:600;color:var(--ink-soft);gap:6px}
+.shift-fields input:not([type=checkbox]),.shift-fields select,.sh-arrive input{height:46px;padding:0 14px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;outline:none;box-shadow:none;transition:box-shadow .15s}
+.shift-fields input:not([type=checkbox]):focus,.shift-fields select:focus,.sh-arrive input:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
+.shift-fields select{appearance:none;-webkit-appearance:none;padding-inline-end:38px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+html[dir=rtl] .shift-fields select{background-position:left 14px center}
+.shift-fields .sh-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:2px}
+.shift-fields .btn,.shift-body>[data-act=draft],.shift-job .btn,.shift-body output .btn{min-height:44px;height:auto;padding:0 20px;border-radius:999px;font-size:.9375rem;font-weight:600;white-space:nowrap}
+.shift-fields .btn.btn-primary,.shift-body>[data-act=draft],.shift-job .btn.btn-primary{background:var(--accent);color:#fff}
+.shift-fields [data-act]:not([data-act=reset],[data-act=camera],[data-act=dictate]){background:none}
+.shift-fields .btn.btn-primary[data-act]{background:var(--accent);color:#fff}
+.shift-fields .btn.sh-btn2,.shift-job .btn.sh-btn2,.shift-body output .btn{background:var(--fill);color:var(--ink)}
+.shift-body>[data-act=draft]{width:auto;display:flex;margin:14px 0 0 auto}
+.shift-body output{background:var(--surface);border-radius:20px;padding:6px 18px;box-shadow:0 0 0 .5px var(--line);margin-top:14px}
+.shift-body output:not(:has(>*)){padding:14px 18px;color:var(--ink-soft)}
+.shift-body output h3,.sh-list h3,.sh-list-title{margin:14px 0 4px;font-size:.75rem;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft)}
+.sh-list{grid-column:1/-1;border-top:.5px solid var(--line);margin-top:4px}
+.sh-list-title{grid-column:1/-1}
+.sh-result{padding:12px 0}
+.sh-result+.sh-result{border-top:.5px solid var(--line)}
+.sh-result strong{font-weight:600}
+.sh-result b{font-weight:650;font-variant-numeric:tabular-nums}
+.sh-stock{background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--ink);border-radius:16px;margin:12px 0}
+.sh-stock strong{color:var(--accent-ink,var(--accent))}
+.shift-job{background:var(--fill-soft,color-mix(in srgb,var(--fill) 50%,transparent));border:0;border-radius:16px;padding:14px;margin:0;gap:10px}
+.shift-job strong{font-weight:600}
+.sh-job-acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.sh-arrive{display:grid;gap:4px;font-size:.75rem;font-weight:600;color:var(--ink-soft);flex:1 1 140px;min-width:0}
+.sh-arrive input{width:100%;height:44px;background:var(--surface)}
+.sh-done{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent-ink,var(--accent));font-size:.8125rem;font-weight:600;margin-inline-end:auto}
+.shift-day span{min-width:48px;padding:9px 12px;font-weight:600}
+.shift-day input:checked+span{background:var(--accent)}
+@media (max-width:640px){
+  .shift-sheet nav{display:flex;grid-template-columns:none;overflow-x:auto;gap:6px;padding:8px 12px;max-height:none;border-inline-end:0;border-bottom:.5px solid var(--line);scrollbar-width:none}
+  .shift-sheet nav::-webkit-scrollbar{display:none}
+  .shift-sheet nav button{flex:none;flex-direction:row;min-height:36px;padding:0 14px;font-size:.875rem;gap:6px;background:var(--fill)}
+  .shift-sheet nav button svg{width:16px;height:16px}
+  .shift-fields{padding:14px;border-radius:18px}
+  .shift-fields .sh-acts{justify-content:stretch}.shift-fields .sh-acts .btn{flex:1 1 auto}
+  .shift-body>[data-act=draft]{width:100%;justify-content:center}
+  .shift-fields .sh-acts{grid-column:auto}
+  .shift-fields [data-act=reset]{grid-column:auto;grid-row:auto}
+}
+/* Rico bar, premium (Rozh, 2026-12-15: "something more exclusive"): a deep card with a slow glow when
+   Rico is on, graphite when he is off; glass buttons, white for the main one. */
+.rr-ricobar,.rr-edit .rr-ricobar{position:relative;overflow:hidden;isolation:isolate;border:0;border-radius:24px;padding:16px 18px;color:#fff;
+  background:linear-gradient(135deg,#1c1c1e,#2a2a2e);box-shadow:0 10px 30px -12px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.08)}
+.rr-ricobar.is-on{background:linear-gradient(135deg,#0b2f24 0%,#11493a 55%,#17624c 100%)}
+.rr-ricobar.is-practice{background:linear-gradient(135deg,#2b1f0a,#4a3510 60%,#5e4414)}
+.rr-aura{position:absolute;inset:-40%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s;
+  background:radial-gradient(closest-side at 22% 40%,rgba(80,220,160,.35),transparent),radial-gradient(closest-side at 78% 70%,rgba(110,170,255,.22),transparent)}
+.rr-ricobar.is-on .rr-aura{opacity:1;animation:rrAura 14s ease-in-out infinite alternate}
+.rr-ricobar.is-practice .rr-aura{opacity:.8;background:radial-gradient(closest-side at 25% 40%,rgba(255,190,80,.3),transparent)}
+@keyframes rrAura{0%{transform:translate(-4%,-3%) rotate(0deg)}100%{transform:translate(5%,4%) rotate(12deg)}}
+.rr-ricobar .rr-ov-rico{gap:12px}
+.rr-ricobar .rr-rico-tile{width:44px;height:44px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
+.rr-ricobar .rr-rico-tile .rico-mark{width:22px;height:22px;filter:grayscale(1) brightness(1.6);opacity:.4}
+.rr-ricobar.is-on .rr-rico-tile{background:rgba(255,255,255,.12)}
+.rr-ricobar.is-on .rr-rico-tile .rico-mark{filter:drop-shadow(0 0 8px rgba(120,255,190,.7));opacity:1}
+.rr-ricobar .rr-rico-tile.on::after{inset:-4px;border-color:rgba(140,255,200,.45)}
+.rr-ricobar .rr-rico-words b{color:#fff;font-size:1rem;font-weight:650;letter-spacing:-.01em}
+.rr-ricobar .rr-rico-words small{color:rgba(255,255,255,.6)}
+.rr-ricobar .rr-ctl{height:38px;padding:0 18px;border-radius:999px;font-weight:600;color:#fff;background:rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);transition:background .15s,transform .12s}
+@media (hover:hover){.rr-ricobar .rr-ctl:not(:disabled):hover{background:rgba(255,255,255,.2)}}
+.rr-ricobar .rr-ctl:active{transform:scale(.97)}
+.rr-ricobar .rr-ctl.go{background:#fff;color:#0b2f24;box-shadow:0 4px 14px -4px rgba(0,0,0,.4)}
+.rr-ricobar .rr-ctl.stop{color:#ffb4ae;background:rgba(255,80,70,.14)}
+.rr-ricobar .rr-ctl:disabled{opacity:.45;background:rgba(255,255,255,.08);color:#fff}
+.rr-ricobar .rr-ctl-note{color:rgba(255,255,255,.62)}
+.rr-ricobar .rr-ctl-note.warn,.rr-ricobar .rr-offline{color:#ffc98a}
+.rr-ricobar .rr-spin{border-color:rgba(255,255,255,.3);border-top-color:#fff}
+@media (prefers-reduced-motion:reduce){.rr-ricobar.is-on .rr-aura{animation:none}}
+html.still .rr-ricobar .rr-aura{animation-play-state:paused}
