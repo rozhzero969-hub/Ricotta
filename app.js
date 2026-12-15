@@ -2732,7 +2732,7 @@ function renderOrder(){
   const tabsHtml = `<div class="order-tabs-shell">
     <button class="tab-scroll tab-scroll-prev" id="orderTabsPrev" aria-label="${t('previousSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="order-tabs" id="orderTabs">${tabs.map(tb=>`
-      <button class="tab-pill ${state.orderTab===tb.id?'active':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?orderable.length:orderable.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
+      <button class="tab-pill ${state.orderTab===tb.id?'active':''}${tb.pinned?' pinned':''}" aria-pressed="${state.orderTab===tb.id}" data-ordertab="${esc(tb.id)}">${tb.pinned ? `<span class="tab-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(tb.label)}<span class="tab-count">${tb.id==='all'?orderable.length:orderable.filter(i=>(i.supplierId||'__none')===tb.id).length}</span></button>
     `).join('')}</div>
     <button class="tab-scroll tab-scroll-next" id="orderTabsNext" aria-label="${t('nextSuppliers')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>`;
@@ -2788,7 +2788,7 @@ function renderOrderResults(){
   }).join('');
 
   const pinnedHtml = pinned.length ? `<div class="supplier-group pinned-group">
-      <div class="supplier-head"><span class="supplier-heading-name">${esc(t('pinnedTitle'))}<span class="supplier-item-count">${pinned.length}</span></span></div>
+      <div class="supplier-head"><span class="supplier-heading-name"><span class="pin-head-ic" aria-hidden="true">${ICON_PIN}</span>${esc(t('pinnedTitle'))}<span class="supplier-item-count">${pinned.length}</span></span></div>
       <div class="supplier-items-grid">${pinned.map(i=>itemRowHtml(i, lastQty)).join('')}</div>
     </div>` : '';
   return groupHtml || pinnedHtml ? pinnedHtml + groupHtml : groupHtml;
@@ -2797,7 +2797,7 @@ function renderOrderResults(){
    under Pinned (not again in its supplier's group). */
 function itemRowHtml(i, lastQty, {qty = state.cart[i.id] || 0, unit = unitLabel(i.unit), pinned = state.pins.includes(i.id)} = {}){
   return `
-      <div class="item-row ${qty>0?'has-qty':''}${itemLowAlert(i) ? ' low-alert' : ''}" data-item-id="${esc(i.id)}">
+      <div class="item-row ${qty>0?'has-qty':''}${itemLowAlert(i) ? ' low-alert' : ''}${pinned ? ' pinned' : ''}" data-item-id="${esc(i.id)}">
         <div class="item-info">
           <div class="item-name">${pinned ? `<span class="item-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(i.name)}</div>
 

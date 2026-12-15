@@ -7236,34 +7236,36 @@ html[dir=rtl] .shift-fields select{background-position:left 14px center}
   .shift-fields .sh-acts{grid-column:auto}
   .shift-fields [data-act=reset]{grid-column:auto;grid-row:auto}
 }
-/* Rico bar, premium (Rozh, 2026-12-15: "something more exclusive"): a deep card with a slow glow when
-   Rico is on, graphite when he is off; glass buttons, white for the main one. */
-.rr-ricobar,.rr-edit .rr-ricobar{position:relative;overflow:hidden;isolation:isolate;border:0;border-radius:24px;padding:16px 18px;color:#fff;
-  background:linear-gradient(135deg,#1c1c1e,#2a2a2e);box-shadow:0 10px 30px -12px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.08)}
-.rr-ricobar.is-on{background:linear-gradient(135deg,#0b2f24 0%,#11493a 55%,#17624c 100%)}
-.rr-ricobar.is-practice{background:linear-gradient(135deg,#2b1f0a,#4a3510 60%,#5e4414)}
-.rr-aura{position:absolute;inset:-40%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s;
-  background:radial-gradient(closest-side at 22% 40%,rgba(80,220,160,.35),transparent),radial-gradient(closest-side at 78% 70%,rgba(110,170,255,.22),transparent)}
-.rr-ricobar.is-on .rr-aura{opacity:1;animation:rrAura 14s ease-in-out infinite alternate}
-.rr-ricobar.is-practice .rr-aura{opacity:.8;background:radial-gradient(closest-side at 25% 40%,rgba(255,190,80,.3),transparent)}
-@keyframes rrAura{0%{transform:translate(-4%,-3%) rotate(0deg)}100%{transform:translate(5%,4%) rotate(12deg)}}
+/* Rico bar, minimal premium (Rozh, 2026-12-15): a white card, Rico's mark in a thin ring, a small live
+   dot, a black main button and an outlined second one. Nothing loud. */
+.rr-ricobar,.rr-edit .rr-ricobar{border:0;border-radius:22px;padding:14px 16px;background:var(--surface);box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.04)}
+.rr-aura{display:none}
 .rr-ricobar .rr-ov-rico{gap:12px}
-.rr-ricobar .rr-rico-tile{width:44px;height:44px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
-.rr-ricobar .rr-rico-tile .rico-mark{width:22px;height:22px;filter:grayscale(1) brightness(1.6);opacity:.4}
-.rr-ricobar.is-on .rr-rico-tile{background:rgba(255,255,255,.12)}
-.rr-ricobar.is-on .rr-rico-tile .rico-mark{filter:drop-shadow(0 0 8px rgba(120,255,190,.7));opacity:1}
-.rr-ricobar .rr-rico-tile.on::after{inset:-4px;border-color:rgba(140,255,200,.45)}
-.rr-ricobar .rr-rico-words b{color:#fff;font-size:1rem;font-weight:650;letter-spacing:-.01em}
-.rr-ricobar .rr-rico-words small{color:rgba(255,255,255,.6)}
-.rr-ricobar .rr-ctl{height:38px;padding:0 18px;border-radius:999px;font-weight:600;color:#fff;background:rgba(255,255,255,.12);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);transition:background .15s,transform .12s}
-@media (hover:hover){.rr-ricobar .rr-ctl:not(:disabled):hover{background:rgba(255,255,255,.2)}}
+.rr-ricobar .rr-rico-tile{width:42px;height:42px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.rr-ricobar .rr-rico-tile.on{background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.rr-ricobar .rr-rico-tile::after{display:none}
+.rr-ricobar .rr-rico-tile .rico-mark{width:20px;height:20px}
+.rr-ricobar .rr-rico-words b{display:inline-flex;align-items:center;gap:7px;font-size:.9375rem;font-weight:600;letter-spacing:-.01em}
+.rr-ricobar .rr-rico-words b::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink-faint)}
+.rr-ricobar.is-on .rr-rico-words b::after{background:#30d158;box-shadow:0 0 0 3px color-mix(in srgb,#30d158 18%,transparent);animation:rrLive 2.4s ease-in-out infinite}
+.rr-ricobar.is-busy .rr-rico-words b::after{background:#0a84ff;box-shadow:0 0 0 3px color-mix(in srgb,#0a84ff 18%,transparent)}
+.rr-ricobar.is-practice .rr-rico-words b::after{background:#ff9f0a;box-shadow:0 0 0 3px color-mix(in srgb,#ff9f0a 18%,transparent)}
+@keyframes rrLive{50%{box-shadow:0 0 0 5px color-mix(in srgb,#30d158 8%,transparent)}}
+.rr-ricobar .rr-rico-words small{font-size:.8125rem;color:var(--ink-soft)}
+.rr-ricobar .rr-ctl{height:36px;padding:0 16px;border-radius:999px;font-size:.875rem;font-weight:600;color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);transition:background .15s,transform .12s}
+@media (hover:hover){.rr-ricobar .rr-ctl:not(:disabled):hover{background:var(--fill)}}
 .rr-ricobar .rr-ctl:active{transform:scale(.97)}
-.rr-ricobar .rr-ctl.go{background:#fff;color:#0b2f24;box-shadow:0 4px 14px -4px rgba(0,0,0,.4)}
-.rr-ricobar .rr-ctl.stop{color:#ffb4ae;background:rgba(255,80,70,.14)}
-.rr-ricobar .rr-ctl:disabled{opacity:.45;background:rgba(255,255,255,.08);color:#fff}
-.rr-ricobar .rr-ctl-note{color:rgba(255,255,255,.62)}
-.rr-ricobar .rr-ctl-note.warn,.rr-ricobar .rr-offline{color:#ffc98a}
-.rr-ricobar .rr-spin{border-color:rgba(255,255,255,.3);border-top-color:#fff}
-@media (prefers-reduced-motion:reduce){.rr-ricobar.is-on .rr-aura{animation:none}}
-html.still .rr-ricobar .rr-aura{animation-play-state:paused}
+.rr-ricobar .rr-ctl.go{background:var(--ink);color:var(--surface);box-shadow:none}
+.rr-ricobar .rr-ctl.stop{color:var(--red)}
+.rr-ricobar .rr-ctl:disabled{opacity:.45}
+@media (prefers-reduced-motion:reduce){.rr-ricobar.is-on .rr-rico-words b::after{animation:none}}
+html.still .rr-ricobar .rr-rico-words b::after{animation-play-state:paused}
+/* Pinned items and suppliers stand out (Rozh, 2026-12-15): a soft gold tint, a gold pin. */
+:root{--pin:#c98a00;--pin-bg:color-mix(in srgb,#ffc233 13%,var(--surface));--pin-line:color-mix(in srgb,#ffb000 38%,transparent)}
+html.dark{--pin:#ffcc4d;--pin-bg:color-mix(in srgb,#ffc233 12%,var(--surface));--pin-line:color-mix(in srgb,#ffc233 35%,transparent)}
+.item-pin,.tab-pill .tab-pin,.pin-head-ic{color:var(--pin)}
+.pin-head-ic{display:inline-flex;margin-inline-end:6px;vertical-align:-1px}.pin-head-ic svg{width:14px;height:14px}
+.item-row.pinned{background:var(--pin-bg);box-shadow:inset 0 0 0 1px var(--pin-line)}
+.item-row.pinned.has-qty{box-shadow:inset 0 0 0 1.5px var(--pin-line)}
+.tab-pill.pinned:not(.active){background:var(--pin-bg);box-shadow:inset 0 0 0 1px var(--pin-line)}
+.tab-pill.pinned.active .tab-pin{color:inherit}
