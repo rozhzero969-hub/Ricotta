@@ -6823,3 +6823,27 @@ html.dark #app .g-corner{background:none}
 @keyframes rpmRow{from{opacity:0;transform:translateY(-6px)}}
 @keyframes rpmRowUp{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){.rico-tools-menu.rico-plus-menu,.rico-plus-menu .rico-tools-list>*{animation:fadeIn .15s ease both!important}}
+/* The sidebar notch glides softly (2026-12-15): its own layer, and the tab words fade into their colour
+   while it arrives instead of switching at once. */
+@media (min-width:960px){
+  .bottomnav .nav-indicator{will-change:transform;contain:layout style}
+  .bottomnav .navbtn{transition:color .28s ease}
+  .bottomnav .navbtn svg{transition:color .28s ease,opacity .28s ease}
+}
+/* Someone else's chat, read only (2026-12-15): their photo, a short line and a quiet "Read only" chip;
+   the message box becomes one calm line with a lock. */
+#app .rico-viewing{display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:12px 14px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:none;font-weight:400}
+#app .rico-viewing .rv-av{width:36px;height:36px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--fill);color:var(--ink);font-weight:600}
+#app .rico-viewing .rv-av img{width:100%;height:100%;object-fit:cover}
+#app .rico-viewing .rv-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#app .rico-viewing .rv-tx strong{font-size:.9375rem;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .rico-viewing .rv-tx small{font-size:.8125rem;color:var(--ink-soft)}
+#app .rico-viewing .rv-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:var(--fill);color:var(--ink-soft);font-size:.75rem;font-weight:600}
+#app .rico-viewing .rv-chip svg{width:15px;height:15px}
+#app .rico-composer.rico-composer-viewing{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:12px 18px;border-radius:999px;background:var(--fill);border:0;box-shadow:none;color:var(--ink-soft);font-size:.875rem}
+#app .rico-composer-viewing svg{width:16px;height:16px;flex:none}
+/* Whose chats: a small round pill above the list. */
+.rico-who{display:flex;margin:2px 8px 8px}
+#app .rico-who .sel-btn,.rico-who .sel-btn{width:auto;max-width:100%;min-height:32px;height:32px;padding:0 12px;gap:8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.8125rem;font-weight:600}
+.rico-who .sel-btn i{width:6px;height:6px}
+.rd-who{margin:4px 14px 10px}

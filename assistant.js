@@ -162,7 +162,8 @@ function renderAssistant(){
   const thread = rico.messages.length
     ? rico.messages.map((m,i)=>ricoTimeDivider(rico.messages[i-1], m) + renderRicoMessage(m,i)).join('')
     : renderRicoIntro();
-  const viewing = rico.viewing ? `<div class="rico-viewing" role="status"><span>${esc(t('ricoReadOnly')(accountLabel(rico.viewing)))}</span></div>` : '';
+  // Someone else's chat (Rozh, 2026-12-15): a quiet card with their photo and an eye, nothing to press.
+  const viewing = rico.viewing ? `<div class="rico-viewing" role="status"><span class="rv-av" data-pav="${esc(rico.viewing)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(rico.viewing) : esc(accountLabel(rico.viewing).charAt(0))}</span><span class="rv-tx"><strong>${esc(t('ricoViewTitle')(accountLabel(rico.viewing)))}</strong><small>${esc(t('ricoViewSub'))}</small></span><span class="rv-chip">${ICON_EYE_RO}<span>${esc(t('ricoViewChip'))}</span></span></div>` : '';
   const empty = !rico.messages.length;
   return `<div class="rico-page${empty ? ' empty' : ''}"><div class="rico-main">${head}${viewing}<div class="rico-thread${rico.viewing ? ' read-only' : ''}" id="ricoThread" aria-live="polite">${thread}</div></div></div>`;
 }
@@ -202,22 +203,50 @@ function syncRicoTopbar(){
    beside it, a swipe back or Escape closes it. */
 const ICON_RD_SCHEDULED = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12.5" r="7.5"/><path d="M12 8.5v4.2l2.8 1.7"/><path d="M8.5 2.8h7"/></svg>`;
 /* Chats in the order the lists show them: pinned ones first (each group newest first). */
+/* Whose chats the lists show (Rozh, 2026-12-15): everyone's, only mine, or one person's. Only people who can
+   see other people's chats get the picker; it is kept on this device. */
+function ricoChatWho(){
+  const who = rico.chatWho ?? lget('ricoChatWho') ?? 'all';
+  if(who === 'all' || who === 'mine') return who;
+  return rico.chats?.some(c=>c.account === who) ? who : 'all';
+}
+function ricoChatsShown(){
+  const who = ricoChatWho(), list = rico.chats || [];
+  if(who === 'all') return list;
+  if(who === 'mine') return list.filter(c=>!c.account || c.account === state.account);
+  return list.filter(c=>c.account === who);
+}
+function ricoWhoPicker(cls){
+  const others = [...new Set((rico.chats || []).map(c=>c.account).filter(a=>a && a !== state.account))];
+  if(!others.length) return '';
+  const who = ricoChatWho(), opt = (v, label)=>`<option value="${esc(v)}"${who === v ? ' selected' : ''}>${esc(label)}</option>`;
+  return `<label class="rico-who ${cls}"><span class="sr-only">${esc(t('ricoChatWho'))}</span><select data-rico-who>${opt('all', t('ricoChatAll'))}${opt('mine', t('ricoChatMine'))}${others.map(a=>opt(a, accountLabel(a))).join('')}</select></label>`;
+}
+document.addEventListener('change', e=>{
+  const sel = e.target.closest?.('[data-rico-who]');
+  if(!sel) return;
+  rico.chatWho = sel.value; lset('ricoChatWho', sel.value === 'all' ? null : sel.value);
+  ricoRepaintChats();
+});
 function ricoChatGroups(list){ return {pinned:list.filter(c=>c.pinned), rest:list.filter(c=>!c.pinned)}; }
 const ICON_RD_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M17.6 3.9a1.9 1.9 0 0 1 2.7 2.7L12.6 14.3l-3.4.7.7-3.4Z"/></svg>`;
 const RD_RECENT = 12;
+const ICON_EYE_RO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
+const ICON_LOCK_RO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>`;
 function ricoDrawerRows(){
   if(!rico.chats) return rico.chatsFailed ? `<p class="rd-empty">${esc(t('loadFailed'))}</p>` : loadingLines(5);
   const q = (rico.drawerQuery || '').trim().toLocaleLowerCase();
-  const all = rico.chats.filter(c=>!q || String(c.title || '').toLocaleLowerCase().includes(q));
+  const all = ricoChatsShown().filter(c=>!q || String(c.title || '').toLocaleLowerCase().includes(q));
   const list = [...all.filter(c=>c.pinned), ...all.filter(c=>!c.pinned)].slice(0, q ? 60 : RD_RECENT + all.filter(c=>c.pinned).length);
-  if(!list.length) return `<p class="rd-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
+  const pick = q ? '' : ricoWhoPicker('rd-who');
+  if(!list.length) return pick + `<p class="rd-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
   const row = c=>{
     const on = c.id === rico.chatId || c.id === rico.viewedId, other = c.account && c.account !== state.account;
     return `<button type="button" class="rd-chat${on ? ' on' : ''}" data-side-open="${esc(c.id)}"${on ? ' aria-current="true"' : ''}><span dir="auto">${esc(c.title || t('ricoUntitled'))}</span>${other ? `<small>${esc(accountLabel(c.account))}</small>` : ''}</button>`;
   };
   const g = ricoChatGroups(list);
-  return (g.pinned.length ? `<div class="rd-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}${g.rest.length ? `<div class="rd-label">${esc(t('ricoChats'))}</div>` : ''}` : '')
-    + g.rest.map(row).join('') + (!q && rico.chats.length > RD_RECENT ? `<button type="button" class="rd-all" data-rd-all>${esc(t('inboxSeeAll')(rico.chats.length))}</button>` : '');
+  return pick + (g.pinned.length ? `<div class="rd-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}${g.rest.length ? `<div class="rd-label">${esc(t('ricoChats'))}</div>` : ''}` : '')
+    + g.rest.map(row).join('') + (!q && all.length > RD_RECENT ? `<button type="button" class="rd-all" data-rd-all>${esc(t('inboxSeeAll')(all.length))}</button>` : '');
 }
 /* The dimmed screen beside the open menu: a tap on it closes the menu. Put back if a redraw dropped it. */
 function ricoDrawerShade(app){
@@ -333,14 +362,15 @@ function ricoSideRows(){
   if(!rico.chats) return rico.chatsFailed ? `<p class="rico-side-empty">${esc(t('loadFailed'))}</p>` : loadingLines(4);
   const q = (rico.sideQuery || '').trim().toLocaleLowerCase();
   // Search looks through every chat, then the first 60 matches are shown.
-  const list = rico.chats.filter(c=>!q || String(c.title || '').toLocaleLowerCase().includes(q)).slice(0, 60);
-  if(!list.length) return `<p class="rico-side-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
+  const list = ricoChatsShown().filter(c=>!q || String(c.title || '').toLocaleLowerCase().includes(q)).slice(0, 60);
+  const pick = q ? '' : ricoWhoPicker('side-who');
+  if(!list.length) return pick + `<p class="rico-side-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
   const row = c=>{
     const on = c.id === rico.chatId || c.id === rico.viewedId, other = c.account && c.account !== state.account;
     return `<button type="button" class="rico-side-chat${on ? ' on' : ''}" data-side-open="${esc(c.id)}"${on ? ' aria-current="true"' : ''}><span dir="auto">${esc(c.title || t('ricoUntitled'))}</span>${other ? `<small>${esc(accountLabel(c.account))}</small>` : ''}</button>`;
   };
   const g = ricoChatGroups(list);
-  return (g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}` : '')
+  return pick + (g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}` : '')
     + (g.rest.length ? `<div class="rico-side-label">${esc(t('ricoChats'))}</div>${g.rest.map(row).join('')}` : '');
 }
 function renderRicoSide(){
@@ -1520,7 +1550,7 @@ function ricoDockComposer(down = false){
 }
 addEventListener('resize', ()=>{ if(state.view === 'assistant') ricoDockComposer(); });
 function renderRicoComposer(){
-  if(rico.viewing) return `<div class="rico-composer rico-composer-viewing"><button type="button" class="btn btn-primary" data-rico-mine>${esc(t('ricoBackToMine'))}</button></div>`;
+  if(rico.viewing) return `<div class="rico-composer rico-composer-viewing" role="note">${ICON_LOCK_RO}<span>${esc(t('ricoViewFoot')(accountLabel(rico.viewing)))}</span></div>`;
   return `<form class="rico-composer${rico.photo ? ' has-photo has-text' : ''}" id="ricoComposer" autocomplete="off">
     <button type="button" id="ricoJumpLatest" class="rico-jump-latest" aria-label="${esc(t('ricoJumpLatest'))}" title="${esc(t('ricoJumpLatest'))}" hidden><span aria-hidden="true">↓</span></button>
     ${ricoPhotoChip()}
@@ -1681,7 +1711,6 @@ function attachAssistantEvents(){
     ricoAsk(text, {...(photo ? {photo} : {}), ...(tools.length ? {tools} : {})});
   };
   document.getElementById('ricoNewBtn')?.addEventListener('click', ()=>ricoNewChat());
-  document.querySelectorAll('[data-rico-mine]').forEach(b=>b.onclick=()=>ricoNewChat());
   document.getElementById('ricoHistBtn')?.addEventListener('click', ()=>ricoOpenHistory());
   document.querySelectorAll('.rico-head [data-rico-settings-open]').forEach(b=>b.onclick = openRicoSettings);
   // The sidebar never touches the page or the focus, so it fills in even while someone is typing.

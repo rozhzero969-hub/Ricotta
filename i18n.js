@@ -1875,7 +1875,7 @@ Object.assign(T.en, {
   orderUndone:'Order taken back. It is in your draft again.', undoFailed:'It’s too late to undo this order.',
   pinItem:'Pin to top', unpinItem:'Unpin', pinnedTitle:'Pinned',
   itemNoteLabel:'Note for the supplier', itemNoteHint:'Goes into the WhatsApp message, e.g. “ripe, not soft”.', itemNoteEdit:'Note', recordNote:'Note',
-  ricoReadOnly:n=>n+'’s chat with Rico · read only', ricoBackToMine:'Back to my chat',
+  ricoReadOnly:n=>n+'’s chat with Rico · read only', ricoBackToMine:'Back to my chat', ricoChatWho:'Whose chats', ricoChatAll:'Everyone', ricoChatMine:'Only mine', ricoViewTitle:n=>n+'’s chat', ricoViewSub:'With Rico. You can read it, not reply.', ricoViewChip:'Read only', ricoViewFoot:n=>'Only '+n+' can write in this chat.',
   });
 Object.assign(T.ku, {
   darkLabel:'ڕووناک یان تاریک', darkHint:'خۆکار وەک ڕێکخستنی مۆبایلەکەت دەبێت.', darkOff:'ڕووناک', darkOn:'تاریک', darkAuto:'خۆکار',
@@ -1901,7 +1901,7 @@ Object.assign(T.ku, {
   orderUndone:'داواکارییەکە گەڕێندرایەوە. دیسان لە ڕەشنووسەکەتدایە.', undoFailed:'زۆر درەنگە بۆ گەڕاندنەوەی ئەم داواکارییە.',
   pinItem:"چەسپاندن لە سەرەوە", unpinItem:"لابردنی چەسپاندن", pinnedTitle:"چەسپێنراو",
   itemNoteLabel:'تێبینی بۆ دابینکەر', itemNoteHint:'دەچێتە ناو نامەی واتسئاپەکەوە، بۆ نموونە «پێگەیشتوو، نەرم نەبێت».', itemNoteEdit:'تێبینی', recordNote:'تێبینی',
-  ricoReadOnly:n=>'گفتوگۆی '+n+' لەگەڵ ریکۆ · تەنها خوێندنەوە', ricoBackToMine:'گەڕانەوە بۆ گفتوگۆکەی خۆم',
+  ricoReadOnly:n=>'گفتوگۆی '+n+' لەگەڵ ریکۆ · تەنها خوێندنەوە', ricoBackToMine:'گەڕانەوە بۆ گفتوگۆکەی خۆم', ricoChatWho:'گفتوگۆی کێ', ricoChatAll:'هەمووان', ricoChatMine:'تەنها هی خۆم', ricoViewTitle:n=>'گفتوگۆی '+n, ricoViewSub:'لەگەڵ ریکۆ. دەتوانیت بیخوێنیتەوە، نەک وەڵام بدەیتەوە.', ricoViewChip:'تەنها خوێندنەوە', ricoViewFoot:n=>'تەنها '+n+' دەتوانێت لەم گفتوگۆیەدا بنووسێت.',
   });
 Object.assign(T.ar, {
   darkLabel:'فاتح أو داكن', darkHint:'التلقائي يتبع إعداد هاتفك.', darkOff:'فاتح', darkOn:'داكن', darkAuto:'تلقائي',
@@ -1927,7 +1927,7 @@ Object.assign(T.ar, {
   orderUndone:'استُرجع الطلب. عاد إلى مسودتك.', undoFailed:'فات الأوان للتراجع عن هذا الطلب.',
   pinItem:'تثبيت في الأعلى', unpinItem:'إلغاء التثبيت', pinnedTitle:'المثبّتة',
   itemNoteLabel:'ملاحظة للمورّد', itemNoteHint:'تُضاف إلى رسالة واتساب، مثل «ناضجة، غير طرية».', itemNoteEdit:'ملاحظة', recordNote:'ملاحظة',
-  ricoReadOnly:n=>'محادثة '+n+' مع ريكو · للقراءة فقط', ricoBackToMine:'العودة إلى محادثتي',
+  ricoReadOnly:n=>'محادثة '+n+' مع ريكو · للقراءة فقط', ricoBackToMine:'العودة إلى محادثتي', ricoChatWho:'محادثات من', ricoChatAll:'الجميع', ricoChatMine:'محادثاتي فقط', ricoViewTitle:n=>'محادثة '+n, ricoViewSub:'مع ريكو. يمكنك قراءتها دون الرد.', ricoViewChip:'للقراءة فقط', ricoViewFoot:n=>'فقط '+n+' يمكنه الكتابة في هذه المحادثة.',
   });
 
 /* Order cut-offs and the month archive. */

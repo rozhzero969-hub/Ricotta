@@ -1164,7 +1164,8 @@ function setSidebarHidden(hide){
   if(fold){ const label = t(hide ? 'sideShow' : 'sideHide') + ' (' + sideKeysText() + ')'; fold.setAttribute('aria-label', t(hide ? 'sideShow' : 'sideHide')); fold.title = label; }
   // The notch follows the sidebar as it folds or opens, then settles on its tab.
   const ind = document.querySelector('.bottomnav .nav-indicator');
-  if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ placeNavIndicator({still:true}); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  // Light: only the notch's place is read each frame (not the whole bar's state), so folding stays smooth.
+  if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ notchFollow(); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
   setTimeout(()=>placeNavIndicator({still:true}), 460);
   macRailSync();
 }
@@ -1211,20 +1212,41 @@ function markActiveNav(){
 function barButtons(nav){ return [...nav.querySelectorAll(':scope > .navbtn')]; }
 const navNotch = {y:null, h:null};
 function notchGlide(ind, active, y0, h0, y1, h1){
-  // Liquid stretch (Rozh's pick, 2026-12-04): the notch first stretches to cover both tabs like a drop
-  // of water, then pulls in behind the new tab.
-  const at = (top, bottom)=>({transform:`translateY(${top}px)`, height:`${bottom - top}px`});
-  const lo = Math.min(y0, y1), hi = Math.max(y0 + h0, y1 + h1);
-  ind.getAnimations?.().forEach(a=>a.cancel());
-  // Softer (2026-12-04.3): rounded ends that never bulge, a gentle reach and a long, calm settle.
-  // Slower and softer (2026-12-08, Rozh): an easy start, a longer reach and a long glide in, so the stretch can be seen.
-  const far = Math.abs(y1 - y0), reach = Math.min(.42, .34 + far / 3000);
-  ind.animate?.([
-    {...at(y0, y0 + h0), easing:'cubic-bezier(.4,0,.6,1)'},
-    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.22,1,.36,1)'},
-    at(y1, y1 + h1)
-  ], {duration:Math.round(Math.min(900, 720 + far / 4))});
+  // Soft glide (Rozh, 2026-12-15): only the position moves (no height), so the browser's compositor runs it
+  // on its own and it stays smooth while the new page is drawn. It starts from wherever the notch is now,
+  // so a tap in the middle of a glide carries on from there instead of jumping back.
+  const running = ind.getAnimations?.() || [];
+  let from = y0;
+  if(running.length){ const m = getComputedStyle(ind).transform; if(m && m !== 'none') from = new globalThis.DOMMatrix(m).m42; running.forEach(a=>a.cancel()); }
+  const far = Math.abs(y1 - from);
+  ind.animate?.([{transform:`translateY(${from}px)`}, {transform:`translateY(${y1}px)`}],
+    {duration:Math.round(Math.min(520, 340 + far / 5)), easing:'cubic-bezier(.25,.9,.3,1)'});
 }
+/* While the sidebar folds or opens: the notch keeps to its tab, nothing else is done. */
+function notchFollow(){
+  const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator'), active = nav?.querySelector('.navbtn.active[data-view]');
+  if(!ind || !active || isPhoneLayout() || ind.getAnimations?.().length) return;
+  const y = active.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+  ind.style.setProperty('--iy', y + 'px'); ind.style.setProperty('--ih', active.offsetHeight + 'px');
+  navNotch.y = y; navNotch.h = active.offsetHeight;
+}
+/* The notch starts toward a tab the moment it is pressed (Rozh, 2026-12-15): the glide is already running
+   on its own before the new page is drawn, so it answers at once. A press that doesn't open the tab
+   (dragged away) glides back. */
+document.addEventListener('pointerdown', e=>{
+  const btn = e.button === 0 && e.target.closest?.('.bottomnav .navbtn[data-view]');
+  if(!btn || isPhoneLayout() || reducedMotion() || btn.classList.contains('active')) return;
+  const nav = btn.closest('.bottomnav'), ind = nav.querySelector('.nav-indicator');
+  if(!ind || navNotch.y == null || !btn.offsetWidth) return;
+  const y = btn.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop, h = btn.offsetHeight;
+  if(Math.abs(y - navNotch.y) < 2) return;
+  const was = navNotch.y, wasH = navNotch.h;
+  ind.style.setProperty('--iy', y + 'px'); ind.style.setProperty('--ih', h + 'px');
+  navNotch.y = y; navNotch.h = h;
+  notchGlide(ind, btn, was, wasH, y, h);
+  const view = btn.dataset.view;
+  setTimeout(()=>{ if(mainView(state.view) !== view) placeNavIndicator(); }, 700);
+}, true);
 function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
   if(!nav || !ind) return;
