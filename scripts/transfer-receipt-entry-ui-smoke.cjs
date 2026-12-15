@@ -1,5 +1,7 @@
 /* Uses the actual forms and a local fixture. No real receipts or transfers are sent. */
 const {chromium} = require('playwright');
+// A new Smart Transfer session first asks today or yesterday (Rozh, 2026-12-15); these checks work on today.
+const answerSession=async page=>{const today=page.locator('[data-tf-session="0"]');if(await today.count())await today.click();};
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
@@ -37,7 +39,7 @@ const date = '2026-11-22T12:00:00.000Z';
 const transfers = ids.map((id,i)=>({id, by:'rozha', status:'draft', source:'app', version:1,
   from:zones[0], to:zones[i+1], yesterday:i===1, createdAt:date, lines:[i===0
     ? {item:'Donuts', qty:10, unit:'piece'} : {item:'Potatoes', qty:5, unit:'کیلۆ'}]}));
-const queue = [], receiptSaves = [];
+const queue = [], receiptSaves = [], readPages = [];
 let flagNewWarning = false;
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -56,6 +58,7 @@ async function run(){
       let data = {ok:true}, status = 200;
       if(key === 'bootstrap') data = {account:'rozha',name:'Rozh',views,suppliers:[{id:'produce',name:'Produce'}],items:[{id:'p',supplierId:'produce',name:'Potatoes'}],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
       else if(key === 'auth/security') data = {required:false};
+      else if(key === 'transfers/read-page'){ readPages.push(req.postDataJSON()); data = {rows:[{written:'بطاطا ٥',item:'Potatoes',qty:5,unit:'kg'},{written:'شي غير واضح',item:null,qty:null,unit:null}]}; }
       else if(key === 'receipts-settings/rico') data = {online:true,launcher:{online:true}};
       else if(key === 'rico/watch') data = {ticket:'watch-fixture',expires:Date.now() + 60_000};
       else if(key === 'draft') data = {cart:{},revision:0};
@@ -118,7 +121,7 @@ async function run(){
     await page.locator('.stk-sheet').waitFor({state:'detached'});
     await page.evaluate(()=>goView('transfers'));
     await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');
+    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await page.locator('#tfItem0').fill('Donuts');
     const reserved = page.locator('#tfItem0List [role=option]');
     assert.equal(await reserved.getAttribute('aria-disabled'),'true');
@@ -153,7 +156,7 @@ async function run(){
     assert.equal(await page.locator('#'+chosenManual).getAttribute('aria-disabled'),'false');
     await manualItem.fill('Fixture unmeasured');
     assert.equal(await page.locator('#tfItem0List [role=option]').filter({has:page.getByText('Fixture unmeasured',{exact:true})}).count(),0,'an unknown source quantity is not listed as measured zero in regular Transfers');
-    await page.locator('[data-tf-mode=smart]').click();
+    await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     const smartCheck = page.locator('#tfSmartEntry');
     await smartCheck.fill('Fixture barley');
     const emptySmart = page.locator('#tfSmartMatches [role=option]').filter({has:page.getByText('Fixture barley',{exact:true})});
@@ -372,9 +375,9 @@ async function run(){
     assert.equal(queue.length,3);
     assert.equal(queue[1].yesterday,false);
     assert.equal(queue[2].yesterday,true);
-    await page.locator('[data-tf-mode=smart]').click();
+    await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');
+    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await page.locator('#tfYestLabel').click();
     await page.keyboard.press('Alt+y');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the label and the former shortcut cannot turn it on');
@@ -399,12 +402,12 @@ async function run(){
     await page.locator('[data-tf-mode=manual]').click();
     assert.equal(await page.locator('#tfTo').inputValue(),'');
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
-    await page.locator('[data-tf-mode=smart]').click();
+    await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'true','Manual did not clear the Smart preference');
     await page.locator('#tfYest').click();
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false','the explicit switch turns it off');
     await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');
+    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await entry.fill('/he');
     await entry.press('Tab');
     assert.equal(await entry.inputValue(),'/help');
@@ -412,6 +415,24 @@ async function run(){
     await page.locator('.tf-command-help').getByText('/yesterday',{exact:true}).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.tf-command-help').waitFor({state:'detached'});
+    // Written pages (Rozh, 2026-12-15): a zone's photo shows beside the form, moves and zooms, and Rico's reading fills the box.
+    await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=600;c.height=900;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,900);g.fillStyle='#123';g.font='40px sans-serif';g.fillText('بطاطا ٥',200,200);
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));await tpAdd('Kitchen',[new File([blob],'page.jpg',{type:'image/jpeg'})]);});
+    await page.locator('#tfPaper:not([hidden]) .tp-stage img').waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('tp-on')),true,'the page sits beside the form on a computer');
+    const before = await page.locator('#tfPaper .tp-stage img').evaluate(el=>el.style.transform);
+    await page.locator('#tfPaper [data-tp-z="1"]').click();
+    assert.notEqual(await page.locator('#tfPaper .tp-stage img').evaluate(el=>el.style.transform),before,'zoom in changes the view');
+    const st = await page.locator('#tfPaper .tp-stage').boundingBox();
+    await page.mouse.move(st.x+st.width/2,st.y+st.height/2);await page.mouse.down();await page.mouse.move(st.x+st.width/2+50,st.y+st.height/2+40,{steps:3});await page.mouse.up();
+    await page.locator('#tfPaper [data-tp-read]').click();
+    await page.locator('#tfPaper .tp-next').waitFor();
+    assert.equal(readPages.length,1);assert.equal(readPages[0].zone,'Kitchen');assert.ok(readPages[0].photo.startsWith('/9j/'));assert.ok(readPages[0].items.includes('Potatoes'));
+    await page.locator('#tfPaper .tp-next [data-tp-use]').click();
+    assert.equal(await entry.inputValue(),'Potatoes 5 kg');
+    await entry.fill('');
+    await page.locator('#tfPaper [data-tp-hide]').click();
+    await page.locator('#tfPaper').waitFor({state:'hidden'});
     await entry.fill('Yamama Pomegranate Molasses ha');
     await page.locator('[data-tf-command-guide]').click();
     await page.locator('.tf-command-help').getByText('/draft', {exact:true}).waitFor();

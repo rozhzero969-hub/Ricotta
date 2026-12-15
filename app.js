@@ -520,7 +520,7 @@ function liveChanged(kinds, reset){
   if(moved('draft')) syncSharedDraft();
   if(moved('devices')) checkCommands();
   if(moved('admin') && state.view === 'admin' && isRozha()) ['security','problems'].forEach(k=>adminFetch(k, true));
-  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } }
+  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } if(typeof messagesLoad === 'function') messagesLoad(); }
   // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
@@ -657,7 +657,7 @@ function applyData(d){
   ricoSetInbox(d.inbox || []);
   paintStreakChip(false);
   // Notes pinned on this screen and order requests waiting for this person (rico-people.js).
-  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); setTimeout(orderLinkOpen, 400); }
+  if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); setTimeout(orderLinkOpen, 400); } if(typeof messagesLoad === 'function') messagesLoad();
 }
 /* Keeps the saved session's name current, so an offline start shows the
    right person. */
@@ -1059,7 +1059,7 @@ function render(){
   syncRicoSide();   // Rico's own sidebar sits in the shell, beside the app's (never inside the sliding page)
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
-  attach();
+  attach(); if(typeof tfPaperSync === 'function') tfPaperSync();
   if(keepReportFocus) document.getElementById('reportOpen')?.focus({preventScroll:true});
   rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
@@ -1164,7 +1164,8 @@ function setSidebarHidden(hide){
   if(fold){ const label = t(hide ? 'sideShow' : 'sideHide') + ' (' + sideKeysText() + ')'; fold.setAttribute('aria-label', t(hide ? 'sideShow' : 'sideHide')); fold.title = label; }
   // The notch follows the sidebar as it folds or opens, then settles on its tab.
   const ind = document.querySelector('.bottomnav .nav-indicator');
-  if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ placeNavIndicator({still:true}); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  // Light: only the notch's place is read each frame (not the whole bar's state), so folding stays smooth.
+  if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ notchFollow(); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
   setTimeout(()=>placeNavIndicator({still:true}), 460);
   macRailSync();
 }
@@ -1211,20 +1212,41 @@ function markActiveNav(){
 function barButtons(nav){ return [...nav.querySelectorAll(':scope > .navbtn')]; }
 const navNotch = {y:null, h:null};
 function notchGlide(ind, active, y0, h0, y1, h1){
-  // Liquid stretch (Rozh's pick, 2026-12-04): the notch first stretches to cover both tabs like a drop
-  // of water, then pulls in behind the new tab.
-  const at = (top, bottom)=>({transform:`translateY(${top}px)`, height:`${bottom - top}px`});
-  const lo = Math.min(y0, y1), hi = Math.max(y0 + h0, y1 + h1);
-  ind.getAnimations?.().forEach(a=>a.cancel());
-  // Softer (2026-12-04.3): rounded ends that never bulge, a gentle reach and a long, calm settle.
-  // Slower and softer (2026-12-08, Rozh): an easy start, a longer reach and a long glide in, so the stretch can be seen.
-  const far = Math.abs(y1 - y0), reach = Math.min(.42, .34 + far / 3000);
-  ind.animate?.([
-    {...at(y0, y0 + h0), easing:'cubic-bezier(.4,0,.6,1)'},
-    {...at(lo, hi), offset:reach, easing:'cubic-bezier(.22,1,.36,1)'},
-    at(y1, y1 + h1)
-  ], {duration:Math.round(Math.min(900, 720 + far / 4))});
+  // Soft glide (Rozh, 2026-12-15): only the position moves (no height), so the browser's compositor runs it
+  // on its own and it stays smooth while the new page is drawn. It starts from wherever the notch is now,
+  // so a tap in the middle of a glide carries on from there instead of jumping back.
+  const running = ind.getAnimations?.() || [];
+  let from = y0;
+  if(running.length){ const m = getComputedStyle(ind).transform; if(m && m !== 'none') from = new globalThis.DOMMatrix(m).m42; running.forEach(a=>a.cancel()); }
+  const far = Math.abs(y1 - from);
+  ind.animate?.([{transform:`translateY(${from}px)`}, {transform:`translateY(${y1}px)`}],
+    {duration:Math.round(Math.min(520, 340 + far / 5)), easing:'cubic-bezier(.25,.9,.3,1)'});
 }
+/* While the sidebar folds or opens: the notch keeps to its tab, nothing else is done. */
+function notchFollow(){
+  const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator'), active = nav?.querySelector('.navbtn.active[data-view]');
+  if(!ind || !active || isPhoneLayout() || ind.getAnimations?.().length) return;
+  const y = active.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+  ind.style.setProperty('--iy', y + 'px'); ind.style.setProperty('--ih', active.offsetHeight + 'px');
+  navNotch.y = y; navNotch.h = active.offsetHeight;
+}
+/* The notch starts toward a tab the moment it is pressed (Rozh, 2026-12-15): the glide is already running
+   on its own before the new page is drawn, so it answers at once. A press that doesn't open the tab
+   (dragged away) glides back. */
+document.addEventListener('pointerdown', e=>{
+  const btn = e.button === 0 && e.target.closest?.('.bottomnav .navbtn[data-view]');
+  if(!btn || isPhoneLayout() || reducedMotion() || btn.classList.contains('active')) return;
+  const nav = btn.closest('.bottomnav'), ind = nav.querySelector('.nav-indicator');
+  if(!ind || navNotch.y == null || !btn.offsetWidth) return;
+  const y = btn.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop, h = btn.offsetHeight;
+  if(Math.abs(y - navNotch.y) < 2) return;
+  const was = navNotch.y, wasH = navNotch.h;
+  ind.style.setProperty('--iy', y + 'px'); ind.style.setProperty('--ih', h + 'px');
+  navNotch.y = y; navNotch.h = h;
+  notchGlide(ind, btn, was, wasH, y, h);
+  const view = btn.dataset.view;
+  setTimeout(()=>{ if(mainView(state.view) !== view) placeNavIndicator(); }, 700);
+}, true);
 function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
   if(!nav || !ind) return;
@@ -1496,6 +1518,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
   if(recipeView(state.view) && view!==state.view && recipeBook.dirty){peek?.layer.remove();recipeLeave().then(ok=>{if(ok)goView(view);});return;}
   if(recipeView(state.view) && view!==state.view) recipeBook.page = recipeBook.editing ? recipeBook.page : 'list';
   closeLangMenu();setMoreOpen(false);
+  if(view === 'assistant' && typeof ricoMiniClose === 'function') ricoMiniClose(true);
   if(!view || view === state.view || !canOpen(view)){ peek?.layer.remove(); return; }
   if(view !== 'admin') state.adminPage = null;
   endGlide();
@@ -2192,16 +2215,14 @@ function renderRecipeWordmark(){
 const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
 function renderTopbar(){
   return `
-  <header class="topbar">
+  <header class="topbar${state.account === 'ahmad' ? '' : ' tb-one'}">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : `<div class="topbar-lead tb-glass">
-      ${renderFxChip()}
-      ${renderStreakChip()}
-    </div>`}
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : ''}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
+      ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>
@@ -2210,6 +2231,22 @@ function renderTopbar(){
 /* The account sheet: who is signed in, the language, Settings, the privacy
    policy and Sign Out, as grouped rows like the iPhone's own account page. */
 function privacyHref(){ return 'privacy.html#' + state.lang; }
+/* The account menu hangs from your photo in the top bar and drops down, its rows arriving one by one
+   (Rozh picked option C, 2026-12-15). Without the photo in view it stays a normal sheet. */
+function anchorAccountMenu(wrap){
+  const btn = document.getElementById('accountBtn'), panel = wrap.querySelector('.sel-panel');
+  const r = btn?.getBoundingClientRect();
+  if(!r || !r.width || r.bottom < 0 || r.top > innerHeight / 2) return;
+  wrap.classList.add('acct-pop');
+  const rtl = document.documentElement.dir === 'rtl', gap = 10, edge = 12;
+  const width = Math.min(340, innerWidth - edge * 2);
+  // Line the menu's edge up with the photo's edge, kept inside the screen.
+  const left = rtl ? Math.max(edge, Math.min(r.left, innerWidth - edge - width)) : Math.max(edge, Math.min(r.right - width, innerWidth - edge - width));
+  const top = r.bottom + gap;
+  Object.assign(panel.style, {left:left + 'px', top:top + 'px', width:width + 'px', maxHeight:`calc(100dvh - ${Math.round(top) + edge}px)`,
+    transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px -${gap + Math.round(r.height / 2)}px`});
+  panel.querySelectorAll(':scope > .account-head, :scope > .sheet-group > .sheet-row, :scope > .sheet-group:last-child').forEach((row, i)=>row.style.setProperty('--i', i));
+}
 function openAccountSheet(){
   const chevron = `<i class="sheet-chevron" aria-hidden="true"></i>`;
   const sheet = openKitchenSheet('account-sheet', `
@@ -2224,6 +2261,7 @@ function openAccountSheet(){
     </div>
     <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(t('logout'))}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
   const el = sheet.el;
+  anchorAccountMenu(el);
   el.querySelector('#olOpen')?.addEventListener('click', ()=>{ sheet.close(); pasteOrderLink(); });
   el.querySelector('#teamOpen').onclick = ()=>{ sheet.close(); openTeam(); };
   el.querySelector('#langBtn').onclick = ()=>{ sheet.close(); openLangMenu(document.getElementById('accountBtn')); };
@@ -2287,7 +2325,8 @@ function attachShellEvents(){
   document.getElementById('accountBtn').onclick = openAccountSheet;
   const ricoBtn = document.getElementById('ricoTopBtn');
   if(ricoBtn){
-    ricoBtn.onclick = ()=>goView('assistant');
+    // From another screen: a small chat over it, so you can keep working (2026-12-15). Rico's page: as before.
+    ricoBtn.onclick = ()=>{ if(state.view !== 'assistant' && typeof ricoMiniOpen === 'function') ricoMiniOpen(); else goView('assistant'); };
     ricoBtn.addEventListener('animationend', e=>{ if(e.target === ricoBtn) ricoBtn.classList.remove('reacting'); });
   }
   const streakChip=document.getElementById('streakChip');if(streakChip)streakChip.onclick = openStreakSheet;

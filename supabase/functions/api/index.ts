@@ -1,3 +1,6 @@
+import { readTransferPage } from "./transfer-pages.ts";
+import { appStep } from "./rico-app.ts";
+import { messagesRoute } from "./messages.ts";
 import { shiftRoute } from "./rico-shift-records.ts";
 import { peopleRoute } from "./rico-people.ts";
 import { phoneRoute } from "./phone-link.ts";
@@ -1152,7 +1155,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
     if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "transfers/read-page" || path === "receipt-papers" || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
@@ -1212,13 +1215,29 @@ Deno.serve(async (req) => {
       const r = await askSync(db, s.account);
       return r.error ? json({ error: r.error, helper: r.helper }, 409) : json(r.helper);
     }
-    if (path === "receipts" || path === "receipts-settings" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/")) {
+    if (path === "receipts" || path === "receipts-settings" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/") || path === "receipt-papers" || path.startsWith("receipt-papers/")) {
       if (!can(s, "receipts")) return fail("forbidden", 403);
       return (await receiptsRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }
     // People reach each other through Rico: messages and order requests (rico-people.ts).
     // Order links: only accounts with the Order screen make or open them.
     if ((path === "order-links" || path.startsWith("order-links/")) && !can(s, "order")) return fail("forbidden", 403);
+    // A zone's handwritten page, read by the AI as suggestions for Smart Transfer (transfer-pages.ts).
+    if (M === "POST" && path === "transfers/read-page") {
+      if (!can(s, "transfers")) return fail("forbidden", 403);
+      const limited = await requestLimit([`account:${s.account}:read-page`], [40]); if (limited) return limited;
+      const out = await readTransferPage(db, b);
+      return "error" in out ? fail(out.error, out.status) : json(out);
+    }
+    // Rico working the app for the person: one next step from what is on their screen (rico-app.ts).
+    if (M === "POST" && path === "assistant/app-step") {
+      const limited = await requestLimit([`account:${s.account}:app-step`], [240]); if (limited) return limited;
+      const out = await appStep(db, b);
+      return "error" in out ? fail(out.error, out.status) : json(out);
+    }
+    if (path === "messages" || path.startsWith("messages/")) {
+      return (await messagesRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
+    }
     if (path === "screen-notes" || path.startsWith("screen-notes/") || path === "order-requests" || path.startsWith("order-requests/") || path === "order-links" || path.startsWith("order-links/")) {
       return (await peopleRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
     }
@@ -1531,6 +1550,20 @@ Deno.serve(async (req) => {
     // Settings are the account's own: both of its phones share them.
     // Profiles (2026-12-11): everyone's name and photo version, for the avatars shown across the app.
     if (M === "GET" && path === "people") return json(await readPeople());
+    // Rico is on the team too (2026-12-15): his recent work is what he did in Ricotta Restaurant for people.
+    if (M === "GET" && path === "people/rico/summary") {
+      const recent = async (kind: string, query: any, column: string) => {
+        const { data, error } = await query.order(column, { ascending: false }).limit(8);
+        if (error) throw error;
+        return data.filter((row: any) => row[column]).map((row: any) => ({ kind, at: row[column], for: row.created_by ?? null }));
+      };
+      const [receipts, transfers] = await Promise.all([
+        can(s,"receipts") ? recent("RicoReceipt", app("rr_receipts").select("saved_at,created_by").eq("status","saved").eq("mode","real"), "saved_at") : [],
+        can(s,"transfers") ? recent("RicoTransfer", app("rr_transfers").select("moved_at,created_by").eq("status","moved").eq("mode","real"), "moved_at") : [],
+      ]);
+      const tasks = [...receipts, ...transfers].sort((a,b) => Date.parse(b.at)-Date.parse(a.at)).slice(0,8);
+      return json({ role: null, seconds: 0, since: null, tasks });
+    }
     const profile = /^people\/(rozha|yunis|ahmad)\/summary$/.exec(path);
     if (M === "GET" && profile) {
       const who = profile[1];

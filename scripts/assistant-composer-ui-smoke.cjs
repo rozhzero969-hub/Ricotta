@@ -172,6 +172,7 @@ async function run(){
       await page.locator('#splash').waitFor({state:'detached'});
       const rico = page.locator('#ricoTopBtn');
       await rico.click();
+      if(await page.locator('#ricoMini [data-rm-full]').count()) await page.locator('#ricoMini [data-rm-full]').click();
       await checkRicoPromptLayout(page,phone);
       assert.deepEqual(await page.evaluate(()=>{
         const previous=rico.inbox;

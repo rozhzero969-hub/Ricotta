@@ -12,7 +12,8 @@ export function approvedByPerson(x) {
 
 /* What a receipt says: everything that is typed into Ricotta Restaurant. */
 const receiptSig = (r) => JSON.stringify([flat(r.supplier), String(r.invoice ?? ""), flat(r.zone), r.currency, r.currency === "USD" ? Number(r.rate) : null,
-  r.currency === "USD" ? null : Number(r.delivery) || 0, (r.lines ?? []).map((l) => [flat(l.item), flat(l.unit), Number(l.qty), Number(l.cost)])]);
+  r.currency === "USD" ? null : Number(r.delivery) || 0, (r.lines ?? []).map((l) => [flat(l.item), flat(l.unit), Number(l.qty), Number(l.cost)]),
+  r.paper ? String(r.paperAt ?? "") : null]);
 const transferSig = (t) => JSON.stringify([flat(t.from), flat(t.to), !!t.yesterday, t.forDay ?? null,
   (t.lines ?? []).map((l) => [flat(l.item), flat(l.unit), Number(l.qty)])]);
 /* The approved one is exactly the one Rico filled in and photographed. */

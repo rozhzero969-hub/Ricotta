@@ -1,0 +1,291 @@
+/* Written pages for transfers (Rozh, 2026-12-15).
+   The kitchen writes what each zone needs on paper. Before transferring, Rozh adds a photo of each zone's
+   page; while she transfers to a zone, its page is shown beside the form (under it on a phone), and she can
+   zoom and move around in it freely. "Read the page" asks Rico to read the handwriting (Arabic or Sorani)
+   and match it to stock items: the matches are only suggestions, and the next one not added yet can be
+   put into Smart Transfer with one tap. The photos stay on this device (IndexedDB) and are removed after
+   3 days; a photo leaves the device only when "Read the page" is tapped. */
+const TP_DB = 'ricotta-transfer-pages', TP_KEEP_DAYS = 3;
+const tp = {ready:false, pages:[], urls:new Map(), zone:null, index:0, open:true, small:false, view:new Map(), reading:new Set(), hidden:false};
+let tpDbP = null;
+function tpDb(){
+  tpDbP ??= new Promise(done=>{
+    try{
+      const q = indexedDB.open(TP_DB, 1);
+      q.onupgradeneeded = ()=>q.result.createObjectStore('pages', {keyPath:'id'});
+      q.onsuccess = ()=>done(q.result); q.onerror = q.onblocked = ()=>done(null);
+    }catch{ done(null); }
+  });
+  return tpDbP;
+}
+async function tpTx(mode, fn){
+  const db = await tpDb(); if(!db) return null;
+  return new Promise(done=>{
+    try{
+      const tx = db.transaction('pages', mode), store = tx.objectStore('pages');
+      let out = null; const req = fn(store); if(req) req.onsuccess = ()=>{ out = req.result; };
+      tx.oncomplete = ()=>done(out); tx.onerror = tx.onabort = ()=>done(null);
+    }catch{ done(null); }
+  });
+}
+async function tpLoad(){
+  if(tp.ready || !state.account) return;
+  tp.ready = true;
+  const all = (await tpTx('readonly', s=>s.getAll())) || [];
+  const cut = Date.now() - TP_KEEP_DAYS * 86_400_000;
+  const old = all.filter(p=>p.at < cut);
+  if(old.length) tpTx('readwrite', s=>{ old.forEach(p=>s.delete(p.id)); });
+  tp.pages = all.filter(p=>p.at >= cut).sort((a, b)=>a.at - b.at);
+  tfPaperSync();
+}
+const tpMine = ()=>tp.pages.filter(p=>p.account === state.account);
+const tpFor = zone=>tpMine().filter(p=>p.zone === zone);
+function tpUrl(p){
+  if(!tp.urls.has(p.id)) tp.urls.set(p.id, URL.createObjectURL(p.blob));
+  return tp.urls.get(p.id);
+}
+function tpForget(p){ const u = tp.urls.get(p.id); if(u) URL.revokeObjectURL(u); tp.urls.delete(p.id); tp.view.delete(p.id); }
+
+/* A photo as a JPEG no longer than `side` pixels, upright. */
+async function tpJpeg(src, side, quality){
+  const bmp = await globalThis.createImageBitmap(src, {imageOrientation:'from-image'});
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  return new Promise(done=>c.toBlob(done, 'image/jpeg', quality));
+}
+async function tpRotate(p){
+  const bmp = await globalThis.createImageBitmap(p.blob);
+  const c = document.createElement('canvas'); c.width = bmp.height; c.height = bmp.width;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(bmp, 0, 0); bmp.close?.();
+  const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .88));
+  if(!blob) return;
+  tpForget(p); p.blob = blob; p.read = null;
+  await tpTx('readwrite', s=>s.put(p));
+  tfPaperSync(true);
+}
+async function tpAdd(zone, files){
+  for(const file of files){
+    if(!file?.type?.startsWith('image/')) continue;
+    let blob = null;
+    try{ blob = await tpJpeg(file, 2600, .88); }catch(e){ console.error('page photo failed', e); }
+    if(!blob){ toast(t('tpPhotoFailed'), 'error'); continue; }
+    const p = {id:crypto.randomUUID(), account:state.account, zone, blob, at:Date.now(), read:null};
+    await tpTx('readwrite', s=>s.put(p));
+    tp.pages.push(p);
+  }
+  tp.hidden = false; tp.small = false;
+  if(tf?.data && tfFind(tf.id)?.to === zone){ tp.zone = zone; tp.index = tpFor(zone).length - 1; }
+  tfPaperSync(true);
+}
+async function tpRemove(p){
+  await tpTx('readwrite', s=>s.delete(p.id));
+  tpForget(p); tp.pages = tp.pages.filter(x=>x.id !== p.id);
+  tp.index = Math.max(0, Math.min(tp.index, tpFor(tp.zone).length - 1));
+  tfPaperSync(true);
+}
+function tpPickFiles(zone){
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
+  input.onchange = ()=>{ if(input.files?.length) tpAdd(zone, [...input.files]); };
+  input.click();
+}
+
+/* ---------- Every zone's pages, added before starting ---------- */
+function tpZones(){ return TF().zonesOf(tf.data.catalog).filter(z=>z !== 'Main Storage'); }
+function openTransferPages(){
+  if(!tf?.data) return;
+  const paint = ()=>tpZones().map(z=>{
+    const list = tpFor(z);
+    return `<div class="tp-zone"><div class="tp-zone-head"><b dir="auto">${esc(z)}</b><small>${esc(list.length ? t('tpPages')(list.length) : t('tpNoPage'))}</small>
+      <button type="button" class="btn btn-ghost tp-add" data-tp-add="${esc(z)}">${ICON_PLUS}<span>${esc(t('tpAdd'))}</span></button></div>
+      ${list.length ? `<div class="tp-thumbs">${list.map(p=>`<span class="tp-thumb"><img src="${esc(tpUrl(p))}" alt="" draggable="false"><button type="button" data-tp-del="${esc(p.id)}" aria-label="${esc(t('tpRemove'))}">×</button></span>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const {el} = openKitchenSheet('tp-sheet', `<div class="sel-title">${esc(t('tpTitle'))}</div><p class="notif-sub">${esc(t('tpIntro'))}</p><div class="tp-zones">${paint()}</div>`, t('tpTitle'));
+  const bind = ()=>{
+    el.querySelectorAll('[data-tp-add]').forEach(b=>b.onclick = ()=>tpPickFiles(b.dataset.tpAdd));
+    el.querySelectorAll('[data-tp-del]').forEach(b=>b.onclick = ()=>{ const p = tp.pages.find(x=>x.id === b.dataset.tpDel); if(p) tpRemove(p); });
+  };
+  bind();
+  tp.repaintSheet = ()=>{ if(!el.isConnected){ tp.repaintSheet = null; return; } el.querySelector('.tp-zones').innerHTML = paint(); bind(); };
+}
+
+/* ---------- The page beside the form ---------- */
+const tpWide = ()=>matchMedia('(min-width:1000px)').matches;
+function tpEl(){
+  let el = document.getElementById('tfPaper');
+  if(el) return el;
+  el = document.createElement('aside');
+  el.id = 'tfPaper'; el.className = 'tp-dock'; el.hidden = true;
+  el.setAttribute('aria-label', t('tpTitle'));
+  document.body.appendChild(el);
+  return el;
+}
+/* Called after every screen draw: shows, hides or updates the page for the zone being transferred to. */
+function tfPaperSync(force = false){
+  const el = document.getElementById('tfPaper');
+  const r = state.view === 'transfers' && tf?.data && tf.page === 'edit' && tf.smartMode ? tfFind(tf.id) : null;
+  if(!tp.ready && state.account && r){ tpLoad(); }
+  const zone = r?.to || '';
+  const list = zone ? tpFor(zone) : [];
+  const on = !!(r && list.length && !tp.hidden);
+  document.documentElement.classList.toggle('tp-on', on && tpWide() && !tp.small);
+  document.documentElement.classList.toggle('tp-on-phone', on && !tpWide());
+  tp.repaintSheet?.();
+  if(!on){ if(el) el.hidden = true; tpUpdateButton(r); return; }
+  const dock = tpEl();
+  if(zone !== tp.zone){ tp.zone = zone; tp.index = 0; force = true; }
+  tp.index = Math.min(tp.index, list.length - 1);
+  const page = list[tp.index];
+  dock.hidden = false;
+  dock.classList.toggle('small', tp.small);
+  if(force || dock.dataset.page !== page.id || dock.dataset.lang !== state.lang){ tpDraw(dock, page, list, r); }
+  else tpPaintRead(dock, page, r);
+  tpUpdateButton(r);
+}
+function tpUpdateButton(r){
+  const b = document.querySelector('[data-tp-open]');
+  if(!b) return;
+  const n = r?.to ? tpFor(r.to).length : 0;
+  b.classList.toggle('has', n > 0);
+}
+const TP_ICONS = {
+  minus:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  fit:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  rotate:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  down:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+  x:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+function tpDraw(dock, page, list, r){
+  dock.dataset.page = page.id; dock.dataset.lang = state.lang;
+  const btn = (k, label, attr)=>`<button type="button" class="tp-btn" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${TP_ICONS[k]}</button>`;
+  dock.innerHTML = `<header class="tp-head">
+      <button type="button" class="tp-title" data-tp-small aria-expanded="${!tp.small}"><b dir="auto">${esc(page.zone)}</b><small>${esc(list.length > 1 ? t('tpPageOf')(tp.index + 1, list.length) : t('tpWritten'))}</small>${tp.small ? TP_ICONS.up : TP_ICONS.down}</button>
+      <span class="tp-tools">${list.length > 1 ? `${btn('up', t('tpPrev'), 'data-tp-prev')}${btn('down', t('tpNext'), 'data-tp-next')}` : ''}${btn('rotate', t('tpRotate'), 'data-tp-rotate')}${btn('x', t('tpHide'), 'data-tp-hide')}</span>
+    </header>
+    <div class="tp-stage" tabindex="0" aria-label="${esc(t('tpStage'))}"><img src="${esc(tpUrl(page))}" alt="${esc(t('tpPhotoOf')(page.zone))}" draggable="false"></div>
+    <div class="tp-zoom">${btn('minus', t('tpZoomOut'), 'data-tp-z="-1"')}${btn('fit', t('tpFit'), 'data-tp-fit')}${btn('plus', t('tpZoomIn'), 'data-tp-z="1"')}
+      <button type="button" class="btn btn-ghost tp-read" data-tp-read>${ICON_SPARKLE}<span></span></button></div>
+    <div class="tp-found" aria-live="polite"></div>`;
+  const stage = dock.querySelector('.tp-stage'), img = stage.querySelector('img');
+  const pan = tpPanZoom(stage, img, page);
+  dock.querySelector('[data-tp-small]').onclick = ()=>{ tp.small = !tp.small; tfPaperSync(true); };
+  dock.querySelector('[data-tp-hide]').onclick = ()=>{ tp.hidden = true; tfPaperSync(); toast(t('tpHidden'), 'ok'); };
+  dock.querySelector('[data-tp-rotate]').onclick = ()=>tpRotate(page);
+  dock.querySelector('[data-tp-prev]')?.addEventListener('click', ()=>{ tp.index = (tp.index - 1 + list.length) % list.length; tfPaperSync(true); });
+  dock.querySelector('[data-tp-next]')?.addEventListener('click', ()=>{ tp.index = (tp.index + 1) % list.length; tfPaperSync(true); });
+  dock.querySelectorAll('[data-tp-z]').forEach(b=>b.onclick = ()=>pan.zoomBy(+b.dataset.tpZ > 0 ? 1.4 : 1 / 1.4));
+  dock.querySelector('[data-tp-fit]').onclick = ()=>pan.fit();
+  dock.querySelector('[data-tp-read]').onclick = ()=>tpRead(page);
+  tpPaintRead(dock, page, r);
+}
+
+/* Move and zoom: drag, pinch, the wheel or trackpad (pinch or Ctrl zooms, two fingers move), double tap,
+   and the keyboard (+ - 0 and the arrows). Where each page was left is kept while the app is open. */
+function tpPanZoom(stage, img, page){
+  let v = tp.view.get(page.id) || null;
+  const box = ()=>stage.getBoundingClientRect();
+  const fitScale = ()=>{ const b = box(); return Math.min(b.width / img.naturalWidth, b.height / img.naturalHeight) || 1; };
+  const apply = ()=>{ img.style.transform = `translate3d(${v.x}px,${v.y}px,0) scale(${v.s})`; tp.view.set(page.id, v); };
+  const clamp = ()=>{
+    const b = box(), w = img.naturalWidth * v.s, h = img.naturalHeight * v.s, keep = 60;
+    v.x = Math.min(b.width - keep, Math.max(keep - w, v.x)); v.y = Math.min(b.height - keep, Math.max(keep - h, v.y));
+  };
+  const fit = ()=>{ const b = box(), s = fitScale(); v = {s, x:(b.width - img.naturalWidth * s) / 2, y:(b.height - img.naturalHeight * s) / 2}; apply(); };
+  const zoomAt = (k, cx, cy)=>{
+    const min = fitScale() * .5, max = fitScale() * 8, s = Math.min(max, Math.max(min, v.s * k)); k = s / v.s;
+    v = {s, x:cx - (cx - v.x) * k, y:cy - (cy - v.y) * k}; clamp(); apply();
+  };
+  const zoomBy = k=>{ const b = box(); zoomAt(k, b.width / 2, b.height / 2); };
+  const ready = ()=>{ if(!v) fit(); else apply(); };
+  if(img.complete && img.naturalWidth) ready(); else img.onload = ready;
+  const pts = new Map(); let last = null, lastTap = 0;
+  stage.addEventListener('pointerdown', e=>{
+    stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); last = null;
+    stage.classList.add('grab');
+    if(pts.size === 1 && e.pointerType !== 'mouse'){
+      const now = Date.now();
+      if(now - lastTap < 300){ const b = box(); zoomAt(v.s > fitScale() * 1.6 ? fitScale() / v.s : 2.5, e.clientX - b.left, e.clientY - b.top); }
+      lastTap = now;
+    }
+  });
+  stage.addEventListener('pointermove', e=>{
+    if(!pts.has(e.pointerId) || !v) return;
+    pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    const b = box(), list = [...pts.values()];
+    const mid = list.reduce((m, p)=>({x:m.x + p.x / list.length, y:m.y + p.y / list.length}), {x:0, y:0});
+    const dist = list.length > 1 ? Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y) : 0;
+    if(last && last.n === list.length){
+      v.x += mid.x - last.x; v.y += mid.y - last.y;
+      if(dist && last.d) zoomAt(dist / last.d, mid.x - b.left, mid.y - b.top);
+      else { clamp(); apply(); }
+    }
+    last = {x:mid.x, y:mid.y, d:dist, n:list.length};
+  });
+  const up = e=>{ pts.delete(e.pointerId); last = null; if(!pts.size) stage.classList.remove('grab'); };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('dblclick', e=>{ const b = box(); zoomAt(v.s > fitScale() * 1.6 ? fitScale() / v.s : 2.5, e.clientX - b.left, e.clientY - b.top); });
+  stage.addEventListener('wheel', e=>{
+    e.preventDefault(); if(!v) return;
+    const b = box();
+    if(e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * .01), e.clientX - b.left, e.clientY - b.top);
+    else { v.x -= e.deltaX; v.y -= e.deltaY; clamp(); apply(); }
+  }, {passive:false});
+  stage.addEventListener('keydown', e=>{
+    const step = 60, k = e.key;
+    if(k === '+' || k === '=') zoomBy(1.4); else if(k === '-') zoomBy(1 / 1.4); else if(k === '0') fit();
+    else if(k.startsWith('Arrow')){ v.x += k === 'ArrowLeft' ? step : k === 'ArrowRight' ? -step : 0; v.y += k === 'ArrowUp' ? step : k === 'ArrowDown' ? -step : 0; clamp(); apply(); }
+    else return;
+    e.preventDefault();
+  });
+  return {fit, zoomBy};
+}
+
+/* ---------- Rico reads the page ---------- */
+async function tpRead(page){
+  if(tp.reading.has(page.id)) return;
+  if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
+  const r = tfFind(tf.id);
+  const items = TF().itemsIn(tf.data.catalog, r?.from || 'Main Storage').map(i=>i.name).slice(0, 800);
+  tp.reading.add(page.id); tfPaperSync();
+  try{
+    const blob = await tpJpeg(page.blob, 1800, .82);
+    const photo = await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || ''); fr.onerror = ()=>done(''); fr.readAsDataURL(blob); });
+    const res = await api('transfers/read-page', {method:'POST', body:{photo, zone:page.zone, items, lang:state.lang}});
+    if(!res.ok || !Array.isArray(res.data?.rows)){ toast(t(res.data?.error === 'ai_off' ? 'tpReadOff' : 'tpReadFailed'), 'error'); return; }
+    page.read = {rows:res.data.rows, at:Date.now()};
+    await tpTx('readwrite', s=>s.put(page));
+    if(!page.read.rows.length) toast(t('tpReadNone'), 'warn');
+  }catch(e){ console.error('read page failed', e); toast(t('tpReadFailed'), 'error'); }
+  finally{ tp.reading.delete(page.id); tfPaperSync(); }
+}
+/* The rows read from the page: the ones already in this transfer are ticked, the next one waits on top. */
+function tpPaintRead(dock, page, r){
+  const btn = dock.querySelector('[data-tp-read]'), out = dock.querySelector('.tp-found');
+  if(!btn || !out) return;
+  const busy = tp.reading.has(page.id);
+  btn.disabled = busy;
+  btn.querySelector('span').textContent = busy ? t('tpReading') : page.read ? t('tpReadAgain') : t('tpRead');
+  if(!page.read?.rows?.length){ out.innerHTML = busy ? `<p class="tp-note">${esc(t('tpReadingHint'))}</p>` : `<p class="tp-note">${esc(t('tpReadHint'))}</p>`; return; }
+  const inForm = new Set((r?.lines || []).filter(l=>l.item).map(l=>l.item));
+  const rows = page.read.rows.map((row, i)=>({...row, i, done:!!row.item && inForm.has(row.item)}));
+  const next = rows.find(x=>x.item && !x.done);
+  const text = x=>[x.item, x.qty != null ? tfQty(x.qty) : '', x.unit || ''].filter(Boolean).join(' ');
+  out.innerHTML = `${next ? `<div class="tp-next"><span><small>${esc(t('tpNextUp'))}</small><bdi>${esc(text(next))}</bdi></span><button type="button" class="btn btn-primary" data-tp-use="${next.i}">${esc(t('tpUse'))}</button></div>`
+      : `<p class="tp-note">${esc(t('tpAllDone'))}</p>`}
+    <ul class="tp-rows">${rows.map(x=>`<li class="${x.done ? 'done' : ''}${x.item ? '' : ' unsure'}"><button type="button" data-tp-use="${x.i}" ${x.item ? '' : 'disabled'}>
+      <bdi class="tp-written" dir="auto">${esc(x.written || '')}</bdi><bdi class="tp-match">${esc(x.item ? text(x) : t('tpNoMatch'))}</bdi>${x.done ? ICON_CHECK : ''}</button></li>`).join('')}</ul>
+    <small class="tp-note">${esc(t('tpGuessNote'))}</small>`;
+  out.querySelectorAll('[data-tp-use]').forEach(b=>b.onclick = ()=>{
+    const row = rows[+b.dataset.tpUse]; if(!row?.item) return;
+    const entry = document.getElementById('tfSmartEntry');
+    if(!entry || entry.disabled){ toast(t('tpPickFirst'), 'warn'); return; }
+    entry.value = text(row) + (row.qty != null ? '' : ' ');
+    entry.dispatchEvent(new Event('input', {bubbles:true}));
+    entry.focus({preventScroll:true});
+    entry.setSelectionRange(entry.value.length, entry.value.length);
+  });
+}
+addEventListener('resize', ()=>{ if(document.getElementById('tfPaper')) tfPaperSync(); });

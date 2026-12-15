@@ -10,7 +10,7 @@ const tf = {data:null, base:null, loading:false, page:'edit', id:null, formId:nu
 function tfReset(){
   clearTimeout(tf.saveTimer);
   Object.assign(tf, {data:null, base:null, loading:false, loadAgain:false, stale:false, page:'edit', id:null, formId:null, filter:{src:'all'}, saveTimer:0, gen:tf.gen + 1, sending:false, fresh:false,
-    failed:false, copyAt:null, netDown:false, asking:false, smartMode:false, smartYesterdayFallback:null});
+    failed:false, copyAt:null, netDown:false, asking:false, smartMode:false, session:null});
 }
 const TF = ()=> globalThis.RicottaTransfers;
 const tfFind = id=> tf.data?.transfers.find(r=>r.id === id) || null;
@@ -122,13 +122,23 @@ const tfDraftDay = r=>{
   const written = r.dayPickedOn || erbilDate(new Date(r.createdAt || Date.now()));
   return r.yesterday ? tfDayBefore(written) : written;
 };
-const tfSmartYesterdayKey = ()=> 'tfSmartYesterday:' + state.account;
-const tfSmartYesterday = ()=> !!state.account && (tf.smartYesterdayFallback ?? (lget(tfSmartYesterdayKey()) === true));
+/* Smart Transfer works in sessions (Rozh, 2026-12-15): the first transfer asks "today or yesterday?"
+   and every next transfer keeps that answer, so Record for yesterday is turned on once. A new session
+   (the app opened again, another account, or a new day in Erbil) starts on today and asks again. */
+const tfSession = ()=>{
+  const s = tf.session;
+  return s && s.account === state.account && s.on === tfToday() ? s : null;
+};
+const tfSessionAsked = ()=> !!tfSession();
+const tfSmartYesterday = ()=> !!tfSession()?.yesterday;
+/* Ask only on a fresh, untouched form; a saved draft keeps the day it was written for. */
+const tfAskSession = r=> !tfSessionAsked() && !r.pendingSend && !r.version && r.modeDateDefault !== false && !r.smartText && !r.lines.some(l=>l.item || l.qty) && !tfDateLocked();
+function tfStartSession(yesterday){ tf.session = {account:state.account, on:tfToday(), yesterday:!!yesterday}; }
 const tfDateLocked = ()=> tf.asking || tf.sending;
 function tfSetYesterday(r, on){
   if(tfDateLocked()) return false;
   // Manual selection is one draft only. Smart's switch is also this account's local preference.
-  if(tf.smartMode && state.account) tf.smartYesterdayFallback = lset(tfSmartYesterdayKey(), on) ? null : on;
+  if(tf.smartMode && state.account) tfStartSession(on);
   r.modeDateDefault = !!tf.smartMode && !r.pendingSend;
   r.yesterday = on;
   r.dayPickedOn = on ? tfToday() : null;
@@ -338,15 +348,21 @@ function tfSmartStockCommand(text){
   if(!m || (['all','half','usual','هەموو','الكل'].includes(m[2].toLowerCase()) && m[3])) return null;
   return {name:m[1], mode:m[2].toLowerCase().replace(/^(هەموو|الكل)$/u,'all'), rest:m[3] || ''};
 }
+function tfSumAmount(amount){
+  const pieces = String(amount).split('+').map(p=>rrStrictAmount(p.trim(), 3));
+  if(pieces.some(p=>!(p > 0))) return null;
+  return Number(pieces.reduce((a, b)=>a + b, 0).toFixed(3));
+}
 function tfSmartMatch(text, items, linked, selectedUnit, picked, available, route){
-  text = text.replaceAll("\u200e", "");
+  text = text.replaceAll("\u200e", "").replace(/([0-9٠-٩۰-۹])\s*\+\s*(?=[0-9٠-٩۰-۹])/gu, "$1+");
   const search = globalThis.RicottaSearch, norm = search.normalize;
-  const parts = text.trim().match(/^(.+)\s+([0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*)(?:\s*([^0-9٠-٩۰-۹].*))?$/u);
+  // An amount can be a sum, as written on the page: "Lettuce 9.26+11" moves 20.26 (Rozh, 2026-12-15).
+  const parts = text.trim().match(/^(.+)\s+([0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*(?:\s*\+\s*[0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*)*)(?:\s*([^0-9٠-٩۰-۹+\s].*))?$/u);
   const command = tfSmartStockCommand(text);
   const increment = text.trim().match(/^(.+?)\s+\+\s*([0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*)(?:\s*([^0-9٠-٩۰-۹].*))?$/u);
   const [, inputName = text.trim(), amount, unit = ''] = increment || parts || [];
   const name = command?.name || inputName;
-  const qty = amount ? rrStrictAmount(amount, 3) : null;
+  const qty = !amount ? null : increment ? rrStrictAmount(amount, 3) : tfSumAmount(amount);
   const simplify = value=>norm(value).split(' ').map(word=>word.replace(/^([a-z]{3,})ies$/, '$1y').replace(/^([a-z]{3,}(?:t|s|h|x|z|o))es$/, '$1').replace(/^([a-z]{3,}[^s])s$/, '$1')).join(' ');
   const aliases = item=>[item.name, ...item.name.split(' - ').map(n=>n.trim()), ...(linked.get(item.name) || [])];
   const query = simplify(name), words = query.split(' ');
@@ -418,12 +434,19 @@ function tfSmartPanel(r, ready){
     return amount.qty > 0 ? [{item, amount}] : [];
   }).slice(0, 4) : [];
   const added = r.lines.map((line,i)=>({line,i})).filter(({line})=>line.item).reverse();
+  const ask = ready && tfAskSession(r);
   return `<section class="rr-card tf-smart">
-    <h2 class="rr-card-title">${esc(t('tfSmart'))}</h2><div class="tf-smart-body"><div class="tf-smart-form">
+    <h2 class="rr-card-title"><span>${esc(t('tfSmart'))}</span><button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button></h2><div class="tf-smart-body"><div class="tf-smart-form">
+    ${ask ? `<div class="tf-session-ask" role="group" aria-labelledby="tfSessionQ">
+      <b id="tfSessionQ">${esc(t('tfSessionAsk'))}</b><small>${esc(t('tfSessionAskHint'))}</small>
+      <div class="tf-session-days">
+        <button type="button" class="tf-session-day" data-tf-session="0"><b>${esc(t('tfSessionToday'))}</b><small>${esc(tfDayLabel(tfToday()))}</small></button>
+        <button type="button" class="tf-session-day" data-tf-session="1"><b>${esc(t('tfSessionYesterday'))}</b><small>${esc(tfDayLabel(tfYesterday()))}</small></button>
+      </div></div>` : ''}
     <label for="tfSmartEntry">${esc(t('tfSmartEntry'))}</label>
     <input type="text" id="tfSmartEntry" class="rr-input" maxlength="250" value="${esc(r.smartText || '')}" placeholder="${esc(t('tfSmartExample'))}"
       autocomplete="off" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tfSmartMatches"
-      dir="ltr" aria-describedby="tfSmartHelp tfSmartDate tfSmartStatus" ${ready ? '' : 'disabled'}>
+      dir="ltr" aria-describedby="tfSmartHelp tfSmartDate tfSmartStatus" ${ready && !ask ? '' : 'disabled'}>
     <small id="tfSmartHelp">${esc(t('tfSmartHint'))} <button type="button" class="tf-command-guide" data-tf-command-guide>/help</button></small>
     <span class="tf-command-token" id="tfCommandToken" hidden></span>
     <small id="tfSmartDate" role="status"${r.yesterday ? '' : ' hidden'}>${esc(tfSmartDateText(r))}</small>
@@ -449,13 +472,14 @@ function tfUnfinishedSmart(r){
   toast(t('tfSmartUnfinished'), 'warn');
   return true;
 }
-const TF_COMMANDS = ['help','repeat','undo','draft','ok','related','find','supplier','yesterday'];
+const TF_COMMANDS = ['help','repeat','undo','draft','ok','skip','related','find','supplier','yesterday'];
 const TF_COMMAND_EXAMPLES = ['Orange half','Orange usual','Orange leave 5 kg','Orange split Appetizers & Minibar','Orange + 2 kg'];
 function tfSmartCommandInput(value){
   const text = value.trim();
   if(/^repeat last transfer$/i.test(text)) return {name:'repeat', query:''};
   const match = text.match(/^\/?([a-z]+)(?:\s+(.*))?$/i);
-  if(!match || (!text.startsWith('/') && (match[1].toLowerCase() === 'yesterday' || !TF_COMMANDS.includes(match[1].toLowerCase()) || (match[2] && !/^(?:related|find|supplier)$/i.test(match[1]))))) return null;
+  // Commands work with or without the slash (Rozh, 2026-12-15): "skip" is the same as "/skip".
+  if(!match || (!text.startsWith('/') && (!TF_COMMANDS.includes(match[1].toLowerCase()) || (match[2] && !/^(?:related|find|supplier)$/i.test(match[1]))))) return null;
   return {name:match[1].toLowerCase(), query:match[2] || ''};
 }
 function tfSmartSplitZones(command, r){
@@ -612,7 +636,9 @@ function tfSmartSupplier(r, pick, trigger, query){
     pop.show(supplierView(typed));
   });
 }
+const ICON_PAGE_PHOTO = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg>`;
 function tfBindSmart(r, changed, go){
+  document.querySelector('[data-tp-open]')?.addEventListener('click', ()=>{ if(typeof openTransferPages === 'function'){ tp.hidden = false; openTransferPages(); } });
   const entry = document.getElementById('tfSmartEntry'), matches = document.getElementById('tfSmartMatches');
   const status = document.getElementById('tfSmartStatus'), choices = document.getElementById('tfSmartChoices');
   const linked = tfSmartAliases(), items = tf.data.catalog.titems;
@@ -644,6 +670,19 @@ function tfBindSmart(r, changed, go){
       if(query || !tfSetYesterday(r, true)) return;
       r.smartText = ''; r.smartAdded = '';
       changed(true); go('tfSmartEntry');
+      return;
+    }
+    if(name === 'skip'){
+      // Nothing to move to this zone today: go straight to the next zone, sending nothing.
+      if(r.lines.some(line=>line.item || line.qty)){ status.className = 'tf-smart-status bad'; status.textContent = t('tfSkipHasItems'); return; }
+      const zones = TF().zonesOf(tf.data.catalog).filter(z=>z !== 'Main Storage');
+      const index = zones.indexOf(r.to);
+      if(index < 0){ status.className = 'tf-smart-status bad'; status.textContent = t('tfSkipNoZone'); return; }
+      if(index === zones.length - 1){ refill(''); status.className = 'tf-smart-status'; status.textContent = t('tfSkipLast'); return; }
+      const skipped = r.to;
+      r.smartText = '';
+      toast(t('tfSkipped')(skipped, zones[index + 1]));
+      tfNextDraft(r);
       return;
     }
     const previousText = r.smartText;
@@ -737,6 +776,9 @@ function tfBindSmart(r, changed, go){
         return;
       }
     }
+    // Out of stock always goes last, keeping the rest in their order (Rozh, 2026-12-15).
+    options = options.map((option, at)=>({option, at, out:option.item ? tfUnavailableStock(option.item, r.from, available(option.item)) ? 1 : 0 : 0}))
+      .sort((a, b)=>a.out - b.out || a.at - b.at).map(x=>x.option);
     matches.innerHTML = options.map((option,i)=>{
       const {item} = option, left = available(item), counting = TF().inCounting(item, left, true);
       const stockReason = tfUnavailableStock(item, r.from, left);
@@ -838,6 +880,14 @@ function tfBindSmart(r, changed, go){
   };
   entry.oninput = event=>{
     if(event?.isComposing) return;
+    // A command typed without the slash becomes "/skip" as soon as it is a whole command word, unless
+    // an item's name starts with that word (so typing "Okra" is never turned into "/ok").
+    const bare = entry.value.match(/^\s*([a-z]+)(\s.*)?$/i), word = bare?.[1].toLowerCase();
+    if(word && TF_COMMANDS.includes(word) && !(bare[2] && !/^(?:related|find|supplier)$/.test(word))){
+      const norm = globalThis.RicottaSearch.normalize;
+      const itemLike = items.some(item=>[item.name, ...(linked.get(item.name) || [])].some(name=>norm(name).startsWith(norm(word))));
+      if(!itemLike){ entry.value = '/' + word + (bare[2] || ''); entry.setSelectionRange(entry.value.length, entry.value.length); }
+    }
     const plain = entry.value.replaceAll("\u200e", "");
     // Anchor the quantity after a bidirectional item name without changing the command.
     const split = plain.match(/^(.+?)( +\+\s*[0-9٠-٩۰-۹].*)$/u) || plain.match(/^(.+)( +[0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*(?:\s*[^0-9٠-٩۰-۹].*)?)$/u);
@@ -898,6 +948,14 @@ function tfBindSmart(r, changed, go){
   };
   if(entry.value) entry.oninput();
   document.querySelector('[data-tf-command-guide]').onclick = openHelp;
+  document.querySelectorAll('[data-tf-session]').forEach(button=>button.onclick = ()=>{
+    const yesterday = button.dataset.tfSession === '1';
+    if(!tfSetYesterday(r, yesterday)) return;
+    tfStartSession(yesterday);
+    r.smartAdded = '';
+    changed(true); go('tfSmartEntry');
+  });
+  if(tfAskSession(r)) document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
   document.querySelectorAll('[data-tf-review-line]').forEach(button=>button.onclick = ()=>go('tfQty' + button.dataset.tfReviewLine));
   document.querySelectorAll('[data-tf-suggestion]').forEach(button=>button.onclick = ()=>{
     if(entry.value.trim()) return;

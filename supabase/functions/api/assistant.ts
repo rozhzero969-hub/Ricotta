@@ -1005,6 +1005,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { what: { type: "string", enum: ["day", "transfers_day", "receipts_day", "receipt", "photos", "zip"] }, format: { type: "string", enum: ["pdf", "excel"] }, day: { type: "string", description: "YYYY-MM-DD (Erbil); the first day of a ZIP" }, to: { type: "string", description: "YYYY-MM-DD, the last day of a ZIP (optional)" }, receipt_id: { type: "string" }, transfer_id: { type: "string" }, label: { type: "string", description: "Short button text, in their language" } }, required: ["what"] } },
   { name: "open_screen", description: "Show a button that opens a screen of the app (order, manage, send, history, suppliers, itemsAdmin, units, record, admin, settings, recipes). 'send' opens Send to suppliers with the current draft, ready for WhatsApp. For order you can pass a supplier_id to open that supplier's tab. Or pass place (an id from find_in_app) instead of screen: the button then opens exactly that tab, page or setting.",
     input_schema: { type: "object", properties: { screen: { type: "string" }, place: { type: "string", description: "An id from find_in_app" }, supplier_id: { type: "string" }, label: { type: "string" } } } },
+  { name: "use_app", description: "Do something in the app for the person, on their own screen, step by step, like they would: change a setting (dark mode, sounds, language, notifications...), open a screen and fill something in, add or edit an item, start an order, anything they can do in the app themselves. Give one clear goal in English. It works with only this person's access. Use your own tools instead when one does the job (a reminder, an order draft, a report). Anything that sends, deletes or signs out is shown to the person to confirm first.",
+    input_schema: { type: "object", properties: { task: { type: "string", description: "The goal, one or two plain sentences, with the exact names and amounts they said." } }, required: ["task"] } },
   { name: "find_in_app", description: "Find where something is in the app: any tab, page, setting or thing to do (for example dark mode, bigger text, notifications, sounds, language, a PIN, who can open what, sign-in safety, restoring something deleted, Rico's settings, adding an item, downloading a list). It only finds what this person can use. Use it whenever someone asks where something is, how to change a setting or how to do something in the app, then show the match with open_screen and place.",
     input_schema: { type: "object", properties: { query: { type: "string", description: "What they are looking for, in their own words (any language)" } }, required: ["query"] } },
   { name: "propose_item_measures", description: "Recipes items: choose how each item is measured (its usual unit, from Manage's units only, one its stock item can be measured in) and, for an item bought by weight but poured (milk, syrup, honey, oil, blended fruit), how many grams one ml weighs. Shows a card with every change ticked; the person unticks any and saves. Read the items first with recipes action 'ingredients' (it gives each item's unit now, the units it fits and its stock item's base). Pick what a recipe really uses: grams for powders, solids and ice cream by the scoop, ml for liquids, piece for counted things (an egg, a cookie, an Oreo). When a choice is not clear, ask the person about that item instead of guessing, and put only the clear ones on the card. When asked to fix many, ask how many first (for example 10, 25 or all) unless they said.",
@@ -1071,6 +1073,10 @@ WHAT YOU CAN DO (never say you can't do one of these)
 - Notifications to the team: propose_notification in English, Kurdish and Arabic.
 - Files: make_file (Excel, PDF, photos or a ZIP of receipts or transfers); find_rico_records first when it is unclear which one.
 - Reminders and tasks: set_reminder for a one-off ("in 10 minutes", "at 5 PM"); propose_routine for repeating reminders or an order Rico prepares by himself every day (he never sends it); schedule_task for other explicit requests at a time (it only surfaces the question with Ask now); change_scheduled_task and list_routines to edit or list. Ask for missing timing or AM or PM. Never schedule transfers, purchases, WhatsApp messages, payments or account changes to run by themselves.
+- Stuck on something: you know the whole app (use find_in_app for exact places). When they ask from another screen, answer for that screen: exactly what to tap, in order, in two or three short lines, and offer to do it for them with use_app.
+- A tool that fails or gives something odd: tell them right away, plainly, that this tool isn't working properly for you right now either, that it is not their fault, and the best other way to get it done. Never pretend it worked and never blame them.
+- The Shift workspace (from Rico's sidebar or the Shift button): Where stock went (what came in, went out and is left for an item in a storage), Plan prep (dishes and portions, what is short, a transfer draft from Main Storage), Count stock (save a physical count; it does not change stock), Barcodes (look up or link a package barcode), Order times (each supplier's last time to order and days), Missing deliveries (track what a supplier still owes until it arrives). use_app can use all of it.
+- Doing things in the app for them ("turn off sounds", "switch to dark mode", "open Recipes and add a category"): use_app with a clear goal. They see you work. Only when your own tools can't do it.
 - Where things are in the app: find_in_app, then open_screen with place (a button that takes them there). Say in one short line where it is.
 - The kitchen streak: recover_streak brings a broken streak back (free, up to 7 days).
 - A supplier's Call and WhatsApp card, with a drafted message if they want one: contact_supplier. Write the message in the language they ask for, short and polite; they send it themselves.
@@ -1137,6 +1143,7 @@ function contextBlock(w: World, s: Session, body: any) {
     .map((d) => `${NAMES[d.account] ?? "nobody"} on ${String(d.label ?? "a device").replaceAll("|", ", ")}${d.logged_in ? " (signed in)" : " (signed out)"}`) : [];
   return `CONTEXT (live data, ${w.now.date} ${w.now.time} Erbil, ${WEEKDAYS[w.now.weekday]})
 - Talking to: ${person}. Access: ${w.full ? "everything (Rozh)" : [...(s.account === "ahmad" ? ["Recipes", "Items", "his minibar Stock tab"] : ["Order"]), ...(s.roles ?? []).map((r) => ROLE_WORDS[r]).filter(Boolean)].join(", ") + ". Nothing else: never offer or propose anything outside this list"}.${s.account === "ahmad" ? " Ahmad runs the minibar (cakes, smoothies, iced coffees) and keeps the recipe book. Help him with his recipes, ingredients, costs, his minibar stock and the app; use the recipes and minibar_stock tools." : ""} App language: ${lang}. Screen they came from: ${text(body.screen, 30) || "order"}.
+- Screen they have open in the app right now: ${typeof body.screen === "string" && /^[a-zA-Z]{1,20}$/.test(body.screen) ? body.screen : "unknown"}${body.screen && body.screen !== "assistant" ? " (they are asking from the small Rico chat over that screen)" : ""}.
 - Rico may fill the order draft automatically on this device: ${body.autoOrder ? "YES" : "no (cards need a tap)"}.
 - Catalog: ${w.suppliers.length} suppliers, ${w.items.length} items (${w.items.filter((i) => !i.supplier_id).length} without supplier), ${w.units.length} units.
 - Newest items: <<DATA>>${lastItems.join("; ") || "none"}<</DATA>>.
@@ -2138,7 +2145,7 @@ const TRANSFER_TOOLS = new Set(["low_stock", "stock_levels", "transfers_summary"
 const RR_TOOLS = new Set(RICO_RR_TOOLS.map((t) => t.name));
 // Ahmad's account is the recipe book: without Order or Manage he gets only the recipes, the app and his
 // own reminders and memories, never ordering, catalog, stock, invoices or files.
-const RECIPE_ONLY_TOOLS = new Set(["recipes", "propose_item_measures", "recipe_categories", "minibar_stock", "save_rule", "remember", "set_reminder", "schedule_task", "change_scheduled_task", "list_routines", "open_screen", "find_in_app", "calculate", "convert_currency", "recipe_what_if", "show_web_photos", ...PEOPLE_TOOL_NAMES]);
+const RECIPE_ONLY_TOOLS = new Set(["recipes", "propose_item_measures", "recipe_categories", "minibar_stock", "save_rule", "remember", "set_reminder", "schedule_task", "change_scheduled_task", "list_routines", "open_screen", "use_app", "find_in_app", "calculate", "convert_currency", "recipe_what_if", "show_web_photos", ...PEOPLE_TOOL_NAMES]);
 async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto: boolean): Promise<unknown> {
   // Photos from the pages the web search found in this reply (never a link from anywhere else).
   if (name === "show_web_photos") return w.web ? await showWebPhotos(w.webFound, a, emit, pid()) : { error: "no_web", note: "No web search in this reply. Do not mention photos." };
@@ -2193,6 +2200,12 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
     case "propose_new_supplier": return proposeNewSupplier(w, a, emit);
     case "propose_notification": return proposeNotification(a, emit);
     case "open_screen": return proposeOpen(w, a, emit);
+    case "use_app": {
+      const task = text(a.task, 600);
+      if (!task) return { error: "no_task" };
+      emit({ type: "proposal", proposal: { id: pid(), kind: "app_task", task } });
+      return { started: true, what_happens: "The app now does it on their screen, step by step, and says when it is done. Say in one short line that you're on it; don't describe the steps or say it is done yet." };
+    }
     case "find_in_app": return findInApp(w, a);
     case "find_rico_records": return await findRicoRecords(db, w, a);
     case "admin_overview": return await adminOverview(db, w);

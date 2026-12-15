@@ -111,7 +111,7 @@ const ricoScheduleWhatsAppWords = () => ({
   confirm:'Send a copy to your WhatsApp only? Rico will not contact suppliers.', notReady:'WhatsApp review mode isn’t set up.',
   paused:'Turn this schedule on before enabling WhatsApp copies.',
 };
-function openRicoScheduled(){
+function openRicoScheduled(from){
   const word=(en,ku,ar)=>state.lang==='ku'?ku:state.lang==='ar'?ar:en;
   const wa = ricoScheduleWhatsAppWords();
   const days = t('routineDays'), isMac = window.RICOTTA_MAC_SHELL === true;
@@ -122,8 +122,8 @@ function openRicoScheduled(){
     ? `<div class="sched-delivery"><span>${esc(t(isMac ? 'schedMacDelivery' : 'schedPushDelivery'))}</span><button type="button" class="btn btn-ghost" data-sched-notify>${esc(t('notifEnable'))}</button></div>`
     : !isMac && !pushStatus.subscribed ? `<p class="sched-delivery">${esc(t('schedInboxDelivery'))}</p>` : '';
   const opener = document.activeElement;
-  const {el, close} = openKitchenSheet('sched-sheet', `<div class="sched-head"><div class="sel-title">${esc(t('schedTitle'))}</div><button type="button" class="btn btn-primary sched-new" data-sched-new>${esc(t('schedNew'))}</button><button type="button" class="icon-btn" data-sched-close aria-label="${esc(t('done'))}">${ICON_CLOSE_SM}</button></div>
-    <div class="notif-sub">${esc(t('schedBaghdad'))}</div>${delivery}
+  const {el, close} = openKitchenSheet('sched-sheet', `<div class="sched-head"><div class="sched-titles"><div class="sel-title">${esc(t('schedTitle'))}</div><small>${esc(t('schedBaghdad'))}</small></div><button type="button" class="btn btn-primary sched-new" data-sched-new>${ICON_PLUS}<span>${esc(t('schedNew'))}</span></button><button type="button" class="icon-btn sched-x" data-sched-close aria-label="${esc(t('done'))}">${ICON_CLOSE_SM}</button></div>
+    ${delivery}
     <div class="sched-list status-line" id="schedList">${esc(t('memoryLoading'))}</div>
     <form class="sched-form" hidden novalidate>
       <h3 class="sched-form-title">${esc(t('schedEdit'))}</h3>
@@ -135,6 +135,7 @@ function openRicoScheduled(){
       <div class="sched-error" role="alert"></div>
       <div class="form-actions sched-actions"><button type="button" class="btn btn-ghost" data-sched-cancel>${esc(t('schedCancel'))}</button><button type="submit" class="btn btn-primary">${esc(t('schedSave'))}</button></div>
     </form>`, t('schedTitle'), {returnFocus:opener});
+  popFromButton(el, from);
   const list = el.querySelector('#schedList'), form = el.querySelector('form'), newBtn = el.querySelector('[data-sched-new]');
   const err = form.querySelector('.sched-error'), clock = form.querySelector('#schedClock'), date = form.querySelector('#schedDate'), title = form.querySelector('#schedText');
   let editing = null, loaded = [], generation = 0;
@@ -173,7 +174,7 @@ function openRicoScheduled(){
       ${showWhatsApp ? `<button type="button" class="btn btn-ghost" data-sched-whatsapp="${esc(r.id)}">${esc(r.whatsappReview ? wa.off : wa.on)}</button>` : ''}
       ${r.runAt ? '' : `<input type="checkbox" role="switch" class="mem-switch" data-sched-on="${esc(r.id)}" ${r.enabled ? 'checked' : ''} aria-label="${esc(r.text)}">`}
       <button type="button" class="icon-btn" data-sched-edit="${esc(r.id)}" aria-label="${esc(t('schedEdit'))}">${ICON_EDIT_ITEM}</button>
-      <button type="button" class="icon-btn danger" data-sched-del="${esc(r.id)}" aria-label="${esc(t('routineDelete'))}">${ICON_DELETE}</button></div>`; }).join('') : `<div class="empty-mini">${esc(t('schedNone'))}</div>`;
+      <button type="button" class="icon-btn danger" data-sched-del="${esc(r.id)}" aria-label="${esc(t('routineDelete'))}">${ICON_DELETE}</button></div>`; }).join('') : `<div class="sched-empty"><span class="sched-empty-icon" aria-hidden="true">${ICON_RD_SCHEDULED}</span><b>${esc(t('schedNone'))}</b><small>${esc(t('schedChatExample'))}</small></div>`;
     list.querySelectorAll('[data-sched-on]').forEach(b=>b.onchange = async ()=>{
       const on = b.checked; b.disabled = true;
       const r = await api('rico-routines/' + b.dataset.schedOn, {method:'PUT', body:{enabled:on}});
@@ -218,7 +219,7 @@ function openRicoScheduled(){
       if(!el.isConnected) return removeEventListener('ricotta-mac-notifications', sync);
       const box = el.querySelector('.sched-delivery');
       if(macNotifications === false && !box){
-        el.querySelector('.notif-sub').insertAdjacentHTML('afterend', `<div class="sched-delivery"><span>${esc(t('schedMacDelivery'))}</span><button type="button" class="btn btn-ghost" data-sched-notify>${esc(t('notifEnable'))}</button></div>`);
+        el.querySelector('.sched-head').insertAdjacentHTML('afterend', `<div class="sched-delivery"><span>${esc(t('schedMacDelivery'))}</span><button type="button" class="btn btn-ghost" data-sched-notify>${esc(t('notifEnable'))}</button></div>`);
         bindNotify();
       } else if(macNotifications !== false && box) box.remove();
     };
@@ -331,4 +332,26 @@ function openRicoOrderSheet(){
     if(!text) return;
     close(); goView('assistant'); ricoAsk(text);
   };
+}
+
+/* A popup that grows out of the button that opened it, with a small spring (Rozh's pick A, 2026-12-15).
+   On a computer it sits beside the button; on a phone, just under where the button was. `from` is the
+   button or its place on screen (a drawer that closed first passes the place it had). */
+function popFromButton(wrap, from){
+  const r = from?.getBoundingClientRect ? from.getBoundingClientRect() : from;
+  const panel = wrap.querySelector('.sel-panel');
+  if(!r || !r.width || !panel) return;
+  wrap.classList.add('pop-grow');
+  const rtl = document.documentElement.dir === 'rtl', edge = 12, gap = 10, wide = innerWidth >= 700;
+  const width = Math.min(wide ? 460 : 520, innerWidth - edge * 2);
+  let left, top;
+  if(wide && (rtl ? r.left - gap - width >= edge : r.right + gap + width <= innerWidth - edge)){
+    left = rtl ? r.left - gap - width : r.right + gap;
+    top = Math.max(edge, Math.min(r.top - 14, innerHeight - edge - 360));
+  } else {
+    left = Math.max(edge, Math.min(rtl ? r.right - width : r.left, innerWidth - edge - width));
+    top = Math.max(edge, Math.min(r.bottom + gap, innerHeight - edge - 360));
+  }
+  Object.assign(panel.style, {left:left + 'px', top:top + 'px', width:width + 'px', maxHeight:`calc(100dvh - ${Math.round(top) + edge}px)`,
+    transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px ${Math.round(r.top + r.height / 2 - top)}px`});
 }

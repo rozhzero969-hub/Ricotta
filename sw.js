@@ -141,7 +141,7 @@ self.addEventListener('push', event => {
   const supplierId = data.supplierId || '';
   /* Some messages belong to a screen: 'history' (save the month), 'admin' (a new device signed in),
      'order' (someone asked you to order items), 'assistant' (a message from someone). */
-  const view = ['history', 'admin', 'order', 'assistant', 'recipes'].includes(data.view) ? data.view : '';
+  const view = ['history', 'admin', 'order', 'assistant', 'recipes', 'messages'].includes(data.view) ? data.view : '';
 
   event.waitUntil((async () => {
     try {

@@ -360,7 +360,7 @@ const T = {
     ricoAutoOrderLabel:'Let Rico fill my order', ricoNewChat:'New chat',
     ricoLateSub:(time,h,m)=>'Due at '+time+' · not sent yet ('+[h?h+' h':'',m||!h?m+' min':''].filter(Boolean).join(' ')+')',
 
-    ricoHello:n=>n?'Hello, '+n:'Hello', ricoTabChat:'Chat', ricoTempChat:'Temporary chat', ricoTempSub:'This chat will not be saved in your chats.', ricoTempOn:'Temporary chat: it will not be saved', ricoPlusMenu:'Add a photo or a tool', ricoHiAsk:n=>(n?'Hi '+n+', ':'')+'what can I help with?',
+    ricoHello:n=>n?'Hello, '+n:'Hello', ricoTabChat:'Chat', ricoTempChat:'Temporary chat', ricoTempPill:'Not saved', ricoTempSub:'This chat will not be saved in your chats.', ricoTempOn:'Temporary chat: it will not be saved', ricoPlusMenu:'Add a photo or a tool', ricoHiAsk:n=>(n?'Hi '+n+', ':'')+'what can I help with?',
     ricoGreeting:(part,name)=>'Good '+part+(name?', '+name:'')+'.',
     ricoHowHelp:['How can I ','help',' you today?'],
     ricoTools:'Tools',ricoToolsSearch:'Search tools',ricoToolsNone:'No tool with that name',ricoToolsHint:'Pick a tool, or type @ and its name in your message',
@@ -1318,7 +1318,7 @@ const T = {
     ricoAutoOrderLabel:'با ریکۆ داواکارییەکەم پڕ بکاتەوە', ricoNewChat:'گفتوگۆی نوێ',
     ricoLateSub:(time,h,m)=>'کاتی '+time+' بوو · هێشتا نەنێردراوە ('+[h?h+' کاتژمێر':'',m||!h?m+' خولەک':''].filter(Boolean).join(' و ')+')',
 
-    ricoHello:n=>n?'سڵاو، '+n:'سڵاو', ricoTabChat:'چات', ricoTempChat:'چاتی کاتی', ricoTempSub:'ئەم چاتە لە چاتەکانتدا پاشەکەوت ناکرێت.', ricoTempOn:'چاتی کاتی: پاشەکەوت ناکرێت', ricoPlusMenu:'وێنە یان ئامرازێک زیاد بکە', ricoHiAsk:n=>(n?'سڵاو '+n+'، ':'')+'چۆن یارمەتیت بدەم؟',
+    ricoHello:n=>n?'سڵاو، '+n:'سڵاو', ricoTabChat:'چات', ricoTempChat:'چاتی کاتی', ricoTempPill:'پاشەکەوت ناکرێت', ricoTempSub:'ئەم چاتە لە چاتەکانتدا پاشەکەوت ناکرێت.', ricoTempOn:'چاتی کاتی: پاشەکەوت ناکرێت', ricoPlusMenu:'وێنە یان ئامرازێک زیاد بکە', ricoHiAsk:n=>(n?'سڵاو '+n+'، ':'')+'چۆن یارمەتیت بدەم؟',
     ricoGreeting:(part,name)=>({morning:'بەیانیت باش',afternoon:'ڕۆژت باش',evening:'ئێوارەت باش'})[part]+(name?'، '+name:'')+'.',
     ricoHowHelp:['ئەمڕۆ چۆن ','یارمەتیت',' بدەم؟'],
     ricoTools:'ئامرازەکان',ricoToolsSearch:'گەڕان لە ئامرازەکان',ricoToolsNone:'ئامرازێک بەو ناوە نییە',ricoToolsHint:'ئامرازێک هەڵبژێرە، یان لە نامەکەتدا @ و ناوەکەی بنووسە',
@@ -1774,7 +1774,7 @@ const T = {
     ricoAutoOrderLabel:'دع ريكو يملأ طلبي', ricoNewChat:'محادثة جديدة',
     ricoLateSub:(time,h,m)=>'موعده '+time+' · لم يُرسل بعد ('+[h?h+' ساعة':'',m||!h?m+' دقيقة':''].filter(Boolean).join(' و')+')',
 
-    ricoHello:n=>n?'مرحبًا، '+n:'مرحبًا', ricoTabChat:'محادثة', ricoTempChat:'محادثة مؤقتة', ricoTempSub:'لن تُحفظ هذه المحادثة في محادثاتك.', ricoTempOn:'محادثة مؤقتة: لن تُحفظ', ricoPlusMenu:'أضف صورة أو أداة', ricoHiAsk:n=>(n?'مرحبًا '+n+'، ':'')+'كيف أساعدك؟',
+    ricoHello:n=>n?'مرحبًا، '+n:'مرحبًا', ricoTabChat:'محادثة', ricoTempChat:'محادثة مؤقتة', ricoTempPill:'لا يُحفظ', ricoTempSub:'لن تُحفظ هذه المحادثة في محادثاتك.', ricoTempOn:'محادثة مؤقتة: لن تُحفظ', ricoPlusMenu:'أضف صورة أو أداة', ricoHiAsk:n=>(n?'مرحبًا '+n+'، ':'')+'كيف أساعدك؟',
     ricoGreeting:(part,name)=>({morning:'صباح الخير',afternoon:'نهارك سعيد',evening:'مساء الخير'})[part]+(name?' يا '+name:'')+'.',
     ricoHowHelp:['كيف يمكنني ','مساعدتك',' اليوم؟'],
     ricoTools:'الأدوات',ricoToolsSearch:'ابحث في الأدوات',ricoToolsNone:'لا توجد أداة بهذا الاسم',ricoToolsHint:'اختر أداة، أو اكتب @ واسمها في رسالتك',
@@ -1875,7 +1875,7 @@ Object.assign(T.en, {
   orderUndone:'Order taken back. It is in your draft again.', undoFailed:'It’s too late to undo this order.',
   pinItem:'Pin to top', unpinItem:'Unpin', pinnedTitle:'Pinned',
   itemNoteLabel:'Note for the supplier', itemNoteHint:'Goes into the WhatsApp message, e.g. “ripe, not soft”.', itemNoteEdit:'Note', recordNote:'Note',
-  ricoReadOnly:n=>n+'’s chat with Rico · read only', ricoBackToMine:'Back to my chat',
+  ricoReadOnly:n=>n+'’s chat with Rico · read only', ricoBackToMine:'Back to my chat', ricoChatWho:'Whose chats', driveWorking:'Rico is working', rmOpenFull:'Open Rico', rmPlaceholder:'Ask Rico, or tell him what to do', rmEmpty:'Ask anything about the app, or tell Rico to do something for you. He can see which screen you are on.', driveStarting:'Getting started', driveStop:'Stop', driveAsk:l=>'Press “'+l+'”?', driveAllow:'Allow', driveDone:'Done', driveFailed:'Rico couldn’t finish this.', driveStuck:'Rico got stuck on this screen.', driveDeclined:'Stopped. Nothing was pressed.', driveStopped:'You stopped Rico.', driveTooLong:'This took too many steps, so Rico stopped.', driveBackToRico:'Back to Rico', driveCardKind:'In the app', driveAgain:'Try again', ricoChatAll:'Everyone', ricoChatMine:'Only mine', ricoViewTitle:n=>n+'’s chat', ricoViewSub:'With Rico. You can read it, not reply.', ricoViewChip:'Read only', ricoViewFoot:n=>'Only '+n+' can write in this chat.',
   });
 Object.assign(T.ku, {
   darkLabel:'ڕووناک یان تاریک', darkHint:'خۆکار وەک ڕێکخستنی مۆبایلەکەت دەبێت.', darkOff:'ڕووناک', darkOn:'تاریک', darkAuto:'خۆکار',
@@ -1901,7 +1901,7 @@ Object.assign(T.ku, {
   orderUndone:'داواکارییەکە گەڕێندرایەوە. دیسان لە ڕەشنووسەکەتدایە.', undoFailed:'زۆر درەنگە بۆ گەڕاندنەوەی ئەم داواکارییە.',
   pinItem:"چەسپاندن لە سەرەوە", unpinItem:"لابردنی چەسپاندن", pinnedTitle:"چەسپێنراو",
   itemNoteLabel:'تێبینی بۆ دابینکەر', itemNoteHint:'دەچێتە ناو نامەی واتسئاپەکەوە، بۆ نموونە «پێگەیشتوو، نەرم نەبێت».', itemNoteEdit:'تێبینی', recordNote:'تێبینی',
-  ricoReadOnly:n=>'گفتوگۆی '+n+' لەگەڵ ریکۆ · تەنها خوێندنەوە', ricoBackToMine:'گەڕانەوە بۆ گفتوگۆکەی خۆم',
+  ricoReadOnly:n=>'گفتوگۆی '+n+' لەگەڵ ریکۆ · تەنها خوێندنەوە', ricoBackToMine:'گەڕانەوە بۆ گفتوگۆکەی خۆم', ricoChatWho:'گفتوگۆی کێ', driveWorking:'ریکۆ کار دەکات', rmOpenFull:'کردنەوەی ریکۆ', rmPlaceholder:'دەربارەی ئەم پەڕەیە پرسیار بکە، یان بڵێ چی بکات', rmEmpty:'هەر پرسیارێکت هەیە دەربارەی ئەپەکە بیکە، یان بە ریکۆ بڵێ کارێکت بۆ بکات. دەزانێت لە کام پەڕەیت.', driveStarting:'دەست پێدەکات', driveStop:'وەستان', driveAsk:l=>'«'+l+'» دابگیرێت؟', driveAllow:'ڕێگە بدە', driveDone:'تەواو', driveFailed:'ریکۆ نەیتوانی تەواوی بکات.', driveStuck:'ریکۆ لەم پەڕەیەدا گیرا.', driveDeclined:'وەستا. هیچ دانەگیرا.', driveStopped:'تۆ ریکۆت ڕاگرت.', driveTooLong:'هەنگاوی زۆری پێویست بوو، بۆیە ریکۆ وەستا.', driveBackToRico:'گەڕانەوە بۆ ریکۆ', driveCardKind:'لەناو ئەپەکەدا', driveAgain:'دووبارە هەوڵ بدەوە', ricoChatAll:'هەمووان', ricoChatMine:'تەنها هی خۆم', ricoViewTitle:n=>'گفتوگۆی '+n, ricoViewSub:'لەگەڵ ریکۆ. دەتوانیت بیخوێنیتەوە، نەک وەڵام بدەیتەوە.', ricoViewChip:'تەنها خوێندنەوە', ricoViewFoot:n=>'تەنها '+n+' دەتوانێت لەم گفتوگۆیەدا بنووسێت.',
   });
 Object.assign(T.ar, {
   darkLabel:'فاتح أو داكن', darkHint:'التلقائي يتبع إعداد هاتفك.', darkOff:'فاتح', darkOn:'داكن', darkAuto:'تلقائي',
@@ -1927,7 +1927,7 @@ Object.assign(T.ar, {
   orderUndone:'استُرجع الطلب. عاد إلى مسودتك.', undoFailed:'فات الأوان للتراجع عن هذا الطلب.',
   pinItem:'تثبيت في الأعلى', unpinItem:'إلغاء التثبيت', pinnedTitle:'المثبّتة',
   itemNoteLabel:'ملاحظة للمورّد', itemNoteHint:'تُضاف إلى رسالة واتساب، مثل «ناضجة، غير طرية».', itemNoteEdit:'ملاحظة', recordNote:'ملاحظة',
-  ricoReadOnly:n=>'محادثة '+n+' مع ريكو · للقراءة فقط', ricoBackToMine:'العودة إلى محادثتي',
+  ricoReadOnly:n=>'محادثة '+n+' مع ريكو · للقراءة فقط', ricoBackToMine:'العودة إلى محادثتي', ricoChatWho:'محادثات من', driveWorking:'ريكو يعمل', rmOpenFull:'فتح ريكو', rmPlaceholder:'اسأل عن هذه الشاشة أو اطلب من ريكو شيئًا', rmEmpty:'اسأل أي شيء عن التطبيق أو اطلب من ريكو أن يفعل شيئًا لك. يعرف الشاشة التي أنت فيها.', driveStarting:'يبدأ الآن', driveStop:'إيقاف', driveAsk:l=>'هل يضغط «'+l+'»؟', driveAllow:'اسمح', driveDone:'تم', driveFailed:'لم يتمكن ريكو من إنهاء ذلك.', driveStuck:'توقف ريكو عند هذه الشاشة.', driveDeclined:'توقف. لم يُضغط أي شيء.', driveStopped:'أوقفت ريكو.', driveTooLong:'احتاج ذلك خطوات كثيرة، فتوقف ريكو.', driveBackToRico:'العودة إلى ريكو', driveCardKind:'داخل التطبيق', driveAgain:'حاول مرة أخرى', ricoChatAll:'الجميع', ricoChatMine:'محادثاتي فقط', ricoViewTitle:n=>'محادثة '+n, ricoViewSub:'مع ريكو. يمكنك قراءتها دون الرد.', ricoViewChip:'للقراءة فقط', ricoViewFoot:n=>'فقط '+n+' يمكنه الكتابة في هذه المحادثة.',
   });
 
 /* Order cut-offs and the month archive. */
@@ -2944,4 +2944,112 @@ Object.assign(T.ar, {
   connWebsites:'المواقع', connNoWebsites:'لا مواقع بعد.', connAddWebsite:'إضافة موقع', connAddHint:'يستطيع ريكو إرسال تحديثات إلى هذا العنوان عندما تضغط إرسال في بطاقته.',
   connUrl:'عنوان الويب', connBadUrl:'أدخل اسمًا وعنوان ويب يبدأ بـ https://', connTooMany:'يمكنك إضافة 20 موقعًا كحد أقصى.',
   connTest:'اختبار', connTestOk:'ردّ الموقع', connTestBad:'لم يرد الموقع', connLastOk:when=>'نجح '+when, connLastBad:'فشلت آخر محاولة',
+});
+/* Smart Transfer sessions and /skip (2026-12-15) */
+Object.assign(T.en, {
+  tfSessionAsk:'Is this session for today or yesterday?', tfSessionAskHint:'Every transfer in this session uses your answer. A new session asks again.',
+  tfSessionToday:'Today', tfSessionYesterday:'Yesterday',
+  tfCommand_skip:'Nothing for this zone today: go to the next zone without sending.',
+  tfCommand_yesterday:'Turn on Record for yesterday for the rest of this session. Use the switch to turn it off.',
+  tfSkipped:(a,b)=>a+' skipped. Next: '+b, tfSkipHasItems:'This zone has items. Send or draft them, or remove them, before skipping.',
+  tfSkipNoZone:'Choose a zone first.', tfSkipLast:'This is the last zone.',
+});
+Object.assign(T.ku, {
+  tfSessionAsk:'ئەم دانیشتنە بۆ ئەمڕۆیە یان دوێنێ؟', tfSessionAskHint:'هەموو گواستنەوەکانی ئەم دانیشتنە وەڵامەکەت بەکاردەهێنن. دانیشتنێکی نوێ دیسان دەپرسێت.',
+  tfSessionToday:'ئەمڕۆ', tfSessionYesterday:'دوێنێ',
+  tfCommand_skip:'ئەمڕۆ هیچ بۆ ئەم ناوچەیە نییە: بێ ناردن بڕۆ بۆ ناوچەی دواتر.',
+  tfCommand_yesterday:'تۆمارکردن بۆ دوێنێ بۆ ماوەی ئەم دانیشتنە چالاک بکە. بۆ ناچالاککردن دوگمەکە بەکاربهێنە.',
+  tfSkipped:(a,b)=>a+' تێپەڕێنرا. دواتر: '+b, tfSkipHasItems:'ئەم ناوچەیە کاڵای تێدایە. پێش تێپەڕاندن بیاننێرە، ڕەشنووسیان بکە، یان لایانبە.',
+  tfSkipNoZone:'سەرەتا ناوچەیەک هەڵبژێرە.', tfSkipLast:'ئەمە دوایین ناوچەیە.',
+});
+Object.assign(T.ar, {
+  tfSessionAsk:'هل هذه الجلسة لليوم أم لأمس؟', tfSessionAskHint:'كل التحويلات في هذه الجلسة تستخدم إجابتك. الجلسة الجديدة تسأل من جديد.',
+  tfSessionToday:'اليوم', tfSessionYesterday:'أمس',
+  tfCommand_skip:'لا شيء لهذه المنطقة اليوم: انتقل إلى المنطقة التالية دون إرسال.',
+  tfCommand_yesterday:'شغّل التسجيل لأمس لبقية هذه الجلسة. استخدم المفتاح لإيقافه.',
+  tfSkipped:(a,b)=>'تم تخطي '+a+'. التالي: '+b, tfSkipHasItems:'في هذه المنطقة مواد. أرسلها أو احفظها كمسودة أو احذفها قبل التخطي.',
+  tfSkipNoZone:'اختر منطقة أولًا.', tfSkipLast:'هذه آخر منطقة.',
+});
+/* Free photo crop (2026-12-15) */
+Object.assign(T.en, {pfDrag:'Drag to move the photo. Pinch or use the slider to zoom in or out.'});
+Object.assign(T.ku, {pfDrag:'وێنەکە ڕابکێشە بۆ جووڵاندن. بە دوو پەنجە یان بە سلایدەرەکە گەورە و بچووکی بکە.'});
+Object.assign(T.ar, {pfDrag:'اسحب لتحريك الصورة. استخدم إصبعين أو الشريط للتكبير أو التصغير.'});
+/* Team with Rico, profiles and direct messages (2026-12-15) */
+Object.assign(T.en, {
+  pfRicoRole:'Kitchen assistant', pfYou:'(you)', pfMessage:'Message', pfBack:'Back',
+  pfRicoReceipt:who=>who ? 'Saved a receipt for '+who : 'Saved a receipt', pfRicoTransfer:who=>who ? 'Moved a transfer for '+who : 'Moved a transfer',
+  dmEmpty:who=>'No messages yet. Say hi to '+who+'.', dmWrite:who=>'Message '+who, dmSend:'Send', dmSeen:'Seen',
+});
+Object.assign(T.ku, {
+  pfRicoRole:'یاریدەدەری چێشتخانە', pfYou:'(تۆ)', pfMessage:'نامە', pfBack:'گەڕانەوە',
+  pfRicoReceipt:who=>who ? 'پسوولەیەکی بۆ '+who+' پاشەکەوت کرد' : 'پسوولەیەکی پاشەکەوت کرد', pfRicoTransfer:who=>who ? 'گواستنەوەیەکی بۆ '+who+' جێبەجێ کرد' : 'گواستنەوەیەکی جێبەجێ کرد',
+  dmEmpty:who=>'هێشتا هیچ نامەیەک نییە. سڵاو لە '+who+' بکە.', dmWrite:who=>'نامە بۆ '+who, dmSend:'ناردن', dmSeen:'بینرا',
+});
+Object.assign(T.ar, {
+  pfRicoRole:'مساعد المطبخ', pfYou:'(أنت)', pfMessage:'رسالة', pfBack:'رجوع',
+  pfRicoReceipt:who=>who ? 'حفظ إيصالًا لـ'+who : 'حفظ إيصالًا', pfRicoTransfer:who=>who ? 'نفّذ تحويلًا لـ'+who : 'نفّذ تحويلًا',
+  dmEmpty:who=>'لا رسائل بعد. سلّم على '+who+'.', dmWrite:who=>'رسالة إلى '+who, dmSend:'إرسال', dmSeen:'تمت المشاهدة',
+});
+/* Past months page and Your year (2026-12-15) */
+Object.assign(T.en, { yearMonthsCount:'Months recorded', yearBestTile:n=>'Busiest month, '+n+' orders', yearByMonth:'Orders by month' });
+Object.assign(T.ku, { yearMonthsCount:'مانگە تۆمارکراوەکان', yearBestTile:n=>'قەرەباڵغترین مانگ، '+n+' داواکاری', yearByMonth:'داواکارییەکان بە پێی مانگ' });
+Object.assign(T.ar, { yearMonthsCount:'الأشهر المسجلة', yearBestTile:n=>'أكثر شهر ازدحامًا، '+n+' طلبات', yearByMonth:'الطلبات حسب الشهر' });
+Object.assign(T.en, { rrNewReceipt:'New receipt' });
+Object.assign(T.ku, { rrNewReceipt:'پسوولەی نوێ' });
+Object.assign(T.ar, { rrNewReceipt:'إيصال جديد' });
+/* Written pages for transfers (2026-12-15) */
+Object.assign(T.en, {
+  tpButton:'Written pages', tpTitle:'Written pages', tpIntro:'Add a photo of each zone\'s written page. While you transfer to a zone, its page shows beside the form. The photos stay on this device for 3 days.',
+  tpAdd:'Add photo', tpRemove:'Remove photo', tpNoPage:'No page yet', tpPages:n=>n === 1 ? '1 page' : n+' pages', tpPageOf:(a,b)=>'Page '+a+' of '+b, tpWritten:'Written page',
+  tpPrev:'Previous page', tpNext:'Next page', tpRotate:'Turn the photo', tpHide:'Hide the page', tpHidden:'Page hidden. Open it again from Written pages.',
+  tpStage:'The written page. Drag to move, pinch or use + and - to zoom.', tpPhotoOf:z=>'Written page for '+z, tpZoomIn:'Zoom in', tpZoomOut:'Zoom out', tpFit:'Show the whole page',
+  tpRead:'Read the page', tpReadAgain:'Read again', tpReading:'Reading...', tpReadingHint:'Rico is reading the handwriting. This takes a few seconds.',
+  tpReadHint:'Rico can try to read the page and match each line to an item. Only the photo of this page is sent.',
+  tpReadFailed:'Rico could not read the page. Try again, or turn the photo so the writing is upright.', tpReadOff:'Rico is turned off for your account.', tpReadNone:'Rico could not find any items on this page.',
+  tpNextUp:'Next on the page', tpUse:'Use', tpAllDone:'Everything Rico read from this page is in the transfer.', tpNoMatch:'Not sure', tpGuessNote:'These are Rico\'s guesses from the handwriting. Check each one before adding it.',
+  tpPickFirst:'Choose the storages first.', tpPhotoFailed:'That photo could not be opened.',
+});
+Object.assign(T.ku, {
+  tpButton:'لاپەڕە نووسراوەکان', tpTitle:'لاپەڕە نووسراوەکان', tpIntro:'وێنەی لاپەڕەی نووسراوی هەر بەشێک زیاد بکە. کاتێک بۆ بەشێک دەگوازیتەوە، لاپەڕەکەی لە تەنیشت فۆرمەکە دەردەکەوێت. وێنەکان 3 ڕۆژ لەسەر ئەم ئامێرە دەمێننەوە.',
+  tpAdd:'زیادکردنی وێنە', tpRemove:'لابردنی وێنە', tpNoPage:'هێشتا لاپەڕە نییە', tpPages:n=>n+' لاپەڕە', tpPageOf:(a,b)=>'لاپەڕەی '+a+' لە '+b, tpWritten:'لاپەڕەی نووسراو',
+  tpPrev:'لاپەڕەی پێشوو', tpNext:'لاپەڕەی دواتر', tpRotate:'سووڕاندنی وێنە', tpHide:'شاردنەوەی لاپەڕە', tpHidden:'لاپەڕە شاردرایەوە. لە لاپەڕە نووسراوەکان دووبارە بیکەرەوە.',
+  tpStage:'لاپەڕەی نووسراو. ڕایبکێشە بۆ جووڵاندن، بە دوو پەنجە یان + و - گەورە و بچووکی بکە.', tpPhotoOf:z=>'لاپەڕەی نووسراوی '+z, tpZoomIn:'گەورەکردن', tpZoomOut:'بچووککردنەوە', tpFit:'پیشاندانی هەموو لاپەڕەکە',
+  tpRead:'خوێندنەوەی لاپەڕە', tpReadAgain:'دووبارە بیخوێنەوە', tpReading:'دەخوێنێتەوە...', tpReadingHint:'ڕیکۆ دەستنووسەکە دەخوێنێتەوە. چەند چرکەیەک دەخایەنێت.',
+  tpReadHint:'ڕیکۆ دەتوانێت هەوڵ بدات لاپەڕەکە بخوێنێتەوە و هەر دێڕێک بە کاڵایەک ببەستێتەوە. تەنها وێنەی ئەم لاپەڕەیە دەنێردرێت.',
+  tpReadFailed:'ڕیکۆ نەیتوانی لاپەڕەکە بخوێنێتەوە. دووبارە هەوڵ بدەرەوە، یان وێنەکە بسووڕێنە تا نووسینەکە ڕاست بێت.', tpReadOff:'ڕیکۆ بۆ هەژمارەکەت کوژاوەتەوە.', tpReadNone:'ڕیکۆ هیچ کاڵایەکی لەم لاپەڕەیەدا نەدۆزییەوە.',
+  tpNextUp:'دواتر لە لاپەڕەکەدا', tpUse:'بەکارهێنان', tpAllDone:'هەموو ئەوەی ڕیکۆ لەم لاپەڕەیە خوێندییەوە لە گواستنەوەکەدایە.', tpNoMatch:'دڵنیا نییە', tpGuessNote:'ئەمانە مەزەندەی ڕیکۆن لە دەستنووسەکە. پێش زیادکردن هەریەکەیان بپشکنە.',
+  tpPickFirst:'سەرەتا کۆگاکان هەڵبژێرە.', tpPhotoFailed:'ئەو وێنەیە نەکرایەوە.',
+});
+Object.assign(T.ar, {
+  tpButton:'الصفحات المكتوبة', tpTitle:'الصفحات المكتوبة', tpIntro:'أضف صورة للصفحة المكتوبة لكل قسم. عند التحويل إلى قسم تظهر صفحته بجانب النموذج. تبقى الصور على هذا الجهاز 3 أيام.',
+  tpAdd:'إضافة صورة', tpRemove:'إزالة الصورة', tpNoPage:'لا توجد صفحة بعد', tpPages:n=>n === 1 ? 'صفحة واحدة' : n+' صفحات', tpPageOf:(a,b)=>'الصفحة '+a+' من '+b, tpWritten:'الصفحة المكتوبة',
+  tpPrev:'الصفحة السابقة', tpNext:'الصفحة التالية', tpRotate:'تدوير الصورة', tpHide:'إخفاء الصفحة', tpHidden:'أُخفيت الصفحة. افتحها مجددًا من الصفحات المكتوبة.',
+  tpStage:'الصفحة المكتوبة. اسحب للتحريك، واستخدم إصبعين أو + و - للتكبير.', tpPhotoOf:z=>'الصفحة المكتوبة لـ'+z, tpZoomIn:'تكبير', tpZoomOut:'تصغير', tpFit:'عرض الصفحة كاملة',
+  tpRead:'قراءة الصفحة', tpReadAgain:'اقرأ مجددًا', tpReading:'جارٍ القراءة...', tpReadingHint:'ريكو يقرأ خط اليد. يستغرق ذلك بضع ثوانٍ.',
+  tpReadHint:'يمكن لريكو محاولة قراءة الصفحة ومطابقة كل سطر بمادة. تُرسل صورة هذه الصفحة فقط.',
+  tpReadFailed:'لم يتمكن ريكو من قراءة الصفحة. حاول مجددًا، أو دوّر الصورة لتكون الكتابة مستقيمة.', tpReadOff:'ريكو متوقف لحسابك.', tpReadNone:'لم يجد ريكو أي مواد في هذه الصفحة.',
+  tpNextUp:'التالي في الصفحة', tpUse:'استخدم', tpAllDone:'كل ما قرأه ريكو من هذه الصفحة موجود في التحويل.', tpNoMatch:'غير متأكد', tpGuessNote:'هذه تخمينات ريكو من خط اليد. تحقق من كل واحدة قبل إضافتها.',
+  tpPickFirst:'اختر المخازن أولًا.', tpPhotoFailed:'تعذر فتح هذه الصورة.',
+});
+/* The receipt's own photo (2026-12-15) */
+Object.assign(T.en, {
+  rpTitle:'Receipt photo', rpAdd:'Add photo', rpChange:'Change', rpRemove:'Remove', rpUse:'Use this', rpSwap:'Use instead', rpDelete:'Delete photo', rpOpen:'Open the photo',
+  rpOnReceipt:'On this receipt', rpRicoAdds:'Rico adds it to the receipt in Ricotta Restaurant for the accountant.', rpNew:'New',
+  rpWaiting:n=>n === 1 ? '1 photo waiting' : n + ' photos waiting', rpHint:'Take a photo of the paper receipt on your phone. It shows here on every device, ready to add.',
+  rpNow:'Just now', rpMin:m=>m + ' min ago', rpHour:h=>h + ' h ago', rpAdded:'Photo added to this receipt.', rpSentTray:'Photo saved. Open the receipt on your computer to add it.',
+  rpFailed:'That photo could not be added.', rpFull:'Too many photos waiting. Delete some first.', rpGone:'That photo was already used or deleted.', rpDeleteAsk:'Delete this photo?',
+});
+Object.assign(T.ku, {
+  rpTitle:'وێنەی پسوڵە', rpAdd:'زیادکردنی وێنە', rpChange:'گۆڕین', rpRemove:'لابردن', rpUse:'ئەمە بەکاربهێنە', rpSwap:'ئەمە دابنێ', rpDelete:'سڕینەوەی وێنە', rpOpen:'کردنەوەی وێنەکە',
+  rpOnReceipt:'لەسەر ئەم پسوڵەیە', rpRicoAdds:'ڕیکۆ بۆ ژمێریار زیادی دەکات بۆ پسوڵەکە لە ریکۆتا ڕێستۆرانت.', rpNew:'نوێ',
+  rpWaiting:n=>n + ' وێنە چاوەڕێن', rpHint:'بە مۆبایلەکەت وێنەی پسوڵە کاغەزەکە بگرە. لێرە لەسەر هەموو ئامێرێک دەردەکەوێت، ئامادەی زیادکردن.',
+  rpNow:'ئێستا', rpMin:m=>m + ' خولەک لەمەوبەر', rpHour:h=>h + ' کاتژمێر لەمەوبەر', rpAdded:'وێنەکە زیادکرا بۆ ئەم پسوڵەیە.', rpSentTray:'وێنەکە پاشەکەوت کرا. پسوڵەکە لە کۆمپیوتەرەکەت بکەرەوە بۆ زیادکردنی.',
+  rpFailed:'ئەو وێنەیە زیاد نەکرا.', rpFull:'وێنەی چاوەڕێکراو زۆرن. سەرەتا هەندێکیان بسڕەوە.', rpGone:'ئەو وێنەیە پێشتر بەکارهات یان سڕایەوە.', rpDeleteAsk:'ئەم وێنەیە بسڕدرێتەوە؟',
+});
+Object.assign(T.ar, {
+  rpTitle:'صورة الفاتورة', rpAdd:'إضافة صورة', rpChange:'تغيير', rpRemove:'إزالة', rpUse:'استخدم هذه', rpSwap:'استخدمها بدلًا', rpDelete:'حذف الصورة', rpOpen:'فتح الصورة',
+  rpOnReceipt:'على هذه الفاتورة', rpRicoAdds:'يضيفها ريكو إلى الفاتورة في ريكوتا ريستورانت للمحاسب.', rpNew:'جديدة',
+  rpWaiting:n=>n === 1 ? 'صورة واحدة بالانتظار' : n + ' صور بالانتظار', rpHint:'التقط صورة الفاتورة الورقية بهاتفك. تظهر هنا على كل جهاز، جاهزة للإضافة.',
+  rpNow:'الآن', rpMin:m=>'قبل ' + m + ' دقيقة', rpHour:h=>'قبل ' + h + ' ساعة', rpAdded:'أُضيفت الصورة إلى هذه الفاتورة.', rpSentTray:'حُفظت الصورة. افتح الفاتورة على حاسوبك لإضافتها.',
+  rpFailed:'تعذرت إضافة هذه الصورة.', rpFull:'صور كثيرة بالانتظار. احذف بعضها أولًا.', rpGone:'هذه الصورة استُخدمت أو حُذفت.', rpDeleteAsk:'حذف هذه الصورة؟',
 });

@@ -41,6 +41,7 @@ import { checkLowStock } from "./low-stock.ts";
 import { pricesHelperRoute, takePrices } from "./rr-prices.ts";
 import { keep } from "./kept.ts";
 import { readyToApprove, sendPhotos, uploadPhoto } from "./photo-sets.ts";
+import { cleanOldPapers, paperForHelper, papersRoute } from "./receipt-papers.ts";
 import { CATALOG, catalogRow, catalogStamp, catalogVersion } from "./catalog.ts";
 import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 export { catalogResult } from "./catalog.ts";
@@ -115,6 +116,7 @@ export function view(r: any, withLog = true) {
     id: r.id, by: r.created_by, source: r.source, mode: r.mode ?? null, status: r.status, supplier: r.supplier, invoice: r.invoice, zone: r.zone,
     currency: r.currency, rate: r.rate == null ? null : Number(r.rate), delivery: r.delivery == null ? null : Number(r.delivery),
     lines: r.lines ?? [], total: r.total == null ? null : Number(r.total), warnings: r.warnings ?? [], problem: r.problem,
+    paper: !!r.paper_path, paperAt: r.paper_at ?? null,
     finance: r.finance, photos: receiptPhotos(r).map((p: any) => ({ kind: p.kind, at: p.at })), priorPressedAt: r.prior_pressed_at ?? null,
     retry: !!receiptRetry(r), previousDraftPhoto: receiptRetry(r)?.previousDraftPhoto === true ||
       (!!r.sent_at && (r.photos ?? []).some((p: any) =>
@@ -374,6 +376,8 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
       ...(have.cat ? { catalogAt: catalog } : { catalog }), helper: helperView(h), tags,
     });
   }
+  // The receipt's own photo and the tray of photos waiting for a receipt (receipt-papers.ts).
+  if (path === "receipt-papers" || path.startsWith("receipt-papers/") || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path)) return await papersRoute(ctx, M, path, b);
   if (M === "GET" && path === "receipts-activity") return json({ events: await ricoEvents(db) });
   if (M === "POST" && path === "receipts-settings/rico") {
     if (!ctx.rozha) return fail("forbidden", 403);
@@ -651,12 +655,16 @@ export async function helperRoute(ctx: Ctx, M: string, path: string, b: any): Pr
     if (!r) { const { data } = await rr(db, "receipts").select("*").eq("id", id).maybeSingle(); return data ? json(view(data)) : fail("not_found", 404); }
     return (r as any).gone ? fail("not_found", 404) : json(view(r));
   }
-  if ((m = path.match(/^helper\/receipts\/([0-9a-f-]{36})(?:\/(report|photo))?$/))) {
+  if ((m = path.match(/^helper\/receipts\/([0-9a-f-]{36})(?:\/(report|photo|paper))?$/))) {
     const id = m[1], action = m[2] ?? null;
     const { data: r, error } = await rr(db, "receipts").select("*").eq("id", id).maybeSingle();
     if (error) throw error;
     if (!r) return fail("not_found", 404);
     if (M === "GET" && !action) return json(view(r));
+    if (M === "GET" && action === "paper") {
+      const image = await paperForHelper(db, id).catch(() => undefined);
+      return image === undefined ? fail("paper_unavailable", 503) : json({ image });
+    }
     if (M === "POST" && action === "photo") {
       const done = await uploadPhoto(db, BUCKET, PHOTO_CACHE, () => rr(db, "receipts"), id, PHOTO_KINDS, b);
       return "error" in done ? fail(done.error, done.status) : json(done);
@@ -699,6 +707,7 @@ async function cleanOldPhotos(db: any, h: any) {
   const today = new Date().toISOString().slice(0, 10);
   if (h.photos_cleaned === today) return;
   await rr(db, "helper").update({ photos_cleaned: today }).eq("id", true);
+  await cleanOldPapers(db).catch(() => console.error("clean old papers failed"));
   const { data: folders } = await db.storage.from(BUCKET).list("", { limit: 1000 });
   const keep = new Set([...((await rr(db, "receipts").select("id")).data ?? []), ...((await db.from("app_rr_transfers").select("id")).data ?? [])].map((r: any) => r.id));
   const gone = (folders ?? []).map((f: any) => f.name).filter((n: string) => /^[0-9a-f-]{36}$/.test(n) && !keep.has(n));

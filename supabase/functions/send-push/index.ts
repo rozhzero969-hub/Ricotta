@@ -709,7 +709,7 @@ Deno.serve(async (req) => {
         const people = Array.isArray(body.accounts) ? body.accounts.filter((a: unknown) => typeof a === "string" && ACCOUNTS.includes(a)) : [];
         if (!w.any || !people.length) return json({ error: "invalid person message" }, 400);
         const titles = { en: String(body.titleEn ?? "").slice(0, 80), ku: String(body.titleKu ?? "").slice(0, 80), ar: String(body.titleAr ?? "").slice(0, 80) };
-        const view = body.view === "order" ? "order" : "assistant";
+        const view = body.view === "order" ? "order" : body.view === "messages" ? "messages" : "assistant";
         const tag = /^ricotta-[a-z0-9-]{1,80}$/.test(String(body.tag ?? "")) ? String(body.tag) : `ricotta-person-${Date.now()}`;
         return json(await sendReminder((lang) => ({
           title: (lang === "ku" ? titles.ku : lang === "ar" ? titles.ar : titles.en) || titles.en || RICO[lang], body: w.pick(lang), kind: "assistant", view, tag,

@@ -1,6 +1,6 @@
 // Shift tools share the restaurant catalog and optimistic revisions across devices.
 const shiftNames = {
-  en:['Shift workspace','Stock detective','Prep planner','Count stock','Scan a carton','Supplier cutoffs','Follow-ups'],
+  en:['Shift workspace','Where stock went','Plan prep','Count stock','Barcodes','Order times','Missing deliveries'],
   ar:['مساحة الوردية','تتبع المخزون','تخطيط التحضير','جرد المخزون','مسح الكرتون','مواعيد الطلب','المتابعات'],
   ku:['شوێنی کاری شەفت','بەدواداچوونی کۆگا','پلانی ئامادەکردن','ژماردنی کۆگا','سکانی کارتۆن','کاتی داواکردن','بەدواداچوون']
 };
@@ -12,7 +12,7 @@ const shiftLabels={
   'Quantity in base units':['بڕ بە یەکەی بنەڕەتی','الكمية بالوحدة الأساسية'],'Dictate count':['بە دەنگ بژمێرە','أملِ العدد'],'Save physical count':['ژماردن پاشەکەوت بکە','احفظ العد الفعلي'],
   'Barcode':['بارکۆد','الباركود'],'Scan with camera':['سکان بە کامێرا','امسح بالكاميرا'],'Look up code':['گەڕان بە کۆد','ابحث عن الرمز'],
   'Package unit':['یەکەی پاکەت','وحدة العبوة'],'Base units per package':['یەکە لە هەر پاکەتێک','الوحدات الأساسية في العبوة'],'Link barcode':['بەستنەوەی بارکۆد','اربط الباركود'],
-  'Supplier':['دابینکەر','المورّد'],'Cutoff · Baghdad':['کۆتا کات · بەغدا','آخر موعد · بغداد'],'Order days · Sun=0 … Sat=6':['ڕۆژەکان · یەکشەممە=0 … شەممە=6','أيام الطلب · الأحد=0 … السبت=6'],
+  'Supplier':['دابینکەر','المورّد'],'Cutoff · Baghdad':['کۆتا کات · بەغدا','آخر موعد · بغداد'],'Order days · Sun=0 … Sat=6':['ڕۆژەکانی داواکردن','أيام الطلب'],
   'Delivery lead days':['ڕۆژ تا گەیاندن','المدة حتى التسليم بالأيام'],'Save schedule':['خشتەکە پاشەکەوت بکە','احفظ الجدول'],
   'Order or invoice reference':['ژمارەی داواکاری یان پسوولە','مرجع الطلب أو الفاتورة'],'Missing quantity':['بڕی کەم','الكمية الناقصة'],'Unit':['یەکە','الوحدة'],
   'Due date':['بەرواری گەیاندن','تاريخ الاستحقاق'],'Assigned to':['بەرپرس','المسؤول'],'Snooze until tomorrow':['بۆ سبەی','ذكّرني غداً'],'Reopen':['کردنەوە','إعادة فتح'],'Resolved':['تەواوکراو','تم الحل'],
@@ -41,8 +41,16 @@ const shiftLabels={
   'Review before saving.':['پێش پاشەکەوتکردن بیپشکنە.','راجع قبل الحفظ.'],
   'Track shortage':['بەدواداچوونی کەمی','تابع النقص'],'Quantity received':['بڕی وەرگیراو','الكمية المستلمة'],'Record arrival':['تۆمارکردنی گەیاندن','سجّل الوصول']
 };
-const shiftText=label=>shiftLabels[label]?.[state.lang==='ku'?0:state.lang==='ar'?1:-1] || label;
-const shiftModes = ()=>[...(canOpen('stock')?[1]:[]),...(canOpen('recipes') && canOpen('transfers')?[2]:[]),...(canOpen('stock')?[3,4]:[]),...(canOpen('receipts')?[5,6]:[])];
+// Plain English for the labels (2026-12-15): the keys stay the same, the words people read are simpler.
+const shiftPlainEn={'Trace stock':'Show what happened','Quantity in base units':'How many you counted','Dictate count':'Say the count','Save physical count':'Save count',
+  'Package unit':'Package (box, carton, bag)','Base units per package':'How many in one package','Cutoff · Baghdad':'Last time to order (Baghdad time)','Order days · Sun=0 … Sat=6':'Order days',
+  'Delivery lead days':'Days until it arrives','Order or invoice reference':'Order or invoice number (optional)','Missing quantity':'How many are missing','Track shortage':'Add missing item',
+  'Draft transfer from Main':'Make a transfer draft from Main Storage','Snooze until tomorrow':'Remind me tomorrow','Record arrival':'It arrived','Quantity received':'How many arrived'};
+const shiftText=label=>shiftLabels[label]?.[state.lang==='ku'?0:state.lang==='ar'?1:-1] || (state.lang==='en' || !state.lang ? shiftPlainEn[label] : '') || label;
+// Each part only for people the server lets in (counts and barcodes need Transfers or Receipts, times and
+// missing deliveries need Receipts), so nobody opens a part that can only say "Couldn't load".
+const shiftStockOk = ()=>canOpen('stock') && (canOpen('transfers') || canOpen('receipts'));
+const shiftModes = ()=>[...(shiftStockOk()?[1]:[]),...(canOpen('recipes') && canOpen('transfers')?[2]:[]),...(shiftStockOk()?[3,4]:[]),...(canOpen('receipts')?[5,6]:[])];
 // Only commit explicitly reviewed numbers. Unrecognized speech remains editable text.
 function shiftSpokenCount(text,item,previous){
   const words=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
@@ -177,7 +185,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
     try{
       const [records,stock,moves,book]=await Promise.all([i===2?{rows:[]}:load('rico/shift'),i<=4 && i!==2?load('stock'):null,(i===1||i===2||i===3||i===4)&&canOpen('transfers')?load('transfers'):null,i===2?load('recipes'):null]);
       if(!active() || seq!==epoch)return;
-      rows=records.rows;
+      rows=Array.isArray(records?.rows)?records.rows:[];
       const items=moves?.catalog?.titems || stock?.items || [], zones=moves?.catalog?.zones || ['Main Storage'];
       if(!zones.includes(zone))zone=zones[0];
       const itemField=field('Item',`<input list="shiftItems" name="item" value="${esc(picked)}" required><datalist id="shiftItems">${options(items.map(x=>x.name))}</datalist>`);
@@ -192,7 +200,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
       if(i===6){
         const today=erbilNow().date;
         const follows=byKind('follow').sort((a,b)=>(a.data.due || '9999').localeCompare(b.data.due || '9999'));
-        body=field('Supplier',input('supplier'))+field('Item',input('name'))+field('Order or invoice reference',input('source'))+field('Missing quantity',input('qty','number'))+field('Unit',input('unit'))+field('Due date',input('due','date',today))+field('Assigned to',input('owner','text',account))+buttons(['follow','Track shortage']);
+        body=field('Supplier',input('supplier'))+field('Item',input('name'))+field('Order or invoice reference',input('source'))+field('Missing quantity',input('qty','number'))+field('Unit',input('unit'))+field('Due date',input('due','date',today))+field('Assigned to',input('owner','text',accountLabel(account)))+buttons(['follow','Track shortage']);
         for(const r of follows){
           const d=r.data,id=esc(r.id),title=[d.supplier,d.item,d.remaining+' '+d.unit,d.source].join(' · ');
           const detail=[d.owner,d.due].filter(Boolean).join(' · ');
@@ -322,8 +330,8 @@ async function openShiftWorkspace(mode=1, shortage=null){
             const quantity=number('qty');if(!Number.isFinite(quantity)||quantity<0)throw Error(shiftText('Enter a physical count.'));
             const prior=byKind('count').find(r=>r.id===lastCountId && r.data.item===item.name && r.data.zone===zone);
             lastCountId=prior?.id || crypto.randomUUID();
-            await save('count',lastCountId,{item:item.name,zone,unit:item.base,quantity},prior);
-            output().textContent=shiftText('Physical count saved')+' · '+quantity+' '+item.base;
+            await save('count',lastCountId,{item:item.name,zone,unit:item.base || item.unit || 'unit',quantity},prior);
+            output().textContent=shiftText('Physical count saved')+' · '+quantity+' '+(item.base || item.unit || '');
           }
           if(act==='camera'){
             if(!navigator.mediaDevices?.getUserMedia)throw Error(shiftText('Type the barcode or use a connected scanner on this device.'));
@@ -345,7 +353,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
           if(act==='lookup'||act==='camera'){
             const r=byKind('barcode').find(x=>x.id===val('code'));if(!r)throw Error(shiftText('Unknown barcode. Choose its item and pack size to link it.'));
             picked=r.data.item;busy=false;await draw(3);
-            if(active()&&area.querySelector('[name=qty]')){area.querySelector('[name=qty]').value=r.data.factor;output().textContent=r.data.unit+' · review storage and quantity.';
+            if(active()&&area.querySelector('[name=qty]')){area.querySelector('[name=qty]').value=r.data.factor;output().textContent=r.data.unit+' · '+w('Check the storage and the amount, then save.','کۆگا و بڕەکە بپشکنە، پاشان پاشەکەوتی بکە.','راجع المخزن والكمية ثم احفظ.');
               const match=byKind('follow').filter(f=>f.data.remaining>0 && f.data.item===picked);
               if(match.length){const link=document.createElement('button');link.className='btn';link.textContent=shiftName(6)+' ('+match.length+')';link.onclick=()=>draw(6);output().appendChild(link);}}
           }
@@ -355,10 +363,17 @@ async function openShiftWorkspace(mode=1, shortage=null){
           }
           if(act==='cutoff'){
             const supplier=val('supplier'),days=[...area.querySelectorAll('[name=day]:checked')].map(x=>Number(x.value));if(!days.length)throw Error(shiftText('Choose at least one order day.'));
-            await save('cutoff',supplier,{supplier,time:val('time'),days,lead:number('lead')},byKind('cutoff').find(x=>x.id===supplier));busy=false;await draw(i);
+            if(!supplier)throw Error(w('Choose a supplier.','دابینکەرێک هەڵبژێرە.','اختر موردًا.'));
+            if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(val('time')))throw Error(w('Choose a time.','کاتێک هەڵبژێرە.','اختر وقتًا.'));
+            const lead=number('lead');if(!Number.isInteger(lead)||lead<0||lead>90)throw Error(w('Days until it arrives: a whole number from 0 to 90.','ڕۆژ تا گەیاندن: ژمارەیەکی تەواو لە 0 تا 90.','الأيام حتى الوصول: عدد صحيح من 0 إلى 90.'));
+            await save('cutoff',supplier,{supplier,time:val('time'),days,lead},byKind('cutoff').find(x=>x.id===supplier));busy=false;await draw(i);
           }
           if(act==='follow'){
-            const quantity=number('qty');await save('follow',crypto.randomUUID(),{supplier:val('supplier'),item:val('name'),source:val('source'),original:quantity,remaining:quantity,unit:val('unit'),owner:val('owner'),due:val('due')});busy=false;await draw(i);
+            const quantity=number('qty');
+            if(!val('supplier')||!val('name'))throw Error(w('Write the supplier and the item.','دابینکەر و کاڵاکە بنووسە.','اكتب المورد والمادة.'));
+            if(!(quantity>0))throw Error(w('Write how many are missing.','بنووسە چەند کەمە.','اكتب الكمية الناقصة.'));
+            if(!val('unit'))throw Error(w('Write the unit (kg, box, piece).','یەکەکە بنووسە (کیلۆ، سندوق، دانە).','اكتب الوحدة (كغ، صندوق، قطعة).'));
+            await save('follow',crypto.randomUUID(),{supplier:val('supplier'),item:val('name'),source:val('source'),original:quantity,remaining:quantity,unit:val('unit'),owner:val('owner'),due:val('due')});busy=false;await draw(i);
           }
           if(button.dataset.reopen || button.dataset.snooze){
             const r=byKind('follow').find(row=>row.id===(button.dataset.reopen || button.dataset.snooze));
@@ -374,7 +389,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
           if(active() && seq===epoch && output()?.textContent && ['plan','inspect','count','draft','link'].includes(act)){
             output().scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
           }
-        }catch(err){if(active() && output()){output().textContent=err.message;output().scrollIntoView({block:'nearest'});}}finally{
+        }catch(err){if(active() && output()){output().textContent=err instanceof TypeError || err instanceof ReferenceError?w('Something went wrong here. Rico has been told; try again.','هەڵەیەک ڕوویدا. دووبارە هەوڵ بدەوە.','حدث خطأ هنا. حاول مرة أخرى.'):err.message;output().scrollIntoView({block:'nearest'});}}finally{
           if(button.dataset.act==='draft' && active() && seq===epoch){
             area.querySelector('[name=zone]').disabled=false;
             button.disabled=!draftLines.length;
@@ -382,7 +397,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
           busy=false;
         }
       };
-    }catch(err){if(active()&&seq===epoch)area.textContent=err.message;}
+    }catch(err){if(active()&&seq===epoch)area.textContent=err instanceof TypeError || err instanceof ReferenceError?t('loadFailed'):err.message;if(err instanceof TypeError && typeof reportProblem==='function')reportProblem('shift', err.message);}
   }
   el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>draw(+b.dataset.mode));
   const observer=new MutationObserver(()=>{if(!el.isConnected){cleanup();observer.disconnect();}});

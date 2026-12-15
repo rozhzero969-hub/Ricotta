@@ -29,7 +29,7 @@ import { approvedByPerson, invoiceInList, moveInRecord, sameReceipt, sameTransfe
 import "../supabase/functions/_shared/receipts.js";
 import "../supabase/functions/_shared/transfers.js";
 
-const VERSION = "2026-12-10.1";
+const VERSION = "2026-12-15.1";
 const API = "https://pxufdcyqjtmtklmrjodg.supabase.co/functions/v1/api";
 const RR = "https://pos.shaydattendance.com";
 const PRACTICE = process.argv.includes("--practice");
@@ -375,12 +375,67 @@ async function fill(r, takeForm) {
     await typeNumber(page.getByLabel("Qty").nth(i), l.qty);
     await typeNumber(page.getByLabel("Unit cost").nth(i), l.cost);
   }
+  if (r.paper) { await attachPaper(r); steps.push("Receipt photo added to the photo field"); }
   // Nothing stays selected (the last box's Tab lands on its delete button): a stray key can't change the form.
   await page.evaluate(() => document.activeElement?.blur?.());
   steps.push(`${r.lines.length} items filled in and read back`);
   await verifyForm(r, "after filling it in");
   steps.push("Whole form read back: supplier, zone, invoice, every item, unit, quantity and price match; totals match");
   return steps;
+}
+/* ---------- The receipt photo (Rozh, 2026-12-15) ----------
+   Ricotta Restaurant's form has an optional photo field ("صورة الفاتورة"): a hidden file box behind its
+   "take / upload photo" button. Once a photo is chosen, the box is replaced by the file's name and a Remove
+   button. On "Receive & send to finance" it saves the receipt, then sends the photo to
+   /purchasing/receipts/<id>/receipt-image. It says nothing if that fails, so Rico reads it back after. */
+const PAPER_INPUT = 'input[type="file"][accept="image/*"]';
+const paperName = (r) => `receipt-${String(r.invoice || "photo").replace(/\D/g, "") || "photo"}.jpg`;
+const paperShown = (r) => page.getByText(paperName(r), { exact: true }).first().isVisible().catch(() => false);
+let paperCache = null;
+async function paperBytes(r) {
+  if (paperCache?.key === r.id + r.paperAt) return paperCache.bytes;
+  const got = await api(`helper/receipts/${r.id}/paper`).catch(() => null);
+  if (!got?.image) stop("Rico couldn't download the receipt photo from the app. Nothing was saved.");
+  paperCache = { key: r.id + r.paperAt, bytes: Buffer.from(got.image, "base64") };
+  return paperCache.bytes;
+}
+async function attachPaper(r) {
+  const bytes = await paperBytes(r);
+  const input = page.locator(PAPER_INPUT);
+  if ((await input.count()) !== 1) {
+    // Already a different photo there: Rico doesn't guess which to keep.
+    stop((await input.count()) ? "Ricotta Restaurant's form has more than one photo field. Rico stopped; nothing was saved." : "Ricotta Restaurant's receipt photo field already has a photo, or it is gone. Rico stopped; nothing was saved.");
+  }
+  await input.setInputFiles({ name: paperName(r), mimeType: "image/jpeg", buffer: bytes });
+  if (!(await page.getByText(paperName(r), { exact: true }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
+    stop("Rico put the receipt photo in Ricotta Restaurant's photo field, but the form doesn't show it. Nothing was saved.");
+  }
+}
+/* Whether Ricotta Restaurant has a photo on its receipt <id> (read only). */
+async function rrHasImage(id) {
+  for (const fresh of [false, true]) {
+    const res = await fetch(`${RR}/api/v1/purchasing/receipts/${id}/receipt-image`, { headers: { Authorization: "Bearer " + (await rrToken(fresh)), "X-Requested-With": "XMLHttpRequest" }, redirect: "error", signal: AbortSignal.timeout(30_000) });
+    if (res.status === 401 || res.status === 403) { await res.body?.cancel(); continue; }
+    if (res.status === 404 || res.status === 204) { await res.body?.cancel(); return false; }
+    if (!res.ok) { await res.body?.cancel(); throw new Error(`Ricotta Restaurant answered ${res.status}`); }
+    const size = (await res.arrayBuffer()).byteLength;
+    return /^image\//.test(res.headers.get("content-type") || "") && size > 1000;
+  }
+  throw new Error("Ricotta Restaurant didn't accept Rico's sign-in");
+}
+/* After saving: the photo must be on the saved receipt. If Ricotta Restaurant dropped it, Rico sends it
+   once more the same way its own page does (only to this receipt, which Rico just made), then reads again. */
+async function checkPaperKept(r) {
+  let hit = null;
+  for (let i = 0; i < 4 && !hit?.id; i++) { if (i) await sleep(3000); hit = await rrInvoiceRows().then((rows) => invoiceInList(rows, r), () => null); }
+  if (!hit?.id) return { ok: false, note: "Rico couldn't find the saved receipt to check its photo. Check the photo in Invoices." };
+  for (let i = 0; i < 3; i++) { if (await rrHasImage(hit.id)) return { ok: true, note: "Receipt photo checked in Ricotta Restaurant: it is on the saved receipt" }; await sleep(3000); }
+  const form = new FormData();
+  form.append("file", new Blob([await paperBytes(r)], { type: "image/jpeg" }), "receipt.jpg");
+  const up = await fetch(`${RR}/api/v1/purchasing/receipts/${hit.id}/receipt-image`, { method: "POST", body: form, headers: { Authorization: "Bearer " + (await rrToken()), "X-Requested-With": "XMLHttpRequest" }, redirect: "error", signal: AbortSignal.timeout(60_000) });
+  await up.body?.cancel();
+  if (up.ok && (await rrHasImage(hit.id))) return { ok: true, note: "Ricotta Restaurant didn't keep the receipt photo, so Rico sent it again: it is on the saved receipt now" };
+  return { ok: false, note: "The receipt was saved, but Ricotta Restaurant didn't keep its photo. Add the photo to this receipt in Invoices." };
 }
 /* Reads the whole form back and compares it with the receipt: supplier, zone, invoice, the rate or
    delivery, the number of item lines, and each line's item, unit, quantity and unit cost. Any difference
@@ -401,6 +456,9 @@ async function verifyForm(r, when) {
     const v = digits(await page.locator("xpath=//*[contains(text(),'How much was the delivery')]/following::input[1]").inputValue());
     if (Number(v) !== Number(r.delivery)) bad(`the delivery reads ${v}`);
   }
+  // The receipt photo: there when the receipt has one, and no other photo when it hasn't.
+  if (r.paper && !(await paperShown(r))) bad("the receipt photo is not in its field");
+  if (!r.paper && !(await page.locator(PAPER_INPUT).count())) bad("a photo is in the photo field, but this receipt has none");
   const qty = page.getByLabel("Qty"), cost = page.getByLabel("Unit cost"), units = page.getByRole("button", { name: "Unit" });
   const lines = await qty.count();
   if (lines !== r.lines.length) bad(`the form has ${lines} item lines, the receipt has ${r.lines.length}`);
@@ -473,6 +531,8 @@ async function save(r, takeForm) {
   // The last look before anything is saved: the whole form again, line by line, and Ricotta
   // Restaurant's invoice list (someone may have entered it there meanwhile).
   requireRestaurantOrigin(page.url());
+  // A form Ricotta Restaurant brought back (after a sign-out) has no photo: it can't keep files. The same photo goes back in.
+  if (r.paper && !(await paperShown(r))) await attachPaper(r);
   await verifyForm(r, "just before saving");
   takeForm();
   const dup = await checkNotInRestaurant(r, "just before saving");
@@ -504,6 +564,11 @@ async function save(r, takeForm) {
   const rec = await checkReceiptRecord(r, pressedAt);
   if (rec.ok === false) stop(`Ricotta Restaurant saved it, but its stock record doesn't match: ${rec.note}. Check this receipt in Invoices.`);
   await report(r.id, { log: [rec.ok ? "Checked in Ricotta Restaurant's stock record: every item and amount arrived in " + r.zone : rec.note + " (the total matched)."] }).catch(() => {});
+  if (r.paper) {
+    const kept = await checkPaperKept(r).catch((e) => ({ ok: false, note: `Rico couldn't check the receipt photo (${e.message}). Check it in Invoices.` }));
+    await report(r.id, { log: [kept.note] }).catch(() => {});
+    if (!kept.ok) lastSaveChecked = false;   // shown as "Check this" in the app
+  }
   lastSaveChecked = rec.ok === true;   // not found in the record: shown as "Check this" in the app
   return text;
 }
