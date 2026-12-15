@@ -1851,6 +1851,8 @@ function ricoStop(){
   if(rico.abort){ rico.abort.abort(); rico.abort = null; }
 }
 function ricoShowNewTurns(count = 2){
+  // Asked from the small chat over another screen: the answer comes there.
+  if(state.view !== 'assistant' && document.getElementById('ricoMini')){ ricoMiniPaint(); return; }
   if(state.view !== 'assistant'){ goView('assistant'); return; }
   const thread = document.getElementById('ricoThread');
   if(!thread || rico.viewing || thread.classList.contains('read-only')){ render(); return; }
@@ -1976,6 +1978,7 @@ async function ricoAsk(text, options = {}){
     ricoRefreshComposer();
     ricoRefreshHead();
   }
+  else if(document.getElementById('ricoMini') && typeof ricoMiniPaint === 'function') ricoMiniPaint();
 }
 /* Repaints one message in place (no full re-render while text streams in). */
 function ricoPaintMessage(i){
@@ -2007,9 +2010,10 @@ function ricoRefreshComposer(){
   btn.innerHTML = rico.streaming ? ICON_STOP : ICON_SEND_UP;
   btn.setAttribute('aria-label', rico.streaming ? t('ricoStop') : t('ricoSend'));
 }
-function ricoNearBottom(){ const box = scrollBox(); return box.scrollTop + box.clientHeight >= box.scrollHeight - 220; }
+function ricoNearBottom(){ const box = ricoMiniBox() || scrollBox(); return box.scrollTop + box.clientHeight >= box.scrollHeight - 220; }
+function ricoMiniBox(){ return state.view !== 'assistant' ? document.querySelector('#ricoMini .rm-thread') : null; }
 function ricoScroll(smooth){
-  requestAnimationFrame(()=>scrollBox().scrollTo({top:scrollBox().scrollHeight, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto'}));
+  requestAnimationFrame(()=>(ricoMiniBox() || scrollBox()).scrollTo({top:(ricoMiniBox() || scrollBox()).scrollHeight, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto'}));
 }
 
 /* ---------- Carrying out a confirmed proposal ---------- */

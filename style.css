@@ -6897,3 +6897,34 @@ html.dark .rdv-pill{background:#1E1F22}
 /* Profiles without a photo (Rozh, 2026-12-15): a plain grey circle with the first letter, not green. */
 [data-pav]:not(:has(.pav-img)),.account-mono:not(.has-photo),.who-badge s,.adh-avatar{background:#E3E4E8!important;background-image:none!important;color:#3C3C43!important}
 html.dark [data-pav]:not(:has(.pav-img)),html.dark .account-mono:not(.has-photo),html.dark .who-badge s,html.dark .adh-avatar{background:#3A3B40!important;color:#E8E8ED!important}
+/* Send button (2026-12-15): grey with a grey arrow while there is nothing to send, green with a white arrow
+   once there is (never a green circle with a grey arrow). */
+html #app .rico-composer .rico-send:not(.stop){background:var(--fill)!important;color:var(--ink-faint)!important;box-shadow:none!important;border:0!important}
+html #app .rico-composer.has-text .rico-send:not(.stop),html #app .rico-composer .rico-send:not(.stop):not(:disabled).ready{background:var(--q-green,var(--accent))!important;color:#fff!important}
+html.dark #app .rico-composer .rico-send:not(.stop){background:rgba(255,255,255,.1)!important;color:rgba(255,255,255,.4)!important}
+html.dark #app .rico-composer.has-text .rico-send:not(.stop){background:var(--q-green,var(--accent))!important;color:#fff!important}
+.dm-send{background:var(--q-green,var(--accent));color:#fff}
+.dm-send:disabled{opacity:1;background:var(--fill);color:var(--ink-faint)}
+html.dark .dm-send:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.4)}
+/* The small Rico chat over any screen (2026-12-15). */
+.rico-mini{position:fixed;right:20px;bottom:20px;z-index:900;width:min(400px,calc(100vw - 32px));height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;border-radius:24px;background:var(--surface);border:1px solid var(--line);box-shadow:0 30px 80px -20px rgba(0,0,0,.4);overflow:hidden;opacity:0;transform:translateY(14px) scale(.97);transform-origin:bottom right;transition:opacity .2s ease,transform .32s cubic-bezier(.3,.8,.25,1)}
+html.rtl .rico-mini{right:auto;left:20px;transform-origin:bottom left}
+html.dark .rico-mini{background:#1E1F22}
+.rico-mini.on{opacity:1;transform:none}
+.rico-mini.phone{left:0;right:0;bottom:0;width:100%;height:72vh;height:72dvh;border-radius:24px 24px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom);transform:translateY(100%);transform-origin:bottom center}
+.rico-mini.phone.on{transform:none}
+.rm-head{display:flex;align-items:center;gap:8px;padding:12px 10px 10px 16px;border-bottom:1px solid var(--line)}
+.rm-head .gspark{width:18px;height:18px;flex:none}
+.rm-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9375rem}
+.rm-ic{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink-soft);cursor:pointer}
+.rm-ic:hover{background:var(--fill)}
+.rm-ic svg{width:16px;height:16px}
+.rico-mini .rm-thread{flex:1;min-height:0;overflow:auto;padding:12px 14px;font-size:.9375rem}
+.rico-mini .rm-thread .rico-msg{max-width:100%}
+.rm-empty{margin:24px 8px;color:var(--ink-soft);text-align:center;font-size:.875rem;line-height:1.45}
+.rm-form{display:flex;align-items:flex-end;gap:8px;margin:8px 10px 10px;padding:6px 6px 6px 14px;border-radius:22px;background:var(--fill)}
+.rm-form textarea{flex:1;min-width:0;max-height:120px;padding:7px 0;border:0;background:none;resize:none;color:var(--ink);font:inherit;font-size:.9375rem;outline:none}
+.rm-send{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:var(--q-green,var(--accent));color:#fff;cursor:pointer}
+.rm-send:disabled{background:rgba(0,0,0,.08);color:var(--ink-faint);cursor:default}
+html.dark .rm-send:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.4)}
+.rico-mini .rico-msg{opacity:1!important;transform:none!important}

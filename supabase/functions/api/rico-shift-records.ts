@@ -5,7 +5,7 @@ export function validShift(kind:string,d:any){
   switch(kind){
     case "barcode": return word(d.item) && word(d.unit) && qty(d.factor) && d.factor>0;
     case "count": return word(d.item) && word(d.zone) && word(d.unit) && qty(d.quantity);
-    case "follow": return word(d.item) && word(d.supplier) && word(d.unit) && word(d.source) && qty(d.original) && d.original>0 && qty(d.remaining) && d.remaining<=d.original;
+    case "follow": return word(d.item) && word(d.supplier) && word(d.unit) && (d.source === "" || d.source == null || word(d.source)) && qty(d.original) && d.original>0 && qty(d.remaining) && d.remaining<=d.original;
     case "cutoff": return word(d.supplier) && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.time) && Array.isArray(d.days) && d.days.length>0 && d.days.length<=7 && d.days.every((n:unknown)=>Number.isInteger(n) && Number(n)>=0 && Number(n)<=6) && Number.isInteger(d.lead) && d.lead>=0 && d.lead<=90;
     default:return false;
   }

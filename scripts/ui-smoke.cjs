@@ -155,7 +155,8 @@ const server=http.createServer((req,res)=>{
       await page.evaluate(()=>goView('manage'));await settle(page);
       await page.locator(`[data-manage-view="${destination}"]`).click();
     }else if(destination==='assistant'){
-      await page.locator('#ricoTopBtn').click();
+      // From another screen the top-bar Ask opens the small chat; its Open button goes to Rico's page.
+      await page.locator('#ricoTopBtn').click();if(await page.locator('#ricoMini [data-rm-full]').count())await page.locator('#ricoMini [data-rm-full]').click();
     }else if(destination==='settings'){
       await page.locator('#accountBtn').click();
       await page.locator('[data-account-go="settings"]').click();

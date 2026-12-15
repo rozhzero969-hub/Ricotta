@@ -1518,6 +1518,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false} = {}){
   if(recipeView(state.view) && view!==state.view && recipeBook.dirty){peek?.layer.remove();recipeLeave().then(ok=>{if(ok)goView(view);});return;}
   if(recipeView(state.view) && view!==state.view) recipeBook.page = recipeBook.editing ? recipeBook.page : 'list';
   closeLangMenu();setMoreOpen(false);
+  if(view === 'assistant' && typeof ricoMiniClose === 'function') ricoMiniClose();
   if(!view || view === state.view || !canOpen(view)){ peek?.layer.remove(); return; }
   if(view !== 'admin') state.adminPage = null;
   endGlide();
@@ -2324,7 +2325,8 @@ function attachShellEvents(){
   document.getElementById('accountBtn').onclick = openAccountSheet;
   const ricoBtn = document.getElementById('ricoTopBtn');
   if(ricoBtn){
-    ricoBtn.onclick = ()=>goView('assistant');
+    // From another screen: a small chat over it, so you can keep working (2026-12-15). Rico's page: as before.
+    ricoBtn.onclick = ()=>{ if(state.view !== 'assistant' && typeof ricoMiniOpen === 'function') ricoMiniOpen(); else goView('assistant'); };
     ricoBtn.addEventListener('animationend', e=>{ if(e.target === ricoBtn) ricoBtn.classList.remove('reacting'); });
   }
   const streakChip=document.getElementById('streakChip');if(streakChip)streakChip.onclick = openStreakSheet;

@@ -45,7 +45,7 @@ function driveScreen(){
   for(const root of roots) for(const el of root.querySelectorAll(sel)){
     if(els.length >= 220) break;
     if(el.matches('input[type=password], [autocomplete="one-time-code"], [data-pin], .pin-input')) continue;   // never a PIN or a password
-    if(el.closest('#ricoSide, .rico-composer, .rico-drive-ui')) continue;
+    if(el.closest('#ricoSide, .rico-composer, .rico-drive-ui, #ricoMini')) continue;
     const native = el.matches('select.sel-native');
     if(!native && !driveVisible(el)) continue;
     if(el.matches('button, input, select, textarea') && el.disabled) continue;
@@ -72,6 +72,7 @@ function driveScreen(){
     els.push({id, role, label, state, where:where && where !== label ? where.slice(0, 40) : ''});
   }
   const views = [...new Set([...(state.tabs || []), ...(state.views || []), 'settings'])].filter(v=>v === 'settings' || canOpen(v));
+  if(typeof shiftModes === 'function' && shiftModes().length) views.push('shift');   // the Shift workspace panel
   const title = (document.querySelector('#app h1')?.textContent || '').trim();
   return {map, screen:{view:mainView(state.view), title, sheet:sheet ? driveLabel(sheet).slice(0, 80) : '', views, els}};
 }
@@ -147,6 +148,7 @@ function driveSetValue(el, value){
 }
 async function driveDo(step, map){
   if(step.do === 'go'){
+    if(step.view === 'shift'){ if(typeof shiftModes !== 'function' || !shiftModes().length) return 'the Shift workspace is not open to this person'; openShiftWorkspace(); return 'opened the Shift workspace'; }
     if(!canOpen(step.view) && step.view !== 'settings') return 'that screen is not open to this person';
     goView(step.view);
     return 'opened ' + step.view;
@@ -270,4 +272,51 @@ function ricoDriveCard(p){
   const st = p.status || 'pending';
   const line = st === 'running' ? t('driveWorking') : st === 'done' ? (p.result || t('driveDone')) : st === 'failed' ? (p.result || t('driveFailed')) : t('driveStarting');
   return `<div class="rico-drive-card ${esc(st)}"><span class="rdc-ic">${ICON_DRIVE_ARROW}</span><span class="rdc-tx"><small>${esc(t('driveCardKind'))}</small><span dir="auto">${esc(p.task || '')}</span><em dir="auto">${esc(line)}</em></span>${st === 'failed' && !rico.viewing ? `<button type="button" class="rdc-again" data-drive-again="${esc(p.id)}">${esc(t('driveAgain'))}</button>` : ''}</div>`;
+}
+
+/* ---------- Talk to Rico from any screen (Rozh, 2026-12-15) ----------
+   The top-bar Ask opens a small chat over the screen you are on (bottom right on a computer, a sheet from
+   the bottom on a phone), so you can ask while you work, or while Rico works. Rico is told which screen
+   you are on, so "how do I ..." gets an answer for that screen. "Open" moves to Rico's own page. */
+function ricoMiniOpen(){
+  if(document.getElementById('ricoMini')) return ricoMiniClose();
+  if(state.view === 'assistant') return;
+  const box = document.createElement('section');
+  box.id = 'ricoMini'; box.className = 'rico-mini' + (isPhoneLayout() ? ' phone' : '');
+  box.setAttribute('role', 'complementary'); box.setAttribute('aria-label', t('ricoName'));
+  box.innerHTML = `<header class="rm-head">${gspark()}<strong>${esc(rico.chatTitle || t('ricoName'))}</strong>
+      <button type="button" class="rm-ic" data-rm-full aria-label="${esc(t('rmOpenFull'))}" title="${esc(t('rmOpenFull'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+      <button type="button" class="rm-ic" data-rm-close aria-label="${esc(t('cancel'))}" title="${esc(t('cancel'))}">${ICON_CLOSE_SM}</button></header>
+    <div class="rico-thread rm-thread" id="ricoThread"></div>
+    <form class="rm-form" autocomplete="off"><textarea rows="1" placeholder="${esc(t('rmPlaceholder'))}" aria-label="${esc(t('rmPlaceholder'))}" dir="auto"></textarea>
+      <button type="submit" class="rm-send" aria-label="${esc(t('ricoSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>`;
+  document.body.appendChild(box);
+  ricoMiniPaint();
+  const input = box.querySelector('textarea'), send = box.querySelector('.rm-send');
+  const grow = ()=>{ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; send.disabled = !input.value.trim() || rico.streaming; };
+  input.oninput = grow;
+  input.onkeydown = e=>{ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); box.querySelector('form').requestSubmit(); } if(e.key === 'Escape') ricoMiniClose(); };
+  box.querySelector('form').onsubmit = e=>{ e.preventDefault(); const text = input.value.trim(); if(!text || rico.streaming) return; input.value = ''; grow(); ricoAsk(text); };
+  box.querySelector('[data-rm-close]').onclick = ricoMiniClose;
+  box.querySelector('[data-rm-full]').onclick = ()=>{ ricoMiniClose(); goView('assistant'); };
+  requestAnimationFrame(()=>{ box.classList.add('on'); input.focus({preventScroll:true}); });
+  if(!rico.chats && typeof ricoLoadChats === 'function') ricoLoadChats();
+}
+function ricoMiniPaint(){
+  const thread = document.querySelector('#ricoMini #ricoThread');
+  if(!thread) return;
+  const from = Math.max(0, rico.messages.length - 30);
+  thread.innerHTML = rico.messages.length && !rico.viewing
+    ? rico.messages.slice(from).map((m, k)=>renderRicoMessage(m, from + k)).join('')
+    : `<p class="rm-empty">${esc(t('rmEmpty'))}</p>`;
+  thread.querySelectorAll('.rico-msg').forEach(m=>{ try{ attachRicoThreadEvents(m); }catch(_){ /* a card's buttons */ } });
+  thread.scrollTop = thread.scrollHeight;
+}
+function ricoMiniClose(){
+  const box = document.getElementById('ricoMini');
+  if(!box) return;
+  box.classList.remove('on');
+  box.id = '';   // its thread stops taking new messages at once
+  box.querySelector('#ricoThread')?.removeAttribute('id');
+  setTimeout(()=>box.remove(), 220);
 }

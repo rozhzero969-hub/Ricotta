@@ -20,7 +20,7 @@ function prompt(task: string, screen: any, steps: string[], lang: string) {
 The person asked: "${clean(task, 600)}"
 
 Screen now: ${clean(screen?.view, 30)}${screen?.title ? ` (${clean(screen.title, 80)})` : ""}${screen?.sheet ? `, an open panel: ${clean(screen.sheet, 80)}` : ""}
-Screens this person can open: ${views}
+Screens this person can open: ${views}${views.includes("shift") ? " (\"shift\" opens the Shift workspace panel: Where stock went, Plan prep, Count stock, Barcodes, Order times, Missing deliveries; pick a part with its button at the top)" : ""}
 Things on the screen (id | kind | label | state):
 ${els || "(nothing found)"}
 
