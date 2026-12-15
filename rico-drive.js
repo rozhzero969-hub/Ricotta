@@ -323,7 +323,8 @@ function ricoMiniOpen(){
 }
 function ricoMiniExpand(box){
   if(box.inert || !canOpen('assistant')) return;
-  const open = ()=>{ if(box.isConnected && box.id) goView('assistant',{fromAsk:true}); };
+  const from = state.view;
+  const open = ()=>{ if(box.isConnected && box.id){ rico.askFrom = from; goView('assistant',{fromAsk:true}); if(typeof ricoMinSync === 'function') ricoMinSync(); } };
   if(reducedMotion() || (recipeView(state.view) && recipeBook.dirty)) return open();
   const r = box.getBoundingClientRect();
   const start = `inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px round 24px)`;

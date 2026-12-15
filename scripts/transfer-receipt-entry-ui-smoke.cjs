@@ -1,7 +1,7 @@
 /* Uses the actual forms and a local fixture. No real receipts or transfers are sent. */
 const {chromium} = require('playwright');
 // A new Smart Transfer session first asks today or yesterday (Rozh, 2026-12-15); these checks work on today.
-const answerSession=async page=>{const today=page.locator('[data-tf-session="0"]');if(await today.isVisible())await today.click();};
+const answerSession=async page=>{const today=page.locator('#tfSessionPicker.ask [data-tf-session="0"]');if(await today.isVisible())await today.click();};
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
@@ -413,7 +413,7 @@ async function run(){
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
     await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
-    await page.locator('.tf-date-summary').click();await page.locator('[data-tf-session="0"]').click();
+    await page.locator('[data-tf-session="0"]').click();
     assert.match(await page.locator('#tfSmartDate').innerText(),/Today/);
     await page.locator('#tfTo').fill('Kitchen');
     await page.locator('#tfTo').press('Enter');await answerSession(page);

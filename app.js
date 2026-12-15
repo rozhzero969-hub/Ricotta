@@ -1064,7 +1064,7 @@ function render(){
   syncRicoSide();   // Rico's own sidebar sits in the shell, beside the app's (never inside the sliding page)
   syncRicoTopbar(); // and on a phone his own top bar takes the app's top bar's place
   attachContentEvents();
-  attach(); if(typeof tfPaperSync === 'function') tfPaperSync();
+  attach(); if(typeof tfPaperSync === 'function') tfPaperSync(); if(typeof ricoMinSync === 'function') ricoMinSync();
   if(keepReportFocus) document.getElementById('reportOpen')?.focus({preventScroll:true});
   rrSyncWatchPlacement();
   if(state.view !== 'assistant') document.body.classList.remove('rico-composing');
@@ -1216,16 +1216,50 @@ function markActiveNav(){
 }
 function barButtons(nav){ return [...nav.querySelectorAll(':scope > .navbtn')]; }
 const navNotch = {y:null, h:null};
+/* Liquid stretch (Rozh picked it, 2026-12-15): the notch's front edge runs ahead to the new tab and its back
+   edge follows a moment later, joined by a band of the same colour, then it settles as one tab again.
+   Everything moves with transforms only, so the browser's compositor runs it by itself: it starts on the
+   press and stays smooth even while the new page is being drawn. A press in the middle of a stretch carries
+   on from where both edges are. */
+function cubicAt(x1, y1, x2, y2){
+  const f = (a, b, t)=>3*a*(1-t)*(1-t)*t + 3*b*(1-t)*t*t + t*t*t;
+  return x=>{ let lo = 0, hi = 1, t = x; for(let i = 0; i < 18; i++){ t = (lo + hi) / 2; if(f(x1, x2, t) < x) lo = t; else hi = t; } return f(y1, y2, t); };
+}
+const NOTCH_HEAD = cubicAt(.22, 1, .36, 1), NOTCH_TAIL = cubicAt(.55, 0, .2, 1);
+function notchNowY(el, fallback){
+  if(!el?.getAnimations?.().length) return fallback;
+  const m = getComputedStyle(el).transform;
+  el.getAnimations().forEach(a=>a.cancel());
+  return m && m !== 'none' ? new globalThis.DOMMatrix(m).m42 : fallback;
+}
 function notchGlide(ind, active, y0, h0, y1, h1){
-  // Soft glide (Rozh, 2026-12-15): only the position moves (no height), so the browser's compositor runs it
-  // on its own and it stays smooth while the new page is drawn. It starts from wherever the notch is now,
-  // so a tap in the middle of a glide carries on from there instead of jumping back.
-  const running = ind.getAnimations?.() || [];
-  let from = y0;
-  if(running.length){ const m = getComputedStyle(ind).transform; if(m && m !== 'none') from = new globalThis.DOMMatrix(m).m42; running.forEach(a=>a.cancel()); }
-  const far = Math.abs(y1 - from);
-  ind.animate?.([{transform:`translateY(${from}px)`}, {transform:`translateY(${y1}px)`}],
-    {duration:Math.round(Math.min(520, 340 + far / 5)), easing:'cubic-bezier(.25,.9,.3,1)'});
+  const nav = ind.parentElement;
+  let tail = nav.querySelector('.nav-tail'), band = nav.querySelector('.nav-band');
+  const from = notchNowY(ind, y0), tailFrom = tail ? notchNowY(tail, from) : from;
+  const far = Math.max(Math.abs(y1 - from), Math.abs(y1 - tailFrom));
+  // The notch shape only: the glass look and the folded icon rail keep the plain glide.
+  const liquid = !document.documentElement.classList.contains('see-through') && !sideFolded();
+  if(!liquid || far < 4){
+    tail?.remove(); band?.remove();
+    ind.animate?.([{transform:`translateY(${from}px)`}, {transform:`translateY(${y1}px)`}], {duration:Math.round(Math.min(420, 260 + far / 5)), easing:'cubic-bezier(.22,1,.36,1)'});
+    return;
+  }
+  if(!tail){ tail = ind.cloneNode(false); tail.className = 'nav-indicator nav-tail'; tail.setAttribute('aria-hidden', 'true'); ind.before(tail); }
+  if(!band){ band = document.createElement('div'); band.className = 'nav-indicator nav-band'; band.setAttribute('aria-hidden', 'true'); ind.before(band); }
+  tail.style.setProperty('--ih', h0 + 'px');
+  const head = Math.round(Math.min(380, 230 + far / 6)), all = Math.round(head * 1.45), steps = 16, frames = [];
+  for(let i = 0; i <= steps; i++){
+    const k = i / steps, ms = k * all;
+    const hy = from + (y1 - from) * NOTCH_HEAD(Math.min(1, ms / head));
+    const ty = tailFrom + (y1 - tailFrom) * NOTCH_TAIL(k);
+    const a = Math.min(hy + h1 / 2, ty + h0 / 2), b = Math.max(hy + h1 / 2, ty + h0 / 2);
+    frames.push({offset:k, transform:`translateY(${a}px) scaleY(${Math.max(.001, b - a)})`});
+  }
+  const opts = {duration:all, easing:'linear'};
+  ind.animate([{transform:`translateY(${from}px)`}, {transform:`translateY(${y1}px)`}], {duration:head, easing:'cubic-bezier(.22,1,.36,1)'});
+  const tailAnim = tail.animate([{transform:`translateY(${tailFrom}px)`}, {transform:`translateY(${y1}px)`}], {duration:all, easing:'cubic-bezier(.55,0,.2,1)'});
+  band.animate(frames, opts);
+  tailAnim.onfinish = ()=>{ if(!tail.getAnimations().length){ tail.remove(); band.remove(); } };
 }
 /* While the sidebar folds or opens: the notch keeps to its tab, nothing else is done. */
 function notchFollow(){

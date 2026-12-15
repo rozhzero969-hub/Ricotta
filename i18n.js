@@ -360,7 +360,7 @@ const T = {
     ricoAutoOrderLabel:'Let Rico fill my order', ricoNewChat:'New chat',
     ricoLateSub:(time,h,m)=>'Due at '+time+' · not sent yet ('+[h?h+' h':'',m||!h?m+' min':''].filter(Boolean).join(' ')+')',
 
-    ricoHello:n=>n?'Hello, '+n:'Hello', ricoTabChat:'Chat', ricoTempChat:'Temporary chat', ricoTempPill:'Not saved', ricoTempSub:'This chat will not be saved in your chats.', ricoTempOn:'Temporary chat: it will not be saved', ricoPlusMenu:'Add a photo or a tool', ricoHiAsk:n=>(n?'Hi '+n+', ':'')+'what can I help with?',
+    ricoHello:n=>n?'Hello, '+n:'Hello', ricoTabChat:'Chat', ricoTempChat:'Temporary chat', ricoMinimize:'Back to the small chat', ricoTempPill:'Not saved', ricoTempSub:'This chat will not be saved in your chats.', ricoTempOn:'Temporary chat: it will not be saved', ricoPlusMenu:'Add a photo or a tool', ricoHiAsk:n=>(n?'Hi '+n+', ':'')+'what can I help with?',
     ricoGreeting:(part,name)=>'Good '+part+(name?', '+name:'')+'.',
     ricoHowHelp:['How can I ','help',' you today?'],
     ricoTools:'Tools',ricoToolsSearch:'Search tools',ricoToolsNone:'No tool with that name',ricoToolsHint:'Pick a tool, or type @ and its name in your message',
@@ -1319,7 +1319,7 @@ const T = {
     ricoAutoOrderLabel:'با ریکۆ داواکارییەکەم پڕ بکاتەوە', ricoNewChat:'گفتوگۆی نوێ',
     ricoLateSub:(time,h,m)=>'کاتی '+time+' بوو · هێشتا نەنێردراوە ('+[h?h+' کاتژمێر':'',m||!h?m+' خولەک':''].filter(Boolean).join(' و ')+')',
 
-    ricoHello:n=>n?'سڵاو، '+n:'سڵاو', ricoTabChat:'چات', ricoTempChat:'چاتی کاتی', ricoTempPill:'پاشەکەوت ناکرێت', ricoTempSub:'ئەم چاتە لە چاتەکانتدا پاشەکەوت ناکرێت.', ricoTempOn:'چاتی کاتی: پاشەکەوت ناکرێت', ricoPlusMenu:'وێنە یان ئامرازێک زیاد بکە', ricoHiAsk:n=>(n?'سڵاو '+n+'، ':'')+'چۆن یارمەتیت بدەم؟',
+    ricoHello:n=>n?'سڵاو، '+n:'سڵاو', ricoTabChat:'چات', ricoTempChat:'چاتی کاتی', ricoMinimize:'گەڕانەوە بۆ چاتی بچووک', ricoTempPill:'پاشەکەوت ناکرێت', ricoTempSub:'ئەم چاتە لە چاتەکانتدا پاشەکەوت ناکرێت.', ricoTempOn:'چاتی کاتی: پاشەکەوت ناکرێت', ricoPlusMenu:'وێنە یان ئامرازێک زیاد بکە', ricoHiAsk:n=>(n?'سڵاو '+n+'، ':'')+'چۆن یارمەتیت بدەم؟',
     ricoGreeting:(part,name)=>({morning:'بەیانیت باش',afternoon:'ڕۆژت باش',evening:'ئێوارەت باش'})[part]+(name?'، '+name:'')+'.',
     ricoHowHelp:['ئەمڕۆ چۆن ','یارمەتیت',' بدەم؟'],
     ricoTools:'ئامرازەکان',ricoToolsSearch:'گەڕان لە ئامرازەکان',ricoToolsNone:'ئامرازێک بەو ناوە نییە',ricoToolsHint:'ئامرازێک هەڵبژێرە، یان لە نامەکەتدا @ و ناوەکەی بنووسە',
@@ -1776,7 +1776,7 @@ const T = {
     ricoAutoOrderLabel:'دع ريكو يملأ طلبي', ricoNewChat:'محادثة جديدة',
     ricoLateSub:(time,h,m)=>'موعده '+time+' · لم يُرسل بعد ('+[h?h+' ساعة':'',m||!h?m+' دقيقة':''].filter(Boolean).join(' و')+')',
 
-    ricoHello:n=>n?'مرحبًا، '+n:'مرحبًا', ricoTabChat:'محادثة', ricoTempChat:'محادثة مؤقتة', ricoTempPill:'لا يُحفظ', ricoTempSub:'لن تُحفظ هذه المحادثة في محادثاتك.', ricoTempOn:'محادثة مؤقتة: لن تُحفظ', ricoPlusMenu:'أضف صورة أو أداة', ricoHiAsk:n=>(n?'مرحبًا '+n+'، ':'')+'كيف أساعدك؟',
+    ricoHello:n=>n?'مرحبًا، '+n:'مرحبًا', ricoTabChat:'محادثة', ricoTempChat:'محادثة مؤقتة', ricoMinimize:'العودة إلى المحادثة الصغيرة', ricoTempPill:'لا يُحفظ', ricoTempSub:'لن تُحفظ هذه المحادثة في محادثاتك.', ricoTempOn:'محادثة مؤقتة: لن تُحفظ', ricoPlusMenu:'أضف صورة أو أداة', ricoHiAsk:n=>(n?'مرحبًا '+n+'، ':'')+'كيف أساعدك؟',
     ricoGreeting:(part,name)=>({morning:'صباح الخير',afternoon:'نهارك سعيد',evening:'مساء الخير'})[part]+(name?' يا '+name:'')+'.',
     ricoHowHelp:['كيف يمكنني ','مساعدتك',' اليوم؟'],
     ricoTools:'الأدوات',ricoToolsSearch:'ابحث في الأدوات',ricoToolsNone:'لا توجد أداة بهذا الاسم',ricoToolsHint:'اختر أداة، أو اكتب @ واسمها في رسالتك',
@@ -3011,7 +3011,7 @@ Object.assign(T.en, {
   tpReadHint:'Rico can try to read the page and match each line to an item. Only the photo of this page is sent.',
   tpReadFailed:'Rico could not read the page. Try again, or turn the photo so the writing is upright.', tpReadOff:'Rico is turned off for your account.', tpReadNone:'Rico could not find any items on this page.',
   tpNextUp:'Next on the page', tpUse:'Use', tpAllDone:'Everything Rico read from this page is in the transfer.', tpNoMatch:'Not sure', tpGuessNote:'These are Rico\'s guesses from the handwriting. Check each one before adding it.',
-  tpPickFirst:'Choose the storages first.', tpPhotoFailed:'That photo could not be opened.',
+  tpPickFirst:'Choose the storages first.', tpAddedFor:z=>'Added. It shows beside the form when you transfer to '+z+'.', tpSmartOnly:'Switch to Smart Transfer to add lines from the page.', tpPhotoFailed:'That photo could not be opened.',
 });
 Object.assign(T.ku, {
   tpStorageError:'پاشەکەوتکردن یان خوێندنەوە سەرکەوتوو نەبوو. بیرگەی ئامێرەکەت بپشکنە.', tpReview:'دێڕە نەناسراوەکان بپشکنە.',
@@ -3023,7 +3023,7 @@ Object.assign(T.ku, {
   tpReadHint:'ڕیکۆ دەتوانێت هەوڵ بدات لاپەڕەکە بخوێنێتەوە و هەر دێڕێک بە کاڵایەک ببەستێتەوە. تەنها وێنەی ئەم لاپەڕەیە دەنێردرێت.',
   tpReadFailed:'ڕیکۆ نەیتوانی لاپەڕەکە بخوێنێتەوە. دووبارە هەوڵ بدەرەوە، یان وێنەکە بسووڕێنە تا نووسینەکە ڕاست بێت.', tpReadOff:'ڕیکۆ بۆ هەژمارەکەت کوژاوەتەوە.', tpReadNone:'ڕیکۆ هیچ کاڵایەکی لەم لاپەڕەیەدا نەدۆزییەوە.',
   tpNextUp:'دواتر لە لاپەڕەکەدا', tpUse:'بەکارهێنان', tpAllDone:'هەموو ئەوەی ڕیکۆ لەم لاپەڕەیە خوێندییەوە لە گواستنەوەکەدایە.', tpNoMatch:'دڵنیا نییە', tpGuessNote:'ئەمانە مەزەندەی ڕیکۆن لە دەستنووسەکە. پێش زیادکردن هەریەکەیان بپشکنە.',
-  tpPickFirst:'سەرەتا کۆگاکان هەڵبژێرە.', tpPhotoFailed:'ئەو وێنەیە نەکرایەوە.',
+  tpPickFirst:'سەرەتا کۆگاکان هەڵبژێرە.', tpAddedFor:z=>'زیادکرا. کاتێک بۆ '+z+' دەگوازیتەوە لە تەنیشت فۆرمەکە دەردەکەوێت.', tpSmartOnly:'بۆ زیادکردنی دێڕەکانی لاپەڕەکە بچۆ بۆ گواستنەوەی زیرەک.', tpPhotoFailed:'ئەو وێنەیە نەکرایەوە.',
 });
 Object.assign(T.ar, {
   tpStorageError:'تعذر حفظ الصفحات أو تحميلها. تحقق من مساحة الجهاز.', tpReview:'راجع السطور غير المطابقة أدناه.',
@@ -3035,7 +3035,7 @@ Object.assign(T.ar, {
   tpReadHint:'يمكن لريكو محاولة قراءة الصفحة ومطابقة كل سطر بمادة. تُرسل صورة هذه الصفحة فقط.',
   tpReadFailed:'لم يتمكن ريكو من قراءة الصفحة. حاول مجددًا، أو دوّر الصورة لتكون الكتابة مستقيمة.', tpReadOff:'ريكو متوقف لحسابك.', tpReadNone:'لم يجد ريكو أي مواد في هذه الصفحة.',
   tpNextUp:'التالي في الصفحة', tpUse:'استخدم', tpAllDone:'كل ما قرأه ريكو من هذه الصفحة موجود في التحويل.', tpNoMatch:'غير متأكد', tpGuessNote:'هذه تخمينات ريكو من خط اليد. تحقق من كل واحدة قبل إضافتها.',
-  tpPickFirst:'اختر المخازن أولًا.', tpPhotoFailed:'تعذر فتح هذه الصورة.',
+  tpPickFirst:'اختر المخازن أولًا.', tpAddedFor:z=>'تمت الإضافة. تظهر بجانب النموذج عند التحويل إلى '+z+'.', tpSmartOnly:'انتقل إلى التحويل الذكي لإضافة أسطر من الصفحة.', tpPhotoFailed:'تعذر فتح هذه الصورة.',
 });
 /* The receipt's own photo (2026-12-15) */
 Object.assign(T.en, {

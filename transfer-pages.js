@@ -51,20 +51,34 @@ function tpUrl(p){
 function tpForget(p){ const u = tp.urls.get(p.id); if(u) URL.revokeObjectURL(u); tp.urls.delete(p.id); tp.view.delete(p.id); }
 
 /* A photo as a JPEG no longer than `side` pixels, upright. */
+/* Some iPhones (older iOS, the app's web view) refuse the orientation option or a camera photo in
+   createImageBitmap, so it falls back to plain decoding and then to an <img>, which every browser opens upright. */
+async function tpBitmap(src){
+  if(typeof globalThis.createImageBitmap === 'function'){
+    try{ return await globalThis.createImageBitmap(src, {imageOrientation:'from-image'}); }catch(_){ /* try without options */ }
+    try{ return await globalThis.createImageBitmap(src); }catch(_){ /* try an image element */ }
+  }
+  const url = URL.createObjectURL(src);
+  try{
+    const img = new Image(); img.decoding = 'async'; img.src = url;
+    await img.decode();
+    return {width:img.naturalWidth, height:img.naturalHeight, img, close(){}};
+  }finally{ setTimeout(()=>URL.revokeObjectURL(url), 0); }
+}
 async function tpJpeg(src, side, quality){
-  const bmp = await globalThis.createImageBitmap(src, {imageOrientation:'from-image'});
+  const bmp = await tpBitmap(src);
   const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  c.getContext('2d').drawImage(bmp.img || bmp, 0, 0, c.width, c.height); bmp.close?.();
   return new Promise(done=>c.toBlob(done, 'image/jpeg', quality));
 }
 async function tpRotate(p){
   if(tp.reading.has(p.id)) return;
   tp.reading.set(p.id, null);
   try{
-    const bmp = await globalThis.createImageBitmap(p.blob);
+    const bmp = await tpBitmap(p.blob);
     const c = document.createElement('canvas'); c.width = bmp.height; c.height = bmp.width;
-    const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(bmp, 0, 0); bmp.close?.();
+    const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(bmp.img || bmp, 0, 0); bmp.close?.();
     const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .88));
     if(!blob) throw new Error('JPEG');
     if(tp.removing.has(p.id) || !tpMine().includes(p)) return;
@@ -89,7 +103,7 @@ async function tpAdd(zone, files, account = state.account){
   if(!added || state.account !== account) return;
   if(tf?.data && tfFind(tf.id)?.to === zone){
     tp.hidden = false; tp.small = false; tp.zone = zone; tp.index = tpFor(zone).length - 1;
-  }
+  }else toast(t('tpAddedFor')(zone), 'ok');
   tfPaperSync(true);
 }
 async function tpRemove(p){
@@ -107,8 +121,13 @@ async function tpRemove(p){
 function tpPickFiles(zone, button){
   const account = state.account;
   const input = document.createElement('input');
-  input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
+  input.type = 'file'; input.accept = 'image/*'; input.multiple = true; input.hidden = true;
+  // Kept in the page until a photo is picked: the iPhone app can drop a picker whose input is not in the page.
+  document.body.appendChild(input);
+  const done = ()=>setTimeout(()=>input.remove(), 0);
+  input.oncancel = done;
   input.onchange = async()=>{
+    done();
     if(!input.files?.length) return;
     button.disabled = true; button.setAttribute('aria-busy','true');
     try{ await tpAdd(zone, [...input.files], account); }
@@ -123,6 +142,8 @@ function openTransferPages(){
   if(!tf?.data) return;
   const active = tfFind(tf.id)?.to;
   tp.hidden = false; tp.small = false; tfPaperSync();
+  // Pages added earlier are read from the device first; before, the sheet said "No page yet" until a zone was picked.
+  if(!tp.ready) Promise.resolve(tpLoad()).then(()=>tp.repaintSheet?.());
   const paint = ()=>tpZones().sort((a,b)=>Number(b === active)-Number(a === active)).map(z=>{
     const list = tpFor(z);
     return `<div class="tp-zone${z === active ? ' current' : ''}"><div class="tp-zone-head"><b dir="auto">${esc(z)}</b><small>${esc(list.length ? t('tpPages')(list.length) : t('tpNoPage'))}</small>
@@ -171,7 +192,7 @@ function tpEl(){
 /* Called after every screen draw: shows, hides or updates the page for the zone being transferred to. */
 function tfPaperSync(force = false){
   const el = document.getElementById('tfPaper');
-  const r = state.view === 'transfers' && tf?.data && tf.page === 'edit' && tf.smartMode ? tfFind(tf.id) : null;
+  const r = state.view === 'transfers' && tf?.data && tf.page === 'edit' ? tfFind(tf.id) : null;
   if(!tp.ready && state.account && r){ tpLoad(); }
   const zone = r?.to || '';
   if(zone && zone !== tp.zone){ tp.hidden = tp.small = false; tp.zone = zone; tp.index = 0; force = true; }
@@ -349,8 +370,9 @@ function tpPaintRead(dock, page, r){
   out.querySelectorAll('[data-tp-use]').forEach(b=>b.onclick = ()=>{
     const row = rows[+b.dataset.tpUse]; if(!row?.item) return;
     const entry = document.getElementById('tfSmartEntry');
+    if(!tf.smartMode){ toast(t('tpSmartOnly'), 'warn'); return; }
     if(!entry || entry.disabled){
-      const picker = document.querySelector('#tfSessionPicker:not([hidden])');
+      const picker = document.querySelector('#tfSessionPicker.ask');
       toast(t(picker ? 'tfSessionAsk' : 'tpPickFirst'), 'warn');
       if(picker) rrReveal(picker);
       return;
