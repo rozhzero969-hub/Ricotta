@@ -1136,11 +1136,18 @@ async function selectPhotoCrop(img, side){
    a count of unread messages. Tapping a row opens that person's profile with their recent tasks and a
    Message button; it never opens the big photo. */
 const TEAM_IDS = ['rico', ...PERSON_IDS];
-const dm = {unread:{}, open:null, threads:{}};
+const dm = {account:null, unread:{}, open:null, threads:{}, more:{}};
+/* Messages are private to the two people in them: what this device holds in memory belongs to the account
+   signed in now, and is dropped the moment another account signs in here. */
+function dmMine(){
+  if(dm.account !== state.account){ dm.account = state.account; dm.unread = {}; dm.open = null; dm.threads = {}; dm.more = {}; }
+  return dm.account;
+}
 async function messagesLoad(){
   if(!state.account) return;
+  const me = dmMine();
   const r = await api('messages', {quiet:true});
-  if(!r.ok || !r.data?.unread) return;
+  if(!r.ok || !r.data?.unread || state.account !== me) return;
   dm.unread = r.data.unread;
   const total = Object.values(dm.unread).reduce((a,b)=>a+b, 0);
   document.querySelectorAll('.account-btn').forEach(b=>b.classList.toggle('has-dm', total > 0));
@@ -1207,7 +1214,8 @@ function dmBubbles(id){
   const list = dm.threads[id] || [];
   if(!list.length) return `<p class="dm-empty">${esc(t('dmEmpty')(accountLabel(id)))}</p>`;
   let lastDay = '';
-  return list.map(m=>{
+  const earlier = dm.more[id] ? `<button type="button" class="btn btn-ghost dm-earlier" data-dm-earlier>${esc(t('dmEarlier'))}</button>` : '';
+  return earlier + list.map(m=>{
     const day = erbilDate(new Date(m.at)), mine = m.from === state.account;
     const divider = day !== lastDay ? `<div class="dm-day">${esc(formatIraqDateTime(new Date(m.at), {weekday:'short', day:'numeric', month:'short'}))}</div>` : '';
     lastDay = day;
@@ -1215,9 +1223,13 @@ function dmBubbles(id){
   }).join('');
 }
 async function dmRefresh(id){
+  const me = dmMine();
   const r = await api('messages/'+id, {quiet:true});
-  if(!r.ok || !Array.isArray(r.data?.messages) || dm.open !== id) return;
-  dm.threads[id] = r.data.messages;
+  if(!r.ok || !Array.isArray(r.data?.messages) || dm.open !== id || state.account !== me) return;
+  // Earlier messages already opened with "Show earlier" stay; the newest 200 replace the rest.
+  const first = r.data.messages[0]?.at, kept = first ? (dm.threads[id] || []).filter(m=>!m.pending && m.at < first) : [];
+  dm.threads[id] = kept.concat(r.data.messages);
+  if(!kept.length) dm.more[id] = !!r.data.more;
   const box = document.querySelector('.dm-thread');
   if(box){
     const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
@@ -1230,7 +1242,19 @@ async function dmRefresh(id){
     messagesLoad();
   }
 }
+async function dmEarlier(id, thread){
+  const me = state.account, list = dm.threads[id] || [], first = list.find(m=>!m.pending)?.at;
+  if(!first) return;
+  const r = await api('messages/'+id+'?before='+encodeURIComponent(first), {quiet:true});
+  if(!r.ok || !Array.isArray(r.data?.messages) || state.account !== me || dm.open !== id){ if(!r.ok) toast(t('loadFailed'), 'error'); return; }
+  const height = thread.scrollHeight;
+  dm.threads[id] = r.data.messages.concat(dm.threads[id] || []);
+  dm.more[id] = !!r.data.more;
+  thread.innerHTML = dmBubbles(id);
+  thread.scrollTop = thread.scrollHeight - height;   // stay where she was reading
+}
 function openMessages(id){
+  dmMine();
   const me = state.account;
   dm.open = id;
   const sheet = openKitchenSheet('account-sheet pf-directory dm-sheet', `
@@ -1241,6 +1265,7 @@ function openMessages(id){
       <button class="dm-send" type="submit" aria-label="${esc(t('dmSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>`, accountLabel(id));
   const thread = sheet.el.querySelector('.dm-thread'), form = sheet.el.querySelector('form'), box = form.querySelector('textarea'), send = form.querySelector('.dm-send');
   const closeObs = new MutationObserver(()=>{ if(!sheet.el.isConnected){ if(dm.open === id) dm.open = null; closeObs.disconnect(); } });
+  thread.addEventListener('click', e=>{ const b = e.target.closest('[data-dm-earlier]'); if(b){ b.disabled = true; dmEarlier(id, thread); } });
   closeObs.observe(document.body, {childList:true, subtree:true});
   sheet.el.querySelector('[data-profile]').onclick = ()=>{ dm.open = null; openTeamMember(id); };
   const grow = ()=>{ box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 140) + 'px'; send.disabled = !box.value.trim(); };

@@ -1,5 +1,7 @@
 // Direct messages between people (2026-12-15). Open someone's profile in Team and write to them.
-// Only the two people in a conversation can read it; new messages ping the other person's phone.
+// Only the two people in a conversation can read it, never anyone else (the owner included); new messages
+// ping the other person's phone. Messages are kept for good: there is no delete here, no clean-up job touches
+// app_messages, and the server role cannot delete them (grant select, insert, update only).
 import { pushToPeople } from "./people-push.ts";
 
 const PEOPLE = ["rozha", "yunis", "ahmad"];
@@ -7,7 +9,7 @@ const NAME: Record<string, string> = { rozha: "Rozh", yunis: "Yunis", ahmad: "Ah
 const clean = (v: unknown) => typeof v === "string" ? v.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim() : "";
 const row = (m: any) => ({ id: m.id, from: m.from_account, to: m.to_account, text: m.body, at: m.created_at, read: !!m.read_at });
 
-type Ctx = { db: any; json: (v: unknown, s?: number) => Response; fail: (code: string, s?: number) => Response; account: string; limit: (keys: string[], max: number[]) => Promise<Response | null> };
+type Ctx = { q?: URLSearchParams; db: any; json: (v: unknown, s?: number) => Response; fail: (code: string, s?: number) => Response; account: string; limit: (keys: string[], max: number[]) => Promise<Response | null> };
 
 export async function messagesRoute(c: Ctx, M: string, path: string, b: any): Promise<Response | null> {
   const { db, json, fail, account } = c;
@@ -24,11 +26,17 @@ export async function messagesRoute(c: Ctx, M: string, path: string, b: any): Pr
   const other = one[1];
   if (other === account) return fail("invalid_input");
   if (M === "GET" && !one[2]) {
-    const { data, error } = await db.from("app_messages").select("*")
-      .or(`and(from_account.eq.${account},to_account.eq.${other}),and(from_account.eq.${other},to_account.eq.${account})`)
-      .order("created_at", { ascending: false }).limit(200);
+    // The newest 200, or the 200 before an earlier one ("Show earlier messages"), so nothing is ever out of reach.
+    const before = c.q?.get("before") ?? "";
+    let query = db.from("app_messages").select("*")
+      .or(`and(from_account.eq.${account},to_account.eq.${other}),and(from_account.eq.${other},to_account.eq.${account})`);
+    if (before) {
+      if (!Number.isFinite(Date.parse(before))) return fail("invalid_input");
+      query = query.lt("created_at", new Date(before).toISOString());
+    }
+    const { data, error } = await query.order("created_at", { ascending: false }).limit(200);
     if (error) return fail("load_failed", 503);
-    return json({ messages: data.reverse().map(row) });
+    return json({ messages: data.reverse().map(row), more: data.length === 200 });
   }
   if (M === "PUT" && one[2]) {
     const { error } = await db.from("app_messages").update({ read_at: new Date().toISOString() })

@@ -2981,17 +2981,17 @@ Object.assign(T.ar, {pfDrag:'اسحب لتحريك الصورة. استخدم إ
 Object.assign(T.en, {
   pfRicoRole:'Kitchen assistant', pfYou:'(you)', pfMessage:'Message', pfBack:'Back',
   pfRicoReceipt:who=>who ? 'Saved a receipt for '+who : 'Saved a receipt', pfRicoTransfer:who=>who ? 'Moved a transfer for '+who : 'Moved a transfer',
-  dmEmpty:who=>'No messages yet. Say hi to '+who+'.', dmWrite:who=>'Message '+who, dmSend:'Send', dmSeen:'Seen',
+  dmEarlier:'Show earlier messages', dmEmpty:who=>'No messages yet. Say hi to '+who+'.', dmWrite:who=>'Message '+who, dmSend:'Send', dmSeen:'Seen',
 });
 Object.assign(T.ku, {
   pfRicoRole:'یاریدەدەری چێشتخانە', pfYou:'(تۆ)', pfMessage:'نامە', pfBack:'گەڕانەوە',
   pfRicoReceipt:who=>who ? 'پسوولەیەکی بۆ '+who+' پاشەکەوت کرد' : 'پسوولەیەکی پاشەکەوت کرد', pfRicoTransfer:who=>who ? 'گواستنەوەیەکی بۆ '+who+' جێبەجێ کرد' : 'گواستنەوەیەکی جێبەجێ کرد',
-  dmEmpty:who=>'هێشتا هیچ نامەیەک نییە. سڵاو لە '+who+' بکە.', dmWrite:who=>'نامە بۆ '+who, dmSend:'ناردن', dmSeen:'بینرا',
+  dmEarlier:'نامە کۆنترەکان پیشان بدە', dmEmpty:who=>'هێشتا هیچ نامەیەک نییە. سڵاو لە '+who+' بکە.', dmWrite:who=>'نامە بۆ '+who, dmSend:'ناردن', dmSeen:'بینرا',
 });
 Object.assign(T.ar, {
   pfRicoRole:'مساعد المطبخ', pfYou:'(أنت)', pfMessage:'رسالة', pfBack:'رجوع',
   pfRicoReceipt:who=>who ? 'حفظ إيصالًا لـ'+who : 'حفظ إيصالًا', pfRicoTransfer:who=>who ? 'نفّذ تحويلًا لـ'+who : 'نفّذ تحويلًا',
-  dmEmpty:who=>'لا رسائل بعد. سلّم على '+who+'.', dmWrite:who=>'رسالة إلى '+who, dmSend:'إرسال', dmSeen:'تمت المشاهدة',
+  dmEarlier:'عرض الرسائل الأقدم', dmEmpty:who=>'لا رسائل بعد. سلّم على '+who+'.', dmWrite:who=>'رسالة إلى '+who, dmSend:'إرسال', dmSeen:'تمت المشاهدة',
 });
 /* Past months page and Your year (2026-12-15) */
 Object.assign(T.en, { yearMonthsCount:'Months recorded', yearBestTile:n=>'Busiest month, '+n+' orders', yearByMonth:'Orders by month' });

@@ -7086,3 +7086,6 @@ html.rtl .tf-slider.y .tf-knob{transform:translateX(-100%)}
 .tf-slider .tf-session-day:disabled{cursor:default;opacity:.6}
 .tf-slider-note{margin:8px 2px 12px;color:var(--ink-soft);font-size:.875rem;line-height:1.4}
 @media (prefers-reduced-motion:reduce){.tf-slider .tf-knob{transition:none}}
+
+/* Older direct messages load on request; nothing is ever deleted (messages.ts). */
+.dm-earlier{display:flex;margin:4px auto 10px;min-height:36px;font-size:.875rem}
