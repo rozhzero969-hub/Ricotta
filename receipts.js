@@ -266,7 +266,7 @@ function rrListPage(){
 /* Back to the list, on the part where the receipt just went (sent: On the way; kept: Needs you). */
 function rrToList(seg){
   rrDropBlankForm();
-  rr.page = 'list'; rr.id = null; rr.formId = null; if(seg) rr.seg = seg;
+  rr.page = 'list'; rr.id = null; rr.formId = null; rr.stepFor = null; if(seg) rr.seg = seg;
   render(); scrollBox().scrollTo({top:0});
   // The next receipt is one Enter away.
   if(!matchMedia('(pointer: coarse)').matches) requestAnimationFrame(()=>document.getElementById('rrNew')?.focus({preventScroll:true}));
@@ -1253,38 +1253,49 @@ function renderReceiptEdit(){
       ${l.mathError ? `<p class="rr-line-warn rr-math-error" role="alert">${esc(t(l.mathError))}</p>` : ''}
       ${warn ? `<p class="rr-line-warn">${esc(warn)}</p>` : ''}</div>`;
   }).join('');
-  // On a phone the photo comes first: that is where the photo is taken (Rozh, 2026-12-15).
-  const paperFirst = matchMedia('(max-width:699px)').matches;
-  return `<div class="rr-page rr-edit">${rrBackBar(r.supplier || t('rrFormNew'))}${rrRicoBar(rr.data.helper, rr.copyAt)}
-    ${paperFirst ? rrPaperCard(r) : ''}
-    <section class="rr-card${rrQa() ? ` qa-box rr-qa-details${rrQaDetailsDone(r, cat) ? ' done' : ''}` : ''}">${rrQa() ? qaSum(rrQaDetailsSum(r), t('rrDetails')) : ''}<h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
-      <div class="rr-grid">
-        <div class="rr-field"><label for="rrSupplier">${esc(t('rrSupplier'))}</label>${rrCombo('rrSupplier', r.supplier, t('rrSearchSupplier'))}</div>
-        <div class="rr-field"><label for="rrZone">${esc(t('rrZone'))}</label><select id="rrZone">${cat.zones.includes(r.zone) ? '' : `<option value="" selected hidden>${esc(t('rrErrZone'))}</option>`}${cat.zones.map(z=>opt(z, z, z === r.zone)).join('')}</select></div>
-        <div class="rr-field"><label for="rrInvoice">${esc(t('rrInvoice'))}</label><input id="rrInvoice" class="rr-input rr-n" inputmode="numeric" autocomplete="off" maxlength="30" value="${esc(r.invoice || '')}" placeholder="${esc(t('rrInvoiceHint'))}"></div>
-        <div class="rr-options">
-          <div class="rr-field"><span class="rr-label">${esc(t('rrCurrency'))}</span><div class="rr-cur" role="group" aria-label="${esc(t('rrCurrency'))}">
-            <button type="button" class="rr-choice" aria-pressed="${!usd}" data-cur="IQD">IQD</button><button type="button" class="rr-choice" aria-pressed="${usd}" data-cur="USD">USD $</button></div></div>
-          <div class="rr-field"><span class="rr-label">${esc(t('rrDelivery'))}</span><div class="rr-cur rr-switch" role="group" aria-label="${esc(t('rrDelivery'))}">
+  const P = {
+    supplier:`<div class="rr-field"><label for="rrSupplier">${esc(t('rrSupplier'))}</label>${rrCombo('rrSupplier', r.supplier, t('rrSearchSupplier'))}</div>`,
+    zone:`<div class="rr-field"><label for="rrZone">${esc(t('rrZone'))}</label><select id="rrZone">${cat.zones.includes(r.zone) ? '' : `<option value="" selected hidden>${esc(t('rrErrZone'))}</option>`}${cat.zones.map(z=>opt(z, z, z === r.zone)).join('')}</select></div>`,
+    invoice:`<div class="rr-field"><label for="rrInvoice">${esc(t('rrInvoice'))}</label><input id="rrInvoice" class="rr-input rr-n" inputmode="numeric" autocomplete="off" maxlength="30" value="${esc(r.invoice || '')}" placeholder="${esc(t('rrInvoiceHint'))}"></div>`,
+    currency:`<div class="rr-field"><span class="rr-label">${esc(t('rrCurrency'))}</span><div class="rr-cur" role="group" aria-label="${esc(t('rrCurrency'))}">
+            <button type="button" class="rr-choice" aria-pressed="${!usd}" data-cur="IQD">IQD</button><button type="button" class="rr-choice" aria-pressed="${usd}" data-cur="USD">USD $</button></div></div>`,
+    delivery:`<div class="rr-field"><span class="rr-label">${esc(t('rrDelivery'))}</span><div class="rr-cur rr-switch" role="group" aria-label="${esc(t('rrDelivery'))}">
             <button type="button" class="rr-choice" data-delivery="off" aria-pressed="${!deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOff'))}</button>
-            <button type="button" class="rr-choice" data-delivery="on" aria-pressed="${deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOn'))}</button></div></div>
-          <div class="rr-field"><span class="rr-label">${esc(t('rrMath'))}</span><div class="rr-cur rr-switch" role="group" aria-label="${esc(t('rrMath'))}">
+            <button type="button" class="rr-choice" data-delivery="on" aria-pressed="${deliveryOn}" ${usd ? 'disabled' : ''}>${esc(t('rrSwitchOn'))}</button></div></div>`,
+    math:`<div class="rr-field"><span class="rr-label">${esc(t('rrMath'))}</span><div class="rr-cur rr-switch" role="group" aria-label="${esc(t('rrMath'))}">
             <button type="button" class="rr-choice" data-rr-math="off" aria-pressed="${!r.math}">${esc(t('rrSwitchOff'))}</button>
-            <button type="button" class="rr-choice" data-rr-math="on" aria-pressed="${!!r.math}">${esc(t('rrSwitchOn'))}</button></div></div>
-        ${usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="${esc(typeof fxData !== 'undefined' && fxData?.perDollar ? String(Math.round(fxData.perDollar * 1000) / 1000) : '1500')}">${typeof fxData !== 'undefined' && fxData?.perDollar ? `<small class="field-hint">${esc(t('fxUseRate')('$1 = ' + fxNum(fxData.perDollar)))}</small>` : ''}</div>`
-          : deliveryOn ? `<div class="rr-field"><label for="rrDelivery">${esc(t('rrDelivery'))}</label><input id="rrDelivery" class="rr-input rr-n" inputmode="numeric" autocomplete="off" value="${esc(rrBoxText(r, 'delivery', true))}" placeholder="${esc(t('rrNoDelivery'))}"></div>` : ''}
-        </div>
-      </div></section>
-    ${paperFirst ? '' : rrPaperCard(r)}
-    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrItems'))}</span><span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
-      ${r.math ? `<p class="rr-math-hint">${esc(t('rrMathHint'))}</p>` : ''}
+            <button type="button" class="rr-choice" data-rr-math="on" aria-pressed="${!!r.math}">${esc(t('rrSwitchOn'))}</button></div></div>`,
+    money:usd ? `<div class="rr-field"><label for="rrRate">${esc(t('rrRate'))}</label><input id="rrRate" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(r, 'rate'))}" placeholder="${esc(typeof fxData !== 'undefined' && fxData?.perDollar ? String(Math.round(fxData.perDollar * 1000) / 1000) : '1500')}">${typeof fxData !== 'undefined' && fxData?.perDollar ? `<small class="field-hint">${esc(t('fxUseRate')('$1 = ' + fxNum(fxData.perDollar)))}</small>` : ''}</div>`
+      : deliveryOn ? `<div class="rr-field"><label for="rrDelivery">${esc(t('rrDelivery'))}</label><input id="rrDelivery" class="rr-input rr-n" inputmode="numeric" autocomplete="off" value="${esc(rrBoxText(r, 'delivery', true))}" placeholder="${esc(t('rrNoDelivery'))}"></div>` : '',
+    lines:`${r.math ? `<p class="rr-math-hint">${esc(t('rrMathHint'))}</p>` : ''}
+      <div class="rr-lines-head" aria-hidden="true"><span>${esc(t('rrItem'))}</span><span>${esc(t('rrUnit'))}</span><span>${esc(t('rrQty'))}</span><span>${esc(t('rrUnitCost'))}${usd ? ' ($)' : ''}</span><span>${esc(t('rrTotal'))}</span><span></span></div>
       <div class="rr-lines">${lines}</div>
-      <button type="button" class="rr-add" id="rrAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button>
-      <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p></section>
+      <button type="button" class="rr-add" id="rrAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button>`,
+    total:`<div class="rr-sum-total"><span>${esc(t('rrTotal'))}:</span> <b>${esc(rrMoney(c.total, r.currency))}</b><small>${esc(usd ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : ''))}</small></div>`,
+    check:`<button type="button" class="rr-keep rr-check-btn" id="rrCheck" ${r.lines.some(l=>l.item) ? '' : 'disabled'}>${ICON_RR_CHECKLIST}<span>${esc(t('rrCkButton'))}</span></button>`,
+    c
+  };
+  // Phones: one question per screen (Rozh's pick, version 1).
+  if(rrStepsOn()) return rrStepsPage(r, P);
+  // Computers: the questions in a short column on the left, the items as a table beside them, the total
+  // and Send along the bottom (Rozh's pick, 2026-12-16).
+  return `<div class="rr-page rr-edit rr-form2">${rrBackBar(r.supplier || t('rrFormNew'), rrFormSeg())}${rrRicoBar(rr.data.helper, rr.copyAt)}
+    <div class="rr-form-grid">
+      <div class="rr-col-q">
+        <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
+          <div class="rr-grid">${P.supplier}${P.invoice}${P.zone}
+            <div class="rr-options">${P.currency}${P.delivery}${P.math}${P.money}</div>
+          </div></section>
+        ${rrPaperCard(r)}
+      </div>
+      <section class="rr-card rr-col-items"><h2 class="rr-card-title"><span>${esc(t('rrItems'))}</span><span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
+        ${P.lines}
+        <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p></section>
+    </div>
     <div class="rr-sum">
-      <div class="rr-sum-total"><span>${esc(t('rrTotal'))}:</span> <b>${esc(rrMoney(c.total, r.currency))}</b><small>${esc(usd ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : ''))}</small></div>
+      ${P.total}
       <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="rrDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="rrKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
-        <button type="button" class="rr-keep rr-check-btn" id="rrCheck" ${r.lines.some(l=>l.item) ? '' : 'disabled'}>${ICON_RR_CHECKLIST}<span>${esc(t('rrCkButton'))}</span></button>
+        ${P.check}
         <button type="button" class="btn btn-primary" id="rrSend">${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div>
     </div>
   </div>`;
@@ -1382,13 +1393,14 @@ function attachReceiptEdit(){
   const firstItem = ()=>{ const i = r.lines.findIndex(l=>!l.item); return 'rrItem' + (i < 0 ? 0 : i); };
   const moneyBox = ()=> r.currency === 'USD' ? 'rrRate' : document.getElementById('rrDelivery') ? 'rrDelivery' : firstItem();
   // Supplier: pick, then the invoice number.
-  rrComboBind(document.getElementById('rrSupplier'), cat.suppliers, (v, again)=>{
+  const supBox = document.getElementById('rrSupplier');
+  if(supBox) rrComboBind(supBox, cat.suppliers, (v, again)=>{
     if(!again && v !== r.supplier){ r.supplier = v; changed(true); }
     go('rrInvoice');
   });
   const zone = document.getElementById('rrZone'); if(zone) zone.onchange = ()=>{ r.zone = zone.value; changed(); };
   const inv = document.getElementById('rrInvoice');
-  inv.oninput = ()=>{ const v = String(inv.value).replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0).replace(/\D/g, ''); if(v !== inv.value) inv.value = v; r.invoice = v; changed(); };
+  if(inv) inv.oninput = ()=>{ const v = String(inv.value).replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0).replace(/\D/g, ''); if(v !== inv.value) inv.value = v; r.invoice = v; changed(); };
   enter(inv, ()=>go(moneyBox()));
   const switchDeliveryOff = async ()=>{
     if(r.delivery && !await showConfirm(esc(t('rrDeliveryRemove')), {okLabel:t('rrDiscard'), okClass:'btn-primary'})) return false;
@@ -1516,25 +1528,30 @@ function attachReceiptEdit(){
     repaint(); go('rrCost' + i);
   });
   document.querySelectorAll('[data-l-del]').forEach(b=>b.onclick = ()=>{ r.lines.splice(+b.dataset.lDel, 1); if(!r.lines.length) r.lines.push({item:'', unit:'', qty:null, cost:null}); changed(true); });
-  document.getElementById('rrAdd').onclick = addLine;
-  document.getElementById('rrDiscard').onclick = async ()=>{
+  const on = (id, fn)=>{ const el = document.getElementById(id); if(el) el.onclick = fn; };
+  on('rrAdd', addLine);
+  on('rrDiscard', async ()=>{
     if(!await showConfirm(esc(t('rrDiscardAsk')), {okLabel:t('rrDiscard')})) return;
     clearTimeout(rr.saveTimer);
     if(r.version) await api('receipts/' + r.id, {method:'DELETE'});
     rr.data.receipts = rr.data.receipts.filter(x=>x.id !== r.id); rrKeep();
     rrToList();
-  };
-  document.getElementById('rrSend').onclick = ()=>rrSend(r);
+  });
+  on('rrSend', ()=>rrSend(r));
   // Back to the list: what was typed is kept as a draft (a form nobody typed in is dropped).
-  document.getElementById('rrBack').onclick = ()=>{
+  const leave = seg=>{
     if(!rrIsEmpty(r)){ clearTimeout(rr.saveTimer); r.dirty = true; rrKeep(); rrSaveDraft(r); }
-    rrToList(rrIsEmpty(r) ? null : 'needs');
+    rrToList(seg || (rrIsEmpty(r) ? null : 'needs'));
   };
+  on('rrBack', ()=>leave());
+  // The computer form's switch: the receipt is kept and that part of the list opens.
+  document.querySelectorAll('[data-rr-goseg]').forEach(b=>b.onclick = ()=>leave(b.dataset.rrGoseg));
   if(rrQa()) qaBind(document.querySelector('.rr-edit'), box=>box.classList.contains('rr-qa-details') ? rrQaDetailsDone(r, rr.data.catalog) : (()=>{ const l = r.lines[+box.dataset.line]; return !!l && rrQaDone(l) && !l.mathError && !box.classList.contains('warn'); })(),
     box=>box.classList.contains('rr-qa-details') ? rrQaDetailsSum(r) : rrQaSum(r.lines[+box.dataset.line] || {}, r.currency));
   document.getElementById('rrCheck')?.addEventListener('click', ()=>rrCheckOpen(r));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
-  document.getElementById('rrKeepDraft').onclick = ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rr.lastZone = r.zone; rrToList('needs'); };
+  on('rrKeepDraft', ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rr.lastZone = r.zone; rrToList('needs'); });
+  if(document.querySelector('.rr-steps')) attachReceiptSteps();
   // Cmd/Ctrl + Enter sends from anywhere on the page.
   document.onkeydown = e=>{
     if(state.view !== 'receipts' || rr.page !== 'edit'){ document.onkeydown = null; return; }
@@ -1545,7 +1562,7 @@ function attachReceiptEdit(){
   if(rr.fresh){
     rr.fresh = false;
     const opener = document.activeElement;
-    if(!r.supplier && !matchMedia('(pointer: coarse)').matches) requestAnimationFrame(()=>{
+    if(!r.supplier && supBox && !matchMedia('(pointer: coarse)').matches) requestAnimationFrame(()=>{
       if(state.view === 'receipts' && rrFind(rr.id) === r && document.activeElement === opener) go('rrSupplier');
     });
   }
@@ -1555,6 +1572,7 @@ function rrPaintTotals(r){
   const c = globalThis.RicottaReceipts.totals(r);
   r.lines.forEach((l, i)=>{ const b = document.querySelector(`[data-line="${i}"] .rr-total b`); if(b){ const v = globalThis.RicottaReceipts.lineTotal(l, r.currency); b.textContent = v ? rrMoney(v, r.currency) : ''; } });
   const sum = document.querySelector('.rr-sum-total b'); if(sum) sum.textContent = rrMoney(c.total, r.currency);
+  rrStepsPaintNext(r);
   const small = document.querySelector('.rr-sum-total small'); if(small) small.textContent = r.currency === 'USD' ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : '');
 }
 /* One Send at a time, from the first press: a second press (or Cmd+Enter held down) while the first one
@@ -1577,7 +1595,15 @@ async function rrSendNow(r, keepForm, gen){
     // Sent from the list (Waiting to send): it opens on the form, so the boxes marked are its own.
     if(rr.id !== r.id || rr.page !== 'edit') rrOpen(r.id); else render();
     await showAlert(`<ul class="rr-errs">${c.errors.slice(0, 8).map(e=>`<li dir="auto">${esc(rrErrText(e, r.lines))}</li>`).join('')}</ul>`, {title:t('rrFixFirst')});
-    if(gen === rr.gen) rrMarkErrors(c.errors);
+    if(gen === rr.gen){
+      // One question per screen: the screen that asks the first thing to fix opens, then it is marked.
+      if(document.querySelector('.rr-steps')){
+        const id = RR_ERR_BOX[c.errors[0]?.code] || '';
+        const at = RS_STEP_OF[id] ?? RS_STEP_OF[id.replace(/\d+$/, '')];
+        if(at != null && at !== rrStepNow(r)) rrStepGo(at);
+      }
+      rrMarkErrors(c.errors);
+    }
     return false;
   }
   // Every warning is read and confirmed before Rico gets the receipt.
@@ -1988,6 +2014,7 @@ function openLightbox(id, at){
    Each draft owns one photo, whether taken here or on a second device. */
 rr.paperUrl = rr.paperUrl || {};
 function rrPaperRepaint(){
+  if(document.querySelector('.rr-steps[data-step="photo"]')){ render(); return; }
   const card = document.getElementById('rpCard'), r = rrFind(rr.id);
   if(!card || !r) return;
   const tmp = document.createElement('div'); tmp.innerHTML = rrPaperCard(r);
@@ -2556,4 +2583,178 @@ async function rcOpen(btn){
   $('[data-rc-close]').focus({preventScroll:true});
   await Promise.all([loadDrafts(), startCamera()]);
   if(!closed && !drafts.length) msg.hidden = false;
+}
+
+/* ---------- Phones: a new receipt one question per screen (Rozh's pick, version 1, 2026-12-16) ----------
+   Photo, supplier, invoice number, items, extras, then a check that looks like the receipt and Send.
+   Each answer becomes a small chip above the question (tap it to go back to just that), picking a
+   supplier brings their zone and currency from last time, and the items keep today's item cards. The
+   boxes are the form's own (same ids), so saving, checks and keys work exactly as on the full form. */
+const RS_STEPS = ['photo', 'supplier', 'invoice', 'items', 'extras', 'review'];
+const rrStepsOn = ()=> rrQa();
+const RS_CAM = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>`;
+const RS_BACK = `<svg width="11" height="18" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>`;
+const RS_X = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+/* Where a receipt opens: a new one at the photo, a started one at the first thing it still needs. */
+function rrStepStart(r){
+  if(!r.supplier && !r.paper && !r.lines.some(l=>l.item)) return 0;
+  if(!r.supplier) return 1;
+  if(!r.lines.some(l=>l.item) || r.lines.some(l=>l.item && !rrQaDone(l))) return 3;
+  return 5;
+}
+function rrStepNow(r){
+  if(rr.stepFor !== r.id){ rr.stepFor = r.id; rr.step = rrStepStart(r); rr.stepDir = 0; }
+  return Math.max(0, Math.min(RS_STEPS.length - 1, rr.step || 0));
+}
+function rrStepGo(n){
+  const r = rrFind(rr.id); if(!r) return;
+  const from = rrStepNow(r);
+  rr.step = Math.max(0, Math.min(RS_STEPS.length - 1, n)); rr.stepDir = rr.step > from ? 1 : rr.step < from ? -1 : 0;
+  rrSaveSoon(r);
+  render(); scrollBox().scrollTo({top:0});
+}
+/* Suppliers: the ones used most on this device's receipts first, then the rest by name. */
+function rrSupOrder(cat){
+  const n = {}; for(const x of rr.data.receipts) if(x.supplier) n[x.supplier] = (n[x.supplier] || 0) + 1;
+  return [...cat.suppliers].sort((a, b)=>(n[b] || 0) - (n[a] || 0) || a.localeCompare(b));
+}
+/* What we know about a supplier from their last receipt: zone, currency, when. */
+const rrSupLast = (name, notId)=> rr.data.receipts.filter(x=>x.supplier === name && x.id !== notId && x.status !== 'draft').sort((a, b)=>Date.parse(b.sentAt || b.createdAt) - Date.parse(a.sentAt || a.createdAt))[0] || null;
+function rrStepsPage(r, P){
+  const step = rrStepNow(r), name = RS_STEPS[step], cat = rr.data.catalog, usd = r.currency === 'USD';
+  const lineDone = r.lines.some(l=>rrQaDone(l));
+  // The answers so far, as chips.
+  const chips = RS_STEPS.slice(0, step).map((n, i)=>{
+    const v = n === 'photo' ? t(r.paper ? 'rsPhotoAdded' : 'rsPhotoSkipped') : n === 'supplier' ? r.supplier : n === 'invoice' ? (r.invoice ? '#' + r.invoice : t('rsNoInvoice')) : n === 'items' ? t('rrItemCount')(r.lines.filter(l=>l.item).length) : n === 'extras' ? [r.zone, r.currency].filter(Boolean).join(' · ') : '';
+    return v ? `<button type="button" class="rs-chip" data-rs-to="${i}" dir="auto">${esc(v)}</button>` : '';
+  }).join('');
+  const next = (label, on = true, extra = '')=>`<button type="button" class="btn btn-primary rs-next" data-rs-next ${on ? '' : 'disabled'} ${extra}>${esc(label)}</button>`;
+  let q = '';
+  if(name === 'photo'){
+    const url = r.paper ? rr.paperUrl[r.id] : null;
+    if(r.paper && !url) rrPaperUrl(r.id);
+    q = `<h2 class="rs-h">${esc(t('rsPhotoQ'))}</h2><p class="rs-s">${esc(t('rsPhotoS'))}</p>
+      ${r.paper ? `<button type="button" class="rs-photo has" data-rp-open="${esc(r.id)}" aria-label="${esc(t('rpOpen'))}">${url ? `<img src="${esc(url)}" alt="">` : '<span class="rp-wait"></span>'}</button>`
+        : `<button type="button" class="rs-photo" data-rs-shoot><span class="rs-ring">${RS_CAM}</span><b>${esc(t('rsTake'))}</b></button>`}
+      <button type="button" class="rs-link" data-rs-pick>${esc(t(r.paper ? 'rsRetake' : 'rsPick'))}</button>
+      <div class="rs-go">${r.paper ? next(t('rsContinue')) : `<button type="button" class="btn rs-skip" data-rs-next>${esc(t('rsSkip'))}</button>`}</div>`;
+  } else if(name === 'supplier'){
+    q = `<h2 class="rs-h">${esc(t('rsSupQ'))}</h2><p class="rs-s">${esc(t('rsSupS'))}</p>
+      <input id="rrSupQ" class="rr-input rs-search" type="search" autocomplete="off" spellcheck="false" dir="auto" placeholder="${esc(t('rrSearchSupplier'))}" aria-label="${esc(t('rrSearchSupplier'))}">
+      <div class="rs-list" data-rs-sups role="list"></div>`;
+  } else if(name === 'invoice'){
+    q = `<h2 class="rs-h">${esc(t('rsInvQ'))}</h2><p class="rs-s">${esc(t('rsInvS')(r.supplier || ''))}</p>
+      <input id="rrInvoice" class="rr-input rr-n rs-big" inputmode="numeric" autocomplete="off" maxlength="30" value="${esc(r.invoice || '')}" placeholder="0000" aria-label="${esc(t('rrInvoice'))}">
+      <div class="rs-go"><button type="button" class="btn rs-skip" data-rs-noinv>${esc(t('rsNoNumber'))}</button>${next(t('rsNext'), !!r.invoice, 'data-rs-inv-next')}</div>`;
+  } else if(name === 'items'){
+    q = `<h2 class="rs-h">${esc(t('rsItemsQ'))}</h2><p class="rs-s">${esc(t('rsItemsS'))}</p>
+      <div class="rs-items">${P.lines}</div>
+      <div class="rs-go rs-stick">${next(lineDone ? t('rsItemsDone')(rrMoney(P.c.total, r.currency)) : t('rsItemsNeed'), lineDone, 'data-rs-items-next')}</div>`;
+  } else if(name === 'extras'){
+    q = `<h2 class="rs-h">${esc(t('rsExtrasQ'))}</h2><p class="rs-s">${esc(t('rsExtrasS'))}</p>
+      <div class="rs-extras">${P.zone}${P.currency}${P.delivery}${P.money}${P.math}</div>
+      <div class="rs-go">${next(t('rsNext'))}</div>`;
+  } else {
+    const c = P.c;
+    const rows = r.lines.filter(l=>l.item).map(l=>{ const v = globalThis.RicottaReceipts.lineTotal(l, r.currency); return `<button type="button" class="rs-slip-row" data-rs-to="3"><span dir="auto">${esc(l.item)} · ${esc(rrNum(l.qty, 3))} ${esc(rrUnitShow(l.unit))}</span><b>${v ? esc(rrMoney(v, r.currency)) : ''}</b></button>`; }).join('');
+    q = `<h2 class="rs-h">${esc(t('rsReviewQ'))}</h2><p class="rs-s">${esc(t('rsReviewS'))}</p>
+      <div class="rs-slip">
+        <button type="button" class="rs-slip-row rs-slip-top" data-rs-to="1"><b dir="auto">${esc(r.supplier || t('rrNoSupplier'))}</b><span>${esc(r.invoice ? '#' + r.invoice : t('rsNoInvoice'))}</span></button>
+        <button type="button" class="rs-slip-row" data-rs-to="4"><span>${esc(t('rrZone'))}</span><b dir="auto">${esc(r.zone || '')}</b></button>
+        <hr>${rows || `<p class="rs-s">${esc(t('rsItemsNeed'))}</p>`}
+        ${c.delivery ? `<div class="rs-slip-row"><span>${esc(t('rrDelivery'))}</span><b>${esc(rrMoney(c.delivery, r.currency))}</b></div>` : ''}
+        <hr><div class="rs-slip-row rs-slip-total">${P.total}</div>
+      </div>
+      <div class="rs-review-acts">${P.check}<button type="button" class="rr-keep" id="rrKeepDraft">${esc(t('rrKeepDraft'))}</button></div>
+      <div class="rs-go"><button type="button" class="btn btn-primary rs-send" id="rrSend">${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div>
+      <button type="button" class="rs-link danger" id="rrDiscard">${esc(t('rsDelete'))}</button>
+      ${rrRicoBar(rr.data.helper, rr.copyAt)}`;
+  }
+  const dir = rr.stepDir > 0 ? ' rs-in' : rr.stepDir < 0 ? ' rs-in back' : '';
+  rr.stepDir = 0;
+  return `<div class="rr-page rr-edit rr-steps" data-step="${name}">
+    <div class="rs-bar">
+      ${step ? `<button type="button" class="rs-ib" data-rs-back aria-label="${esc(t('rsBack'))}">${RS_BACK}</button>` : `<button type="button" class="rs-ib" id="rrBack" aria-label="${esc(t('rrBack'))}">${RS_X}</button>`}
+      <div class="rs-prog" role="progressbar" aria-label="${esc(t('rsStepOf')(step + 1, RS_STEPS.length))}" aria-valuemin="1" aria-valuemax="${RS_STEPS.length}" aria-valuenow="${step + 1}"><i style="width:${(step + 1) / RS_STEPS.length * 100}%"></i></div>
+      ${step ? `<button type="button" class="rs-ib" id="rrBack" aria-label="${esc(t('rrBack'))}">${RS_X}</button>` : '<span class="rs-ib-space" aria-hidden="true"></span>'}
+    </div>
+    ${chips ? `<div class="rs-chips">${chips}</div>` : ''}
+    <div class="rs-q${dir}">${q}</div>
+  </div>`;
+}
+function attachReceiptSteps(){
+  const r = rrFind(rr.id), page = document.querySelector('.rr-steps'); if(!r || !page) return;
+  const step = rrStepNow(r), name = RS_STEPS[step], cat = rr.data.catalog;
+  page.querySelectorAll('[data-rs-to]').forEach(b=>b.onclick = ()=>rrStepGo(+b.dataset.rsTo));
+  page.querySelector('[data-rs-back]')?.addEventListener('click', ()=>rrStepGo(step - 1));
+  page.querySelectorAll('[data-rs-next]').forEach(b=>b.onclick = ()=>rrStepGo(step + 1));
+  const focus = el=>{ if(el && !matchMedia('(pointer: coarse)').matches || el && rr.stepFocus){ el.focus({preventScroll:true}); } rr.stepFocus = false; };
+  if(name === 'photo'){
+    const take = async camera=>{
+      const expectedPaperAt = r.paperAt ?? null;
+      const photo = await rrPaperFile(camera);
+      if(!photo || rrFind(r.id) !== r) return;
+      if(await rrPaperPut(r, {photo, expectedPaperAt})){ toast(t('rpAdded'), 'ok'); if(rr.id === r.id && RS_STEPS[rrStepNow(r)] === 'photo') rrStepGo(1); }
+    };
+    page.querySelector('[data-rs-shoot]')?.addEventListener('click', e=>withBusy(e.currentTarget, ()=>take(true)));
+    page.querySelector('[data-rs-pick]')?.addEventListener('click', e=>withBusy(e.currentTarget, ()=>take(false)));
+    page.querySelectorAll('[data-rp-open]').forEach(b=>b.onclick = ()=>rpViewer(rr.paperUrl[r.id], b));
+  }
+  if(name === 'supplier'){
+    const box = page.querySelector('[data-rs-sups]'), input = page.querySelector('#rrSupQ'), all = rrSupOrder(cat);
+    const paint = ()=>{
+      const qv = foldText(input.value.trim());
+      const list = qv ? all.filter(n=>foldText(n).includes(qv)) : all.slice(0, 8);
+      box.innerHTML = list.length ? list.map(n=>{
+        const last = rrSupLast(n, r.id);
+        const meta = last ? [last.zone, last.currency, rrWhen(last.sentAt || last.createdAt)].filter(Boolean).join(' · ') : '';
+        return `<button type="button" class="rs-sup${n === r.supplier ? ' on' : ''}" data-rs-sup="${esc(n)}" role="listitem"><span class="rs-av" aria-hidden="true">${esc(n.trim().split(/\s+/).map(w=>w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="rs-sup-t"><b dir="auto">${esc(n)}</b>${meta ? `<small dir="auto">${esc(meta)}</small>` : ''}</span>${n === r.supplier ? ICON_CHECK : ''}</button>`;
+      }).join('') : `<p class="rs-s">${esc(t('rsNoSup'))}</p>`;
+      box.querySelectorAll('[data-rs-sup]').forEach(b=>b.onclick = ()=>pick(b.dataset.rsSup));
+    };
+    const pick = v=>{
+      if(v !== r.supplier){
+        r.supplier = v;
+        // Their zone and currency from last time (both can still be changed under Extras).
+        const last = rrSupLast(v, r.id);
+        if(last){
+          if(cat.zones.includes(last.zone)) r.zone = last.zone;
+          if(last.currency && last.currency !== r.currency && !r.lines.some(l=>l.cost != null || l.mathText) && !r.delivery){ r.currency = last.currency; if(r.currency !== 'USD'){ r.rate = null; delete r.rateText; } }
+        }
+      }
+      rr.stepFocus = true; rrStepGo(step + 1);
+    };
+    input.oninput = paint;
+    input.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); const f = box.querySelector('[data-rs-sup]'); if(f) pick(f.dataset.rsSup); } });
+    paint(); focus(input);
+  }
+  if(name === 'invoice'){
+    const inv = page.querySelector('#rrInvoice'), nb = page.querySelector('[data-rs-inv-next]');
+    inv.addEventListener('input', ()=>{ nb.disabled = !inv.value; });
+    inv.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !e.isComposing && inv.value){ e.preventDefault(); e.stopImmediatePropagation(); rr.stepFocus = true; rrStepGo(step + 1); } }, true);
+    page.querySelector('[data-rs-noinv]').onclick = ()=>{ r.invoice = ''; rrStepGo(step + 1); };
+    rr.stepFocus = true; focus(inv); inv.select?.();
+  }
+  if(name === 'items' && rr.stepFocus){
+    rr.stepFocus = false;
+    const free = [...page.querySelectorAll('[data-l-item]')].find(el=>!el.value);
+    free?.focus({preventScroll:true});
+  }
+}
+/* The items step's button follows the lines as they are typed. */
+function rrStepsPaintNext(r){
+  const nb = document.querySelector('[data-rs-items-next]'); if(!nb) return;
+  const ok = r.lines.some(l=>rrQaDone(l));
+  nb.disabled = !ok;
+  nb.textContent = ok ? t('rsItemsDone')(rrMoney(globalThis.RicottaReceipts.totals(r).total, r.currency)) : t('rsItemsNeed');
+}
+/* A question in Send's list opens the screen that asks it. */
+const RS_STEP_OF = {rrSupplier:1, rrInvoice:2, rrZone:4, rrRate:4, rrDelivery:4, rrItem:3, rrUnit:3, rrQty:3, rrCost:3, rrItem0:3};
+/* On the computer form, the same switch as the list: a tap goes to that part of the list. */
+function rrFormSeg(){
+  const list = rr.data.receipts.filter(x=>!rrIsPractice(x) && x.id !== rr.id);
+  const today = erbilDate(new Date());
+  const n = {needs:list.filter(x=>x.status === 'review' || x.status === 'problem' || (x.status === 'draft' && (x.pendingSend || !rrIsEmpty(x)))).length,
+    way:list.filter(x=>rrSegOf(x) === 'way').length, done:list.filter(x=>rrSegOf(x) === 'done' && erbilDate(new Date(x.sentAt || x.createdAt)) === today).length};
+  return `<div class="pill-seg rr-seg rr-form-seg" role="group" aria-label="${esc(t('rrSegLabel'))}">${['needs','way','done'].map(k=>`<button type="button" class="pill-seg-btn" aria-pressed="false" data-rr-goseg="${k}">${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}${n[k] ? `<span class="rr-seg-n">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
 }
