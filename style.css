@@ -8023,8 +8023,12 @@ html.dark{--lq-btn:linear-gradient(180deg,rgba(70,70,76,.5),rgba(40,40,44,.34));
 /* Receipt and transfer bar: no bar, the total and each button float as their own glass pills. */
 html .rr-edit .rr-sum{position:sticky;bottom:calc(12px + var(--safe-bottom,0px));z-index:6;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin-top:16px;gap:10px;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
 html .rr-edit .rr-sum>*{pointer-events:auto}
-html .rr-edit .rr-sum .rr-sum-total{flex-direction:row;align-items:baseline;gap:8px;min-height:50px;padding:0 20px;justify-content:center;border-radius:999px;background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+html .rr-edit .rr-sum .rr-sum-total{flex-direction:row;align-items:baseline;align-content:center;gap:2px 8px;min-height:50px;padding:6px 20px;justify-content:center;text-align:center;border-radius:999px;background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
 html .rr-edit .rr-sum .rr-sum-total b{font-size:1.125rem}
+/* The line under the total (delivery or the transfer route) is often empty: an empty one takes no row,
+   so Total and its amount sit in the middle of the pill (Rozh, 2026-12-16). */
+html .rr-edit .rr-sum .rr-sum-total small:empty{display:none}
+html .rr-edit .rr-sum .rr-sum-total small{line-height:1.3}
 html .rr-edit .rr-sum .rr-sum-acts{gap:8px}
 html .rr-edit .rr-sum :is(.rr-cancel,.rr-keep){height:50px;min-height:50px;padding:0 20px;border:0;border-radius:999px;background:var(--lq-btn);-webkit-backdrop-filter:blur(10px) saturate(1.8);backdrop-filter:blur(10px) saturate(1.8);box-shadow:var(--lq-btn-rim);font-weight:600;transition:transform .12s ease}
 html .rr-edit .rr-sum :is(.rr-cancel,.rr-keep):not(:disabled):active{transform:scale(.95)}
