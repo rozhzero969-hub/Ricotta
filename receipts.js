@@ -17,6 +17,13 @@ const rrNum = (n, d = 0)=> Number(n || 0).toLocaleString('en-US', {maximumFracti
 const rrMoney = (n, cur)=> cur === 'USD' ? '$' + rrNum(n, 3) : 'IQD ' + rrNum(n, 3);
 /* A unit as Ricotta Restaurant shows it: the size written "(×1000)" (the value stays "(1000×)"). */
 const rrUnitShow = label=> String(label || '').replace(/\(\s*([\d.,]+)\s*×\s*\)/, '(×$1)');
+/* An amount with its unit, each part kept apart so Kurdish and numbers never run together
+   (Rozh, 2026-12-16: "2(8×) کارتۆن"): the number, then the unit name, then its size as "×8". */
+function rrAmountHtml(qty, label){
+  const shown = rrUnitShow(label), m = shown.match(/^(.*?)\s*\(×\s*([\d.,]+)\)\s*$/);
+  const name = m ? m[1] : shown, size = m ? m[2] : '';
+  return `<span class="rr-amt"><span class="rr-amt-n" dir="ltr">${esc(rrNum(qty, 3))}</span>${name ? `<bdi class="rr-amt-u" dir="auto">${esc(name)}</bdi>` : ''}${size ? `<span class="rr-amt-x" dir="ltr">×${esc(size)}</span>` : ''}</span>`;
+}
 /* "Calculate unit cost" is on: the receipt says so wherever it shows (Rozh, 2026-12-16). */
 const RR_CALC = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7.5h7M9 12h.01M12 12h.01M15 12h.01M9 15.5h.01M12 15.5h.01M15 15.5h.01"/></svg>`;
 const rrMathTag = r=> r && r.math ? `<span class="rr-math-tag">${RR_CALC}<span>${esc(t('rrMathOn'))}</span></span>` : '';
@@ -1273,9 +1280,10 @@ function renderReceiptEdit(){
       <div class="rr-lines-head" aria-hidden="true"><span>${esc(t('rrItem'))}</span><span>${esc(t('rrUnit'))}</span><span>${esc(t('rrQty'))}</span><span>${esc(t('rrUnitCost'))}${usd ? ' ($)' : ''}</span><span>${esc(t('rrTotal'))}</span><span></span></div>
       <div class="rr-lines">${lines}</div>
       <button type="button" class="rr-add" id="rrAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button>`,
-    total:`<div class="rr-sum-total"><span>${esc(t('rrTotal'))}:</span> <b>${esc(rrMoney(c.total, r.currency))}</b><small>${esc(usd ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : ''))}</small></div>`,
-    // The Check window is back (Rozh, 2026-12-16: "bring it back for phone too just make it responsive").
-    check:`<button type="button" class="rr-keep rr-check-btn" id="rrCheck" title="${esc(t('rrCkTitle'))}" aria-label="${esc(t('rrCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}>${ICON_RR_CHECKLIST}<span>${esc(t('rrCkButton'))}</span></button>`,
+    // The Total opens the Check window (Rozh, 2026-12-16): no separate Check button.
+    total:`<button type="button" class="rr-sum-total" id="rrCheck" title="${esc(t('rrCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><span>${esc(t('rrTotal'))}:</span> <b>${esc(rrMoney(c.total, r.currency))}</b><small>${esc(usd ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : ''))}</small><i class="rr-sum-go" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></button>`,
+    // No Check button any more: the Total opens the Check window, on phones too (Rozh, 2026-12-16).
+    check:'',
     c
   };
   // Phones: one question per screen (Rozh's pick, version 1).
@@ -1575,6 +1583,7 @@ function rrPaintTotals(r){
   const c = globalThis.RicottaReceipts.totals(r);
   r.lines.forEach((l, i)=>{ const b = document.querySelector(`[data-line="${i}"] .rr-total b`); if(b){ const v = globalThis.RicottaReceipts.lineTotal(l, r.currency); b.textContent = v ? rrMoney(v, r.currency) : ''; } });
   const sum = document.querySelector('.rr-sum-total b'); if(sum) sum.textContent = rrMoney(c.total, r.currency);
+  const ck = document.getElementById('rrCheck'); if(ck) ck.disabled = !r.lines.some(l=>l.item);
   rrStepsPaintNext(r);
   const small = document.querySelector('.rr-sum-total small'); if(small) small.textContent = r.currency === 'USD' ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : '');
 }
@@ -1709,7 +1718,7 @@ function rrViewBody(r, t2){
     cur === 'USD' ? [t('rrRate'), rrNum(r.rate, 3)] : r.delivery ? [t('rrDelivery'), rrNum(r.delivery)] : null,
   ].filter(Boolean);
   const rows = r.lines.map((l, i)=>`<div class="hx-row rv-row"><span class="hx-num">${i + 1}</span><span class="hx-item" dir="auto">${esc(l.item)}</span>
-      <span class="hx-n">${esc(rrNum(l.qty, 3))} <bdi class="hx-soft">${esc(rrUnitShow(l.unit))}</bdi></span><span class="hx-n hx-soft" title="${esc(rrMoney(l.cost, cur))}">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(RR.lineTotal(l, cur)))}</span></div>`).join('');
+      <span class="hx-n">${rrAmountHtml(l.qty, l.unit)}</span><span class="hx-n hx-soft" title="${esc(rrMoney(l.cost, cur))}">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(RR.lineTotal(l, cur)))}</span></div>`).join('');
   const step = (label, when, who)=>when ? `<li><i aria-hidden="true"></i><span class="rv-step">${esc(label)}</span><span class="rv-when">${esc(rrWhen(when))}</span>${who && accountLabel(who) ? whoBadge(who) : ''}</li>` : '';
   const mode = rrModeOf(r);
   return `<section class="rr-card rv-sum">
@@ -2030,7 +2039,7 @@ function rrHistCard(r){
   const when = formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'});
   const meta = actionMeta([when, r.invoice ? '#' + r.invoice : '', rrSourceName(r), r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : ''], r.by);
   const cur = r.currency, money = v=>{ const n = hxRound(v, cur); return n == null ? '' : rrMoney(n, cur); };
-  const rows = r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n">${esc(rrNum(l.qty, 3))} <bdi dir="${/[\u0600-\u06FF]/.test(l.unit || '') ? 'rtl' : 'ltr'}">${esc(rrUnitShow(l.unit))}</bdi></span><span class="hx-n hx-soft">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(globalThis.RicottaReceipts.lineTotal(l, cur)))}</span></div>`);
+  const rows = r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n">${rrAmountHtml(l.qty, l.unit)}</span><span class="hx-n hx-soft">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(globalThis.RicottaReceipts.lineTotal(l, cur)))}</span></div>`);
   return hxCard({id:r.id, cls:' rr-hist hx-4', off:r.status === 'cancelled', search:[r.supplier, r.invoice, ...r.lines.map(l=>l.item)].join(' '),
     title:r.supplier || t('rrNoSupplier'), tag:rrMathTag(r), meta, total:r.total == null ? '' : money(r.total),
     chip:stChip(r, rrIsPractice(r) ? t('rrPracticeRun') : t('rrStatus_' + r.status)),
@@ -2205,101 +2214,136 @@ function rpViewer(url, from){
   rpBigViewer([{url, label:t('rpTitle')}], 0, from);
 }
 
-/* ---------- Check the receipt (Rozh, 2026-12-15) ----------
-   Before sending, she reads every line against the paper. One calm window lists each item with its unit
-   (and what it is in the base unit), the amount, the price per unit and the line total, in big numbers.
-   A tick on each line keeps her place while she counts; tapping a line opens it to change the item, the
-   unit, the amount or the price, and the change goes straight into the receipt's form. */
-const rr_ticks = new Map();   // receipt id -> Set of "line index|item|qty|cost" that were ticked
-const ICON_RR_CHECKLIST = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>`;
+/* The Check window (Rozh, 2026-12-16): tap the Total on a receipt, or the item count on a transfer, and a
+   big window drops out of it the way the account menu drops from the photo, while the page behind dims and
+   blurs. Every line shows in full: the item, the amount and unit, the price and the line total. Tap any one
+   of them and a small box opens right on it; only that changes, and the form under the window changes too.
+   o: {anchor, label, title, meta, money (receipts), rows() -> [{i, item, qty, unit, cost, total}],
+       foot() -> html, items(i) -> names, units(i) -> [{value, label}], set(i, key, value), done} */
+function ckOpen(o){
+  const anchor = o.anchor;
+  if(!anchor) return;
+  const cols = o.money ? 'ck-money' : 'ck-plain';
+  const {el, close} = openKitchenSheet('ck-sheet acct-pop ' + cols, `<header class="ck-head"><div><h2>${esc(o.title)}</h2>${o.meta ? `<small dir="auto">${esc(o.meta)}</small>` : ''}</div>
+      <button type="button" class="tp-btn" data-ck-close aria-label="${esc(t('olClose'))}">${TP_ICONS.x}</button></header>
+    <div class="ck-grid" role="table" aria-label="${esc(o.title)}"><div class="ck-cols" role="row" aria-hidden="true"><span>${esc(t('rrCkItem'))}</span><span class="ck-c-amt">${esc(t('rrCkQty'))}</span>${o.money ? `<span>${esc(t('rrCkPrice'))}</span><span>${esc(t('rrCkTotal'))}</span>` : ''}</div><div class="ck-list"></div></div>
+    <footer class="ck-foot"></footer>`, o.label || o.title, {returnFocus:anchor});
+  const panel = el.querySelector('.sel-panel'), list = el.querySelector('.ck-list');
+  // Hang from the button: above it when there is more room above (the bar sits low on the page).
+  const place = ()=>{
+    const r = (anchor.isConnected ? anchor : document.getElementById(anchor.id) || anchor).getBoundingClientRect();
+    const rtl = document.documentElement.dir === 'rtl', edge = 12, gap = 10;
+    const width = Math.min(o.money ? 760 : 560, innerWidth - edge * 2);
+    const left = Math.max(edge, Math.min(rtl ? r.right - width : r.left + r.width / 2 - width / 2, innerWidth - edge - width));
+    const up = r.top > innerHeight - r.bottom;
+    const room = Math.round((up ? r.top - gap : innerHeight - r.bottom - gap) - edge);
+    el.classList.toggle('ck-up', up);
+    Object.assign(panel.style, {left:left + 'px', width:width + 'px', maxHeight:Math.max(220, room) + 'px',
+      top:up ? 'auto' : Math.round(r.bottom + gap) + 'px', bottom:up ? Math.round(innerHeight - r.top + gap) + 'px' : 'auto',
+      transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px ${up ? 'calc(100% + ' + (gap + Math.round(r.height / 2)) + 'px)' : -(gap + Math.round(r.height / 2)) + 'px'}`});
+  };
+  place();
+  const cell = (row, key, text, sub)=>`<button type="button" class="ck-cell ck-${key}" data-ck="${row.i}:${key}"${key === 'item' ? ' dir="auto"' : ''}>${text === '' || text == null ? '<i class="ck-blank">-</i>' : esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+  const paint = (flash)=>{
+    const rows = o.rows();
+    list.innerHTML = rows.length ? rows.map((row, n)=>`<div class="ck-row" role="row" style="--i:${Math.min(n, 12)}">
+        ${cell(row, 'item', row.item || '')}
+        <span class="ck-amt">${cell(row, 'qty', row.qty)}${cell(row, 'unit', row.unit)}</span>
+        ${o.money ? `${cell(row, 'cost', row.cost)}<span class="ck-total">${row.total ? esc(row.total) : '<i class="ck-blank">-</i>'}</span>` : ''}
+      </div>`).join('') : `<p class="ck-empty">${esc(t('rrCkNoItem'))}</p>`;
+    el.querySelector('.ck-foot').innerHTML = o.foot();
+    if(flash){ const b = list.querySelector(`[data-ck="${flash}"]`); if(b){ b.classList.add('ck-flash'); b.focus({preventScroll:true}); } }
+  };
+  paint();
+  setTimeout(()=>el.classList.add('ck-ready'), 900);
+  // The small box that opens on a tapped cell.
+  let mini = null;
+  const miniClose = (focus = true)=>{ if(!mini) return; const from = mini.from; mini.el.remove(); mini = null; if(focus && from?.isConnected) from.focus({preventScroll:true}); };
+  const done = (i, key, value)=>{
+    const top = list.closest('.ck-grid').scrollTop, ptop = panel.scrollTop;
+    miniClose(false);
+    o.set(i, key, value);
+    paint(i + ':' + key);
+    panel.scrollTop = ptop; list.closest('.ck-grid').scrollTop = top;
+  };
+  const miniOpen = btn=>{
+    miniClose(false);
+    const [i, key] = btn.dataset.ck.split(':'), n = +i, row = o.rows().find(x=>x.i === n);
+    if(!row) return;
+    const box = document.createElement('div');
+    box.className = 'ck-mini ck-mini-' + key;
+    box.setAttribute('role', 'dialog');
+    const choice = (v, label, on)=>`<button type="button" class="ck-opt${on ? ' on' : ''}" data-v="${esc(v)}" dir="auto"><span>${esc(label)}</span>${on ? ICON_CHECK : ''}</button>`;
+    if(key === 'item'){
+      box.innerHTML = `<input class="ck-find" type="search" autocomplete="off" placeholder="${esc(t('rrSearchItem'))}" aria-label="${esc(t('rrSearchItem'))}"><div class="ck-opts"></div>`;
+      const names = o.items(n), find = box.querySelector('.ck-find'), opts = box.querySelector('.ck-opts');
+      const show = ()=>{ const q = find.value.trim().toLowerCase(); const hit = (q ? names.filter(x=>x.toLowerCase().includes(q)) : names).slice(0, 60);
+        opts.innerHTML = hit.length ? hit.map(x=>choice(x, x, x === row.item)).join('') : `<p class="ck-none">${esc(t('rrNoMatch'))}</p>`; };
+      find.oninput = show; show();
+      find.onkeydown = e=>{ if(e.key === 'Enter'){ e.preventDefault(); const first = opts.querySelector('.ck-opt'); if(first) done(n, 'item', first.dataset.v); } };
+    } else if(key === 'unit'){
+      const units = o.units(n);
+      box.innerHTML = `<div class="ck-opts">${units.length ? units.map(u=>choice(u.value, u.label, u.value === row.unitValue)).join('') : `<p class="ck-none">${esc(t('rrCkNoItem'))}</p>`}</div>`;
+    } else {
+      const raw = key === 'qty' ? row.qtyRaw : row.costRaw;
+      box.innerHTML = `<form class="ck-num"><input class="rr-input" inputmode="decimal" autocomplete="off" value="${esc(raw == null || Number.isNaN(raw) ? '' : String(raw))}" aria-label="${esc(key === 'qty' ? t('rrQty') : t('rrUnitCost'))}"><button type="submit" class="btn btn-primary">${esc(t('rrCkSave'))}</button></form>`;
+      const form = box.querySelector('form'), inp = form.querySelector('input');
+      form.onsubmit = e=>{ e.preventDefault(); const v = rrTextNum(inp.value.trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+        if(!(v > 0)){ inp.classList.add('bad'); inp.focus(); return; } done(n, key, v); };
+    }
+    box.addEventListener('click', e=>{ const opt = e.target.closest('.ck-opt'); if(opt) done(n, key, opt.dataset.v); });
+    el.appendChild(box);
+    mini = {el:box, from:btn};
+    // Right under the tapped cell (above it near the bottom), inside the screen.
+    const r = btn.getBoundingClientRect(), w = Math.min(key === 'item' ? 320 : 240, innerWidth - 24);
+    box.style.width = w + 'px';
+    const left = Math.max(12, Math.min(r.left, innerWidth - 12 - w)), h = box.offsetHeight;
+    const below = r.bottom + 8 + h <= innerHeight - 12;
+    Object.assign(box.style, {left:left + 'px', top:Math.max(12, below ? r.bottom + 8 : r.top - 8 - h) + 'px', transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px ${below ? '-8px' : 'calc(100% + 8px)'}`});
+    btn.classList.add('ck-on');
+    setTimeout(()=>(box.querySelector('input') || box.querySelector('.ck-opt.on') || box.querySelector('.ck-opt'))?.focus({preventScroll:true}), 20);
+  };
+  list.addEventListener('click', e=>{ const b = e.target.closest('[data-ck]'); if(!b) return; if(mini?.from === b){ miniClose(); return; } miniOpen(b); });
+  el.addEventListener('pointerdown', e=>{ if(mini && !mini.el.contains(e.target) && !e.target.closest('[data-ck]')) miniClose(false); });
+  panel.addEventListener('scroll', ()=>miniClose(false), {passive:true});
+  // Esc closes the small box first, then the window (the window listens on the document; this runs before it).
+  const onKey = e=>{ if(e.key === 'Escape' && mini){ e.preventDefault(); e.stopImmediatePropagation(); miniClose(); } };
+  addEventListener('keydown', onKey, true);
+  const onResize = ()=>{ miniClose(false); place(); };
+  addEventListener('resize', onResize);
+  const gone = new MutationObserver(()=>{ if(!el.isConnected || el.classList.contains('out')){ removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize); gone.disconnect(); miniClose(false); o.closed?.(); } });
+  gone.observe(el, {attributes:true, attributeFilter:['class']});
+  gone.observe(document.body, {childList:true});
+  el.querySelectorAll('[data-ck-close]').forEach(b=>b.onclick = ()=>close());
+  return {el, close, paint};
+}
 function rrCheckOpen(r){
   if(!r || r.status !== 'draft') return;
   const usd = r.currency === 'USD', cat = rr.data.catalog;
-  const ticks = rr_ticks.get(r.id) || new Set(); rr_ticks.set(r.id, ticks);
-  const key = (l, i)=>[i, l.item, l.unit, l.qty, l.cost].join('|');
-  let editing = -1;
-  const money = n=> usd ? '$' + rrNum(n, 3) : rrNum(n, 3);
-  const unitInfo = l=>{
-    const item = rrItem(l.item); if(!item) return {unit:l.unit || '', base:'', per:''};
-    const opt = globalThis.RicottaReceipts.unitOptions(item).find(u=>u.label === l.unit);
-    const name = globalThis.RicottaReceipts.unitWord ? globalThis.RicottaReceipts.unitWord(l.unit) : l.unit;
-    return {unit:rrUnitShow(l.unit), base:item.base || '', per: opt && opt.factor !== 1 && item.base ? t('rrCkPer')(name || l.unit, rrNum(opt.factor, 3), item.base) : ''};
-  };
-  const {el, close} = openKitchenSheet('rr-check-sheet', `<header class="rr-ck-head"><div><div class="sel-title">${esc(t('rrCkTitle'))}</div>
-      <small dir="auto">${esc([r.supplier, r.invoice ? '#' + r.invoice : '', r.zone].filter(Boolean).join(' · '))}</small></div>
-      <button type="button" class="tp-btn" data-ck-close aria-label="${esc(t('olClose'))}">${TP_ICONS.x}</button></header>
-    <p class="rr-ck-hint">${esc(t('rrCkHint'))}</p>
-    <div class="rr-ck-progress" aria-live="polite"></div>
-    <div class="rr-ck-cols" aria-hidden="true"><span></span><span>${esc(t('rrCkItem'))}</span><span>${esc(t('rrCkQty'))}</span><span>${esc(t('rrCkPrice'))}${usd ? ' ($)' : ''}</span><span>${esc(t('rrCkTotal'))}${usd ? ' ($)' : ''}</span></div>
-    <ol class="rr-ck-list"></ol>
-    <footer class="rr-ck-foot"><div class="rr-ck-sum"></div>
-      <div class="rr-ck-acts"><button type="button" class="rr-keep" data-ck-close>${esc(t('rrCkBack'))}</button><button type="button" class="btn btn-primary" data-ck-send>${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div></footer>`,
-    t('rrCkTitle'), {returnFocus:document.getElementById('rrCheck')});
-  const list = el.querySelector('.rr-ck-list');
-  const paint = ()=>{
-    const rows = r.lines.map((l, i)=>({l, i})).filter(({l})=>l.item || l.qty != null || l.cost != null);
-    const done = rows.filter(({l, i})=>ticks.has(key(l, i))).length;
-    el.querySelector('.rr-ck-progress').innerHTML = `<span>${esc(t('rrCkProgress')(done, rows.length))}</span><i style="--p:${rows.length ? done / rows.length : 0}"></i>`;
-    list.innerHTML = rows.map(({l, i})=>{
-      const u = unitInfo(l), total = globalThis.RicottaReceipts.lineTotal(l, r.currency), on = ticks.has(key(l, i));
-      const row = `<div class="rr-ck-row">
-        <button type="button" class="rr-ck-tick${on ? ' on' : ''}" data-ck-tick="${i}" aria-pressed="${on}" aria-label="${esc(t('rrCkTick')(i + 1))}">${ICON_CHECK}</button>
-        <button type="button" class="rr-ck-body" data-ck-edit="${i}" aria-expanded="${editing === i}">
-          <span class="rr-ck-name"><small>${i + 1}</small><b dir="auto">${esc(l.item || t('rrCkNoItem'))}</b>${u.base ? `<em dir="auto">${esc(t('rrCkBase')(u.base))}${u.per ? ' · ' + esc(u.per) : ''}</em>` : ''}</span>
-          <span class="rr-ck-qty"><b>${l.qty != null && !Number.isNaN(l.qty) ? esc(rrNum(l.qty, 3)) : '-'}</b> <span dir="auto">${esc(u.unit)}</span></span>
-          <span class="rr-ck-price">${l.cost != null && !Number.isNaN(l.cost) ? esc(money(l.cost)) : '-'}</span>
-          <span class="rr-ck-total">${total ? esc(money(total)) : '-'}</span>
-        </button></div>`;
-      if(editing !== i) return `<li class="${on ? 'ticked' : ''}">${row}</li>`;
-      const item = rrItem(l.item), units = item ? globalThis.RicottaReceipts.unitOptions(item) : [];
-      return `<li class="editing">${row}<form class="rr-ck-edit" data-ck-form="${i}">
-        <div class="rr-field rr-ck-f-item"><label for="rrCkItem">${esc(t('rrItem'))}</label>${rrCombo('rrCkItem', l.item, t('rrSearchItem'))}</div>
-        <div class="rr-field"><label for="rrCkUnit">${esc(t('rrUnit'))}</label><select id="rrCkUnit">${units.map(o=>`<option value="${esc(o.label)}"${o.label === l.unit ? ' selected' : ''}>${esc(rrUnitShow(o.label))}</option>`).join('')}</select></div>
-        <div class="rr-field"><label for="rrCkQty">${esc(t('rrQty'))}</label><input id="rrCkQty" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(l, 'qty'))}"></div>
-        <div class="rr-field"><label for="rrCkCost">${esc(t('rrUnitCost'))}${usd ? ' ($)' : ''}</label><input id="rrCkCost" class="rr-input rr-n" inputmode="decimal" autocomplete="off" value="${esc(rrBoxText(l, 'cost', true))}"></div>
-        <div class="rr-ck-edit-acts"><button type="button" class="rr-keep" data-ck-cancel>${esc(t('cancel'))}</button><button type="submit" class="btn btn-primary">${esc(t('rrCkSave'))}</button></div></form></li>`;
-    }).join('');
-    const c = globalThis.RicottaReceipts.totals(r);
-    el.querySelector('.rr-ck-sum').innerHTML = `<span>${esc(t('rrTotal'))}</span><b>${esc(rrMoney(c.total, r.currency))}</b>${c.delivery ? `<small>${esc(t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)))}</small>` : usd && c.iqd ? `<small>= IQD ${esc(rrNum(c.iqd))}</small>` : ''}`;
-    const form = list.querySelector('[data-ck-form]');
-    if(form) bindEdit(form, +form.dataset.ckForm);
-  };
-  const bindEdit = (form, i)=>{
-    const l = r.lines[i], itemBox = form.querySelector('#rrCkItem'), unit = form.querySelector('#rrCkUnit');
-    let pickedItem = l.item;
-    rrComboBind(itemBox, cat.items.map(x=>x.name), v=>{
-      if(!v || v === pickedItem) return;
-      pickedItem = v;
-      const item = rrItem(v), lastLabels = Object.keys(rr.data.last || {}).filter(k=>k.startsWith(v + '|') && k.endsWith('|' + r.currency)).map(k=>k.slice(v.length + 1, k.lastIndexOf('|')));
-      const opts = item ? globalThis.RicottaReceipts.unitOptions(item) : [], pick = item ? globalThis.RicottaReceipts.defaultUnit(item, lastLabels) : '';
-      unit.innerHTML = opts.map(o=>`<option value="${esc(o.label)}"${o.label === pick ? ' selected' : ''}>${esc(rrUnitShow(o.label))}</option>`).join('');
-      form.querySelector('#rrCkQty').focus();
-    });
-    const numOf = (box, dec)=>{ const v = rrTextNum(box.value.trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))); box.classList.toggle('bad', !(v > 0) || Number.isNaN(v)); return v; };
-    form.querySelector('[data-ck-cancel]').onclick = ()=>{ editing = -1; paint(); };
-    form.onsubmit = e=>{
-      e.preventDefault();
-      const qty = numOf(form.querySelector('#rrCkQty')), cost = numOf(form.querySelector('#rrCkCost'));
-      if(!(qty > 0) || !(cost > 0) || !rrItem(pickedItem) || !unit.value){ toast(t('rrCkFix'), 'warn'); return; }
-      if(r.status !== 'draft') return close();
-      l.item = pickedItem; l.unit = unit.value; l.qty = qty; l.cost = cost;
-      delete l.qtyText; delete l.costText; rrMathReset(l); delete l.mathCost;
-      editing = -1;
-      rrSaveSoon(r); rrRepaintKeep(); paint();
-      list.querySelector(`[data-ck-edit="${i}"]`)?.focus({preventScroll:true});
-    };
-    setTimeout(()=>form.querySelector('#rrCkQty')?.focus({preventScroll:true}), 30);
-    form.scrollIntoView({block:'nearest'});
-  };
-  list.addEventListener('click', e=>{
-    const tick = e.target.closest('[data-ck-tick]');
-    if(tick){ const i = +tick.dataset.ckTick, k = key(r.lines[i], i); if(ticks.has(k)) ticks.delete(k); else ticks.add(k); paint(); list.querySelector(`[data-ck-tick="${i}"]`)?.focus({preventScroll:true}); return; }
-    const row = e.target.closest('[data-ck-edit]');
-    if(row){ const i = +row.dataset.ckEdit; editing = editing === i ? -1 : i; paint(); }
-  });
-  el.querySelectorAll('[data-ck-close]').forEach(b=>b.onclick = ()=>close());
-  el.querySelector('[data-ck-send]').onclick = ()=>{ close(); rrSend(r); };
-  paint();
+  const money = n=> n == null || Number.isNaN(n) ? '' : usd ? '$' + rrNum(n, 3) : rrNum(n, 3);
+  const anchor = document.getElementById('rrCheck');
+  ckOpen({anchor, money:true, title:t('rrCkTitle'), meta:[r.supplier, r.invoice ? '#' + r.invoice : '', r.zone].filter(Boolean).join(' · '),
+    rows:()=>r.lines.map((l, i)=>({l, i})).filter(({l})=>l.item || l.qty != null || l.cost != null).map(({l, i})=>{
+      const total = globalThis.RicottaReceipts.lineTotal(l, r.currency);
+      return {i, item:l.item, qty:l.qty != null && !Number.isNaN(l.qty) ? rrNum(l.qty, 3) : '', qtyRaw:l.qty, unit:l.unit ? rrUnitShow(l.unit) : '', unitValue:l.unit,
+        cost:money(l.cost), costRaw:l.cost, total:total ? money(total) : ''};
+    }),
+    foot:()=>{ const c = globalThis.RicottaReceipts.totals(r);
+      return `<span>${esc(t('rrTotal'))}</span><b>${esc(rrMoney(c.total, r.currency))}</b>${c.delivery ? `<small>${esc(t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)))}</small>` : usd && c.iqd ? `<small>= IQD ${esc(rrNum(c.iqd))}</small>` : ''}`; },
+    items:()=>cat.items.map(x=>x.name),
+    units:i=>{ const item = rrItem(r.lines[i]?.item); return item ? globalThis.RicottaReceipts.unitOptions(item).map(u=>({value:u.label, label:rrUnitShow(u.label)})) : []; },
+    set:(i, key, v)=>{
+      const l = r.lines[i]; if(!l || r.status !== 'draft') return;
+      if(key === 'item'){
+        if(v === l.item) return;
+        l.item = v;
+        const item = rrItem(v), lastLabels = Object.keys(rr.data.last || {}).filter(k=>k.startsWith(v + '|') && k.endsWith('|' + r.currency)).map(k=>k.slice(v.length + 1, k.lastIndexOf('|')));
+        const opts = item ? globalThis.RicottaReceipts.unitOptions(item) : [];
+        if(!opts.some(u=>u.label === l.unit)) l.unit = item ? globalThis.RicottaReceipts.defaultUnit(item, lastLabels) : '';
+      } else if(key === 'unit') l.unit = v;
+      else { l[key] = v; delete l[key + 'Text']; rrMathReset(l); }
+      rrSaveSoon(r); rrRepaintKeep();
+    }});
 }
 
 /* ---------- Phones: one question at a time (Rozh, 2026-12-15) ----------
@@ -2367,6 +2411,22 @@ function rcButtonHtml(){
   return `<button type="button" id="rpCamera" class="${waiting ? 'waiting' : ''}" aria-label="${esc(t('rcTitle'))}" aria-haspopup="dialog">${ICON_SCAN}<span class="rc-sweep" aria-hidden="true"></span></button>`;
 }
 async function rrCameraMenu(event){ rcOpen(event?.currentTarget); }
+/* The camera stays on for a little while after it is closed (Rozh, 2026-12-16): on an iPhone a web page
+   is asked "Allow the camera?" every time it turns the camera on again, so several receipts in a row
+   ask only once. It goes off by itself after 60 seconds, or when the app goes to the background. */
+let rcWarm = null, rcWarmTimer = 0;
+function rcKeepWarm(stream){
+  if(!stream) return;
+  if(rcWarm && rcWarm !== stream) rcWarm.getTracks().forEach(tr=>tr.stop());
+  rcWarm = stream; clearTimeout(rcWarmTimer);
+  rcWarmTimer = setTimeout(rcStopWarm, 60000);
+}
+function rcStopWarm(){ clearTimeout(rcWarmTimer); rcWarm?.getTracks().forEach(tr=>tr.stop()); rcWarm = null; }
+function rcTakeWarm(){
+  const s = rcWarm; clearTimeout(rcWarmTimer); rcWarm = null;
+  return s && s.getVideoTracks().some(tr=>tr.readyState === 'live') ? s : (s?.getTracks().forEach(tr=>tr.stop()), null);
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) rcStopWarm(); });
 async function rcOpen(btn){
   if(document.querySelector('.rc-cam')) return;
   const gen = rr.gen;
@@ -2394,7 +2454,7 @@ async function rcOpen(btn){
   function close(){
     if(closed) return; closed = true;
     clearInterval(scanTimer); clearTimeout(pillTimer);
-    stream?.getTracks().forEach(tr=>tr.stop()); stream = null;
+    rcKeepWarm(stream); stream = null;
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVis);
     layer.classList.remove('in'); layer.classList.add('out');
@@ -2418,10 +2478,11 @@ async function rcOpen(btn){
   document.addEventListener('keydown', onKey, true);
   $('[data-rc-close]').onclick = close;
   // The label: where the photo goes.
-  const label = d=> d ? [d.supplier, d.invoice ? '#' + d.invoice : ''].filter(Boolean).join(' · ') : '';
+  // The name is in the strip above the shutter; the top only adds the invoice number (Rozh, 2026-12-16: shown twice).
+  const label = d=> d && d.invoice ? '#' + d.invoice : '';
   function paint(){
     const d = drafts[at];
-    tag.textContent = label(d); tag.hidden = !d;
+    tag.textContent = label(d); tag.hidden = !label(d);
     shoot.disabled = !drafts.length || busy; lib.disabled = !drafts.length || busy;
     modes.querySelectorAll('[data-rc-mode]').forEach((m, i)=>{ m.classList.toggle('on', i === at); m.setAttribute('aria-selected', String(i === at)); });
   }
@@ -2465,15 +2526,21 @@ async function rcOpen(btn){
   async function startCamera(){
     try{
       if(!navigator.mediaDevices?.getUserMedia) throw new Error('none');
-      stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1440}}});
-      if(closed){ stream.getTracks().forEach(tr=>tr.stop()); return; }
-      video.srcObject = stream; await video.play().catch(()=>{});
+      layer.classList.add('starting');
+      stream = rcTakeWarm() || await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1440}}});
+      if(closed){ rcKeepWarm(stream); return; }
+      video.srcObject = stream;
+      // iPhone sometimes shows a black picture until it is told to play again once the size is known.
+      video.onloadedmetadata = ()=>video.play().catch(()=>{});
+      await video.play().catch(()=>{});
+      video.addEventListener('playing', ()=>layer.classList.remove('starting'), {once:true});
+      setTimeout(()=>{ if(!closed && stream && !video.videoWidth){ video.srcObject = null; video.srcObject = stream; video.play().catch(()=>{}); } }, 1500);
       const track = stream.getVideoTracks()[0];
       if(track?.getCapabilities?.().torch){ torch.hidden = false; layer.querySelector('.rc-ic-space').hidden = true; }
       clearInterval(scanTimer); scanTimer = setInterval(findPaper, 280);
       if(drafts.length) msg.hidden = true;
     }catch(_){
-      stream = null; layer.classList.add('no-live');
+      stream = null; layer.classList.remove('starting'); layer.classList.add('no-live');
       if(!drafts.length) return;
       msg.innerHTML = `<span>${esc(t('rcNoCamera'))}</span>`; msg.hidden = false;
     }
@@ -2690,7 +2757,7 @@ function rrStepsPage(r, P){
   } else {
     const c = P.c;
     const rows = r.lines.map((l, i)=>{ if(!l.item) return ''; const v = globalThis.RicottaReceipts.lineTotal(l, r.currency);
-      return `<div class="rs-line"><button type="button" class="rs-cell rs-cell-n" data-rs-edit="${i}:Item" dir="auto">${esc(l.item)}</button><button type="button" class="rs-cell rs-cell-q" data-rs-edit="${i}:Qty">${esc(rrNum(l.qty, 3))} <bdi>${esc(rrUnitShow(l.unit))}</bdi></button><button type="button" class="rs-cell rs-cell-v" data-rs-edit="${i}:Cost"><b>${v ? esc(rrNum(v, r.currency === 'USD' ? 2 : 0)) : ''}</b><small>× ${esc(rrNum(l.cost, 3))}</small></button></div>`; }).join('');
+      return `<div class="rs-line"><button type="button" class="rs-cell rs-cell-n" data-rs-edit="${i}:Item" dir="auto">${esc(l.item)}</button><button type="button" class="rs-cell rs-cell-q" data-rs-edit="${i}:Qty">${rrAmountHtml(l.qty, l.unit)}</button><button type="button" class="rs-cell rs-cell-v" data-rs-edit="${i}:Cost"><b>${v ? esc(rrNum(v, r.currency === 'USD' ? 2 : 0)) : ''}</b><small>× ${esc(rrNum(l.cost, 3))}</small></button></div>`; }).join('');
     q = `<h2 class="rs-h">${esc(t('rsReviewQ'))}</h2><p class="rs-s">${esc(t('rsReviewS'))}</p>
       <div class="rs-slip">
         <button type="button" class="rs-slip-row rs-slip-top" data-rs-to="${RS_I('supplier')}"><b dir="auto">${esc(r.supplier || t('rrNoSupplier'))}</b><span>${esc(r.invoice ? '#' + r.invoice : t('rsNoInvoice'))}</span></button>
@@ -2741,11 +2808,10 @@ function attachReceiptSteps(){
     // What we know from each supplier's last receipt is worked out once, so typing stays quick.
     const lastOf = new Map(); for(const x of rr.data.receipts) if(x.supplier && x.id !== r.id && x.status !== 'draft'){ const p = lastOf.get(x.supplier); if(!p || Date.parse(x.sentAt || x.createdAt) > Date.parse(p.sentAt || p.createdAt)) lastOf.set(x.supplier, x); }
     const usual = all.filter(n=>lastOf.has(n)).slice(0, 6), az = [...cat.suppliers].sort((a, b)=>a.localeCompare(b));
-    const HUES = [152, 205, 28, 265, 340, 95];
     const row = n=>{
-      const last = lastOf.get(n), hue = HUES[[...n].reduce((h, c)=>h + c.charCodeAt(0), 0) % HUES.length];
+      const last = lastOf.get(n);
       const meta = last ? [last.zone, last.currency, rrWhen(last.sentAt || last.createdAt)].filter(Boolean).join(' · ') : '';
-      return `<button type="button" class="rs-sup${n === r.supplier ? ' on' : ''}" data-rs-sup="${esc(n)}" role="listitem"><span class="rs-av" style="--h:${hue}" aria-hidden="true">${esc(n.trim().split(/\s+/).map(w=>[...w][0] || '').join('').slice(0, 2).toUpperCase())}</span><span class="rs-sup-t"><b dir="auto">${esc(n)}</b>${meta ? `<small dir="auto">${esc(meta)}</small>` : ''}</span>${n === r.supplier ? ICON_CHECK : ''}</button>`;
+      return `<button type="button" class="rs-sup${n === r.supplier ? ' on' : ''}" data-rs-sup="${esc(n)}" role="listitem"><span class="rs-av" aria-hidden="true">${esc(n.trim().split(/\s+/).map(w=>[...w][0] || '').join('').slice(0, 2).toUpperCase())}</span><span class="rs-sup-t"><b dir="auto">${esc(n)}</b>${meta ? `<small dir="auto">${esc(meta)}</small>` : ''}</span>${n === r.supplier ? ICON_CHECK : ''}</button>`;
     };
     const group = (title, names)=> names.length ? `<div class="rs-group">${title ? `<h3 class="rs-gh">${esc(title)}</h3>` : ''}<div class="rs-list" role="list">${names.map(row).join('')}</div></div>` : '';
     const paint = ()=>{

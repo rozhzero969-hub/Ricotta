@@ -127,7 +127,9 @@ async function run(){
         const entry=page.locator('.rc-cam [data-rc-mode]').filter({hasText:/Golden Bread/i});
         await entry.waitFor();
         assert.equal(await entry.getAttribute('aria-selected'),'true');
-        assert.equal(await page.locator('.rc-tag').innerText(),'GOLDEN BREAD · #451');
+        assert.equal(await page.locator('.rc-tag').innerText(),'#451');   // the name shows once, in the strip (2026-12-16)
+        const row=await page.evaluate(()=>{const s=document.querySelector('.rc-cam [data-rc-shoot]').getBoundingClientRect();return Math.abs(s.left+s.width/2-innerWidth/2);});
+        assert.ok(row<=2,'the shutter sits in the middle: '+row);
         if(shot){await page.waitForTimeout(500);await page.screenshot({path:shot+'/photo-menu.png'});}
         const picking=page.waitForEvent('filechooser');
         const uploading=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/33333333-3333-4333-8333-333333333333/paper')).catch(()=>null);

@@ -354,6 +354,8 @@ function showFormModal(opts) {
       </div>
     </div></div>`);
   const box = dialog.box;
+  // A glass card hanging from the button that opened it (Rozh, 2026-12-16: History's Delete order).
+  if (opts.anchor?.getBoundingClientRect) anchorModal(box, opts.anchor);
   const status = box.querySelector('#modalFormStatus');
   const ok = box.querySelector('#modalFormOk');
   const againButton = box.querySelector('#modalFormAgain');
@@ -459,7 +461,7 @@ function sheetLeave(wrap, velocity = 0){
   if(wrap.classList.contains('acct-pop')){
     // The account menu goes back up into the photo.
     scrim.animate([{opacity:fromOpacity}, {opacity:0}], {duration:200, easing:'ease', fill:'forwards'});
-    return panel.animate([{transform:'none', opacity:1}, {transform:'translateY(-10px) scale(.96)', opacity:0}], {duration:200, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'})
+    return panel.animate([{transform:'none', opacity:1}, {transform:wrap.classList.contains('ck-up') ? 'translateY(10px) scale(.96)' : 'translateY(-10px) scale(.96)', opacity:0}], {duration:200, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'})
       .finished.catch(()=>{}).then(()=>wrap.remove());
   }
   const wide = matchMedia('(min-width:700px)').matches;

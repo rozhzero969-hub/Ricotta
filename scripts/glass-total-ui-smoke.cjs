@@ -71,6 +71,20 @@ async function run(){
         const m = await total.evaluate(offCentre);
         assert.ok(m.off <= 2, `${name} receipt: Total is ${m.off.toFixed(1)}px off the middle of its ${m.height}px pill`);
         await page.locator('.rr-edit:not(.tf-edit) .rr-sum').screenshot({path:path.join(shots, `receipt-${name}.png`), animations:'disabled'});
+        // Rozh, 2026-12-16: the bar stays in its place, the four pills sit in one row with one even gap,
+        // there is no Check button, and the Total opens the Check window once there is an item.
+        assert.equal(await page.locator('#rrCheck').isDisabled(), true, `${name}: Check opens with no items`);
+        await page.evaluate(()=>{ const r = rrFind(rr.id); r.lines = [{item:'Lettuce', qty:2, unit:'kg', cost:1000}]; render(); });
+        const bar = await page.evaluate(()=>{
+          const s = document.querySelector('.rr-edit:not(.tf-edit) .rr-sum');
+          const k = [...s.querySelectorAll('.rr-sum-total,.rr-cancel,.rr-keep,.btn-primary')].map(e=>e.getBoundingClientRect());
+          return {pos:getComputedStyle(s).position, rows:new Set(k.map(r=>Math.round(r.top))).size, gaps:[...new Set(k.slice(1).map((r, i)=>Math.round(r.left - k[i].right)))], old:document.querySelectorAll('.rr-check-btn').length};
+        });
+        assert.deepEqual(bar, {pos:'static', rows:1, gaps:[10], old:0}, `${name} receipt bar: ${JSON.stringify(bar)}`);
+        await page.locator('#rrCheck').click();
+        await page.locator('.ck-sheet').waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('.ck-sheet').waitFor({state:'detached'});
       }
       // Transfers: both sizes use the glass bar.
       await page.evaluate(()=>goView('transfers'));
@@ -84,6 +98,7 @@ async function run(){
       const t = await tTotal.evaluate(offCentre);
       assert.ok(t.off <= 2, `${name} transfer: the count is ${t.off.toFixed(1)}px off the middle of its ${t.height}px pill`);
       await page.locator('.tf-edit .rr-sum').screenshot({path:path.join(shots, `transfer-${name}.png`), animations:'disabled'});
+      assert.equal(await page.locator('.tf-edit .rr-sum').evaluate(e=>getComputedStyle(e).position), 'static', `${name}: the transfer bar should stay in its place`);
       assert.deepEqual(errors, []);
       await context.close();
     }
