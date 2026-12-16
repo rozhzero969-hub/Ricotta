@@ -95,13 +95,6 @@ function ricoSetInbox(list){
 }
 function ricoUnread(){ return rico.inbox.filter(m=>!m.read).length; }
 function ricoInboxText(m){ return (state.lang === 'ku' ? m.ku : state.lang === 'ar' ? m.ar : m.en) || m.en; }
-/* A note as HTML: a scheduled question is the person's own words, kept as one piece (an English question
-   in a Kurdish line keeps its "?" at its end). */
-function ricoInboxHtml(m){
-  const text = String(ricoInboxText(m) || ''), q = typeof m.question === 'string' ? m.question : '';
-  const at = q ? text.lastIndexOf(q) : -1;
-  return at < 0 ? esc(text) : `${esc(text.slice(0, at))}<bdi>${esc(q)}</bdi>${esc(text.slice(at + q.length))}`;
-}
 /* Opening Rico reads his messages. */
 function ricoMarkInboxRead(){
   if(!ricoUnread()) return;
@@ -664,12 +657,6 @@ function ricoTimeDivider(prev, m){
   if(!m.ts) return '';
   if(prev && prev.ts && erbilDate(prev.ts) === erbilDate(m.ts) && m.ts - prev.ts < 30*60000) return '';
   return `<div class="rico-time"><span>${esc(dayLabel(m.ts))} · ${esc(formatIraqDateTime(m.ts,{hour:'numeric',minute:'2-digit'}))}</span></div>`;
-}
-/* A prepared order (from a routine) carries its own button that fills the Order screen. */
-function ricoNoteAction(m){
-  if(m.kind === 'routine_ask' && typeof m.question === 'string' && m.question) return `<button type="button" class="btn btn-primary rico-note-btn" data-routine-ask="${esc(m.id)}">${esc(t('schedAskNow'))}</button>`;
-  return m.kind === 'routine_order' && Array.isArray(m.order?.lines) && canOpen('order')
-    ? `<button type="button" class="btn btn-primary rico-note-btn" data-routine-fill="${esc(m.id)}">${esc(t('inboxOpenOrder'))}</button>` : '';
 }
 /* A scheduled question: asked in a new chat with one tap. */
 function ricoAskScheduled(id){
@@ -2228,34 +2215,42 @@ function ricoMinimize(){
   if(!from || reducedMotion()){ goView(back); if(state.view === back && typeof ricoMiniOpen === 'function') ricoMiniOpen(); return; }
   // A picture of Rico's page stays on top while the real page is drawn underneath (Rozh's pick B, 2026-12-16):
   // nothing pops in at the end, the page is simply there when Rico moves out of the way.
+  // Smoother (Rozh, 2026-12-16: "this lags a bit"): only transform and opacity move now. The small chat itself
+  // flies from Rico's full size into its corner (one layer, its blur paused while it moves), the picture of
+  // Rico's page only fades, and nothing starts until the page behind has been drawn, so no frame is spent on
+  // layout. Before, a full copy of Rico's page was scaled with its corners, shadow, colour and every child
+  // animating, and the whole page behind was dimmed with a filter: all repainted on every frame.
   const r = from.getBoundingClientRect();
   const ghost = from.cloneNode(true);
   ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id')); ghost.removeAttribute('id');
   ghost.classList.add('rico-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
-  Object.assign(ghost.style, {position:'fixed', left:r.left + 'px', top:r.top + 'px', width:r.width + 'px', height:r.height + 'px', margin:'0', zIndex:'950', transformOrigin:'0 0', overflow:'hidden', background:'var(--bg)'});
+  Object.assign(ghost.style, {position:'fixed', left:r.left + 'px', top:r.top + 'px', width:r.width + 'px', height:r.height + 'px', margin:'0', zIndex:'899', overflow:'hidden', background:'var(--bg)', contain:'strict', willChange:'opacity'});
   document.body.appendChild(ghost);
   goView(back);
   if(state.view !== back || typeof ricoMiniOpen !== 'function'){ ghost.remove(); return; }
   ricoMiniOpen();
   const mini = document.getElementById('ricoMini');
   if(!mini){ ghost.remove(); return; }
-  mini.style.transition = 'none'; mini.classList.add('on'); mini.style.opacity = '0';
+  mini.style.transition = 'none'; mini.classList.add('on', 'rm-flying');
   const m = mini.getBoundingClientRect();
-  const sx = m.width / r.width, sy = m.height / r.height, E = 'cubic-bezier(.32,.72,0,1)', D = 420;
-  const radius = Math.round(24 / Math.min(sx, sy));
-  const fromBg = getComputedStyle(document.body).backgroundColor, toBg = getComputedStyle(mini).backgroundColor;
-  const move = ghost.animate([{transform:'none', borderRadius:'0px', boxShadow:'0 0 0 rgba(0,0,0,0)', backgroundColor:fromBg},
-    {transform:`translate(${m.left - r.left}px,${m.top - r.top}px) scale(${sx},${sy})`, borderRadius:radius + 'px', boxShadow:'0 30px 80px rgba(0,0,0,.25)', backgroundColor:toBg}], {duration:D, easing:E, fill:'forwards'});
-  [...ghost.children].forEach(c=>c.animate([{opacity:1}, {opacity:0}], {duration:D * .5, easing:'ease-out', fill:'forwards'}));
-  const page = scrollBox();
-  page?.animate([{transform:'scale(.97)', filter:'brightness(.92)'}, {transform:'none', filter:'none'}], {duration:D, easing:E});
-  const done = ()=>{
-    mini.style.transition = '';
-    mini.style.opacity = '1';
-    const fade = mini.animate([{opacity:0}, {opacity:1}], {duration:140, easing:'ease-out'});
-    fade.onfinish = fade.oncancel = ()=>{ mini.style.opacity = ''; ghost.remove(); };
-  };
-  move.onfinish = move.oncancel = done;
+  const E = 'cubic-bezier(.32,.72,0,1)', D = 380;
+  const from0 = `translate(${r.left - m.left}px,${r.top - m.top}px) scale(${r.width / m.width},${r.height / m.height})`;
+  Object.assign(mini.style, {transformOrigin:'0 0', transform:from0, willChange:'transform'});
+  const kids = [...mini.children];
+  kids.forEach(c=>{ c.style.opacity = '0'; });
+  // Two frames: the page behind and the small chat are laid out and painted before anything moves.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const move = mini.animate([{transform:from0}, {transform:'none'}], {duration:D, easing:E});
+    mini.style.transform = '';
+    ghost.animate([{opacity:1}, {opacity:0}], {duration:D * .55, easing:'ease-out', fill:'forwards'});
+    kids.forEach(c=>{ c.style.opacity = ''; c.animate([{opacity:0}, {opacity:0, offset:.45}, {opacity:1}], {duration:D, easing:'ease-out'}); });
+    const done = ()=>{
+      ghost.remove();
+      Object.assign(mini.style, {transition:'', transformOrigin:'', willChange:''});
+      mini.classList.remove('rm-flying');
+    };
+    move.onfinish = move.oncancel = done;
+  }));
 }
 const ricoMinHtml = ()=>`<button type="button" class="g-corner-btn" id="ricoMinBtn" aria-label="${esc(t('ricoMinimize'))}" title="${esc(t('ricoMinimize'))}">${ICON_MINIMIZE}</button>`;
 /* The top bar is not drawn again on every screen change, so the button is added or taken away here. */

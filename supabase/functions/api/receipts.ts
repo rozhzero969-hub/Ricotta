@@ -709,8 +709,18 @@ async function cleanOldPhotos(db: any, h: any) {
   await rr(db, "helper").update({ photos_cleaned: today }).eq("id", true);
   await cleanOldPapers(db).catch(() => console.error("clean old papers failed"));
   const { data: folders } = await db.storage.from(BUCKET).list("", { limit: 1000 });
-  const keep = new Set([...((await rr(db, "receipts").select("id")).data ?? []), ...((await db.from("app_rr_transfers").select("id")).data ?? [])].map((r: any) => r.id));
-  const gone = (folders ?? []).map((f: any) => f.name).filter((n: string) => /^[0-9a-f-]{36}$/.test(n) && !keep.has(n));
+  // Only the folders' own ids are looked up (2026-12-16): a plain select("id") of every receipt and transfer
+  // stops at the server's 1,000-row limit, so a photo folder of a newer receipt or transfer could be taken
+  // for one whose row was gone and be deleted (the photos that never loaded). If a look-up fails, nothing is removed.
+  const names = (folders ?? []).map((f: any) => f.name).filter((n: string) => /^[0-9a-f-]{36}$/.test(n));
+  const keep = new Set<string>();
+  for (let i = 0; i < names.length; i += 100) {
+    const part = names.slice(i, i + 100);
+    const [a, b] = await Promise.all([rr(db, "receipts").select("id").in("id", part), db.from("app_rr_transfers").select("id").in("id", part)]);
+    if (a.error || b.error) return;
+    for (const r of [...(a.data ?? []), ...(b.data ?? [])]) keep.add(r.id);
+  }
+  const gone = names.filter((n: string) => !keep.has(n));
   // Live screenshots were for that moment: gone after a day.
   const { data: shots } = await db.storage.from(BUCKET).list("shots", { limit: 1000 });
   const old = (shots ?? []).filter((f: any) => Number(f.name.split(".")[0]) < Date.now() - 86400_000).map((f: any) => `shots/${f.name}`);

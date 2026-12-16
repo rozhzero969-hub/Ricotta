@@ -132,8 +132,9 @@ const tfSession = ()=>{
 const tfSessionAsked = ()=> !!tfSession();
 const tfSmartYesterday = ()=> !!tfSession()?.yesterday;
 /* Ask only on a fresh, untouched form; a saved draft keeps the day it was written for. */
-const tfAskSession = r=> !tfSessionAsked() && !r.pendingSend && !r.version && r.modeDateDefault !== false && !r.smartText && !r.lines.some(l=>l.item || l.qty) && !tfDateLocked();
-function tfStartSession(yesterday){ tf.session = {account:state.account, on:tfToday(), yesterday:!!yesterday}; }
+/* After End session it always asks (tf.mustAsk), even on a form with items: nothing goes until a day is picked. */
+const tfAskSession = r=> !tfSessionAsked() && !r.pendingSend && !tfDateLocked() && (tf.mustAsk || (!r.version && r.modeDateDefault !== false && !r.smartText && !r.lines.some(l=>l.item || l.qty)));
+function tfStartSession(yesterday){ tf.session = {account:state.account, on:tfToday(), yesterday:!!yesterday}; tf.mustAsk = false; }
 const tfDateLocked = ()=> tf.asking || tf.sending;
 function tfSetYesterday(r, on){
   if(tfDateLocked()) return false;
@@ -436,13 +437,12 @@ function tfSmartPanel(r, ready){
   const sessIn = tf.sessIn; tf.sessIn = false; tf.askIn = false;
   return `<section class="rr-card tf-smart">
     <h2 class="rr-card-title"><span>${esc(t('tfSmart'))}</span><button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button></h2><div class="tf-smart-body"><div class="tf-smart-form">
-    ${ask ? `<div class="tf-ask in">
-      <b class="tf-ask-q" id="tfSessionQ">${esc(t('tfSessionQ'))}</b>
+    ${ask ? `<div class="tf-ask-old">
       <div id="tfSessionPicker" class="tf-slider ask" role="radiogroup" aria-labelledby="tfSessionQ">
         <span class="tf-knob" aria-hidden="true"></span>
         ${[0,1].map(i=>`<button type="button" class="tf-session-day" role="radio" data-tf-session="${i}" aria-checked="false" ${r.pendingSend ? 'disabled' : ''}>${esc(t(i?'tfSessionYesterday':'tfSessionToday'))}</button>`).join('')}
       </div>
-      <p class="tf-slider-note">${esc(t('tfSessionAskHint'))}</p>
+      <p class="tf-slider-note"><span id="tfSessionQ" class="sr-only">${esc(t('tfSessionAsk'))}</span>${esc(t('tfSessionAskHint'))}</p>
     </div>` : `<div class="tf-sess${r.yesterday ? ' y' : ''}${sessIn ? ' in' : ''}">
       <span class="tf-sess-dot" aria-hidden="true"></span>
       <span id="tfSmartDate" class="tf-sess-day" dir="auto">${esc(tfSmartDateText(r))}</span>
@@ -975,23 +975,40 @@ function tfBindSmart(r, changed, go){
     const yesterday = button.dataset.tfSession === '1';
     if(!slider?.classList.contains('ask') && !!r.yesterday === yesterday) return;
     if(!tfSetYesterday(r, yesterday)) return;
-    // The answer holds for the whole session (Rozh, 2026-12-16): the question folds away smoothly and a
-    // small session line with End session takes its place.
+    // The same today or yesterday slider as before, with only an animation added (Rozh, 2026-12-16: "i just
+    // asked for an animation not a whole redesign"): the knob slides to the day picked, then the slider
+    // folds away into the small session line (which she kept), and the answer holds for the session.
+    slider?.classList.remove('ask'); slider?.classList.toggle('y', yesterday);
     slider?.querySelectorAll('[data-tf-session]').forEach(b=>b.setAttribute('aria-checked', String(b === button)));
-    button.classList.add('picked');
     r.smartAdded = '';
-    const box = slider?.closest('.tf-ask');
-    const done = ()=>{ tf.sessIn = true; changed(true); go('tfSmartEntry'); };
+    const box = slider?.closest('.tf-ask-old');
+    // The session line says the day at once; the form is redrawn when the fold ends, or straight away if
+    // she taps, types or moves to another box first (so nothing she starts is lost in the redraw).
+    const day = document.getElementById('tfSmartDate'); if(day) day.textContent = tfSmartDateText(r);
+    let finished = false, anim = null;
+    const stop = ()=>['pointerdown', 'keydown', 'focusin'].forEach(k=>document.removeEventListener(k, early, true));
+    const done = ()=>{ if(finished) return; finished = true; stop(); tf.sessIn = true; changed(true); go('tfSmartEntry'); };
+    // Something else touched first: no redraw now (it would drop that tap or box), only the slider goes.
+    const early = ev=>{
+      if(finished || box?.contains(ev.target)) return;
+      finished = true; stop(); anim?.cancel(); box?.remove(); tf.sessIn = true;
+      document.querySelector('.tf-edit.tf-asking')?.classList.remove('tf-asking');
+      const entry = document.getElementById('tfSmartEntry'); if(entry && r.from && r.to && r.from !== r.to) entry.disabled = false;
+      changed();
+    };
     if(!box || reducedMotion() || !box.animate) return done();
+    ['pointerdown', 'keydown', 'focusin'].forEach(k=>document.addEventListener(k, early, true));
     box.style.overflow = 'hidden';
-    box.animate([{opacity:1, height:box.offsetHeight + 'px'}, {opacity:0, height:'0px', marginBottom:'0px'}],
-      {duration:260, delay:140, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'}).finished.then(done, done);
+    anim = box.animate([{opacity:1, height:box.offsetHeight + 'px'}, {opacity:0, height:'0px'}],
+      {duration:260, delay:320, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'});
+    anim.finished.then(done, done);
   });
   document.querySelector('[data-tf-end-session]')?.addEventListener('click', ()=>{
     if(tfDateLocked()) return;
-    // A new session asks again. An untouched form asks right here; one with items keeps its own day.
-    tf.session = null;
-    if(!r.lines.some(l=>l.item || l.qty) && !r.smartText && !r.version){ r.modeDateDefault = true; r.yesterday = false; r.dayPickedOn = null; }
+    // A new session asks again, right here (Rozh, 2026-12-16: once a session ends, nothing is sent until a
+    // new one starts): the slider comes straight back, even on a form that already has items.
+    tf.session = null; tf.mustAsk = true;
+    r.modeDateDefault = true; r.dayPickedOn = null; r.yesterday = false;   // the line reads Today until a day is picked
     toast(t('tfSessionEnded'));
     changed(true);
     if(matchMedia('(hover:hover)').matches) document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
@@ -1349,6 +1366,12 @@ async function tfSend(r, keepForm = false){
 }
 async function tfSendNow(r, keepForm, gen){
   if(tfUnfinishedSmart(r)) return false;
+  // After End session nothing goes, a keyboard shortcut included, until today or yesterday is picked.
+  if(tf.mustAsk && tf.smartMode && !tfSessionAsked()){
+    toast(t('tfPickDayFirst'), 'warn');
+    document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
+    return false;
+  }
   const reviewDay = tfToday();
   const before = r.lines.length;
   r.lines = r.lines.filter(l=>l.item || l.qty);
@@ -1440,26 +1463,36 @@ function tfSettingChanged(res){
 }
 
 /* ---------- A sent transfer ---------- */
-async function tfLoadPhotos(r){
-  rr.photos[r.id] = {count:r.photos.length, list:rr.photos[r.id]?.list || []};
+async function tfLoadPhotos(r, again = true){
+  const got = {count:r.photos.length, list:rr.photos[r.id]?.list || [], done:false};
+  rr.photos[r.id] = got;
   const res = await api(`transfers/${r.id}/photos`, {quiet:true});
+  // rr.photos may have been started over (a sign-out) while the answer was on its way.
+  if(rr.photos[r.id] !== got || res.stale) return;
+  // A failed answer is asked once more; after that (or an answer with no photos) the photo spot goes away
+  // instead of a grey placeholder that never fills (Rozh, 2026-12-16).
+  if(!res.ok || !Array.isArray(res.data?.photos)){ if(again){ setTimeout(()=>{ if(rr.photos[r.id] === got) tfLoadPhotos(r, false); }, 2500); return; } }
   // Only this send's photos (a server from before 2026-11-30 also sends older ones, from before a Retry).
-  if(res.ok && Array.isArray(res.data?.photos)){ rr.photos[r.id].list = keepPhotoLinks(res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt))); if(state.view === 'transfers' && tf.page === 'view' && tf.id === r.id) render(); else tfPaintPhotos(r); }
+  else got.list = keepPhotoLinks(res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt)));
+  got.done = true;
+  if(state.view === 'transfers' && tf.page === 'view' && tf.id === r.id) render(); else tfPaintPhotos(r);
 }
 function tfPhotos(r){
   if(!r.photos.length) return '';
   const got = rr.photos[r.id];
   if(!got || got.count !== r.photos.length) tfLoadPhotos(r);
   const list = rr.photos[r.id]?.list || [];
-  if(!list.length) return `<div class="rr-hist-photos" data-tf-photos="${esc(r.id)}">${loadingLines(1)}</div>`;
+  if(!list.length) return got?.done ? `<div class="rr-hist-photos" data-tf-photos="${esc(r.id)}" hidden></div>` : `<div class="rr-hist-photos hx-wait" data-tf-photos="${esc(r.id)}" aria-busy="true">${hxPhotoWait(r.photos.length)}</div>`;
   return `<div class="rr-hist-photos" data-tf-photos="${esc(r.id)}">${list.map((p, i)=>`<figure><button type="button" class="rr-hist-photo" data-lb="${esc(r.id)}" data-lb-i="${i}" aria-label="${esc(t('tfPhoto_' + p.kind))}"><img src="${esc(p.url)}" alt="${esc(t('tfPhoto_' + p.kind))}" loading="lazy"></button><figcaption>${esc(t('tfPhoto_' + p.kind))}</figcaption></figure>`).join('')}</div>`;
 }
 function tfPaintPhotos(r){
   const box = document.querySelector(`[data-tf-photos="${CSS.escape(r.id)}"]`);
   if(box){ const w = document.createElement('div'); w.innerHTML = tfPhotos(r); if(w.firstElementChild) box.replaceWith(w.firstElementChild); attachLightbox(); }
 }
+/* A sent transfer's items as a small spreadsheet, like the receipt page's (Rozh, 2026-12-16). */
 function tfLinesList(r){
-  return `<ol class="rr-view-lines">${r.lines.map((l, i)=>`<li><span class="rr-num">${i + 1}</span><span><b dir="auto">${esc(l.item)}</b></span><b>${esc(tfQty(l.qty))} <bdi>${esc(l.unit)}</bdi></b></li>`).join('')}</ol>`;
+  return `<div class="hx-table xl tf-xl" role="table"><div class="hx-row hx-th" role="row"><span role="columnheader">#</span><span role="columnheader">${esc(t('fileItem'))}</span><span role="columnheader">${esc(t('fileQty'))}</span></div>
+    ${r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n hx-strong">${esc(tfQty(l.qty))} <bdi>${esc(l.unit)}</bdi></span></div>`).join('')}</div>`;
 }
 function renderTransferView(){
   const r = tfFind(tf.id); if(!r){ tf.page = 'edit'; return renderTransfers(); }
@@ -1481,10 +1514,11 @@ function renderTransferView(){
     </div>`, actFirst = ['review', 'problem', 'queued'].includes(r.status);
   return `<div class="rr-page">${rrBackBar(t('tfTitleOne'))}
     ${head}${actFirst ? actions : ''}
-    ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div>${tfPhotos(r)}` : ''}
+    ${r.photos.length && !(rr.photos[r.id]?.done && !rr.photos[r.id].list.length) ? `<div class="section-title">${esc(t('rrPhotos'))}</div>${tfPhotos(r)}` : ''}
     ${(r.warnings || []).filter(w=>w.code !== 'yesterday').length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.filter(w=>w.code !== 'yesterday').map(w=>`<p>${esc(tfWarnText(w, r))}</p>`).join('')}</div>` : ''}
+    <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b, actor])=>`<dt>${esc(a)}</dt><dd ${actor ? 'class="action-meta"' : 'dir="auto"'}>${actor ? actionMeta([b], actor) : esc(b || '')}</dd>`).join('')}</dl></div>
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
-    <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b, actor])=>`<dt>${esc(a)}</dt><dd ${actor ? 'class="action-meta"' : 'dir="auto"'}>${actor ? actionMeta([b], actor) : esc(b || '')}</dd>`).join('')}</dl>${tfLinesList(r)}</div>
+    <section class="rr-card rv-items">${tfLinesList(r)}</section>
     ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
     ${actFirst ? '' : actions}
   </div>`;
@@ -1497,7 +1531,7 @@ function attachTransferView(){
     const ws = (r.warnings || []).filter(w=>w.code !== 'yesterday').map(w=>tfWarnText(w, r)).filter(Boolean);
     const ok = action === 'approve'
       ? await showConfirm(tfSummary(r, ws), {title:t('tfApproveTitle')(r.lines.length), okLabel:t('tfApprove'), okClass:'btn-primary', enter:true, wide:true})
-      : await showConfirm(esc(t('tfCancelAsk')), {okLabel:t('tfCancelOne'), okClass:'btn-danger'});
+      : await showConfirm(esc(t('tfCancelAsk')), {okLabel:t('tfCancelOne'), okClass:'btn-danger', anchor:document.getElementById('tfCancel')});
     if(!ok) return;
     const res = await api(`transfers/${r.id}/${action}`, {method:'POST', body:action === 'approve' ? {version:r.version} : {}});
     if(!res.ok){ toast(res.data?.error === 'too_late' ? t('tfTooLate') : res.data?.error === 'changed_elsewhere' ? t('rrChangedReload') : t('saveFailed'), 'error'); tfLoad(true); return; }

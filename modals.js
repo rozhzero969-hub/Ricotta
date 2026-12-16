@@ -243,7 +243,9 @@ function showConfirm(message, opts = {}) {
 /* A confirm that pops out of the button that asked (Rozh, 2026-12-16): a small glass card just above it,
    growing from it, instead of a box in the middle of the screen. Falls back to the middle on small phones. */
 function anchorModal(box, anchor){
-  const a = anchor.getBoundingClientRect(); if(!a.width || innerWidth < 560) return;
+  // Phones too (Rozh, 2026-12-16): the glass card sits just above the button there as well, as wide as the
+  // screen allows.
+  const a = anchor.getBoundingClientRect(); if(!a.width) return;
   const overlay = box.closest('.modal-overlay');
   overlay?.classList.add('anchored'); box.classList.add('modal-pop');
   const w = Math.min(360, innerWidth - 24), edge = 12, rtl = document.documentElement.dir === 'rtl';

@@ -1274,8 +1274,8 @@ function renderReceiptEdit(){
       <div class="rr-lines">${lines}</div>
       <button type="button" class="rr-add" id="rrAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button>`,
     total:`<div class="rr-sum-total"><span>${esc(t('rrTotal'))}:</span> <b>${esc(rrMoney(c.total, r.currency))}</b><small>${esc(usd ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : ''))}</small></div>`,
-    // No check window (Rozh, 2026-12-16, option A): lines are checked in the form itself.
-    check:'',
+    // The Check window is back (Rozh, 2026-12-16: "bring it back for phone too just make it responsive").
+    check:`<button type="button" class="rr-keep rr-check-btn" id="rrCheck" title="${esc(t('rrCkTitle'))}" aria-label="${esc(t('rrCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}>${ICON_RR_CHECKLIST}<span>${esc(t('rrCkButton'))}</span></button>`,
     c
   };
   // Phones: one question per screen (Rozh's pick, version 1).
@@ -1690,7 +1690,7 @@ function renderReceiptView(){
   return `<div class="rr-page">${rrBackBar(r.supplier || '', next)}
     ${head}${actFirst ? actions : ''}
     ${r.paper ? `<div class="section-title">${esc(t('rpTitle'))}</div><div class="rr-photos rp-view" data-rp-view="${esc(r.id)}">${rr.paperUrl?.[r.id] ? `<button type="button" class="rr-photo" data-rp-open="${esc(r.id)}"><img src="${esc(rr.paperUrl[r.id])}" alt="${esc(t('rpTitle'))}" loading="lazy"><span>${esc(t('rpTitle'))}</span></button>` : loadingLines(1)}</div>` : ''}
-    ${r.photos.length ? `<div class="section-title">${esc(t('rrPhotos'))}</div><div class="rr-photos">${pics || loadingLines(1)}</div>` : ''}
+    ${r.photos.length && (pics || !photos?.done) ? `<div class="section-title">${esc(t('rrPhotos'))}</div><div class="rr-photos">${pics || hxPhotoWait(r.photos.length, 'rr-photo')}</div>` : ''}
     ${(r.warnings || []).length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.map(w=>`<p>${esc(rrWarnLine(w, r))}</p>`).join('')}</div>` : ''}
     ${rrViewBody(r, t2)}
     ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
@@ -1717,7 +1717,7 @@ function rrViewBody(r, t2){
       <dl class="rv-facts">${facts.map(([k, v])=>`<div><dt>${esc(k)}</dt><dd dir="auto">${esc(v)}</dd></div>`).join('')}</dl>
     </section>
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
-    <section class="rr-card rv-items"><div class="hx-table rv-table">
+    <section class="rr-card rv-items"><div class="hx-table rv-table xl">
       <div class="hx-row hx-th rv-row"><span>#</span><span>${esc(t('rvItem'))}</span><span>${esc(t('rvQty'))}</span><span>${esc(t('rvPrice'))}</span><span>${esc(t('rrLineTotal'))}</span></div>
       ${rows}
       <div class="hx-row rv-row rv-foot"><span></span><span>${esc(t('rrTotal'))}</span><span></span><span></span><span class="hx-n">${esc(rrMoney(t2.total, cur))}</span></div>
@@ -1761,13 +1761,19 @@ function rrReceiptPhotos(r){
   const cached = rr.photos[r.id];
   if(!r.photos.length) return null;
   if(cached && cached.sentAt === r.sentAt && cached.count === r.photos.length) return cached;
-  const photos = {sentAt:r.sentAt, count:r.photos.length, list:[]};
+  const photos = {sentAt:r.sentAt, count:r.photos.length, list:[], done:false};
   rr.photos[r.id] = photos;
-  void api(`receipts/${r.id}/photos`, {quiet:true}).then(res=>{
-    if(rr.photos[r.id] !== photos || !res.ok || !Array.isArray(res.data?.photos)) return;
-    photos.list = keepPhotoLinks(res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt)));
+  // A failed answer is asked once more; after that (or an answer with no photos) the photo spot goes away
+  // instead of a grey placeholder that never fills (Rozh, 2026-12-16).
+  const ask = async (again)=>{
+    const res = await api(`receipts/${r.id}/photos`, {quiet:true});
+    if(rr.photos[r.id] !== photos || res.stale) return;
+    if(!res.ok || !Array.isArray(res.data?.photos)){ if(again){ setTimeout(()=>{ if(rr.photos[r.id] === photos) ask(false); }, 2500); return; } }
+    else photos.list = keepPhotoLinks(res.data.photos.filter(p=>!r.sentAt || !p.at || Date.parse(p.at) >= Date.parse(r.sentAt)));
+    photos.done = true;
     rrPaintPhotos(r);
-  });
+  };
+  void ask(true);
   return photos;
 }
 function attachReceiptView(){
@@ -1785,7 +1791,7 @@ function attachReceiptView(){
     const version = r.version;
     const ok = action === 'approve'
       ? await showConfirm(rrSummary(r, ws) + (big ? `<p class="cf-alert">${esc(t('rrBigAgain')(rrNum(Math.round(iqd))))}</p>` : ''), {title:t('rrApproveTitle'), okLabel:t('rrApprove'), okClass:'btn-primary', enter:true, wide:true})
-      : await showConfirm(esc(t('rrCancelAsk')), {okLabel:t('rrCancelReceipt'), okClass:'btn-danger'});
+      : await showConfirm(esc(t('rrCancelAsk')), {okLabel:t('rrCancelReceipt'), okClass:'btn-danger', anchor:document.getElementById('rrCancel')});
     if(!ok) return;
     const res = await api(`receipts/${r.id}/${action}`, {method:'POST', body:action === 'approve' ? {version} : {}});
     if(!res.ok){ toast(res.data?.error === 'too_late' ? t('rrTooLate') : t('saveFailed'), 'error'); rrLoad(true); return; }
@@ -1976,10 +1982,12 @@ function renderRicoActivity(){
    Every receipt (not drafts), newest first by day, each with its details and its photos shown large
    in the middle of the card; a tap on a photo opens it full size. Orders stay in History > Orders. */
 const rrPhotoLabel = k=> t('rrPhoto_' + k);
+/* While photo links are on their way: quiet tiles the size of the photos (at most 3), not a loading line. */
+const hxPhotoWait = (n, cls = 'rr-hist-photo')=> Array.from({length:Math.min(3, Math.max(1, n || 1))}, ()=>`<span class="${cls} hx-ph" aria-hidden="true"></span>`).join('');
 function rrHistPhotos(r){
   if(!r.photos.length) return '';
   const list = rrReceiptPhotos(r)?.list || [];
-  if(!list.length) return `<div class="rr-hist-photos" data-rr-photos="${esc(r.id)}">${loadingLines(1)}</div>`;
+  if(!list.length) return rr.photos[r.id]?.done ? `<div class="rr-hist-photos" data-rr-photos="${esc(r.id)}" hidden></div>` : `<div class="rr-hist-photos hx-wait" data-rr-photos="${esc(r.id)}" aria-busy="true">${hxPhotoWait(r.photos.length)}</div>`;
   return `<div class="rr-hist-photos" data-rr-photos="${esc(r.id)}">${list.map((p, i)=>`<figure><button type="button" class="rr-hist-photo" data-lb="${esc(r.id)}" data-lb-i="${i}" aria-label="${esc(rrPhotoLabel(p.kind))}"><img src="${esc(p.url)}" alt="${esc(rrPhotoLabel(p.kind))}" loading="lazy"></button><figcaption>${esc(rrPhotoLabel(p.kind))}</figcaption></figure>`).join('')}</div>`;
 }
 /* New photo links: History redraws just that receipt's photos; the receipt page redraws itself. */
@@ -2000,17 +2008,20 @@ function hxCard({id, cls = '', off, search, title, tag = '', meta, total, chip, 
       <div class="hx-title"><b dir="auto">${esc(title)}${tag}</b><small class="action-meta">${meta}</small></div>
       <div class="hx-sum">${total ? `<span class="rr-hist-total">${esc(total)}</span>` : ''}${chip}</div>
     </header>
-    <div class="hx-table${more ? ' hx-cut' : ''}" role="table">
+    <div class="hx-table xl${more ? ' hx-cut' : ''}" role="table">
       <div class="hx-row hx-th" role="row">${head.map(h=>`<span role="columnheader">${esc(h)}</span>`).join('')}</div>
       ${rows.join('')}
     </div>
     ${more ? `<button type="button" class="hx-more" data-hx-more aria-expanded="false" data-more="${esc(t('hxShowAll')(rows.length))}" data-less="${esc(t('hxShowLess'))}">${esc(t('hxShowAll')(rows.length))}</button>` : ''}
-    <footer class="hx-foot">${photos}<span class="hx-gap"></span>${open}</footer>
+    ${photos ? `<div class="hx-pics">${photos}</div>` : ''}
+    <footer class="hx-foot">${open}</footer>
   </article>`;
 }
 function hxBind(){
   document.querySelectorAll('[data-hx-more]').forEach(b=>b.onclick = ()=>{
-    const table = b.previousElementSibling, on = table.classList.toggle('hx-open');
+    // hx-all, not hx-open: hx-open is the Open button's own look, which turned the whole table into a
+    // grey half-width pill after Show all (Rozh, 2026-12-16).
+    const table = b.previousElementSibling, on = table.classList.toggle('hx-all');
     b.setAttribute('aria-expanded', String(on)); b.textContent = on ? b.dataset.less : b.dataset.more;
   });
 }
@@ -2019,11 +2030,11 @@ function rrHistCard(r){
   const when = formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'});
   const meta = actionMeta([when, r.invoice ? '#' + r.invoice : '', rrSourceName(r), r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : ''], r.by);
   const cur = r.currency, money = v=>{ const n = hxRound(v, cur); return n == null ? '' : rrMoney(n, cur); };
-  const rows = r.lines.map(l=>`<div class="hx-row" role="row"><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n">${esc(rrNum(l.qty, 3))} <bdi dir="${/[\u0600-\u06FF]/.test(l.unit || '') ? 'rtl' : 'ltr'}">${esc(rrUnitShow(l.unit))}</bdi></span><span class="hx-n hx-soft">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(globalThis.RicottaReceipts.lineTotal(l, cur)))}</span></div>`);
+  const rows = r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n">${esc(rrNum(l.qty, 3))} <bdi dir="${/[\u0600-\u06FF]/.test(l.unit || '') ? 'rtl' : 'ltr'}">${esc(rrUnitShow(l.unit))}</bdi></span><span class="hx-n hx-soft">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(globalThis.RicottaReceipts.lineTotal(l, cur)))}</span></div>`);
   return hxCard({id:r.id, cls:' rr-hist hx-4', off:r.status === 'cancelled', search:[r.supplier, r.invoice, ...r.lines.map(l=>l.item)].join(' '),
     title:r.supplier || t('rrNoSupplier'), tag:rrMathTag(r), meta, total:r.total == null ? '' : money(r.total),
     chip:stChip(r, rrIsPractice(r) ? t('rrPracticeRun') : t('rrStatus_' + r.status)),
-    head:[t('fileItem'), t('fileQty'), t('rrUnitCost'), t('rrTotal')], rows, photos:rrHistPhotos(r),
+    head:['#', t('fileItem'), t('fileQty'), t('rrUnitCost'), t('rrTotal')], rows, photos:rrHistPhotos(r),
     open:`<button type="button" class="hx-open" data-rr-hist-open="${esc(r.id)}">${esc(t('rrOpenReceipt'))}${HX_CHEV}</button>`});
 }
 function renderReceiptHistory(){
@@ -2192,51 +2203,6 @@ function rrPaperViewBind(r){
 function rpViewer(url, from){
   if(!url) return;
   rpBigViewer([{url, label:t('rpTitle')}], 0, from);
-}
-
-async function rrCameraMenu(event){
-  const btn=event.currentTarget, gen=rr.gen;
-  const {el,close}=openKitchenSheet('rp-menu',`<div class="rp-heading"><strong>${esc(t('rpCamera'))}</strong><button type="button" aria-label="${esc(t('refresh'))}">${ICON_REFRESH}</button></div><div class="sheet-group" aria-live="polite"></div>`,t('rpCamera'),{returnFocus:btn});
-  anchorAccountMenu(el,btn);
-  const list=el.querySelector('.sheet-group'), reload=el.querySelector('button');
-  async function load(){
-    reload.disabled=true;
-    list.innerHTML=loadingLines(2);
-    const res=await api('receipt-papers/drafts',{quiet:true});
-    if(!el.isConnected || gen!==rr.gen) return;
-    reload.disabled=false;
-    const drafts=res.data?.drafts;
-    if(!res.ok || !Array.isArray(drafts) || !drafts.length){
-      list.textContent=t(res.ok && Array.isArray(drafts)?'rpNoDraft':'loadFailed');
-      return;
-    }
-    list.innerHTML=drafts.map((d,i)=>`<button type="button" class="sheet-row" style="--i:${i}">${ICON_CAMERA}<span><b dir="auto">${esc(d.supplier)}</b><small>${esc([d.invoice?'#'+d.invoice:'',d.zone,rrWhen(d.at),d.paperAt?t('rpChange'):''].filter(Boolean).join(' · '))}</small></span></button>`).join('');
-    list.querySelectorAll('button').forEach((row,i)=>row.onclick=async()=>{
-      const d=drafts[i];
-      const pick=rrPaperFile(true);
-      close();
-      const photo=await pick;
-      if(!photo || gen!==rr.gen) return;
-      if(d.paperAt && !await showConfirm(esc(d.supplier)+' · '+esc(t('rpChange'))+'?',{okLabel:t('rpChange'),okClass:'btn-primary'}))return;
-      if(gen!==rr.gen) return;
-      const send=()=>api('receipts/'+d.id+'/paper',{method:'POST',body:{photo,target:{supplier:d.supplier,invoice:d.invoice,paperAt:d.paperAt}}});
-      let result=await send();
-      if(gen!==rr.gen)return;
-      if(result.data?.error==='changed_elsewhere') result=await send();
-      if(gen!==rr.gen)return;
-      if(!result.ok){
-        toast(t([404,409].includes(result.status)?'rpChanged':'rpFailed'),'error');return;
-      }
-      const r=rrFind(d.id);
-      if(r?.status==='draft' && rrSyncPaper(r,result.data)){
-        rrKeep();
-        if(rr.id===d.id)rrPaperRepaint();
-      }
-      haptic('success');toast(d.supplier+' · '+t('rpAdded'),'ok');
-    });
-  }
-  reload.onclick=load;
-  await load();
 }
 
 /* ---------- Check the receipt (Rozh, 2026-12-15) ----------
