@@ -65,12 +65,12 @@ async function run(){
       if(width === 1280){
         await page.evaluate(()=>goView('receipts'));
         await page.locator('#rrNew').click();
-        const total = page.locator('.rr-edit .rr-sum .rr-sum-total');
+        const total = page.locator('.rr-edit:not(.tf-edit) .rr-sum .rr-sum-total');
         await total.waitFor();
         await total.scrollIntoViewIfNeeded();
         const m = await total.evaluate(offCentre);
         assert.ok(m.off <= 2, `${name} receipt: Total is ${m.off.toFixed(1)}px off the middle of its ${m.height}px pill`);
-        await page.locator('.rr-edit .rr-sum').screenshot({path:path.join(shots, `receipt-${name}.png`), animations:'disabled'});
+        await page.locator('.rr-edit:not(.tf-edit) .rr-sum').screenshot({path:path.join(shots, `receipt-${name}.png`), animations:'disabled'});
       }
       // Transfers: both sizes use the glass bar.
       await page.evaluate(()=>goView('transfers'));
@@ -78,12 +78,12 @@ async function run(){
       await page.locator('#tfTo').press('Enter');
       const today = page.locator('#tfSessionPicker.ask [data-tf-session="0"]');
       if(await today.isVisible()) await today.click();
-      const tTotal = page.locator('.rr-edit .rr-sum .rr-sum-total');
+      const tTotal = page.locator('.tf-edit .rr-sum .rr-sum-total');
       await tTotal.waitFor();
       await tTotal.scrollIntoViewIfNeeded();
       const t = await tTotal.evaluate(offCentre);
       assert.ok(t.off <= 2, `${name} transfer: the count is ${t.off.toFixed(1)}px off the middle of its ${t.height}px pill`);
-      await page.locator('.rr-edit .rr-sum').screenshot({path:path.join(shots, `transfer-${name}.png`), animations:'disabled'});
+      await page.locator('.tf-edit .rr-sum').screenshot({path:path.join(shots, `transfer-${name}.png`), animations:'disabled'});
       assert.deepEqual(errors, []);
       await context.close();
     }

@@ -125,8 +125,8 @@ async function run(){
       if(width === 1280) await shot('receipt-form', async ()=>{
         await page.evaluate(()=>{ goView('receipts'); rr.page = 'list'; rr.id = null; render(); });
         await page.locator('#rrNew').click();
-        await page.locator('.rr-edit .rr-sum').waitFor();
-        await page.locator('.rr-edit .rr-sum').scrollIntoViewIfNeeded();
+        await page.locator('.rr-edit:not(.tf-edit) .rr-sum').waitFor();
+        await page.locator('.rr-edit:not(.tf-edit) .rr-sum').scrollIntoViewIfNeeded();
         await screen('receipt-form');
       });
       // Transfers: the bar above the tab bar, then Cancel and its glass question at the button.
@@ -136,7 +136,7 @@ async function run(){
         await page.locator('#tfTo').press('Enter');
         const today = page.locator('#tfSessionPicker.ask [data-tf-session="0"]');
         if(await today.isVisible()) await today.click();
-        await page.locator('.rr-edit .rr-sum').waitFor();
+        await page.locator('.tf-edit .rr-sum').waitFor();
         await page.waitForTimeout(700);
         await screen('transfer-form');
         await page.locator('#tfDiscard').click();
