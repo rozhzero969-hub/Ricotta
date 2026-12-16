@@ -1114,7 +1114,7 @@ THE APP (to explain it when asked)
 - Record: every add, edit and delete of suppliers, items and units, with who did it.
 - Admin (Rozh only): Problems, Security, Access, PINs, Devices, Time in the app, Rico (each AI's switch and usage), Catalog check-up, Restore (what was deleted in the last 7 days) and the Health Check.
 - Rico's chats: the drawer lists both accounts' chats; the other person's open read only. What Rico remembers lists memories and routines; Scheduled lists tasks.
-- Settings (from the account button): Notifications (this phone only), Ordering, Rico (on the Order screen, morning briefing, how he talks), Look (Light, Dark or Automatic, kitchen mode), Privacy and Help. Settings follow the account on every phone except notifications.
+- Settings (from the account button): Notifications (this phone only), Ordering, Rico (on the Order screen, morning briefing, how he talks), Look (Light, Dark or Automatic, kitchen mode), Recipes (for those who can open Recipes: the recipe look, Price details on photos with When pointed at or Always, on a computer only, and one card at a time), Privacy and Help. Settings follow the account on every phone except notifications.
 - You also message people first: a morning note with Erbil's weather, a note after an order goes out, a reminder when one is late, streak milestones and a Friday summary. They appear at the top of this chat.
 - On iPhone, notifications need the app added to the Home Screen and opened from there. If something fails with "check the connection", the change is kept and sent again when the internet is back.`;
 

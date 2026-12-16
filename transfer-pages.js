@@ -194,6 +194,12 @@ function tfPaperSync(force = false){
   const el = document.getElementById('tfPaper');
   const r = state.view === 'transfers' && tf?.data && tf.page === 'edit' ? tfFind(tf.id) : null;
   if(!tp.ready && state.account && r){ tpLoad(); }
+  // Not on a phone (Rozh, 2026-12-16): the screen is too small for the page and the form together.
+  if(matchMedia('(max-width:699px)').matches){
+    document.documentElement.classList.remove('tp-on', 'tp-on-phone');
+    if(el){ el.hidden = true; el.dataset.page = ''; }
+    return;
+  }
   const zone = r?.to || '';
   if(zone && zone !== tp.zone){ tp.hidden = tp.small = false; tp.zone = zone; tp.index = 0; force = true; }
   const list = zone ? tpFor(zone) : [];

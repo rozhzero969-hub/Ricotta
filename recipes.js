@@ -420,7 +420,7 @@ function recipeCard({r, c}){
   // computer it slides up when the cursor is on the card, or always shows (Settings); a phone always shows it.
   const glass = c.complete && c.price && c.cost !== null && c.cost !== undefined ? `<span class="rc-card-glass" aria-hidden="true"><span class="rc-glass-name" dir="auto">${esc(r.name)}</span><span class="rc-glass-rows">${[[rt('costs'), c.cost], [rt('sellsFor'), c.price], [rt('weKeep'), c.profit]].map(([k, v], i)=>`<span class="rc-glass-row${i === 2 ? ' keep' : ''}"><i>${esc(k)}</i><b dir="ltr">${esc(recipeMoney(v))}</b></span>`).join('')}</span></span>` : '';
   return `<button type="button" class="rc-li rc-rrow rc-card${glass ? ' has-glass glass-' + recipeInfoMode() : ''}" data-rc-open="${esc(r.id)}" aria-haspopup="menu"><span class="rc-card-art">${recipePic(r, 'rc-thumb')}${badge}${glass}
-    <span class="rc-card-top rc-card-over"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span></span>
+    <span class="rc-card-top rc-card-over"><span class="rc-rrow-name" dir="auto">${esc(r.name)}</span>${r.data.price && !glass ? `<span class="rc-card-price"><b>${esc(recipeMoney(r.data.price))}</b><small>${esc(rt('sellsFor'))}</small></span>` : ''}</span></span>
     ${under ? `<span class="rc-li-main">${under}</span>` : ''}</button>`;
 }
 /* The small list (Settings, Small recipe list): the look from before the photo cards, a small picture,
@@ -1637,12 +1637,12 @@ function recipeInfoMode(){
 function renderRecipeInfoRow(){
   if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return '';
   const cur = recipeInfoMode();
-  return `<div class="dark-row"><div class="set-head">${setIcon('recipeInfo')}<span>${esc(t('feat_recipeInfo'))}<small>${esc(t('feat_recipeInfo_hint'))}</small></span></div>
+  return `<div class="dark-row" id="setRecipeInfo"><div class="set-head">${setIcon('recipeInfo')}<span>${esc(t('feat_recipeInfo'))}<small>${esc(t('feat_recipeInfo_hint'))}</small></span></div>
     <div class="pill-seg dark-seg" role="radiogroup" aria-label="${esc(t('feat_recipeInfo'))}">${['hover', 'always'].map(v=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${cur === v}" data-rc-info="${v}">${esc(t('recipeInfo_' + v))}</button>`).join('')}</div></div>`;
 }
 function renderRecipeLookRow(){
   const look = recipeLook();
-  return `<div class="dark-row"><div class="set-head">${setIcon('recipeCompact')}<span>${esc(t('feat_recipeLook'))}<small>${esc(t('feat_recipeLook_hint'))}</small></span></div>
+  return `<div class="dark-row" id="setRecipeLook"><div class="set-head">${setIcon('recipeCompact')}<span>${esc(t('feat_recipeLook'))}<small>${esc(t('feat_recipeLook_hint'))}</small></span></div>
     <div class="pill-seg dark-seg" role="radiogroup" aria-label="${esc(t('feat_recipeLook'))}">${RECIPE_LOOKS.map(v=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${look === v}" data-rc-look="${v}">${esc(rt('look_' + v))}</button>`).join('')}</div></div>`;
 }
 function attachRecipeLookRow(){
@@ -2018,6 +2018,13 @@ function maybeShowRecipesTour(tries = 0){
 /* Ahmad's Settings: only what is his (notifications, recipe alerts, the look, help and privacy), then
    what he can use, with a plain value on the right (Rozh opens more in Admin). Settings for ordering,
    stock, receipts and transfers are not shown to him at all. */
+/* The Recipes group for anyone else who can open Recipes (Rozh): the look, price details on photos
+   (computer only) and one card at a time. Before 2026-12-16 only Ahmad's Settings had it. */
+function renderRecipeLookSection(){
+  if(!canOpen('recipes')) return '';
+  const id = 'recipeStack';
+  return `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${renderRecipeLookRow()}${renderRecipeInfoRow()}<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label></div>`;
+}
 function renderRecipeSettings(){
   const access = [['order', t('order'), rt('accessOrder')], ['assistant', t('ricoName'), rt('accessRico')], ['receipts', t('rrTitle'), rt('accessReceipts')], ['transfers', t('tfTitle'), rt('accessTransfers')]];
   const row = ([role, label, hint])=>{ const on = canOpen(role); return `<div class="settings-row rc-access-row"><span class="rc-access-text"><span>${esc(label)}</span><small>${esc(hint)}</small></span><span class="rc-access-value${on ? ' on' : ''}">${esc(on ? rt('available') : rt('locked'))}</span></div>`; };

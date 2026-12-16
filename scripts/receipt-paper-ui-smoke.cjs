@@ -85,8 +85,9 @@ async function run(){
         const image=el.querySelector('img');
         image.src='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="2000"></svg>';
         await image.decode();
-        const panel=el.closest('.sel-panel');
-        return panel.scrollHeight<=panel.clientHeight+1 && image.getBoundingClientRect().bottom<=innerHeight && getComputedStyle(image).objectFit==='contain';
+        // A long photo opens big and scrolls inside the viewer with no scrollbar (Rozh, 2026-12-16); the panel itself stays put.
+        const panel=el.closest('.sel-panel'), box=el.querySelector('.rp-big-scroll')||el.closest('.rp-big-scroll');
+        return panel.scrollHeight<=panel.clientHeight+1 && !!box && box.scrollHeight>box.clientHeight && getComputedStyle(box).scrollbarWidth==='none';
       }));
       await viewer.click();
       await viewer.waitFor({state:'detached'});

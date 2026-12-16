@@ -487,6 +487,31 @@ function reportRanking(title, rows){
     ${rows.map(([name, n], i)=>`<li style="--w:${Math.round((Number(n) || 0) / max * 100)}%"><span class="report-overview-rank" aria-hidden="true">${esc(reportCount(i + 1))}</span><span dir="auto">${esc(name)}</span><b>${esc(reportCount(n))}</b></li>`).join('')}
   </ol></section>`;
 }
+/* The report's summary as calm rows like iPhone Settings (Rozh, 2026-12-16, option C): a small coloured
+   icon, the name, and the figure; Orders also gets a tiny line of the month so far. */
+const RC_ICONS = {
+  orders:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></svg>',
+  days:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  sup:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>',
+  top:'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>',
+  lines:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  vs:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l5-5 4 4 7-7M15 8h5v5"/></svg>'};
+function reportSpark(daily){
+  const v = (daily || []).slice(-14); if(v.length < 2) return '';
+  let run = 0; const pts = v.map(n=>run += n), max = Math.max(1, run);
+  return `<svg class="rc-spark" viewBox="0 0 70 24" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.map((n, i)=>`${Math.round(i / (pts.length - 1) * 68 + 1)},${Math.round(22 - n / max * 20)}`).join(' ')}"/></svg>`;
+}
+function reportRows(d, p){
+  const row = (k, color, label, value, extra = '')=>`<li class="rc-row" data-k="${k}"><span class="rc-ic" style="background:${color}">${RC_ICONS[k]}</span><span class="rc-label">${esc(label)}</span>${extra}<b class="rc-val" dir="auto">${esc(value)}</b></li>`;
+  return [
+    row('orders', '#2D5B4C', t('reportOrders'), reportCount(d.orders), d.live ? reportSpark(d.daily?.slice(0, d.elapsed)) : ''),
+    row('days', '#0A84FF', t('reportDays'), d.live && d.elapsed ? t('rcOf')(reportCount(d.days), reportCount(d.elapsed)) : reportCount(d.days)),
+    row('lines', '#5E5CE6', t('reportLines'), reportCount(d.lines)),
+    d.suppliers?.length ? row('sup', '#FF9F0A', t('reportSuppliers'), reportCount(d.suppliers.length)) : '',
+    d.top?.[0] ? row('top', '#BF5AF2', t('reportTop'), d.top[0].name) : '',
+    p?.delta != null ? row('vs', p.delta >= 0 ? '#34C759' : '#FF453A', t('reportSameDay')(monthLabel(p.prevKey)), t('reportVsValue')(p.delta)) : '',
+  ].join('');
+}
 let reportKey = 'now';
 function openReportSheet(opener = document.activeElement){
   if(document.getElementById('reportFull')) return;
@@ -531,17 +556,14 @@ function openReportSheet(opener = document.activeElement){
     const trends = d.live ? trendsHtml() : '';
     layer.innerHTML = `<div class="report-full-in">
       <header class="report-full-top"><span class="report-overview-brand">${ICON_CALENDAR}${esc(t('reportOpen'))}</span>
-        <div class="report-overview-controls"><label class="report-overview-period"><span class="sr-only">${esc(t('reportPeriodLabel'))}</span>
-          <select data-report-period>${periods.map(([k, label])=>`<option value="${esc(k)}"${k === reportKey ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
+        <div class="report-overview-controls">
           <button type="button" class="report-full-close" data-report-close aria-label="${esc(t('reportClose'))}">${ICON_CLOSE_SM}</button>
         </div>
       </header>
-      <section class="report-overview-summary" aria-labelledby="reportHeading">
-        <div class="report-overview-intro">
-          <div><h1 id="reportHeading" class="report-full-title">${esc(d.title)}</h1><p>${esc(d.hint)}</p></div>
-          ${p?.delta != null ? `<div class="report-overview-compare"><span>${esc(t('reportSameDay')(monthLabel(p.prevKey)))}</span><strong>${esc(t('reportVsValue')(p.delta))}</strong></div>` : ''}
-        </div>
-        <dl class="report-overview-metrics">${metrics.map(([label, n])=>`<div><dt>${esc(label)}</dt><dd>${esc(reportCount(n))}</dd></div>`).join('')}</dl>
+      <div class="pill-seg rc-periods" role="radiogroup" aria-label="${esc(t('reportPeriodLabel'))}">${periods.map(([k, label])=>`<button type="button" class="pill-seg-btn" role="radio" aria-checked="${k === reportKey}" data-report-key="${esc(k)}">${esc(label)}</button>`).join('')}</div>
+      <section class="report-overview-summary rc-sum" aria-labelledby="reportHeading">
+        <div class="rc-head"><h1 id="reportHeading" class="report-full-title">${esc(d.title)}</h1><p>${esc(d.hint)}</p></div>
+        <ul class="rc-rows" role="list">${reportRows(d, p)}</ul>
       </section>
       ${!d.orders ? `<p class="report-overview-empty">${esc(t('reportEmpty'))}</p>` : ''}
       <div class="report-overview-grid">
@@ -568,7 +590,7 @@ function openReportSheet(opener = document.activeElement){
       slider.oninput();
     }
     layer.querySelector('[data-report-close]').onclick = close;
-    layer.querySelector('[data-report-period]').onchange = e=>{ reportKey = e.currentTarget.value; paint(); layer.querySelector('[data-report-period]').focus({preventScroll:true}); };
+    layer.querySelectorAll('[data-report-key]').forEach(b=>b.onclick = ()=>{ if(reportKey === b.dataset.reportKey) return; reportKey = b.dataset.reportKey; paint(); const on = layer.querySelector(`[data-report-key="${CSS.escape(reportKey)}"]`); on?.focus({preventScroll:true}); on?.scrollIntoView({block:'nearest', inline:'nearest'}); });
     layer.querySelectorAll('[data-report-file]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
       try{ if(d.past) await exportPastMonth(d.past); else await exportMonth(b.dataset.reportFile); }
       catch(e){ console.error('Month file failed', e); await showAlert(esc(t('exportFailed'))); }
@@ -618,17 +640,28 @@ function openMonthsSheet(start = 'list'){
   document.getElementById('monthsPage')?.remove();
   const list = state.months || [];
   const ret = document.activeElement;
+  // Each month as a premium card (2026-12-16): the month and its order count large, the change from the
+  // month before as a small pill, three figures in tiles, then the most ordered items and suppliers as
+  // ranked lists with soft bars, and who sent as name chips.
   const card = (m, i)=>{
     const before = list[i + 1], delta = before ? (m.orders || 0) - (before.orders || 0) : null;
-    const top = (m.topItems || []).slice(0, 5).map(x=>`<li><span dir="auto">${esc(x.name)}</span><b>${esc(t('monthsTimes')(x.times))} · ${Number(x.qty)} ${esc(unitLabel(x.unit))}</b></li>`).join('');
-    const sups = (m.suppliers || []).slice(0, 4).map(x=>`<li><span dir="auto">${esc(x.name === '-' ? t('noSupplier') : x.name)}</span><b>${esc(t('monthsOrders')(x.orders))}</b></li>`).join('');
-    const who = Object.entries(m.byPerson || {}).filter(([k])=>accountLabel(k)).map(([k, n])=>`${accountLabel(k)} ${n}`).join(' · ');
-    return `<details class="month-card"${i === 0 ? ' open' : ''}>
-      <summary><b>${esc(monthLabel(m.month))}</b><span>${esc(t('monthsOrders')(m.orders || 0))} · ${esc(t('reportGradeHint')(m.activeDays || 0, new Date(Date.UTC(+m.month.slice(0, 4), +m.month.slice(5, 7), 0)).getUTCDate()))}${delta === null ? '' : ` · <em class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '+' : ''}${delta}</em>`}</span></summary>
-      ${top ? `<div class="month-sub">${esc(t('reportTop'))}</div><ul class="month-list">${top}</ul>` : ''}
-      ${sups ? `<div class="month-sub">${esc(t('reportSuppliers'))}</div><ul class="month-list">${sups}</ul>` : ''}
-      ${who ? `<div class="month-sub">${esc(t('reportWho'))}</div><div class="notif-sub">${esc(who)}</div>` : ''}
-      ${canDo('exports') ? `<button type="button" class="btn btn-ghost month-pdf" data-month-pdf="${i}">${ICON_SHEET}<span>${esc(t('monthPdf'))}</span></button>` : ''}
+    const days = new Date(Date.UTC(+m.month.slice(0, 4), +m.month.slice(5, 7), 0)).getUTCDate();
+    const topItems = (m.topItems || []).slice(0, 5), maxI = Math.max(1, ...topItems.map(x=>x.times || 0));
+    const sups = (m.suppliers || []).slice(0, 5), maxS = Math.max(1, ...sups.map(x=>x.orders || 0));
+    const rank = (rows, max, val, label)=> rows.map((x, k)=>`<li><span class="mc-rank">${k + 1}</span><span class="mc-name" dir="auto">${esc(label(x))}</span><span class="mc-val">${esc(val(x))}</span><i style="width:${Math.max(4, Math.round((x.times ?? x.orders ?? 0) / max * 100))}%"></i></li>`).join('');
+    const who = Object.entries(m.byPerson || {}).filter(([k])=>accountLabel(k)).sort((a, b)=>b[1] - a[1]);
+    return `<details class="month-card mc"${i === 0 ? ' open' : ''}>
+      <summary><span class="mc-title"><b>${esc(monthLabel(m.month))}</b><small>${esc(t('reportGradeHint')(m.activeDays || 0, days))}</small></span>
+        <span class="mc-count"><b>${m.orders || 0}</b><small>${esc(t('reportOrders'))}</small></span>
+        ${delta === null ? '' : `<span class="mc-delta ${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '+' : ''}${delta}</span>`}
+        <svg class="mc-chev" width="8" height="13" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg></summary>
+      <div class="mc-body">
+        <div class="mc-tiles"><div><b>${m.orders || 0}</b><span>${esc(t('reportOrders'))}</span></div><div><b>${m.activeDays || 0}<small>/${days}</small></b><span>${esc(t('reportDays'))}</span></div><div><b>${(m.suppliers || []).length}</b><span>${esc(t('reportSuppliers'))}</span></div></div>
+        ${topItems.length ? `<div class="mc-sec"><h4>${esc(t('reportTop'))}</h4><ol class="mc-rankl">${rank(topItems, maxI, x=>`${t('monthsTimes')(x.times)} · ${Number(x.qty)} ${unitLabel(x.unit)}`, x=>x.name)}</ol></div>` : ''}
+        ${sups.length ? `<div class="mc-sec"><h4>${esc(t('reportSuppliers'))}</h4><ol class="mc-rankl">${rank(sups, maxS, x=>t('monthsOrders')(x.orders), x=>x.name === '-' ? t('noSupplier') : x.name)}</ol></div>` : ''}
+        ${who.length ? `<div class="mc-sec"><h4>${esc(t('reportWho'))}</h4><div class="mc-who">${who.map(([k, n])=>`<span>${whoBadge(k)}<b>${n}</b></span>`).join('')}</div></div>` : ''}
+        ${canDo('exports') ? `<div class="mc-foot"><button type="button" class="hx-open" data-month-pdf="${i}">${ICON_SHEET}<span>${esc(t('monthPdf'))}</span></button></div>` : ''}
+      </div>
     </details>`;
   };
   const page = document.createElement('div');
@@ -643,7 +676,7 @@ function openMonthsSheet(start = 'list'){
     list(){
       title.textContent = t('monthsTitle');
       body.innerHTML = `<p class="notif-sub">${esc(t('monthsHint'))}</p>
-        <div class="months-tools">${list.length >= 2 ? `<button type="button" class="btn btn-ghost" data-mp-go="compare">${esc(t('compareBtn'))}</button>` : ''}<button type="button" class="btn btn-ghost" data-mp-go="year">${esc(t('yearBtn'))}</button></div>
+        <div class="months-tools mc-tools">${list.length >= 2 ? `<button type="button" class="mc-tool" data-mp-go="compare"><span>${esc(t('compareBtn'))}</span>${HX_CHEV}</button>` : ''}<button type="button" class="mc-tool" data-mp-go="year"><span>${esc(t('yearBtn'))}</span>${HX_CHEV}</button></div>
         <div class="months-list">${list.length ? list.map(card).join('') : `<div class="empty-mini">${esc(t('monthsNone'))}</div>`}</div>`;
       body.querySelectorAll('[data-month-pdf]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
         try{ await exportPastMonth(list[+b.dataset.monthPdf]); }
@@ -696,6 +729,7 @@ function openMonthsSheet(start = 'list'){
   document.addEventListener('keydown', onKey, true);
   back.onclick = goBack;
   // Opened straight on Compare or Your year: Back still leads to the months.
+  if(!views[start]) start = 'list';
   if(start !== 'list'){ stack.push('list'); }
   show(start);
 }
@@ -704,16 +738,29 @@ function openMonthsSheet(start = 'list'){
 async function openRicoOrdersSheet(){
   const r = await apiCached('rico/orders');
   const orders = r.ok && Array.isArray(r.data?.orders) ? r.data.orders : null;
-  const card = o=>`<details class="month-card rico-order">
-      <summary><b dir="auto">${esc(o.supplier_name)}</b><span>${esc(formatIraqDateTime(o.created_at, {hour:'numeric', minute:'2-digit'}))} · <em class="${o.status === 'sent' ? 'up' : 'down'}">${esc(o.status === 'sent' ? t('ricoOrderSent') : t('ricoOrderFailed')(o.error))}</em></span></summary>
-      <ul class="month-list">${(o.lines || []).map(l=>`<li><span dir="auto">${esc(l.name)}</span><b>${esc(String(l.qty))} ${esc(unitLabel(l.unit) || l.unit || '')}</b></li>`).join('')}</ul>
-      ${o.reason ? `<div class="notif-sub" dir="auto">${esc(t('ricoOrderWhy'))}: ${esc(o.reason)}</div>` : ''}
-    </details>`;
-  const body = !orders ? `<div class="empty-mini">${esc(t('loadFailed'))}</div>`
-    : orders.length ? orders.map(card).join('') : `<div class="empty-mini">${esc(t('ricoOrdersNone'))}</div>`;
-  openKitchenSheet('months-sheet', `<div class="sel-title">${esc(t('ricoOrdersTitle'))}</div>
-    <div class="notif-sub">${esc(t('ricoOrdersHint'))}${orders && !r.data.ready ? ' ' + esc(t('ricoOrdersNotReady')) : ''}</div>
-    <div class="months-list">${body}</div>`, t('ricoOrdersTitle'));
+  // Redesigned 2026-12-16: grouped by day like the Settings lists, a row per order (supplier, time, how
+  // many items, a status dot) that opens to its items and Rico's reason.
+  const chev = `<svg class="ro-chev" width="8" height="13" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>`;
+  const initials = n=> String(n || '?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0, 2).toUpperCase();
+  const card = o=>{ const ok = o.status === 'sent', n = (o.lines || []).length;
+    return `<details class="ro-row${ok ? '' : ' bad'}">
+      <summary><span class="ro-av" aria-hidden="true">${esc(initials(o.supplier_name))}</span>
+        <span class="ro-main"><b dir="auto">${esc(o.supplier_name)}</b><small>${esc(formatIraqDateTime(o.created_at, {hour:'numeric', minute:'2-digit'}))} · ${esc(t('rrItemCount')(n))}</small></span>
+        <span class="ro-st"><i aria-hidden="true"></i>${esc(ok ? t('ricoOrderSent') : t('ricoOrderFailed')(o.error))}</span>${chev}</summary>
+      <div class="ro-body">
+        <ul class="ro-lines">${(o.lines || []).map(l=>`<li><span dir="auto">${esc(l.name)}</span><b>${esc(String(l.qty))} ${esc(unitLabel(l.unit) || l.unit || '')}</b></li>`).join('')}</ul>
+        ${o.reason ? `<p class="ro-why" dir="auto"><span>${esc(t('ricoOrderWhy'))}</span>${esc(o.reason)}</p>` : ''}
+      </div>
+    </details>`; };
+  let body = !orders ? `<div class="empty-mini">${esc(t('loadFailed'))}</div>` : !orders.length ? `<div class="empty-mini">${esc(t('ricoOrdersNone'))}</div>` : '';
+  if(orders?.length){
+    const days = new Map();
+    for(const o of orders){ const d = erbilDate(new Date(o.created_at)); if(!days.has(d)) days.set(d, []); days.get(d).push(o); }
+    body = [...days].map(([d, list])=>`<div class="ro-day">${esc(dayLabel(d + 'T12:00:00+03:00'))}</div><div class="ro-group">${list.map(card).join('')}</div>`).join('');
+  }
+  openKitchenSheet('months-sheet ro-sheet', `<div class="ro-head"><span class="ro-mark" aria-hidden="true">${ICON_ORB}</span><div class="sel-title">${esc(t('ricoOrdersTitle'))}</div><span class="ro-test">${esc(t('roTest'))}</span></div>
+    <p class="ro-hint">${esc(t('ricoOrdersHint'))}${orders && !r.data.ready ? ' ' + esc(t('ricoOrdersNotReady')) : ''}</p>
+    <div class="ro-list">${body}</div>`, t('ricoOrdersTitle'));
 }
 
 /* ---------- The red number on the app icon ----------

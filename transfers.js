@@ -266,12 +266,10 @@ function tfBelow(){
 /* The filter (made in the app or on Telegram), for the tab and History > Transfers. */
 function tfFilterBar(list){
   if(!list.length) return '';
-  const fsel = `<select class="rr-filter" data-tf-filter="src" aria-label="${esc(t('rrFilter_src'))}">${[['all', t('rrAllPlaces')], ['app', t('rrSource_app')], ['telegram', t('rrSource_telegram')]].map(([v, l])=>`<option value="${v}"${tf.filter.src === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<div class="rr-filters">${fsel}${tf.filter.src !== 'all' ? `<button type="button" class="rr-filter-clear" id="tfFilterClear">${esc(t('rrClearFilters'))}</button>` : ''}</div>`;
+  return rrSrcChips('tf', tf.filter.src);
 }
 function attachTfFilters(){
-  document.querySelectorAll('[data-tf-filter]').forEach(s=>s.onchange = ()=>{ tf.filter[s.dataset.tfFilter] = s.value; rrRepaintKeep(); });
-  const fc = document.getElementById('tfFilterClear'); if(fc) fc.onclick = ()=>{ tf.filter = {src:'all'}; rrRepaintKeep(); };
+  document.querySelectorAll('[data-tf-src]').forEach(b=>b.onclick = ()=>{ if(tf.filter.src === b.dataset.tfSrc) return; tf.filter.src = b.dataset.tfSrc; rrRepaintKeep(); });
 }
 function attachTransfersEvents(){
   if(tf.page === 'view') return attachTransferView();
@@ -435,13 +433,21 @@ function tfSmartPanel(r, ready){
   }).slice(0, 4) : [];
   const added = r.lines.map((line,i)=>({line,i})).filter(({line})=>line.item).reverse();
   const ask = ready && tfAskSession(r);
+  const sessIn = tf.sessIn; tf.sessIn = false; tf.askIn = false;
   return `<section class="rr-card tf-smart">
     <h2 class="rr-card-title"><span>${esc(t('tfSmart'))}</span><button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button></h2><div class="tf-smart-body"><div class="tf-smart-form">
-    <div id="tfSessionPicker" class="tf-slider${ask ? ' ask' : r.yesterday ? ' y' : ''}" role="radiogroup" aria-labelledby="tfSessionQ">
-      <span class="tf-knob" aria-hidden="true"></span>
-      ${[0,1].map(i=>`<button type="button" class="tf-session-day" role="radio" data-tf-session="${i}" aria-checked="${!ask && !!i === !!r.yesterday}" ${r.pendingSend ? 'disabled' : ''}>${esc(t(i?'tfSessionYesterday':'tfSessionToday'))}</button>`).join('')}
-    </div>
-    <p class="tf-slider-note"><span id="tfSessionQ" class="sr-only">${esc(t('tfSessionAsk'))}</span>${ask ? esc(t('tfSessionAskHint')) : ''}<span id="tfSmartDate"${ask ? ' hidden' : ''}>${esc(tfSmartDateText(r))}</span></p>
+    ${ask ? `<div class="tf-ask in">
+      <b class="tf-ask-q" id="tfSessionQ">${esc(t('tfSessionQ'))}</b>
+      <div id="tfSessionPicker" class="tf-slider ask" role="radiogroup" aria-labelledby="tfSessionQ">
+        <span class="tf-knob" aria-hidden="true"></span>
+        ${[0,1].map(i=>`<button type="button" class="tf-session-day" role="radio" data-tf-session="${i}" aria-checked="false" ${r.pendingSend ? 'disabled' : ''}>${esc(t(i?'tfSessionYesterday':'tfSessionToday'))}</button>`).join('')}
+      </div>
+      <p class="tf-slider-note">${esc(t('tfSessionAskHint'))}</p>
+    </div>` : `<div class="tf-sess${r.yesterday ? ' y' : ''}${sessIn ? ' in' : ''}">
+      <span class="tf-sess-dot" aria-hidden="true"></span>
+      <span id="tfSmartDate" class="tf-sess-day" dir="auto">${esc(tfSmartDateText(r))}</span>
+      ${tfSession() && !r.pendingSend ? `<button type="button" class="tf-sess-end" data-tf-end-session>${esc(t('tfEndSession'))}</button>` : ''}
+    </div>`}
     <label for="tfSmartEntry">${esc(t('tfSmartEntry'))}</label>
     <input type="text" id="tfSmartEntry" class="rr-input" maxlength="250" value="${esc(r.smartText || '')}" placeholder="${esc(t('tfSmartExample'))}"
       autocomplete="off" enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tfSmartMatches"
@@ -459,7 +465,7 @@ function tfSmartPanel(r, ready){
       <div><b>${esc(t('tfSmartAdded'))}</b><span class="rr-count">${esc(t('rrItemCount')(added.length))}</span></div>
       ${added.length ? `<ul>${added.map(({line,i})=>{
         const item = tfItem(line.item);
-        const routeNote = item && TF().usualFor(cat, item.name, r.from, r.to).never ? tfUsualNote(item,r) : '';
+        const routeNote = item && TF().usualFor(cat, item.name, r.from, r.to).never ? tfUsualNote(item,r).replace('<span class="tf-never">· ', '<span class="tf-never">') : '';
         return `<li><button type="button" class="tf-smart-review-line" data-tf-review-line="${i}">
           <bdi>${esc(line.item)}</bdi><bdi>${line.qty > 0 && line.unit ? esc(tfQty(line.qty) + ' ' + line.unit) : ''}</bdi></button>${routeNote}</li>`;
       }).join('')}</ul>` : ''}
@@ -969,13 +975,28 @@ function tfBindSmart(r, changed, go){
     const yesterday = button.dataset.tfSession === '1';
     if(!slider?.classList.contains('ask') && !!r.yesterday === yesterday) return;
     if(!tfSetYesterday(r, yesterday)) return;
-    // The knob slides across at once; the page is drawn again just after.
-    slider?.classList.remove('ask'); slider?.classList.toggle('y', yesterday);
+    // The answer holds for the whole session (Rozh, 2026-12-16): the question folds away smoothly and a
+    // small session line with End session takes its place.
     slider?.querySelectorAll('[data-tf-session]').forEach(b=>b.setAttribute('aria-checked', String(b === button)));
+    button.classList.add('picked');
     r.smartAdded = '';
-    changed(true); go('tfSmartEntry');
+    const box = slider?.closest('.tf-ask');
+    const done = ()=>{ tf.sessIn = true; changed(true); go('tfSmartEntry'); };
+    if(!box || reducedMotion() || !box.animate) return done();
+    box.style.overflow = 'hidden';
+    box.animate([{opacity:1, height:box.offsetHeight + 'px'}, {opacity:0, height:'0px', marginBottom:'0px'}],
+      {duration:260, delay:140, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'}).finished.then(done, done);
   });
-  if(tfAskSession(r)) document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
+  document.querySelector('[data-tf-end-session]')?.addEventListener('click', ()=>{
+    if(tfDateLocked()) return;
+    // A new session asks again. An untouched form asks right here; one with items keeps its own day.
+    tf.session = null;
+    if(!r.lines.some(l=>l.item || l.qty) && !r.smartText && !r.version){ r.modeDateDefault = true; r.yesterday = false; r.dayPickedOn = null; }
+    toast(t('tfSessionEnded'));
+    changed(true);
+    if(matchMedia('(hover:hover)').matches) document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
+  });
+  if(tfAskSession(r) && matchMedia('(hover:hover)').matches) document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
   document.querySelectorAll('[data-tf-review-line]').forEach(button=>button.onclick = ()=>go('tfQty' + button.dataset.tfReviewLine));
   document.querySelectorAll('[data-tf-suggestion]').forEach(button=>button.onclick = ()=>{
     if(entry.value.trim()) return;
@@ -1019,7 +1040,9 @@ function renderTransferEdit(){
       ${item ? `<p class="tf-avail${short ? ' short' : ''}">${tfAvailHtml(item, r.from, short, l.unit, tfLeftForLine(item, r, i))}${tfDraftNote(item, r, l.unit, short)}${tfUsualNote(item, r)}</p>` : ''}
     </div>`;
   }).join('');
-  return `<div class="rr-page rr-edit tf-edit">${rrRicoBar(tf.data.helper, tf.copyAt)}
+  // Until today or yesterday is answered, nothing can be added or sent (Rozh, 2026-12-16).
+  const asking = !!tf.smartMode && ready && tfAskSession(r);
+  return `<div class="rr-page rr-edit tf-edit${asking ? ' tf-asking' : ''}">${rrRicoBar(tf.data.helper, tf.copyAt)}
     <div class="pill-seg tf-modes" role="group" aria-label="${esc(viewLabel('transfers'))}">
       <button type="button" class="pill-seg-btn" aria-pressed="${!tf.smartMode}" data-tf-mode="manual">${esc(t('tfManual'))}</button>
       <button type="button" class="pill-seg-btn" aria-pressed="${!!tf.smartMode}" data-tf-mode="smart">${esc(t('tfSmart'))}</button>
@@ -1033,7 +1056,7 @@ function renderTransferEdit(){
           : rrCombo('tfTo', r.to, t('tfChoose'))}</div>
       </div></section>
     ${tf.smartMode ? tfSmartPanel(r, ready) : ''}
-    <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('tfWhat'))}</span>${tf.smartMode ? '' : `<button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button>`}<span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
+    <section class="rr-card tf-what"${asking ? ' inert' : ''}><h2 class="rr-card-title"><span>${esc(t('tfWhat'))}</span>${tf.smartMode ? '' : `<button type="button" class="btn btn-ghost tp-open" data-tp-open>${ICON_PAGE_PHOTO}<span>${esc(t('tpButton'))}</span></button>`}<span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
       ${!r.from ? `<p class="tf-empty">${esc(t('tfPickFrom'))}</p>` : !r.to ? `<p class="tf-empty">${esc(t('tfPickTo'))}</p>` : `<div class="rr-lines">${lines}</div>
       <div class="tf-adds"><button type="button" class="rr-add" id="tfAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button><button type="button" class="tf-addn" data-add="5">+5</button><button type="button" class="tf-addn" data-add="10">+10</button></div>
       <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p>`}
@@ -1044,7 +1067,7 @@ function renderTransferEdit(){
     <div class="rr-sum">
       <div class="rr-sum-total"><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small></div>
       <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
-        <button type="button" class="btn btn-primary" id="tfSend" ${ready ? '' : 'disabled'}>${ICON_CHECK}<span>${esc(featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'))}</span></button></div>
+        <button type="button" class="btn btn-primary" id="tfSend" ${ready && !asking ? '' : 'disabled'}>${ICON_CHECK}<span>${esc(featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'))}</span></button></div>
     </div>
     ${tfBelow()}
   </div>`;
@@ -1156,7 +1179,7 @@ function attachTransferEdit(){
     document.getElementById('tfYest')?.focus({preventScroll:true});
   };
   document.getElementById('tfDiscard').onclick = async ()=>{
-    if(!tfIsEmpty(r) && !await showConfirm(esc(t('tfDiscardAsk')), {okLabel:t('rrDiscard')})) return;
+    if(!tfIsEmpty(r) && !await showConfirm(esc(t('tfDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.getElementById('tfDiscard')})) return;
     clearTimeout(tf.saveTimer);
     if(r.version) await api('transfers/' + r.id, {method:'DELETE'});
     tf.data.transfers = tf.data.transfers.filter(x=>x.id !== r.id); tfKeep();
@@ -1524,18 +1547,17 @@ function renderTransferHistory(){
     const list = all.filter(r=>dayOf(r) === day).sort((a, b)=>Date.parse(b.sentAt || b.createdAt) - Date.parse(a.sentAt || a.createdAt));
     const moved = list.filter(r=>r.status === 'moved');
     return `<div class="hist-day tf-day"><span>${esc(dayLabel(day + 'T12:00:00+03:00'))}</span>${moved.length ? `<span class="tf-export"><button type="button" data-tf-export="${day}" data-format="pdf">PDF</button><button type="button" data-tf-export="${day}" data-format="excel">Excel</button></span>` : ''}</div>`
-      + list.map(r=>`<article class="hist-card rr-hist${r.status === 'cancelled' ? ' is-off' : ''}" data-search-row data-search-text="${esc([r.from, r.to, ...r.lines.map(l=>l.item)].join(' '))}">
-        <div class="hist-top"><div class="hist-date"><b>${esc(formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'}))}</b>${stChip(r, tfStatusText(r))}</div>
-          <span class="rr-hist-total">${esc(t('rrItemCount')(r.lines.length))}</span></div>
-        <div class="rr-hist-name"><b dir="auto">${esc(tfRoute(r))}</b><small class="action-meta">${actionMeta([rrSourceName(r), r.yesterday ? t('tfForYesterday') : ''], r.by)}</small></div>
-        <ol class="rr-hist-lines tf-num">${r.lines.map((l, i)=>`<li><span dir="auto"><i>${i + 1}</i> ${esc(l.item)}</span><b>${esc(tfQty(l.qty))} <bdi>${esc(l.unit)}</bdi></b></li>`).join('')}</ol>
-        ${tfPhotos(r)}
-        <div class="hist-actions"><button type="button" class="btn btn-ghost" data-tf-hist-open="${esc(r.id)}">${esc(t('tfOpenOne'))}</button></div>
-      </article>`).join('');
+      + list.map(r=>hxCard({id:r.id, cls:' rr-hist hx-3', off:r.status === 'cancelled', search:[r.from, r.to, ...r.lines.map(l=>l.item)].join(' '),
+        title:tfRoute(r), meta:actionMeta([formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'}), rrSourceName(r), r.yesterday ? t('tfForYesterday') : ''], r.by),
+        total:t('rrItemCount')(r.lines.length), chip:stChip(r, tfStatusText(r)),
+        head:['#', t('fileItem'), t('fileQty')],
+        rows:r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n hx-strong">${esc(tfQty(l.qty))} <bdi>${esc(l.unit)}</bdi></span></div>`),
+        photos:tfPhotos(r),
+        open:`<button type="button" class="hx-open" data-tf-hist-open="${esc(r.id)}">${esc(t('tfOpenOne'))}${HX_CHEV}</button>`})).join('');
   }).join('');
 }
 function attachTransferHistory(){
-  attachTfFilters(); attachLightbox();
+  attachTfFilters(); attachLightbox(); hxBind();
   document.querySelectorAll('[data-tf-hist-open]').forEach(b=>b.onclick = ()=>{ const id = b.dataset.tfHistOpen; goView('transfers'); tfOpen(id); });
   document.querySelectorAll('[data-tf-export]').forEach(b=>b.onclick = ()=>withBusy(b, ()=>tfExportDay(b.dataset.tfExport, b.dataset.format)));
 }
@@ -1607,15 +1629,26 @@ function renderDaysHistory(){
   if(withT) tf.data.transfers.filter(r=>!['draft', 'cancelled'].includes(r.status) && !tfIsPractice(r)).forEach(r=>at(r.forDay || erbilDate(new Date(r.sentAt || r.createdAt))).t.push(r));
   if(!days.size) return emptyState(t('daysEmpty'));
   const newest = (a, b)=>Date.parse(b.sentAt || b.createdAt) - Date.parse(a.sentAt || a.createdAt);
+  const time = r=> formatIraqDateTime(new Date(r.savedAt || r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'});
+  // A row per receipt or transfer: the time first, the name with a short line under it, the amount on the
+  // end. Done ones carry no chip (that is the normal case); anything else says where it is.
+  const chipIf = (r, done, label)=> r.status === done ? '' : stChip(r, label);
+  const rRow = r=>`<button type="button" class="day-row" data-rr-open="${esc(r.id)}"><span class="day-time">${esc(time(r))}</span>
+    <span class="day-main"><b dir="auto">${esc(r.supplier || t('rrNoSupplier'))}</b><small class="action-meta">${actionMeta([r.invoice ? '#' + r.invoice : '', r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : ''], r.by)}</small></span>
+    ${chipIf(r, 'saved', t('rrStatus_' + r.status))}<span class="day-amt">${esc(r.total == null ? '' : rrMoney(hxRound(r.total, r.currency), r.currency))}</span>${HX_CHEV}</button>`;
+  const tRow = r=>`<button type="button" class="day-row" data-tf-open="${esc(r.id)}"><span class="day-time">${esc(time(r))}</span>
+    <span class="day-main"><b dir="auto">${esc(tfRoute(r))}</b><small class="action-meta">${actionMeta([r.yesterday ? t('tfForYesterday') : ''], r.by)}</small></span>
+    ${chipIf(r, 'moved', tfStatusText(r))}<span class="day-amt">${esc(t('rrItemCount')(r.lines.length))}</span>${HX_CHEV}</button>`;
   return `<div class="day-list">${[...days.keys()].sort().reverse().map(day=>{
     const d = days.get(day), saved = d.r.filter(r=>r.status === 'saved'), moved = d.t.filter(r=>r.status === 'moved');
     const iqd = saved.reduce((s, r)=>s + (r.currency === 'USD' ? Math.round(r.total * (r.rate || 0)) : (r.total || 0)), 0);
-    // Every one sent that day, then how many are done and what the done ones came to.
-    const stats = [withR && d.r.length ? `<span class="day-stat"><b>${d.r.length}</b> ${esc(t('dayReceipts')(d.r.length))} · ${esc(t('daySaved')(saved.length))}${saved.length ? ` · IQD ${esc(rrNum(iqd))}` : ''}</span>` : '',
-      withT && d.t.length ? `<span class="day-stat"><b>${d.t.length}</b> ${esc(t('dayTransfers')(d.t.length))} · ${esc(t('dayMoved')(moved.length))}${moved.length ? ` · ${esc(t('tfItemsMoved')(moved.reduce((n, r)=>n + r.lines.length, 0)))}` : ''}</span>` : ''].join('');
-    return `<section class="day-card"><header class="day-head"><div class="day-top"><b>${esc(dayLabel(day + 'T12:00:00+03:00'))}</b>${saved.length || moved.length ? `<span class="day-files"><button type="button" class="day-file" data-day-export="${day}" data-format="pdf">PDF</button><button type="button" class="day-file" data-day-export="${day}" data-format="excel">Excel</button></span>` : ''}</div><div class="day-stats">${stats}</div></header>
-      ${d.r.length ? `<div class="day-sub">${esc(t('rrTitle'))}</div><div class="rr-list">${d.r.sort(newest).map(rrRow).join('')}</div>` : ''}
-      ${d.t.length ? `<div class="day-sub">${esc(t('tfTitle'))}</div><div class="rr-list">${d.t.sort(newest).map(tfRow).join('')}</div>` : ''}
+    // The day at a glance: what the saved receipts came to, how many receipts, how many transfers.
+    const tiles = [withR && saved.length ? `<div class="day-tile day-tile-big"><small>${esc(t('daySpent'))}</small><b>IQD ${esc(rrNum(iqd))}</b></div>` : '',
+      withR && d.r.length ? `<div class="day-tile"><small>${esc(t('rrTitle'))}</small><b>${d.r.length}</b><em>${esc(t('daySaved')(saved.length))}</em></div>` : '',
+      withT && d.t.length ? `<div class="day-tile"><small>${esc(t('tfTitle'))}</small><b>${d.t.length}</b><em>${esc(t('dayMoved')(moved.length))} · ${esc(t('tfItemsMoved')(moved.reduce((n, r)=>n + r.lines.length, 0)))}</em></div>` : ''].join('');
+    return `<section class="day-card"><header class="day-head"><div class="day-top"><b>${esc(dayLabel(day + 'T12:00:00+03:00'))}</b>${saved.length || moved.length ? `<span class="day-files"><button type="button" class="day-file" data-day-export="${day}" data-format="pdf">PDF</button><button type="button" class="day-file" data-day-export="${day}" data-format="excel">Excel</button></span>` : ''}</div><div class="day-tiles">${tiles}</div></header>
+      ${d.r.length ? `<div class="day-sub">${esc(t('rrTitle'))}</div><div class="day-rows">${d.r.sort(newest).map(rRow).join('')}</div>` : ''}
+      ${d.t.length ? `<div class="day-sub">${esc(t('tfTitle'))}</div><div class="day-rows">${d.t.sort(newest).map(tRow).join('')}</div>` : ''}
     </section>`;
   }).join('')}</div>`;
 }

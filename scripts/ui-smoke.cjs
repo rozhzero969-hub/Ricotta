@@ -366,10 +366,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('#ricoOrdersBtn').count(),signedInAs==='rozha'?1:0,"Rico's orders are Rozha's only");
     if(signedInAs==='rozha'){
       await page.locator('#ricoOrdersBtn').click();
-      await page.waitForSelector('.rico-order');
-      assert.equal(await page.locator('.rico-order').count(),2,"Rico's orders are listed apart from History");
-      assert.match(await page.locator('.rico-order').nth(1).innerText(),/Not sent: send "hi" to the test number first/);
-      await page.keyboard.press('Escape');await page.waitForSelector('.rico-order',{state:'detached'});
+      await page.waitForSelector('.ro-row');
+      assert.equal(await page.locator('.ro-row').count(),2,"Rico's orders are listed apart from History");
+      assert.match(await page.locator('.ro-row').nth(1).innerText(),/Not sent: send "hi" to the test number first/);
+      await page.keyboard.press('Escape');await page.waitForSelector('.ro-row',{state:'detached'});
     }
     await page.locator('[data-delhist]').click();
     await page.locator('#delPin').fill('123456');await page.locator('#modalFormOk').click();
