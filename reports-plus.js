@@ -31,7 +31,6 @@ function compareMonthsHtml(a, b){
   const ta = top(a), tb = top(b), names = [...new Set([...ta.keys(), ...tb.keys()])].slice(0, 8);
   return `<div class="compare-scroll"><table class="compare"><thead><tr><th></th><th scope="col">${esc(monthLabel(a.month))}</th><th scope="col">${esc(monthLabel(b.month))}</th><th scope="col">${esc(t('compareChange'))}</th></tr></thead><tbody>${row(t('reportOrders'), a.orders, b.orders)}${row(t('reportDays'), a.activeDays, b.activeDays)}${row(t('reportLines'), a.lines, b.lines)}${names.map(n=>row(n, ta.get(n)?.times, tb.get(n)?.times)).join('')}</tbody></table></div>`;
 }
-function openCompareMonths(){ if((state.months || []).length >= 2) openMonthsSheet('compare'); }
 /* A past month's report as a PDF, from its summary. */
 async function exportPastMonth(m){
   const rows = (m.topItems || []).map((x, i)=>[String(i + 1), x.name, String(x.times), `${Number(x.qty)} ${unitLabel(x.unit)}`]);
@@ -50,7 +49,6 @@ function yearSummary(year = String(new Date().getFullYear())){
   const best = [...months].sort((a, b)=>(b.orders || 0) - (a.orders || 0))[0];
   return {year, orders:months.reduce((n, m)=>n + (Number(m.orders) || 0), 0) + thisYear.length, months:months.length, top:[...items].sort((a, b)=>b[1] - a[1]).slice(0, 3), best, streak:Math.max(state.streak?.best || 0, state.streak?.count || 0)};
 }
-function openYearReview(){ openMonthsSheet('year'); }
 /* Orders in each month of the year so far: finished months from their summaries, this month from History. */
 function yearMonthBars(year){
   const now = erbilClock().date.slice(0, 7), last = now.startsWith(year) ? +now.slice(5, 7) : 12, out = [];

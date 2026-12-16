@@ -159,6 +159,15 @@ function ricoQuietRows(){
   const rows = [];
   if(canOpen('order')) for(const r of orq.incoming.slice(0, 3))
     rows.push({icon:NAV_ICONS.order, tone:'req', title:t('orqFrom')(personName(r.from) || t('orqSomeone')), text:r.lines.map(l=>l.name).join(', '), at:r.createdAt, attr:'data-q-order', act:t('orqOpen')});
+  /* Today's prepared orders and scheduled questions from Rico's tasks. Since the "Rico wrote" card went
+     (2026-12-11) they had no button anywhere, so an order Rico prepared with auto-fill off could not be used. */
+  const today = erbilNow().date, filled = new Set(typeof ricoRoutineFilledIds === 'function' ? ricoRoutineFilledIds() : []);
+  for(const m of (rico.inbox || []).filter(m=>m.at && erbilDate(m.at) === today).slice(0, 3)){
+    if(m.kind === 'routine_order' && canOpen('order') && Array.isArray(m.order?.lines) && !filled.has(m.id))
+      rows.push({icon:NAV_ICONS.order, tone:'req', title:t('ricoWroteFirst'), text:ricoInboxText(m), at:m.at, attr:`data-routine-fill="${esc(m.id)}"`, act:t('inboxOpenOrder')});
+    else if(m.kind === 'routine_ask' && typeof m.question === 'string' && m.question)
+      rows.push({icon:NAV_ICONS.history, tone:'note', title:t('ricoWroteFirst'), text:ricoInboxText(m), at:m.at, attr:`data-routine-ask="${esc(m.id)}"`, act:t('schedAskNow')});
+  }
   return rows;
 }
 function renderRicoQuiet(){

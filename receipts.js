@@ -2205,51 +2205,6 @@ function rpViewer(url, from){
   rpBigViewer([{url, label:t('rpTitle')}], 0, from);
 }
 
-async function rrCameraMenu(event){
-  const btn=event.currentTarget, gen=rr.gen;
-  const {el,close}=openKitchenSheet('rp-menu',`<div class="rp-heading"><strong>${esc(t('rpCamera'))}</strong><button type="button" aria-label="${esc(t('refresh'))}">${ICON_REFRESH}</button></div><div class="sheet-group" aria-live="polite"></div>`,t('rpCamera'),{returnFocus:btn});
-  anchorAccountMenu(el,btn);
-  const list=el.querySelector('.sheet-group'), reload=el.querySelector('button');
-  async function load(){
-    reload.disabled=true;
-    list.innerHTML=loadingLines(2);
-    const res=await api('receipt-papers/drafts',{quiet:true});
-    if(!el.isConnected || gen!==rr.gen) return;
-    reload.disabled=false;
-    const drafts=res.data?.drafts;
-    if(!res.ok || !Array.isArray(drafts) || !drafts.length){
-      list.textContent=t(res.ok && Array.isArray(drafts)?'rpNoDraft':'loadFailed');
-      return;
-    }
-    list.innerHTML=drafts.map((d,i)=>`<button type="button" class="sheet-row" style="--i:${i}">${ICON_CAMERA}<span><b dir="auto">${esc(d.supplier)}</b><small>${esc([d.invoice?'#'+d.invoice:'',d.zone,rrWhen(d.at),d.paperAt?t('rpChange'):''].filter(Boolean).join(' · '))}</small></span></button>`).join('');
-    list.querySelectorAll('button').forEach((row,i)=>row.onclick=async()=>{
-      const d=drafts[i];
-      const pick=rrPaperFile(true);
-      close();
-      const photo=await pick;
-      if(!photo || gen!==rr.gen) return;
-      if(d.paperAt && !await showConfirm(esc(d.supplier)+' · '+esc(t('rpChange'))+'?',{okLabel:t('rpChange'),okClass:'btn-primary'}))return;
-      if(gen!==rr.gen) return;
-      const send=()=>api('receipts/'+d.id+'/paper',{method:'POST',body:{photo,target:{supplier:d.supplier,invoice:d.invoice,paperAt:d.paperAt}}});
-      let result=await send();
-      if(gen!==rr.gen)return;
-      if(result.data?.error==='changed_elsewhere') result=await send();
-      if(gen!==rr.gen)return;
-      if(!result.ok){
-        toast(t([404,409].includes(result.status)?'rpChanged':'rpFailed'),'error');return;
-      }
-      const r=rrFind(d.id);
-      if(r?.status==='draft' && rrSyncPaper(r,result.data)){
-        rrKeep();
-        if(rr.id===d.id)rrPaperRepaint();
-      }
-      haptic('success');toast(d.supplier+' · '+t('rpAdded'),'ok');
-    });
-  }
-  reload.onclick=load;
-  await load();
-}
-
 /* ---------- Check the receipt (Rozh, 2026-12-15) ----------
    Before sending, she reads every line against the paper. One calm window lists each item with its unit
    (and what it is in the base unit), the amount, the price per unit and the line total, in big numbers.

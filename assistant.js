@@ -95,13 +95,6 @@ function ricoSetInbox(list){
 }
 function ricoUnread(){ return rico.inbox.filter(m=>!m.read).length; }
 function ricoInboxText(m){ return (state.lang === 'ku' ? m.ku : state.lang === 'ar' ? m.ar : m.en) || m.en; }
-/* A note as HTML: a scheduled question is the person's own words, kept as one piece (an English question
-   in a Kurdish line keeps its "?" at its end). */
-function ricoInboxHtml(m){
-  const text = String(ricoInboxText(m) || ''), q = typeof m.question === 'string' ? m.question : '';
-  const at = q ? text.lastIndexOf(q) : -1;
-  return at < 0 ? esc(text) : `${esc(text.slice(0, at))}<bdi>${esc(q)}</bdi>${esc(text.slice(at + q.length))}`;
-}
 /* Opening Rico reads his messages. */
 function ricoMarkInboxRead(){
   if(!ricoUnread()) return;
@@ -664,12 +657,6 @@ function ricoTimeDivider(prev, m){
   if(!m.ts) return '';
   if(prev && prev.ts && erbilDate(prev.ts) === erbilDate(m.ts) && m.ts - prev.ts < 30*60000) return '';
   return `<div class="rico-time"><span>${esc(dayLabel(m.ts))} · ${esc(formatIraqDateTime(m.ts,{hour:'numeric',minute:'2-digit'}))}</span></div>`;
-}
-/* A prepared order (from a routine) carries its own button that fills the Order screen. */
-function ricoNoteAction(m){
-  if(m.kind === 'routine_ask' && typeof m.question === 'string' && m.question) return `<button type="button" class="btn btn-primary rico-note-btn" data-routine-ask="${esc(m.id)}">${esc(t('schedAskNow'))}</button>`;
-  return m.kind === 'routine_order' && Array.isArray(m.order?.lines) && canOpen('order')
-    ? `<button type="button" class="btn btn-primary rico-note-btn" data-routine-fill="${esc(m.id)}">${esc(t('inboxOpenOrder'))}</button>` : '';
 }
 /* A scheduled question: asked in a new chat with one tap. */
 function ricoAskScheduled(id){
