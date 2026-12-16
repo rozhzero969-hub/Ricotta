@@ -736,7 +736,6 @@ function renderRicoIntro(){
     ${quiet ? `<div class="q-wrap" id="ricoQuiet">${renderRicoQuiet()}</div>` : ''}
     <div class="rico-comp-spot" id="ricoCompSpot"></div>
     <div class="rico-chips g-chips q-chips at-start" id="ricoChips">${list.map(([action, text, icon])=>`<button type="button" class="rico-chip" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''}><span class="rico-chip-ic ic-${icon}" aria-hidden="true">${RICO_TILE_ICONS[icon] || ''}</span><span class="rico-chip-label" dir="auto">${esc(text)}</span></button>`).join('')}</div>
-    ${!rico.temp && shiftModes().length ? `<button type="button" class="q-shift" data-shift-open>${ICON_SHIFT}<span>${esc(shiftName(0))}</span></button>` : ''}
   </div>`;
 }
 /* The questions fade out at the edge that has more to scroll to (and not at an edge that has none). */
@@ -2217,24 +2216,46 @@ const ricoRecentFirst = (a,b)=>Date.parse(b.updatedAt || b.createdAt) - Date.par
 /* Top corner on Rico's screen (2026-12-08, like Rico's): Temporary chat and New chat. A temporary
    chat is never saved to the chat list and is gone after New chat, another chat or a reload. */
 const ICON_TEMP_BIG = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke-dasharray="4.2 5"/><path d="M16.5 21.5h15M16.5 27.5h9"/></svg>`;
-const ICON_TEMP_CHAT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3.2-6.4" stroke-dasharray="2 3.1"/><path d="M15.5 4.5l3 3L12 14l-3.5.5.5-3.5z"/></svg>`;
-const ICON_G_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5l3 3L13 14l-3.5.5.5-3.5z"/></svg>`;
+const ICON_TEMP_CHAT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.2c4.8 0 8.2-3.3 8.2-7.6S16.8 5 12 5s-8.2 3.3-8.2 7.6c0 1.9.7 3.6 1.9 4.9L5 20.4l3.4-1a9 9 0 0 0 3.6.8z" stroke-dasharray="2.4 2.2"/></svg>`;
+const ICON_G_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.5h10a2.5 2.5 0 0 0 2.5-2.5v-4.5"/><path d="M17.8 4.2a1.6 1.6 0 0 1 2.3 2.3l-7.4 7.4-3 .7.7-3z"/></svg>`;
 /* Back to the small chat (Rozh, 2026-12-15): when Rico's page was opened from the small Ask chat, a third
    corner button shrinks it back into the small chat over the screen she was on. */
-const ICON_MINIMIZE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5"/></svg>`;
+const ICON_MINIMIZE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 10l6.5-6.5M14 10V5.5M14 10h4.5M10 14l-6.5 6.5M10 14v4.5M10 14H5.5"/></svg>`;
 const ricoCanMinimize = ()=>!!rico.askFrom && rico.askFrom !== 'assistant' && document.documentElement.classList.contains('ask-session');
 function ricoMinimize(){
   const back = rico.askFrom; rico.askFrom = null;
-  const go = ()=>{ goView(back); if(state.view === back && typeof ricoMiniOpen === 'function') ricoMiniOpen(); };
-  const app = document.getElementById('app'), ask = document.getElementById('ricoTopBtn');
-  if(!app || !ask || reducedMotion()) return go();
-  // The page shrinks toward where the small chat sits under Ask, then the small chat takes its place.
-  const r = ask.getBoundingClientRect(), w = Math.min(400, innerWidth - 20);
-  const left = Math.max(10, Math.min(innerWidth - w - 10, (r.left + r.right - w) / 2)), top = Math.min(r.bottom + 12, innerHeight - 260);
-  const h = Math.min(560, innerHeight - top - 10);
-  const end = `inset(${top}px ${innerWidth - left - w}px ${innerHeight - top - h}px ${left}px round 24px)`;
-  const anim = app.animate([{clipPath:'inset(0px round 0px)'},{clipPath:end}], {duration:300, easing:'cubic-bezier(.4,0,.2,1)'});
-  anim.onfinish = anim.oncancel = go;
+  const from = document.querySelector('.rico-page');
+  if(!from || reducedMotion()){ goView(back); if(state.view === back && typeof ricoMiniOpen === 'function') ricoMiniOpen(); return; }
+  // A picture of Rico's page stays on top while the real page is drawn underneath (Rozh's pick B, 2026-12-16):
+  // nothing pops in at the end, the page is simply there when Rico moves out of the way.
+  const r = from.getBoundingClientRect();
+  const ghost = from.cloneNode(true);
+  ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id')); ghost.removeAttribute('id');
+  ghost.classList.add('rico-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+  Object.assign(ghost.style, {position:'fixed', left:r.left + 'px', top:r.top + 'px', width:r.width + 'px', height:r.height + 'px', margin:'0', zIndex:'950', transformOrigin:'0 0', overflow:'hidden', background:'var(--bg)'});
+  document.body.appendChild(ghost);
+  goView(back);
+  if(state.view !== back || typeof ricoMiniOpen !== 'function'){ ghost.remove(); return; }
+  ricoMiniOpen();
+  const mini = document.getElementById('ricoMini');
+  if(!mini){ ghost.remove(); return; }
+  mini.style.transition = 'none'; mini.classList.add('on'); mini.style.opacity = '0';
+  const m = mini.getBoundingClientRect();
+  const sx = m.width / r.width, sy = m.height / r.height, E = 'cubic-bezier(.32,.72,0,1)', D = 420;
+  const radius = Math.round(24 / Math.min(sx, sy));
+  const fromBg = getComputedStyle(document.body).backgroundColor, toBg = getComputedStyle(mini).backgroundColor;
+  const move = ghost.animate([{transform:'none', borderRadius:'0px', boxShadow:'0 0 0 rgba(0,0,0,0)', backgroundColor:fromBg},
+    {transform:`translate(${m.left - r.left}px,${m.top - r.top}px) scale(${sx},${sy})`, borderRadius:radius + 'px', boxShadow:'0 30px 80px rgba(0,0,0,.25)', backgroundColor:toBg}], {duration:D, easing:E, fill:'forwards'});
+  [...ghost.children].forEach(c=>c.animate([{opacity:1}, {opacity:0}], {duration:D * .5, easing:'ease-out', fill:'forwards'}));
+  const page = scrollBox();
+  page?.animate([{transform:'scale(.97)', filter:'brightness(.92)'}, {transform:'none', filter:'none'}], {duration:D, easing:E});
+  const done = ()=>{
+    mini.style.transition = '';
+    mini.style.opacity = '1';
+    const fade = mini.animate([{opacity:0}, {opacity:1}], {duration:140, easing:'ease-out'});
+    fade.onfinish = fade.oncancel = ()=>{ mini.style.opacity = ''; ghost.remove(); };
+  };
+  move.onfinish = move.oncancel = done;
 }
 const ricoMinHtml = ()=>`<button type="button" class="g-corner-btn" id="ricoMinBtn" aria-label="${esc(t('ricoMinimize'))}" title="${esc(t('ricoMinimize'))}">${ICON_MINIMIZE}</button>`;
 /* The top bar is not drawn again on every screen change, so the button is added or taken away here. */

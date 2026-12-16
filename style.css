@@ -7592,3 +7592,545 @@ html.mac-shell.see-through #app .rr-edit.rr-form2 .rr-sum{background:var(--card-
   [dir=rtl] .rr-edit.rr-form2 .rr-sum{padding:12px 20px 12px 12px}
 }
 @media (min-width:1100px){.rr-form2 .rr-lines-head{margin-top:10px}}
+
+/* Drop-down menus, calm like a Mac menu (2026-12-16): lined up with the button, compact rows, the tick
+   on the leading side in its own slot so every label starts at the same place, no coloured box behind
+   the chosen line; the row under the pointer or keys gets a soft grey. */
+.sel-pop{padding:5px;border-radius:12px;border:0;box-shadow:0 10px 30px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06),0 0 0 .5px var(--line-strong)}
+.sel-pop-opt,.sel-pop-opt+.sel-pop-opt{justify-content:flex-start;gap:6px;min-height:34px;margin-top:0;padding:0 12px 0 6px;border-radius:7px;font-size:.9375rem;font-weight:400;color:var(--ink)}
+.sel-pop-opt::after{display:none}
+.sel-pop-tick{flex:none;display:grid;place-items:center;width:18px;height:18px}
+.sel-pop-tick svg{width:13px;height:13px;color:var(--ink)}
+.sel-pop-opt.on,.sel-pop-opt.on.kb{font-weight:500;color:var(--ink);background:none}
+.sel-pop-opt.kb,.sel-pop-opt.on.kb{background:var(--fill)}
+@media (hover:hover){.sel-pop-opt:hover,.sel-pop-opt.on:hover{background:var(--fill)}}
+@media (pointer:coarse){.sel-pop-opt,.sel-pop-opt+.sel-pop-opt{min-height:42px;font-size:1rem}}
+
+/* ---------- History cards (Receipts, Transfers), 2026-12-16 ---------- */
+.hist-card.hx{padding:18px 20px 14px;border-radius:var(--r-card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px var(--line)}
+.hx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+.hx-title{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hx-title>b{font-size:1.125rem;font-weight:650;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere}
+.hx-title small{font-size:.8125rem;color:var(--ink-soft)}
+.hx-sum{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.hx-sum .rr-hist-total{font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
+.hx-sum .st{margin:0}
+.hx-table{display:flex;flex-direction:column;border-top:.5px solid var(--line)}
+.hx-row{display:grid;align-items:baseline;gap:4px 16px;padding:9px 2px;border-bottom:.5px solid var(--line);font-size:.9375rem}
+.hx-4 .hx-row{grid-template-columns:minmax(0,1fr) minmax(90px,auto) minmax(90px,auto) minmax(100px,auto)}
+.hx-3 .hx-row{grid-template-columns:28px minmax(0,1fr) minmax(90px,auto)}
+.hx-th{padding:8px 2px 6px;font-size:.75rem;font-weight:600;color:var(--ink-soft)}
+.hx-th>span:not(:first-child),.hx-n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hx-3 .hx-th>span:nth-child(2){text-align:start}
+.hx-item{min-width:0;overflow-wrap:anywhere}
+.hx-soft{color:var(--ink-soft)}
+.hx-strong{font-weight:600}
+.hx-num{color:var(--ink-soft);font-variant-numeric:tabular-nums;font-size:.8125rem}
+.hx-cut:not(.hx-open)>.hx-row:nth-child(n+8){display:none}
+.hx-more{align-self:flex-start;margin-top:8px;padding:6px 0;border:0;background:none;color:var(--accent-strong,var(--accent));font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.hx-foot{display:flex;align-items:center;gap:10px;margin-top:12px}
+.hx-gap{flex:1}
+.hx-open{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:0;border-radius:17px;background:var(--fill);color:var(--ink);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer;flex:none}
+.hx-open:active{transform:scale(.97)}
+[dir=rtl] .hx-open svg,[dir=rtl] .day-row>svg{transform:scaleX(-1)}
+.hx-foot .rr-hist-photos{flex-direction:row;align-items:flex-start;gap:8px;margin:0;flex-wrap:wrap}
+.hx-foot .rr-hist-photos figure{width:56px;gap:4px}
+.hx-foot .rr-hist-photo{width:56px;height:70px;border-radius:10px;background:var(--fill)}
+.hx-foot .rr-hist-photo img{width:100%;height:100%;max-height:none;object-fit:cover;background:var(--fill)}
+.hx-foot .rr-hist-photos figcaption{font-size:.6875rem;font-weight:500;text-align:center;line-height:1.2}
+.hx-foot .rr-hist-photos .skel,.hx-foot .rr-hist-photos [class*=loading]{width:56px}
+@media (max-width:699px){
+  .hist-card.hx{padding:16px 16px 12px}
+  .hx-4 .hx-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .hx-4 .hx-th{display:none}
+  .hx-4 .hx-row>.hx-n:nth-child(2){grid-column:1;grid-row:2;text-align:start;color:var(--ink-soft);font-size:.8125rem}
+  .hx-4 .hx-row>.hx-soft{display:none}
+  .hx-4 .hx-row>.hx-strong{grid-column:2;grid-row:1/3;align-self:center}
+}
+
+/* ---------- History > By day, 2026-12-16 ---------- */
+.day-card{padding:20px 20px 10px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px var(--line)}
+.day-head{gap:14px;padding-bottom:6px;border-bottom:0}
+.day-top>b{font-size:1.25rem;font-weight:700;letter-spacing:-.015em}
+.day-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.day-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--fill)}
+.day-tile small{font-size:.75rem;font-weight:600;color:var(--ink-soft)}
+.day-tile b{font-size:1.375rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.day-tile em{font-style:normal;font-size:.8125rem;color:var(--ink-soft)}
+.day-tile-big{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.day-tile-big b{color:var(--accent-strong,var(--accent))}
+.day-card .day-sub{margin:18px 0 2px;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.day-rows{display:flex;flex-direction:column}
+.day-row{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 4px;border:0;border-bottom:.5px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer;border-radius:0}
+.day-rows .day-row:last-child{border-bottom:0}
+@media (hover:hover){.day-row:hover{background:var(--fill);border-radius:10px}}
+.day-time{flex:none;width:68px;font-size:.8125rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.day-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.day-main b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day-main small{font-size:.8125rem;color:var(--ink-soft)}
+.day-amt{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.day-row>svg{flex:none;color:var(--ink-faint,var(--ink-soft))}
+.day-file{height:32px;padding:0 12px;border-radius:16px}
+@media (max-width:699px){.day-card{padding:16px 14px 6px}.day-time{width:auto;display:none}.day-tiles{grid-template-columns:1fr 1fr}.day-tile-big{grid-column:1/-1}}
+
+/* ---------- Rico's orders sheet, 2026-12-16 ---------- */
+.ro-sheet .sel-panel{max-width:560px;padding:12px 18px 20px;background:var(--bg)}
+.ro-head{display:flex;align-items:center;gap:10px;margin:4px 2px 6px}
+.ro-head .sel-title{margin:0;flex:1;text-align:start;font-size:1.25rem;font-weight:700;letter-spacing:-.015em}
+.ro-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--surface);flex:none}
+.ro-mark svg{width:20px;height:20px}
+.ro-test{flex:none;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,#FF9F0A 16%,transparent);color:#B25E00;font-size:.75rem;font-weight:600}
+html.dark .ro-test{color:#FFB340}
+.ro-hint{margin:0 2px 8px;font-size:.8125rem;line-height:1.45;color:var(--ink-soft)}
+.ro-list{overflow-y:auto;max-height:calc(min(86dvh,760px) - 120px);margin:0 -4px;padding:0 4px}
+.ro-day{margin:18px 6px 6px;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.ro-group{background:var(--surface);border-radius:16px;overflow:hidden}
+.ro-row+.ro-row{border-top:.5px solid var(--line)}
+.ro-row>summary{display:flex;align-items:center;gap:12px;min-height:62px;padding:10px 14px;list-style:none;cursor:pointer}
+.ro-row>summary::-webkit-details-marker{display:none}
+@media (hover:hover){.ro-row>summary:hover{background:var(--fill)}}
+.ro-av{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent-strong,var(--accent));font-size:.75rem;font-weight:700}
+.ro-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ro-main b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ro-main small{font-size:.8125rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.ro-st{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:.8125rem;font-weight:500;color:var(--ink-soft);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ro-st i{width:7px;height:7px;border-radius:50%;background:#34C759;flex:none}
+.ro-row.bad .ro-st{color:var(--red,#FF3B30)}
+.ro-row.bad .ro-st i{background:var(--red,#FF3B30)}
+.ro-chev{flex:none;color:var(--ink-faint,var(--ink-soft));transition:transform .2s ease}
+.ro-row[open] .ro-chev{transform:rotate(90deg)}
+[dir=rtl] .ro-chev{transform:scaleX(-1)}
+[dir=rtl] .ro-row[open] .ro-chev{transform:rotate(90deg)}
+.ro-body{padding:0 14px 12px 62px}
+[dir=rtl] .ro-body{padding:0 62px 12px 14px}
+.ro-lines{list-style:none;margin:0;padding:0;border-top:.5px solid var(--line)}
+.ro-lines li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:.5px solid var(--line);font-size:.9375rem}
+.ro-lines li b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ro-why{margin:10px 0 0;font-size:.8125rem;color:var(--ink-soft);line-height:1.45}
+.ro-why span{display:block;font-weight:600;color:var(--ink);margin-bottom:2px}
+@media (prefers-reduced-motion:reduce){.ro-chev{transition:none}}
+
+/* ---------- Past months, 2026-12-16 ---------- */
+.mp-back{font-size:.9375rem;font-weight:600}
+.mc-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0 18px}
+.mc-tool{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 16px;border:0;border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;box-shadow:0 0 0 .5px var(--line)}
+.mc-tool svg{color:var(--ink-soft)}
+[dir=rtl] .mc-tool svg,[dir=rtl] .mc-chev{transform:scaleX(-1)}
+.mc{background:var(--surface);border-radius:20px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px var(--line);overflow:hidden}
+.mc+.mc{margin-top:12px}
+.mc>summary{display:flex;align-items:center;gap:14px;padding:18px 20px;list-style:none;cursor:pointer}
+.mc>summary::-webkit-details-marker{display:none}
+.mc-title{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.mc-title b{font-size:1.25rem;font-weight:700;letter-spacing:-.015em}
+.mc-title small{font-size:.8125rem;color:var(--ink-soft)}
+.mc-count{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.mc-count b{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mc-count small{font-size:.75rem;color:var(--ink-soft)}
+.mc-delta{flex:none;padding:3px 9px;border-radius:999px;font-size:.8125rem;font-weight:600;font-variant-numeric:tabular-nums}
+.mc-delta.up{background:color-mix(in srgb,#34C759 15%,transparent);color:#1E8E3E}
+.mc-delta.down{background:color-mix(in srgb,#FF3B30 13%,transparent);color:#D70015}
+html.dark .mc-delta.up{color:#30D158} html.dark .mc-delta.down{color:#FF6961}
+.mc-chev{flex:none;color:var(--ink-soft);transition:transform .2s ease}
+.mc[open] .mc-chev{transform:rotate(90deg)}
+.mc-body{padding:0 20px 18px;border-top:.5px solid var(--line)}
+.mc-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 4px}
+.mc-tiles>div{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--fill)}
+.mc-tiles b{font-size:1.375rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mc-tiles b small{font-size:.875rem;font-weight:500;color:var(--ink-soft)}
+.mc-tiles span{font-size:.75rem;color:var(--ink-soft)}
+.mc-sec{margin-top:18px}
+.mc-sec h4{margin:0 0 8px;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.mc-rankl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mc-rankl li{position:relative;display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:10px;overflow:hidden;isolation:isolate}
+.mc-rankl li i{position:absolute;inset-block:0;inset-inline-start:0;z-index:-1;background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:10px}
+.mc-rank{width:16px;flex:none;font-size:.8125rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.mc-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.mc-val{flex:none;font-size:.8125rem;font-weight:600;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.mc-who{display:flex;flex-wrap:wrap;gap:8px}
+.mc-who>span{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;background:var(--fill)}
+.mc-who b{font-variant-numeric:tabular-nums}
+.mc-foot{display:flex;justify-content:flex-end;margin-top:18px}
+.mc-foot .hx-open svg{width:16px;height:16px}
+@media (max-width:520px){.mc>summary{padding:16px}.mc-body{padding:0 16px 16px}.mc-tiles{gap:8px}.mc-tiles>div{padding:10px}}
+@media (prefers-reduced-motion:reduce){.mc-chev{transition:none}}
+.month-card.mc{padding:0}
+.month-card.mc>summary{flex-direction:row;align-items:center;text-align:start;gap:14px}
+.month-card.mc>summary span{font-size:inherit;color:inherit}
+.month-card.mc>summary .mc-title{flex:1;align-items:flex-start}
+.month-card.mc>summary .mc-title b{font-size:1.25rem}
+.month-card.mc>summary .mc-count b{font-size:1.5rem}
+.month-card.mc>summary .mc-delta.up{color:#1E8E3E} .month-card.mc>summary .mc-delta.down{color:#D70015}
+html.dark .month-card.mc>summary .mc-delta.up{color:#30D158} html.dark .month-card.mc>summary .mc-delta.down{color:#FF6961}
+.month-card.mc>summary .mc-delta{font-size:.8125rem}
+.month-card.mc .mc-rankl li i{inset-inline-end:auto}
+.month-card.mc .mc-tiles span{font-size:.75rem;color:var(--ink-soft)}
+/* Refresh: the arrows turn while it looks (2026-12-16). */
+[data-rp-refresh] svg{transition:transform .2s ease}
+[data-rp-refresh]:active{transform:scale(.92)}
+[data-rp-refresh].rf-spin svg{animation:rfSpin .7s cubic-bezier(.45,.05,.3,1) infinite}
+@keyframes rfSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){[data-rp-refresh].rf-spin svg{animation:rfSpin 1.4s linear infinite}}
+/* "Calculate unit cost" is on (2026-12-16). */
+.rr-math-tag{display:inline-flex;align-items:center;gap:5px;margin-inline-start:8px;padding:2px 9px 2px 7px;border-radius:999px;background:color-mix(in srgb,#5E5CE6 13%,transparent);color:#4B48C9;font-size:.75rem;font-weight:600;line-height:1.5;vertical-align:middle;white-space:nowrap}
+html.dark .rr-math-tag{color:#A5A3FF;background:color-mix(in srgb,#5E5CE6 26%,transparent)}
+.rr-math-tag svg{flex:none}
+.rr-math-on{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#5E5CE6 7%,transparent);border:1px solid color-mix(in srgb,#5E5CE6 22%,transparent)}
+.rr-math-on .rr-math-tag{margin:0}
+.rr-math-on .rr-math-hint{margin:0}
+.rs-slip-row .rr-math-tag{margin:0}
+.rr-form2 .rr-col-items .rr-math-on{margin:4px 20px 12px}
+
+/* ---------- Transfers on a phone, calmer (Rozh, 2026-12-16) ---------- */
+/* Today / Yesterday: a normal white switch; Yesterday keeps a warm colour on its word only. */
+.tf-slider{height:44px;padding:3px;border-radius:12px}
+.tf-slider .tf-knob{top:3px;bottom:3px;inset-inline-start:3px;width:calc(50% - 3px);border-radius:9px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.tf-slider.y .tf-knob{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+html.dark .tf-slider .tf-knob,html.dark .tf-slider.y .tf-knob{background:#636366}
+.tf-slider .tf-session-day{font-size:.9375rem;font-weight:600;border-radius:9px}
+.tf-slider .tf-session-day[aria-checked=true]{color:var(--ink)}
+.tf-slider.y .tf-session-day[aria-checked=true]{color:#B25000}
+html.dark .tf-slider.y .tf-session-day[aria-checked=true]{color:#FF9F0A}
+.tf-slider-note{margin:6px 2px 10px;font-size:.8125rem}
+.tf-smart-status{font-size:.875rem;font-weight:600}
+.tf-smart-review li>.tf-never{color:var(--ink-soft);font-weight:500;padding-bottom:4px}
+.tf-adds{display:flex;gap:8px;flex-wrap:wrap}
+.tf-adds>*{height:40px;min-height:40px;border-radius:999px}
+.tf-addn{min-width:56px;padding:0 14px;border:0;background:var(--fill);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+@media (max-width:699px){
+  /* The list under "What to move" already shows every item, so the second copy goes. */
+  .tf-smart-review{display:none}
+  .tf-smart-body{padding:14px 16px 16px}
+  /* Finished items as one tidy list with thin lines, not floating rows. */
+  .rr-lines:has(.qa-box){gap:0}
+  .rr-line.qa-box.done:not(.open){padding:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none}
+  .rr-line.qa-box.done:not(.open)+.rr-line.qa-box{border-top:.5px solid var(--line)}
+  .rr-line.qa-box.done:not(.open)>.qa-sum{min-height:50px;padding:12px 2px;border-radius:0}
+  .qa-sum-in b{font-weight:500}
+  .qa-sum-val{color:var(--ink);font-weight:600}
+  .rr-line.qa-box:not(.done),.rr-line.qa-box.open{margin-block:6px}
+  .tf-adds{margin-top:10px}
+}
+/* Today or yesterday: asked once per session, then a small session line (Rozh, 2026-12-16). */
+.tf-ask{display:grid;gap:10px;margin-bottom:12px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tf-ask.in{animation:tfAskIn .38s cubic-bezier(.32,.72,0,1) both}
+.tf-ask-q{font-size:1rem;font-weight:650;line-height:1.3}
+.tf-ask .tf-slider{height:48px;background:var(--fill)}
+.tf-ask .tf-slider .tf-session-day{color:var(--ink);transition:background-color .2s ease,color .2s ease,transform .15s ease}
+.tf-ask .tf-slider .tf-session-day:active{transform:scale(.97)}
+.tf-ask .tf-slider .tf-session-day.picked{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tf-ask .tf-slider-note{margin:0}
+.tf-sess{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:12px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--fill)}
+.tf-sess.in{animation:tfSessIn .4s cubic-bezier(.32,.72,0,1) both}
+.tf-sess-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent)}
+.tf-sess.y .tf-sess-dot{background:#E08A00}
+.tf-sess-day{flex:1;min-width:0;font-size:.875rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-sess.y .tf-sess-day{color:#B25000}
+html.dark .tf-sess.y .tf-sess-day{color:#FF9F0A}
+.tf-sess-end{flex:none;height:30px;padding:0 12px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;box-shadow:0 0 0 .5px var(--line)}
+@keyframes tfAskIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes tfSessIn{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tf-ask.in,.tf-sess.in{animation:none}}
+.tf-asking .tf-what{opacity:.4;filter:saturate(.6);transition:opacity .3s ease}
+.tf-what{transition:opacity .3s ease}
+@media (max-width:699px){.tf-what{padding-bottom:18px}}
+@media (max-width:699px){.rr-page.rr-edit .rr-card.tf-what{padding-bottom:18px;overflow:visible}.rr-page.rr-edit .tf-what .tf-adds{margin-bottom:2px}}
+
+/* ---------- Phone receipt steps, lighter and quicker (Rozh, 2026-12-16) ---------- */
+.rs-q.rs-in{animation-duration:.24s}
+@keyframes rsIn{from{transform:translateX(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rsBack{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
+.rs-h{font-size:1.625rem}
+.rs-s{margin-bottom:16px}
+/* Photo: a soft card with viewfinder corners, the gallery as a clear second button. */
+.rs-photo{position:relative;min-height:250px;gap:8px;border:0;border-radius:24px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px var(--line);transition:transform .15s ease,box-shadow .2s ease;-webkit-tap-highlight-color:transparent}
+.rs-photo:active{transform:scale(.985)}
+.rs-photo b{font-size:1.125rem;font-weight:650}
+.rs-photo small{color:var(--ink-soft);font-size:.8125rem}
+.rs-vf{position:absolute;inset:18px;pointer-events:none;--c:color-mix(in srgb,var(--accent) 55%,transparent);
+  background:linear-gradient(var(--c),var(--c)) top left/22px 2.5px,linear-gradient(var(--c),var(--c)) top left/2.5px 22px,
+  linear-gradient(var(--c),var(--c)) top right/22px 2.5px,linear-gradient(var(--c),var(--c)) top right/2.5px 22px,
+  linear-gradient(var(--c),var(--c)) bottom left/22px 2.5px,linear-gradient(var(--c),var(--c)) bottom left/2.5px 22px,
+  linear-gradient(var(--c),var(--c)) bottom right/22px 2.5px,linear-gradient(var(--c),var(--c)) bottom right/2.5px 22px;background-repeat:no-repeat;border-radius:10px}
+.rs-ring{width:68px;height:68px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 5%,transparent)}
+.rs-ring svg{width:28px;height:28px}
+.rs-pickbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;margin-top:12px;border:0;border-radius:25px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600;box-shadow:0 0 0 .5px var(--line);cursor:pointer;transition:transform .15s ease}
+.rs-pickbtn:active{transform:scale(.98)}
+.rs-pickbtn svg{color:var(--accent)}
+/* Suppliers: grouped lists, coloured initials, quick taps. */
+.rs-sups{display:flex;flex-direction:column;gap:18px;margin-top:14px}
+.rs-gh{margin:0 0 6px;padding-inline:4px;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
+.rs-sups .rs-list{margin-top:0;border-radius:16px;box-shadow:0 0 0 .5px var(--line)}
+.rs-sup{min-height:56px;padding:8px 14px;border-bottom:0;-webkit-tap-highlight-color:transparent;transition:background-color .12s ease}
+.rs-sup+.rs-sup{box-shadow:inset 0 .5px 0 var(--line)}
+.rs-sup.on{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.rs-av{width:36px;height:36px;font-size:.75rem;background:hsl(var(--h,152) 45% 92%);color:hsl(var(--h,152) 45% 30%)}
+html.dark .rs-av{background:hsl(var(--h,152) 30% 22%);color:hsl(var(--h,152) 50% 78%)}
+.rs-search{height:46px;border-radius:12px;font-size:1rem}
+/* Invoice number: one big calm field with a # in front. */
+.rs-inv-box{display:flex;align-items:center;gap:6px;height:84px;padding:0 20px;border-radius:22px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);transition:box-shadow .2s ease}
+.rs-inv-box:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+.rs-inv-box>span{font-size:2rem;font-weight:600;color:var(--ink-faint,var(--ink-soft))}
+.rs-inv-box .rs-big{flex:1;height:100%;padding:0;border:0;background:none;box-shadow:none;font-size:2.25rem;text-align:start;letter-spacing:.04em}
+.rs-inv-box .rs-big:focus{outline:none;box-shadow:none}
+/* What came in: room between the item box and Add item. */
+.rs-items .rr-add,.rs-items .rr-lines+*{margin-top:14px}
+@media (prefers-reduced-motion:reduce){.rs-photo,.rs-pickbtn,.rs-sup{transition:none}}
+/* While typing an item (keyboard open), the Next button steps out of the way instead of floating up
+   over the question (Rozh, 2026-12-16). */
+.rr-steps:has(.rs-items :is(input,textarea,select):focus) .rs-stick{position:static;opacity:0;pointer-events:none;transition:opacity .15s ease}
+.rs-stick{transition:opacity .2s ease}
+.rs-inv-box input.rr-input.rs-big{font-size:2.25rem;font-weight:700}
+/* Items step: Done sits in its own place under Add item, never floating over the items (Rozh, 2026-12-16). */
+.rr-steps .rs-stick,.rr-steps:has(.rs-items :is(input,textarea,select):focus) .rs-stick{position:static;opacity:1;pointer-events:auto;margin-top:22px;padding-top:0}
+.rr-steps[data-step=items] .rs-q{flex:none}
+/* A finished item: name on top, amount and price under it, so nothing is cut off. */
+@media (max-width:699px){
+  .rs-items .qa-sum-in{flex-direction:column;align-items:flex-start;gap:2px}
+  .rs-items .qa-sum-in b{max-width:100%}
+  .rs-items .qa-sum-val{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.875rem;color:var(--ink-soft);font-weight:500}
+}
+/* Phone review: Check and Keep as draft as round pills that answer the finger at once (Rozh, 2026-12-16). */
+.rs-review-acts{gap:10px;margin-top:16px}
+.rs-review-acts>button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;min-height:50px;padding:0 16px;border:0;border-radius:25px;font:inherit;font-size:1rem;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease}
+.rs-review-acts>button:active{transform:scale(.96)}
+.rs-review-acts>.rr-check-btn{background:color-mix(in srgb,var(--accent) 11%,var(--surface));color:var(--accent-strong,var(--accent));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 24%,transparent)}
+.rs-review-acts>.rr-check-btn svg{width:18px;height:18px;flex:none}
+.rs-review-acts>.rr-check-btn:active{background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+.rs-review-acts>#rrKeepDraft{background:var(--surface);color:var(--ink);box-shadow:0 0 0 .5px var(--line)}
+.rs-review-acts>button[aria-busy=true],.rs-review-acts>button.busy{opacity:.7}
+.rs-review-acts>button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:340px){.rs-review-acts{flex-direction:column}}
+@media (prefers-reduced-motion:reduce){.rs-review-acts>button{transition:none}}
+/* Check window on a phone: round buttons, tidy rows, taps answer at once (2026-12-16). */
+.rr-check-sheet .rr-ck-acts>button{border-radius:999px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s ease}
+.rr-check-sheet .rr-ck-acts>button:active{transform:scale(.97)}
+.rr-check-sheet .rr-ck-list>li,.rr-check-sheet .rr-ck-row{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (max-width:699px){
+  .rr-check-sheet .rr-ck-head{align-items:center}
+  .rr-check-sheet .rr-ck-hint{font-size:.875rem;margin:4px 0 10px}
+  .rr-check-sheet .rr-ck-progress{font-size:.8125rem}
+  .rr-check-sheet .rr-ck-acts>.rr-keep{background:none;box-shadow:none;color:var(--ink-soft);height:44px}
+  .rr-check-sheet .rr-ck-acts>.btn-primary{height:52px}
+}
+/* Written pages is for computers and tablets only; a phone screen is too small for it (Rozh, 2026-12-16). */
+@media (max-width:699px){.tp-open,.tp-dock{display:none!important}}
+/* Monthly report summary, Settings-style rows (Rozh, 2026-12-16, option C). */
+.rc-sum{display:block;padding:0;overflow:hidden;border-radius:20px;background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+.rc-head{padding:18px 20px 12px}
+.rc-head .report-full-title{margin:0;font-size:1.5rem}
+.rc-head p{margin:2px 0 0;color:var(--ink-soft);font-size:.875rem}
+.rc-rows{list-style:none;margin:0;padding:0}
+.rc-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 20px;border-top:.5px solid var(--line)}
+.rc-ic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:#fff}
+.rc-label{flex:1;min-width:0;font-size:1rem}
+.rc-val{flex:none;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem;font-weight:650;font-variant-numeric:tabular-nums}
+.rc-spark{flex:none;width:70px;height:24px;color:#34C759}
+@media (max-width:420px){.rc-spark{width:48px}.rc-row{padding-inline:16px}}
+/* Last prices: one calm strip above the list, the time on the left and Check now on the right
+   (Rozh, 2026-12-16), instead of a loose button under New item. */
+.rc-prices{min-height:46px;margin:0 0 12px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+[dir=rtl] .rc-prices{padding:6px 14px 6px 6px}
+.rc-prices-when{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-soft);font-weight:500}
+.rc-prices-btn{height:34px;padding:0 14px 0 12px;background:none;color:var(--accent-strong,var(--accent));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent);transition:background-color .15s ease,transform .12s ease}
+@media (hover:hover){.rc-prices-btn:not([disabled]):hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}}
+.rc-prices-btn:not([disabled]):active svg{animation:rfSpin .6s cubic-bezier(.45,.05,.3,1)}
+html.dark .rc-prices-btn{background:none}
+
+/* ---------- Every switch is a row of round chips (Rozh, 2026-12-16, option D) ----------
+   No grey capsule and no sliding thumb: each choice is its own round chip with a thin edge, and the
+   chosen one is dark (light in dark mode). Covers Manual/Smart Transfer, History's tabs, Manage's
+   sections, Food/Expenses, the receipts list switch, Admin filters, IQD/USD and Off/On. */
+html :is(.manage-sections,.record-filters,.pill-seg,.rr-cur){display:flex;flex-wrap:wrap;gap:8px;padding:0;border-radius:0;background:none;box-shadow:none;border:0;width:auto}
+html .pill-seg{display:inline-flex}
+html :is(.manage-sections,.record-filters,.pill-seg) .seg-lens{display:none!important}
+html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice){flex:0 0 auto;min-width:0;height:38px;min-height:38px;padding:0 16px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;font-size:.9375rem;box-shadow:inset 0 0 0 1px var(--line-strong,var(--line));white-space:nowrap;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):not(:disabled):active{transform:scale(.96)}
+html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]),
+html .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){background:var(--ink);color:var(--bg);box-shadow:none;animation:none}
+html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):disabled{opacity:.45}
+@media (hover:hover){html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):not(:disabled):not(.active):not([aria-checked="true"]):not([aria-selected="true"]):not([aria-pressed="true"]):hover{background:var(--fill)}}
+html .rr-seg .pill-seg-btn[aria-pressed="true"] .rr-seg-n{background:var(--bg);color:var(--ink)}
+html .manage-sub .manage-kind .pill-seg-btn{height:34px;min-height:34px;padding:0 14px}
+/* Switches that filled a whole row now wrap as chips from the start. */
+html :is(.hist-switch,.tf-modes,.manage-kind,.rr-list-head .rr-seg){width:auto;max-width:100%}
+html :is(.hist-switch,.tf-modes,.rr-list-head .rr-seg)>.pill-seg-btn{flex:0 0 auto;padding:0 16px}
+@media (max-width:540px){
+  html :is(.hist-switch,.rr-list-head .rr-seg,.nm-filters,.manage-sections){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px;max-width:none}
+  html :is(.hist-switch,.rr-list-head .rr-seg,.nm-filters,.manage-sections)::-webkit-scrollbar{display:none}
+  html :is(.hist-switch,.rr-list-head .rr-seg)>.pill-seg-btn{padding:0 14px;font-size:.875rem}
+}
+@media (prefers-reduced-motion:reduce){html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice){transition:none}}
+.rc-periods{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:0 0 14px;padding:2px}
+.rc-periods::-webkit-scrollbar{display:none}
+.rr-filter-chips{margin:0}
+/* Phone receipt review (Rozh, option A): name, amount and price close together on one line; each part
+   is a quiet tap target that opens that very box on the items screen. */
+.rs-slip .rs-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:4px;margin:0 -8px}
+.rs-cell{display:flex;align-items:baseline;gap:4px;min-height:44px;padding:6px 8px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:.9375rem;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background-color .15s ease}
+.rs-cell:active{background:var(--fill)}
+@media (hover:hover){.rs-cell:hover{background:var(--fill)}}
+.rs-cell-n{min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:32px}
+.rs-cell-q{color:var(--ink-soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-cell-v{flex-direction:column;align-items:flex-end;gap:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rs-cell-v b{font-weight:650}
+.rs-cell-v small{font-size:.75rem;color:var(--ink-soft)}
+.rs-review-acts:not(:has(.rr-check)){justify-content:stretch}
+/* Chips keep their own width everywhere (older rules stretched switch parts to equal widths on phones). */
+html .seg:not(.record-filters) :is(.manage-section,.pill-seg-btn),html :is(.manage-kind,.tf-modes,.hist-switch,.rr-filter-chips) .pill-seg-btn{flex:0 0 auto;min-width:0;padding-inline:16px}
+@media (max-width:540px){html .rr-filter-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px;max-width:none}html .rr-filter-chips::-webkit-scrollbar{display:none}html .rr-filter-chips .pill-seg-btn,html .seg:not(.record-filters) :is(.manage-section,.pill-seg-btn){padding-inline:14px;font-size:.875rem}}
+.rs-slip .rs-line{margin-inline:0;padding-inline:2px}
+/* Add item lines up with the item boxes above it (Rozh, 2026-12-16). */
+.rr-edit .rr-card.rr-col-items>.rr-add{margin-inline-start:34px}
+html :is(.rr-options,.rs-extras) .rr-cur{padding:0;background:none;border-radius:0;min-height:0;width:auto;gap:8px}
+html :is(.rr-options,.rs-extras) .rr-cur .rr-choice{flex:0 0 auto}
+@media (max-width:540px){html .rr-filter-chips{flex-wrap:wrap;overflow:visible;margin-inline:0;padding-inline:0;max-width:100%}}
+/* The big photo viewer (Rozh, 2026-12-16): grows out of the tapped photo, reads large, long invoices
+   scroll inside with no scrollbar. */
+.sel-sheet.rp-big .sel-panel{padding:0;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#111}
+.rp-big .sel-scrim{background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%)}
+.rp-big-bar{position:absolute;z-index:2;inset:10px 10px auto 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.rp-big-name{padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:.8125rem;font-weight:600}
+.rp-big-acts{display:flex;gap:6px;pointer-events:auto}
+.rp-big-acts button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:999px;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;cursor:pointer}
+.rp-big-acts button:active{transform:scale(.92)}
+.rp-big-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rp-big-scroll::-webkit-scrollbar{display:none}
+.rp-big .rp-viewer{display:block;width:100%;min-height:100%;border-radius:0;cursor:zoom-out}
+.rp-big .rp-viewer img{width:100%;height:auto;min-height:0;object-fit:contain;border-radius:0}
+/* The lock sits in the middle of the Not saved pill, level with the words. */
+#app .rico-page.temp .g-temp-pill{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;width:auto;align-self:center;padding:0 12px 0 10px;line-height:1}
+#app .rico-page.temp .g-temp-pill>svg{flex:none;display:block;align-self:center;margin:0;width:14px;height:14px}
+#app .rico-page.temp .g-temp-pill>span{display:block;line-height:1}
+/* The small chat thread fills its window, so your messages sit on the right and Rico's on the left (it shrank to fit and sat in the middle). */
+.rico-mini .rm-thread{width:100%;max-width:none;margin-inline:0;align-self:stretch;box-sizing:border-box}
+/* Recipe photo at the top (Rozh, 2026-12-16): round corners and the photo fills the whole banner, no blurred
+   filler at the sides. A square photo is cropped a little top and bottom on wide screens. */
+html .rc-banner .rc-hero-photo.has-img{display:block;width:100%;overflow:hidden;border-radius:24px;clip-path:inset(0 round 24px);aspect-ratio:1;height:auto;padding:0;border:0}
+@media (min-width:640px){html .rc-banner .rc-hero-photo.has-img{aspect-ratio:auto;height:min(420px,56vh)}}
+html .rc-banner .rc-hero-photo.has-img .rc-hero-back{display:none}
+html .rc-banner .rc-hero-photo.has-img .rc-hero-img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 55%}
+
+/* ---------- Liquid glass (Rozh, 2026-12-16): her pick C, more see-through, and her places 1 to 8 ----------
+   Built on the app's --lq-* glass (tab bar, toasts). Reduce Transparency and browsers without blur get
+   plain solid surfaces (bottom of this block). */
+:root{--lq-btn:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.16));
+  --lq-btn-rim:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.25),inset 0 0 0 .5px rgba(255,255,255,.5),0 0 0 .5px rgba(0,0,0,.07),0 6px 18px -6px rgba(0,0,0,.18);
+  --lq-go:linear-gradient(180deg,rgba(70,130,108,.86),rgba(45,91,76,.9));
+  --lq-go-rim:inset 0 1.5px 1px rgba(255,255,255,.42),inset 0 -1px 1px rgba(0,0,0,.14),0 8px 20px -6px rgba(45,91,76,.5)}
+html.dark{--lq-btn:linear-gradient(180deg,rgba(70,70,76,.5),rgba(40,40,44,.34));
+  --lq-btn-rim:inset 0 1px .5px rgba(255,255,255,.2),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(0,0,0,.5),0 6px 18px -6px rgba(0,0,0,.6)}
+
+/* Receipt and transfer bar: no bar, the total and each button float as their own glass pills. */
+html .rr-edit .rr-sum{position:sticky;bottom:calc(12px + var(--safe-bottom,0px));z-index:6;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin-top:16px;gap:10px;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+html .rr-edit .rr-sum>*{pointer-events:auto}
+html .rr-edit .rr-sum .rr-sum-total{flex-direction:row;align-items:baseline;gap:8px;min-height:50px;padding:0 20px;justify-content:center;border-radius:999px;background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+html .rr-edit .rr-sum .rr-sum-total b{font-size:1.125rem}
+html .rr-edit .rr-sum .rr-sum-acts{gap:8px}
+html .rr-edit .rr-sum :is(.rr-cancel,.rr-keep){height:50px;min-height:50px;padding:0 20px;border:0;border-radius:999px;background:var(--lq-btn);-webkit-backdrop-filter:blur(10px) saturate(1.8);backdrop-filter:blur(10px) saturate(1.8);box-shadow:var(--lq-btn-rim);font-weight:600;transition:transform .12s ease}
+html .rr-edit .rr-sum :is(.rr-cancel,.rr-keep):not(:disabled):active{transform:scale(.95)}
+html .rr-edit .rr-sum .btn-primary{height:50px;min-height:50px;border-radius:999px;padding:0 22px;background:var(--lq-go);-webkit-backdrop-filter:blur(10px) saturate(1.6);backdrop-filter:blur(10px) saturate(1.6);box-shadow:var(--lq-go-rim);border:0}
+@media (max-width:699px){
+  html .rr-edit .rr-sum{flex-wrap:wrap;justify-content:stretch}
+  html .rr-edit .rr-sum .rr-sum-total{flex:1 1 100%;min-height:44px}
+  html .rr-edit .rr-sum .rr-sum-acts{flex:1 1 100%}
+  html .rr-edit .rr-sum .rr-sum-acts>*{flex:1 1 auto;height:46px;min-height:46px;padding:0 12px}
+}
+
+/* 1. The top bar pill: glass everywhere (it already floats). */
+html .topbar-actions,html .tb-glass{background:var(--lq-bg)!important;-webkit-backdrop-filter:var(--lq-blur)!important;backdrop-filter:var(--lq-blur)!important;box-shadow:var(--lq-rim),var(--lq-shadow)!important;border-color:transparent!important}
+
+/* 2. The page title strip (app.js lgTitleSync): appears when the large title scrolls away. */
+.lg-title{border:0;font:inherit;position:fixed;z-index:60;top:calc(14px + var(--safe-top,0px));left:var(--lg-left,16px);max-width:min(48vw,360px);height:48px;display:flex;align-items:center;padding:0 18px;border-radius:999px;background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow);font-size:1rem;font-weight:700;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(-8px) scale(.96);pointer-events:none;transition:opacity .22s ease,transform .32s cubic-bezier(.32,.72,0,1)}
+html[dir=rtl] .lg-title{left:auto;right:var(--lg-left,16px)}
+.lg-title.on{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+
+/* 3. Rico's message box. */
+html .rico-composer#ricoComposer,html .rico-intro.g-intro .rico-comp-spot>.rico-composer{background:var(--lq-bg)!important;-webkit-backdrop-filter:var(--lq-blur)!important;backdrop-filter:var(--lq-blur)!important;border-color:transparent!important;box-shadow:var(--lq-rim),var(--lq-shadow)!important}
+html .rico-mini .rm-form{background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim)}
+
+/* 4. List search boxes stay at the top as glass while the list scrolls. */
+html .list-search{position:sticky;top:calc(70px + var(--safe-top,0px));z-index:7}
+html .list-search :is(.search-input,input){background:var(--lq-bg)!important;-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+html .list-toolbar{position:sticky;top:calc(70px + var(--safe-top,0px));z-index:7}
+html .list-toolbar .list-search{position:static}
+
+/* 5. Chip rows (History's Orders, By day, Receipts, Transfers) stay at the top on a glass strip. */
+html .hist-switch{position:sticky;top:calc(70px + var(--safe-top,0px));z-index:8;width:max-content;max-width:100%;padding:5px;border-radius:999px;background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow);gap:4px}
+html .hist-switch .pill-seg-btn:not([aria-checked="true"]){background:transparent;box-shadow:none}
+html body:has(.hist-switch) .list-search{top:calc(128px + var(--safe-top,0px))}
+
+/* 6. Toasts with Undo: glass pill, the Undo a soft green chip. */
+html .toast{border-radius:999px}
+html .toast .toast-undo,html .toast button{border-radius:999px;background:rgba(45,91,76,.12);color:var(--accent-strong,var(--accent))}
+
+/* 7. The Order screen's send bar. */
+html .bottom-bar{background:none;box-shadow:none}
+html .bottom-bar>button:not(.send-btn){border:0;border-radius:999px;background:var(--lq-btn);-webkit-backdrop-filter:blur(10px) saturate(1.8);backdrop-filter:blur(10px) saturate(1.8);box-shadow:var(--lq-btn-rim)}
+html .bottom-bar .send-btn{border-radius:999px;background:var(--lq-go);box-shadow:var(--lq-go-rim)}
+
+/* 8. Menus, pop-ups and the small Rico chat: glass panels; the page behind softly blurred. */
+html .sel-pop{background:var(--lq-bg);-webkit-backdrop-filter:var(--lq-blur);backdrop-filter:var(--lq-blur);box-shadow:var(--lq-rim),var(--lq-shadow)}
+html .rico-mini{background:var(--lq-bg)!important;-webkit-backdrop-filter:blur(24px) saturate(1.9);backdrop-filter:blur(24px) saturate(1.9);box-shadow:var(--lq-rim),0 24px 60px -12px rgba(0,0,0,.28)!important;border-color:transparent!important}
+html .sel-sheet:not(.rp-big) .sel-scrim{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+
+/* Transfers: the same glass as receipts (it uses the same .rr-edit page and bar). */
+
+@media (prefers-reduced-transparency:reduce){
+  html :is(.rr-edit .rr-sum .rr-sum-total,.rr-edit .rr-sum .rr-cancel,.rr-edit .rr-sum .rr-keep,.lg-title,.list-search .search-input,.hist-switch,.bottom-bar,.sel-pop,.rico-mini,.rico-composer#ricoComposer){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  html :is(.rr-edit .rr-sum .rr-sum-total,.rr-edit .rr-sum .rr-cancel,.rr-edit .rr-sum .rr-keep,.lg-title,.list-search .search-input,.hist-switch,.bottom-bar,.sel-pop,.rico-mini){background:var(--surface)!important}
+}
+/* A confirm popping out of its button (modals.js anchorModal): glass card, page only lightly dimmed. */
+html .modal-overlay.anchored{background:rgba(0,0,0,.08)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+html .modal-box.modal-pop{padding:18px 18px 16px;border-radius:24px;background:var(--lq-bg);-webkit-backdrop-filter:blur(26px) saturate(1.9);backdrop-filter:blur(26px) saturate(1.9);box-shadow:var(--lq-rim),0 24px 60px -12px rgba(0,0,0,.3);animation:popIn 320ms cubic-bezier(.32,.72,0,1) both}
+html .modal-overlay.closing .modal-box.modal-pop{animation:popOut 160ms ease forwards}
+@keyframes popIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes popOut{to{opacity:0;transform:scale(.85)}}
+html .modal-box.modal-pop .modal-msg{font-size:.9375rem;text-align:start}
+html .modal-box.modal-pop .modal-actions .btn{height:44px;min-height:44px;border-radius:999px;background:var(--lq-btn);box-shadow:var(--lq-btn-rim);border:0}
+html .modal-box.modal-pop .modal-actions .btn-danger{color:#FF3B30}
+@media (prefers-reduced-motion:reduce){html .modal-box.modal-pop{animation:none}}
+@media (prefers-reduced-transparency:reduce){html .modal-box.modal-pop{background:var(--surface)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* The receipt page (receipts.js rrViewBody): summary, item table, timeline. */
+.rv-sum{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:20px 22px}
+.rv-total{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rv-total>small{font-size:.8125rem;color:var(--ink-soft);font-weight:500}
+.rv-total>b{font-size:2rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.rv-total .rr-math-tag{align-self:flex-start;margin-top:4px}
+.rv-facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0}
+.rv-facts>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rv-facts dt{font-size:.75rem;color:var(--ink-soft);font-weight:500}
+.rv-facts dd{margin:0;font-size:.9375rem;font-weight:600}
+.rv-items{padding:6px 18px 4px}
+.rv-table{border-top:0}
+.rv-table .rv-row{grid-template-columns:24px minmax(0,1fr) minmax(80px,auto) minmax(80px,auto) minmax(100px,auto);padding:11px 2px;font-size:.9375rem}
+.rv-table .hx-th{font-size:.75rem;padding:10px 2px 8px}
+.rv-table .hx-th>span:nth-child(2){text-align:start}
+.rv-table .rv-row:not(.hx-th):nth-child(even){background:color-mix(in srgb,var(--fill) 45%,transparent)}
+.rv-table .rv-foot{border-bottom:0;font-weight:700;font-size:1rem}
+.rv-table .rv-foot>span:nth-child(2){font-weight:600;color:var(--ink-soft)}
+@media (max-width:640px){
+  .rv-table .rv-row{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+  .rv-table .rv-row>.hx-num,.rv-table .hx-th{display:none}
+  .rv-table .rv-row>.hx-item{grid-column:1;font-weight:500}
+  .rv-table .rv-row>span:nth-child(3){grid-column:1;grid-row:2;text-align:start;font-size:.8125rem;color:var(--ink-soft)}
+  .rv-table .rv-row>span:nth-child(4){grid-column:1;grid-row:2;justify-self:end;margin-inline-end:-2px;font-size:.8125rem;visibility:hidden}
+  .rv-table .rv-row>span:nth-child(5){grid-column:2;grid-row:1/3;align-self:center}
+  .rv-table .rv-foot>span:nth-child(3),.rv-table .rv-foot>span:nth-child(4){display:none}
+}
+.rv-time{padding:14px 20px}
+.rv-time ol{list-style:none;margin:0;padding:0}
+.rv-time li{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding-inline-start:22px}
+.rv-time li>i{position:absolute;inset-inline-start:4px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--accent)}
+.rv-time li:not(:last-child)>i::after{content:"";position:absolute;left:3.5px;top:12px;width:2px;height:34px;background:color-mix(in srgb,var(--accent) 25%,transparent)}
+.rv-step{min-width:120px;color:var(--ink-soft);font-size:.875rem}
+.rv-when{font-weight:600;font-size:.9375rem}
+.rv-mode{margin:8px 0 0;font-size:.8125rem;color:var(--ink-soft)}
+.rv-time li .who-badge,.rv-time li .action-who,.rv-time li>:last-child:not(.rv-when){flex:none;white-space:nowrap}
+.rv-when{white-space:nowrap}
+@media (max-width:640px){.rv-step{min-width:96px}.rv-time li{gap:10px}}
+/* Long names in the receipt History box wrap under the time and never leave the card. */
+.rv-time li{flex-wrap:wrap;row-gap:4px;padding-block:6px}
+.rv-time li .who-badge{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal}
+.rv-time li .who-badge .who-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1836,15 +1836,17 @@ function openSelPop(sel, {followAnchor=false} = {}){
   const opts = [...sel.options].filter(o=>!o.hidden).map(o=>({value:o.value, label:o.textContent, on:o.selected}));
   const pop = document.createElement('div');
   pop.className = 'sel-pop'; pop.setAttribute('role', 'listbox');
-  pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span dir="auto">${esc(o.label)}</span>${o.on ? ICON_CHECK : ''}</button>`).join('');
+  pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span class="sel-pop-tick" aria-hidden="true">${o.on ? ICON_CHECK : ''}</span><span dir="auto">${esc(o.label)}</span></button>`).join('');
   document.body.appendChild(pop);
   const position = () => {
     // Wide enough for the longest option on one line (a chosen "App and Telegram" never wraps).
     pop.style.width = 'max-content';
-    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width, 200, Math.ceil(pop.offsetWidth) + 2)), h = pop.offsetHeight;
+    const r = btn.getBoundingClientRect(), w = Math.min(innerWidth - 16, Math.max(r.width, 160, Math.ceil(pop.offsetWidth) + 2)), h = pop.offsetHeight;
     const below = innerHeight - r.bottom > h + 12;
     pop.style.width = w + 'px';
-    pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    // Lined up with the button's start edge, like a Mac menu (its end edge in Kurdish and Arabic).
+    const rtl = getComputedStyle(btn).direction === 'rtl';
+    pop.style.left = Math.max(8, Math.min(rtl ? r.right - w : r.left, innerWidth - w - 8)) + 'px';
     pop.style.top = (below ? Math.max(8,r.bottom + 6) : Math.max(8,Math.min(innerHeight - h - 8,r.top - h - 6))) + 'px';
     pop.style.transformOrigin = below ? '50% 0' : '50% 100%';
     pop.classList.toggle('up', !below);
@@ -3680,7 +3682,7 @@ function attachHistoryEvents(){
   if(state.views.includes('receipts') && state.histMode === 'receipts') return attachReceiptHistory();
   if(state.views.includes('transfers') && state.histMode === 'transfers') return attachTransferHistory();
   document.getElementById('reportOpen')?.addEventListener('click', e=>openReportSheet(e.currentTarget));
-  document.getElementById('monthsBtn')?.addEventListener('click', openMonthsSheet);
+  document.getElementById('monthsBtn')?.addEventListener('click', ()=>openMonthsSheet('list'));
   document.getElementById('ricoOrdersBtn')?.addEventListener('click', e=>withBusy(e.currentTarget, openRicoOrdersSheet));
   document.querySelectorAll('[data-undohist]').forEach(b=>b.onclick=()=>withBusy(b, ()=>undoOrder(b.dataset.undohist)));
   document.querySelectorAll('[data-reorderhist]').forEach(b=>b.onclick=()=>{
@@ -4831,7 +4833,7 @@ function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
   // Everyday choices first (notifications, ordering, sounds, look), then Rico the helper (Rozh), then
   // help and privacy. Rico the chat assistant has his own settings in his tab.
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${renderFeatureSettings()}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){
@@ -5037,4 +5039,31 @@ boot();
   };
   document.addEventListener('touchend', end);
   document.addEventListener('touchcancel', end);
+})();
+
+/* Page title strip (Rozh's glass pick 2, 2026-12-16): when the large title scrolls up out of sight, a small
+   glass pill with the same title appears at the top; a tap on it scrolls back to the top. */
+(function lgTitle(){
+  let el = null, raf = 0;
+  const check = ()=>{
+    raf = 0;
+    const h1 = document.querySelector('#app .page-heading h1');
+    if(!el){ el = document.createElement('button'); el.type = 'button'; el.className = 'lg-title'; el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
+      el.onclick = ()=>scrollBox().scrollTo({top:0, behavior:reducedMotion() ? 'auto' : 'smooth'}); document.body.appendChild(el); }
+    const busy = document.querySelector('.sel-sheet:not(.out), .modal-overlay, #reportFull, .rico-ghost');
+    if(!h1 || busy || state.view === 'assistant'){ el.classList.remove('on'); return; }
+    const r = h1.getBoundingClientRect(), content = (document.querySelector('.content') || document.body).getBoundingClientRect();
+    const rtl = document.documentElement.dir === 'rtl';
+    const left = Math.round((rtl ? innerWidth - content.right : content.left) + 16), bar = document.querySelector('.topbar-actions')?.getBoundingClientRect();
+    el.style.setProperty('--lg-left', left + 'px');
+    // Never runs into the top bar pill: as wide as the space next to it.
+    el.style.maxWidth = bar?.width ? Math.max(80, Math.min(360, (rtl ? innerWidth - bar.right : bar.left) - left - 10)) + 'px' : '';
+    if(el.textContent !== h1.textContent) el.textContent = h1.textContent;
+    el.classList.toggle('on', r.bottom < 20);
+  };
+  const soon = ()=>{ if(!raf) raf = requestAnimationFrame(check); };
+  document.addEventListener('scroll', soon, true);
+  addEventListener('resize', soon);
+  new MutationObserver(soon).observe(document.documentElement, {childList:true, subtree:false});
+  document.addEventListener('DOMContentLoaded', ()=>{ const app = document.getElementById('app'); if(app) new MutationObserver(soon).observe(app, {childList:true}); soon(); });
 })();

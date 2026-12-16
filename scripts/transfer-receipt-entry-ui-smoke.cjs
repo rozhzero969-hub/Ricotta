@@ -413,7 +413,7 @@ async function run(){
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
     await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
-    await page.locator('[data-tf-session="0"]').click();
+    await page.locator('[data-tf-end-session]').click();await answerSession(page);
     assert.match(await page.locator('#tfSmartDate').innerText(),/Today/);
     await page.locator('#tfTo').fill('Kitchen');
     await page.locator('#tfTo').press('Enter');await answerSession(page);
@@ -442,7 +442,11 @@ async function run(){
     await entry.fill('');
     await page.locator('#tfPaper [data-tp-hide]').click();
     await page.locator('#tfPaper').waitFor({state:'hidden'});
+    // Written pages is off on a phone (Rozh, 2026-12-16); a tablet still has it.
     await page.setViewportSize({width:390,height:720});
+    assert.equal(await page.locator('[data-tp-open]').isVisible(),false,'no Written pages on a phone');
+    assert.equal(await page.locator('#tfPaper').isVisible(),false,'no written page dock on a phone');
+    await page.setViewportSize({width:768,height:900});
     await page.locator('[data-tp-open]').click();
     const sheet = page.locator('.tp-sheet');
     assert.equal(await sheet.locator('.tp-zone').first().locator('b').textContent(), 'Kitchen');

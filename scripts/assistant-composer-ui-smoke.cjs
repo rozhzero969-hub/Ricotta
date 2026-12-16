@@ -112,7 +112,9 @@ async function verifyShift(page){
   // The shift tools speak the person's language, so expected messages are looked up the same way.
   const T=label=>page.evaluate(x=>shiftText(x),label);
   await page.evaluate(()=>{state.views.push('recipes','transfers','stock','receipts'); state.suppliers=[{id:'s1',name:'Market'}];render();});
-  await page.locator('[data-shift-open]:visible').first().click();
+  // The Shift workspace opens from Rico's sidebar (its pill under the suggestions was removed, 2026-12-16).
+  const opener=page.locator('[data-side-shift]:visible, [data-shift-open]:visible').first();
+  if(await opener.count()) await opener.click(); else await page.evaluate(()=>openShiftWorkspace());
   const sheet=page.locator('.shift-sheet'), act=k=>sheet.locator('[data-act="'+k+'"]'), field=k=>sheet.locator('[name="'+k+'"]');
   const go=async i=>{await sheet.locator('[data-mode="'+i+'"]').click();await sheet.locator('output').waitFor({state:'attached'});};
   // Render a valid EAN-13 in the camera's pixel space and force the Safari fallback.

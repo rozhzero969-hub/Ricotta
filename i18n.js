@@ -3147,3 +3147,28 @@ Object.assign(T.ar, {
   rsReviewQ:'راجع وأرسل', rsReviewS:'اضغط على أي سطر لتغييره.', rsDelete:'احذف هذا الوصل',
   rsNext:'التالي', rsBack:'رجوع', rsStepOf:(a, b)=>`الخطوة ${a} من ${b}`
 });
+// History cards and By day (2026-12-16).
+Object.assign(T.en, {hxShowAll:n=>`Show all ${n}`, hxShowLess:'Show less', daySpent:'Received'});
+Object.assign(T.ku, {hxShowAll:n=>`هەموو ${n} پیشان بدە`, hxShowLess:'کەمتر پیشان بدە', daySpent:'وەرگیراو'});
+Object.assign(T.ar, {hxShowAll:n=>`عرض الكل (${n})`, hxShowLess:'عرض أقل', daySpent:'المستلم'});
+Object.assign(T.en, {roTest:'Test'}); Object.assign(T.ku, {roTest:'تاقیکردنەوە'}); Object.assign(T.ar, {roTest:'تجربة'});
+Object.assign(T.en, {rrMathOn:'Unit cost calculated'}); Object.assign(T.ku, {rrMathOn:'نرخی یەکە هەژمارکراو'}); Object.assign(T.ar, {rrMathOn:'سعر الوحدة محسوب'});
+Object.assign(T.en, {tfSessionQ:'Are these transfers for today or yesterday?', tfEndSession:'End session', tfSessionEnded:'Session ended. The next transfer asks again.'});
+Object.assign(T.ku, {tfSessionQ:'ئەم گواستنەوانە بۆ ئەمڕۆن یان دوێنێ؟', tfEndSession:'کۆتایی دانیشتن', tfSessionEnded:'دانیشتن کۆتایی هات. گواستنەوەی داهاتوو دووبارە دەپرسێت.'});
+Object.assign(T.ar, {tfSessionQ:'هل هذه التحويلات لليوم أم للأمس؟', tfEndSession:'إنهاء الجلسة', tfSessionEnded:'انتهت الجلسة. التحويل التالي سيسأل مرة أخرى.'});
+Object.assign(T.en, {rsSupUsual:'Usual', rsSupAll:n=>`All suppliers (${n})`, rsSupS:'Your usual suppliers are first, then everyone A to Z.', rsTakeS:'Hold the receipt flat in good light'});
+Object.assign(T.ku, {rsSupUsual:'ئاسایی', rsSupAll:n=>`هەموو دابینکەران (${n})`, rsSupS:'دابینکەرە ئاساییەکانت لە سەرەوەن، پاشان هەمووان بە ڕیزی ئەلفوبێ.', rsTakeS:'پسوولەکە ڕاست بگرە لە ڕووناکی باشدا'});
+Object.assign(T.ar, {rsSupUsual:'المعتادون', rsSupAll:n=>`كل المورّدين (${n})`, rsSupS:'مورّدوك المعتادون أولاً، ثم الجميع بالترتيب الأبجدي.', rsTakeS:'ضع الإيصال مسطحاً في إضاءة جيدة'});
+Object.assign(T.en, {rsExtrasQ:'Before the items', rsExtrasS:'Check the zone, currency and delivery fee, and whether to calculate the unit cost. They come from last time.', rsExtrasNext:'Next: items'});
+Object.assign(T.ku, {rsExtrasQ:'پێش کاڵاکان', rsExtrasS:'ناوچە، دراو و کرێی گەیاندن بپشکنە، و ئایا نرخی یەکە هەژمار بکرێت. لە جاری پێشووەوە دێن.', rsExtrasNext:'دواتر: کاڵاکان'});
+Object.assign(T.ar, {rsExtrasQ:'قبل المواد', rsExtrasS:'تحقق من المنطقة والعملة وأجرة التوصيل، وهل يُحسب سعر الوحدة. تأتي من المرة السابقة.', rsExtrasNext:'التالي: المواد'});
+Object.assign(T.en, {rrUndoneSend:'Undone. The receipt is back to change.'});
+Object.assign(T.ku, {rrUndoneSend:'گەڕێندرایەوە. پسوولەکە گەڕایەوە بۆ گۆڕین.'});
+Object.assign(T.ar, {rrUndoneSend:'تم التراجع. عاد الإيصال للتعديل.'});
+Object.assign(T.en, {rcOf:(a,b)=>`${a} of ${b}`}); Object.assign(T.ku, {rcOf:(a,b)=>`${a} لە ${b}`}); Object.assign(T.ar, {rcOf:(a,b)=>`${a} من ${b}`});
+Object.assign(T.en, {rrLineTotal:'Total', rvHistory:'History'});
+Object.assign(T.ku, {rrLineTotal:'کۆ', rvHistory:'مێژوو'});
+Object.assign(T.ar, {rrLineTotal:'المجموع', rvHistory:'السجل'});
+Object.assign(T.en, {rvItem:'Item', rvQty:'Amount', rvPrice:'Price each'});
+Object.assign(T.ku, {rvItem:'کاڵا', rvQty:'بڕ', rvPrice:'نرخی دانە'});
+Object.assign(T.ar, {rvItem:'المادة', rvQty:'الكمية', rvPrice:'سعر الوحدة'});
