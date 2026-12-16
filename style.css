@@ -7767,6 +7767,15 @@ html.dark{--xl-line:rgba(255,255,255,.12);--xl-head:rgba(255,255,255,.07);--xl-g
   .hx-table.xl>.hx-row>span{padding:8px 9px}
   .rv-items:has(.xl){padding:10px}
 }
+/* One set of columns for the whole table, so every line between cells runs straight from top to
+   bottom like a spreadsheet. Without subgrid each row sized its own number columns and the lines
+   moved a little from row to row. */
+@supports (grid-template-columns:subgrid){
+  .hx-table.xl{display:grid}
+  .hx-4 .hx-table.xl,.rv-table.xl{grid-template-columns:40px minmax(150px,1fr) minmax(96px,auto) minmax(100px,auto) minmax(112px,auto)}
+  .hx-3 .hx-table.xl,.tf-xl{grid-template-columns:40px minmax(150px,1fr) minmax(110px,auto)}
+  .hx-4 .hx-table.xl>.hx-row,.rv-table.xl>.hx-row,.hx-3 .hx-table.xl>.hx-row,.tf-xl>.hx-row{grid-column:1/-1;grid-template-columns:subgrid}
+}
 
 /* History cards: photos on their own row under the table, then Open receipt alone at the bottom. */
 .hx-pics{margin-top:12px}
