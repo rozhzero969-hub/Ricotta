@@ -60,9 +60,19 @@ async function run(){
       // Receipts opens on its list; New receipt opens the form.
       await page.locator('#rrNew').click();
       const card = page.locator('#rpCard');
-      await card.waitFor();
       const jpeg = await fs.readFile(path.resolve(__dirname, '../ricotta-map.jpg'));
       page.on('filechooser', fc=>fc.setFiles({name:'r.jpg', mimeType:'image/jpeg', buffer:jpeg}));
+      if(width === 390){
+        // Phones ask one question per screen: the photo first, then it moves on to the supplier by itself.
+        await page.locator('.rr-steps[data-step="photo"] [data-rs-pick]').click();
+        await page.locator('.rr-steps[data-step="supplier"]').waitFor();
+        assert.deepEqual(calls.at(-1),['put','/9j/']);
+        await page.locator('.rs-chip').filter({hasText:'Photo added'}).click();
+        await page.locator('.rr-steps[data-step="photo"] .rs-photo.has').waitFor();
+        await page.locator('[data-rs-next]').click();
+        await page.locator('.rr-steps[data-step="supplier"]').waitFor();
+      } else {
+      await card.waitFor();
       await card.locator('[data-rp-add]').click();
       await card.locator('.rp-on img').waitFor();
       assert.deepEqual(calls.at(-1),['put','/9j/']);
@@ -86,6 +96,7 @@ async function run(){
       await card.locator('[data-rp-add]').click();
       await page.waitForFunction(()=>rrFind(rr.id).paper && !document.querySelector('[data-rp-add]:disabled'));
       assert.equal(await card.locator('.rp-on img').count(),1);
+      }
       if(width === 1280){
         if(shot) await page.screenshot({path:shot + '/rp-on.png'});
         await card.locator('[data-rp-remove]').click();
@@ -131,7 +142,7 @@ async function run(){
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('Receipt photo UI PASS: direct add, replace, remove, fitted viewer, live sync, phone receipt camera');
+    console.log('Receipt photo UI PASS: direct add, replace, remove, fitted viewer, live sync, phone photo step, phone receipt camera');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(e=>{ console.error(e); process.exit(1); });

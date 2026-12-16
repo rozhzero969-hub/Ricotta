@@ -3113,3 +3113,37 @@ Object.assign(T.ar, {
   rcNoCamera:'تعذّر فتح الكاميرا هنا. اختر الصورة من الصور بدلاً من ذلك.', rcAddedTo:n=>'أضيفت إلى ' + n, rcReplace:n=>'لدى ' + n + ' صورة بالفعل. هل تستبدلها؟',
   rcFound:'تم العثور على الورقة', rcLoading:'جارٍ تحميل المسودات', rcReplaceBtn:'استبدال'
 });
+// Phones: a new receipt one question per screen; computers: the two-column form (2026-12-16).
+Object.assign(T.en, {
+  rsPhotoQ:'Got the paper receipt?', rsPhotoS:'Take a photo and Rico reads it with you. You can skip it.',
+  rsTake:'Take a photo', rsPick:'Choose from your photos', rsRetake:'Use another photo', rsContinue:'Continue', rsSkip:"Skip, I'll type it",
+  rsPhotoAdded:'Photo added', rsPhotoSkipped:'No photo',
+  rsSupQ:'Who is it from?', rsSupS:'Your usual suppliers are first.', rsNoSup:'No supplier with that name',
+  rsInvQ:'Invoice number?', rsInvS:n=> n ? `It's printed at the top of the ${n} receipt.` : "It's printed at the top of the receipt.", rsNoNumber:'No number', rsNoInvoice:'No invoice number',
+  rsItemsQ:'What came in?', rsItemsS:'Pick an item, then type the amount and price.', rsItemsNeed:'Add at least one item', rsItemsDone:v=>`Done · ${v}`,
+  rsExtrasQ:'Anything else on it?', rsExtrasS:'Most receipts need nothing here. Zone and currency come from last time.',
+  rsReviewQ:'Check and send', rsReviewS:'Tap any line to change it.', rsDelete:'Delete this receipt',
+  rsNext:'Next', rsBack:'Back', rsStepOf:(a, b)=>`Step ${a} of ${b}`
+});
+Object.assign(T.ku, {
+  rsPhotoQ:'پسوولە کاغەزییەکەت پێیە؟', rsPhotoS:'وێنەیەکی بگرە و ڕیکۆ لەگەڵت دەیخوێنێتەوە. دەتوانیت بیپەڕێنیت.',
+  rsTake:'وێنە بگرە', rsPick:'لە وێنەکانت هەڵبژێرە', rsRetake:'وێنەیەکی تر', rsContinue:'بەردەوام بە', rsSkip:'بیپەڕێنە، خۆم دەینووسم',
+  rsPhotoAdded:'وێنە زیادکرا', rsPhotoSkipped:'بێ وێنە',
+  rsSupQ:'لە کێوەیە؟', rsSupS:'دابینکەرە هەمیشەییەکانت لە سەرەوەن.', rsNoSup:'هیچ دابینکەرێک بەم ناوە نییە',
+  rsInvQ:'ژمارەی پسوولە؟', rsInvS:n=> n ? `لە سەرەوەی پسوولەی ${n} نووسراوە.` : 'لە سەرەوەی پسوولەکە نووسراوە.', rsNoNumber:'ژمارەی نییە', rsNoInvoice:'بێ ژمارەی پسوولە',
+  rsItemsQ:'چی هات؟', rsItemsS:'کاڵایەک هەڵبژێرە، پاشان بڕ و نرخ بنووسە.', rsItemsNeed:'لانیکەم کاڵایەک زیاد بکە', rsItemsDone:v=>`تەواو · ${v}`,
+  rsExtrasQ:'شتی تری لەسەرە؟', rsExtrasS:'زۆربەی پسوولەکان لێرە هیچیان ناوێت. ناوچە و دراو لە جاری پێشووەوە دێن.',
+  rsReviewQ:'بپشکنە و بینێرە', rsReviewS:'دەست لە هەر دێڕێک بدە بۆ گۆڕینی.', rsDelete:'ئەم پسوولەیە بسڕەوە',
+  rsNext:'دواتر', rsBack:'گەڕانەوە', rsStepOf:(a, b)=>`هەنگاوی ${a} لە ${b}`
+});
+Object.assign(T.ar, {
+  rsPhotoQ:'هل معك الوصل الورقي؟', rsPhotoS:'التقط صورة وسيقرؤها ريكو معك. يمكنك تخطيها.',
+  rsTake:'التقط صورة', rsPick:'اختر من صورك', rsRetake:'صورة أخرى', rsContinue:'متابعة', rsSkip:'تخطَّ، سأكتبه بنفسي',
+  rsPhotoAdded:'أضيفت الصورة', rsPhotoSkipped:'بدون صورة',
+  rsSupQ:'ممّن هو؟', rsSupS:'المورّدون المعتادون في الأعلى.', rsNoSup:'لا يوجد مورّد بهذا الاسم',
+  rsInvQ:'رقم الفاتورة؟', rsInvS:n=> n ? `مطبوع في أعلى وصل ${n}.` : 'مطبوع في أعلى الوصل.', rsNoNumber:'بدون رقم', rsNoInvoice:'بدون رقم فاتورة',
+  rsItemsQ:'ماذا وصل؟', rsItemsS:'اختر مادة، ثم اكتب الكمية والسعر.', rsItemsNeed:'أضف مادة واحدة على الأقل', rsItemsDone:v=>`تم · ${v}`,
+  rsExtrasQ:'هل عليه شيء آخر؟', rsExtrasS:'معظم الوصولات لا تحتاج شيئاً هنا. المنطقة والعملة من المرة السابقة.',
+  rsReviewQ:'راجع وأرسل', rsReviewS:'اضغط على أي سطر لتغييره.', rsDelete:'احذف هذا الوصل',
+  rsNext:'التالي', rsBack:'رجوع', rsStepOf:(a, b)=>`الخطوة ${a} من ${b}`
+});
