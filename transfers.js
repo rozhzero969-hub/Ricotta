@@ -982,11 +982,26 @@ function tfBindSmart(r, changed, go){
     slider?.querySelectorAll('[data-tf-session]').forEach(b=>b.setAttribute('aria-checked', String(b === button)));
     r.smartAdded = '';
     const box = slider?.closest('.tf-ask-old');
-    const done = ()=>{ tf.sessIn = true; changed(true); go('tfSmartEntry'); };
+    // The session line says the day at once; the form is redrawn when the fold ends, or straight away if
+    // she taps, types or moves to another box first (so nothing she starts is lost in the redraw).
+    const day = document.getElementById('tfSmartDate'); if(day) day.textContent = tfSmartDateText(r);
+    let finished = false, anim = null;
+    const stop = ()=>['pointerdown', 'keydown', 'focusin'].forEach(k=>document.removeEventListener(k, early, true));
+    const done = ()=>{ if(finished) return; finished = true; stop(); tf.sessIn = true; changed(true); go('tfSmartEntry'); };
+    // Something else touched first: no redraw now (it would drop that tap or box), only the slider goes.
+    const early = ev=>{
+      if(finished || box?.contains(ev.target)) return;
+      finished = true; stop(); anim?.cancel(); box?.remove(); tf.sessIn = true;
+      document.querySelector('.tf-edit.tf-asking')?.classList.remove('tf-asking');
+      const entry = document.getElementById('tfSmartEntry'); if(entry && r.from && r.to && r.from !== r.to) entry.disabled = false;
+      changed();
+    };
     if(!box || reducedMotion() || !box.animate) return done();
+    ['pointerdown', 'keydown', 'focusin'].forEach(k=>document.addEventListener(k, early, true));
     box.style.overflow = 'hidden';
-    box.animate([{opacity:1, height:box.offsetHeight + 'px'}, {opacity:0, height:'0px'}],
-      {duration:260, delay:320, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'}).finished.then(done, done);
+    anim = box.animate([{opacity:1, height:box.offsetHeight + 'px'}, {opacity:0, height:'0px'}],
+      {duration:260, delay:320, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'});
+    anim.finished.then(done, done);
   });
   document.querySelector('[data-tf-end-session]')?.addEventListener('click', ()=>{
     if(tfDateLocked()) return;
