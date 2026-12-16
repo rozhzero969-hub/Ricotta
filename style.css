@@ -804,7 +804,7 @@ html.rtl .hist-day{letter-spacing:0}
 .modal-overlay.closing{pointer-events:none;animation:fadeOut 180ms ease forwards}
 .modal-overlay.closing .modal-box{animation:sheetOut 180ms var(--ease) forwards}
 @keyframes sheetOut{to{transform:scale(.98);opacity:0}}
-.modal-msg{font-size:1.0625rem;font-weight:400;color:var(--ink);line-height:1.4;margin-bottom:18px;overflow-wrap:anywhere}
+.modal-msg{text-wrap:balance;font-size:1.0625rem;font-weight:400;color:var(--ink);line-height:1.4;margin-bottom:18px;overflow-wrap:anywhere}
 .modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding-top:6px}
 .modal-actions .btn{flex:1 1 120px;min-height:48px}
 .modal-box.modal-alert{max-width:320px;padding:22px 18px 18px;border-radius:34px;text-align:center;background:var(--menu);-webkit-backdrop-filter:var(--blur-strong);backdrop-filter:var(--blur-strong)}
@@ -7626,7 +7626,7 @@ html.mac-shell.see-through #app .rr-edit.rr-form2 .rr-sum{background:var(--card-
 .hx-soft{color:var(--ink-soft)}
 .hx-strong{font-weight:600}
 .hx-num{color:var(--ink-soft);font-variant-numeric:tabular-nums;font-size:.8125rem}
-.hx-cut:not(.hx-open)>.hx-row:nth-child(n+8){display:none}
+.hx-cut:not(.hx-all)>.hx-row:nth-child(n+8){display:none}
 .hx-more{align-self:flex-start;margin-top:8px;padding:6px 0;border:0;background:none;color:var(--accent-strong,var(--accent));font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
 .hx-foot{display:flex;align-items:center;gap:10px;margin-top:12px}
 .hx-gap{flex:1}
@@ -7641,11 +7641,6 @@ html.mac-shell.see-through #app .rr-edit.rr-form2 .rr-sum{background:var(--card-
 .hx-foot .rr-hist-photos .skel,.hx-foot .rr-hist-photos [class*=loading]{width:56px}
 @media (max-width:699px){
   .hist-card.hx{padding:16px 16px 12px}
-  .hx-4 .hx-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
-  .hx-4 .hx-th{display:none}
-  .hx-4 .hx-row>.hx-n:nth-child(2){grid-column:1;grid-row:2;text-align:start;color:var(--ink-soft);font-size:.8125rem}
-  .hx-4 .hx-row>.hx-soft{display:none}
-  .hx-4 .hx-row>.hx-strong{grid-column:2;grid-row:1/3;align-self:center}
 }
 
 /* ---------- History > By day, 2026-12-16 ---------- */
@@ -7657,8 +7652,9 @@ html.mac-shell.see-through #app .rr-edit.rr-form2 .rr-sum{background:var(--card-
 .day-tile small{font-size:.75rem;font-weight:600;color:var(--ink-soft)}
 .day-tile b{font-size:1.375rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .day-tile em{font-style:normal;font-size:.8125rem;color:var(--ink-soft)}
-.day-tile-big{background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.day-tile-big b{color:var(--accent-strong,var(--accent))}
+/* Received is grey like the tiles beside it, its amount in the normal text colour (Rozh, 2026-12-16). */
+.day-tile-big{background:var(--fill)}
+.day-tile-big b{color:var(--ink)}
 .day-card .day-sub{margin:18px 0 2px;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
 .day-rows{display:flex;flex-direction:column}
 .day-row{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 4px;border:0;border-bottom:.5px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer;border-radius:0}
@@ -7781,16 +7777,7 @@ html.dark .rr-math-tag{color:#A5A3FF;background:color-mix(in srgb,#5E5CE6 26%,tr
 .rr-form2 .rr-col-items .rr-math-on{margin:4px 20px 12px}
 
 /* ---------- Transfers on a phone, calmer (Rozh, 2026-12-16) ---------- */
-/* Today / Yesterday: a normal white switch; Yesterday keeps a warm colour on its word only. */
-.tf-slider{height:44px;padding:3px;border-radius:12px}
-.tf-slider .tf-knob{top:3px;bottom:3px;inset-inline-start:3px;width:calc(50% - 3px);border-radius:9px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
-.tf-slider.y .tf-knob{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
-html.dark .tf-slider .tf-knob,html.dark .tf-slider.y .tf-knob{background:#636366}
-.tf-slider .tf-session-day{font-size:.9375rem;font-weight:600;border-radius:9px}
-.tf-slider .tf-session-day[aria-checked=true]{color:var(--ink)}
-.tf-slider.y .tf-session-day[aria-checked=true]{color:#B25000}
-html.dark .tf-slider.y .tf-session-day[aria-checked=true]{color:#FF9F0A}
-.tf-slider-note{margin:6px 2px 10px;font-size:.8125rem}
+/* Today / Yesterday keeps its first design (Rozh, 2026-12-16): only the knob's slide and the fold are animated. */
 .tf-smart-status{font-size:.875rem;font-weight:600}
 .tf-smart-review li>.tf-never{color:var(--ink-soft);font-weight:500;padding-bottom:4px}
 .tf-adds{display:flex;gap:8px;flex-wrap:wrap}
@@ -8114,15 +8101,6 @@ html .modal-box.modal-pop .modal-actions .btn-danger{color:#FF3B30}
 .rv-table .rv-row:not(.hx-th):nth-child(even){background:color-mix(in srgb,var(--fill) 45%,transparent)}
 .rv-table .rv-foot{border-bottom:0;font-weight:700;font-size:1rem}
 .rv-table .rv-foot>span:nth-child(2){font-weight:600;color:var(--ink-soft)}
-@media (max-width:640px){
-  .rv-table .rv-row{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
-  .rv-table .rv-row>.hx-num,.rv-table .hx-th{display:none}
-  .rv-table .rv-row>.hx-item{grid-column:1;font-weight:500}
-  .rv-table .rv-row>span:nth-child(3){grid-column:1;grid-row:2;text-align:start;font-size:.8125rem;color:var(--ink-soft)}
-  .rv-table .rv-row>span:nth-child(4){grid-column:1;grid-row:2;justify-self:end;margin-inline-end:-2px;font-size:.8125rem;visibility:hidden}
-  .rv-table .rv-row>span:nth-child(5){grid-column:2;grid-row:1/3;align-self:center}
-  .rv-table .rv-foot>span:nth-child(3),.rv-table .rv-foot>span:nth-child(4){display:none}
-}
 .rv-time{padding:14px 20px}
 .rv-time ol{list-style:none;margin:0;padding:0}
 .rv-time li{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding-inline-start:22px}
@@ -8138,3 +8116,102 @@ html .modal-box.modal-pop .modal-actions .btn-danger{color:#FF3B30}
 .rv-time li{flex-wrap:wrap;row-gap:4px;padding-block:6px}
 .rv-time li .who-badge{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal}
 .rv-time li .who-badge .who-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- 2026-12-16.4 fixes (Rozh) ---------- */
+/* Item tables look like a spreadsheet: thin lines on every cell, a grey row-number column, a grey header
+   row, numbers on the right and a light outer frame. Receipt page, History cards and the transfer page. */
+:root{--xl-line:rgba(0,0,0,.1);--xl-head:#F3F3F5;--xl-gut:#F7F7F9}
+html.dark{--xl-line:rgba(255,255,255,.12);--xl-head:rgba(255,255,255,.07);--xl-gut:rgba(255,255,255,.04)}
+.hx-table.xl{display:flex;flex-direction:column;border:1px solid var(--xl-line);border-radius:10px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;background:var(--card-solid,var(--surface))}
+.hx-table.xl>.hx-row{gap:0;padding:0;align-items:stretch;border-bottom:1px solid var(--xl-line);font-size:.9375rem;background:none!important}
+.hx-table.xl>.hx-row:last-child{border-bottom:0}
+.hx-table.xl>.hx-row>span{padding:8px 10px;border-inline-end:1px solid var(--xl-line);min-width:0;display:flex;align-items:center}
+.hx-table.xl>.hx-row>span:last-child{border-inline-end:0}
+.hx-table.xl>.hx-row>.hx-n,.hx-table.xl>.hx-th>span:not(:first-child):not(:nth-child(2)){justify-content:flex-end;text-align:end}
+.hx-table.xl>.hx-row>span:first-child{justify-content:center;background:var(--xl-gut);color:var(--ink-soft);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.hx-table.xl>.hx-th{background:var(--xl-head)!important;font-size:.75rem;font-weight:600;color:var(--ink-soft);position:sticky;top:0}
+.hx-table.xl>.hx-th>span{padding-block:7px}
+.hx-table.xl>.hx-th>span:first-child{background:none}
+.hx-table.xl>.hx-row>.hx-item{overflow-wrap:anywhere}
+.hx-4 .hx-table.xl>.hx-row,.rv-table.xl>.hx-row{grid-template-columns:40px minmax(150px,1fr) minmax(96px,auto) minmax(100px,auto) minmax(112px,auto)}
+.hx-3 .hx-table.xl>.hx-row,.tf-xl>.hx-row{grid-template-columns:40px minmax(150px,1fr) minmax(110px,auto)}
+.rv-table.xl>.rv-foot{background:var(--xl-head)!important;font-weight:700}
+.rv-table.xl>.rv-foot>span:first-child{background:none}
+.rv-items:has(.xl){padding:12px}
+.hx-cut:not(.hx-all)>.hx-row:nth-child(n+8){display:none}
+@media (max-width:699px){
+  .hx-4 .hx-table.xl>.hx-row,.rv-table.xl>.hx-row{min-width:520px}
+  .hx-3 .hx-table.xl>.hx-row,.tf-xl>.hx-row{min-width:0}
+  .hx-table.xl>.hx-row>span{padding:8px 9px}
+  .rv-items:has(.xl){padding:10px}
+}
+
+/* History cards: photos on their own row under the table, then Open receipt alone at the bottom. */
+.hx-pics{margin-top:12px}
+.hx-pics .rr-hist-photos{flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:8px;margin:0;flex-wrap:wrap}
+.hx-pics .rr-hist-photos figure{width:56px;gap:4px}
+.hx-pics .rr-hist-photo{width:56px;height:70px;border-radius:10px;background:var(--fill)}
+.hx-pics .rr-hist-photo img{width:100%;height:100%;max-height:none;object-fit:cover;background:var(--fill)}
+.hx-pics .rr-hist-photos figcaption{font-size:.6875rem;font-weight:500;text-align:center;line-height:1.2}
+.rr-hist-photos[hidden],.hx-pics:has(>.rr-hist-photos[hidden]){display:none!important}
+.hx-foot{justify-content:flex-end}
+.hx-more{display:block}
+@media (max-width:699px){.hx-foot .hx-open{flex:1 1 auto;justify-content:center}}
+/* A photo that is still on its way: a soft grey tile, never an empty blob. */
+.hx-ph{display:block;width:56px;height:70px;border-radius:10px;background:var(--fill);animation:hxPh 1.4s ease-in-out infinite}
+.rr-photo.hx-ph{width:auto;height:auto;aspect-ratio:4/3;min-height:110px;border-radius:var(--r-photo,18px)}
+@keyframes hxPh{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.hx-ph{animation:none}}
+/* Long History lists scroll lighter: a card waits at about its real height until it is near the screen. */
+.hist-card.hx{contain-intrinsic-size:auto 300px}
+
+/* The floating bar (Total, Cancel, Keep as draft, Check, Send). */
+/* More see-through glass, still easy to read; Reduce Transparency keeps the solid fallback further up. */
+:root{--lq-bar:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.22));--lq-btn:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.12))}
+html.dark{--lq-bar:linear-gradient(180deg,rgba(64,64,70,.42),rgba(36,36,40,.26));--lq-btn:linear-gradient(180deg,rgba(70,70,76,.38),rgba(40,40,44,.22))}
+html .rr-edit .rr-sum .rr-sum-total{background:var(--lq-bar);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8)}
+html .rr-edit .rr-sum :is(.rr-cancel,.rr-keep){-webkit-backdrop-filter:blur(14px) saturate(1.8);backdrop-filter:blur(14px) saturate(1.8)}
+html .rr-edit .rr-sum .rr-sum-total :is(b,span,small){text-shadow:0 0 12px var(--bg)}
+html .rr-edit .rr-sum .rr-sum-acts{flex-wrap:wrap;justify-content:flex-end}
+html .rr-edit .rr-sum .rr-check-btn{display:inline-flex;align-items:center;gap:6px}
+html .rr-edit .rr-sum .rr-check-btn svg{width:18px;height:18px;flex:none}
+/* Computer: the bar sits under the items column only, so it never covers the Receipt photo card or its
+   Add photo button on the left. */
+@media (min-width:900px){
+  html .rr-edit.rr-form2:not(.tf-edit) .rr-sum{display:grid;grid-template-columns:minmax(260px,320px) auto minmax(0,1fr);column-gap:16px;align-items:center}
+  html .rr-edit.rr-form2:not(.tf-edit) .rr-sum .rr-sum-total{grid-column:2}
+  html .rr-edit.rr-form2:not(.tf-edit) .rr-sum .rr-sum-acts{grid-column:3}
+}
+@media (min-width:900px) and (max-width:1180px){html .rr-edit .rr-sum .rr-check-btn span{display:none}html .rr-edit .rr-sum .rr-check-btn{padding:0 15px}}
+/* Phone: the bar follows you too, just above the tab bar. Total, Cancel and Keep as draft share one row,
+   Send runs under them. */
+@media (max-width:959px){
+  html .rr-edit .rr-sum{bottom:calc(86px + var(--safe-bottom,0px))}
+  .content:has(.rr-edit .rr-sum){padding-bottom:calc(96px + var(--safe-bottom,0px))}
+}
+@media (max-width:699px){
+  html .rr-edit .rr-sum{gap:8px;flex-wrap:wrap;justify-content:stretch}
+  html .rr-edit .rr-sum .rr-sum-acts{display:contents!important}
+  html .rr-edit .rr-sum .rr-sum-total{flex:1 1 0;min-width:0;min-height:46px;padding:4px 14px;flex-direction:column;align-items:center;justify-content:center;gap:0}
+  html .rr-edit .rr-sum .rr-sum-total>span{display:none}
+  html .rr-edit .rr-sum .rr-sum-total b{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  html .rr-edit .rr-sum .rr-sum-total small{font-size:.6875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;flex-basis:auto}
+  html .rr-edit .rr-sum :is(.rr-cancel,.rr-keep){flex:0 0 auto;width:auto;height:46px;min-height:46px;padding:0 14px;font-size:.9375rem}
+  html .rr-edit .rr-sum .btn-primary{flex:1 1 100%;order:3;height:48px;min-height:48px}
+  html .rr-edit .rr-sum .rr-check-btn{display:none}
+}
+/* Transfers: the count and the route in the middle of one clean glass pill. */
+html .tf-edit .rr-sum .rr-sum-total{flex-direction:column;align-items:center;justify-content:center;gap:0;padding:5px 22px}
+html .tf-edit .rr-sum .rr-sum-total b{font-size:1.0625rem;line-height:1.2}
+html .tf-edit .rr-sum .rr-sum-total small{flex-basis:auto;text-align:center;font-size:.75rem;line-height:1.25;color:var(--ink-soft);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-transparency:reduce){
+  html :is(.rr-edit .rr-sum .rr-sum-total,.rr-edit .rr-sum .rr-cancel,.rr-edit .rr-sum .rr-keep){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html .rr-edit .rr-sum .rr-sum-total :is(b,span,small){text-shadow:none}
+}
+
+/* Rico shrinking into the small chat: its blur waits until it has landed (blur on a moving panel is what lagged). */
+html .rico-mini.rm-flying,html .rico-mini.rm-flying .rm-form{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html .rico-mini.rm-flying{background:var(--card-solid,var(--surface))!important;box-shadow:none!important}
+
+/* Lighter scrolling: the sticky search box and chip strip use a smaller blur. */
+html .list-search :is(.search-input,input),html .hist-switch{-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5)}

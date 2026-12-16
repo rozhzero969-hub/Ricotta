@@ -5044,7 +5044,10 @@ boot();
 /* Page title strip (Rozh's glass pick 2, 2026-12-16): when the large title scrolls up out of sight, a small
    glass pill with the same title appears at the top; a tap on it scrolls back to the top. */
 (function lgTitle(){
-  let el = null, raf = 0;
+  // Light on scroll (Rozh, 2026-12-16: "the new pages lag a bit when u scroll"): each frame reads two boxes
+  // and writes to the pill only when something changed, and the pill stays away when there is no room for
+  // it beside the top bar (on a phone it ran into the stats and Ask bar).
+  let el = null, raf = 0, last = '';
   const check = ()=>{
     raf = 0;
     const h1 = document.querySelector('#app .page-heading h1');
@@ -5052,14 +5055,20 @@ boot();
       el.onclick = ()=>scrollBox().scrollTo({top:0, behavior:reducedMotion() ? 'auto' : 'smooth'}); document.body.appendChild(el); }
     const busy = document.querySelector('.sel-sheet:not(.out), .modal-overlay, #reportFull, .rico-ghost');
     if(!h1 || busy || state.view === 'assistant'){ el.classList.remove('on'); return; }
-    const r = h1.getBoundingClientRect(), content = (document.querySelector('.content') || document.body).getBoundingClientRect();
+    const r = h1.getBoundingClientRect();
+    if(r.bottom >= 20){ el.classList.remove('on'); return; }
+    const content = (document.querySelector('.content') || document.body).getBoundingClientRect();
     const rtl = document.documentElement.dir === 'rtl';
     const left = Math.round((rtl ? innerWidth - content.right : content.left) + 16), bar = document.querySelector('.topbar-actions')?.getBoundingClientRect();
-    el.style.setProperty('--lg-left', left + 'px');
-    // Never runs into the top bar pill: as wide as the space next to it.
-    el.style.maxWidth = bar?.width ? Math.max(80, Math.min(360, (rtl ? innerWidth - bar.right : bar.left) - left - 10)) + 'px' : '';
-    if(el.textContent !== h1.textContent) el.textContent = h1.textContent;
-    el.classList.toggle('on', r.bottom < 20);
+    const room = bar?.width ? Math.min(360, Math.round((rtl ? innerWidth - bar.right : bar.left) - left - 10)) : 360;
+    const key = left + '|' + room + '|' + h1.textContent;
+    if(key !== last){
+      last = key;
+      el.style.setProperty('--lg-left', left + 'px');
+      el.style.maxWidth = room + 'px';
+      if(el.textContent !== h1.textContent) el.textContent = h1.textContent;
+    }
+    el.classList.toggle('on', room >= 96);
   };
   const soon = ()=>{ if(!raf) raf = requestAnimationFrame(check); };
   document.addEventListener('scroll', soon, true);

@@ -166,11 +166,13 @@ function attachCatalogSearch() {
       const counted=row=>!row.closest(isPhoneLayout()?'.data-table':'.table-list');
       const total=rows.filter(counted).length;
       let shown=0;
+      // One lookup table per search, not a scan of every item for every row (typing lagged on long lists).
+      const byId=new Map(state.items.map(i=>[i.id,i]));
       const scored=rows.map((row,index)=>{
-        const item=state.items.find(i=>i.id===row.dataset.edititem);
+        const item=row.dataset.edititem?byId.get(row.dataset.edititem):null;
         const fields=item?itemSearchFields(item):row.dataset.searchText||row.textContent;
         const score=globalThis.RicottaSearch.score(search.value,fields);
-        row.hidden=!Number.isFinite(score);if(!row.hidden && counted(row))shown++;
+        const hide=!Number.isFinite(score);if(row.hidden!==hide)row.hidden=hide;if(!hide && counted(row))shown++;
         if(!row.dataset.searchOrder)row.dataset.searchOrder=String(index+1);
         return {row,index:Number(row.dataset.searchOrder),score};
       });
@@ -178,7 +180,7 @@ function attachCatalogSearch() {
       document.getElementById('catalogSearchCount').textContent=search.value.trim()?`${t('searchMatches')}: ${shown} / ${total}`:'';
       let empty=document.getElementById('catalogSearchEmpty');
       if(!empty){empty=document.createElement('div');empty.id='catalogSearchEmpty';search.closest('.list-search').after(empty);}
-      empty.innerHTML=emptyState(t('catalogNoResults'));empty.hidden=state.view==='record' || shown>0 || !search.value.trim();
+      if(!empty.firstChild)empty.innerHTML=emptyState(t('catalogNoResults'));empty.hidden=state.view==='record' || shown>0 || !search.value.trim();
       document.getElementById('catalogSearchClear').hidden=!search.value;
       if(state.view==='history')document.querySelectorAll('.hist-day').forEach(h=>h.hidden=!!search.value.trim());
     };
