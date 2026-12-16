@@ -3042,7 +3042,7 @@ Object.assign(T.en, {
   rpCamera:'Photograph a draft', rpNoDraft:'Choose a supplier on your computer first.', rpChanged:'Draft changed. Check the receipt and take the photo again.', rpUpdated:'Photo updated',
   rpTitle:'Receipt photo', rpAdd:'Add photo', rpChange:'Change', rpRemove:'Remove', rpUse:'Use this', rpSwap:'Use instead', rpDelete:'Delete photo', rpOpen:'Open the photo',
   rpOnReceipt:'On this receipt', rpRicoAdds:'Rico adds it to the receipt in Ricotta Restaurant for the accountant.', rpNew:'New',
-  rpWaiting:n=>n === 1 ? '1 photo waiting' : n + ' photos waiting', rpHint:'On your phone, tap the camera in the top bar and choose this supplier. The photo will appear here.',
+  rpWaiting:n=>n === 1 ? '1 photo waiting' : n + ' photos waiting', rpHint:'On your phone, tap the scan button in the top bar and swipe to this supplier. The photo will appear here.',
   rpNow:'Just now', rpMin:m=>m + ' min ago', rpHour:h=>h + ' h ago', rpAdded:'Photo added to this receipt.', rpSentTray:'Photo saved. Open the receipt on your computer to add it.',
   rpFailed:'That photo could not be added.', rpFull:'Too many photos waiting. Delete some first.', rpGone:'That photo was already used or deleted.', rpDeleteAsk:'Delete this photo?',
 });
@@ -3050,7 +3050,7 @@ Object.assign(T.ku, {
   rpCamera:'وێنەی ڕەشنووس', rpNoDraft:'سەرەتا لە کۆمپیوتەر دابینکەر هەڵبژێرە.', rpChanged:'ڕەشنووس گۆڕا. پسوڵەکە بپشکنە و دووبارە وێنە بگرە.', rpUpdated:'وێنە نوێکرایەوە',
   rpTitle:'وێنەی پسوڵە', rpAdd:'زیادکردنی وێنە', rpChange:'گۆڕین', rpRemove:'لابردن', rpUse:'ئەمە بەکاربهێنە', rpSwap:'ئەمە دابنێ', rpDelete:'سڕینەوەی وێنە', rpOpen:'کردنەوەی وێنەکە',
   rpOnReceipt:'لەسەر ئەم پسوڵەیە', rpRicoAdds:'ڕیکۆ بۆ ژمێریار زیادی دەکات بۆ پسوڵەکە لە ریکۆتا ڕێستۆرانت.', rpNew:'نوێ',
-  rpWaiting:n=>n + ' وێنە چاوەڕێن', rpHint:'لە مۆبایلەکەت کامێرای سەرەوە دابگرە و ئەم دابینکەرە هەڵبژێرە. وێنەکە لێرە دەردەکەوێت.',
+  rpWaiting:n=>n + ' وێنە چاوەڕێن', rpHint:'لە مۆبایلەکەت دوگمەی سکان لە سەرەوە دابگرە و بۆ ئەم دابینکەرە بخشێنە. وێنەکە لێرە دەردەکەوێت.',
   rpNow:'ئێستا', rpMin:m=>m + ' خولەک لەمەوبەر', rpHour:h=>h + ' کاتژمێر لەمەوبەر', rpAdded:'وێنەکە زیادکرا بۆ ئەم پسوڵەیە.', rpSentTray:'وێنەکە پاشەکەوت کرا. پسوڵەکە لە کۆمپیوتەرەکەت بکەرەوە بۆ زیادکردنی.',
   rpFailed:'ئەو وێنەیە زیاد نەکرا.', rpFull:'وێنەی چاوەڕێکراو زۆرن. سەرەتا هەندێکیان بسڕەوە.', rpGone:'ئەو وێنەیە پێشتر بەکارهات یان سڕایەوە.', rpDeleteAsk:'ئەم وێنەیە بسڕدرێتەوە؟',
 });
@@ -3058,7 +3058,7 @@ Object.assign(T.ar, {
   rpCamera:'تصوير مسودة', rpNoDraft:'اختر مورّداً على الكمبيوتر أولاً.', rpChanged:'تغيّرت المسودة. تحقق من الفاتورة والتقط الصورة مجدداً.', rpUpdated:'تم تحديث الصورة',
   rpTitle:'صورة الفاتورة', rpAdd:'إضافة صورة', rpChange:'تغيير', rpRemove:'إزالة', rpUse:'استخدم هذه', rpSwap:'استخدمها بدلًا', rpDelete:'حذف الصورة', rpOpen:'فتح الصورة',
   rpOnReceipt:'على هذه الفاتورة', rpRicoAdds:'يضيفها ريكو إلى الفاتورة في ريكوتا ريستورانت للمحاسب.', rpNew:'جديدة',
-  rpWaiting:n=>n === 1 ? 'صورة واحدة بالانتظار' : n + ' صور بالانتظار', rpHint:'على هاتفك، اضغط على الكاميرا في الشريط العلوي واختر هذا المورّد. ستظهر الصورة هنا.',
+  rpWaiting:n=>n === 1 ? 'صورة واحدة بالانتظار' : n + ' صور بالانتظار', rpHint:'على هاتفك، اضغط زر المسح في الشريط العلوي واسحب إلى هذا المورّد. ستظهر الصورة هنا.',
   rpNow:'الآن', rpMin:m=>'قبل ' + m + ' دقيقة', rpHour:h=>'قبل ' + h + ' ساعة', rpAdded:'أُضيفت الصورة إلى هذه الفاتورة.', rpSentTray:'حُفظت الصورة. افتح الفاتورة على حاسوبك لإضافتها.',
   rpFailed:'تعذرت إضافة هذه الصورة.', rpFull:'صور كثيرة بالانتظار. احذف بعضها أولًا.', rpGone:'هذه الصورة استُخدمت أو حُذفت.', rpDeleteAsk:'حذف هذه الصورة؟',
 });
@@ -3085,3 +3085,31 @@ Object.assign(T.ar, {
 Object.assign(T.en, {feat_recipeInfo:'Price details on photos', feat_recipeInfo_hint:'Cost, price and profit on a glass panel over each recipe photo.', recipeInfo_hover:'When pointed at', recipeInfo_always:'Always'});
 Object.assign(T.ku, {feat_recipeInfo:'وردەکاری نرخ لەسەر وێنەکان', feat_recipeInfo_hint:'تێچوو، نرخ و قازانج لەسەر پەنجەرەیەکی شووشەیی لەسەر وێنەی هەر ڕێسیپییەک.', recipeInfo_hover:'کاتێک ماوسی لەسەرە', recipeInfo_always:'هەمیشە'});
 Object.assign(T.ar, {feat_recipeInfo:'تفاصيل السعر على الصور', feat_recipeInfo_hint:'التكلفة والسعر والربح على لوح زجاجي فوق صورة كل وصفة.', recipeInfo_hover:'عند تمرير المؤشر', recipeInfo_always:'دائمًا'});
+/* Receipts list (Rozh's pick A with the B switch) and the receipt camera (round 4 A), 2026-12-16. */
+Object.assign(T.en, {
+  rrSegNeeds:'Needs you', rrSegWay:'On the way', rrSegDone:'Done', rrSegLabel:'Receipts by status',
+  rrNoNeeds:'Nothing needs you right now.', rrNoWay:'Nothing is on its way to Rico.', rrNewHint:'Press N to start a new receipt.',
+  rrFormNew:'New receipt',
+  rcTitle:'Receipt camera', rcClose:'Close the camera', rcShutter:'Take the photo', rcLibrary:'Choose from Photos', rcTorch:'Light',
+  rcModes:'Drafts', rcNoDrafts:'No drafts yet', rcNoDraftsHint:'Start a receipt and pick its supplier. It shows up here.', rcNoDraftsMode:'NO DRAFTS',
+  rcNoCamera:'The camera could not open here. Choose the photo from your Photos instead.', rcAddedTo:n=>'Added to ' + n, rcReplace:n=>n + ' already has a photo. Replace it?',
+  rcFound:'Paper found', rcLoading:'Loading drafts', rcReplaceBtn:'Replace'
+});
+Object.assign(T.ku, {
+  rrSegNeeds:'چاوەڕێی تۆیە', rrSegWay:'لە ڕێگادایە', rrSegDone:'تەواو', rrSegLabel:'وەسڵەکان بەپێی دۆخ',
+  rrNoNeeds:'ئێستا هیچ شتێک چاوەڕێی تۆ نییە.', rrNoWay:'هیچ وەسڵێک لە ڕێگای ریکۆدا نییە.', rrNewHint:'N دابگرە بۆ دەستپێکردنی پسوولەیەکی نوێ.',
+  rrFormNew:'پسوولەی نوێ',
+  rcTitle:'کامێرای پسوولە', rcClose:'داخستنی کامێرا', rcShutter:'وێنە بگرە', rcLibrary:'هەڵبژاردن لە وێنەکان', rcTorch:'ڕووناکی',
+  rcModes:'ڕەشنووسەکان', rcNoDrafts:'هێشتا ڕەشنووس نییە', rcNoDraftsHint:'پسوولەیەک دەست پێبکە و دابینکەرەکەی هەڵبژێرە. لێرە دەردەکەوێت.', rcNoDraftsMode:'ڕەشنووس نییە',
+  rcNoCamera:'کامێرا لێرە نەکرایەوە. وێنەکە لە وێنەکانت هەڵبژێرە.', rcAddedTo:n=>'زیاد کرا بۆ ' + n, rcReplace:n=>n + ' پێشتر وێنەی هەیە. بیگۆڕیت؟',
+  rcFound:'کاغەزەکە دۆزرایەوە', rcLoading:'ڕەشنووسەکان بار دەکرێن', rcReplaceBtn:'گۆڕین'
+});
+Object.assign(T.ar, {
+  rrSegNeeds:'بانتظارك', rrSegWay:'في الطريق', rrSegDone:'تم', rrSegLabel:'الإيصالات حسب الحالة',
+  rrNoNeeds:'لا شيء بانتظارك الآن.', rrNoWay:'لا يوجد إيصال في الطريق إلى ريكو.', rrNewHint:'اضغط N لبدء إيصال جديد.',
+  rrFormNew:'إيصال جديد',
+  rcTitle:'كاميرا الإيصالات', rcClose:'إغلاق الكاميرا', rcShutter:'التقط الصورة', rcLibrary:'اختر من الصور', rcTorch:'الإضاءة',
+  rcModes:'المسودات', rcNoDrafts:'لا توجد مسودات بعد', rcNoDraftsHint:'ابدأ إيصالاً واختر المورّد. سيظهر هنا.', rcNoDraftsMode:'لا مسودات',
+  rcNoCamera:'تعذّر فتح الكاميرا هنا. اختر الصورة من الصور بدلاً من ذلك.', rcAddedTo:n=>'أضيفت إلى ' + n, rcReplace:n=>'لدى ' + n + ' صورة بالفعل. هل تستبدلها؟',
+  rcFound:'تم العثور على الورقة', rcLoading:'جارٍ تحميل المسودات', rcReplaceBtn:'استبدال'
+});

@@ -578,6 +578,8 @@ async function run(){
     assert.equal(await page.evaluate(()=>window.watchPlayerBeforeNavigation === document.getElementById('rrWatchFloating')),true,'navigation keeps the same player');
     await page.evaluate(()=>{ window.watchFramePaused = false; goView('receipts'); });
     await page.emulateMedia({reducedMotion:'reduce'});
+    // Receipts opens on its list; New receipt opens the form.
+    await page.locator('#rrNew').click();
     await page.locator('#rrItem0').focus();
     assert.equal(await page.locator('#rrWatchFloating img').isVisible(),true,'typing and switching screens keeps the floating viewer open');
     await page.locator('#rrWatchFloating [data-close-activity]').click();
