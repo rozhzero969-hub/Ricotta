@@ -2917,7 +2917,7 @@ Object.assign(T.ar, {
 /* Smart Transfer sessions and /skip (2026-12-15) */
 Object.assign(T.en, {
   tfSessionAsk:'Session date', tfSessionAskHint:'This date applies to every transfer in this session.',
-  tfSessionToday:'Today', tfSessionYesterday:'Yesterday',
+  tfPickDayFirst:'Pick today or yesterday first.', tfSessionToday:'Today', tfSessionYesterday:'Yesterday',
   tfCommand_skip:'Nothing for this zone today: go to the next zone without sending.',
   tfCommand_yesterday:'Use yesterday for this session. Tap the date to change it.',
   tfSkipped:(a,b)=>a+' skipped. Next: '+b, tfSkipHasItems:'This zone has items. Send or draft them, or remove them, before skipping.',
@@ -2925,7 +2925,7 @@ Object.assign(T.en, {
 });
 Object.assign(T.ku, {
   tfSessionAsk:'بەرواری دانیشتن', tfSessionAskHint:'ئەم بەروارە بۆ هەموو گواستنەوەکانی ئەم دانیشتنەیە.',
-  tfSessionToday:'ئەمڕۆ', tfSessionYesterday:'دوێنێ',
+  tfPickDayFirst:'سەرەتا ئەمڕۆ یان دوێنێ هەڵبژێرە.', tfSessionToday:'ئەمڕۆ', tfSessionYesterday:'دوێنێ',
   tfCommand_skip:'ئەمڕۆ هیچ بۆ ئەم ناوچەیە نییە: بێ ناردن بڕۆ بۆ ناوچەی دواتر.',
   tfCommand_yesterday:'دوێنێ بۆ ئەم دانیشتنە بەکاربهێنە. بۆ گۆڕین بەروارەکە دابگرە.',
   tfSkipped:(a,b)=>a+' تێپەڕێنرا. دواتر: '+b, tfSkipHasItems:'ئەم ناوچەیە کاڵای تێدایە. پێش تێپەڕاندن بیاننێرە، ڕەشنووسیان بکە، یان لایانبە.',
@@ -2933,7 +2933,7 @@ Object.assign(T.ku, {
 });
 Object.assign(T.ar, {
   tfSessionAsk:'تاريخ الجلسة', tfSessionAskHint:'ينطبق هذا التاريخ على كل التحويلات في هذه الجلسة.',
-  tfSessionToday:'اليوم', tfSessionYesterday:'أمس',
+  tfPickDayFirst:'اختر اليوم أو أمس أولاً.', tfSessionToday:'اليوم', tfSessionYesterday:'أمس',
   tfCommand_skip:'لا شيء لهذه المنطقة اليوم: انتقل إلى المنطقة التالية دون إرسال.',
   tfCommand_yesterday:'استخدم تاريخ أمس لهذه الجلسة. اضغط على التاريخ لتغييره.',
   tfSkipped:(a,b)=>'تم تخطي '+a+'. التالي: '+b, tfSkipHasItems:'في هذه المنطقة مواد. أرسلها أو احفظها كمسودة أو احذفها قبل التخطي.',

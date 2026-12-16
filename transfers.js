@@ -1351,6 +1351,12 @@ async function tfSend(r, keepForm = false){
 }
 async function tfSendNow(r, keepForm, gen){
   if(tfUnfinishedSmart(r)) return false;
+  // After End session nothing goes, a keyboard shortcut included, until today or yesterday is picked.
+  if(tf.mustAsk && tf.smartMode && !tfSessionAsked()){
+    toast(t('tfPickDayFirst'), 'warn');
+    document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
+    return false;
+  }
   const reviewDay = tfToday();
   const before = r.lines.length;
   r.lines = r.lines.filter(l=>l.item || l.qty);
