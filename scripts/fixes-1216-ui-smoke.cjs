@@ -44,7 +44,10 @@ async function run(){
   await fs.mkdir(shots, {recursive:true});
   const {receipt, transfer} = fixtures();
   const browser = await chromium.launch();
-  const missed = [];
+  const missed = [], small = [];
+  // On a branch in GitHub Actions the pictures are also printed (small JPEGs, base64) so a session that
+  // can read the job log but not download artifacts can still show them before a merge. Never on main.
+  const printShots = !!process.env.GITHUB_ACTIONS && process.env.GITHUB_REF_NAME !== 'main';
   try {
     for(const [width, scheme, lang] of [[1280, 'light', 'en'], [1280, 'dark', 'en'], [390, 'light', 'en'], [390, 'dark', 'en'], [390, 'light', 'ku']]){
       const name = `${width === 390 ? 'phone' : 'computer'}-${scheme}${lang === 'en' ? '' : '-' + lang}`;
@@ -80,13 +83,19 @@ async function run(){
         try { await fn(); }
         catch(e){ missed.push(`${what}-${name}: ${String(e.message || e).split('\n')[0]}`); }
       };
-      const save = (locator, what)=>locator.screenshot({path:path.join(shots, `${what}-${name}.png`), animations:'disabled'});
-      const screen = what=>page.screenshot({path:path.join(shots, `${what}-${name}.png`), animations:'disabled'});
+      const keep = async (target, what)=>{
+        await target.screenshot({path:path.join(shots, `${what}-${name}.png`), animations:'disabled'});
+        if(printShots) small.push([`${what}-${name}`, (await target.screenshot({type:'jpeg', quality:60, scale:'css', animations:'disabled'})).toString('base64')]);
+      };
+      const save = (locator, what)=>keep(locator, what);
+      const screen = what=>keep(page, what);
+      // History: a mode change while already on History needs a redraw (goView ignores the same view).
+      const history = mode=>page.evaluate(mode=>{ state.histMode = mode; if(state.view === 'history') render(); else goView('history'); }, mode);
       await page.evaluate(()=>goView('receipts'));
       await page.waitForTimeout(300);
       // History > Receipts: a 16-item card, then the same card after Show all.
       await shot('history-receipt', async ()=>{
-        await page.evaluate(()=>{ state.histMode = 'receipts'; goView('history'); });
+        await history('receipts');
         const card = page.locator('.hist-card.rr-hist').first();
         await card.waitFor();
         await save(card, 'history-receipt');
@@ -97,13 +106,13 @@ async function run(){
         await save(card, 'history-receipt-all');
       });
       await shot('history-transfer', async ()=>{
-        await page.evaluate(()=>{ state.histMode = 'transfers'; goView('history'); });
+        await history('transfers');
         const card = page.locator('.hist-card.rr-hist').first();
         await card.waitFor();
         await save(card, 'history-transfer');
       });
       await shot('by-day', async ()=>{
-        await page.evaluate(()=>{ state.histMode = 'days'; goView('history'); });
+        await history('days');
         const card = page.locator('.day-card').first();
         await card.waitFor();
         await save(card, 'by-day');
@@ -116,7 +125,11 @@ async function run(){
         await save(table, 'receipt-page-items');
       });
       await shot('transfer-page', async ()=>{
-        await page.evaluate(id=>{ goView('transfers'); tfOpen(id); }, transfer.id);
+        await page.evaluate(()=>goView('transfers'));
+        await page.locator('.tf-edit, .rr-page').first().waitFor();
+        await page.waitForTimeout(500);   // the transfers list loads, then redraws
+        await page.evaluate(id=>tfOpen(id), transfer.id);
+        await page.waitForTimeout(300);
         const table = page.locator('.rv-items').first();
         await table.waitFor();
         await save(table, 'transfer-page-items');
@@ -153,6 +166,7 @@ async function run(){
     server.close();
   }
   if(missed.length) console.log('pictures not taken:\n' + missed.join('\n'));
+  for(const [what, b64] of small) for(let i = 0, n = Math.ceil(b64.length / 30000); i < n; i++) console.log(`SHOT ${what} ${i + 1}/${n} ${b64.slice(i * 30000, (i + 1) * 30000)}`);
   console.log('2026-12-16.4 fixes ui smoke ok');
 }
 run().catch(e=>{ console.error(e); process.exit(1); });
