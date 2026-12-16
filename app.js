@@ -2267,7 +2267,7 @@ function renderTopbar(){
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
       ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
-      ${canOpen('receipts') ? `<button type="button" id="rpCamera" aria-label="${esc(t('rpCamera'))}" aria-haspopup="dialog">${ICON_CAMERA}</button>` : ''}
+      ${canOpen('receipts') && typeof rcButtonHtml === 'function' ? rcButtonHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>

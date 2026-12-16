@@ -57,6 +57,8 @@ async function run(){
       await page.goto(origin);
       await page.locator('#splash').waitFor({state:'detached'});
       await page.evaluate(()=>goView('receipts'));
+      // Receipts opens on its list; New receipt opens the form.
+      await page.locator('#rrNew').click();
       const card = page.locator('#rpCard');
       await card.waitFor();
       const jpeg = await fs.readFile(path.resolve(__dirname, '../ricotta-map.jpg'));
@@ -108,23 +110,28 @@ async function run(){
 
       } else {
         if(shot)await page.locator('.toast.show').first().waitFor({state:'hidden'});
+        // The receipt camera: drafts are its modes. With no live camera here, the shutter opens the phone's own camera.
         await page.locator('#rpCamera').click();
-        const entry=page.getByRole('button',{name:/Golden Bread/});
+        const entry=page.locator('.rc-cam [data-rc-mode]').filter({hasText:/Golden Bread/i});
         await entry.waitFor();
+        assert.equal(await entry.getAttribute('aria-selected'),'true');
+        assert.equal(await page.locator('.rc-tag').innerText(),'GOLDEN BREAD · #451');
         if(shot){await page.waitForTimeout(500);await page.screenshot({path:shot+'/photo-menu.png'});}
         const picking=page.waitForEvent('filechooser');
         const uploading=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/33333333-3333-4333-8333-333333333333/paper')).catch(()=>null);
-        await entry.click();
+        await page.locator('[data-rc-shoot]').click();
         assert.equal(await (await picking).element().getAttribute('capture'),'environment');
         assert.ok(await uploading,JSON.stringify({calls,errors,target}));
-        await page.locator('.toast').filter({hasText:'Golden Bread'}).waitFor();
+        await page.locator('.rc-pill').filter({hasText:'Golden Bread'}).waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('.rc-cam').waitFor({state:'detached'});
         assert.equal(target.invoice,'451');
         assert.equal(target.supplier,'Golden Bread');
       }
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('Receipt photo UI PASS: direct add, replace, remove, fitted viewer, live sync, phone draft camera');
+    console.log('Receipt photo UI PASS: direct add, replace, remove, fitted viewer, live sync, phone receipt camera');
   } finally { await browser.close(); server.close(); }
 }
 run().catch(e=>{ console.error(e); process.exit(1); });

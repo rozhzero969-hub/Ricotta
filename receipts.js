@@ -987,6 +987,7 @@ function rrStatusLine(r){
   return actionMeta(base, r.by);
 }
 function attachReceiptsEvents(){
+  rcButtonSync();
   if(rr.page === 'view') return attachReceiptView();
   document.querySelectorAll('[data-rr-open]').forEach(b=>b.onclick = ()=>rrOpen(b.dataset.rrOpen));
   attachRrFilters();
@@ -1254,7 +1255,7 @@ function renderReceiptEdit(){
   }).join('');
   // On a phone the photo comes first: that is where the photo is taken (Rozh, 2026-12-15).
   const paperFirst = matchMedia('(max-width:699px)').matches;
-  return `<div class="rr-page rr-edit">${rrBackBar(r.supplier || t('rrFormNew'))}${rrDockSlot()}
+  return `<div class="rr-page rr-edit">${rrBackBar(r.supplier || t('rrFormNew'))}${rrRicoBar(rr.data.helper, rr.copyAt)}
     ${paperFirst ? rrPaperCard(r) : ''}
     <section class="rr-card${rrQa() ? ` qa-box rr-qa-details${rrQaDetailsDone(r, cat) ? ' done' : ''}` : ''}">${rrQa() ? qaSum(rrQaDetailsSum(r), t('rrDetails')) : ''}<h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
       <div class="rr-grid">
@@ -2285,4 +2286,274 @@ function qaBind(root, isDone, sum){
       }, 0);
     });
   });
+}
+
+/* ---------- The receipt camera (Rozh's pick: round 4, option A, 2026-12-16) ----------
+   The scan-corners button in the top bar opens the camera at once, dark like the iPhone camera. Where
+   the iPhone lists PHOTO, VIDEO, PORTRAIT, it lists the receipt drafts: swipe (or tap) to the supplier,
+   and the yellow label at the top says where the photo goes. When the paper is in sight it gets a
+   yellow outline. The white shutter takes the photo; it flies to the thumbnail bottom left and a small
+   pill says which draft got it. A draft that already has its photo carries a small tick, and taking
+   another one asks first. With no drafts the shutter is off and says why. Where the live camera
+   can't open (no permission, an old browser) the shutter opens the phone's own camera instead. */
+const ICON_SCAN = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/></svg>`;
+const RC_X = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+const RC_BOLT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>`;
+const RC_PHOTOS = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 15.5-4.8-4.8L6 19.5"/></svg>`;
+const RC_TICK = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
+/* The top-bar button: scan corners; a green line sweeps through it while a draft still needs its photo. */
+/* The sweep follows the drafts once they are loaded (the top bar is drawn before them). */
+function rcButtonSync(){
+  const b = document.getElementById('rpCamera'); if(!b || !rr.data) return;
+  b.classList.toggle('waiting', rr.data.receipts.some(r=>r.status === 'draft' && r.supplier && !r.paper));
+}
+function rcButtonHtml(){
+  const waiting = !!rr.data?.receipts?.some(r=>r.status === 'draft' && r.supplier && !r.paper);
+  return `<button type="button" id="rpCamera" class="${waiting ? 'waiting' : ''}" aria-label="${esc(t('rcTitle'))}" aria-haspopup="dialog">${ICON_SCAN}<span class="rc-sweep" aria-hidden="true"></span></button>`;
+}
+async function rrCameraMenu(event){ rcOpen(event?.currentTarget); }
+async function rcOpen(btn){
+  if(document.querySelector('.rc-cam')) return;
+  const gen = rr.gen;
+  const layer = document.createElement('div');
+  layer.className = 'rc-cam';
+  layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-modal', 'true'); layer.setAttribute('aria-label', t('rcTitle'));
+  layer.innerHTML = `<div class="rc-top"><button type="button" class="rc-ic" data-rc-close aria-label="${esc(t('rcClose'))}">${RC_X}</button>
+      <span class="rc-tag" aria-live="polite"></span>
+      <button type="button" class="rc-ic" data-rc-torch aria-label="${esc(t('rcTorch'))}" aria-pressed="false" hidden>${RC_BOLT}</button><span class="rc-ic-space" aria-hidden="true"></span></div>
+    <div class="rc-view"><video playsinline muted autoplay aria-hidden="true"></video>
+      <svg class="rc-quad" aria-hidden="true"><rect rx="6" ry="6"></rect></svg>
+      <div class="rc-msg" hidden></div><div class="rc-blink" aria-hidden="true"></div></div>
+    <div class="rc-bottom"><div class="rc-modes" role="listbox" aria-label="${esc(t('rcModes'))}"><span class="rc-mode-wait">${esc(t('rcLoading'))}</span></div>
+      <div class="rc-row"><button type="button" class="rc-thumb" data-rc-thumb aria-label="${esc(t('rpOpen'))}" disabled></button>
+        <button type="button" class="rc-shutter" data-rc-shoot aria-label="${esc(t('rcShutter'))}" disabled><i></i></button>
+        <button type="button" class="rc-ic rc-lib" data-rc-lib aria-label="${esc(t('rcLibrary'))}" disabled>${RC_PHOTOS}</button></div></div>
+    <div class="rc-pill" role="status" hidden></div>`;
+  document.body.appendChild(layer);
+  document.documentElement.classList.add('rc-open');
+  requestAnimationFrame(()=>layer.classList.add('in'));
+  const $ = s=>layer.querySelector(s);
+  const video = $('video'), tag = $('.rc-tag'), modes = $('.rc-modes'), shoot = $('[data-rc-shoot]'), lib = $('[data-rc-lib]'), thumb = $('[data-rc-thumb]'), msg = $('.rc-msg'), pill = $('.rc-pill'), torch = $('[data-rc-torch]'), quad = $('.rc-quad');
+  let stream = null, drafts = [], at = 0, busy = false, closed = false, scanTimer = 0, pillTimer = 0, lastUrl = '', asking = null;
+  const opener = btn || document.getElementById('rpCamera');
+  function close(){
+    if(closed) return; closed = true;
+    clearInterval(scanTimer); clearTimeout(pillTimer);
+    stream?.getTracks().forEach(tr=>tr.stop()); stream = null;
+    document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('visibilitychange', onVis);
+    layer.classList.remove('in'); layer.classList.add('out');
+    document.documentElement.classList.remove('rc-open');
+    setTimeout(()=>{ layer.remove(); if(lastUrl) URL.revokeObjectURL(lastUrl); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+    if(opener?.isConnected) opener.focus({preventScroll:true});
+  }
+  function onKey(e){
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); const peek = layer.querySelector('.rc-peek'); if(peek) peek.click(); else if(asking) asking(false); else close(); return; }
+    if(e.target.closest?.('.rc-modes') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){
+      e.preventDefault(); const rtl = document.documentElement.dir === 'rtl';
+      pick(at + ((e.key === 'ArrowRight') !== rtl ? 1 : -1), true);
+    }
+    if(e.key === 'Tab'){ // focus stays inside the camera
+      const f = [...layer.querySelectorAll('button:not([disabled]):not([hidden])')]; if(!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if(e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); }
+      else if(!e.shiftKey && i === f.length - 1){ e.preventDefault(); f[0].focus(); }
+    }
+  }
+  document.addEventListener('keydown', onKey, true);
+  $('[data-rc-close]').onclick = close;
+  // The label: where the photo goes.
+  const label = d=> d ? [d.supplier, d.invoice ? '#' + d.invoice : ''].filter(Boolean).join(' · ') : '';
+  function paint(){
+    const d = drafts[at];
+    tag.textContent = label(d); tag.hidden = !d;
+    shoot.disabled = !drafts.length || busy; lib.disabled = !drafts.length || busy;
+    modes.querySelectorAll('[data-rc-mode]').forEach((m, i)=>{ m.classList.toggle('on', i === at); m.setAttribute('aria-selected', String(i === at)); });
+  }
+  function pick(i, scroll){
+    if(!drafts.length) return;
+    at = Math.max(0, Math.min(drafts.length - 1, i));
+    paint();
+    const m = modes.querySelectorAll('[data-rc-mode]')[at];
+    if(scroll && m){ m.scrollIntoView({inline:'center', block:'nearest', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); m.focus({preventScroll:true}); }
+  }
+  function drawModes(){
+    if(!drafts.length){
+      modes.innerHTML = `<span class="rc-mode-wait">${esc(t('rcNoDraftsMode'))}</span>`;
+      msg.innerHTML = `<b>${esc(t('rcNoDrafts'))}</b><span>${esc(t('rcNoDraftsHint'))}</span>`; msg.hidden = false;
+      paint(); return;
+    }
+    modes.innerHTML = drafts.map((d, i)=>`<button type="button" role="option" class="rc-mode" data-rc-mode="${i}" aria-selected="false" dir="auto">${d.paperAt ? `<span class="rc-mode-tick" aria-hidden="true">${RC_TICK}</span>` : ''}${esc(d.supplier)}</button>`).join('');
+    modes.querySelectorAll('[data-rc-mode]').forEach(m=>m.onclick = ()=>pick(+m.dataset.rcMode, true));
+    // Swiping: the name nearest the middle is the one picked.
+    let t0 = 0;
+    modes.onscroll = ()=>{ clearTimeout(t0); t0 = setTimeout(()=>{
+      const mid = modes.getBoundingClientRect().left + modes.clientWidth / 2;
+      let best = at, dist = Infinity;
+      modes.querySelectorAll('[data-rc-mode]').forEach((m, i)=>{ const r = m.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if(d < dist){ dist = d; best = i; } });
+      if(best !== at){ at = best; paint(); haptic?.('light'); }
+    }, 90); };
+    paint();
+    requestAnimationFrame(()=>modes.querySelectorAll('[data-rc-mode]')[at]?.scrollIntoView({inline:'center', block:'nearest'}));
+  }
+  async function loadDrafts(){
+    const res = await api('receipt-papers/drafts', {quiet:true});
+    if(closed || gen !== rr.gen) return;
+    if(!res.ok || !Array.isArray(res.data?.drafts)){ modes.innerHTML = `<span class="rc-mode-wait">${esc(t('loadFailed'))}</span>`; return; }
+    drafts = res.data.drafts.filter(d=>d && d.id && d.supplier);
+    // The draft open on this device first, else the first one still without its photo.
+    const open = drafts.findIndex(d=>d.id === rr.id);
+    at = open >= 0 ? open : Math.max(0, drafts.findIndex(d=>!d.paperAt));
+    drawModes();
+  }
+  // The live camera, or (where it can't open) the phone's own camera through the shutter.
+  async function startCamera(){
+    try{
+      if(!navigator.mediaDevices?.getUserMedia) throw new Error('none');
+      stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1440}}});
+      if(closed){ stream.getTracks().forEach(tr=>tr.stop()); return; }
+      video.srcObject = stream; await video.play().catch(()=>{});
+      const track = stream.getVideoTracks()[0];
+      if(track?.getCapabilities?.().torch){ torch.hidden = false; layer.querySelector('.rc-ic-space').hidden = true; }
+      clearInterval(scanTimer); scanTimer = setInterval(findPaper, 280);
+      if(drafts.length) msg.hidden = true;
+    }catch(_){
+      stream = null; layer.classList.add('no-live');
+      if(!drafts.length) return;
+      msg.innerHTML = `<span>${esc(t('rcNoCamera'))}</span>`; msg.hidden = false;
+    }
+  }
+  torch.onclick = async ()=>{
+    const track = stream?.getVideoTracks()[0]; if(!track) return;
+    const on = torch.getAttribute('aria-pressed') !== 'true';
+    try{ await track.applyConstraints({advanced:[{torch:on}]}); torch.setAttribute('aria-pressed', String(on)); }catch(_){}
+  };
+  function onVis(){ if(document.hidden){ stream?.getTracks().forEach(tr=>tr.stop()); stream = null; clearInterval(scanTimer); } else if(!closed && !layer.classList.contains('no-live')) startCamera(); }
+  document.addEventListener('visibilitychange', onVis);
+  // Finding the paper: a small grey copy of the picture; the light part that is big, fairly full and
+  // not the whole picture is the paper. It only draws the yellow outline; the photo is never cut.
+  const tiny = document.createElement('canvas'), tctx = tiny.getContext('2d', {willReadFrequently:true});
+  function findPaper(){
+    if(closed || !video.videoWidth || document.hidden) return;
+    const W = 72, H = Math.round(W * video.videoHeight / video.videoWidth);
+    tiny.width = W; tiny.height = H; tctx.drawImage(video, 0, 0, W, H);
+    const px = tctx.getImageData(0, 0, W, H).data, lum = new Float32Array(W * H);
+    let sum = 0, max = 0;
+    for(let i = 0; i < W * H; i++){ const v = px[i*4] * .299 + px[i*4+1] * .587 + px[i*4+2] * .114; lum[i] = v; sum += v; if(v > max) max = v; }
+    const mean = sum / (W * H), thr = Math.max(mean + (max - mean) * .4, 120);
+    const rows = new Array(H).fill(0), cols = new Array(W).fill(0);
+    let bright = 0;
+    for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) if(lum[y * W + x] > thr){ rows[y]++; cols[x]++; bright++; }
+    const edge = (arr, n, from, step)=>{ for(let i = from; i >= 0 && i < arr.length; i += step) if(arr[i] > n * .25) return i; return -1; };
+    const top = edge(rows, W, 0, 1), bottom = edge(rows, W, H - 1, -1), left = edge(cols, H, 0, 1), right = edge(cols, H, W - 1, -1);
+    let found = top >= 0 && left >= 0 && bottom > top && right > left;
+    if(found){
+      const area = (bottom - top + 1) * (right - left + 1), share = area / (W * H), fill = bright / area;
+      found = share > .12 && share < .93 && fill > .55;
+      if(found){
+        // From the small picture to the screen (the video fills the screen and is cut at the sides).
+        const vr = video.getBoundingClientRect(), k = Math.max(vr.width / W, vr.height / H), ox = (vr.width - W * k) / 2, oy = (vr.height - H * k) / 2;
+        const r = quad.querySelector('rect');
+        r.setAttribute('x', ox + left * k - 4); r.setAttribute('y', oy + top * k - 4);
+        r.setAttribute('width', (right - left + 1) * k + 8); r.setAttribute('height', (bottom - top + 1) * k + 8);
+      }
+    }
+    if(quad.classList.contains('on') !== found){ quad.classList.toggle('on', found); if(found) haptic?.('light'); }
+  }
+  // The photo: as big as the camera gives, sent like any receipt photo.
+  async function frameJpeg(){
+    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0);
+    const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .92));
+    return blob ? tpJpeg(blob, 2000, .82) : null;
+  }
+  const toB64 = blob=>new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
+  function say(html, warn){
+    clearTimeout(pillTimer);
+    pill.innerHTML = html; pill.classList.toggle('warn', !!warn); pill.hidden = false;
+    requestAnimationFrame(()=>pill.classList.add('in'));
+    if(!warn) pillTimer = setTimeout(()=>{ pill.classList.remove('in'); setTimeout(()=>{ if(!pill.classList.contains('in')) pill.hidden = true; }, 260); }, 2200);
+  }
+  // A draft that already has its photo: the yellow pill asks before the new one replaces it.
+  function askReplace(d){
+    return new Promise(done=>{
+      say(`<b dir="auto">${esc(t('rcReplace')(d.supplier))}</b><span class="rc-pill-acts"><button type="button" data-rc-no>${esc(t('cancel'))}</button><button type="button" data-rc-yes>${esc(t('rcReplaceBtn'))}</button></span>`, true);
+      asking = ok=>{ asking = null; pill.classList.remove('in'); setTimeout(()=>{ pill.hidden = true; }, 220); done(ok); };
+      pill.querySelector('[data-rc-yes]').onclick = ()=>asking?.(true);
+      pill.querySelector('[data-rc-no]').onclick = ()=>asking?.(false);
+      pill.querySelector('[data-rc-yes]').focus({preventScroll:true});
+    });
+  }
+  async function send(d, blob){
+    if(d.paperAt && !await askReplace(d)) return;
+    if(closed || gen !== rr.gen) return;
+    const photo = await toB64(blob); if(!photo){ toast(t('rpFailed'), 'error'); return; }
+    const post = ()=>api('receipts/' + d.id + '/paper', {method:'POST', body:{photo, target:{supplier:d.supplier, invoice:d.invoice, paperAt:d.paperAt}}});
+    let res = await post();
+    if(gen !== rr.gen) return;
+    if(res.data?.error === 'changed_elsewhere') res = await post();
+    if(gen !== rr.gen) return;
+    if(!res.ok){ toast(t([404,409].includes(res.status) ? 'rpChanged' : 'rpFailed'), 'error'); return; }
+    d.paperAt = res.data?.paperAt || new Date().toISOString();
+    const r = rrFind(d.id);
+    if(r?.status === 'draft' && rrSyncPaper(r, res.data)){ rrKeep(); if(rr.id === d.id && !closed) rrPaperRepaint(); }
+    haptic('success');
+    if(closed){ toast(t('rcAddedTo')(d.supplier), 'ok'); return; }
+    // The tick on its name, and the pill.
+    const m = modes.querySelector(`[data-rc-mode="${drafts.indexOf(d)}"]`);
+    if(m && !m.querySelector('.rc-mode-tick')) m.insertAdjacentHTML('afterbegin', `<span class="rc-mode-tick" aria-hidden="true">${RC_TICK}</span>`);
+    say(`<span class="rc-pill-tick" aria-hidden="true">${RC_TICK}</span><span dir="auto">${esc(t('rcAddedTo')(d.supplier))}</span>`);
+  }
+  // The photo shrinks into the thumbnail, like on the iPhone.
+  function fly(url){
+    if(lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = url;
+    thumb.innerHTML = `<img src="${url}" alt="">`; thumb.disabled = false;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = layer.querySelector('.rc-view').getBoundingClientRect(), to = thumb.getBoundingClientRect();
+    const f = document.createElement('img'); f.className = 'rc-fly'; f.src = url; f.alt = '';
+    Object.assign(f.style, {left:from.left + 'px', top:from.top + 'px', width:from.width + 'px', height:from.height + 'px'});
+    layer.appendChild(f);
+    f.animate([{transform:'none', borderRadius:'0px'}, {transform:`translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`, borderRadius:'60px'}],
+      {duration:420, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'}).finished.then(()=>f.remove(), ()=>f.remove());
+  }
+  shoot.onclick = async ()=>{
+    const d = drafts[at]; if(!d || busy) return;
+    if(!stream || !video.videoWidth){ return fromFile(d, true); }
+    busy = true; paint();
+    try{
+      const blink = layer.querySelector('.rc-blink'); blink.classList.remove('go'); void blink.offsetWidth; blink.classList.add('go');
+      haptic('medium');
+      const blob = await frameJpeg(); if(!blob || closed){ if(!blob) toast(t('rpFailed'), 'error'); return; }
+      fly(URL.createObjectURL(blob));
+      await send(d, blob);
+    } finally { busy = false; if(!closed) paint(); }
+  };
+  // From Photos (or the phone's own camera when the live one can't open).
+  async function fromFile(d, camera){
+    if(busy) return;
+    busy = true; paint();
+    try{
+      const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+      if(camera) input.setAttribute('capture', 'environment');
+      const file = await new Promise(done=>{ input.onchange = ()=>done(input.files?.[0] || null); input.oncancel = ()=>done(null); input.click(); });
+      if(!file || closed) return;
+      const blob = await tpJpeg(file, 2000, .82).catch(()=>null);
+      if(!blob){ toast(t('rpFailed'), 'error'); return; }
+      fly(URL.createObjectURL(blob));
+      await send(d, blob);
+    } finally { busy = false; if(!closed) paint(); }
+  }
+  lib.onclick = ()=>{ const d = drafts[at]; if(d) fromFile(d, false); };
+  // The last photo, big, on top of the camera; a tap (or Esc) puts it away.
+  thumb.onclick = ()=>{
+    if(!lastUrl || layer.querySelector('.rc-peek')) return;
+    const v = document.createElement('button'); v.type = 'button'; v.className = 'rc-peek'; v.setAttribute('aria-label', t('done'));
+    v.innerHTML = `<img src="${lastUrl}" alt="${esc(t('rpTitle'))}">`;
+    v.onclick = ()=>{ v.remove(); thumb.focus({preventScroll:true}); };
+    layer.appendChild(v); v.focus({preventScroll:true});
+  };
+  $('[data-rc-close]').focus({preventScroll:true});
+  await Promise.all([loadDrafts(), startCamera()]);
+  if(!closed && !drafts.length) msg.hidden = false;
 }
