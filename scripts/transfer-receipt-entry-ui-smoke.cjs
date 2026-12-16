@@ -1,7 +1,8 @@
 /* Uses the actual forms and a local fixture. No real receipts or transfers are sent. */
 const {chromium} = require('playwright');
 // A new Smart Transfer session first asks today or yesterday (Rozh, 2026-12-15); these checks work on today.
-const answerSession=async page=>{const today=page.locator('#tfSessionPicker.ask [data-tf-session="0"]');if(await today.isVisible())await today.click();};
+// Smart Transfer starts locked until a session is started with + (Rozh, 2026-12-16): + then Today.
+const answerSession=async page=>{if(!(await page.locator('.tf-locked').count()))return;await page.locator('#tfSessBtn').click();await page.locator('#tfAskDay [data-d="0"]').click();await page.locator('#tfSmartEntry').waitFor();};
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
@@ -39,7 +40,7 @@ const date = '2026-11-22T12:00:00.000Z';
 const transfers = ids.map((id,i)=>({id, by:'rozha', status:'draft', source:'app', version:1,
   from:zones[0], to:zones[i+1], yesterday:i===1, createdAt:date, lines:[i===0
     ? {item:'Donuts', qty:10, unit:'piece'} : {item:'Potatoes', qty:5, unit:'کیلۆ'}]}));
-const queue = [], receiptSaves = [], readPages = [];
+const queue = [], receiptSaves = [], readPages = [], pageStore = [];
 let flagNewWarning = false;
 async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -58,7 +59,9 @@ async function run(){
       let data = {ok:true}, status = 200;
       if(key === 'bootstrap') data = {account:'rozha',name:'Rozh',views,suppliers:[{id:'produce',name:'Produce'}],items:[{id:'p',supplierId:'produce',name:'Potatoes'}],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
       else if(key === 'auth/security') data = {required:false};
-      else if(key === 'transfers/read-page'){ readPages.push(req.postDataJSON()); data = {rows:[{written:'بطاطا ٥',item:'Potatoes',qty:5,unit:'kg'},{written:'شي غير واضح',item:null,qty:null,unit:null}]}; }
+      else if(key === 'transfers/pages' && method === 'GET') data = {pages:pageStore};
+      else if(key === 'transfers/pages'){ const b = req.postDataJSON(); const p = {id:`00000000-0000-4000-8000-${String(pageStore.length + 1).padStart(12,'0')}`,zone:b.zone || null,title:null,read:null,at:new Date().toISOString(),v:String(Date.now()),url:'data:image/jpeg;base64,' + b.photo}; pageStore.push(p); data = {id:p.id,zone:p.zone,title:null,pages:pageStore}; }
+      else if(/^transfers\/pages\/[0-9a-f-]{36}\/read$/.test(key)){ const p = pageStore.find(x=>key.includes(x.id)); readPages.push({...req.postDataJSON(), photo:p.url.split(',')[1]}); p.read = {rows:[{written:'بطاطا ٥',item:'Potatoes',qty:5,unit:'kg'},{written:'شي غير واضح',item:null,qty:null,unit:null}],at:new Date().toISOString()}; data = {read:p.read}; }
       else if(key === 'receipts-settings/rico') data = {online:true,launcher:{online:true}};
       else if(key === 'rico/watch') data = {ticket:'watch-fixture',expires:Date.now() + 60_000};
       else if(key === 'draft') data = {cart:{},revision:0};
@@ -385,8 +388,6 @@ async function run(){
     assert.equal(queue[1].yesterday,false);
     assert.equal(queue[2].yesterday,true);
     await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
-    await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');await answerSession(page);
     assert.equal(await page.locator('#tfYest').count(),0);
     await page.keyboard.press('Alt+y');
     assert.match(await page.locator('#tfSmartDate').innerText(),/Today/);
@@ -404,8 +405,7 @@ async function run(){
     await entry.fill('apple 2 kilos');
     await entry.press('Enter');
     await page.locator('#tfKeepDraft').click();
-    assert.equal(await page.locator('#tfFrom').inputValue(),'Main Storage');
-    assert.equal(await page.locator('.tf-route-locked bdi').innerText(),'Minibar');
+    assert.deepEqual(await page.evaluate(()=>[tfFind(tf.id).from,tfFind(tf.id).to]),['Main Storage','Minibar'],'the session moves on to the next zone');
     assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
     assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
     await page.locator('[data-tf-mode=manual]').click();
@@ -413,10 +413,8 @@ async function run(){
     assert.equal(await page.locator('#tfYest').getAttribute('aria-checked'),'false');
     await page.locator('[data-tf-mode=smart]').click();await answerSession(page);
     assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
-    await page.locator('[data-tf-end-session]').click();await answerSession(page);
+    await page.locator('#tfSessBtn').click();await answerSession(page);
     assert.match(await page.locator('#tfSmartDate').innerText(),/Today/);
-    await page.locator('#tfTo').fill('Kitchen');
-    await page.locator('#tfTo').press('Enter');await answerSession(page);
     await entry.fill('/he');
     await entry.press('Tab');
     assert.equal(await entry.inputValue(),'/help');
@@ -442,21 +440,23 @@ async function run(){
     await entry.fill('');
     await page.locator('#tfPaper [data-tp-hide]').click();
     await page.locator('#tfPaper').waitFor({state:'hidden'});
-    // Written pages is off on a phone (Rozh, 2026-12-16); a tablet still has it.
+    // On a phone the page does not sit beside the form, but the pages strip is there to take photos (Rozh, 2026-12-16).
     await page.setViewportSize({width:390,height:720});
-    assert.equal(await page.locator('[data-tp-open]').isVisible(),false,'no Written pages on a phone');
+    assert.equal(await page.locator('[data-tp-open]').isVisible(),true,'the pages strip is on a phone');
     assert.equal(await page.locator('#tfPaper').isVisible(),false,'no written page dock on a phone');
     await page.setViewportSize({width:768,height:900});
     await page.locator('[data-tp-open]').click();
     const sheet = page.locator('.tp-sheet');
-    assert.equal(await sheet.locator('.tp-zone').first().locator('b').textContent(), 'Kitchen');
+    assert.equal(await sheet.locator('.tp-tile').first().locator('b').textContent(), 'Kitchen');
     assert.equal(await sheet.locator('.tp-zones').evaluate(el=>getComputedStyle(el).scrollbarWidth),'none');
     const chooser = page.waitForEvent('filechooser');
     await sheet.locator('[data-tp-add="Kitchen"]').click();
     await (await chooser).setFiles({name:'another.png',mimeType:'image/png',buffer:await page.screenshot()});
-    await sheet.locator('[data-tp-view]').nth(1).waitFor();
-    await sheet.locator('[data-tp-view]').first().click();
+    await sheet.locator('.tp-tile[data-zone="Kitchen"] .tp-tile-n').filter({hasText:'2'}).waitFor();
+    assert.match(await sheet.locator('.tp-tile.next b').textContent(),/Minibar/,'the next zone without a page is marked');
+    await sheet.locator('.tp-tile[data-zone="Kitchen"] [data-tp-view]').click();
     await sheet.waitFor({state:'detached'});
+    await page.evaluate(()=>{ tp.index = 0; tfPaperSync(true); });
     const paper = page.locator('#tfPaper');
     await paper.locator('.tp-next').waitFor();
     await paper.locator('[data-tp-next]').click();
@@ -502,11 +502,10 @@ async function run(){
     assert.equal(await page.locator('#tfQty1').inputValue(),'5');
     await entry.fill('/draft');
     await entry.press('Enter');
-    assert.equal(await page.locator('.tf-route-locked bdi').innerText(),'Minibar');
+    assert.equal(await page.locator('.tf-route-locked bdi').last().innerText(),'Minibar');
     assert.equal(await page.locator('#tfQty0').inputValue(),'5');
     assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
-    await page.locator('#tfChangeTo').click();
-    await page.locator('input#tfTo').waitFor();
+    assert.equal(await page.locator('#tfChangeTo').count(),0,'a session keeps its fixed route');
     await page.evaluate(()=>goView('receipts'));
     const receipts = page.locator('#mainContent');
     const slowNotice = receipts.locator('[data-rr-slow]');

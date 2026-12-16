@@ -525,6 +525,8 @@ function liveChanged(kinds, reset){
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
   if(moved('receipts') && tf.data){ if(tfShown()) tfLoad(true); else tf.stale = true; }
+  // Written pages taken on another device show here at once (Rozh, 2026-12-16).
+  if(moved('receipts') && typeof tp !== 'undefined' && tp.ready) tpLoad(true);
   // New lists from Ricotta Restaurant (Check now, or Rico's own read) or Rico's state changed: the Stock
   // list reloads at once too.
   if(moved('receipts') && stk.data && state.view === 'stock') stockLoad();   // opening Stock reloads it anyway
@@ -3707,7 +3709,7 @@ function attachHistoryEvents(){
     showFormModal({
       title: esc(t('deleteOrderTitle')),
       bodyHtml: `<div class="modal-msg">${esc(t('deleteOrderNote'))}</div><div class="field"><label for="delPin">${esc(t('yourPin'))}</label><input id="delPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>`,
-      okLabel: t('delete'), okClass: 'btn-danger',
+      okLabel: t('delete'), okClass: 'btn-danger', anchor: b,
       onSubmit: async ()=>{
         const pin = document.getElementById('delPin').value.trim();
         if(!/^\d{6}$/.test(pin)) return {error:t('pinsInvalidLength')};
@@ -5047,7 +5049,7 @@ boot();
   // Light on scroll (Rozh, 2026-12-16: "the new pages lag a bit when u scroll"): each frame reads two boxes
   // and writes to the pill only when something changed, and the pill stays away when there is no room for
   // it beside the top bar (on a phone it ran into the stats and Ask bar).
-  let el = null, raf = 0, last = '';
+  let el = null, raf = 0, last = '', settle = 0;
   const check = ()=>{
     raf = 0;
     const h1 = document.querySelector('#app .page-heading h1');
@@ -5057,9 +5059,10 @@ boot();
     if(!h1 || busy || state.view === 'assistant'){ el.classList.remove('on'); return; }
     const r = h1.getBoundingClientRect();
     if(r.bottom >= 20){ el.classList.remove('on'); return; }
-    const content = (document.querySelector('.content') || document.body).getBoundingClientRect();
+    // Lines up with the chip row under it (History) or the page's own title (Rozh, 2026-12-16).
+    const ref = (document.querySelector('#app .hist-switch .pill-seg-btn, #app .hist-switch > button') || h1).getBoundingClientRect();
     const rtl = document.documentElement.dir === 'rtl';
-    const left = Math.round((rtl ? innerWidth - content.right : content.left) + 16), bar = document.querySelector('.topbar-actions')?.getBoundingClientRect();
+    const left = Math.round(rtl ? innerWidth - ref.right : ref.left), bar = document.querySelector('.topbar-actions')?.getBoundingClientRect();
     const room = bar?.width ? Math.min(360, Math.round((rtl ? innerWidth - bar.right : bar.left) - left - 10)) : 360;
     const key = left + '|' + room + '|' + h1.textContent;
     if(key !== last){
@@ -5070,7 +5073,8 @@ boot();
     }
     el.classList.toggle('on', room >= 96);
   };
-  const soon = ()=>{ if(!raf) raf = requestAnimationFrame(check); };
+  // Once more after a page finishes sliding in, so the pill lines up with where things end up.
+  const soon = ()=>{ if(!raf) raf = requestAnimationFrame(check); clearTimeout(settle); settle = setTimeout(()=>{ if(!raf) raf = requestAnimationFrame(check); }, 450); };
   document.addEventListener('scroll', soon, true);
   addEventListener('resize', soon);
   new MutationObserver(soon).observe(document.documentElement, {childList:true, subtree:false});

@@ -3030,19 +3030,19 @@ Object.assign(T.ar, {
 });
 /* Check the receipt window (2026-12-15) */
 Object.assign(T.en, {
-  rrCkButton:'Check', rrCkTitle:'Check the receipt', rrCkHint:'Read each line against the paper and tick it when it matches. Tap a line to change it.',
+  rrCkButton:'Check', rrCkTitle:'Check the receipt', tfCkTitle:'Check the transfer', rrCkHint:'Read each line against the paper and tick it when it matches. Tap a line to change it.',
   rrCkProgress:(a,b)=>a+' of '+b+' checked', rrCkItem:'Item', rrCkQty:'Amount', rrCkPrice:'Price per unit', rrCkTotal:'Total',
   rrCkBase:b=>'Base unit: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'Mark line '+n+' as checked', rrCkNoItem:'No item yet',
   rrCkSave:'Save', rrCkBack:'Back to the form', rrCkFix:'Pick an item and a unit, and type an amount and a price above 0.',
 });
 Object.assign(T.ku, {
-  rrCkButton:'پشکنین', rrCkTitle:'پشکنینی پسوڵە', rrCkHint:'هەر دێڕێک لەگەڵ کاغەزەکە بەراورد بکە و کاتێک وەک یەک بوو نیشانەی لێ بدە. بۆ گۆڕینی دێڕێک لێی بدە.',
+  rrCkButton:'پشکنین', rrCkTitle:'پشکنینی پسوڵە', tfCkTitle:'پشکنینی گواستنەوە', rrCkHint:'هەر دێڕێک لەگەڵ کاغەزەکە بەراورد بکە و کاتێک وەک یەک بوو نیشانەی لێ بدە. بۆ گۆڕینی دێڕێک لێی بدە.',
   rrCkProgress:(a,b)=>a+' لە '+b+' پشکنرا', rrCkItem:'کاڵا', rrCkQty:'بڕ', rrCkPrice:'نرخی یەکە', rrCkTotal:'کۆ',
   rrCkBase:b=>'یەکەی بنەڕەت: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'دێڕی '+n+' وەک پشکنراو نیشان بکە', rrCkNoItem:'هێشتا کاڵا نییە',
   rrCkSave:'پاشەکەوت', rrCkBack:'گەڕانەوە بۆ فۆرمەکە', rrCkFix:'کاڵایەک و یەکەیەک هەڵبژێرە، و بڕ و نرخێکی سەروو 0 بنووسە.',
 });
 Object.assign(T.ar, {
-  rrCkButton:'تدقيق', rrCkTitle:'تدقيق الإيصال', rrCkHint:'طابق كل سطر مع الورقة وضع علامة عليه عندما يتطابق. اضغط على سطر لتغييره.',
+  rrCkButton:'تدقيق', rrCkTitle:'تدقيق الإيصال', tfCkTitle:'تدقيق التحويل', rrCkHint:'طابق كل سطر مع الورقة وضع علامة عليه عندما يتطابق. اضغط على سطر لتغييره.',
   rrCkProgress:(a,b)=>a+' من '+b+' تم تدقيقها', rrCkItem:'المادة', rrCkQty:'الكمية', rrCkPrice:'سعر الوحدة', rrCkTotal:'المجموع',
   rrCkBase:b=>'الوحدة الأساسية: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'علّم السطر '+n+' كمدقّق', rrCkNoItem:'لا توجد مادة بعد',
   rrCkSave:'حفظ', rrCkBack:'العودة إلى النموذج', rrCkFix:'اختر مادة ووحدة، واكتب كمية وسعرًا أكبر من 0.',
@@ -3138,3 +3138,39 @@ Object.assign(T.ar, {rrLineTotal:'المجموع', rvHistory:'السجل'});
 Object.assign(T.en, {rvItem:'Item', rvQty:'Amount', rvPrice:'Price each'});
 Object.assign(T.ku, {rvItem:'کاڵا', rvQty:'بڕ', rvPrice:'نرخی دانە'});
 Object.assign(T.ar, {rvItem:'المادة', rvQty:'الكمية', rvPrice:'سعر الوحدة'});
+
+/* Smart Transfer sessions (2026-12-16). */
+Object.assign(T.en, {tfNewSession:'New session', tfAskDayQ:'Is this session for today or yesterday?', tfAskDayHint:'Every transfer in this session is recorded for the day you pick.',
+  tfLockedTitle:'Start a session', tfLockedText:'Tap New session. Rico asks if it is for today or yesterday, then you go zone by zone from Main Storage. Send, keep as draft or skip a zone to move to the next one. After the last zone the session ends by itself.',
+  tfSessionDone:'Session finished. Every zone is done.', tfZoneStep:(i, n)=>`Zone ${i} of ${n}`, tfStartFirst:'Start a session first.', tfSessionEnded:'Session ended.'});
+Object.assign(T.ku, {tfNewSession:'دانیشتنی نوێ', tfAskDayQ:'ئەم دانیشتنە بۆ ئەمڕۆیە یان دوێنێ؟', tfAskDayHint:'هەموو گواستنەوەکانی ئەم دانیشتنە بۆ ئەو ڕۆژە تۆمار دەکرێن کە هەڵیدەبژێریت.',
+  tfLockedTitle:'دانیشتنێک دەست پێ بکە', tfLockedText:'دانیشتنی نوێ دابگرە. ریکۆ دەپرسێت بۆ ئەمڕۆیە یان دوێنێ، پاشان بەشبەبەش لە کۆگای سەرەکییەوە دەڕۆیت. بنێرە، وەک ڕەشنووس هەڵیبگرە یان بەشێک بپەڕێنە بۆ ئەوەی بچیتە بەشی دواتر. دوای دوایین بەش دانیشتنەکە خۆی کۆتایی دێت.',
+  tfSessionDone:'دانیشتن تەواو بوو. هەموو بەشەکان کراون.', tfZoneStep:(i, n)=>`بەشی ${i} لە ${n}`, tfStartFirst:'سەرەتا دانیشتنێک دەست پێ بکە.', tfSessionEnded:'دانیشتن کۆتایی هات.'});
+Object.assign(T.ar, {tfNewSession:'جلسة جديدة', tfAskDayQ:'هل هذه الجلسة لليوم أم للأمس؟', tfAskDayHint:'كل تحويلات هذه الجلسة تُسجَّل لليوم الذي تختاره.',
+  tfLockedTitle:'ابدأ جلسة', tfLockedText:'اضغط جلسة جديدة. يسألك ريكو هل هي لليوم أم للأمس، ثم تنتقل قسمًا بعد قسم من المخزن الرئيسي. أرسل أو احفظ كمسودة أو تخطَّ القسم للانتقال إلى التالي. بعد آخر قسم تنتهي الجلسة تلقائيًا.',
+  tfSessionDone:'انتهت الجلسة. تم كل الأقسام.', tfZoneStep:(i, n)=>`القسم ${i} من ${n}`, tfStartFirst:'ابدأ جلسة أولاً.', tfSessionEnded:'انتهت الجلسة.'});
+Object.assign(T.en, {roStatOrders:'Orders', roStatFailed:'Failed', roStatSuppliers:'Suppliers'});
+Object.assign(T.ku, {roStatOrders:'داواکاری', roStatFailed:'سەرنەکەوت', roStatSuppliers:'دابینکەر'});
+Object.assign(T.ar, {roStatOrders:'الطلبات', roStatFailed:'فشل', roStatSuppliers:'الموردون'});
+/* Written pages on every device (2026-12-16). */
+Object.assign(T.en, {tpIntro:'Add a photo of each zone\'s written page, from your phone or here. Pages show on all your devices and are kept for 3 days. A photo comes out flat and upright on its own.',
+  tpReadHint:'Rico can read the page and match each line to an item.', tpSaveFailed:'The page could not be saved. Try again.', tpFull:'Too many pages. Remove some first.',
+  tpAddFor:z=>'Add the page for '+z, tpAdding:'Adding...', tpNextZone:'Next: take its photo', tpZonesDone:(a,b)=>a+' of '+b+' zones have a page',
+  tpBulk:'Add many pages', tpSorting:n=>'Rico is sorting '+n+(n === 1 ? ' page' : ' pages'), tpBulkNote:'Pick several photos at once. Rico reads the title on each page, in Arabic or Kurdish, and puts it with its zone.',
+  tpSortedAll:n=>n === 1 ? '1 page added to its zone.' : n+' pages added to their zones.', tpSortedSome:(a,b)=>a+' added to their zones. '+b+' could not be read: pick their zone at the top.',
+  tpLoose:'Pick the zone', tpNoTitle:'Title not read', tpPickZone:'Zone', tpNoneFor:z=>'No page for '+z+' yet', tpOpen:'Open'});
+Object.assign(T.ku, {tpIntro:'وێنەی لاپەڕەی نووسراوی هەر بەشێک زیاد بکە، لە مۆبایلەکەتەوە یان لێرەوە. لاپەڕەکان لە هەموو ئامێرەکانتدا دەردەکەون و 3 ڕۆژ دەمێننەوە. وێنەکە خۆی ڕاست و تەخت دەکرێتەوە.',
+  tpReadHint:'ڕیکۆ دەتوانێت لاپەڕەکە بخوێنێتەوە و هەر دێڕێک بە کاڵایەک ببەستێتەوە.', tpSaveFailed:'لاپەڕەکە پاشەکەوت نەکرا. دووبارە هەوڵ بدەرەوە.', tpFull:'لاپەڕە زۆرن. سەرەتا هەندێکیان لابەرە.',
+  tpAddFor:z=>'لاپەڕەی '+z+' زیاد بکە', tpAdding:'زیاد دەکرێت...', tpNextZone:'دواتر: وێنەکەی بگرە', tpZonesDone:(a,b)=>a+' لە '+b+' بەش لاپەڕەیان هەیە',
+  tpBulk:'چەند لاپەڕەیەک زیاد بکە', tpSorting:n=>'ڕیکۆ '+n+' لاپەڕە ڕیز دەکات', tpBulkNote:'چەند وێنەیەک پێکەوە هەڵبژێرە. ڕیکۆ ناونیشانی هەر لاپەڕەیەک دەخوێنێتەوە، بە عەرەبی یان کوردی، و دەیخاتە بەشەکەی خۆی.',
+  tpSortedAll:n=>n+' لاپەڕە خرانە بەشەکانی خۆیان.', tpSortedSome:(a,b)=>a+' خرانە بەشەکانی خۆیان. '+b+' نەخوێنرانەوە: لە سەرەوە بەشەکەیان هەڵبژێرە.',
+  tpLoose:'بەشەکە هەڵبژێرە', tpNoTitle:'ناونیشان نەخوێنرایەوە', tpPickZone:'بەش', tpNoneFor:z=>'هێشتا لاپەڕە بۆ '+z+' نییە', tpOpen:'کردنەوە'});
+Object.assign(T.ar, {tpIntro:'أضف صورة للصفحة المكتوبة لكل قسم، من هاتفك أو من هنا. تظهر الصفحات على كل أجهزتك وتبقى 3 أيام. تُعدَّل الصورة لتصبح مستقيمة ومسطحة تلقائيًا.',
+  tpReadHint:'يمكن لريكو قراءة الصفحة ومطابقة كل سطر بمادة.', tpSaveFailed:'تعذّر حفظ الصفحة. حاول مرة أخرى.', tpFull:'الصفحات كثيرة. احذف بعضها أولاً.',
+  tpAddFor:z=>'أضف صفحة '+z, tpAdding:'جارٍ الإضافة...', tpNextZone:'التالي: التقط صورتها', tpZonesDone:(a,b)=>a+' من '+b+' أقسام لها صفحة',
+  tpBulk:'أضف عدة صفحات', tpSorting:n=>'ريكو يرتّب '+n+' صفحات', tpBulkNote:'اختر عدة صور معًا. يقرأ ريكو عنوان كل صفحة، بالعربية أو الكردية، ويضعها في قسمها.',
+  tpSortedAll:n=>'أُضيفت '+n+' صفحات إلى أقسامها.', tpSortedSome:(a,b)=>'أُضيفت '+a+' إلى أقسامها. تعذّرت قراءة '+b+': اختر قسمها في الأعلى.',
+  tpLoose:'اختر القسم', tpNoTitle:'لم يُقرأ العنوان', tpPickZone:'القسم', tpNoneFor:z=>'لا توجد صفحة لـ '+z+' بعد', tpOpen:'فتح'});
+Object.assign(T.en, {tpZonesShort:(a,b)=>a+' of '+b+' zones'});
+Object.assign(T.ku, {tpZonesShort:(a,b)=>a+' لە '+b+' بەش'});
+Object.assign(T.ar, {tpZonesShort:(a,b)=>a+' من '+b+' أقسام'});

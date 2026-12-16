@@ -740,16 +740,15 @@ async function openRicoOrdersSheet(){
   const orders = r.ok && Array.isArray(r.data?.orders) ? r.data.orders : null;
   // Redesigned 2026-12-16: grouped by day like the Settings lists, a row per order (supplier, time, how
   // many items, a status dot) that opens to its items and Rico's reason.
-  const chev = `<svg class="ro-chev" width="8" height="13" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>`;
   const initials = n=> String(n || '?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0, 2).toUpperCase();
   const card = o=>{ const ok = o.status === 'sent', n = (o.lines || []).length;
     return `<details class="ro-row${ok ? '' : ' bad'}">
       <summary><span class="ro-av" aria-hidden="true">${esc(initials(o.supplier_name))}</span>
         <span class="ro-main"><b dir="auto">${esc(o.supplier_name)}</b><small>${esc(formatIraqDateTime(o.created_at, {hour:'numeric', minute:'2-digit'}))} · ${esc(t('rrItemCount')(n))}</small></span>
-        <span class="ro-st"><i aria-hidden="true"></i>${esc(ok ? t('ricoOrderSent') : t('ricoOrderFailed')(o.error))}</span>${chev}</summary>
+        <span class="ro-st"><i aria-hidden="true"></i>${esc(ok ? t('ricoOrderSent') : t('ricoOrderFailed')(o.error))}</span></summary>
       <div class="ro-body">
-        <ul class="ro-lines">${(o.lines || []).map(l=>`<li><span dir="auto">${esc(l.name)}</span><b>${esc(String(l.qty))} ${esc(unitLabel(l.unit) || l.unit || '')}</b></li>`).join('')}</ul>
-        ${o.reason ? `<p class="ro-why" dir="auto"><span>${esc(t('ricoOrderWhy'))}</span>${esc(o.reason)}</p>` : ''}
+        <ul class="ro-lines">${(o.lines || []).map((l, i)=>`<li style="--i:${i}"><span dir="auto">${esc(l.name)}</span><b>${esc(String(l.qty))} ${esc(unitLabel(l.unit) || l.unit || '')}</b></li>`).join('')}</ul>
+        ${o.reason ? `<p class="ro-why" dir="auto" style="--i:${Math.min(n, 12)}"><span>${gspark()}${esc(t('ricoOrderWhy'))}</span>${esc(o.reason)}</p>` : ''}
       </div>
     </details>`; };
   let body = !orders ? `<div class="empty-mini">${esc(t('loadFailed'))}</div>` : !orders.length ? `<div class="empty-mini">${esc(t('ricoOrdersNone'))}</div>` : '';
@@ -758,9 +757,44 @@ async function openRicoOrdersSheet(){
     for(const o of orders){ const d = erbilDate(new Date(o.created_at)); if(!days.has(d)) days.set(d, []); days.get(d).push(o); }
     body = [...days].map(([d, list])=>`<div class="ro-day">${esc(dayLabel(d + 'T12:00:00+03:00'))}</div><div class="ro-group">${list.map(card).join('')}</div>`).join('');
   }
+  const sent = (orders || []).filter(o=>o.status === 'sent').length, failed = (orders || []).length - sent;
+  const stats = orders?.length ? `<div class="ro-stats">
+      <span><b>${esc(String(orders.length))}</b><small>${esc(t('roStatOrders'))}</small></span>
+      <span class="ok"><b>${esc(String(sent))}</b><small>${esc(t('ricoOrderSent'))}</small></span>
+      ${failed ? `<span class="bad"><b>${esc(String(failed))}</b><small>${esc(t('roStatFailed'))}</small></span>` : ''}
+      <span><b>${esc(String(new Set(orders.map(o=>o.supplier_name)).size))}</b><small>${esc(t('roStatSuppliers'))}</small></span>
+    </div>` : '';
   openKitchenSheet('months-sheet ro-sheet', `<div class="ro-head"><span class="ro-mark" aria-hidden="true">${ICON_ORB}</span><div class="sel-title">${esc(t('ricoOrdersTitle'))}</div><span class="ro-test">${esc(t('roTest'))}</span></div>
     <p class="ro-hint">${esc(t('ricoOrdersHint'))}${orders && !r.data.ready ? ' ' + esc(t('ricoOrdersNotReady')) : ''}</p>
-    <div class="ro-list">${body}</div>`, t('ricoOrdersTitle'));
+    ${stats}<div class="ro-list">${body}</div>`, t('ricoOrdersTitle'));
+  roAnimate(document.querySelector('.ro-sheet .ro-list'));
+}
+/* Tapping an order drops its items down smoothly (Rozh, 2026-12-16), and the one open before folds away. */
+function roAnimate(list){
+  if(!list) return;
+  const ease = 'cubic-bezier(.32,.72,0,1)';
+  const fold = (row, open)=>{
+    const body = row.querySelector('.ro-body');
+    row._anim?.cancel();
+    if(reducedMotion() || !body.animate){ row.open = open; return; }
+    if(open){
+      row.open = true; row.classList.add('opening');
+      const h = body.offsetHeight;
+      row._anim = body.animate([{height:'0px', opacity:0}, {height:h + 'px', opacity:1}], {duration:380, easing:ease});
+      row._anim.finished.then(()=>row.classList.remove('opening'), ()=>{});
+    }else{
+      const h = body.offsetHeight;
+      row.classList.remove('opening'); row.classList.add('closing');
+      row._anim = body.animate([{height:h + 'px', opacity:1}, {height:'0px', opacity:0}], {duration:240, easing:ease});
+      row._anim.finished.then(()=>{ row.open = false; row.classList.remove('closing'); }, ()=>row.classList.remove('closing'));
+    }
+  };
+  list.querySelectorAll('.ro-row>summary').forEach(sum=>sum.addEventListener('click', e=>{
+    e.preventDefault();
+    const row = sum.parentElement, opening = !row.open || row.classList.contains('closing');
+    if(opening) list.querySelectorAll('.ro-row[open]').forEach(other=>{ if(other !== row && !other.classList.contains('closing')) fold(other, false); });
+    fold(row, opening);
+  }));
 }
 
 /* ---------- The red number on the app icon ----------
