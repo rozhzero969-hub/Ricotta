@@ -4,7 +4,7 @@
    Restaurant's own New receipt page: Receipt details, then Items received, then the total) and one
    that was sent (Rico's photo to approve, or the saved receipt with its finance number). Names are the
    exact ones Rico read from Ricotta Restaurant; the rules are shared with the API (RicottaReceipts). */
-const rr = {data:null, base:null, loading:false, page:'edit', id:null, formId:null, saveTimer:0, photos:{}, sending:false, filter:{src:'all'}, gen:0, fresh:false};
+const rr = {data:null, base:null, loading:false, page:'list', id:null, formId:null, saveTimer:0, photos:{}, sending:false, filter:{src:'all'}, gen:0, fresh:false};
 /* Signing out keeps nothing of that account on the screen: its drafts stay on this device under its own
    name (rrKeepDrafts) and come back when it signs in again, never into the next person's list. */
 function rrReset(){
@@ -208,9 +208,73 @@ function renderReceipts(){
   if(rr.page === 'view') return renderReceiptView();
   if(!rr.data){ if(!rr.loading && !rr.failed) rrLoad(); return rr.failed ? emptyState(t('loadFailed')) : loadingLines(4); }
   if(!rr.data.catalog?.items?.length) return `<div class="rr-page">${rrRicoBar(rr.data.helper)}${emptyState(t('rrNoCatalog'))}${rrBelow()}</div>`;
-  const cur = rrFind(rr.formId);
-  if(cur && cur.status === 'draft'){ rr.id = cur.id; rr.page = 'edit'; } else rrNewDraft(null, false);
-  return renderReceiptEdit();
+  // The tab opens on its list (Rozh's pick A, 2026-12-16); the form opens from New receipt or a draft.
+  if(rr.page === 'edit'){
+    const cur = rrFind(rr.id || rr.formId);
+    if(cur && cur.status === 'draft'){ rr.id = rr.formId = cur.id; return renderReceiptEdit(); }
+    rr.page = 'list'; rr.id = null;
+  }
+  return rrListPage();
+}
+/* Which part of the switch a receipt is in: needs you (to approve, stopped, or a draft not sent yet),
+   on its way (Rico has it), or done (today's, saved or cancelled). */
+function rrSegOf(r){
+  if(r.status === 'draft') return 'needs';
+  if(r.status === 'review' || r.status === 'problem') return 'needs';
+  if(['saved','cancelled'].includes(r.status)) return 'done';
+  return 'way';
+}
+/* The Receipts tab: Rico's bar, the Needs you / On the way / Done switch with counts, one short list,
+   and one round New receipt button. */
+function rrListPage(){
+  const list = rr.data.receipts.filter(r=>!rrIsPractice(r)), shown = rrFiltered(list);
+  const today = erbilDate(new Date()), isToday = r=> erbilDate(new Date(r.sentAt || r.createdAt)) === today;
+  const waiting = list.filter(r=>r.status === 'draft' && r.pendingSend);
+  const needs = shown.filter(r=>r.status === 'review' || r.status === 'problem');
+  const drafts = shown.filter(r=>r.status === 'draft' && !r.pendingSend && !rrIsEmpty(r));
+  const way = shown.filter(r=>rrSegOf(r) === 'way');
+  const done = shown.filter(r=>rrSegOf(r) === 'done' && isToday(r));
+  const counts = {needs:needs.length + drafts.length + waiting.length, way:way.length, done:done.length};
+  // Nothing picked yet: the first part that has something in it.
+  const seg = rr.seg || (counts.needs ? 'needs' : counts.way ? 'way' : 'done');
+  const saved = done.filter(r=>r.status === 'saved');
+  const sum = saved.reduce((s, r)=> s + (r.currency === 'USD' ? Math.round(r.total * (r.rate || 0)) : r.total), 0);
+  const segBtn = k=>`<button type="button" class="pill-seg-btn" aria-pressed="${seg === k}" data-rr-seg="${k}">${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}${counts[k] ? `<span class="rr-seg-n">${counts[k]}</span>` : ''}</button>`;
+  let body = '';
+  if(seg === 'needs'){
+    body = rrWaitingHtml(waiting, rrRow, 'rr')
+      + (needs.length ? `<div class="rr-list rr-needs">${needs.map(rrRow).join('')}</div>` : '')
+      + (drafts.length ? `<div class="section-title">${esc(t('rrDrafts'))}</div><div class="rr-list">${drafts.map(rrRow).join('')}</div>` : '');
+    if(!counts.needs) body = `<p class="rr-none">${esc(t('rrNoNeeds'))}</p>`;
+  } else if(seg === 'way'){
+    body = way.length ? `<div class="rr-list">${way.map(rrRow).join('')}</div>` : `<p class="rr-none">${esc(t('rrNoWay'))}</p>`;
+  } else {
+    body = (saved.length ? `<div class="section-title rr-today-title"><span>${esc(t('rrToday'))}</span><small>${esc(t('rrSavedToday')(saved.length))} · IQD ${esc(rrNum(sum))}</small></div>` : '')
+      + (done.length ? `<div class="rr-list">${done.map(rrRow).join('')}</div>` : `<p class="rr-none">${esc(t('rrNoneToday'))}</p>`);
+  }
+  return `<div class="rr-page rr-listpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
+    <div class="rr-list-head">
+      <div class="pill-seg rr-seg" role="group" aria-label="${esc(t('rrSegLabel'))}">${segBtn('needs')}${segBtn('way')}${segBtn('done')}</div>
+      <button type="button" class="btn btn-primary rr-new" id="rrNew" title="${esc(t('rrNewHint'))}">${ICON_PLUS}<span>${esc(t('rrNewReceipt'))}</span></button>
+    </div>
+    ${rrFilterBar(list)}
+    <div class="rr-seg-body" data-seg="${seg}">${body}</div>
+    <button type="button" class="rr-to-history" data-to-history="receipts">${esc(t('rrSeeHistory'))}</button>
+    ${rrStockNote(rr.data.catalog?.at, rr.data.catalog?.history?.at)}
+  </div>`;
+}
+/* Back to the list, on the part where the receipt just went (sent: On the way; kept: Needs you). */
+function rrToList(seg){
+  rrDropBlankForm();
+  rr.page = 'list'; rr.id = null; rr.formId = null; if(seg) rr.seg = seg;
+  render(); scrollBox().scrollTo({top:0});
+  // The next receipt is one Enter away.
+  if(!matchMedia('(pointer: coarse)').matches) requestAnimationFrame(()=>document.getElementById('rrNew')?.focus({preventScroll:true}));
+}
+function attachReceiptList(){
+  document.querySelectorAll('[data-rr-seg]').forEach(b=>b.onclick = ()=>{ rr.seg = b.dataset.rrSeg; rrRepaintKeep(); });
+  const nb = document.getElementById('rrNew'); if(nb) nb.onclick = ()=>rrNewDraft(rr.lastZone ? {zone:rr.lastZone} : null);
+  // N starts a new receipt (spotlight.js: rrFocusFree).
 }
 /* The status of a receipt or transfer as one small label, the same everywhere: waiting (orange), on its
    way (blue), done (green), check this (orange), stopped (red), cancelled (grey, the row faded). */
@@ -928,6 +992,7 @@ function attachReceiptsEvents(){
   attachRrFilters();
   attachRicoBar();
   if(rr.page === 'edit' && rrFind(rr.id)) attachReceiptEdit();
+  else if(document.querySelector('.rr-listpage')) attachReceiptList();
 }
 function rrOpen(id){
   const r = rrFind(id); if(!r) return;
@@ -936,7 +1001,7 @@ function rrOpen(id){
   render(); scrollBox().scrollTo({top:0});
 }
 /* Back from a sent receipt: to the form, with whatever was being typed in it. */
-function rrBack(){ rr.page = 'edit'; rr.id = null; render(); scrollBox().scrollTo({top:0}); }
+function rrBack(){ rr.page = 'list'; rr.id = null; render(); scrollBox().scrollTo({top:0}); }
 /* A form nobody typed in is never kept. */
 function rrDropBlankForm(keep){
   const f = rrFind(rr.formId);
@@ -1018,6 +1083,8 @@ function rrLineKeys(e, a){
 }
 /* N on the Receipts or Transfers form: the first empty line's search (or a new line). */
 function rrFocusFree(){
+  // On the Receipts list, N starts a new receipt.
+  const nb = document.getElementById('rrNew'); if(nb){ nb.click(); return; }
   const free = [...document.querySelectorAll('.rr-edit [data-l-item]')].find(el=>!el.value);
   if(free){ free.focus({preventScroll:true}); rrReveal(free); }
   else document.querySelector('#rrAdd, #tfAdd')?.click();
@@ -1155,7 +1222,7 @@ function rrQaSum(l, currency){
 const rrQaDetailsDone = (r, cat)=> !!(r.supplier && cat.zones.includes(r.zone) && (r.currency !== 'USD' || r.rate > 0));
 const rrQaDetailsSum = r=> `<b dir="auto">${esc(r.supplier || '')}</b><span class="qa-sum-val">${esc([r.zone, r.invoice ? '#' + r.invoice : '', r.currency].filter(Boolean).join(' · '))}</span>`;
 function renderReceiptEdit(){
-  const r = rrFind(rr.id); if(!r){ rr.page = 'edit'; rr.formId = null; return renderReceipts(); }
+  const r = rrFind(rr.id); if(!r){ rr.page = 'list'; rr.id = null; rr.formId = null; return renderReceipts(); }
   const cat = rr.data.catalog;
   const opt = (v, label, on)=>`<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   const c = globalThis.RicottaReceipts.check(r, cat, rrLimits(), rr.data.last);
@@ -1187,7 +1254,7 @@ function renderReceiptEdit(){
   }).join('');
   // On a phone the photo comes first: that is where the photo is taken (Rozh, 2026-12-15).
   const paperFirst = matchMedia('(max-width:699px)').matches;
-  return `<div class="rr-page rr-edit">${rrRicoBar(rr.data.helper, rr.copyAt)}
+  return `<div class="rr-page rr-edit">${rrBackBar(r.supplier || t('rrFormNew'))}${rrDockSlot()}
     ${paperFirst ? rrPaperCard(r) : ''}
     <section class="rr-card${rrQa() ? ` qa-box rr-qa-details${rrQaDetailsDone(r, cat) ? ' done' : ''}` : ''}">${rrQa() ? qaSum(rrQaDetailsSum(r), t('rrDetails')) : ''}<h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
       <div class="rr-grid">
@@ -1219,10 +1286,9 @@ function renderReceiptEdit(){
         <button type="button" class="rr-keep rr-check-btn" id="rrCheck" ${r.lines.some(l=>l.item) ? '' : 'disabled'}>${ICON_RR_CHECKLIST}<span>${esc(t('rrCkButton'))}</span></button>
         <button type="button" class="btn btn-primary" id="rrSend">${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div>
     </div>
-    ${rrBelow()}
   </div>`;
 }
-/* "Item 3 · Lettuce: ...": a question names the item it is about. */
+/* "Item 3 · Lettuce: ..."": a question names the item it is about. */
 function rrWarnLine(w, r){
   const l = r && r.lines && w.line ? r.lines[w.line - 1] : null, name = l && l.item ? String(l.item).split(' - ')[0].trim() : '';
   return (w.line ? t('rrLineN')(w.line) + (name ? ' · ' + name : '') + ': ' : '') + rrWarnText(w);
@@ -1455,14 +1521,19 @@ function attachReceiptEdit(){
     clearTimeout(rr.saveTimer);
     if(r.version) await api('receipts/' + r.id, {method:'DELETE'});
     rr.data.receipts = rr.data.receipts.filter(x=>x.id !== r.id); rrKeep();
-    rrNewDraft(r.zone ? {zone:r.zone} : null);
+    rrToList();
   };
   document.getElementById('rrSend').onclick = ()=>rrSend(r);
+  // Back to the list: what was typed is kept as a draft (a form nobody typed in is dropped).
+  document.getElementById('rrBack').onclick = ()=>{
+    if(!rrIsEmpty(r)){ clearTimeout(rr.saveTimer); r.dirty = true; rrKeep(); rrSaveDraft(r); }
+    rrToList(rrIsEmpty(r) ? null : 'needs');
+  };
   if(rrQa()) qaBind(document.querySelector('.rr-edit'), box=>box.classList.contains('rr-qa-details') ? rrQaDetailsDone(r, rr.data.catalog) : (()=>{ const l = r.lines[+box.dataset.line]; return !!l && rrQaDone(l) && !l.mathError && !box.classList.contains('warn'); })(),
     box=>box.classList.contains('rr-qa-details') ? rrQaDetailsSum(r) : rrQaSum(r.lines[+box.dataset.line] || {}, r.currency));
   document.getElementById('rrCheck')?.addEventListener('click', ()=>rrCheckOpen(r));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
-  document.getElementById('rrKeepDraft').onclick = ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rrNewDraft({zone:r.zone}); };
+  document.getElementById('rrKeepDraft').onclick = ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rr.lastZone = r.zone; rrToList('needs'); };
   // Cmd/Ctrl + Enter sends from anywhere on the page.
   document.onkeydown = e=>{
     if(state.view !== 'receipts' || rr.page !== 'edit'){ document.onkeydown = null; return; }
@@ -1514,7 +1585,7 @@ async function rrSendNow(r, keepForm, gen){
   if(c.warnings.some(w=>w.code === 'bigTotal') && !await showConfirm(esc(t('rrBigAgain')(rrNum(c.iqd))), {title:t('rrSureTitle'), okLabel:t('rrSend'), okClass:'btn-primary'})) return;
   if(gen !== rr.gen) return false;
   // No connection: kept here, waiting to send; the form is free for the next one.
-  const parkIt = ()=>{ r.pendingSend = true; r.dirty = true; rrKeep(); toast(t('rrSavedOffline'), 'warn'); if(!keepForm) rrNewDraft({zone:r.zone}); else render(); };
+  const parkIt = ()=>{ r.pendingSend = true; r.dirty = true; rrKeep(); toast(t('rrSavedOffline'), 'warn'); rr.lastZone = r.zone; if(!keepForm) rrToList('needs'); else render(); };
   if(rrOffline()) return parkIt();
   rr.sending = true;
   try{
@@ -1526,8 +1597,8 @@ async function rrSendNow(r, keepForm, gen){
       toast(msg, 'error'); return;
     }
     Object.assign(r, res.data); delete r.pendingSend; delete r.dirty; rrKeep();
-    toast(t('rrSent'));
-    if(keepForm) render(); else rrNewDraft({zone:r.zone});
+    toast(t('rrSent')); rr.lastZone = r.zone;
+    if(keepForm) render(); else rrToList('way');
     return true;
   } finally { if(gen === rr.gen) rr.sending = false; }
 }
@@ -1551,7 +1622,7 @@ async function rrPost(r, codes, retryVersion){
 
 /* ---------- A sent receipt ---------- */
 function renderReceiptView(){
-  const r = rrFind(rr.id); if(!r){ rr.page = 'edit'; return renderReceipts(); }
+  const r = rrFind(rr.id); if(!r){ rr.page = 'list'; rr.id = null; return renderReceipts(); }
   const photos = rrReceiptPhotos(r);
   const head = r.status === 'saved'
     ? `<div class="rr-done"><span class="rr-done-tag">${ICON_CHECK}${esc(t('rrStatus_saved'))}</span><b>${esc(r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : t('rrStatus_saved'))}</b><small>${esc(t('rrFindIt')(r.invoice, rrWhen(r.savedAt)))}</small></div>`

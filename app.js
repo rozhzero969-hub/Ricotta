@@ -999,7 +999,7 @@ const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.vie
 function pageHtml(view){
   const draw = (RENDERERS[view] || RENDERERS.order)[0];
   // Rico has his own header, and an Admin page its own (with Admin's back button).
-  return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && rr.page === 'view') || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
+  return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && ['view','edit'].includes(rr.page)) || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
 }
 /* A neighbouring screen drawn for a swipe preview: the screens read state.view while they draw, so it
    is set to that screen for the moment (with its own remembered search) and put back. */
@@ -1580,8 +1580,8 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(recipeView(view) && recipeBook.data && !recipeBook.editing)setTimeout(recipeLoad,0);
   if(view === 'minibar') minibarLoad();
   if(view === 'record'){ state.recordFilter = 'all'; state.recordLimit = RECORD_PAGE_SIZE; }
-  // Receipts and Transfers open on their form (what was being typed stays in it).
-  if(view === 'receipts'){ rr.page = 'edit'; rr.id = null; rrLoad(true); }
+  // Receipts opens on its list (Rozh, 2026-12-16); Transfers on its form (what was being typed stays in it).
+  if(view === 'receipts'){ rr.page = 'list'; rr.id = null; rr.seg = null; rrLoad(true); }
   if(view === 'transfers'){ tf.page = 'edit'; tf.id = null; tfLoad(true); }
   if(view === 'stock') stockLoad();
   render();

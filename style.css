@@ -7390,3 +7390,34 @@ html.dark{--lq-bg:linear-gradient(180deg,rgba(58,58,62,.6),rgba(30,30,32,.5));--
 @media (max-width:699px) and (prefers-reduced-motion:reduce){.rr-line.qa-box{animation:none!important}}
 @media (max-width:599px){.rr-ricobar .rr-ctls{margin-inline-start:0}.rr-ricobar .rr-ov-rico>.rr-rico-words{flex-basis:calc(100% - 56px)}}
 @media (max-width:699px){.rr-card-title .tp-open{white-space:nowrap;flex:none}}
+/* Receipts list (Rozh's pick A with the B switch, 2026-12-16) */
+.rr-list-head{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
+.rr-seg{flex:0 1 auto;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.rr-seg::-webkit-scrollbar{display:none}
+.rr-seg .pill-seg-btn{gap:7px;white-space:nowrap}
+.rr-seg-n{min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink-soft);font-size:.75rem;font-weight:600;font-variant-numeric:tabular-nums}
+.rr-seg .pill-seg-btn[aria-pressed="true"] .rr-seg-n{background:var(--accent);color:#fff}
+.rr-seg .pill-seg-btn[data-rr-seg="needs"][aria-pressed="false"] .rr-seg-n{background:rgba(255,149,0,.16);color:#c26a00}
+html.dark .rr-seg .pill-seg-btn[data-rr-seg="needs"][aria-pressed="false"] .rr-seg-n{color:#ffb340}
+.rr-new{margin-inline-start:auto;flex:none;border-radius:999px;gap:8px;padding:0 18px;height:40px}
+.rr-seg-body{animation:rrSegIn .26s cubic-bezier(.22,1,.36,1)}
+@keyframes rrSegIn{from{opacity:0;transform:translateY(4px)}}
+.rr-seg-body .rr-none{padding:22px 4px;color:var(--ink-soft)}
+.rr-seg-body>.section-title:first-child{margin-top:0}
+@media (max-width:699px){
+  .rr-list-head{gap:8px}
+  .rr-new{width:40px;padding:0;justify-content:center}
+  .rr-new span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .rr-new svg{width:20px;height:20px}
+}
+@media (prefers-reduced-motion:reduce){.rr-seg-body{animation:none}}
+@media (max-width:699px){
+  .rr-list-head .rr-seg{flex:1 1 auto;display:flex}
+  .rr-list-head .rr-seg .pill-seg-btn{flex:1 1 auto;padding:0 8px;font-size:.8125rem;gap:5px}
+  .rr-list-head .rr-seg-n{min-width:18px;height:18px;font-size:.6875rem;padding:0 5px}
+  /* Rows: the name and the amount on the first line, what happened and the status under them. */
+  .rr-listpage .rr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:start}
+  .rr-listpage .rr-row>.rr-row-main{grid-column:1;grid-row:1/span 2}
+  .rr-listpage .rr-row>.rr-row-amt{grid-column:2;grid-row:1;text-align:end}
+  .rr-listpage .rr-row>.st{grid-column:2;grid-row:2;justify-self:end;white-space:nowrap}
+}

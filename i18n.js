@@ -3085,3 +3085,31 @@ Object.assign(T.ar, {
 Object.assign(T.en, {feat_recipeInfo:'Price details on photos', feat_recipeInfo_hint:'Cost, price and profit on a glass panel over each recipe photo.', recipeInfo_hover:'When pointed at', recipeInfo_always:'Always'});
 Object.assign(T.ku, {feat_recipeInfo:'وردەکاری نرخ لەسەر وێنەکان', feat_recipeInfo_hint:'تێچوو، نرخ و قازانج لەسەر پەنجەرەیەکی شووشەیی لەسەر وێنەی هەر ڕێسیپییەک.', recipeInfo_hover:'کاتێک ماوسی لەسەرە', recipeInfo_always:'هەمیشە'});
 Object.assign(T.ar, {feat_recipeInfo:'تفاصيل السعر على الصور', feat_recipeInfo_hint:'التكلفة والسعر والربح على لوح زجاجي فوق صورة كل وصفة.', recipeInfo_hover:'عند تمرير المؤشر', recipeInfo_always:'دائمًا'});
+/* Receipts list (Rozh's pick A with the B switch) and the receipt camera (round 4 A), 2026-12-16. */
+Object.assign(T.en, {
+  rrSegNeeds:'Needs you', rrSegWay:'On the way', rrSegDone:'Done', rrSegLabel:'Receipts by status',
+  rrNoNeeds:'Nothing needs you right now.', rrNoWay:'Nothing is on its way to Rico.', rrNewHint:'Press N to start a new receipt.',
+  rrFormNew:'New receipt',
+  rcTitle:'Receipt camera', rcClose:'Close the camera', rcShutter:'Take the photo', rcLibrary:'Choose from Photos', rcTorch:'Light',
+  rcModes:'Drafts', rcNoDrafts:'No drafts yet', rcNoDraftsHint:'Start a receipt and pick its supplier. It shows up here.', rcNoDraftsMode:'NO DRAFTS',
+  rcNoCamera:'The camera could not open here. Choose the photo from your Photos instead.', rcAddedTo:n=>'Added to ' + n, rcReplace:n=>n + ' already has a photo. Replace it?',
+  rcFound:'Paper found', rcLoading:'Loading drafts'
+});
+Object.assign(T.ku, {
+  rrSegNeeds:'چاوەڕێی تۆیە', rrSegWay:'لە ڕێگادایە', rrSegDone:'تەواو', rrSegLabel:'وەسڵەکان بەپێی دۆخ',
+  rrNoNeeds:'ئێستا هیچ شتێک چاوەڕێی تۆ نییە.', rrNoWay:'هیچ وەسڵێک لە ڕێگای ریکۆدا نییە.', rrNewHint:'N دابگرە بۆ دەستپێکردنی پسوولەیەکی نوێ.',
+  rrFormNew:'پسوولەی نوێ',
+  rcTitle:'کامێرای پسوولە', rcClose:'داخستنی کامێرا', rcShutter:'وێنە بگرە', rcLibrary:'هەڵبژاردن لە وێنەکان', rcTorch:'ڕووناکی',
+  rcModes:'ڕەشنووسەکان', rcNoDrafts:'هێشتا ڕەشنووس نییە', rcNoDraftsHint:'پسوولەیەک دەست پێبکە و دابینکەرەکەی هەڵبژێرە. لێرە دەردەکەوێت.', rcNoDraftsMode:'ڕەشنووس نییە',
+  rcNoCamera:'کامێرا لێرە نەکرایەوە. وێنەکە لە وێنەکانت هەڵبژێرە.', rcAddedTo:n=>'زیاد کرا بۆ ' + n, rcReplace:n=>n + ' پێشتر وێنەی هەیە. بیگۆڕیت؟',
+  rcFound:'کاغەزەکە دۆزرایەوە', rcLoading:'ڕەشنووسەکان بار دەکرێن'
+});
+Object.assign(T.ar, {
+  rrSegNeeds:'بانتظارك', rrSegWay:'في الطريق', rrSegDone:'تم', rrSegLabel:'الإيصالات حسب الحالة',
+  rrNoNeeds:'لا شيء بانتظارك الآن.', rrNoWay:'لا يوجد إيصال في الطريق إلى ريكو.', rrNewHint:'اضغط N لبدء إيصال جديد.',
+  rrFormNew:'إيصال جديد',
+  rcTitle:'كاميرا الإيصالات', rcClose:'إغلاق الكاميرا', rcShutter:'التقط الصورة', rcLibrary:'اختر من الصور', rcTorch:'الإضاءة',
+  rcModes:'المسودات', rcNoDrafts:'لا توجد مسودات بعد', rcNoDraftsHint:'ابدأ إيصالاً واختر المورّد. سيظهر هنا.', rcNoDraftsMode:'لا مسودات',
+  rcNoCamera:'تعذّر فتح الكاميرا هنا. اختر الصورة من الصور بدلاً من ذلك.', rcAddedTo:n=>'أضيفت إلى ' + n, rcReplace:n=>'لدى ' + n + ' صورة بالفعل. هل تستبدلها؟',
+  rcFound:'تم العثور على الورقة', rcLoading:'جارٍ تحميل المسودات'
+});
