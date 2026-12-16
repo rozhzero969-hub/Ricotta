@@ -1008,7 +1008,7 @@ function tfBindSmart(r, changed, go){
     // A new session asks again, right here (Rozh, 2026-12-16: once a session ends, nothing is sent until a
     // new one starts): the slider comes straight back, even on a form that already has items.
     tf.session = null; tf.mustAsk = true;
-    r.modeDateDefault = true; r.dayPickedOn = null;
+    r.modeDateDefault = true; r.dayPickedOn = null; r.yesterday = false;   // the line reads Today until a day is picked
     toast(t('tfSessionEnded'));
     changed(true);
     if(matchMedia('(hover:hover)').matches) document.querySelector('[data-tf-session="0"]')?.focus({preventScroll:true});
