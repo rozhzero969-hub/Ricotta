@@ -8499,24 +8499,24 @@ html .rr-ricobar .rr-ov-rico>.rr-rico-words{display:flex!important;flex-directio
    to show the whole unit name (item names may still be cut; Qty and Unit cost only need short numbers). */
 html .rr-col-r{display:flex;flex-direction:column;min-width:0}
 html .rr-edit.rr-form2:not(.tf-edit) .rr-col-r .rr-sum{display:flex!important;justify-content:flex-start!important;margin-top:16px;background:none!important;box-shadow:none!important;padding:0!important}
-@media (min-width:900px){
+@media (min-width:1100px){
   html .rr-form2 :is(.rr-lines-head,.rr-line){grid-template-columns:minmax(0,1.45fr) minmax(0,1.2fr) minmax(0,.75fr) minmax(0,.85fr) minmax(0,.9fr) 34px!important}
 }
 /* The bar under the items: the Total and the three actions are two groups. When there is room they share one
    row; when not, the actions move under the Total together, both rows starting on the same edge. */
 html .rr-edit.rr-form2:not(.tf-edit) .rr-col-r .rr-sum{flex-wrap:wrap;gap:10px!important}
 html .rr-edit.rr-form2:not(.tf-edit) .rr-col-r .rr-sum .rr-sum-acts{display:flex!important;flex-wrap:nowrap;gap:10px;align-items:center}
-@media (min-width:900px){
+@media (min-width:1100px){
   html .rr-form2 :is(.rr-lines-head,.rr-line){grid-template-columns:minmax(0,1.3fr) minmax(96px,1.1fr) minmax(64px,.6fr) minmax(88px,.8fr) minmax(118px,.9fr) 34px!important}
   html .rr-form2 .rr-line .rr-total{white-space:nowrap}
 }
-@media (min-width:900px){
+@media (min-width:1100px){
   /* Column titles start exactly over their boxes (the rows sit 20px in from the card edge). */
   html .rr-form2 .rr-lines-head{margin-inline:20px}
   html .rr-form2 :is(.rr-lines-head,.rr-line){grid-template-columns:minmax(0,1.3fr) minmax(96px,1.1fr) minmax(60px,.6fr) minmax(104px,.8fr) minmax(118px,.9fr) 34px!important}
 }
-@media (min-width:900px) and (max-width:1399px){html .rr-edit.rr-form2 .rr-form-grid{grid-template-columns:260px minmax(0,1fr)}}
-@media (min-width:900px){
+@media (min-width:1366px) and (max-width:1399px){html .rr-edit.rr-form2 .rr-form-grid{grid-template-columns:260px minmax(0,1fr)}}
+@media (min-width:1100px){
   html .rr-form2 :is(.rr-lines-head,.rr-line){grid-template-columns:minmax(0,1.1fr) minmax(104px,1.3fr) minmax(60px,.6fr) minmax(104px,.8fr) minmax(118px,.9fr) 34px!important}
 }
 /* Total pill with a second line (delivery, or the IQD value of a USD receipt) (Rozh, 2026-12-17): the pill
@@ -8542,3 +8542,16 @@ html .rr-edit .rr-sum button.rr-sum-total:has(small:not(:empty))>span{justify-se
 html .rr-edit .rr-sum button.rr-sum-total:has(small:not(:empty))>b{justify-self:start;margin:0!important}
 html .rr-edit .rr-sum button.rr-sum-total:has(small:not(:empty))>small{grid-column:1/4;justify-self:start}
 html .rr-edit .rr-sum button.rr-sum-total:has(small:not(:empty))>.rr-sum-go{grid-column:4;padding-inline-start:14px}
+/* Units are always shown in full (Rozh, 2026-12-17); only the item name may be cut. */
+@media (min-width:1100px){
+  html .rr-form2 :is(.rr-lines-head,.rr-line){grid-template-columns:minmax(0,1fr) minmax(146px,1.3fr) minmax(60px,.6fr) minmax(104px,.8fr) minmax(118px,.9fr) 34px!important}
+}
+/* Below the table width the three actions may wrap, so none runs off the screen. */
+@media (max-width:1099px){html .rr-edit.rr-form2:not(.tf-edit) .rr-col-r .rr-sum .rr-sum-acts{flex-wrap:wrap}}
+/* 900-1279px (small laptops, iPad landscape): the side-by-side form left the items too narrow (numbers cut,
+   the send button off the screen). Same one-column form as below 900px; side by side from 1366px. */
+@media (min-width:900px) and (max-width:1365px){
+  html .rr-edit.rr-form2 .rr-form-grid{grid-template-columns:minmax(0,1fr)}
+  html .rr-edit.rr-form2 .rr-col-q{position:static}
+  html .rr-edit.rr-form2 .rr-form-seg{min-width:0}
+}
