@@ -954,7 +954,11 @@ function recipeIngredientForm(id, onSaved){
       }
       return out;
     };
-    const warnText = ()=>{ const name = nameEl.value.trim(); return !free && name && chosen && L && !L.matches({name}, chosen) ? rt('nameWarn') : ''; };
+    // Names in different alphabets (Kurdish or Arabic against English) cannot be compared letter by letter,
+    // so they are never called a mismatch (Rozh, 2026-12-17: ئاوی پلاستیک is Plastic Water).
+    const scripts = v=>({arabic:/[\u0600-\u06FF]/.test(v), latin:/[A-Za-z]/.test(v)});
+    const sameScript = (a, b)=>{ const x = scripts(a), y = scripts(b); return (x.arabic && y.arabic) || (x.latin && y.latin); };
+    const warnText = ()=>{ const name = nameEl.value.trim(); return !free && name && chosen && L && sameScript(name, chosen) && !L.matches({name}, chosen) ? rt('nameWarn') : ''; };
     // Its price when the app has it; a stock item no item uses yet has its price read when it is saved,
     // so the list says what it comes in instead of a "No price" that isn't true.
     const opt = s=>{ const p = recipeIngredientPrice({stock_item:s.name}), sub = p.ok || recipePriceKnown(s.name) ? p.text : recipeStockUnitsText(s);

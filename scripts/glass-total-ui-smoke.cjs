@@ -78,13 +78,17 @@ async function run(){
         const bar = await page.evaluate(()=>{
           const s = document.querySelector('.rr-edit:not(.tf-edit) .rr-sum');
           const k = [...s.querySelectorAll('.rr-sum-total,.rr-cancel,.rr-keep,.btn-primary')].map(e=>e.getBoundingClientRect());
-          return {pos:getComputedStyle(s).position, rows:new Set(k.map(r=>Math.round(r.top))).size, gaps:[...new Set(k.slice(1).map((r, i)=>Math.round(r.left - k[i].right)))], old:document.querySelectorAll('.rr-check-btn').length};
+          // Rozh, 2026-12-17: one row when it fits; otherwise the Total sits above the three actions, both rows on one edge.
+          const rows = new Set(k.map(r=>Math.round(r.top))).size, acts = rows === 1 ? k : k.slice(1);
+          const rtl = document.documentElement.dir === 'rtl', edge = r=>Math.round(rtl ? r.right : r.left);
+          return {pos:getComputedStyle(s).position, rows:rows <= 2, oneEdge:rows === 1 || edge(k[0]) === edge(k[1]),
+            gaps:[...new Set(acts.slice(1).map((r, i)=>Math.round(rtl ? acts[i].left - r.right : r.left - acts[i].right)))], old:document.querySelectorAll('.rr-check-btn').length};
         });
-        assert.deepEqual(bar, {pos:'static', rows:1, gaps:[10], old:0}, `${name} receipt bar: ${JSON.stringify(bar)}`);
+        assert.deepEqual(bar, {pos:'static', rows:true, oneEdge:true, gaps:[10], old:0}, `${name} receipt bar: ${JSON.stringify(bar)}`);
         await page.locator('#rrCheck').click();
-        await page.locator('.ck-sheet').waitFor();
+        await page.locator('.ck2').waitFor();
         await page.keyboard.press('Escape');
-        await page.locator('.ck-sheet').waitFor({state:'detached'});
+        await page.locator('.ck2').waitFor({state:'detached'});
       }
       // Transfers: both sizes use the glass bar.
       await page.evaluate(()=>goView('transfers'));

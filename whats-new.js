@@ -1,6 +1,22 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-17-check', date:'2026-12-17', notes:{
+    en:['The Check window is new. Click any box and type: change items, amounts, units and prices in one go, and every change is marked. Save keeps them all, Draft keeps them for later, Cancel throws them away, and the X puts the window away without losing anything.',
+      'Units open a list as soon as you click them. Tab goes through the units and Enter picks one.',
+      'Smart Transfer has separate Item and Amount boxes, and a session now follows you to every device. Type clear to empty the list and undo to bring it back.',
+      'Today or yesterday is picked from calendar pages, and Rico has a new face with eyes.',
+      'Calmer look everywhere: no pastel or light green, no scroll bars, no name and photo chips in lists, and buttons and rows lined up exactly.'],
+    ku:['پەنجەرەی پشکنین نوێیە. کرتە لە هەر خانەیەک بکە و بنووسە: کاڵا، بڕ، یەکە و نرخ پێکەوە بگۆڕە، و هەموو گۆڕانکارییەک نیشان دەکرێت. پاشەکەوت هەموویان دەهێڵێتەوە، ڕەشنووس بۆ دواتر هەڵیاندەگرێت، هەڵوەشاندنەوە فڕێیان دەدات، و X پەنجەرەکە لادەبات بێ ئەوەی هیچ ون بێت.',
+      'یەکەکان هەر کە کرتەیان لێ بکەیت لیستێک دەکەنەوە. Tab بە یەکەکاندا دەڕوات و Enter یەکێک هەڵدەبژێرێت.',
+      'گواستنەوەی زیرەک خانەی جیای کاڵا و بڕی هەیە، و دانیشتن ئێستا لە هەموو ئامێرەکانتدا دەردەکەوێت. clear بنووسە بۆ بەتاڵکردنی لیستەکە و undo بۆ گەڕاندنەوەی.',
+      'ئەمڕۆ یان دوێنێ لە لاپەڕەی ڕۆژژمێر هەڵدەبژێردرێت، و ڕیکۆ ڕووخسارێکی نوێی بە چاوەوە هەیە.',
+      'شێوەیەکی ئارامتر لە هەموو شوێنێک: بێ ڕەنگی کاڵ و سەوزی کاڵ، بێ شریتی سکڕۆڵ، بێ ناو و وێنە لە لیستەکاندا، و دوگمە و ڕیزەکان ڕێک لە شوێنی خۆیان.'],
+    ar:['نافذة التدقيق جديدة. انقر أي خانة واكتب: غيّر الأصناف والكميات والوحدات والأسعار دفعة واحدة، وكل تغيير يظهر مميزًا. حفظ يطبقها كلها، ومسودة تحفظها لوقت لاحق، وإلغاء يتجاهلها، وX يخفي النافذة دون فقدان شيء.',
+      'تفتح الوحدات قائمة بمجرد النقر عليها. Tab يتنقل بين الوحدات وEnter يختار واحدة.',
+      'للتحويل الذكي خانتان منفصلتان للصنف والكمية، والجلسة الآن تظهر على كل أجهزتك. اكتب clear لإفراغ القائمة وundo لإرجاعها.',
+      'يُختار اليوم أو الأمس من صفحات تقويم، ولريكو وجه جديد بعينين.',
+      'مظهر أهدأ في كل مكان: لا ألوان باهتة ولا أخضر فاتح، لا أشرطة تمرير، لا أسماء وصور في القوائم، والأزرار والصفوف مصطفة بدقة.']}},
   {id:'2026-12-16-sessions', date:'2026-12-16', notes:{
     en:['Smart Transfer now works in sessions. Tap + New session and Rico asks if it is for today or yesterday. The session goes through every zone in order, from Main Storage to Appetizers and on to Teahouse. Send, save or skip a zone and the next one opens, and the session ends after the last zone.',
       'Written pages are on all your devices. Take the photos on your phone and they show on the computer right away. Each zone has its own tile, and after a photo the next zone is marked so you can go one after another. Add many pages at once and Rico reads the title on each one, in Arabic or Kurdish, and puts it with its zone.',

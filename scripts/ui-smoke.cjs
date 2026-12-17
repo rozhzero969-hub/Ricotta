@@ -359,7 +359,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.evaluate(()=>document.activeElement?.id),'reportOpen','closing the report focuses the replacement launcher');
     assert.equal(await page.evaluate(()=>{ render(); return document.activeElement?.id; }),'reportOpen','the next History refresh keeps focus');
     assert.match(await page.locator('.hist-date').textContent(),/AM|PM/,'history uses the 12-hour Iraq clock');
-    assert.match(await page.locator('.hist-date').textContent(),/Yunis/,'history says who sent it');
+    assert.doesNotMatch(await page.locator('.hist-date').textContent(),/Yunis/,'history no longer shows who sent it (Rozh, 2026-12-17)');
     assert.equal(await page.locator('.hist-lines li').count(),1,'each item has its own line');
     assert.equal(await page.locator('.hist-actions [data-reorderhist]').count(),1,'Send again sits under the order');
     const signedInAs=await page.evaluate(()=>state.account);

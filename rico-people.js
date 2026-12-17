@@ -1304,6 +1304,8 @@ document.addEventListener('click', e=>{
   const avatar = e.target.closest?.('[data-pav]');
   const id = avatar?.dataset.pav;
   if(!state.account || !PERSON_IDS.includes(id) || !personPhoto(id)) return;
+  // Only the photo on someone's own profile opens big; photos elsewhere do nothing (Rozh, 2026-12-17).
+  if(!avatar.matches('button.pf-av')) return;
   // Your own picture in the top bar or a sidebar opens the account menu straight away (Rozh, 2026-12-15).
   const menu = avatar.closest('#accountBtn,[data-rd-me],[data-side-me]');
   if(menu || avatar.closest('[data-person]')) return;

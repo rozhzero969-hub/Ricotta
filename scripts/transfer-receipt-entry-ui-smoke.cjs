@@ -59,6 +59,7 @@ async function run(){
       let data = {ok:true}, status = 200;
       if(key === 'bootstrap') data = {account:'rozha',name:'Rozh',views,suppliers:[{id:'produce',name:'Produce'}],items:[{id:'p',supplierId:'produce',name:'Potatoes'}],units:[],pins:[],history:[],draft:{cart:{},revision:0}};
       else if(key === 'auth/security') data = {required:false};
+      else if(key === 'transfers/session') data = {session:method === 'PUT' ? req.postDataJSON().session : null};
       else if(key === 'transfers/pages' && method === 'GET') data = {pages:pageStore};
       else if(key === 'transfers/pages'){ const b = req.postDataJSON(); const p = {id:`00000000-0000-4000-8000-${String(pageStore.length + 1).padStart(12,'0')}`,zone:b.zone || null,title:null,read:null,at:new Date().toISOString(),v:String(Date.now()),url:'data:image/jpeg;base64,' + b.photo}; pageStore.push(p); data = {id:p.id,zone:p.zone,title:null,pages:pageStore}; }
       else if(/^transfers\/pages\/[0-9a-f-]{36}\/read$/.test(key)){ const p = pageStore.find(x=>key.includes(x.id)); readPages.push({...req.postDataJSON(), photo:p.url.split(',')[1]}); p.read = {rows:[{written:'بطاطا ٥',item:'Potatoes',qty:5,unit:'kg'},{written:'شي غير واضح',item:null,qty:null,unit:null}],at:new Date().toISOString()}; data = {read:p.read}; }
@@ -195,8 +196,12 @@ async function run(){
       return stable;
     }),'the control warning never changes layout');
     const reviewBounds = await page.locator('.tf-smart-review').boundingBox();
-    assert.ok(formBounds.x + formBounds.width <= watchBounds.x && watchBounds.x + watchBounds.width <= reviewBounds.x,
-      'the attached viewer is between the compact composer and Added to this transfer');
+    const modesBounds = await page.locator('.tf-modes').boundingBox();
+    assert.ok(watchBounds.y >= modesBounds.y + modesBounds.height && watchBounds.y + watchBounds.height <= formBounds.y,
+      'the attached viewer sits under the Manual / Smart switch, above the composer (Rozh, 2026-12-17)');
+    assert.ok(Math.abs((watchBounds.x + watchBounds.width / 2) - (formBounds.x + formBounds.width / 2)) < 400 && reviewBounds,
+      'the attached viewer is on the page');
+    if(process.env.DOCK_SHOT) await page.screenshot({path:process.env.DOCK_SHOT});
     assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'true');
     assert.equal(await player.locator('.rr-watch-cursor').getAttribute('data-x'),'0.25');
     assert.equal(await player.locator('button:not([data-watch-size]):not([data-watch-menu]):not([data-close-activity])').count(),0,'the player remains view only');
@@ -283,8 +288,11 @@ async function run(){
     assert.equal(await page.locator('#mainContent [data-rr-activity]').getAttribute('aria-expanded'),'false');
     const entry = page.locator('#tfSmartEntry');
     assert.equal(await entry.isDisabled(),false);
-    assert.equal(await entry.getAttribute('placeholder'),'Oranges 5 kilos');
+    assert.equal(await entry.getAttribute('placeholder'),'Oranges');
     assert.equal(await page.locator('#tfSmartDay, #tfSmartAdd').count(),0);
+    // Item and Amount are two boxes side by side on one line (Rozh, 2026-12-17).
+    { const q = await page.locator('#tfSmartQty').boundingBox(), e = await entry.boundingBox(); assert.ok(q && Math.abs(q.y - e.y) < 2 && Math.abs(q.height - e.height) < 1, 'Amount sits beside Item'); }
+    if(process.env.SMART_SHOT) await page.locator('.tf-smart').screenshot({path:process.env.SMART_SHOT});
     await entry.fill('/supplier');
     await entry.press('Enter');
     // A small list under the box (not a sheet over the page), with its own search.

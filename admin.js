@@ -399,7 +399,7 @@ function renderAdminProblems(){
   const kindIcon = k=>k === 'manual' ? ADMIN_ICONS.bubble : ADMIN_ICONS.problems;
   const cards = groups.map(g=>{
     const phones = new Set(g.rows.map(r=>r.deviceId + r.account)).size;
-    const rows = g.rows.map(r=>`<li>${whoBadge(r.account)}<span class="ad-dev">${esc(adminDeviceLine(r.label))}</span>${r.version ? `<span class="dev-ver ${versionCmp(r.version, latest) >= 0 ? 'ok' : 'old'}"><bdi dir="ltr">${esc(r.version)}</bdi></span>` : ''}<b>${esc(t('adTimes')(r.count))}</b></li>`).join('');
+    const rows = g.rows.map(r=>`<li>${whoBadge(r.account, true)}<span class="ad-dev">${esc(adminDeviceLine(r.label))}</span>${r.version ? `<span class="dev-ver ${versionCmp(r.version, latest) >= 0 ? 'ok' : 'old'}"><bdi dir="ltr">${esc(r.version)}</bdi></span>` : ''}<b>${esc(t('adTimes')(r.count))}</b></li>`).join('');
     const details = [g.source, g.stack].filter(Boolean).join('\n');
     return `<article class="ad-card problem${g.kind === 'manual' ? ' manual' : ''}">
       <div class="ad-card-head">${adminTile(kindIcon(g.kind), g.kind === 'manual' ? 'green' : adminFilter.problems === 'fixed' ? 'gray' : 'red')}<div class="ad-card-title"><b dir="auto">${esc(g.message)}</b>
@@ -792,7 +792,7 @@ function renderAdminTime(){
   const bars = series.map(d=>`<div class="ad-bar" title="${esc(d.title)} · ${esc(accountLabel('rozha'))} ${esc(fmtDuration(d.rozha))} · ${esc(accountLabel('yunis'))} ${esc(fmtDuration(d.yunis))}"><div class="ad-bar-pair"><i class="r" style="--h:${Math.round((Number(d.rozha) || 0) / max * 100)}%"></i><i class="y" style="--h:${Math.round((Number(d.yunis) || 0) / max * 100)}%"></i></div><small>${esc(d.label)}</small></div>`).join('');
   const value = p=>Number(period === 'day' ? p.today : p[period]) || 0;
   const person = p=>`<section class="ad-card ad-time">
-    <div class="ad-card-head">${whoBadge(p.account)}</div>
+    <div class="ad-card-head">${whoBadge(p.account, true)}</div>
     <div class="ad-stats inner two"><div><b>${esc(fmtDuration(value(p)))}</b><span>${esc(t('adTimeIn_' + period))}</span></div><div><b>${esc(fmtDuration(timeAverage(p, period, today)))}</b><span>${esc(t('adTimeAvg_' + period))}</span></div></div>
     <p class="ad-time-total">${esc(t('adAllTime'))} ${esc(fmtDuration(p.total))}${p.since ? ` · ${esc(t('adSince')(formatIraqDateTime(at(p.since), {day:'numeric', month:'short'})))}` : ''}</p>
   </section>`;
