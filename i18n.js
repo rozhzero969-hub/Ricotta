@@ -2596,10 +2596,10 @@ T.ar.settingHelp.swipe = 'اسحب الصنف إلى اليسار في شاشة 
 
 Object.assign(T.en, {
   tfManual:'Manual Transfer', tfSmart:'Smart Transfer', tfReserved:'Reserved · unavailable', tfOutOfStock:'Out of stock', tfStockUnknown:'Stock not confirmed',
-  tfSmartAdded:'Added to this transfer', tfSmartEntry:'Item, quantity and unit', tfSmartExample:'Oranges 5 kilos',
+  tfSmartAdded:'Added to this transfer', tfSmartEntry:'Item', tfSmartQtyLabel:'Amount', tfSmartQtyPh:'5 kg', tfSmartExample:'Oranges',
   tfCommand_yesterday:'Use yesterday for this session. Tap the date to change it.',
-  tfLockedDestination:"Destination locked", tfCommand_help:"Command guide", tfCommand_repeat:"Repeat last transfer", tfCommand_undo:"Undo last addition", tfCommand_draft:"Keep as draft", tfCommand_ok:"Review and send", tfCommand_related:"Items usually sent to this zone", tfCommand_find:"Find an item in stock", tfCommand_example_0:"Add half of the unreserved stock.", tfCommand_example_1:"Add the usual amount for this route.", tfCommand_example_2:"Keep the specified amount in the source and add the rest.", tfCommand_example_3:"Split the available stock evenly between two drafts.", tfCommand_example_4:"Add to the existing line in this draft.", tfCommandSplitZone:"Choose a storage", tfCommandSplitZones:"Choose two different destinations, including the current one.", tfCommandNoUsual:"There is no usual amount for this item and route yet.", tfCommandLeaveFormat:"Enter an amount and an available unit after leave.", tfCommandOneLine:"Use + with exactly one existing line for this item.", tfCommandNothingUndo:"There is no Smart Transfer edit to undo.", tfCommandUndone:"Last addition undone.", tfCommandRepeatEmpty:"Start with an empty draft and a previous completed transfer for this route.", ricoJumpLatest:"Jump to latest",
-  tfSmartHint:'Enter adds the highlighted match. Try Oranges 1.5, Oranges 1500, or Oranges all.', tfSmartAddAmount:'Add', tfSmartAllPrecision:'This exact amount cannot be entered using this item’s units. Enter a smaller amount manually.',
+  tfLockedDestination:"Destination locked", tfCommand_help:"Command guide", tfCommand_repeat:"Repeat last transfer", tfCommand_undo:"Undo last addition", tfCommand_clear:"Remove every item on this transfer", tfCommandCleared:"All items removed. Type undo to bring them back.", tfCommandNothingClear:"There are no items to remove.", tfCommand_draft:"Keep as draft", tfCommand_ok:"Review and send", tfCommand_related:"Items usually sent to this zone", tfCommand_find:"Find an item in stock", tfCommand_example_0:"Add half of the unreserved stock.", tfCommand_example_1:"Add the usual amount for this route.", tfCommand_example_2:"Keep the specified amount in the source and add the rest.", tfCommand_example_3:"Split the available stock evenly between two drafts.", tfCommand_example_4:"Add to the existing line in this draft.", tfCommandSplitZone:"Choose a storage", tfCommandSplitZones:"Choose two different destinations, including the current one.", tfCommandNoUsual:"There is no usual amount for this item and route yet.", tfCommandLeaveFormat:"Enter an amount and an available unit after leave.", tfCommandOneLine:"Use + with exactly one existing line for this item.", tfCommandNothingUndo:"There is no Smart Transfer edit to undo.", tfCommandUndone:"Last addition undone.", tfCommandRepeatEmpty:"Start with an empty draft and a previous completed transfer for this route.", ricoJumpLatest:"Jump to latest",
+  tfSmartHint:'Pick the item, then type the amount: 1.5, 1500 g or all. Enter adds it.', tfSmartAddAmount:'Add', tfSmartAllPrecision:'This exact amount cannot be entered using this item’s units. Enter a smaller amount manually.',
   tfSmartFormat:'Enter the item, quantity and unit in that order.', tfSmartAmount:'Enter a positive quantity with up to 3 decimal places.',
   tfSmartMissing:'No exact item match. Choose a suggestion or use the manual item search.',
   tfSmartAmbiguous:'More than one item matches. Choose the full catalog name.',
@@ -2623,10 +2623,10 @@ Object.assign(T.en, {
 });
 Object.assign(T.ku, {
   tfManual:'گواستنەوەی دەستی', tfSmart:'گواستنەوەی زیرەک', tfReserved:'گیراوە · بەردەست نییە', tfOutOfStock:'لە کۆگا بەردەست نییە', tfStockUnknown:'بڕی کۆگا پشتڕاست نەکراوەتەوە',
-  tfSmartAdded:'زیاد کراوە بۆ ئەم گواستنەوەیە', tfSmartEntry:'کاڵا، بڕ و یەکە', tfSmartExample:'پرتەقاڵ 5 کیلۆ',
+  tfSmartAdded:'زیاد کراوە بۆ ئەم گواستنەوەیە', tfSmartEntry:'کاڵا', tfSmartQtyLabel:'بڕ', tfSmartQtyPh:'5 کیلۆ', tfSmartExample:'پرتەقاڵ',
   tfCommand_yesterday:'دوێنێ بۆ ئەم دانیشتنە بەکاربهێنە. بۆ گۆڕین بەروارەکە دابگرە.',
-  tfLockedDestination:"کۆگای مەبەست داخراوە", tfCommand_help:"ڕێبەری فەرمانەکان", tfCommand_repeat:"دووبارەکردنەوەی دوا گواستنەوە", tfCommand_undo:"گەڕاندنەوەی دوا زیادکردن", tfCommand_draft:"هەڵگرتن وەک ڕەشنووس", tfCommand_ok:"پێداچوونەوە و ناردن", tfCommand_related:"کاڵاکانی ئەم کۆگایە", tfCommand_find:"گەڕان بۆ کاڵا لە کۆگا", tfCommand_example_0:"نیوەی بڕی بەردەست زیاد بکە.", tfCommand_example_1:"بڕی ئاسایی ئەم ڕێگایە زیاد بکە.", tfCommand_example_2:"بڕێک لە سەرچاوە بهێڵەوە و ماوەکە زیاد بکە.", tfCommand_example_3:"بڕی بەردەست بە یەکسانی بۆ دوو ڕەشنووس دابەش بکە.", tfCommand_example_4:"بڕەکە بۆ هەمان دێڕ زیاد بکە.", tfCommandSplitZone:"کۆگایەک هەڵبژێرە", tfCommandSplitZones:"دوو کۆگای جیاواز هەڵبژێرە، لەگەڵ کۆگای ئێستا.", tfCommandNoUsual:"بڕی ئاسایی بۆ ئەم ڕێگایە نییە.", tfCommandLeaveFormat:"دوای leave بڕ و یەکەیەک بنووسە.", tfCommandOneLine:"بۆ + تەنها یەک دێڕی ئەم کاڵایە پێویستە.", tfCommandNothingUndo:"دەستکارییەک نییە بگەڕێندرێتەوە.", tfCommandUndone:"دوا زیادکردن گەڕایەوە.", tfCommandRepeatEmpty:"ڕەشنووسێکی بەتاڵ و گواستنەوەیەکی تەواوکراو پێویستە.", ricoJumpLatest:"بڕۆ بۆ نوێترین",
-  tfSmartHint:'Enter بۆ زیادکردنی هاوتای هەڵبژێردراو. تاقی بکەوە: پرتەقاڵ 1.5 یان پرتەقاڵ هەموو.', tfSmartAddAmount:'زیادکردن', tfSmartAllPrecision:'ئەم بڕە وردە بە یەکەکانی ئەم کاڵایە تۆمار ناکرێت. بڕێکی کەمتر بنووسە.',
+  tfLockedDestination:"کۆگای مەبەست داخراوە", tfCommand_help:"ڕێبەری فەرمانەکان", tfCommand_repeat:"دووبارەکردنەوەی دوا گواستنەوە", tfCommand_undo:"گەڕاندنەوەی دوا زیادکردن", tfCommand_clear:"لابردنی هەموو کاڵاکانی ئەم گواستنەوەیە", tfCommandCleared:"هەموو کاڵاکان لابران. undo بنووسە بۆ گەڕاندنەوەیان.", tfCommandNothingClear:"هیچ کاڵایەک نییە بۆ لابردن.", tfCommand_draft:"هەڵگرتن وەک ڕەشنووس", tfCommand_ok:"پێداچوونەوە و ناردن", tfCommand_related:"کاڵاکانی ئەم کۆگایە", tfCommand_find:"گەڕان بۆ کاڵا لە کۆگا", tfCommand_example_0:"نیوەی بڕی بەردەست زیاد بکە.", tfCommand_example_1:"بڕی ئاسایی ئەم ڕێگایە زیاد بکە.", tfCommand_example_2:"بڕێک لە سەرچاوە بهێڵەوە و ماوەکە زیاد بکە.", tfCommand_example_3:"بڕی بەردەست بە یەکسانی بۆ دوو ڕەشنووس دابەش بکە.", tfCommand_example_4:"بڕەکە بۆ هەمان دێڕ زیاد بکە.", tfCommandSplitZone:"کۆگایەک هەڵبژێرە", tfCommandSplitZones:"دوو کۆگای جیاواز هەڵبژێرە، لەگەڵ کۆگای ئێستا.", tfCommandNoUsual:"بڕی ئاسایی بۆ ئەم ڕێگایە نییە.", tfCommandLeaveFormat:"دوای leave بڕ و یەکەیەک بنووسە.", tfCommandOneLine:"بۆ + تەنها یەک دێڕی ئەم کاڵایە پێویستە.", tfCommandNothingUndo:"دەستکارییەک نییە بگەڕێندرێتەوە.", tfCommandUndone:"دوا زیادکردن گەڕایەوە.", tfCommandRepeatEmpty:"ڕەشنووسێکی بەتاڵ و گواستنەوەیەکی تەواوکراو پێویستە.", ricoJumpLatest:"بڕۆ بۆ نوێترین",
+  tfSmartHint:'کاڵاکە هەڵبژێرە، پاشان بڕەکە بنووسە: 1.5، 1500 g یان هەموو. Enter زیادی دەکات.', tfSmartAddAmount:'زیادکردن', tfSmartAllPrecision:'ئەم بڕە وردە بە یەکەکانی ئەم کاڵایە تۆمار ناکرێت. بڕێکی کەمتر بنووسە.',
   tfSmartFormat:'ناوی کاڵا، بڕ و یەکە بەم ڕیزە بنووسە.', tfSmartAmount:'بڕێکی پۆزەتیڤ بە زۆرترین 3 ژمارەی دوای خاڵ بنووسە.',
   tfSmartMissing:'کاڵای هاوتا نەدۆزرایەوە. پێشنیارێک هەڵبژێرە یان بە دەستی بگەڕێ.',
   tfSmartAmbiguous:'زیاتر لە یەک کاڵا دەگونجێت. ناوی تەواوی کاڵاکە هەڵبژێرە.',
@@ -2650,10 +2650,10 @@ Object.assign(T.ku, {
 });
 Object.assign(T.ar, {
   tfManual:'تحويل يدوي', tfSmart:'تحويل ذكي', tfReserved:'محجوز · غير متاح', tfOutOfStock:'نفد المخزون', tfStockUnknown:'المخزون غير مؤكد',
-  tfSmartAdded:'أضيف إلى هذا التحويل', tfSmartEntry:'الصنف والكمية والوحدة', tfSmartExample:'برتقال 5 كيلو',
+  tfSmartAdded:'أضيف إلى هذا التحويل', tfSmartEntry:'الصنف', tfSmartQtyLabel:'الكمية', tfSmartQtyPh:'5 كيلو', tfSmartExample:'برتقال',
   tfCommand_yesterday:'استخدم تاريخ أمس لهذه الجلسة. اضغط على التاريخ لتغييره.',
-  tfLockedDestination:"الوجهة مثبّتة", tfCommand_help:"دليل الأوامر", tfCommand_repeat:"تكرار آخر تحويل", tfCommand_undo:"التراجع عن آخر إضافة", tfCommand_draft:"حفظ كمسودة", tfCommand_ok:"مراجعة وإرسال", tfCommand_related:"الأصناف المعتادة لهذه المنطقة", tfCommand_find:"البحث عن صنف في المخزون", tfCommand_example_0:"إضافة نصف المخزون غير المحجوز.", tfCommand_example_1:"إضافة الكمية المعتادة لهذا المسار.", tfCommand_example_2:"ترك الكمية المحددة في المصدر وإضافة الباقي.", tfCommand_example_3:"تقسيم المخزون المتاح بالتساوي بين مسودتين.", tfCommand_example_4:"إضافة الكمية إلى السطر الموجود.", tfCommandSplitZone:"اختر مخزنًا", tfCommandSplitZones:"اختر وجهتين مختلفتين، إحداهما الوجهة الحالية.", tfCommandNoUsual:"لا توجد كمية معتادة لهذا الصنف والمسار بعد.", tfCommandLeaveFormat:"أدخل كمية ووحدة متاحة بعد leave.", tfCommandOneLine:"استخدم + إذا كان لهذا الصنف سطر واحد موجود.", tfCommandNothingUndo:"لا توجد إضافة يمكن التراجع عنها.", tfCommandUndone:"تم التراجع عن آخر إضافة.", tfCommandRepeatEmpty:"ابدأ بمسودة فارغة وتحويل سابق مكتمل لهذا المسار.", ricoJumpLatest:"انتقل إلى الأحدث",
-  tfSmartHint:'اضغط Enter لإضافة العنصر المحدد. جرّب برتقال 1.5 أو برتقال الكل.', tfSmartAddAmount:'إضافة', tfSmartAllPrecision:'لا يمكن إدخال هذه الكمية بدقة بوحدات هذا العنصر. أدخل كمية أقل يدويًا.',
+  tfLockedDestination:"الوجهة مثبّتة", tfCommand_help:"دليل الأوامر", tfCommand_repeat:"تكرار آخر تحويل", tfCommand_undo:"التراجع عن آخر إضافة", tfCommand_clear:"إزالة كل المواد من هذا النقل", tfCommandCleared:"أُزيلت كل المواد. اكتب undo لإعادتها.", tfCommandNothingClear:"لا توجد مواد لإزالتها.", tfCommand_draft:"حفظ كمسودة", tfCommand_ok:"مراجعة وإرسال", tfCommand_related:"الأصناف المعتادة لهذه المنطقة", tfCommand_find:"البحث عن صنف في المخزون", tfCommand_example_0:"إضافة نصف المخزون غير المحجوز.", tfCommand_example_1:"إضافة الكمية المعتادة لهذا المسار.", tfCommand_example_2:"ترك الكمية المحددة في المصدر وإضافة الباقي.", tfCommand_example_3:"تقسيم المخزون المتاح بالتساوي بين مسودتين.", tfCommand_example_4:"إضافة الكمية إلى السطر الموجود.", tfCommandSplitZone:"اختر مخزنًا", tfCommandSplitZones:"اختر وجهتين مختلفتين، إحداهما الوجهة الحالية.", tfCommandNoUsual:"لا توجد كمية معتادة لهذا الصنف والمسار بعد.", tfCommandLeaveFormat:"أدخل كمية ووحدة متاحة بعد leave.", tfCommandOneLine:"استخدم + إذا كان لهذا الصنف سطر واحد موجود.", tfCommandNothingUndo:"لا توجد إضافة يمكن التراجع عنها.", tfCommandUndone:"تم التراجع عن آخر إضافة.", tfCommandRepeatEmpty:"ابدأ بمسودة فارغة وتحويل سابق مكتمل لهذا المسار.", ricoJumpLatest:"انتقل إلى الأحدث",
+  tfSmartHint:'اختر الصنف ثم اكتب الكمية: 1.5 أو 1500 g أو الكل. Enter يضيفه.', tfSmartAddAmount:'إضافة', tfSmartAllPrecision:'لا يمكن إدخال هذه الكمية بدقة بوحدات هذا العنصر. أدخل كمية أقل يدويًا.',
   tfSmartFormat:'أدخل الصنف ثم الكمية ثم الوحدة.', tfSmartAmount:'أدخل كمية موجبة بما لا يزيد على 3 منازل عشرية.',
   tfSmartMissing:'لا يوجد صنف مطابق. اختر اقتراحًا أو ابحث يدويًا.',
   tfSmartAmbiguous:'هناك أكثر من صنف مطابق. اختر الاسم الكامل من القائمة.',
@@ -2920,6 +2920,7 @@ Object.assign(T.en, {
   tfPickDayFirst:'Pick today or yesterday first.', tfSessionToday:'Today', tfSessionYesterday:'Yesterday',
   tfCommand_skip:'Nothing for this zone today: go to the next zone without sending.',
   tfCommand_yesterday:'Use yesterday for this session. Tap the date to change it.',
+  tfZoneWhich:z=>'Which '+z+' draft?', tfZoneDraftLabel:(t,n)=>t+' · '+n+(n === 1 ? ' item' : ' items'),
   tfSkipped:(a,b)=>a+' skipped. Next: '+b, tfSkipHasItems:'This zone has items. Send or draft them, or remove them, before skipping.',
   tfSkipNoZone:'Choose a zone first.', tfSkipLast:'This is the last zone.',
 });
@@ -2928,6 +2929,7 @@ Object.assign(T.ku, {
   tfPickDayFirst:'سەرەتا ئەمڕۆ یان دوێنێ هەڵبژێرە.', tfSessionToday:'ئەمڕۆ', tfSessionYesterday:'دوێنێ',
   tfCommand_skip:'ئەمڕۆ هیچ بۆ ئەم ناوچەیە نییە: بێ ناردن بڕۆ بۆ ناوچەی دواتر.',
   tfCommand_yesterday:'دوێنێ بۆ ئەم دانیشتنە بەکاربهێنە. بۆ گۆڕین بەروارەکە دابگرە.',
+  tfZoneWhich:z=>'کام ڕەشنووسی '+z+'؟', tfZoneDraftLabel:(t,n)=>t+' · '+n+' کاڵا',
   tfSkipped:(a,b)=>a+' تێپەڕێنرا. دواتر: '+b, tfSkipHasItems:'ئەم ناوچەیە کاڵای تێدایە. پێش تێپەڕاندن بیاننێرە، ڕەشنووسیان بکە، یان لایانبە.',
   tfSkipNoZone:'سەرەتا ناوچەیەک هەڵبژێرە.', tfSkipLast:'ئەمە دوایین ناوچەیە.',
 });
@@ -2936,6 +2938,7 @@ Object.assign(T.ar, {
   tfPickDayFirst:'اختر اليوم أو أمس أولاً.', tfSessionToday:'اليوم', tfSessionYesterday:'أمس',
   tfCommand_skip:'لا شيء لهذه المنطقة اليوم: انتقل إلى المنطقة التالية دون إرسال.',
   tfCommand_yesterday:'استخدم تاريخ أمس لهذه الجلسة. اضغط على التاريخ لتغييره.',
+  tfZoneWhich:z=>'أي مسودة لـ '+z+'؟', tfZoneDraftLabel:(t,n)=>t+' · '+n+(n === 1 ? ' صنف' : ' أصناف'),
   tfSkipped:(a,b)=>'تم تخطي '+a+'. التالي: '+b, tfSkipHasItems:'في هذه المنطقة مواد. أرسلها أو احفظها كمسودة أو احذفها قبل التخطي.',
   tfSkipNoZone:'اختر منطقة أولًا.', tfSkipLast:'هذه آخر منطقة.',
 });
@@ -3030,19 +3033,19 @@ Object.assign(T.ar, {
 });
 /* Check the receipt window (2026-12-15) */
 Object.assign(T.en, {
-  rrCkButton:'Check', rrCkTitle:'Check the receipt', tfCkTitle:'Check the transfer', rrCkHint:'Read each line against the paper and tick it when it matches. Tap a line to change it.',
+  rrCkButton:'Check', ckDraft:'Draft', ckMinimize:'Put away for now', ckDrafted:'Changes kept as a draft.', ckSaved:n=>n === 1 ? '1 change saved.' : n + ' changes saved.', ckChanged:n=>n === 1 ? '1 change' : n + ' changes', rrCkTitle:'Check the receipt', tfCkTitle:'Check the transfer', rrCkHint:'Read each line against the paper and tick it when it matches. Tap a line to change it.',
   rrCkProgress:(a,b)=>a+' of '+b+' checked', rrCkItem:'Item', rrCkQty:'Amount', rrCkPrice:'Price per unit', rrCkTotal:'Total',
   rrCkBase:b=>'Base unit: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'Mark line '+n+' as checked', rrCkNoItem:'No item yet',
   rrCkSave:'Save', rrCkBack:'Back to the form', rrCkFix:'Pick an item and a unit, and type an amount and a price above 0.',
 });
 Object.assign(T.ku, {
-  rrCkButton:'پشکنین', rrCkTitle:'پشکنینی پسوڵە', tfCkTitle:'پشکنینی گواستنەوە', rrCkHint:'هەر دێڕێک لەگەڵ کاغەزەکە بەراورد بکە و کاتێک وەک یەک بوو نیشانەی لێ بدە. بۆ گۆڕینی دێڕێک لێی بدە.',
+  rrCkButton:'پشکنین', ckDraft:'ڕەشنووس', ckMinimize:'لابردن بۆ ئێستا', ckDrafted:'گۆڕانکارییەکان وەک ڕەشنووس هەڵگیران.', ckSaved:n=>n + ' گۆڕانکاری پاشەکەوت کرا.', ckChanged:n=>n + ' گۆڕانکاری', rrCkTitle:'پشکنینی پسوڵە', tfCkTitle:'پشکنینی گواستنەوە', rrCkHint:'هەر دێڕێک لەگەڵ کاغەزەکە بەراورد بکە و کاتێک وەک یەک بوو نیشانەی لێ بدە. بۆ گۆڕینی دێڕێک لێی بدە.',
   rrCkProgress:(a,b)=>a+' لە '+b+' پشکنرا', rrCkItem:'کاڵا', rrCkQty:'بڕ', rrCkPrice:'نرخی یەکە', rrCkTotal:'کۆ',
   rrCkBase:b=>'یەکەی بنەڕەت: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'دێڕی '+n+' وەک پشکنراو نیشان بکە', rrCkNoItem:'هێشتا کاڵا نییە',
   rrCkSave:'پاشەکەوت', rrCkBack:'گەڕانەوە بۆ فۆرمەکە', rrCkFix:'کاڵایەک و یەکەیەک هەڵبژێرە، و بڕ و نرخێکی سەروو 0 بنووسە.',
 });
 Object.assign(T.ar, {
-  rrCkButton:'تدقيق', rrCkTitle:'تدقيق الإيصال', tfCkTitle:'تدقيق التحويل', rrCkHint:'طابق كل سطر مع الورقة وضع علامة عليه عندما يتطابق. اضغط على سطر لتغييره.',
+  rrCkButton:'تدقيق', ckDraft:'مسودة', ckMinimize:'إخفاء مؤقتًا', ckDrafted:'حُفظت التغييرات كمسودة.', ckSaved:n=>n === 1 ? 'حُفظ تغيير واحد.' : 'حُفظت ' + n + ' تغييرات.', ckChanged:n=>n === 1 ? 'تغيير واحد' : n + ' تغييرات', rrCkTitle:'تدقيق الإيصال', tfCkTitle:'تدقيق التحويل', rrCkHint:'طابق كل سطر مع الورقة وضع علامة عليه عندما يتطابق. اضغط على سطر لتغييره.',
   rrCkProgress:(a,b)=>a+' من '+b+' تم تدقيقها', rrCkItem:'المادة', rrCkQty:'الكمية', rrCkPrice:'سعر الوحدة', rrCkTotal:'المجموع',
   rrCkBase:b=>'الوحدة الأساسية: '+b, rrCkPer:(u,f,b)=>'1 '+u+' = '+f+' '+b, rrCkTick:n=>'علّم السطر '+n+' كمدقّق', rrCkNoItem:'لا توجد مادة بعد',
   rrCkSave:'حفظ', rrCkBack:'العودة إلى النموذج', rrCkFix:'اختر مادة ووحدة، واكتب كمية وسعرًا أكبر من 0.',

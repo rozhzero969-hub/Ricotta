@@ -123,23 +123,19 @@ const server=http.createServer((req,res)=>{
     rrAct.list=[{at:stamp,kind:'command',status:'stop',by:'ahmad'},{at:stamp,kind:'launch',text:'Automation started',by:'rico'}];
     const cards=orderHistoryCard(order)+rrHistCard(receipt)+renderRicoActivity();
     const probe=document.createElement('div');probe.innerHTML=cards;
-    const who=el=>el.querySelector('.who-badge s')?.dataset.pav;
-    if(who(probe.querySelector('[data-order-id]'))!=='yunis'||who(probe.querySelector('.rr-hist'))!=='yunis'||
-      [...probe.querySelectorAll('.rr-ev')].map(who).join(',')!=='ahmad,')throw new Error('Wrong actor in History or Rico activity');
+    // Lists show nobody's name or photo (Rozh, 2026-12-17); the open receipt and transfer show plain names.
+    if(probe.querySelector('.who-badge,.who-plain'))throw new Error('A name or photo is still shown in a History or Rico activity list');
     host.innerHTML='<main class="rr-page" id="actors-test"><section id="actor-receipt">'+renderReceiptView()+'</section><section id="actor-transfer">'+renderTransferView()+'</section></main>';
-    return [...host.querySelectorAll('.who-badge')].map(chip=>{
-     const icon=chip.querySelector('s'),name=chip.querySelector('.who-name'),i=icon.getBoundingClientRect(),n=name.getBoundingClientRect(),card=chip.closest('.rr-card').getBoundingClientRect();
-     return {id:icon.dataset.pav,name:name.textContent,photo:!!icon.querySelector('img'),w:i.width,h:i.height,delta:Math.abs((i.top+i.bottom-n.top-n.bottom)/2),overlap:Math.min(i.right,n.right)-Math.max(i.left,n.left),fits:i.left>=card.left-1&&i.right<=card.right+1&&n.right<=card.right+1&&n.left>=card.left-1};
-    });
+    return {photos:host.querySelectorAll('.who-badge').length,names:[...host.querySelectorAll('.who-plain')].map(n=>n.dataset.personName)};
    });
-   assert.equal(geometry.length,10,JSON.stringify(geometry));
-   for(const g of geometry){assert.ok(g.fits&&g.delta<1.5&&g.overlap<=0&&g.w===g.h,JSON.stringify({lang,...g}));assert.equal(g.name,people[g.id].name);assert.equal(g.photo,g.id!=='ahmad');}
+   assert.equal(geometry.photos,0,JSON.stringify(geometry));
+   assert.ok(geometry.names.length>0&&geometry.names.every(id=>people[id]),JSON.stringify(geometry));
    if(process.env.PROFILE_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.PROFILE_SCREENSHOT_DIR,'profiles-'+lang+'.png'),fullPage:true});
   }
   if(width!==320){
    await page.evaluate(()=>openRicoScheduled());
-   const task=page.locator('.mem-routine .who-badge');
-   await task.waitFor();assert.equal(await task.locator('s').getAttribute('data-pav'),'yunis');assert.equal(await task.locator('.who-name').textContent(),people.yunis.name);
+   await page.locator('.mem-routine').first().waitFor();
+   assert.equal(await page.locator('.mem-routine :is(.who-badge,.who-plain)').count(),0,'Scheduled tasks list shows no names');
   }
   await page.evaluate(()=>{
     closeSelSheet();

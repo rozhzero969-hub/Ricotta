@@ -1223,7 +1223,7 @@ Deno.serve(async (req) => {
     // Order links: only accounts with the Order screen make or open them.
     if ((path === "order-links" || path.startsWith("order-links/")) && !can(s, "order")) return fail("forbidden", 403);
     // A zone's handwritten page, read by the AI as suggestions for Smart Transfer (transfer-pages.ts).
-    if (path === "transfers/pages" || path.startsWith("transfers/pages/")) {
+    if (path === "transfers/pages" || path === "transfers/session" || path.startsWith("transfers/pages/")) {
       if (!can(s, "transfers")) return fail("forbidden", 403);
       return (await transferPagesRoute({ db, json, fail, account: s.account, limit: requestLimit }, M, path, b)) ?? fail("not_found", 404);
     }

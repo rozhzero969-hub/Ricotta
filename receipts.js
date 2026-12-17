@@ -332,9 +332,10 @@ function rrStockNote(at, learntAt){
 /* Rico Live's place on Receipts (it attaches here when started on this tab). */
 const rrDockSlot = ()=>state.view === 'receipts' ? '<div class="rr-rico-dock" data-rr-rico-dock hidden></div>' : '';
 /* "Rico is off (Mac closed)" reads as a title and a quieter line under it. */
-function rrStatusWords(line){
+function rrStatusWords(line, notes = ''){
   const m = String(line).match(/^(.*?)\s*\(([^)]+)\)\s*$/) || String(line).match(/^(.*?)\s+·\s+(.+)$/);
-  return `<span class="rr-rico-words"><b>${esc(m ? m[1] : line)}</b>${m ? `<small>${esc(m[2])}</small>` : ''}</span>`;
+  // The notes sit under the status in the same column, so the words are one block centred on Rico's tile.
+  return `<span class="rr-rico-words"><b>${esc(m ? m[1] : line)}</b>${m ? `<small>${esc(m[2])}</small>` : ''}${notes.replace(/<p class="rr-ctl-note/g, '<small class="rr-ctl-note').replace(/<\/p>/g, '</small>')}</span>`;
 }
 let rrBarWasOn = null;
 /* The glass buttons catch the light where the cursor is. */
@@ -351,7 +352,7 @@ function rrRicoBar(h, copyAt){
   // Turning on (or off) plays once, when the bar is drawn with the new state; any later redraw is still.
   const flip = rrBarWasOn === null || rrBarWasOn === on ? '' : on ? ' waking' : ' sleeping';
   rrBarWasOn = on;
-  return `<section class="rr-card rr-ricobar${flip}${on ? ' is-on' : ''}${h.busyWith ? ' is-busy' : ''}${h.mode === 'practice' ? ' is-practice' : ''}"><i class="rr-aura" aria-hidden="true"></i><div class="rr-ov-rico"><span class="rr-rico-tile${on ? ' on' : ''}${h.busyWith ? ' busy' : ''}" aria-hidden="true">${RICO_MARK}</span>${rrStatusWords(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h))}${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${isRozha() && !rrOffline() ? rrRicoNote(h) : ''}${!rrOffline() ? rrCheckNote(h) : ''}${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>${rrDockSlot()}`;
+  return `<section class="rr-card rr-ricobar${flip}${on ? ' is-on' : ''}${h.busyWith ? ' is-busy' : ''}${h.mode === 'practice' ? ' is-practice' : ''}"><i class="rr-aura" aria-hidden="true"></i><div class="rr-ov-rico"><span class="rr-rico-tile${on ? ' on' : ''}${h.busyWith ? ' busy' : ''}" aria-hidden="true"><span class="rr-eyes"><i></i><i></i></span><span class="rr-z">z</span></span>${rrStatusWords(rrOffline() ? t('rrOfflineShort') : rrHelperLine(h), (isRozha() && !rrOffline() ? rrRicoNote(h) : '') + (!rrOffline() ? rrCheckNote(h) : ''))}${on && isRozha() && state.settings?.ricoInlineWindow !== false ? `<button type="button" class="rr-ctl" data-rr-activity aria-haspopup="dialog" aria-expanded="false">${esc(t('rrActivityTitle'))}</button>` : ''}${!rrOffline() ? rrCheckBtn(h) : ''}${isRozha() && !rrOffline() ? rrRicoControls(h) : ''}</div>${h.online && h.signedIn === false ? `<p class="rr-offline">${esc(t('rrNotSignedIn'))}</p>` : ''}${rrOfflineNote(copyAt)}<p class="rr-ctl-note warn" data-rr-slow hidden role="status">${esc(t('rrSlowConnection'))}</p></section>${rrDockSlot()}`;
 }
 /* Check now: Rico reads Ricotta Restaurant's suppliers, zones, items and units straight away (he also
    does it by himself every 10 minutes). Only while he is on; one check at a time. */
@@ -1288,8 +1289,8 @@ function renderReceiptEdit(){
   };
   // Phones: one question per screen (Rozh's pick, version 1).
   if(rrStepsOn()) return rrStepsPage(r, P);
-  // Computers: the questions in a short column on the left, the items as a table beside them, the total
-  // and Send along the bottom (Rozh's pick, 2026-12-16).
+  // Computers: the questions in a short column on the left, the items as a table beside them, and the total
+  // and Send right under the items (Rozh, 2026-12-17).
   return `<div class="rr-page rr-edit rr-form2">${rrBackBar(r.supplier || t('rrFormNew'), rrFormSeg())}${rrRicoBar(rr.data.helper, rr.copyAt)}
     <div class="rr-form-grid">
       <div class="rr-col-q">
@@ -1299,15 +1300,16 @@ function renderReceiptEdit(){
           </div></section>
         ${rrPaperCard(r)}
       </div>
+      <div class="rr-col-r">
       <section class="rr-card rr-col-items"><h2 class="rr-card-title"><span>${esc(t('rrItems'))}</span><span class="rr-count">${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</span></h2>
         ${P.lines}
         <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p></section>
-    </div>
     <div class="rr-sum">
       ${P.total}
       <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="rrDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="rrKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
         ${P.check}
         <button type="button" class="btn btn-primary" id="rrSend">${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div>
+    </div></div>
     </div>
   </div>`;
 }
@@ -1717,7 +1719,7 @@ function rrViewBody(r, t2){
     [t('rrMadeIn'), rrSourceName(r)],
     cur === 'USD' ? [t('rrRate'), rrNum(r.rate, 3)] : r.delivery ? [t('rrDelivery'), rrNum(r.delivery)] : null,
   ].filter(Boolean);
-  const rows = r.lines.map((l, i)=>`<div class="hx-row rv-row"><span class="hx-num">${i + 1}</span><span class="hx-item" dir="auto">${esc(l.item)}</span>
+  const rows = r.lines.map((l, i)=>`<div class="hx-row rv-row"><span class="hx-num">${i + 1}</span><span class="hx-item"><bdi dir="auto">${esc(l.item)}</bdi><small class="hx-sub">${rrAmountHtml(l.qty, l.unit)}<span class="hx-sub-x" dir="ltr">· ${esc(money(l.cost))}</span></small></span>
       <span class="hx-n">${rrAmountHtml(l.qty, l.unit)}</span><span class="hx-n hx-soft" title="${esc(rrMoney(l.cost, cur))}">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(RR.lineTotal(l, cur)))}</span></div>`).join('');
   const step = (label, when, who)=>when ? `<li><i aria-hidden="true"></i><span class="rv-step">${esc(label)}</span><span class="rv-when">${esc(rrWhen(when))}</span>${who && accountLabel(who) ? whoBadge(who) : ''}</li>` : '';
   const mode = rrModeOf(r);
@@ -2039,7 +2041,7 @@ function rrHistCard(r){
   const when = formatIraqDateTime(new Date(r.sentAt || r.createdAt), {hour:'numeric', minute:'2-digit'});
   const meta = actionMeta([when, r.invoice ? '#' + r.invoice : '', rrSourceName(r), r.finance?.tab ? t('rrInInvoices')(r.finance.tab) : ''], r.by);
   const cur = r.currency, money = v=>{ const n = hxRound(v, cur); return n == null ? '' : rrMoney(n, cur); };
-  const rows = r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span dir="auto" class="hx-item">${esc(l.item)}</span><span class="hx-n">${rrAmountHtml(l.qty, l.unit)}</span><span class="hx-n hx-soft">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(globalThis.RicottaReceipts.lineTotal(l, cur)))}</span></div>`);
+  const rows = r.lines.map((l, i)=>`<div class="hx-row" role="row"><span class="hx-num">${i + 1}</span><span class="hx-item"><bdi dir="auto">${esc(l.item)}</bdi><small class="hx-sub">${rrAmountHtml(l.qty, l.unit)}<span class="hx-sub-x" dir="ltr">· ${esc(money(l.cost))}</span></small></span><span class="hx-n">${rrAmountHtml(l.qty, l.unit)}</span><span class="hx-n hx-soft">${esc(money(l.cost))}</span><span class="hx-n hx-strong">${esc(money(globalThis.RicottaReceipts.lineTotal(l, cur)))}</span></div>`);
   return hxCard({id:r.id, cls:' rr-hist hx-4', off:r.status === 'cancelled', search:[r.supplier, r.invoice, ...r.lines.map(l=>l.item)].join(' '),
     title:r.supplier || t('rrNoSupplier'), tag:rrMathTag(r), meta, total:r.total == null ? '' : money(r.total),
     chip:stChip(r, rrIsPractice(r) ? t('rrPracticeRun') : t('rrStatus_' + r.status)),
@@ -2220,101 +2222,142 @@ function rpViewer(url, from){
    of them and a small box opens right on it; only that changes, and the form under the window changes too.
    o: {anchor, label, title, meta, money (receipts), rows() -> [{i, item, qty, unit, cost, total}],
        foot() -> html, items(i) -> names, units(i) -> [{value, label}], set(i, key, value), done} */
+/* The Check window (Rozh, 2026-12-17): every cell is a box to type in, nothing is saved on each change.
+   Changed cells are marked. Save applies every change and closes; Draft keeps the changes on this device
+   (they come back when the window opens again) and closes; Cancel throws the changes away and closes; the X
+   only puts the window away, keeping the changes for when it opens again. Clicking around it never closes it.
+   Item and Unit open a list as soon as they are clicked: typing narrows it, Tab and the arrows go through
+   it and Enter picks. */
+const CK_MEM = {};
 function ckOpen(o){
   const anchor = o.anchor;
   if(!anchor) return;
-  const cols = o.money ? 'ck-money' : 'ck-plain';
-  const {el, close} = openKitchenSheet('ck-sheet acct-pop ' + cols, `<header class="ck-head"><div><h2>${esc(o.title)}</h2>${o.meta ? `<small dir="auto">${esc(o.meta)}</small>` : ''}</div>
-      <button type="button" class="tp-btn" data-ck-close aria-label="${esc(t('olClose'))}">${TP_ICONS.x}</button></header>
-    <div class="ck-grid" role="table" aria-label="${esc(o.title)}"><div class="ck-cols" role="row" aria-hidden="true"><span>${esc(t('rrCkItem'))}</span><span class="ck-c-amt">${esc(t('rrCkQty'))}</span>${o.money ? `<span>${esc(t('rrCkPrice'))}</span><span>${esc(t('rrCkTotal'))}</span>` : ''}</div><div class="ck-list"></div></div>
-    <footer class="ck-foot"></footer>`, o.label || o.title, {returnFocus:anchor});
-  const panel = el.querySelector('.sel-panel'), list = el.querySelector('.ck-list');
-  // Hang from the button: above it when there is more room above (the bar sits low on the page).
-  const place = ()=>{
-    const r = (anchor.isConnected ? anchor : document.getElementById(anchor.id) || anchor).getBoundingClientRect();
-    const rtl = document.documentElement.dir === 'rtl', edge = 12, gap = 10;
-    const width = Math.min(o.money ? 760 : 560, innerWidth - edge * 2);
-    const left = Math.max(edge, Math.min(rtl ? r.right - width : r.left + r.width / 2 - width / 2, innerWidth - edge - width));
-    const up = r.top > innerHeight - r.bottom;
-    const room = Math.round((up ? r.top - gap : innerHeight - r.bottom - gap) - edge);
-    el.classList.toggle('ck-up', up);
-    Object.assign(panel.style, {left:left + 'px', width:width + 'px', maxHeight:Math.max(220, room) + 'px',
-      top:up ? 'auto' : Math.round(r.bottom + gap) + 'px', bottom:up ? Math.round(innerHeight - r.top + gap) + 'px' : 'auto',
-      transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px ${up ? 'calc(100% + ' + (gap + Math.round(r.height / 2)) + 'px)' : -(gap + Math.round(r.height / 2)) + 'px'}`});
-  };
-  place();
-  const cell = (row, key, text, sub)=>`<button type="button" class="ck-cell ck-${key}" data-ck="${row.i}:${key}"${key === 'item' ? ' dir="auto"' : ''}>${text === '' || text == null ? '<i class="ck-blank">-</i>' : esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
-  const paint = (flash)=>{
-    const rows = o.rows();
-    list.innerHTML = rows.length ? rows.map((row, n)=>`<div class="ck-row" role="row" style="--i:${Math.min(n, 12)}">
-        ${cell(row, 'item', row.item || '')}
-        <span class="ck-amt">${cell(row, 'qty', row.qty)}${cell(row, 'unit', row.unit)}</span>
-        ${o.money ? `${cell(row, 'cost', row.cost)}<span class="ck-total">${row.total ? esc(row.total) : '<i class="ck-blank">-</i>'}</span>` : ''}
+  const id = o.id || o.title, money = !!o.money;
+  const rec = o.record || {};
+  let pending = {...(CK_MEM[id] || rec.ckPending || {})};
+  const {el, close} = openKitchenSheet('ck2 ' + (money ? 'ck-money' : 'ck-plain'), `<header class="ck-head"><div class="ck-head-t"><h2>${esc(o.title)}</h2>${o.meta ? `<small dir="auto">${esc(o.meta)}</small>` : ''}</div>
+      <button type="button" class="ck-x" data-ck-min aria-label="${esc(t('ckMinimize'))}" title="${esc(t('ckMinimize'))}">${TP_ICONS.x}</button></header>
+    <div class="ck-grid" role="table" aria-label="${esc(o.title)}"><div class="ck-cols" role="row" aria-hidden="true"><span class="ck-c-item">${esc(t('rrCkItem'))}</span><span>${esc(t('rrCkQty'))}</span><span>${esc(t('rrUnit'))}</span>${money ? `<span>${esc(t('rrCkPrice'))}</span><span>${esc(t('rrCkTotal'))}</span>` : ''}</div><div class="ck-list"></div></div>
+    <footer class="ck-foot"><div class="ck-sum"></div><div class="ck-acts">
+      <button type="button" class="btn ck-b ck-cancel" data-ck-cancel>${esc(t('cancel'))}</button>
+      <button type="button" class="btn ck-b ck-draft" data-ck-draft>${esc(t('ckDraft'))}</button>
+      <button type="button" class="btn btn-primary ck-b ck-save" data-ck-save>${esc(t('rrCkSave'))}</button></div></footer>`, o.label || o.title, {returnFocus:anchor});
+  const scrim = el.querySelector('.sel-scrim'); if(scrim) scrim.onclick = null;
+  const list = el.querySelector('.ck-list'), sum = el.querySelector('.ck-sum');
+  const rows = o.rows();
+  const orig = {};
+  rows.forEach(r=>{ orig[r.i + ':item'] = r.item || ''; orig[r.i + ':unit'] = r.unitValue || ''; orig[r.i + ':qty'] = r.qtyRaw ?? null; if(money) orig[r.i + ':cost'] = r.costRaw ?? null; });
+  const val = (i, k)=> (i + ':' + k) in pending ? pending[i + ':' + k] : orig[i + ':' + k];
+  const changed = (i, k)=> (i + ':' + k) in pending && String(pending[i + ':' + k] ?? '') !== String(orig[i + ':' + k] ?? '');
+  const shown = (i, k)=>{ const r = rows.find(x=>x.i === i); if(!changed(i, k)) return k === 'unit' ? (r.unit || '') : k === 'qty' ? r.qty : k === 'cost' ? (r.cost || '') : (r.item || '');
+    const v = pending[i + ':' + k]; return v == null || Number.isNaN(v) ? '' : k === 'unit' ? (o.unitLabel ? o.unitLabel(v) : v) : String(v); };
+  const unitsFor = i=> o.unitsOf ? o.unitsOf(val(i, 'item')) : o.units(i);
+  const total = i=>{ if(!changed(i, 'qty') && !changed(i, 'cost') && !changed(i, 'unit') && !changed(i, 'item')) return rows.find(x=>x.i === i)?.total || '';
+    const q = +val(i, 'qty'), c = +val(i, 'cost'); return q > 0 && c > 0 && o.fmt ? o.fmt(q * c) : ''; };
+  const field = (i, k, cls, extra = '')=>`<input class="ck-in ck-${k}${changed(i, k) ? ' ck-changed' : ''}" data-ck="${i}:${k}" value="${esc(shown(i, k))}" autocomplete="off" spellcheck="false" ${extra}>`;
+  const paint = ()=>{
+    list.innerHTML = rows.length ? rows.map((r, n)=>`<div class="ck-row" role="row" style="--i:${Math.min(n, 12)}">
+        ${field(r.i, 'item', '', 'dir="auto" role="combobox" aria-label="' + esc(t('rrCkItem')) + '"')}
+        ${field(r.i, 'qty', '', 'inputmode="decimal" dir="ltr" aria-label="' + esc(t('rrCkQty')) + '"')}
+        ${field(r.i, 'unit', '', 'dir="auto" role="combobox" aria-label="' + esc(t('rrUnit')) + '"')}
+        ${money ? field(r.i, 'cost', '', 'inputmode="decimal" dir="ltr" aria-label="' + esc(t('rrCkPrice')) + '"') + `<span class="ck-total" data-ck-total="${r.i}">${esc(total(r.i)) || '<i class="ck-blank">-</i>'}</span>` : ''}
       </div>`).join('') : `<p class="ck-empty">${esc(t('rrCkNoItem'))}</p>`;
-    el.querySelector('.ck-foot').innerHTML = o.foot();
-    if(flash){ const b = list.querySelector(`[data-ck="${flash}"]`); if(b){ b.classList.add('ck-flash'); b.focus({preventScroll:true}); } }
+    sum.innerHTML = o.foot() + (Object.keys(pending).some(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }) ? `<em class="ck-count">${esc(t('ckChanged')(Object.keys(pending).filter(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }).length))}</em>` : '');
   };
   paint();
-  setTimeout(()=>el.classList.add('ck-ready'), 900);
-  // The small box that opens on a tapped cell.
-  let mini = null;
-  const miniClose = (focus = true)=>{ if(!mini) return; const from = mini.from; mini.el.remove(); mini = null; if(focus && from?.isConnected) from.focus({preventScroll:true}); };
-  const done = (i, key, value)=>{
-    const top = list.closest('.ck-grid').scrollTop, ptop = panel.scrollTop;
-    miniClose(false);
-    o.set(i, key, value);
-    paint(i + ':' + key);
-    panel.scrollTop = ptop; list.closest('.ck-grid').scrollTop = top;
+  const mark = inp=>{ const [i, k] = inp.dataset.ck.split(':'); inp.classList.toggle('ck-changed', changed(+i, k)); paintSum(); const tt = list.querySelector(`[data-ck-total="${i}"]`); if(tt) tt.innerHTML = esc(total(+i)) || '<i class="ck-blank">-</i>'; };
+  const paintSum = ()=>{ const n = Object.keys(pending).filter(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }).length;
+    sum.innerHTML = o.foot() + (n ? `<em class="ck-count">${esc(t('ckChanged')(n))}</em>` : ''); };
+  // The list under an Item or Unit box.
+  let drop = null;
+  const dropClose = ()=>{ if(!drop) return; drop.el.remove(); drop.inp.setAttribute('aria-expanded', 'false'); drop = null; };
+  const dropOpen = (inp, filter)=>{
+    const [si, k] = inp.dataset.ck.split(':'), i = +si;
+    const all = k === 'item' ? o.items(i).map(n=>({value:n, label:n})) : unitsFor(i);
+    const q = filter ? inp.value.trim().toLowerCase() : '';
+    const hit = (q ? all.filter(x=>x.label.toLowerCase().includes(q) || String(x.value).toLowerCase().includes(q)) : all).slice(0, 60);
+    if(!drop || drop.inp !== inp){ dropClose(); const box = document.createElement('div'); box.className = 'ck-drop ck-drop-' + k; box.setAttribute('role', 'listbox'); el.appendChild(box); drop = {el:box, inp, hi:0, hit:[]}; }
+    drop.hit = hit;
+    const cur = String(val(i, k) ?? '');
+    drop.hi = Math.max(0, filter ? 0 : hit.findIndex(x=>String(x.value) === cur));
+    drop.el.innerHTML = hit.length ? hit.map((x, n)=>`<button type="button" tabindex="-1" class="ck-opt${n === drop.hi ? ' hi' : ''}${String(x.value) === cur ? ' on' : ''}" data-n="${n}" dir="auto"><span>${esc(x.label)}</span>${String(x.value) === cur ? ICON_CHECK : ''}</button>`).join('') : `<p class="ck-none">${esc(t('rrNoMatch'))}</p>`;
+    inp.setAttribute('aria-expanded', 'true');
+    const r = inp.getBoundingClientRect(), w = k === 'item' ? Math.max(r.width, 280) : r.width;
+    drop.el.style.width = Math.min(w, innerWidth - 24) + 'px';
+    const left = Math.max(12, Math.min(r.left, innerWidth - 12 - Math.min(w, innerWidth - 24))), h = drop.el.offsetHeight;
+    const below = r.bottom + 6 + h <= innerHeight - 12;
+    Object.assign(drop.el.style, {left:left + 'px', top:Math.max(12, below ? r.bottom + 6 : r.top - 6 - h) + 'px'});
+    drop.el.querySelector('.hi')?.scrollIntoView({block:'nearest'});
   };
-  const miniOpen = btn=>{
-    miniClose(false);
-    const [i, key] = btn.dataset.ck.split(':'), n = +i, row = o.rows().find(x=>x.i === n);
-    if(!row) return;
-    const box = document.createElement('div');
-    box.className = 'ck-mini ck-mini-' + key;
-    box.setAttribute('role', 'dialog');
-    const choice = (v, label, on)=>`<button type="button" class="ck-opt${on ? ' on' : ''}" data-v="${esc(v)}" dir="auto"><span>${esc(label)}</span>${on ? ICON_CHECK : ''}</button>`;
-    if(key === 'item'){
-      box.innerHTML = `<input class="ck-find" type="search" autocomplete="off" placeholder="${esc(t('rrSearchItem'))}" aria-label="${esc(t('rrSearchItem'))}"><div class="ck-opts"></div>`;
-      const names = o.items(n), find = box.querySelector('.ck-find'), opts = box.querySelector('.ck-opts');
-      const show = ()=>{ const q = find.value.trim().toLowerCase(); const hit = (q ? names.filter(x=>x.toLowerCase().includes(q)) : names).slice(0, 60);
-        opts.innerHTML = hit.length ? hit.map(x=>choice(x, x, x === row.item)).join('') : `<p class="ck-none">${esc(t('rrNoMatch'))}</p>`; };
-      find.oninput = show; show();
-      find.onkeydown = e=>{ if(e.key === 'Enter'){ e.preventDefault(); const first = opts.querySelector('.ck-opt'); if(first) done(n, 'item', first.dataset.v); } };
-    } else if(key === 'unit'){
-      const units = o.units(n);
-      box.innerHTML = `<div class="ck-opts">${units.length ? units.map(u=>choice(u.value, u.label, u.value === row.unitValue)).join('') : `<p class="ck-none">${esc(t('rrCkNoItem'))}</p>`}</div>`;
-    } else {
-      const raw = key === 'qty' ? row.qtyRaw : row.costRaw;
-      box.innerHTML = `<form class="ck-num"><input class="rr-input" inputmode="decimal" autocomplete="off" value="${esc(raw == null || Number.isNaN(raw) ? '' : String(raw))}" aria-label="${esc(key === 'qty' ? t('rrQty') : t('rrUnitCost'))}"><button type="submit" class="btn btn-primary">${esc(t('rrCkSave'))}</button></form>`;
-      const form = box.querySelector('form'), inp = form.querySelector('input');
-      form.onsubmit = e=>{ e.preventDefault(); const v = rrTextNum(inp.value.trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-        if(!(v > 0)){ inp.classList.add('bad'); inp.focus(); return; } done(n, key, v); };
+  const dropMove = step=>{ if(!drop?.hit.length) return; drop.hi = (drop.hi + step + drop.hit.length) % drop.hit.length;
+    drop.el.querySelectorAll('.ck-opt').forEach((b, n)=>b.classList.toggle('hi', n === drop.hi)); drop.el.querySelector('.hi')?.scrollIntoView({block:'nearest'}); };
+  const pick = n=>{
+    if(!drop) return; const x = drop.hit[n]; if(!x) return;
+    const inp = drop.inp, [si, k] = inp.dataset.ck.split(':'), i = +si;
+    pending[i + ':' + k] = x.value;
+    inp.value = x.label;
+    if(k === 'item'){
+      // Another item: its unit must be one of the new item's units.
+      const units = unitsFor(i), u = val(i, 'unit');
+      if(units.length && !units.some(v=>v.value === u)){ pending[i + ':unit'] = units[0].value; const ub = list.querySelector(`[data-ck="${i}:unit"]`); if(ub){ ub.value = units[0].label; mark(ub); } }
     }
-    box.addEventListener('click', e=>{ const opt = e.target.closest('.ck-opt'); if(opt) done(n, key, opt.dataset.v); });
-    el.appendChild(box);
-    mini = {el:box, from:btn};
-    // Right under the tapped cell (above it near the bottom), inside the screen.
-    const r = btn.getBoundingClientRect(), w = Math.min(key === 'item' ? 320 : 240, innerWidth - 24);
-    box.style.width = w + 'px';
-    const left = Math.max(12, Math.min(r.left, innerWidth - 12 - w)), h = box.offsetHeight;
-    const below = r.bottom + 8 + h <= innerHeight - 12;
-    Object.assign(box.style, {left:left + 'px', top:Math.max(12, below ? r.bottom + 8 : r.top - 8 - h) + 'px', transformOrigin:`${Math.round(r.left + r.width / 2 - left)}px ${below ? '-8px' : 'calc(100% + 8px)'}`});
-    btn.classList.add('ck-on');
-    setTimeout(()=>(box.querySelector('input') || box.querySelector('.ck-opt.on') || box.querySelector('.ck-opt'))?.focus({preventScroll:true}), 20);
+    mark(inp); dropClose();
   };
-  list.addEventListener('click', e=>{ const b = e.target.closest('[data-ck]'); if(!b) return; if(mini?.from === b){ miniClose(); return; } miniOpen(b); });
-  el.addEventListener('pointerdown', e=>{ if(mini && !mini.el.contains(e.target) && !e.target.closest('[data-ck]')) miniClose(false); });
-  panel.addEventListener('scroll', ()=>miniClose(false), {passive:true});
-  // Esc closes the small box first, then the window (the window listens on the document; this runs before it).
-  const onKey = e=>{ if(e.key === 'Escape' && mini){ e.preventDefault(); e.stopImmediatePropagation(); miniClose(); } };
-  addEventListener('keydown', onKey, true);
-  const onResize = ()=>{ miniClose(false); place(); };
-  addEventListener('resize', onResize);
-  const gone = new MutationObserver(()=>{ if(!el.isConnected || el.classList.contains('out')){ removeEventListener('keydown', onKey, true); removeEventListener('resize', onResize); gone.disconnect(); miniClose(false); o.closed?.(); } });
+  list.addEventListener('focusin', e=>{ const inp = e.target.closest('.ck-in'); if(!inp) return; if(inp.matches('.ck-item,.ck-unit')){ dropOpen(inp, false); requestAnimationFrame(()=>{ try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(_){} }); } else dropClose(); });
+  list.addEventListener('input', e=>{
+    const inp = e.target.closest('.ck-in'); if(!inp) return;
+    const [si, k] = inp.dataset.ck.split(':'), i = +si;
+    if(k === 'item' || k === 'unit'){ dropOpen(inp, true); return; }
+    const raw = inp.value.trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+    const v = raw === '' ? null : rrTextNum(raw);
+    inp.classList.toggle('bad', raw !== '' && !(v > 0));
+    if(raw === '' || v > 0) pending[i + ':' + k] = v;
+    mark(inp);
+  });
+  list.addEventListener('keydown', e=>{
+    const inp = e.target.closest('.ck-in'); if(!inp) return;
+    if(drop && drop.inp === inp){
+      if(e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)){ e.preventDefault(); dropMove(1); return; }
+      if(e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)){ e.preventDefault(); dropMove(-1); return; }
+      if(e.key === 'Enter'){ e.preventDefault(); pick(drop.hi); return; }
+      if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); dropClose(); return; }
+    } else if(e.key === 'Enter'){ e.preventDefault(); const all = [...list.querySelectorAll('.ck-in')], n = all.indexOf(inp); all[n + 1]?.focus(); }
+  });
+  list.addEventListener('focusout', e=>{
+    const inp = e.target.closest('.ck-item,.ck-unit'); if(!inp) return;
+    setTimeout(()=>{ if(drop?.inp === inp && drop.el.contains(document.activeElement)) return;
+      if(drop?.inp === inp) dropClose();
+      // Only a name from the list counts: anything else typed goes back to the chosen one.
+      const [si, k] = inp.dataset.ck.split(':'); inp.value = shown(+si, k); }, 120);
+  });
+  el.addEventListener('pointerdown', e=>{ if(drop && !drop.el.contains(e.target) && e.target !== drop.inp) dropClose(); });
+  el.addEventListener('click', e=>{ const b = e.target.closest('.ck-drop .ck-opt'); if(b){ const inp = drop?.inp; pick(+b.dataset.n); inp?.focus({preventScroll:true}); } });
+  const keepChanges = ()=>{ CK_MEM[id] = {...pending}; };
+  const clear = ()=>{ delete CK_MEM[id]; if(rec.ckPending){ delete rec.ckPending; o.keep?.(); } };
+  let ending = false;
+  el.querySelector('[data-ck-min]').onclick = ()=>{ keepChanges(); ending = true; close(); };
+  el.querySelector('[data-ck-cancel]').onclick = ()=>{ pending = {}; clear(); ending = true; close(); };
+  el.querySelector('[data-ck-draft]').onclick = ()=>{
+    const real = Object.fromEntries(Object.entries(pending).filter(([k])=>{ const [i, f] = k.split(':'); return changed(+i, f); }));
+    if(Object.keys(real).length){ rec.ckPending = real; CK_MEM[id] = real; } else clear();
+    o.keep?.(); toast(t('ckDrafted')); ending = true; close();
+  };
+  el.querySelector('[data-ck-save]').onclick = ()=>{
+    const bad = [...list.querySelectorAll('.ck-in.bad')];
+    if(bad.length){ bad[0].focus(); toast(t('rrCkFix'), 'warn'); return; }
+    const order = ['item', 'unit', 'qty', 'cost'];
+    const keys = Object.keys(pending).filter(k=>{ const [i, f] = k.split(':'); return changed(+i, f); })
+      .sort((a, b)=>order.indexOf(a.split(':')[1]) - order.indexOf(b.split(':')[1]));
+    for(const k of keys){ const [i, f] = k.split(':'); o.set(+i, f, pending[k]); }
+    pending = {}; clear(); ending = true; close();
+    if(keys.length) toast(t('ckSaved')(keys.length), 'ok');
+  };
+  // Esc or a swipe down only puts the window away; the changes wait for it to open again.
+  const gone = new MutationObserver(()=>{ if(!el.isConnected || el.classList.contains('out')){ gone.disconnect(); dropClose(); if(!ending) keepChanges(); o.closed?.(); } });
   gone.observe(el, {attributes:true, attributeFilter:['class']});
   gone.observe(document.body, {childList:true});
-  el.querySelectorAll('[data-ck-close]').forEach(b=>b.onclick = ()=>close());
+  addEventListener('resize', ()=>dropClose(), {once:true});
+  requestAnimationFrame(()=>el.classList.add('ck-ready'));
   return {el, close, paint};
 }
 function rrCheckOpen(r){
@@ -2322,7 +2365,9 @@ function rrCheckOpen(r){
   const usd = r.currency === 'USD', cat = rr.data.catalog;
   const money = n=> n == null || Number.isNaN(n) ? '' : usd ? '$' + rrNum(n, 3) : rrNum(n, 3);
   const anchor = document.getElementById('rrCheck');
-  ckOpen({anchor, money:true, title:t('rrCkTitle'), meta:[r.supplier, r.invoice ? '#' + r.invoice : '', r.zone].filter(Boolean).join(' · '),
+  ckOpen({anchor, money:true, id:'rr:' + r.id, record:r, keep:rrKeep, fmt:money, unitLabel:rrUnitShow,
+    unitsOf:name=>{ const item = rrItem(name); return item ? globalThis.RicottaReceipts.unitOptions(item).map(u=>({value:u.label, label:rrUnitShow(u.label)})) : []; },
+    title:t('rrCkTitle'), meta:[r.supplier, r.invoice ? '#' + r.invoice : '', r.zone].filter(Boolean).join(' · '),
     rows:()=>r.lines.map((l, i)=>({l, i})).filter(({l})=>l.item || l.qty != null || l.cost != null).map(({l, i})=>{
       const total = globalThis.RicottaReceipts.lineTotal(l, r.currency);
       return {i, item:l.item, qty:l.qty != null && !Number.isNaN(l.qty) ? rrNum(l.qty, 3) : '', qtyRaw:l.qty, unit:l.unit ? rrUnitShow(l.unit) : '', unitValue:l.unit,
@@ -2427,6 +2472,7 @@ function rcTakeWarm(){
   return s && s.getVideoTracks().some(tr=>tr.readyState === 'live') ? s : (s?.getTracks().forEach(tr=>tr.stop()), null);
 }
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) rcStopWarm(); });
+let rcLiveRefresh = null;
 async function rcOpen(btn){
   if(document.querySelector('.rc-cam')) return;
   const gen = rr.gen;
@@ -2453,6 +2499,7 @@ async function rcOpen(btn){
   const opener = btn || document.getElementById('rpCamera');
   function close(){
     if(closed) return; closed = true;
+    rcLiveRefresh = null;
     clearInterval(scanTimer); clearTimeout(pillTimer);
     rcKeepWarm(stream); stream = null;
     document.removeEventListener('keydown', onKey, true);
@@ -2512,16 +2559,23 @@ async function rcOpen(btn){
     paint();
     requestAnimationFrame(()=>modes.querySelectorAll('[data-rc-mode]')[at]?.scrollIntoView({inline:'center', block:'nearest'}));
   }
-  async function loadDrafts(){
+  async function loadDrafts(refresh = false){
     const res = await api('receipt-papers/drafts', {quiet:true});
     if(closed || gen !== rr.gen) return;
     if(!res.ok || !Array.isArray(res.data?.drafts)){ modes.innerHTML = `<span class="rc-mode-wait">${esc(t('loadFailed'))}</span>`; return; }
+    const was = refresh ? drafts[at]?.id : null, before = drafts.map(d=>d.id + (d.paperAt ? '+' : '')).join();
     drafts = res.data.drafts.filter(d=>d && d.id && d.supplier);
+    // A refresh keeps the supplier you are on; nothing is redrawn when nothing changed.
+    if(refresh && before === drafts.map(d=>d.id + (d.paperAt ? '+' : '')).join()) return;
+    const kept = was ? drafts.findIndex(d=>d.id === was) : -1;
     // The draft open on this device first, else the first one still without its photo.
     const open = drafts.findIndex(d=>d.id === rr.id);
-    at = open >= 0 ? open : Math.max(0, drafts.findIndex(d=>!d.paperAt));
+    at = kept >= 0 ? kept : open >= 0 ? open : Math.max(0, drafts.findIndex(d=>!d.paperAt));
     drawModes();
   }
+  // New suppliers show up while the camera is open: on every receipts change, and when the app comes back.
+  let refreshTimer = 0;
+  rcLiveRefresh = ()=>{ if(closed){ rcLiveRefresh = null; return; } clearTimeout(refreshTimer); refreshTimer = setTimeout(()=>{ if(!closed && !busy) loadDrafts(true); }, 300); };
   // The live camera, or (where it can't open) the phone's own camera through the shutter.
   async function startCamera(){
     try{
@@ -2550,7 +2604,7 @@ async function rcOpen(btn){
     const on = torch.getAttribute('aria-pressed') !== 'true';
     try{ await track.applyConstraints({advanced:[{torch:on}]}); torch.setAttribute('aria-pressed', String(on)); }catch(_){}
   };
-  function onVis(){ if(document.hidden){ stream?.getTracks().forEach(tr=>tr.stop()); stream = null; clearInterval(scanTimer); } else if(!closed && !layer.classList.contains('no-live')) startCamera(); }
+  function onVis(){ if(document.hidden){ stream?.getTracks().forEach(tr=>tr.stop()); stream = null; clearInterval(scanTimer); } else if(!closed){ loadDrafts(true); if(!layer.classList.contains('no-live')) startCamera(); } }
   document.addEventListener('visibilitychange', onVis);
   // Finding the paper: a small grey copy of the picture; the light part that is big, fairly full and
   // not the whole picture is the paper. It only draws the yellow outline; the photo is never cut.
@@ -2875,3 +2929,12 @@ function rrFormSeg(){
     way:list.filter(x=>rrSegOf(x) === 'way').length, done:list.filter(x=>rrSegOf(x) === 'done' && erbilDate(new Date(x.sentAt || x.createdAt)) === today).length};
   return `<div class="pill-seg rr-seg rr-form-seg" role="group" aria-label="${esc(t('rrSegLabel'))}">${['needs','way','done'].map(k=>`<button type="button" class="pill-seg-btn" aria-pressed="false" data-rr-goseg="${k}">${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}${n[k] ? `<span class="rr-seg-n">${n[k]}</span>` : ''}</button>`).join('')}</div>`;
 }
+
+/* The invoice number is typed, never highlighted (Rozh, 2026-12-17): any selection collapses to the end, so
+   no blue highlight or Cut/Copy menu appears. */
+document.addEventListener('select', e=>{
+  const el = e.target;
+  if(el?.id !== 'rrInvoice' || el.selectionStart === el.selectionEnd) return;
+  const end = el.value.length;
+  try{ el.setSelectionRange(end, end); }catch(_){}
+}, true);

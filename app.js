@@ -524,7 +524,9 @@ function liveChanged(kinds, reset){
   // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
-  if(moved('receipts') && tf.data){ if(tfShown()) tfLoad(true); else tf.stale = true; }
+  // An open receipt camera picks up new suppliers at once (Rozh, 2026-12-17).
+  if(moved('receipts') && typeof rcLiveRefresh === 'function') rcLiveRefresh();
+  if(moved('receipts') && tf.data){ if(tfShown()) tfLoad(true); else tf.stale = true; if(typeof tfSessionPull === 'function') tfSessionPull(); }
   // Written pages taken on another device show here at once (Rozh, 2026-12-16).
   if(moved('receipts') && typeof tp !== 'undefined' && tp.ready) tpLoad(true);
   // New lists from Ricotta Restaurant (Check now, or Rico's own read) or Rico's state changed: the Stock
@@ -2181,14 +2183,17 @@ document.addEventListener('mousedown', e=>{
   tellApp(e.detail === 2 ? 'window-zoom' : 'window-drag');
 });
 /* A small badge identifying who made a change. */
-function whoBadge(account){
+/* Names and photos show only where they are needed (Rozh, 2026-12-17): Admin's people keep the photo badge,
+   the open receipt and the month report show the name as plain words, and lists show nobody. */
+function whoBadge(account, photo){
   const name = accountLabel(account);
   if(!name) return '';
+  if(!photo) return `<bdi class="who-plain" dir="auto" data-person-name="${esc(account)}">${esc(name)}</bdi>`;
   return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(name.trim().charAt(0).toUpperCase())}</s><bdi class="who-name" dir="auto" data-person-name="${esc(account)}">${esc(name)}</bdi></span>`;
 }
 /* Metadata keeps the actor beside its text, while allowing the entire badge to wrap on phones. */
 function actionMeta(parts, account){
-  const actor = whoBadge(account);
+  const actor = '';
   const label = parts.filter(Boolean).join(' · ');
   return (label ? `<span dir="auto">${esc(label)}</span>` : '') + actor;
 }
@@ -3621,7 +3626,7 @@ function orderHistoryCard(rec){
   }).join('');
   return `<article class="hist-card" data-order-id="${esc(rec.id)}" data-search-row data-search-text="${esc([rec.date,...rec.entries.flatMap(e=>[state.suppliers.find(s=>s.id===e.supplierId)?.name||e.supplierName||'',...e.items.flatMap(l=>[l.name,...(state.items.find(i=>i.id===l.itemId)?.aliases||[])])])].join(' '))}">
     <div class="hist-top">
-      <div class="hist-date"><b>${esc(time)}</b>${accountLabel(rec.by) ? `<span>${esc(t('sentBy')(''))}</span>${whoBadge(rec.by)}` : ''}</div>
+      <div class="hist-date"><b>${esc(time)}</b></div>
       <span class="hist-count">${esc(t('itemCount')(lineCount))}${rec.entries.length > 1 ? ` \u00b7 ${esc(t('supplierCount')(rec.entries.length))}` : ''}</span>
     </div>
     ${sections}
@@ -5064,9 +5069,14 @@ boot();
     const rtl = document.documentElement.dir === 'rtl';
     const left = Math.round(rtl ? innerWidth - ref.right : ref.left), bar = document.querySelector('.topbar-actions')?.getBoundingClientRect();
     const room = bar?.width ? Math.min(360, Math.round((rtl ? innerWidth - bar.right : bar.left) - left - 10)) : 360;
-    const key = left + '|' + room + '|' + h1.textContent;
+    // Same top and height as the dollar rate / streak / profile pill beside it (Rozh, 2026-12-17).
+    const pill = document.querySelector('.topbar-actions > .tb-glass, .topbar-actions')?.getBoundingClientRect();
+    const top = pill?.height ? Math.round(pill.top) : '', tall = pill?.height ? Math.round(pill.height) : '';
+    const key = left + '|' + room + '|' + top + '|' + tall + '|' + h1.textContent;
     if(key !== last){
       last = key;
+      el.style.top = top === '' ? '' : top + 'px';
+      el.style.height = tall === '' ? '' : tall + 'px';
       el.style.setProperty('--lg-left', left + 'px');
       el.style.maxWidth = room + 'px';
       if(el.textContent !== h1.textContent) el.textContent = h1.textContent;

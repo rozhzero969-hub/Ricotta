@@ -151,6 +151,27 @@ const zoneList = (v: unknown) => Array.isArray(v) ? [...new Set(v.map(zoneName).
 export async function transferPagesRoute(ctx: Ctx, M: string, path: string, b: any): Promise<Response | null> {
   const { db, json, fail, account } = ctx;
   let m: RegExpMatchArray | null;
+  // The running Smart Transfer session, the same on every device of this account (Rozh, 2026-12-17).
+  if (path === "transfers/session") {
+    const t = db.from("app_tf_session");
+    if (M === "GET") {
+      const { data, error } = await t.select("session,updated_at").eq("account", account).maybeSingle();
+      if (error) throw error;
+      return json({ session: data?.session ?? null, at: data?.updated_at ?? null });
+    }
+    if (M !== "PUT") return fail("not_found", 404);
+    const v = b?.session;
+    let session: Record<string, unknown> | null = null;
+    if (v !== null) {
+      const day = typeof v?.on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.on) ? v.on : "";
+      if (!day || typeof v?.yesterday !== "boolean") return fail("invalid_input");
+      session = { on: day, yesterday: v.yesterday, zone: zoneName(v?.zone) || null };
+    }
+    const at = new Date().toISOString();
+    const { error } = await t.upsert({ account, session, updated_at: at }, { onConflict: "account" });
+    if (error) return fail("save_failed", 503);
+    return json({ session, at });
+  }
   if (path === "transfers/pages") {
     if (M === "GET") return json({ pages: await pagesOf(db, account) });
     if (M !== "POST") return fail("not_found", 404);
