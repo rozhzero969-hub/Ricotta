@@ -8555,3 +8555,11 @@ html .rr-edit .rr-sum button.rr-sum-total:has(small:not(:empty))>.rr-sum-go{grid
   html .rr-edit.rr-form2 .rr-col-q{position:static}
   html .rr-edit.rr-form2 .rr-form-seg{min-width:0}
 }
+/* Safari (the Mac app, iPhone): with the window sized to its content, a list set to flex:1 (basis 0) counted
+   as no height, so only the title and buttons showed. Basis auto counts the rows; the list still shrinks and
+   scrolls when the window reaches its height limit (Rozh, 2026-12-17). */
+html .ck2 .ck-grid{flex:1 1 auto!important;min-height:0}
+/* Check window sizing without fit-content (Rozh, 2026-12-17: on her Mac only the title and buttons showed).
+   The sheet centres the panel; the panel takes its natural height up to the limit, the list scrolls inside. */
+html .sel-sheet.ck2{align-items:center!important;justify-content:center!important}
+html .ck2 .sel-panel{position:relative!important;inset:auto!important;margin:auto!important;height:auto!important;transform:none!important;flex:none}
