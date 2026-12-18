@@ -1919,7 +1919,7 @@ function recipeShareText(r){
 function recipeShareLink(text){ return (typeof waOpensApp === 'function' && waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(text); }
 function recipeShareButton(r){
   const opens = typeof waOpensApp === 'function' && waOpensApp();
-  return `<a class="rc-wa" id="rcShare" href="${esc(recipeShareLink(recipeShareText(r)))}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_CHAT}<span>${esc(rt('share'))}</span></a>`;
+  return `<a class="rc-wa" id="rcShare" href="${esc(recipeShareLink(recipeShareText(r)))}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_WHATSAPP}<span>${esc(rt('share'))}</span></a>`;
 }
 /* The recipe's photo as a file, made ready when the page opens (sharing should start straight from the tap).
    2026-12-11 (Rozh: the photo did not go with the text): the cover, or the first photo when there is no

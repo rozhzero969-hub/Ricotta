@@ -8599,3 +8599,10 @@ html .hist-tools.hist-chips{margin-inline:-16px;padding:6px 16px 16px;margin-blo
    shadows are never cut flat. */
 html .record-filters{margin:-6px -16px 0!important;padding:6px 16px 14px!important;max-width:none!important;flex-wrap:nowrap}
 @media (max-width:540px){html .rr-filter-chips{padding-block:6px 14px;margin-block:-6px -8px}}
+/* Both WhatsApp buttons (History's share and Recipes' Send on WhatsApp) in WhatsApp's own green #25D366 with
+   white words and WhatsApp's mark (Rozh, 2026-12-18). The same colour in light and dark. */
+html :is(.hist-actions .btn.hist-wa,a.rc-wa),html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa),
+html :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{background:#25D366!important;color:#fff!important;opacity:1!important;filter:none!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 18px -10px rgba(37,211,102,.8)!important}
+@media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa):hover{background:#22c55e!important}}
+html :is(.hist-actions .btn.hist-wa,a.rc-wa) svg{color:#fff;flex:none}
