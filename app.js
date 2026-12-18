@@ -1746,6 +1746,17 @@ const TEXT_ENTRY = 'input:not([type=checkbox]):not([type=radio]):not([type=range
   }, {passive:true});
   const typing = on=>document.body.classList.toggle('typing', on);
   document.addEventListener('focusin', e=>typing(!!e.target.matches?.(TEXT_ENTRY)));
+  // Search bars (Rozh, 2026-12-18): the whole bar is the typing area (text cursor anywhere on it, a click
+  // anywhere puts the caret in), and the Mac's spelling bubble never covers what is typed.
+  document.addEventListener('pointerdown', e=>{
+    const wrap = e.target.closest?.('.search-wrap'); if(!wrap || e.target.closest('input,button,a')) return;
+    const input = wrap.querySelector('input'); if(!input) return;
+    e.preventDefault(); input.focus(); const n = input.value.length; try{ input.setSelectionRange(n, n); }catch{}
+  });
+  document.addEventListener('focusin', e=>{
+    const f = e.target; if(!f.matches?.('input[type="search"],.search-wrap input')) return;
+    for(const [k, v] of [['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false'], ['autocomplete', 'off']]) if(!f.hasAttribute(k)) f.setAttribute(k, v);
+  });
   document.addEventListener('focusout', ()=>setTimeout(()=>typing(!!document.activeElement?.matches?.(TEXT_ENTRY)), 60));
   const vv = window.visualViewport;
   if(!vv) return;
@@ -1897,7 +1908,7 @@ function openSelSheet(sel){
   wrap.id = 'selSheet'; wrap.className = 'sel-sheet';
   wrap.innerHTML = `<div class="sel-scrim"></div><div class="sel-panel" role="dialog" aria-modal="true" aria-label="${esc(selTitle(sel))}">
     <div class="sel-grab"></div><div class="sel-title">${esc(selTitle(sel))}</div>
-    ${long ? `<div class="search-wrap sel-search">${ICON_SEARCH}<input class="search-input" type="search" autocomplete="off" placeholder="${esc(t('selSearch'))}"></div>` : ''}
+    ${long ? `<div class="search-wrap sel-search">${ICON_SEARCH}<input class="search-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="${esc(t('selSearch'))}"></div>` : ''}
     <div class="sel-list" role="listbox"></div></div>`;
   document.body.appendChild(wrap);
   const list = wrap.querySelector('.sel-list');
@@ -2270,12 +2281,12 @@ function renderTopbar(){
   return `
   <header class="topbar${state.account === 'ahmad' ? '' : ' tb-one'}">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : ''}
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}</div>` : ''}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
-      ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
+      ${state.account === 'ahmad' ? '' : renderFxChip()}
       ${canOpen('receipts') && typeof rcButtonHtml === 'function' ? rcButtonHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
@@ -4436,7 +4447,7 @@ function mountStockLink(box, itemId, opts = {}){
     const sugHtml = sug.length ? `<div class="stock-sug" role="group" aria-label="${esc(t('stockLinkSuggested'))}"><div class="stock-sug-head"><span class="stock-sug-title">${esc(links.length ? t('stockLinkAlsoMatches') : t('stockLinkSuggested'))}</span>${clean.length > 1 ? `<button type="button" class="stock-sug-all" data-stock-all>${esc(t('stockLinkAll')(clean.length))}</button>` : ''}</div>${sug.map(r=>stockOptHtml(r, {link:true})).join('')}</div>` : '';
     box.innerHTML = `<label${open ? ' for="mfStockSearch"' : ''}>${esc(links.length > 1 ? t('stockLinkLabelMany') : t('stockLinkLabel'))}</label>${now}${doubtHtml}${sugHtml}
       <div class="stock-link-actions">${open ? '' : `<button type="button" class="btn btn-ghost" data-stock-open>${esc(links.length ? t('stockLinkAddAnother') : t('stockLinkChoose'))}</button>`}${links.length && !open ? `<button type="button" class="btn btn-ghost danger-text" data-stock-unlink>${esc(links.length > 1 ? t('stockLinkRemoveAll') : t('stockLinkRemove'))}</button>` : ''}</div>
-      ${open ? `<div class="stock-pick"><input id="mfStockSearch" class="stock-pick-input" type="search" autocomplete="off" dir="auto" placeholder="${esc(t('stockLinkSearch'))}" value="${esc(query)}"><div class="stock-pick-list" role="listbox" aria-multiselectable="true" aria-label="${esc(t('stockLinkLabel'))}"></div><button type="button" class="btn btn-ghost" data-stock-cancel>${esc(t('stockLinkDone'))}</button></div>` : ''}`;
+      ${open ? `<div class="stock-pick"><input id="mfStockSearch" class="stock-pick-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" dir="auto" placeholder="${esc(t('stockLinkSearch'))}" value="${esc(query)}"><div class="stock-pick-list" role="listbox" aria-multiselectable="true" aria-label="${esc(t('stockLinkLabel'))}"></div><button type="button" class="btn btn-ghost" data-stock-cancel>${esc(t('stockLinkDone'))}</button></div>` : ''}`;
     if(open){ paintList(); const input = box.querySelector('#mfStockSearch'); input.oninput = ()=>{ query = input.value; paintList(); }; input.onkeydown = e=>{ if(e.key === 'Enter') e.preventDefault(); }; listHighlight(box.querySelector('.stock-pick-list'), '.stock-opt', input); }
   };
   const paintList = ()=>{

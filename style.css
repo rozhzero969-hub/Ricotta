@@ -8563,3 +8563,30 @@ html .ck2 .ck-grid{flex:1 1 auto!important;min-height:0}
    The sheet centres the panel; the panel takes its natural height up to the limit, the list scrolls inside. */
 html .sel-sheet.ck2{align-items:center!important;justify-content:center!important}
 html .ck2 .sel-panel{position:relative!important;inset:auto!important;margin:auto!important;height:auto!important;transform:none!important;flex:none}
+/* Day popup polish (Rozh, 2026-12-18): same 16px space on every side under the header, the question and hint
+   centred over the two pages, the pages a fixed size and centred as a pair, the weekday and date centred on the page. */
+html .rico-mini.rm-ask .rm-ask-body{padding:16px!important;text-align:center}
+html .rico-mini.rm-ask .rm-ask-q{margin:0 0 4px;text-align:center}
+html .rico-mini.rm-ask .rm-ask-body>small{text-align:center;margin:0 auto 16px;max-width:30ch}
+html .rico-mini.rm-ask .rm-ask-choices{grid-template-columns:repeat(2,minmax(0,132px));justify-content:center;column-gap:24px}
+html .rico-mini.rm-ask .rm-cal-top{margin-top:0}
+/* Search bars (Rozh, 2026-12-18): the text cursor shows over the whole bar, not only over the words. */
+html .search-wrap{cursor:text}
+html .search-wrap :is(button,a){cursor:pointer}
+/* Stock: rows off screen are not drawn until they scroll near, so typing in search and scrolling stay smooth
+   with hundreds of items (Rozh: "the search bar and stock tab feels laggy"). */
+html .stk-row{content-visibility:auto;contain-intrinsic-size:auto 58px}
+/* Recipes prices bar, her pick B (2026-12-18): no card, the line sits on the page in full ink with a filled
+   clock, and the same round Check now button. */
+html .rc-prices{min-height:40px;padding:0 2px!important;background:none!important;box-shadow:none!important;border-radius:0}
+html .rc-prices-when{gap:8px;color:var(--ink)!important;font-weight:500}
+html .rc-prices-when .rc-clock{flex:none;width:18px;height:18px;color:var(--accent)}
+/* Transfers' Check pill, like the receipt's (Rozh, 2026-12-18): "N items" and "From → To" start on one edge,
+   the arrow centred on the other. */
+html button#tfCheck.rr-sum-total{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:14px;row-gap:2px;
+  align-items:center;justify-content:stretch;text-align:start;height:auto!important;min-height:52px!important;padding:8px 18px!important}
+html button#tfCheck.rr-sum-total>b{grid-column:1;grid-row:1;justify-self:start;margin:0!important;white-space:nowrap}
+html button#tfCheck.rr-sum-total>small{grid-column:1;grid-row:2;justify-self:start;max-width:100%;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+html button#tfCheck.rr-sum-total>small:empty{display:none}
+html button#tfCheck.rr-sum-total:not(:has(small:not(:empty)))>b{grid-row:1/3}
+html button#tfCheck.rr-sum-total>.rr-sum-go{grid-column:2;grid-row:1/3;align-self:center;justify-self:end;margin:0}

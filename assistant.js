@@ -280,7 +280,7 @@ function ricoOpenDrawer(){
   wrap.id = 'ricoDrawer'; wrap.className = 'rico-drawer';
   wrap.innerHTML = `<nav class="rd-panel" role="dialog" aria-modal="true" aria-label="${esc(t('ricoChats'))}">
       <div class="rd-head"><span class="rd-title">${esc(t('ricoName'))}</span><button type="button" class="rico-round" data-rd-find aria-label="${esc(t('ricoSearchChats'))}" title="${esc(t('ricoSearchChats'))}">${ICON_RS_SEARCH}</button></div>
-      <label class="rd-search" hidden>${ICON_RS_SEARCH}<input type="search" data-rd-search placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off"></label>
+      <label class="rd-search" hidden>${ICON_RS_SEARCH}<input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" data-rd-search placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off"></label>
       <div class="rd-menu">
         <button type="button" class="rd-item" data-rd-settings>${ICON_RS_GEAR}<span>${esc(t('ricoSettings'))}</span></button>
         <button type="button" class="rd-item" data-rd-scheduled>${ICON_RD_SCHEDULED}<span>${esc(t('schedTitle'))}</span></button>
@@ -390,7 +390,7 @@ function renderRicoSide(){
       <div class="g-side-head${rico.sideSearch ? ' finding' : ''}">
         ${rico.sideSearch
           // Search takes the place of the head (Rozh, 2026-12-15): one field where the search button was, and a round close.
-          ? `<label class="g-side-find">${ICON_RS_SEARCH}<input type="search" data-side-search value="${esc(rico.sideQuery || '')}" placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off" enterkeyhint="search"></label>
+          ? `<label class="g-side-find">${ICON_RS_SEARCH}<input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" data-side-search value="${esc(rico.sideQuery || '')}" placeholder="${esc(t('ricoSearchChats'))}" aria-label="${esc(t('ricoSearchChats'))}" autocomplete="off" enterkeyhint="search"></label>
         <button type="button" class="g-side-ic g-side-find-x" data-side-find-close aria-label="${esc(t('cancel'))}" title="${esc(t('cancel'))}">${ICON_CLOSE_SM}</button>`
           : `<button type="button" class="rico-back g-side-brand" data-rico-leave aria-label="${esc(t('ricoBack'))}" title="${esc(t('ricoBack'))}">${ICON_RS_BACK}${gspark()}<span>Rico</span></button>
         <button type="button" class="g-side-ic" data-side-find aria-label="${esc(t('ricoSearchChats'))}" title="${esc(t('ricoSearchChats'))}">${ICON_RS_SEARCH}</button>

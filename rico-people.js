@@ -1171,7 +1171,7 @@ const teamRole = id=> id === 'rico' ? t('pfRicoRole') : t('adRoleDefault_'+id);
 function openTeam(){
   const sheet = openKitchenSheet('account-sheet pf-directory', `
     <h2>${esc(t('pfTeam'))}</h2>
-    <input type="search" aria-label="${esc(t('pfSearch'))}" placeholder="${esc(t('pfSearch'))}">
+    <input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${esc(t('pfSearch'))}" placeholder="${esc(t('pfSearch'))}">
     <div class="sheet-group team-list">${TEAM_IDS.map(id=>`<button class="team-row" data-person="${id}">
       ${teamAvatar(id, 'team-av')}
       <span class="team-text"><b dir="auto">${esc(teamName(id))}${id === state.account ? ` <small>${esc(t('pfYou'))}</small>` : ''}</b><small dir="auto">${esc(teamRole(id))}</small></span>

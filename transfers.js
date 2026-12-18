@@ -1121,7 +1121,7 @@ function renderTransferEdit(){
       <span><b id="tfYestLabel">${esc(t('tfYesterday'))}</b><small id="tfYestHint">${esc(r.yesterday ? tfPickedYesterdayText(r) : t('tfYesterdayHint'))}</small></span>
       <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>`}
     <div class="rr-sum">
-      <button type="button" class="rr-sum-total" id="tfCheck" title="${esc(t('tfCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small></button>
+      <button type="button" class="rr-sum-total" id="tfCheck" title="${esc(t('tfCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small><i class="rr-sum-go" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></button>
       <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
         <button type="button" class="btn btn-primary" id="tfSend" ${ready && !asking ? '' : 'disabled'}>${ICON_CHECK}<span>${esc(featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'))}</span></button></div>
     </div>

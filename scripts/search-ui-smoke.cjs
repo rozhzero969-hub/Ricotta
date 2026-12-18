@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#itemSearch').waitFor();
   await page.waitForFunction(()=>state.items.length>10);
   assert.deepEqual(await page.locator('.bottomnav > [data-view]').evaluateAll(els=>els.map(el=>el.dataset.view)),['order','history','receipts','transfers'],'Rozha\'s tabs: Receipts and Transfers after History; Manage, Record and Admin under More');
-  assert.equal(await page.locator('.hero-card,.streak-chip').count(),2,'summary board and kitchen streak remain');
+  assert.equal(await page.locator('.hero-card,.streak-chip').count(),1,'summary board stays; the kitchen streak is gone from the top bar');
   assert.equal(await page.locator('.order-options').count(),0,'the Order screen has no fold');
   assert.equal(await page.locator('#clearOrderBtn').isVisible(),false,'Clear order shows only once something is chosen');
   await page.evaluate(()=>{ state.cart[state.items[0].id]=1; refreshOrderView(state.items[0].id); });

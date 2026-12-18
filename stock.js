@@ -128,7 +128,9 @@ function attachStockEvents(){
   document.querySelectorAll('[data-stk-sort]').forEach(b=>b.onclick = ()=>{ stk.sort = b.dataset.stkSort; render(); });
   // A row opens its details too (a phone has no hover).
   document.querySelectorAll('.stk-row').forEach(row=>{
-    row.onclick = ()=>stockDetails(row.dataset.stk);
+    // A computer: the details grow out of the spot that was clicked and sit beside it (Rozh, 2026-12-18).
+    row.onclick = e=>{ const r = row.getBoundingClientRect(), x = e.clientX || r.left + 24;
+      stockDetails(row.dataset.stk, {left:x - 1, right:x + 1, width:2, top:r.top, bottom:r.bottom, height:r.height}); };
     row.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); stockDetails(row.dataset.stk); } };
   });
   const exports = document.querySelector('[data-stk-exports]');
@@ -152,7 +154,7 @@ function stockTip(row){
   tip.style.top = (below ? r.bottom + 6 : r.top - h - 6) + 'px';
 }
 /* Details: everything about the item's units, read only. */
-function stockDetails(name){
+function stockDetails(name, from){
   const i = stk.data?.items.find(x=>x.name === name); if(!i) return;
   document.getElementById('stkTip')?.remove();
   const a = stkAmount(i);
@@ -160,12 +162,22 @@ function stockDetails(name){
   // overridden by dir="auto" and it showed as "1 gram = 12 cartons".
   const fmt = u=>u ? {html:`<bdi dir="ltr">1 <bdi>${esc(u.name)}</bdi> = ${esc(stkNum(u.factor))} <bdi>${esc(i.base)}</bdi></bdi>`} : t('stockNotSet');
   const row = (k, v)=>`<div class="stk-d-row"><span>${esc(k)}</span>${v?.html ? `<b>${v.html}</b>` : `<b dir="auto">${esc(v)}</b>`}</div>`;
-  openKitchenSheet('stk-sheet', `<div class="sel-title" dir="auto">${esc(i.name)}</div>
+  const sheet = openKitchenSheet('stk-sheet', `<div class="sel-title" dir="auto">${esc(i.name)}</div>
     <div class="stk-d">${row(t('stockInMain'), i.main <= 0 ? t('stockEmpty') : a.main)}${a.base ? row(t('stockInBase'), a.base) : ''}${row(t('stockLastRead'), stkRead(stkAt()))}</div>
     <div class="stk-d">${row(t('stockUsage'), i.base || t('stockNotSet'))}${row(t('stockBuy'), fmt(i.buy))}${row(t('stockCount'), fmt(i.count))}</div>
     <div class="stk-d">${stkPriceRows(i, row)}</div>
     <div class="stk-d">${i.price?.day ? '' : row(t('stockLastBought'), stkBoughtLine(i.lastBought))}${row(t('stockLastMoved'), stkMovedLine(i.lastMoved))}</div>
     <p class="stk-note">${esc(t('stockReadOnly'))}</p>`, i.name);
+  if(from && innerWidth >= 700 && typeof popFromButton === 'function'){
+    popFromButton(sheet.el, from);
+    // The details are long: lift the window so all of it fits on screen, still growing from the click.
+    const panel = sheet.el.querySelector('.sel-panel'), top = parseFloat(panel.style.top), h = panel.scrollHeight;
+    const fit = Math.max(12, Math.min(top, innerHeight - 12 - h));
+    if(fit !== top){
+      const [ox, oy] = panel.style.transformOrigin.split(' ').map(parseFloat);
+      Object.assign(panel.style, {top:fit + 'px', maxHeight:`calc(100dvh - ${Math.round(fit) + 12}px)`, transformOrigin:`${ox}px ${Math.round(oy + top - fit)}px`});
+    }
+  }
 }
 async function stockExport(kind){
   const at = new Date(), list = stkItems(), title = t('stockFileTitle'), name = `${title} ${fileDay(at)}`;
