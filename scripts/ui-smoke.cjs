@@ -577,11 +577,16 @@ const server=http.createServer((req,res)=>{
     assert.ok(await page.evaluate(()=>{
       const out=document.querySelector('.page-ghost > .content').getAnimations()[0].effect.getKeyframes();
       const inn=document.querySelector('.content.gliding').getAnimations()[0].effect.getKeyframes();
-      // Side by side with gap and corners (Rozh's pick G, 2026-12-18): no fading, the pages shrink a little only
-      // on the way (never below 0.95), the old page ends a full screen away and the new one lands flat and in place.
+      // Title glides behind (Rozh's pick H, 2026-12-18): no fading and no shrinking, the pages slide flat side by
+      // side, the old page ends a full screen away, the new one lands in place, and its title trails and lands too.
       const sc=f=>Number((/scale\(([\d.]+)\)/.exec(f.transform)||[0,1])[1]);
-      return [...out, ...inn].every(f=>f.opacity===undefined && sc(f)>=.949) && /translate3d\(-\d+px/.test(out.at(-1).transform) && /translate3d\(0px,\s*0/.test(inn.at(-1).transform) && sc(inn.at(-1))===1 && inn.some(f=>sc(f)<1);
+      const title=document.querySelector('.content.gliding > .page-heading');
+      const tf=title?.getAnimations()[0]?.effect.getKeyframes()||[];
+      return [...out, ...inn].every(f=>f.opacity===undefined && sc(f)===1) && /translate3d\(-\d+px/.test(out.at(-1).transform) && /translate3d\(0px,\s*0/.test(inn.at(-1).transform)
+        && tf.length>1 && /translate3d\(0(\.0)?px/.test(tf.at(-1).transform) && tf.some(f=>/translate3d\([1-9]/.test(f.transform));
     }),'after a swipe the pages finish side by side: the old page leaves as the new one arrives');
+    assert.ok(await page.evaluate(()=>{ const g=document.querySelector('.page-ghost'), z=el=>Number(getComputedStyle(el).zIndex)||0;
+      return g.parentElement.id==='app' && z(g) < z(document.querySelector('.topbar')) && z(g) < z(document.querySelector('.bottom-stack')); }),'the sliding pages stay under the top bar and the tab bar');
     await settle(page);
     await page.evaluate(()=>setLang('ku'));await openView(page,'order');
     assert.ok(parseFloat(await page.locator('#itemSearch').evaluate(el=>getComputedStyle(el).fontSize))>=16,'mobile search avoids focus zoom');
