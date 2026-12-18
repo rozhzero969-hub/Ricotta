@@ -8704,3 +8704,39 @@ html .rc-viewer img{cursor:zoom-out;will-change:transform}
 html .rc-viewer.out{background:transparent;transition:background-color .3s ease}
 html .rc-viewer.out>:not(img){opacity:0;transition:opacity .15s ease}
 html .rc-viewer.out{opacity:1}
+/* Pinned, Rozh's picks (2026-12-18): drafted-items purple, no yellow. A pinned item has a purple outline with a
+   soft purple glow (D) and a round purple pin on its corner (C); pinned suppliers are solid purple chips (F). */
+html{--pin-p:#5856D6}
+html.dark{--pin-p:#5E5CE6}
+html .item-row.pinned{position:relative;overflow:visible;background:var(--surface);
+  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pin-p) 75%,transparent),0 10px 26px -10px color-mix(in srgb,var(--pin-p) 70%,transparent)}
+html.dark .item-row.pinned{background:#2c2c2e}
+html .item-row.pinned.has-qty{box-shadow:0 0 0 2px var(--pin-p),0 10px 26px -10px color-mix(in srgb,var(--pin-p) 80%,transparent)}
+html .item-row.pinned .item-pin{position:absolute;top:-8px;inset-inline-start:-8px;z-index:2;width:26px;height:26px;margin:0;border-radius:50%;display:grid;place-items:center;
+  background:var(--pin-p);color:#fff;box-shadow:0 4px 10px -3px color-mix(in srgb,var(--pin-p) 80%,transparent),0 0 0 3px var(--surface)}
+html .item-row.pinned .item-pin svg{width:13px;height:13px}
+html .pin-head-ic{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:var(--pin-p);color:#fff;vertical-align:-5px;margin-inline-end:8px}
+html .pin-head-ic svg{width:12px;height:12px}
+html .tab-pill.pinned:not(.active){background:linear-gradient(180deg,color-mix(in srgb,var(--pin-p) 85%,#fff),var(--pin-p))!important;color:#fff!important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.22),0 6px 16px -8px color-mix(in srgb,var(--pin-p) 90%,transparent)!important}
+html .tab-pill.pinned:not(.active) :is(.tab-count,small,.count){color:rgba(255,255,255,.78)!important}
+html .tab-pill.pinned .tab-pin{display:none}
+html .supplier-items-grid:has(.item-row.pinned),html .pinned-group{overflow:visible}
+/* Every older pinned colour turns purple too, and a pinned row draws its corner pin (rows normally skip
+   drawing outside their own box while off screen, which cut the pin to a quarter). */
+html:root{--pin:var(--pin-p);--pin-bg:var(--surface);--pin-line:color-mix(in srgb,var(--pin-p) 75%,transparent)}
+html .item-row.pinned{content-visibility:visible;contain:none;border-color:transparent}
+/* Phone: pinned rows are round cards with a little room around them, so the outline and pin sit cleanly. */
+@media (max-width:767px){
+  html .pinned-group .supplier-items-grid{display:flex;flex-direction:column;gap:14px;padding:10px 4px 6px}
+  html .item-row.pinned{border-radius:16px;margin:0}
+  html .pinned-group .item-row.pinned::before,html .pinned-group .item-row.pinned::after{display:none}
+}
+/* The purple ring wins over the yellow low-stock ring (the orange "Low" words still say it). */
+html .item-row.pinned.low-alert,html.dark .item-row.pinned.low-alert{
+  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--pin-p) 75%,transparent),0 10px 26px -10px color-mix(in srgb,var(--pin-p) 70%,transparent)}
+html .item-row.pinned.low-alert{background:var(--surface)}html.dark .item-row.pinned.low-alert{background:#2c2c2e}
+html .item-row.pinned.has-qty,html.dark .item-row.pinned.low-alert.has-qty{box-shadow:0 0 0 2px var(--pin-p),0 10px 26px -10px color-mix(in srgb,var(--pin-p) 80%,transparent)}
+/* The thicker purple ring already says "in the order": no green side bar under the pin. */
+html .item-row.pinned::after{display:none}
+@media (max-width:767px){html .pinned-group .supplier-items-grid{padding:10px 12px 6px}}

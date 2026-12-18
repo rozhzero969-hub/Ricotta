@@ -577,8 +577,10 @@ const server=http.createServer((req,res)=>{
     assert.ok(await page.evaluate(()=>{
       const out=document.querySelector('.page-ghost > .content').getAnimations()[0].effect.getKeyframes();
       const inn=document.querySelector('.content.gliding').getAnimations()[0].effect.getKeyframes();
-      // Side by side, like the Home Screen: only a slide, the old page ends a full screen away and the new one lands in place.
-      return [...out, ...inn].every(f=>f.opacity===undefined && !/scale/.test(f.transform)) && /translate3d\(-\d+px/.test(out.at(-1).transform) && /translate3d\(0px,\s*0/.test(inn.at(-1).transform);
+      // Side by side with gap and corners (Rozh's pick G, 2026-12-18): no fading, the pages shrink a little only
+      // on the way (never below 0.95), the old page ends a full screen away and the new one lands flat and in place.
+      const sc=f=>Number((/scale\(([\d.]+)\)/.exec(f.transform)||[0,1])[1]);
+      return [...out, ...inn].every(f=>f.opacity===undefined && sc(f)>=.949) && /translate3d\(-\d+px/.test(out.at(-1).transform) && /translate3d\(0px,\s*0/.test(inn.at(-1).transform) && sc(inn.at(-1))===1 && inn.some(f=>sc(f)<1);
     }),'after a swipe the pages finish side by side: the old page leaves as the new one arrives');
     await settle(page);
     await page.evaluate(()=>setLang('ku'));await openView(page,'order');
