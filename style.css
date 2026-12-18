@@ -1420,7 +1420,7 @@ html.rtl .sheet-chevron{transform:rotate(-135deg)}
 .heading-search svg{width:18px;height:18px}
 .admin-heading{margin-bottom:12px}
 .admin-heading .admin-refresh{width:40px;height:40px;min-width:40px;min-height:40px;padding:0}
-@media (max-width:959px){#app[data-screen="admin"] .page-heading{margin-bottom:10px}}
+@media (max-width:959px){#app[data-screen="admin"]>.content>.page-heading{margin-bottom:10px}}
 .page-back{display:inline-flex;align-items:center;gap:2px;min-height:36px;margin:0 0 2px -8px;padding:0 10px 0 4px;border:0;border-radius:999px;background:none;color:var(--tint);font:400 1.0625rem var(--font)}
 .page-back svg{width:22px;height:22px}
 html.rtl .page-back{margin:0 -8px 2px 0;padding:0 4px 0 10px}
@@ -8654,11 +8654,9 @@ html.dark .record-filters.rec-chips .tab-pill.active{background:linear-gradient(
 /* Settings rows: the highlight under the pointer or a press has round corners (Rozh, 2026-12-18). */
 html .form-card>.settings-row:not(:disabled):is(:hover,:active,:focus-visible){border-radius:14px;border-top-color:transparent}
 html .form-card>.settings-row:not(:disabled):is(:hover,:active,:focus-visible)+*{border-top-color:transparent}
-/* Page swipe G (Rozh, 2026-12-18): while pages slide they are cards on a slightly darker backdrop, so the
-   thin gap and the round corners show; at rest nothing is different. */
+/* Page swipe H (Rozh, 2026-12-18): while pages slide each keeps its own background, so the two sit
+   edge to edge like the Home Screen; at rest nothing is different. */
 html .content.carding,html .page-ghost>.content{background-color:var(--bg)}
-html:has(.content.carding),html:has(.content.carding) body{background-color:color-mix(in srgb,var(--bg) 90%,#000)}
-html.dark:has(.content.carding),html.dark:has(.content.carding) body{background-color:#1c1c1e}
 html.mac-shell.see-through .page-ghost>.content{background-color:transparent}
 
 /* Recipe drag, smoother and easier (Rozh, 2026-12-18): nothing on the page changes when a drag starts
@@ -8740,3 +8738,18 @@ html .item-row.pinned.has-qty,html.dark .item-row.pinned.low-alert.has-qty{box-s
 /* The thicker purple ring already says "in the order": no green side bar under the pin. */
 html .item-row.pinned::after{display:none}
 @media (max-width:767px){html .pinned-group .supplier-items-grid{padding:10px 12px 6px}}
+
+/* Liquid glass tab bar (phones, Rozh 2026-12-18): a WebGL layer draws the icons, words and the glass;
+   the buttons stay underneath for taps, the keyboard and screen readers. */
+.lg-canvas{display:none}
+@media (max-width:959px){
+  .bottomnav .lg-canvas{display:block;position:absolute;left:-24px;top:-16px;width:calc(100% + 48px);height:calc(100% + 32px);pointer-events:none;z-index:2;visibility:hidden}
+  .bottomnav.lg-live .lg-canvas{visibility:visible}
+  .bottomnav.lg-live>.navbtn>svg,.bottomnav.lg-live>.navbtn>span,.bottomnav.lg-live>.navbtn>.nav-count,.bottomnav.lg-live>.nav-indicator{opacity:0!important;transition:none!important}
+  .bottomnav .nav-more{z-index:3}
+  html.dark .nav-indicator{background:rgba(0,0,0,.36)}
+}
+/* Swipe H: the big title slides on its own layer, a little behind its page. */
+.content.carding>.page-heading,.page-ghost>.content>.page-heading{will-change:transform}
+/* Each title stays inside its own page while it trails behind. */
+.content.carding,.page-ghost>.content{overflow-x:clip}

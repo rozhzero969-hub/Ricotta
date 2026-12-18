@@ -1557,7 +1557,9 @@ function ricoDockComposer(down = false){
   if(mid) home.append(form); else home.prepend(form);
   if(focused) document.getElementById('ricoInput')?.focus({preventScroll:true});
 }
-addEventListener('resize', ()=>{ if(state.view === 'assistant') ricoDockComposer(); });
+// A resize can come while the page is still loading, before app.js has made state (seen once in the
+// profile UI test on a phone screen as "state is not defined"), so it waits for state to exist.
+addEventListener('resize', ()=>{ if(typeof state !== 'undefined' && state.view === 'assistant') ricoDockComposer(); });
 function renderRicoComposer(){
   if(rico.viewing) return `<div class="rico-composer rico-composer-viewing" role="note">${ICON_LOCK_RO}<span>${esc(t('ricoViewFoot')(accountLabel(rico.viewing)))}</span></div>`;
   return `<form class="rico-composer${rico.photo ? ' has-photo has-text' : ''}" id="ricoComposer" autocomplete="off">

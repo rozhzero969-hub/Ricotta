@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{
    else if(k==='devices'||k==='activity'||k==='assistant/inbox')data=[];
    return route.fulfill({json:data});
   });
-  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Page error ('+lang+' '+width+'px):',e.stack||e.message);});
   await page.goto(origin);await page.locator('#splash').waitFor({state:'detached'});await page.locator('#accountBtn').waitFor();
   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=28;c.height=28;const g=c.getContext('2d');g.fillStyle='#c24';g.fillRect(0,0,28,28);return c.toDataURL('image/png').split(',')[1]});
   photos.yunis=await page.evaluate(async png=>pfSquare(new File([Uint8Array.from(atob(png),s=>s.charCodeAt(0))],'photo.png',{type:'image/png'})),png);

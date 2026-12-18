@@ -1294,7 +1294,7 @@ function placeNavIndicator(opts = {}){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
   if(!nav || !ind) return;
   markActiveNav();
-  if(nav.classList.contains('held')) return;       // while a finger slides along the bar, the finger decides
+  if(nav.classList.contains('held') || liquidBar.holding()) return;       // while a finger slides along the bar, the finger decides
   barButtons(nav).forEach(b=>b.classList.remove('lens-over'));
   const phone = isPhoneLayout();
   // On a computer the More button is hidden, so the lens goes to the screen's own row.
@@ -1322,6 +1322,7 @@ function placeNavIndicator(opts = {}){
     // The tabs share the bar equally, so the lens is placed by its position (see .nav-indicator): it
     // stays on its tab while the bar itself grows or shrinks.
     ind.style.setProperty('--ip', String(barButtons(nav).indexOf(active)));
+    liquidBar.sync();
   }
   if(first){ void ind.offsetWidth; ind.style.transition = ''; }
 }
@@ -1330,6 +1331,7 @@ function placeNavIndicator(opts = {}){
 function setLensPosition(pos){
   const nav = document.querySelector('.bottomnav'), ind = nav?.querySelector('.nav-indicator');
   if(!nav || !ind || !isPhoneLayout()) return;
+  if(liquidBar.follow(pos)) return;
   const btns = barButtons(nav);
   if(!btns.length) return;
   // Held, the glass is bigger than one tab, so it stops where its edge meets the end of the bar.
@@ -1350,7 +1352,7 @@ const GLASS_SCALE = 1.2;
   const open = b=>{ const v = b?.dataset.view; if(v && mainView(state.view) !== v) goView(v, {keepLens:true}); };
   document.addEventListener('pointerdown', e=>{
     const bar = e.target.closest?.('.bottomnav');
-    if(!bar || !isPhoneLayout() || e.button>0 || e.target.closest('.nav-more')) return;
+    if(!bar || !isPhoneLayout() || e.button>0 || e.target.closest('.nav-more') || liquidBar.live()) return;
     // A tap on More while its menu is open closes it (2026-12-08), it never opens it again.
     d = {id:e.pointerId, x:e.clientX, moved:false, last:barButtons(bar).findIndex(b=>b.classList.contains('active')), moreWasOpen:bar.classList.contains('more-open') && !!e.target.closest('#navMoreBtn')};
     // The glass lifts as soon as the bar is touched.
@@ -1398,6 +1400,308 @@ const GLASS_SCALE = 1.2;
   };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
+})();
+/* ============ Liquid glass tab bar (phones) ============
+   Rozh's pick (2026-12-18), measured from WhatsApp on her iPhone: hold the bar and the highlight lifts
+   into clear glass, taller than the bar, that magnifies and bends the icons under it and leaves a thin
+   rainbow at its rim; it follows the finger, stretches the faster it moves (its front end runs ahead and
+   the back end catches up) and never passes either end of the bar. A tap carries the glass, lifted, to
+   the tab, then it settles back into the highlight. The icons, words and badges are drawn once into a
+   picture that a small WebGL layer bends; it only draws while something moves. Without WebGL (or on a
+   computer) the bar keeps its plain highlight. */
+const liquidBar = (()=>{
+  const MX = 24, MY = 16, TAU = 2 * Math.PI;
+  const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const FS = `precision highp float;
+uniform vec2 uSize;uniform float uDpr;uniform vec4 uBar;uniform vec4 uLens;uniform float uPress;uniform float uDark;
+uniform vec4 uRest;uniform vec4 uBody;uniform sampler2D uTex;
+float sd(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+vec4 tx(vec2 p){return texture2D(uTex,clamp(p/uSize,0.,1.));}
+void main(){
+ vec2 p=vec2(gl_FragCoord.x,uSize.y*uDpr-gl_FragCoord.y)/uDpr;
+ float bd=sd(p-uBar.xy,uBar.zw,uBar.w);
+ vec4 col=tx(p)*clamp(.5-bd,0.,1.);
+ vec2 lh=uLens.zw;float lr=min(lh.x,lh.y);vec2 lp=p-uLens.xy;
+ float ld=sd(lp,lh,lr);
+ if(ld<.5){
+  float inA=clamp(.5-ld,0.,1.),depth=max(-ld,0.);
+  vec2 e=vec2(.6,0.);
+  vec2 n=normalize(vec2(sd(lp+e.xy,lh,lr)-sd(lp-e.xy,lh,lr),sd(lp+e.yx,lh,lr)-sd(lp-e.yx,lh,lr))+1e-6);
+  float rim=min(lh.y*.95,17.);
+  float t=clamp(1.-depth/rim,0.,1.);
+  float mag=1.+.17*uPress;
+  vec2 q=uLens.xy+lp/mag;
+  float bend=pow(t,2.3)*rim*1.9*uPress;
+  vec4 cr=tx(q+n*bend*.84),cg=tx(q+n*bend),cb=tx(q+n*bend*1.2);
+  vec4 c=vec4(cr.r,cg.g,cb.b,max(cg.a,max(cr.a,cb.a)));
+  vec4 body=mix(uRest,uBody,uPress);
+  vec4 lc=c+body*(1.-c.a);
+  float edge=smoothstep(2.4,0.,depth);
+  float spec=pow(abs(n.y),1.6)*(.65+.35*(-n.x*.5+.5));
+  float h=uPress*(edge*(.18+.5*spec)+pow(t,4.)*.07*(1.-uDark*.3))+edge*.05*(1.-uPress);
+  h*=uDark>.5?1.:.85;
+  lc+=vec4(vec3(h),h);
+  col=mix(col,lc,inA);
+ }
+ if(ld>0.){
+  float a=uPress*(uDark>.5?.55:.16)*exp(-ld/(uDark>.5?1.6:2.6))+uPress*(uDark>.5?.18:.07)*exp(-ld/7.);
+  col=vec4(col.rgb*(1.-a),col.a+a*(1.-col.a));
+ }
+ gl_FragColor=col;
+}`;
+  let nav = null, cv = null, gl = null, U = {}, tex = null, art = null, ax = null, dpr = 2, broken = false;
+  let geo = null, live = false, building = 0, rebuildTimer = 0;
+  const S = {c:0, vc:0, L:0, vL:0, R:0, vR:0, h:0, vh:0, pr:0, vpr:0, bs:1, vbs:0, bx:0, vbx:0};
+  let held = false, carry = false, engaged = false, moved = false, downAt = 0, fingerX = 0, downX = 0, grab = 0;
+  let tx = 0, active = 0, painted = -1, raf = 0, last = 0, pid = null, slot = -1, moreWasOpen = false, trail = [];
+  const icons = new Map();
+  const spring = (k, v, target, om, z, d)=>{ const a = -om * om * (S[k] - target) - 2 * z * om * S[v]; S[v] += a * d; S[k] += S[v] * d; };
+  const cellX = i=>geo.cells[Math.max(0, Math.min(geo.cells.length - 1, i))].x;
+  const restH = ()=>geo.BH - 8;
+
+  function setupGl(){
+    cv = document.createElement('canvas'); cv.className = 'lg-canvas'; cv.setAttribute('aria-hidden', 'true');
+    gl = cv.getContext('webgl', {premultipliedAlpha:true, antialias:false, alpha:true});
+    if(!gl) return false;
+    const sh = (type, src)=>{ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    ['uSize', 'uDpr', 'uBar', 'uLens', 'uPress', 'uDark', 'uRest', 'uBody', 'uTex'].forEach(k=>U[k] = gl.getUniformLocation(prog, k));
+    tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.uniform1i(U.uTex, 0); gl.clearColor(0, 0, 0, 0);
+    cv.addEventListener('webglcontextlost', e=>{ e.preventDefault(); broken = true; stop(); });
+    art = document.createElement('canvas'); ax = art.getContext('2d');
+    return true;
+  }
+  const wanted = ()=>!broken && isPhoneLayout() && !reducedMotion() && !!state.account;
+  function stop(){
+    live = false; held = carry = false; pid = null;
+    if(raf){ cancelAnimationFrame(raf); raf = 0; }
+    if(nav){ nav.classList.remove('lg-live'); nav.style.transform = ''; }
+  }
+  /* The tab buttons can all be drawn: each has its solid icon and its name (a Rico orb, say, cannot). */
+  const drawable = bar=>{ const btns = barButtons(bar); return btns.length > 1 && btns.every(b=>b.querySelector(':scope > svg.ic-fill') && b.querySelector(':scope > span:not(.rico-ic-orb)') && b.children.length <= 4); };
+  function measure(bar){
+    const r = bar.getBoundingClientRect(), BW = bar.offsetWidth, BH = bar.offsetHeight;
+    if(!BW || !BH) return null;
+    const k = BW / (r.width || BW);
+    const at = el=>{ const q = el.getBoundingClientRect(); return {x:(q.left - r.left) * k, y:(q.top - r.top) * k, w:q.width * k, h:q.height * k}; };
+    const cells = barButtons(bar).map(b=>{
+      const box = at(b), svg = b.querySelector(':scope > svg.ic-fill'), label = b.querySelector(':scope > span'), count = b.querySelector(':scope > .nav-count');
+      const ls = getComputedStyle(label), lb = at(label);
+      return {x:box.x + box.w / 2, w:box.w, svg:svg.outerHTML, icon:at(svg), text:label.textContent, label:lb, show:!bar.classList.contains('compact') && lb.h > 4,
+        font:`${ls.fontWeight} ${ls.fontSize} ${ls.fontFamily}`, spacing:ls.letterSpacing,
+        count:count && count.textContent ? {box:at(count), text:count.textContent, bg:getComputedStyle(count).backgroundColor, color:getComputedStyle(count).color, font:`${getComputedStyle(count).fontWeight} ${getComputedStyle(count).fontSize} ${getComputedStyle(count).fontFamily}`} : null};
+    });
+    const cs = getComputedStyle(bar), ind = bar.querySelector('.nav-indicator');
+    const plain = barButtons(bar).find(b=>!b.classList.contains('active') && !b.classList.contains('lens-over'));
+    const off = getComputedStyle(plain || bar).color, on = cs.getPropertyValue('--tint').trim() || off;
+    return {BW, BH, cells, on, off, rest:ind ? getComputedStyle(ind).backgroundColor : 'rgba(0,0,0,.06)'};
+  }
+  const rgba = s=>{ const m = /rgba?\(([^)]+)\)/.exec(s || ''); if(!m) return [0, 0, 0, 0]; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1]; };
+  function iconImage(svg, color, px){
+    const key = svg + color + px;
+    if(icons.has(key)) return icons.get(key);
+    const src = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"').replace('width="24" height="24"', `width="${px}" height="${px}"`).replace(/currentColor/g, color);
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+    const p = (img.decode ? img.decode() : new Promise((ok, no)=>{ img.onload = ok; img.onerror = no; })).then(()=>img);
+    icons.set(key, p); if(icons.size > 80) icons.delete(icons.keys().next().value);
+    return p;
+  }
+  function paintArt(imgs){
+    painted = active;
+    const g = geo;
+    ax.setTransform(1, 0, 0, 1, 0, 0); ax.clearRect(0, 0, art.width, art.height);
+    ax.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ax.direction = isRtl() ? 'rtl' : 'ltr'; ax.textAlign = 'center'; ax.textBaseline = 'middle';
+    g.cells.forEach((c, i)=>{
+      const col = i === active ? g.on : g.off, img = imgs[i][i === active ? 1 : 0];
+      ax.drawImage(img, MX + c.icon.x, MY + c.icon.y, c.icon.w, c.icon.h);
+      if(c.show){
+        ax.font = c.font; if('letterSpacing' in ax) ax.letterSpacing = c.spacing === 'normal' ? '0px' : c.spacing;
+        let t = c.text;
+        if(ax.measureText(t).width > c.label.w + .5){ while(t.length > 1 && ax.measureText(t + '…').width > c.label.w) t = t.slice(0, -1); t += '…'; }
+        ax.fillStyle = col; ax.fillText(t, MX + c.label.x + c.label.w / 2, MY + c.label.y + c.label.h / 2 + .5);
+      }
+      if(c.count){
+        const b = c.count.box, rr = Math.min(b.h, b.w) / 2;
+        ax.fillStyle = c.count.bg; ax.beginPath(); ax.roundRect ? ax.roundRect(MX + b.x, MY + b.y, b.w, b.h, rr) : ax.rect(MX + b.x, MY + b.y, b.w, b.h); ax.fill();
+        ax.font = c.count.font; if('letterSpacing' in ax) ax.letterSpacing = '0px'; ax.fillStyle = c.count.color;
+        ax.fillText(c.count.text, MX + b.x + b.w / 2, MY + b.y + b.h / 2 + .5);
+      }
+    });
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+  }
+  let imgsNow = null;
+  /* Reads the bar and draws its picture again (a new language, theme, badge or size). */
+  async function build(){
+    const bar = document.querySelector('.bottomnav');
+    if(!bar || !wanted() || !drawable(bar)){ stop(); return; }
+    if(!cv && !setupGl()){ broken = true; return; }
+    if(nav !== bar){ stop(); nav = bar; nav.appendChild(cv); }
+    if(held || carry || raf){ later(200); return; }
+    const was = nav.style.transform; nav.style.transform = '';
+    const g = measure(nav); nav.style.transform = was;
+    if(!g){ stop(); return; }
+    const mine = ++building;
+    dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+    const px = Math.round(26 * dpr);
+    let imgs;
+    try{ imgs = await Promise.all(g.cells.map(c=>Promise.all([iconImage(c.svg, g.off, px), iconImage(c.svg, g.on, px)]))); }
+    catch(e){ console.warn('liquid glass icons', e); stop(); return; }
+    if(mine !== building || nav !== bar || !wanted()) return;
+    const sized = !geo || geo.BW !== g.BW || geo.BH !== g.BH;
+    geo = g; imgsNow = imgs;
+    if(sized){
+      const W = g.BW + MX * 2, H = g.BH + MY * 2;
+      cv.width = art.width = Math.round(W * dpr); cv.height = art.height = Math.round(H * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(U.uSize, W, H); gl.uniform1f(U.uDpr, dpr); gl.uniform4f(U.uBar, MX + g.BW / 2, MY + g.BH / 2, g.BW / 2, g.BH / 2);
+    }
+    const dark = document.documentElement.classList.contains('dark');
+    gl.uniform1f(U.uDark, dark ? 1 : 0);
+    const r = rgba(g.rest); gl.uniform4f(U.uRest, r[0] * r[3], r[1] * r[3], r[2] * r[3], r[3]);
+    if(dark) gl.uniform4f(U.uBody, .02, .02, .025, .06); else gl.uniform4f(U.uBody, .09, .09, .09, .09);
+    active = activeIndex(); tx = cellX(active);
+    settle();
+    paintArt(imgs); draw();
+    live = true; nav.classList.add('lg-live');
+  }
+  function later(ms = 120){ clearTimeout(rebuildTimer); rebuildTimer = setTimeout(build, ms); }
+  const activeIndex = ()=>{ const btns = barButtons(nav), i = btns.findIndex(b=>b.classList.contains('active')); return i < 0 ? active : i; };
+  function settle(){ const x = tx, w = geo.cells[active]?.w || 60; Object.assign(S, {c:x, vc:0, L:x - w / 2, vL:0, R:x + w / 2, vR:0, h:restH(), vh:0, pr:0, vpr:0, bs:1, vbs:0, bx:0, vbx:0}); }
+  function step(d){
+    const cells = geo.cells, cw = cells[0].w, MINX = Math.min(...cells.map(c=>c.x)), MAXX = Math.max(...cells.map(c=>c.x));
+    let target = tx, over = 0;
+    // A press waits where it is (just swelling a little) until the finger slides or keeps holding.
+    if(held && !engaged && (moved || performance.now() - downAt > 170)){ engaged = true; haptic('selection'); }
+    if(held && engaged){ const f = fingerX - grab; if(f < MINX){ over = f - MINX; target = MINX; } else if(f > MAXX){ over = f - MAXX; target = MAXX; } else target = f; }
+    if(held) spring('c', 'vc', target, TAU / .12, .92, d); else spring('c', 'vc', target, TAU / .17, .9, d);
+    if(carry && Math.abs(S.c - tx) < 2.5 && Math.abs(S.vc) < 40) carry = false;
+    const up = held || carry;
+    spring('pr', 'vpr', held ? (engaged ? 1 : .3) : carry ? .7 : 0, up ? TAU / .14 : TAU / .3, up ? .8 : 1, d);
+    const pr = Math.max(0, S.pr), W0 = cw * (1 + .38 * pr), H0 = restH() + 18.5 * pr, fwd = S.vc >= 0;
+    // The front end is quicker than the back one: the faster the glass moves, the longer it gets.
+    spring('L', 'vL', S.c - W0 / 2, fwd ? TAU / .25 : TAU / .11, fwd ? .62 : .76, d);
+    spring('R', 'vR', S.c + W0 / 2, fwd ? TAU / .11 : TAU / .25, fwd ? .76 : .62, d);
+    if(S.R - S.L > W0 * 1.85){ const m = (S.L + S.R) / 2; S.L = m - W0 * .925; S.R = m + W0 * .925; }
+    // It never passes the ends of the bar (Rozh, 2026-12-19): it presses against them and squashes instead.
+    const LO = 3, HI = geo.BW - 3;
+    if(S.L < LO){ S.L = LO; if(S.vL < 0) S.vL = 0; }
+    if(S.R > HI){ S.R = HI; if(S.vR > 0) S.vR = 0; }
+    if(S.R - S.L < cw * .72){ if(S.L <= LO + .01) S.R = S.L + cw * .72; else S.L = S.R - cw * .72; }
+    const stretch = Math.max(0, (S.R - S.L) / W0 - 1), squash = Math.max(0, 1 - (S.R - S.L) / W0);
+    spring('h', 'vh', H0 * (1 - .5 * Math.min(.5, stretch)) * (1 + .35 * Math.min(.3, squash)), TAU / .26, .45, d);
+    // The bar itself grows a little while it is touched, and leans the way it is pulled past an end.
+    spring('bs', 'vbs', up ? 1.028 : 1, TAU / .3, .6, d);
+    spring('bx', 'vbx', held && over ? Math.sign(over) * (1 - 1 / (1 + Math.abs(over) / 140)) * 14 : 0, TAU / .3, .7, d);
+  }
+  function draw(){
+    const w = Math.max(20, S.R - S.L), h = Math.max(20, S.h);
+    gl.uniform4f(U.uLens, MX + (S.L + S.R) / 2, MY + geo.BH / 2, w / 2, h / 2);
+    gl.uniform1f(U.uPress, Math.min(1, Math.max(0, S.pr)));
+    gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function frame(now){
+    raf = 0;
+    if(!live || !geo) return;
+    const dt = Math.min(.034, (now - last) / 1000 || .016); last = now;
+    const n = Math.max(2, Math.ceil(dt / .004)); for(let i = 0; i < n; i++) step(dt / n);
+    nav.style.transform = Math.abs(S.bs - 1) < .0003 && Math.abs(S.bx) < .01 ? '' : `translate3d(${S.bx.toFixed(2)}px,0,0) scale(${S.bs.toFixed(4)})`;
+    if(painted !== active && Math.abs((S.L + S.R) / 2 - cellX(active)) < geo.cells[active].w * .45) paintArt(imgsNow);
+    draw();
+    const cw = geo.cells[active]?.w || 60;
+    const still = !held && !carry && Math.abs(S.c - tx) < .05 && Math.abs(S.vc) < .5 && S.pr < .002 && Math.abs(S.vpr) < .01 && Math.abs(S.L - Math.max(3, tx - cw / 2)) < .05 && Math.abs(S.R - Math.min(geo.BW - 3, tx + cw / 2)) < .05 && Math.abs(S.vL) + Math.abs(S.vR) < 1 && Math.abs(S.h - restH()) < .05 && Math.abs(S.vh) < .5 && Math.abs(S.bs - 1) < .0005 && Math.abs(S.bx) < .02;
+    if(still){ settle(); nav.style.transform = ''; if(painted !== active) paintArt(imgsNow); draw(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  const run = ()=>{ if(!raf && live){ last = performance.now(); raf = requestAnimationFrame(frame); } };
+  const localX = e=>{ const r = nav.getBoundingClientRect(); return (e.clientX - r.left) / (r.width || 1) * geo.BW; };
+  const slotAt = x=>{ let best = 0; geo.cells.forEach((c, i)=>{ if(Math.abs(c.x - x) < Math.abs(geo.cells[best].x - x)) best = i; }); return best; };
+  function choose(i){ active = i; tx = cellX(i); nav.querySelector('.nav-indicator')?.style.setProperty('--ip', String(i)); }
+  /* What a finger on the bar does. */
+  document.addEventListener('pointerdown', e=>{
+    const bar = e.target.closest?.('.bottomnav');
+    if(!live || bar !== nav || e.button > 0 || e.target.closest('.nav-more') || pid !== null) return;
+    pid = e.pointerId; try{ nav.setPointerCapture(pid); }catch(_){}
+    moreWasOpen = nav.classList.contains('more-open') && !!e.target.closest('#navMoreBtn');
+    setMoreOpen(false);
+    fingerX = downX = localX(e); moved = false;
+    // Taking hold of the glass itself keeps where it was taken; anywhere else it comes to the finger.
+    const half = (S.R - S.L) / 2; grab = Math.abs(fingerX - S.c) < half ? fingerX - S.c : 0;
+    held = true; carry = false; downAt = performance.now(); engaged = grab !== 0; slot = slotAt(fingerX); trail = [{x:fingerX, t:downAt}];
+    run();
+  }, true);
+  document.addEventListener('pointermove', e=>{
+    if(e.pointerId !== pid || !live) return;
+    fingerX = localX(e); if(Math.abs(fingerX - downX) > 6) moved = true;
+    trail.push({x:fingerX, t:performance.now()}); if(trail.length > 6) trail.shift();
+    if(engaged){ const s = slotAt(fingerX - grab); if(s !== slot){ slot = s; haptic('selection'); } }
+  }, true);
+  const end = (e, cancel)=>{
+    if(e.pointerId !== pid) return;
+    pid = null; const wasEngaged = engaged; held = false; grab = 0; engaged = false;
+    if(!live) return;
+    // The browser's own click after this must not press the tab again.
+    const swallow = ev=>{ if(!nav.contains(ev.target) || ev.target.closest('.nav-more')) return; ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', swallow, true); };
+    document.addEventListener('click', swallow, true);
+    setTimeout(()=>document.removeEventListener('click', swallow, true), 350);
+    if(cancel){ choose(activeIndex()); run(); return; }   // lost the touch: back to the tab it was on
+    // Let go after a slide: the tab where the finger is, carried a little further by its speed (a flick).
+    const a = trail[0], z = trail[trail.length - 1], speed = z && a && z.t - a.t > 8 && performance.now() - z.t < 120 ? (z.x - a.x) / (z.t - a.t) * 1000 : 0;
+    const i = !moved && !wasEngaged ? slotAt(fingerX) : !moved ? slotAt(S.c) : slotAt(fingerX - grab + Math.max(-90, Math.min(90, speed * .08)));
+    const btn = barButtons(nav)[i], view = btn?.dataset.view;
+    if(!view){ choose(activeIndex()); run(); if(btn?.id === 'navMoreBtn') setMoreOpen(!moreWasOpen); return; }
+    if(view === mainView(state.view)){ carry = Math.abs(cellX(i) - S.c) > 3; choose(i); run(); if(!moved) scrollToTop(); return; }
+    carry = Math.abs(cellX(i) - S.c) > 3; choose(i); run();
+    goView(view, {keepLens:true});
+    // Not opened (a recipe with unsaved changes asks first, say): the glass goes back to the tab you are on.
+    if(mainView(state.view) !== view){ choose(activeIndex()); run(); }
+  };
+  document.addEventListener('pointerup', e=>end(e, false), true);
+  document.addEventListener('pointercancel', e=>end(e, true), true);
+  // The bar is read again when its words, badges or size change, or the theme or language does.
+  const watch = new MutationObserver(list=>{
+    if(!live && !wanted()) return;
+    const resized = list.some(m=>m.type === 'attributes' && m.target === nav && m.attributeName === 'class' && (m.oldValue || '').includes('compact') !== nav.classList.contains('compact'));
+    if(resized){ stop(); later(520); return; }
+    if(list.some(m=>m.type !== 'attributes' || m.target === document.documentElement)) later();
+  });
+  const observe = ()=>{
+    watch.disconnect();
+    if(nav){ watch.observe(nav, {attributes:true, attributeFilter:['class'], attributeOldValue:true}); barButtons(nav).forEach(b=>watch.observe(b, {childList:true, subtree:true, characterData:true})); }
+    watch.observe(document.documentElement, {attributes:true, attributeFilter:['class', 'lang', 'dir']});
+  };
+  // Only a new width moves the tabs (Safari's toolbars change the height while scrolling).
+  let wasWidth = window.innerWidth;
+  window.addEventListener('resize', ()=>{ if(window.innerWidth !== wasWidth){ wasWidth = window.innerWidth; stop(); } later(200); });
+  document.fonts?.ready?.then(()=>later(0));
+  return {
+    live:()=>live,
+    holding:()=>live && (held || pid !== null),
+    /* The tab bar was drawn (again) or the screen changed. */
+    sync(){
+      const bar = document.querySelector('.bottomnav');
+      if(!wanted() || !bar){ stop(); return; }
+      if(bar !== nav || !live){ build().then(observe); return; }
+      const i = activeIndex();
+      if(!held && (i !== active || Math.abs(tx - cellX(i)) > .01)){ choose(i); run(); }
+    },
+    /* A finger swiping the page moves the glass along (1.5 = halfway between the second and third tab). */
+    follow(pos){
+      if(!live || held) return false;
+      const n = geo.cells.length, p = Math.max(0, Math.min(n - 1, pos)), a = Math.floor(p), b = Math.min(n - 1, a + 1);
+      tx = cellX(a) + (cellX(b) - cellX(a)) * (p - a); active = Math.round(p); carry = false; run();
+      return true;
+    },
+    state:()=>({S:{...S}, active, live, geo:geo && {BW:geo.BW, BH:geo.BH, cells:geo.cells.map(c=>({x:c.x, w:c.w}))}})
+  };
 })();
 /* ============ Switches you can slide ============
    Record's filters, Manage's sections and the small switches share one look: a highlight sits
@@ -1494,22 +1798,27 @@ function listsComeIn(content){
   });
 }
 /* A page's place when it sits off screens from the middle (0 in place, -1 one screen to the left). */
-/* Gap and corners (Rozh's pick G, 2026-12-18): half way between two pages both shrink a little, a thin gap
-   opens between them and their corners round, like flipping photos; at rest everything is back to normal. */
+/* Title glides behind (Rozh's pick H, 2026-12-18): the pages slide flat, side by side, exactly like the Home
+   Screen; each page's big title trails a little behind its page and lands a moment later, like a second layer.
+   motion is the way the pages are moving (-1 left, 1 right): the title is held back against it. */
+const TITLE_LAG = .32;
 const cardLook = (off, w, clip = false)=>{
-  const a = Math.min(1, Math.abs(off)), m = Math.min(a, 1 - a) * 2;
-  const tx = Math.round(off * (w + 16 * m)), sc = 1 - .05 * m;
-  const look = {transform:`translate3d(${tx}px,0,0) scale(${sc.toFixed(4)})`, borderRadius:Math.round(30 * m) + 'px'};
+  const tx = Math.round(off * w);
+  const look = {transform:`translate3d(${tx}px,0,0)`, borderRadius:''};
   // On a computer the page is cut at the edges of its own area, so it never slides under the sidebar.
-  if(clip){
-    const c = w / 2, l = Math.max(0, c - (c + tx) / sc), r = Math.max(0, w - (c + (w - c - tx) / sc));
-    look.clipPath = `inset(0 ${Math.round(r)}px 0 ${Math.round(l)}px)`;
-  }
+  if(clip) look.clipPath = `inset(0 ${Math.max(0, tx)}px 0 ${Math.max(0, -tx)}px)`;   // the part past the area's edge is cut
   return look;
 };
+const titleLook = (off, w, motion)=>({transform:`translate3d(${((-motion * Math.min(1, Math.abs(off)) * w * TITLE_LAG) || 0).toFixed(1)}px,0,0)`});
+const pageTitle = el=>el?.querySelector?.(':scope > .page-heading');
+/* A page and its title at one place along the slide. */
+function paintPage(el, off, w, motion, clip = false){
+  if(!el) return;
+  paintCard(el, cardLook(off, w, clip));
+  const h = pageTitle(el); if(h) h.style.transform = motion ? titleLook(off, w, motion).transform : '';
+}
+function restPage(el){ if(!el) return; paintCard(el, CARD_REST); const h = pageTitle(el); if(h) h.style.transform = ''; }
 const CARD_REST = {transform:'', borderRadius:'', clipPath:''};
-/* Pages shrink around the middle of the screen, wherever the page is scrolled to. */
-function cardOrigin(el){ if(!el) return; const r = el.getBoundingClientRect(); el.style.transformOrigin = `50% ${Math.round(innerHeight / 2 - r.top)}px`; }
 /* The soft spring (critically damped, like an iPhone spring with no bounce): from progress p0 moving at
    v0 (screens per second) to target, as a list of points ~16 ms apart, so the browser plays it smoothly. */
 function springPath(p0, v0, target){
@@ -1531,7 +1840,7 @@ function springPath(p0, v0, target){
 function cardFrames(dir, w, p0 = 0, v0 = 0){
   const {pts, ms} = springPath(p0, v0, 1);
   const clip = !isPhoneLayout();
-  return {inn:pts.map(p=>cardLook(dir * (1 - p), w, clip)), out:pts.map(p=>cardLook(-dir * p, w)), ms};
+  return {inn:pts.map(p=>cardLook(dir * (1 - p), w, clip)), out:pts.map(p=>cardLook(-dir * p, w)), innTitle:pts.map(p=>titleLook(dir * (1 - p), w, -dir)), outTitle:pts.map(p=>titleLook(-dir * p, w, -dir)), ms};
 }
 const paintCard = (el, look)=>{ for(const k in look) el.style[k] = look[k]; };
 /* The page that is leaving, laid exactly where it was. Its parts are moved
@@ -1548,6 +1857,12 @@ function ghostSkipFar(content){
   const far = [];
   for(const el of rows){ const b = el.getBoundingClientRect(); if(b.bottom < top || b.top > bottom) far.push([el, b.height]); }
   for(const [el, h] of far){ el.classList.add('ghost-far'); el.style.height = h + 'px'; }
+}
+/* The sliding copies of pages sit inside the app, right after the page, so the top bar (profile, Rico,
+   scanner, dollar rate) and the tab bar always stay on top of them (Rozh, 2026-12-18). */
+function ghostHost(layer){
+  const main = document.querySelector('#app > .content');
+  if(main) main.after(layer); else document.body.appendChild(layer);
 }
 function pageGhost(content){
   // Measured where it sits at rest: after a swipe the page is still slid sideways under the finger, and
@@ -1570,7 +1885,7 @@ function pageGhost(content){
   Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:content.style.transform || ''});
   if(full) copy.style.left = r.left + 'px';
   layer.appendChild(copy);
-  document.body.appendChild(layer);
+  ghostHost(layer);
   // Only a scrolled copy is scrolled: setting it (even to 0) made the browser lay the leaving page out at
   // once, and then the new page a second time.
   if(scrolled) copy.scrollTop = scrolled;
@@ -1621,14 +1936,20 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(!keepLens) placeNavIndicator();
   const content = document.querySelector('.content');
   if(!fromAsk && !remembered && content) listsComeIn(content);
-  if(!frames || !content){ ghost?.layer.remove(); if(content) paintCard(content, CARD_REST); if(growAfter) quietBar(); return; }
+  if(!frames || !content){ ghost?.layer.remove(); if(content) restPage(content); if(growAfter) quietBar(); return; }
   // After a swipe the pages carry on from where the finger left them, at its speed.
   const opts = slide ? {duration:Math.max(16, frames.ms), easing:'linear'} : {duration:160, easing:PAGE_EASE};
-  paintCard(content, CARD_REST);
+  restPage(content);
   content.classList.add('gliding');
-  if(slide){ markFarRows(content); content.classList.add('carding'); cardOrigin(content); cardOrigin(ghost?.copy); }
+  if(slide) { markFarRows(content); content.classList.add('carding'); }
   const anims = [content.animate(frames.inn, opts)];
   if(ghost) anims.push(ghost.copy.animate(frames.out, opts));
+  if(frames.innTitle){
+    const tIn = pageTitle(content), tOut = pageTitle(ghost?.copy);
+    if(tOut) tOut.style.transform = '';
+    if(tIn) anims.push(tIn.animate(frames.innTitle, opts));
+    if(tOut) anims.push(tOut.animate(frames.outTitle, opts));
+  }
   glide = {anims, ghost:ghost?.layer, content};
   const mine = glide;
   anims[0].finished.then(()=>{ if(glide === mine) endGlide(); if(growAfter && state.view === view) quietBar(); }, ()=>{ if(growAfter) quietBar(); });
@@ -1656,7 +1977,7 @@ function pagePeek(view, content){
   else Object.assign(copy.style, {top:(r.top + window.scrollY - top)+'px', width:r.width+'px', transform:''});
   if(full) copy.style.left = r.left + 'px';
   layer.appendChild(copy);
-  document.body.appendChild(layer);
+  ghostHost(layer);
   if(inAppFrame()) copy.scrollTop = top;
   return {view, layer, copy};
 }
@@ -1684,7 +2005,7 @@ function pagePeek(view, content){
     if(!g.mode){
       if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       g.mode = Math.abs(dx) > Math.abs(dy)*1.3 ? 'x' : 'y';
-      if(g.mode === 'x'){ endGlide(); document.body.classList.add('page-swiping'); g.content.classList.add('carding'); cardOrigin(g.content); }
+      if(g.mode === 'x'){ endGlide(); document.body.classList.add('page-swiping'); g.content.classList.add('carding'); }
     }
     if(g.mode !== 'x') return;
     g.moves.push({x:e.clientX, t:performance.now()});
@@ -1693,12 +2014,12 @@ function pagePeek(view, content){
     const next = i - Math.sign(dx)*rtl;
     const edge = !dx || next < 0 || next >= state.tabs.length;
     g.dx = edge ? rubberband(dx, w) : dx;
-    if(edge){ dropPeek(g); paintCard(g.content, {transform:`translate3d(${g.dx}px,0,0)`, borderRadius:''}); placeNavIndicator(); return; }
-    // Under the finger this page and the next one move side by side, like the Home Screen.
+    if(edge){ dropPeek(g); paintPage(g.content, g.dx / w, w, 0); placeNavIndicator(); return; }
+    // Under the finger this page and the next one move side by side, like the Home Screen; their titles trail.
     const f = Math.min(1, Math.abs(g.dx) / w), side = Math.sign(g.dx);
-    paintCard(g.content, cardLook(side * f, w));
-    if(g.peek?.view !== state.tabs[next]){ dropPeek(g); g.peek = pagePeek(state.tabs[next], g.content); cardOrigin(g.peek?.copy); }
-    paintCard(g.peek.copy, cardLook(-side * (1 - f), w));
+    paintPage(g.content, side * f, w, side);
+    if(g.peek?.view !== state.tabs[next]){ dropPeek(g); g.peek = pagePeek(state.tabs[next], g.content); }
+    paintPage(g.peek.copy, -side * (1 - f), w, side);
     setLensPosition(i + (-g.dx*rtl)/w);
   }, {passive:true});
   const end = e=>{
@@ -1730,13 +2051,16 @@ function pagePeek(view, content){
     }
     // Not far enough: the pages spring back the way they came.
     const {pts, ms} = springPath(f, -speed, 0), back = {duration:Math.max(16, ms), easing:'linear'};
-    paintCard(s.content, CARD_REST);
+    restPage(s.content);
     const home = s.content.animate?.(pts.map(p=>cardLook(side * p, w)), back);
+    // The titles carry on from where the finger left them.
+    pageTitle(s.content)?.animate?.(pts.map(p=>titleLook(side * p, w, side)), back);
     const rest = ()=>{ if(!glide) s.content.classList.remove('carding'); };
     if(home) home.finished.then(rest, ()=>{}); else rest();
     if(s.peek){
       const peek = s.peek, a = peek.copy.animate?.(pts.map(p=>cardLook(-side * (1 - p), w)), back);
-      paintCard(peek.copy, cardLook(-side, w));
+      pageTitle(peek.copy)?.animate?.(pts.map(p=>titleLook(-side * (1 - p), w, side)), back);
+      paintPage(peek.copy, -side, w, 0);
       if(a) a.finished.then(()=>peek.layer.remove(), ()=>peek.layer.remove()); else peek.layer.remove();
     }
     placeNavIndicator();
