@@ -1494,7 +1494,22 @@ function listsComeIn(content){
   });
 }
 /* A page's place when it sits off screens from the middle (0 in place, -1 one screen to the left). */
-const cardLook = (off, w)=>({transform:`translate3d(${Math.round(off * w)}px,0,0)`});
+/* Gap and corners (Rozh's pick G, 2026-12-18): half way between two pages both shrink a little, a thin gap
+   opens between them and their corners round, like flipping photos; at rest everything is back to normal. */
+const cardLook = (off, w, clip = false)=>{
+  const a = Math.min(1, Math.abs(off)), m = Math.min(a, 1 - a) * 2;
+  const tx = Math.round(off * (w + 16 * m)), sc = 1 - .05 * m;
+  const look = {transform:`translate3d(${tx}px,0,0) scale(${sc.toFixed(4)})`, borderRadius:Math.round(30 * m) + 'px'};
+  // On a computer the page is cut at the edges of its own area, so it never slides under the sidebar.
+  if(clip){
+    const c = w / 2, l = Math.max(0, c - (c + tx) / sc), r = Math.max(0, w - (c + (w - c - tx) / sc));
+    look.clipPath = `inset(0 ${Math.round(r)}px 0 ${Math.round(l)}px)`;
+  }
+  return look;
+};
+const CARD_REST = {transform:'', borderRadius:'', clipPath:''};
+/* Pages shrink around the middle of the screen, wherever the page is scrolled to. */
+function cardOrigin(el){ if(!el) return; const r = el.getBoundingClientRect(); el.style.transformOrigin = `50% ${Math.round(innerHeight / 2 - r.top)}px`; }
 /* The soft spring (critically damped, like an iPhone spring with no bounce): from progress p0 moving at
    v0 (screens per second) to target, as a list of points ~16 ms apart, so the browser plays it smoothly. */
 function springPath(p0, v0, target){
@@ -1515,7 +1530,8 @@ function springPath(p0, v0, target){
 /* Both pages along the spring: the old one leaves towards -dir, the new one arrives from dir. */
 function cardFrames(dir, w, p0 = 0, v0 = 0){
   const {pts, ms} = springPath(p0, v0, 1);
-  return {inn:pts.map(p=>cardLook(dir * (1 - p), w)), out:pts.map(p=>cardLook(-dir * p, w)), ms};
+  const clip = !isPhoneLayout();
+  return {inn:pts.map(p=>cardLook(dir * (1 - p), w, clip)), out:pts.map(p=>cardLook(-dir * p, w)), ms};
 }
 const paintCard = (el, look)=>{ for(const k in look) el.style[k] = look[k]; };
 /* The page that is leaving, laid exactly where it was. Its parts are moved
@@ -1544,12 +1560,15 @@ function pageGhost(content){
   ghostSkipFar(content);
   const layer = document.createElement('div');
   layer.className = 'page-ghost'; layer.setAttribute('aria-hidden','true');
-  Object.assign(layer.style, {left:r.left+'px', width:r.width+'px'});
+  // A phone: the layer is the whole screen wide, so a page's round corners are never cut off at its edge.
+  const full = isPhoneLayout();
+  Object.assign(layer.style, full ? {left:'0px', width:'100vw'} : {left:r.left+'px', width:r.width+'px'});
   const copy = content.cloneNode(false);
   copy.removeAttribute('id');
   while(content.firstChild) copy.appendChild(content.firstChild);
   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
   Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:content.style.transform || ''});
+  if(full) copy.style.left = r.left + 'px';
   layer.appendChild(copy);
   document.body.appendChild(layer);
   // Only a scrolled copy is scrolled: setting it (even to 0) made the browser lay the leaving page out at
@@ -1602,12 +1621,12 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(!keepLens) placeNavIndicator();
   const content = document.querySelector('.content');
   if(!fromAsk && !remembered && content) listsComeIn(content);
-  if(!frames || !content){ ghost?.layer.remove(); if(content) paintCard(content, {transform:''}); if(growAfter) quietBar(); return; }
+  if(!frames || !content){ ghost?.layer.remove(); if(content) paintCard(content, CARD_REST); if(growAfter) quietBar(); return; }
   // After a swipe the pages carry on from where the finger left them, at its speed.
   const opts = slide ? {duration:Math.max(16, frames.ms), easing:'linear'} : {duration:160, easing:PAGE_EASE};
-  paintCard(content, {transform:''});
+  paintCard(content, CARD_REST);
   content.classList.add('gliding');
-  if(slide){ markFarRows(content); content.classList.add('carding'); }
+  if(slide){ markFarRows(content); content.classList.add('carding'); cardOrigin(content); cardOrigin(ghost?.copy); }
   const anims = [content.animate(frames.inn, opts)];
   if(ghost) anims.push(ghost.copy.animate(frames.out, opts));
   glide = {anims, ghost:ghost?.layer, content};
@@ -1626,13 +1645,16 @@ function pagePeek(view, content){
   const r = content.getBoundingClientRect(), top = viewMemory.get(view)?.top || 0;
   const layer = document.createElement('div');
   layer.className = 'page-ghost page-peek'; layer.setAttribute('aria-hidden','true');
-  Object.assign(layer.style, {left:r.left+'px', width:r.width+'px'});
+  // A phone: the layer is the whole screen wide, so a page's round corners are never cut off at its edge.
+  const full = isPhoneLayout();
+  Object.assign(layer.style, full ? {left:'0px', width:'100vw'} : {left:r.left+'px', width:r.width+'px'});
   const copy = content.cloneNode(false);
   copy.removeAttribute('id'); copy.classList.remove('gliding');
   copy.innerHTML = peekHtml(view);
   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
   if(inAppFrame()) Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:''});
   else Object.assign(copy.style, {top:(r.top + window.scrollY - top)+'px', width:r.width+'px', transform:''});
+  if(full) copy.style.left = r.left + 'px';
   layer.appendChild(copy);
   document.body.appendChild(layer);
   if(inAppFrame()) copy.scrollTop = top;
@@ -1662,7 +1684,7 @@ function pagePeek(view, content){
     if(!g.mode){
       if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       g.mode = Math.abs(dx) > Math.abs(dy)*1.3 ? 'x' : 'y';
-      if(g.mode === 'x'){ endGlide(); document.body.classList.add('page-swiping'); g.content.classList.add('carding'); }
+      if(g.mode === 'x'){ endGlide(); document.body.classList.add('page-swiping'); g.content.classList.add('carding'); cardOrigin(g.content); }
     }
     if(g.mode !== 'x') return;
     g.moves.push({x:e.clientX, t:performance.now()});
@@ -1671,11 +1693,11 @@ function pagePeek(view, content){
     const next = i - Math.sign(dx)*rtl;
     const edge = !dx || next < 0 || next >= state.tabs.length;
     g.dx = edge ? rubberband(dx, w) : dx;
-    if(edge){ dropPeek(g); paintCard(g.content, {transform:`translate3d(${g.dx}px,0,0)`}); placeNavIndicator(); return; }
+    if(edge){ dropPeek(g); paintCard(g.content, {transform:`translate3d(${g.dx}px,0,0)`, borderRadius:''}); placeNavIndicator(); return; }
     // Under the finger this page and the next one move side by side, like the Home Screen.
     const f = Math.min(1, Math.abs(g.dx) / w), side = Math.sign(g.dx);
     paintCard(g.content, cardLook(side * f, w));
-    if(g.peek?.view !== state.tabs[next]){ dropPeek(g); g.peek = pagePeek(state.tabs[next], g.content); }
+    if(g.peek?.view !== state.tabs[next]){ dropPeek(g); g.peek = pagePeek(state.tabs[next], g.content); cardOrigin(g.peek?.copy); }
     paintCard(g.peek.copy, cardLook(-side * (1 - f), w));
     setLensPosition(i + (-g.dx*rtl)/w);
   }, {passive:true});
@@ -1708,7 +1730,7 @@ function pagePeek(view, content){
     }
     // Not far enough: the pages spring back the way they came.
     const {pts, ms} = springPath(f, -speed, 0), back = {duration:Math.max(16, ms), easing:'linear'};
-    paintCard(s.content, {transform:''});
+    paintCard(s.content, CARD_REST);
     const home = s.content.animate?.(pts.map(p=>cardLook(side * p, w)), back);
     const rest = ()=>{ if(!glide) s.content.classList.remove('carding'); };
     if(home) home.finished.then(rest, ()=>{}); else rest();

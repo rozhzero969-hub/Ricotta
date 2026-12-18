@@ -8654,3 +8654,9 @@ html.dark .record-filters.rec-chips .tab-pill.active{background:linear-gradient(
 /* Settings rows: the highlight under the pointer or a press has round corners (Rozh, 2026-12-18). */
 html .form-card>.settings-row:not(:disabled):is(:hover,:active,:focus-visible){border-radius:14px;border-top-color:transparent}
 html .form-card>.settings-row:not(:disabled):is(:hover,:active,:focus-visible)+*{border-top-color:transparent}
+/* Page swipe G (Rozh, 2026-12-18): while pages slide they are cards on a slightly darker backdrop, so the
+   thin gap and the round corners show; at rest nothing is different. */
+html .content.carding,html .page-ghost>.content{background-color:var(--bg)}
+html:has(.content.carding),html:has(.content.carding) body{background-color:color-mix(in srgb,var(--bg) 90%,#000)}
+html.dark:has(.content.carding),html.dark:has(.content.carding) body{background-color:#1c1c1e}
+html.mac-shell.see-through .page-ghost>.content{background-color:transparent}
