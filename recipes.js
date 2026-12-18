@@ -387,7 +387,7 @@ function renderRecipes(){
   return `<div class="rc-page">${recipeListPage()}</div>`;
 }
 function recipeSearchBox(id, value, label){
-  return `<div class="search-wrap rc-search">${ICON_SEARCH}<input id="${id}" class="search-input" type="search" aria-label="${esc(label)}" placeholder="${esc(label)}" value="${esc(value)}" autocomplete="off" enterkeyhint="search" dir="auto"></div>`;
+  return `<div class="search-wrap rc-search">${ICON_SEARCH}<input id="${id}" class="search-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${esc(label)}" placeholder="${esc(label)}" value="${esc(value)}" autocomplete="off" enterkeyhint="search" dir="auto"></div>`;
 }
 const recipeAddBtn = (id, label)=>`<button type="button" class="btn btn-primary rc-add" id="${id}">${ICON_PLUS}<span>${esc(label)}</span></button>`;
 /* An empty page: a title, one line and the one button that fills it. */
@@ -434,7 +434,6 @@ function recipeRow({r, c}){
 function recipeListHtml(){
   const rows = recipeRowsFor(), look = recipeLook();
   if(!rows.length) return recipeEmpty(rt('noMatch'), rt('noMatchHint'));
-  if(featureOn('recipeStack')) return recipeStackHtml(recipeGroups(rows).flatMap(g=>g.rows));
   const small = look === 'rows', cls = small ? '' : look === 'two' ? ' rc-cards rc-two' : ' rc-cards';
   return recipeGroups(rows).map(g=>`<section class="rc-group" data-rc-cat="${esc(g.cat?.id || '')}"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
     <div class="rc-list${cls}">${g.rows.map(small ? recipeRow : recipeCard).join('')}</div></section>`).join('');
@@ -991,7 +990,7 @@ function recipeIngredientForm(id, onSaved){
       box.innerHTML = `<span class="rc-label">${esc(rt('itemKind'))}</span>${kind}<label for="${picking ? 'rcIngStockSearch' : 'rcIngStockChange'}">${esc(rt('stockItem'))}</label>
         ${chosen ? `<div class="stock-link-now"><span class="stock-link-name" dir="auto">${esc(chosen)}</span><small>${p.ok && !p.byHand ? `${esc(rt('lastPrice'))}: <b>${esc(p.text)}</b>${p.usd ? ` <span class="rc-usd">${esc(rt('paidUsd'))}</span>` : ''}` : recipePriceKnown(chosen) ? esc(rt('noRrPrice')) : esc(rt('priceOnSave'))}</small></div>` : ''}
         <p class="field-hint warn" id="rcIngWarn">${esc(warn)}</p>
-        ${picking ? `<div class="stock-pick"><div class="search-wrap rc-stock-search">${ICON_SEARCH}<input id="rcIngStockSearch" class="search-input" type="search" role="combobox" aria-expanded="false" aria-controls="rcIngStockList" autocomplete="off" dir="auto" placeholder="${esc(rt('searchStock'))}" value="${esc(query)}"></div><div class="stock-pick-list rc-stock-drop" role="listbox" id="rcIngStockList" aria-label="${esc(rt('stockItem'))}" hidden></div></div>`
+        ${picking ? `<div class="stock-pick"><div class="search-wrap rc-stock-search">${ICON_SEARCH}<input id="rcIngStockSearch" class="search-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="rcIngStockList" autocomplete="off" dir="auto" placeholder="${esc(rt('searchStock'))}" value="${esc(query)}"></div><div class="stock-pick-list rc-stock-drop" role="listbox" id="rcIngStockList" aria-label="${esc(rt('stockItem'))}" hidden></div></div>`
           : `<div class="stock-link-actions"><button type="button" class="btn btn-ghost" id="rcIngStockChange">${esc(rt('changeStock'))}</button></div>`}`;
       if(picking){
         const input = box.querySelector('#rcIngStockSearch'), list = box.querySelector('#rcIngStockList');
@@ -1142,8 +1141,9 @@ function recipeMoveSheet(r){
 }
 /* The category under a point: a category's section in the list, or its pill (not "All"). */
 function recipeDropAt(x, y){
-  const el = document.elementFromPoint(x, y)?.closest?.('#rcList .rc-group[data-rc-cat], .rc-pills [data-rc-group]');
-  if(!el || el.dataset.rcGroup === '') return null;
+  const under = document.elementsFromPoint(x, y).find(e=>!e.classList.contains('rc-drag-cover') && !e.classList.contains('rc-drag-ghost'));
+  const el = under?.closest?.('#rcList .rc-group[data-rc-cat], .rc-pills [data-rc-group], .rc-drop-dock [data-rc-group]');
+  if(!el || (el.dataset.rcGroup === '' && !el.closest('.rc-drop-dock'))) return null;
   return {el, cat:el.dataset.rcCat ?? el.dataset.rcGroup ?? ''};
 }
 function recipeDragStart(row){
@@ -1151,8 +1151,19 @@ function recipeDragStart(row){
   if(!r) return null;
   const ghost = document.createElement('div');
   ghost.className = 'rc-drag-ghost'; ghost.setAttribute('aria-hidden', 'true');
-  ghost.innerHTML = `${recipePic(r, 'rc-thumb')}<span dir="auto">${esc(r.name)}</span>`;
-  document.body.appendChild(ghost);
+  const from = r.data.category || '', fromName = recipeCats().find(c=>c.id === from)?.name || rt('noCategory');
+  ghost.className += ' rc-drag-ghost-in';
+  ghost.innerHTML = `${recipePic(r, 'rc-thumb')}<span dir="auto">${esc(r.name)}</span><em dir="auto">${esc(fromName)}</em>`;
+  const hint = ghost.querySelector('em');
+  // One clear layer above the page shows the grab cursor; nothing else on the page changes.
+  const cover = document.createElement('div');
+  cover.className = 'rc-drag-cover'; cover.setAttribute('aria-hidden', 'true');
+  // Every other category waits in a bar at the bottom, so a far one needs no scrolling.
+  const dock = document.createElement('div');
+  dock.className = 'rc-drop-dock'; dock.setAttribute('aria-hidden', 'true');
+  dock.innerHTML = `<b>${esc(rt('moveTo'))}</b>` + [...recipeCats().map(c=>[c.id, c.name]), ['', rt('noCategory')]]
+    .filter(([id])=>id !== from).map(([id, name])=>`<i data-rc-group="${esc(id)}" data-rc-cat="${esc(id)}" dir="auto">${esc(name)}</i>`).join('');
+  document.body.append(cover, ghost, dock);
   row.classList.add('rc-dragging');
   document.documentElement.classList.add('rc-drag-on');
   haptic('medium');
@@ -1161,7 +1172,7 @@ function recipeDragStart(row){
   const scroller = ()=>box && box.scrollHeight > box.clientHeight + 4 ? box : null;
   // Near the top or bottom edge the list scrolls, so a far category can be reached.
   const edge = ()=>{
-    const h = window.innerHeight, zone = 64, f = py < zone ? -(zone - py) / zone : py > h - zone ? (py - (h - zone)) / zone : 0;
+    const h = dock.getBoundingClientRect().top - 8, zone = 64, f = py < zone ? -(zone - py) / zone : py > h - zone && py < h ? (py - (h - zone)) / zone : 0;
     const s = Math.sign(f) * Math.round(Math.min(1, Math.abs(f)) ** 2 * 9);
     if(s){ const el = scroller(); if(el) el.scrollTop += s; else window.scrollBy(0, s); mark(); }
     raf = requestAnimationFrame(edge);
@@ -1172,6 +1183,9 @@ function recipeDragStart(row){
     over?.classList.remove('rc-drop');
     over = el;
     if(el){ el.classList.add('rc-drop'); haptic('light'); }
+    const name = el ? (recipeCats().find(c=>c.id === (el.dataset.rcCat ?? el.dataset.rcGroup))?.name || rt('noCategory')) : '';
+    ghost.classList.toggle('to', !!el);
+    hint.textContent = el ? rt('moveTo') + ': ' + name : fromName;
   };
   raf = requestAnimationFrame(edge);
   return {
@@ -1180,7 +1194,7 @@ function recipeDragStart(row){
       cancelAnimationFrame(raf);
       const cat = drop && over ? (over.dataset.rcCat ?? over.dataset.rcGroup ?? '') : null;
       over?.classList.remove('rc-drop');
-      ghost.remove(); row.classList.remove('rc-dragging');
+      ghost.remove(); cover.remove(); dock.remove(); row.classList.remove('rc-dragging');
       document.documentElement.classList.remove('rc-drag-on');
       if(cat !== null) recipeMoveTo(r, cat);
     },
@@ -1301,7 +1315,9 @@ async function recipeUpload(file, id = recipeBook.id){
     return true;
   }catch{ toast(rt('photoFailed'), 'error'); return false; }
 }
-function recipePhotoView(start){
+/* A photo grows out of the one that was tapped and shrinks back into it when tapped again, like the
+   receipt photos (Rozh, 2026-12-18). */
+function recipePhotoView(start, from){
   const opener = document.activeElement;
   const cover = recipeBook.data?.covers?.[recipeBook.id];
   const list = recipeBook.photos?.list?.length ? recipeBook.photos.list : cover ? [{id:"cover",url:cover}] : [];
@@ -1318,14 +1334,40 @@ function recipePhotoView(start){
   };
   const go = d=>{ i = (i + d + list.length) % list.length; paint(); };
   const key = e=>{ if(e.key === 'Escape') close(); else if(e.key === 'ArrowRight') go(isRtl() ? -1 : 1); else if(e.key === 'ArrowLeft') go(isRtl() ? 1 : -1); };
-  function close(){ document.removeEventListener('keydown', key, true); layer.classList.add('out'); setTimeout(()=>layer.remove(), 220); if(opener?.isConnected) opener.focus({preventScroll:true}); }
-  let sx = 0;
-  layer.addEventListener('pointerdown', e=>{ sx = e.clientX; });
-  layer.addEventListener('pointerup', e=>{ const dx = e.clientX - sx; if(Math.abs(dx) > 50 && list.length > 1) go((dx < 0 ? 1 : -1) * (isRtl() ? -1 : 1)); });
-  layer.addEventListener('click', e=>{ if(e.target === layer) close(); });
+  const still = reducedMotion();
+  // The move between the tapped photo and the big one: where the small one sits, as seen from the big one.
+  const flip = (img, small)=>{
+    const a = small?.isConnected && small.getBoundingClientRect(), b = img.getBoundingClientRect();
+    if(!a || !a.width || !b.width) return null;
+    const sc = Math.max(a.width / b.width, a.height / b.height);
+    return `translate(${Math.round(a.left + a.width / 2 - (b.left + b.width / 2))}px,${Math.round(a.top + a.height / 2 - (b.top + b.height / 2))}px) scale(${sc.toFixed(4)})`;
+  };
+  let closing = false;
+  function close(){
+    if(closing) return; closing = true;
+    document.removeEventListener('keydown', key, true);
+    const img = layer.querySelector('img'), to = i === Math.max(0, list.findIndex(p=>p.id === start)) && !still ? flip(img, from) : null;
+    layer.classList.add('out');
+    if(to && img.animate){
+      img.animate([{transform:'none', borderRadius:'14px'}, {transform:to, borderRadius:'24px'}], {duration:300, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'});
+      setTimeout(()=>layer.remove(), 300);
+    }else setTimeout(()=>layer.remove(), 220);
+    if(opener?.isConnected) opener.focus({preventScroll:true});
+  }
+  let sx = 0, moved = false;
+  layer.addEventListener('pointerdown', e=>{ sx = e.clientX; moved = false; });
+  layer.addEventListener('pointerup', e=>{ const dx = e.clientX - sx; moved = Math.abs(dx) > 10; if(Math.abs(dx) > 50 && list.length > 1) go((dx < 0 ? 1 : -1) * (isRtl() ? -1 : 1)); });
+  // A tap outside the photo or on the photo itself puts it back.
+  layer.addEventListener('click', e=>{ if(moved) return; if(e.target === layer || e.target.tagName === 'IMG') close(); });
   document.addEventListener('keydown', key, true);
   paint();
   document.body.appendChild(layer);
+  const big = layer.querySelector('img');
+  if(from && !still && big.animate){
+    big.style.opacity = '0';
+    const grow = ()=>{ const at = flip(big, from); big.style.opacity = ''; if(at) big.animate([{transform:at, borderRadius:'24px'}, {transform:'none', borderRadius:'14px'}], {duration:380, easing:'cubic-bezier(.32,.72,0,1)'}); };
+    (big.decode ? big.decode() : Promise.resolve()).then(grow, grow);
+  }
   layer.querySelector('.rc-viewer-close')?.focus({preventScroll:true});
 }
 async function recipePhotoDelete(id){
@@ -1395,12 +1437,12 @@ function recipePhotoMenu(el){
 function recipeBindPhotos(){
   document.querySelectorAll('[data-rc-photo-add]').forEach(b=>b.onclick = ()=>document.getElementById('rcPhoto')?.click());
   document.querySelectorAll('#rcPhotos [data-rc-photo]').forEach(el=>{
-    el.onclick = ()=>recipePhotoView(el.dataset.rcPhoto);
+    el.onclick = ()=>recipePhotoView(el.dataset.rcPhoto, el.querySelector('img') || el);
     recipeHold(el, recipePhotoMenu);
   });
   const hero = document.getElementById('rcHeroPhoto');
   if(hero){
-    const view = ()=>recipePhotoView();
+    const view = ()=>recipePhotoView(undefined, hero.querySelector('.rc-hero-img') || hero);
     hero.onclick = view;
     recipeHold(hero, el=>recipeMenu(el,[['view',rt('viewPhoto'),ICON_SEARCH,false,view], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl())]]));
   }
@@ -1463,7 +1505,7 @@ function recipePricesBar(){
   return `<div class="rc-prices" id="rcPricesBar"><span class="rc-prices-when">${ICON_CLOCK_SM}<span>${esc(busy ? rt('pricesReading') : when)}</span></span>
     <button type="button" class="rc-prices-btn" id="rcPrices" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? '<i class="rr-spin" aria-hidden="true"></i>' : ICON_REFRESH}<span>${esc(rt('pricesCheck'))}</span></button></div>`;
 }
-const ICON_CLOCK_SM = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const ICON_CLOCK_SM = '<svg class="rc-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><circle cx="12" cy="12" r="11" fill="url(#rcClockShine)"/><defs><linearGradient id="rcClockShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M12 6.5V12l3.6 2.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 async function recipePricesCheck(){
   if(offlineBlocked()) return;
   if(recipeBook.pricesBusy || recipeBook.prices?.state) return;
@@ -1919,7 +1961,7 @@ function recipeShareText(r){
 function recipeShareLink(text){ return (typeof waOpensApp === 'function' && waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(text); }
 function recipeShareButton(r){
   const opens = typeof waOpensApp === 'function' && waOpensApp();
-  return `<a class="rc-wa" id="rcShare" href="${esc(recipeShareLink(recipeShareText(r)))}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_CHAT}<span>${esc(rt('share'))}</span></a>`;
+  return `<a class="rc-wa" id="rcShare" href="${esc(recipeShareLink(recipeShareText(r)))}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_WHATSAPP}<span>${esc(rt('share'))}</span></a>`;
 }
 /* The recipe's photo as a file, made ready when the page opens (sharing should start straight from the tap).
    2026-12-11 (Rozh: the photo did not go with the text): the cover, or the first photo when there is no
@@ -2026,14 +2068,13 @@ function maybeShowRecipesTour(tries = 0){
    (computer only) and one card at a time. Before 2026-12-16 only Ahmad's Settings had it. */
 function renderRecipeLookSection(){
   if(!canOpen('recipes')) return '';
-  const id = 'recipeStack';
-  return `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${renderRecipeLookRow()}${renderRecipeInfoRow()}<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label></div>`;
+  return `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${renderRecipeLookRow()}${renderRecipeInfoRow()}</div>`;
 }
 function renderRecipeSettings(){
   const access = [['order', t('order'), rt('accessOrder')], ['assistant', t('ricoName'), rt('accessRico')], ['receipts', t('rrTitle'), rt('accessReceipts')], ['transfers', t('tfTitle'), rt('accessTransfers')]];
   const row = ([role, label, hint])=>{ const on = canOpen(role); return `<div class="settings-row rc-access-row"><span class="rc-access-text"><span>${esc(label)}</span><small>${esc(hint)}</small></span><span class="rc-access-value${on ? ' on' : ''}">${esc(on ? rt('available') : rt('locked'))}</span></div>`; };
   const check = id=>`<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label>`;
-  const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${renderRecipeInfoRow()}${check('recipeStack')}</div>`;
+  const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${renderRecipeInfoRow()}</div>`;
   return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${alerts}${renderFeatureSettings()}
     <div class="section-title">${esc(rt('access'))}</div><div class="form-card settings-rows">${access.map(row).join('')}</div><p class="rc-settings-foot">${esc(rt('lockedHint'))}</p>
     ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;

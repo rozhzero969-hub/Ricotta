@@ -1121,7 +1121,7 @@ function renderTransferEdit(){
       <span><b id="tfYestLabel">${esc(t('tfYesterday'))}</b><small id="tfYestHint">${esc(r.yesterday ? tfPickedYesterdayText(r) : t('tfYesterdayHint'))}</small></span>
       <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>`}
     <div class="rr-sum">
-      <button type="button" class="rr-sum-total" id="tfCheck" title="${esc(t('tfCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small></button>
+      <button type="button" class="rr-sum-total" id="tfCheck" title="${esc(t('tfCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small><i class="rr-sum-go" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></button>
       <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
         <button type="button" class="btn btn-primary" id="tfSend" ${ready && !asking ? '' : 'disabled'}>${ICON_CHECK}<span>${esc(featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'))}</span></button></div>
     </div>
@@ -1665,12 +1665,13 @@ function renderTransferView(){
     <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b, actor])=>`<dt>${esc(a)}</dt><dd ${actor ? 'class="action-meta"' : 'dir="auto"'}>${actor ? actionMeta([b], actor) : esc(b || '')}</dd>`).join('')}</dl></div>
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
     <section class="rr-card rv-items">${tfLinesList(r)}</section>
-    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
+    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div>${rrTermLog(r, t('rrTermTransfer'))}` : ''}
     ${actFirst ? '' : actions}
   </div>`;
 }
 function attachTransferView(){
   const r = tfFind(tf.id); if(!r) return;
+  attachRrTerm();
   document.getElementById('rrBack').onclick = tfBack;
   const act = async (action)=>{
     // Approving shows what will move once more (and anything to check), and Enter approves; cancelling asks plainly.

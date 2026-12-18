@@ -989,6 +989,45 @@ const rrSender = r=> r.sentAt && (r.log || []).find(e=>Date.parse(e.at) === Date
 function rrTaskLog(entries){
   return entries.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span class="action-meta">${actionMeta([e.text], e.who)}</span></p>`).join('');
 }
+/* What Rico did, as a Mac Terminal window (Rozh's pick B, 2026-12-18): times in grey, people in blue, done
+   steps with a green tick, a step waiting for a person with a yellow ring, a ~ prompt at the end. The three
+   dots work: red closes the window (a small button brings it back), yellow folds it to its title bar, green
+   opens it full screen (green again or Escape brings it back). */
+const RR_WAITING = /waiting|چاوەڕێ|انتظار|ينتظر/i;
+function rrTermLog(r, label){
+  const names = [...new Set(r.log.map(e=>accountLabel(e.who)).filter(Boolean))].sort((a, b)=>b.length - a.length);
+  const blue = text=>{ let h = esc(text); for(const n of names) h = h.split(esc(n)).join(`<span class="rr-term-who">${esc(n)}</span>`); return h; };
+  const lines = r.log.slice(-20).map(e=>{
+    const wait = RR_WAITING.test(e.text) && !/approved/i.test(e.text), person = !!accountLabel(e.who);
+    return `<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><i class="${wait ? 'wait' : person ? 'who' : 'ok'}" aria-hidden="true">${wait ? '○' : '✓'}</i><span dir="auto">${blue(e.text)}</span></p>`;
+  }).join('');
+  const title = 'rico · ' + label;
+  return `<div class="rr-term-wrap"><div class="rr-term" role="region" aria-label="${esc(t('rrWhatRicoDid'))}">
+    <div class="rr-term-bar"><span class="rr-term-dots">
+      <button type="button" class="red" data-term="close" aria-label="${esc(t('rrTermClose'))}" title="${esc(t('rrTermClose'))}"></button>
+      <button type="button" class="yellow" data-term="fold" aria-label="${esc(t('rrTermFold'))}" title="${esc(t('rrTermFold'))}"></button>
+      <button type="button" class="green" data-term="full" aria-label="${esc(t('rrTermFull'))}" title="${esc(t('rrTermFull'))}"></button></span>
+      <span class="rr-term-title" dir="ltr">${esc(title)}</span></div>
+    <div class="rr-term-body" dir="ltr">${lines}<p class="rr-term-end"><span>~</span><b class="rr-term-caret" aria-hidden="true"></b></p></div></div>
+    <button type="button" class="btn rr-term-open" data-term="open" hidden>${esc(t('rrWhatRicoDid'))}</button></div>`;
+}
+function attachRrTerm(root = document){
+  root.querySelectorAll('.rr-term-wrap').forEach(wrap=>{
+    const win = wrap.querySelector('.rr-term'), open = wrap.querySelector('.rr-term-open');
+    const exitFull = ()=>{ win.classList.remove('full'); wrap.style.minHeight = ''; window.removeEventListener('keydown', onKey, true); };
+    const onKey = e=>{ if(e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); exitFull(); } };
+    wrap.querySelectorAll('[data-term]').forEach(b=>b.onclick = ()=>{
+      const k = b.dataset.term;
+      if(k === 'close'){ exitFull(); win.hidden = true; open.hidden = false; open.focus({preventScroll:true}); }
+      else if(k === 'open'){ win.hidden = false; open.hidden = true; win.classList.remove('folded'); }
+      else if(k === 'fold'){ exitFull(); win.classList.toggle('folded'); }
+      else if(win.classList.contains('full')) exitFull();
+      else { wrap.style.minHeight = win.offsetHeight + 'px'; win.classList.remove('folded'); win.classList.add('full'); window.addEventListener('keydown', onKey, true); }
+    });
+    // A folded window opens again from its title bar too.
+    wrap.querySelector('.rr-term-bar').addEventListener('click', e=>{ if(!e.target.closest('button') && win.classList.contains('folded')) win.classList.remove('folded'); });
+  });
+}
 function rrStatusLine(r){
   // The status is the label beside it; this line says what else matters.
   const base = [r.invoice ? '#' + r.invoice : '', rrWhen(r.sentAt || r.createdAt), rrSourceName(r)];
@@ -1704,7 +1743,7 @@ function renderReceiptView(){
     ${r.photos.length && (pics || !photos?.done) ? `<div class="section-title">${esc(t('rrPhotos'))}</div><div class="rr-photos">${pics || hxPhotoWait(r.photos.length, 'rr-photo')}</div>` : ''}
     ${(r.warnings || []).length && r.status === 'review' ? `<div class="rr-card rr-warns">${r.warnings.map(w=>`<p>${esc(rrWarnLine(w, r))}</p>`).join('')}</div>` : ''}
     ${rrViewBody(r, t2)}
-    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
+    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div>${rrTermLog(r, t('rrTermReceipt')(r.invoice || ''))}` : ''}
     ${actFirst ? '' : actions}
   </div>`;
 }
@@ -1789,6 +1828,7 @@ function rrReceiptPhotos(r){
 }
 function attachReceiptView(){
   const r = rrFind(rr.id); if(!r) return;
+  attachRrTerm();
   rrPaperViewBind(r);
   document.getElementById('rrBack').onclick = rrBack;
   const next = document.getElementById('rrNext');

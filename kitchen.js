@@ -249,7 +249,6 @@ function streakArrived(next, before = state.streak){
   const fresh = !!before && key !== streakSeen;
   streakSeen = key;
   paintStreakChip(fresh && next.lit && !before.lit);
-  if(fresh && next.count > (before.count || 0) && STREAK_GOALS.includes(next.count)) streakMilestone(next.count);
 }
 async function refreshStreak({celebrate = false, before = null} = {}){
   const r = await api('streak');

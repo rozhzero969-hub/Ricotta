@@ -1494,7 +1494,22 @@ function listsComeIn(content){
   });
 }
 /* A page's place when it sits off screens from the middle (0 in place, -1 one screen to the left). */
-const cardLook = (off, w)=>({transform:`translate3d(${Math.round(off * w)}px,0,0)`});
+/* Gap and corners (Rozh's pick G, 2026-12-18): half way between two pages both shrink a little, a thin gap
+   opens between them and their corners round, like flipping photos; at rest everything is back to normal. */
+const cardLook = (off, w, clip = false)=>{
+  const a = Math.min(1, Math.abs(off)), m = Math.min(a, 1 - a) * 2;
+  const tx = Math.round(off * (w + 16 * m)), sc = 1 - .05 * m;
+  const look = {transform:`translate3d(${tx}px,0,0) scale(${sc.toFixed(4)})`, borderRadius:Math.round(30 * m) + 'px'};
+  // On a computer the page is cut at the edges of its own area, so it never slides under the sidebar.
+  if(clip){
+    const c = w / 2, l = Math.max(0, c - (c + tx) / sc), r = Math.max(0, w - (c + (w - c - tx) / sc));
+    look.clipPath = `inset(0 ${Math.round(r)}px 0 ${Math.round(l)}px)`;
+  }
+  return look;
+};
+const CARD_REST = {transform:'', borderRadius:'', clipPath:''};
+/* Pages shrink around the middle of the screen, wherever the page is scrolled to. */
+function cardOrigin(el){ if(!el) return; const r = el.getBoundingClientRect(); el.style.transformOrigin = `50% ${Math.round(innerHeight / 2 - r.top)}px`; }
 /* The soft spring (critically damped, like an iPhone spring with no bounce): from progress p0 moving at
    v0 (screens per second) to target, as a list of points ~16 ms apart, so the browser plays it smoothly. */
 function springPath(p0, v0, target){
@@ -1515,7 +1530,8 @@ function springPath(p0, v0, target){
 /* Both pages along the spring: the old one leaves towards -dir, the new one arrives from dir. */
 function cardFrames(dir, w, p0 = 0, v0 = 0){
   const {pts, ms} = springPath(p0, v0, 1);
-  return {inn:pts.map(p=>cardLook(dir * (1 - p), w)), out:pts.map(p=>cardLook(-dir * p, w)), ms};
+  const clip = !isPhoneLayout();
+  return {inn:pts.map(p=>cardLook(dir * (1 - p), w, clip)), out:pts.map(p=>cardLook(-dir * p, w)), ms};
 }
 const paintCard = (el, look)=>{ for(const k in look) el.style[k] = look[k]; };
 /* The page that is leaving, laid exactly where it was. Its parts are moved
@@ -1544,12 +1560,15 @@ function pageGhost(content){
   ghostSkipFar(content);
   const layer = document.createElement('div');
   layer.className = 'page-ghost'; layer.setAttribute('aria-hidden','true');
-  Object.assign(layer.style, {left:r.left+'px', width:r.width+'px'});
+  // A phone: the layer is the whole screen wide, so a page's round corners are never cut off at its edge.
+  const full = isPhoneLayout();
+  Object.assign(layer.style, full ? {left:'0px', width:'100vw'} : {left:r.left+'px', width:r.width+'px'});
   const copy = content.cloneNode(false);
   copy.removeAttribute('id');
   while(content.firstChild) copy.appendChild(content.firstChild);
   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
   Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:content.style.transform || ''});
+  if(full) copy.style.left = r.left + 'px';
   layer.appendChild(copy);
   document.body.appendChild(layer);
   // Only a scrolled copy is scrolled: setting it (even to 0) made the browser lay the leaving page out at
@@ -1602,12 +1621,12 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(!keepLens) placeNavIndicator();
   const content = document.querySelector('.content');
   if(!fromAsk && !remembered && content) listsComeIn(content);
-  if(!frames || !content){ ghost?.layer.remove(); if(content) paintCard(content, {transform:''}); if(growAfter) quietBar(); return; }
+  if(!frames || !content){ ghost?.layer.remove(); if(content) paintCard(content, CARD_REST); if(growAfter) quietBar(); return; }
   // After a swipe the pages carry on from where the finger left them, at its speed.
   const opts = slide ? {duration:Math.max(16, frames.ms), easing:'linear'} : {duration:160, easing:PAGE_EASE};
-  paintCard(content, {transform:''});
+  paintCard(content, CARD_REST);
   content.classList.add('gliding');
-  if(slide){ markFarRows(content); content.classList.add('carding'); }
+  if(slide){ markFarRows(content); content.classList.add('carding'); cardOrigin(content); cardOrigin(ghost?.copy); }
   const anims = [content.animate(frames.inn, opts)];
   if(ghost) anims.push(ghost.copy.animate(frames.out, opts));
   glide = {anims, ghost:ghost?.layer, content};
@@ -1626,13 +1645,16 @@ function pagePeek(view, content){
   const r = content.getBoundingClientRect(), top = viewMemory.get(view)?.top || 0;
   const layer = document.createElement('div');
   layer.className = 'page-ghost page-peek'; layer.setAttribute('aria-hidden','true');
-  Object.assign(layer.style, {left:r.left+'px', width:r.width+'px'});
+  // A phone: the layer is the whole screen wide, so a page's round corners are never cut off at its edge.
+  const full = isPhoneLayout();
+  Object.assign(layer.style, full ? {left:'0px', width:'100vw'} : {left:r.left+'px', width:r.width+'px'});
   const copy = content.cloneNode(false);
   copy.removeAttribute('id'); copy.classList.remove('gliding');
   copy.innerHTML = peekHtml(view);
   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
   if(inAppFrame()) Object.assign(copy.style, {top:r.top+'px', width:r.width+'px', height:r.height+'px', transform:''});
   else Object.assign(copy.style, {top:(r.top + window.scrollY - top)+'px', width:r.width+'px', transform:''});
+  if(full) copy.style.left = r.left + 'px';
   layer.appendChild(copy);
   document.body.appendChild(layer);
   if(inAppFrame()) copy.scrollTop = top;
@@ -1662,7 +1684,7 @@ function pagePeek(view, content){
     if(!g.mode){
       if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       g.mode = Math.abs(dx) > Math.abs(dy)*1.3 ? 'x' : 'y';
-      if(g.mode === 'x'){ endGlide(); document.body.classList.add('page-swiping'); g.content.classList.add('carding'); }
+      if(g.mode === 'x'){ endGlide(); document.body.classList.add('page-swiping'); g.content.classList.add('carding'); cardOrigin(g.content); }
     }
     if(g.mode !== 'x') return;
     g.moves.push({x:e.clientX, t:performance.now()});
@@ -1671,11 +1693,11 @@ function pagePeek(view, content){
     const next = i - Math.sign(dx)*rtl;
     const edge = !dx || next < 0 || next >= state.tabs.length;
     g.dx = edge ? rubberband(dx, w) : dx;
-    if(edge){ dropPeek(g); paintCard(g.content, {transform:`translate3d(${g.dx}px,0,0)`}); placeNavIndicator(); return; }
+    if(edge){ dropPeek(g); paintCard(g.content, {transform:`translate3d(${g.dx}px,0,0)`, borderRadius:''}); placeNavIndicator(); return; }
     // Under the finger this page and the next one move side by side, like the Home Screen.
     const f = Math.min(1, Math.abs(g.dx) / w), side = Math.sign(g.dx);
     paintCard(g.content, cardLook(side * f, w));
-    if(g.peek?.view !== state.tabs[next]){ dropPeek(g); g.peek = pagePeek(state.tabs[next], g.content); }
+    if(g.peek?.view !== state.tabs[next]){ dropPeek(g); g.peek = pagePeek(state.tabs[next], g.content); cardOrigin(g.peek?.copy); }
     paintCard(g.peek.copy, cardLook(-side * (1 - f), w));
     setLensPosition(i + (-g.dx*rtl)/w);
   }, {passive:true});
@@ -1708,7 +1730,7 @@ function pagePeek(view, content){
     }
     // Not far enough: the pages spring back the way they came.
     const {pts, ms} = springPath(f, -speed, 0), back = {duration:Math.max(16, ms), easing:'linear'};
-    paintCard(s.content, {transform:''});
+    paintCard(s.content, CARD_REST);
     const home = s.content.animate?.(pts.map(p=>cardLook(side * p, w)), back);
     const rest = ()=>{ if(!glide) s.content.classList.remove('carding'); };
     if(home) home.finished.then(rest, ()=>{}); else rest();
@@ -1746,6 +1768,17 @@ const TEXT_ENTRY = 'input:not([type=checkbox]):not([type=radio]):not([type=range
   }, {passive:true});
   const typing = on=>document.body.classList.toggle('typing', on);
   document.addEventListener('focusin', e=>typing(!!e.target.matches?.(TEXT_ENTRY)));
+  // Search bars (Rozh, 2026-12-18): the whole bar is the typing area (text cursor anywhere on it, a click
+  // anywhere puts the caret in), and the Mac's spelling bubble never covers what is typed.
+  document.addEventListener('pointerdown', e=>{
+    const wrap = e.target.closest?.('.search-wrap'); if(!wrap || e.target.closest('input,button,a')) return;
+    const input = wrap.querySelector('input'); if(!input) return;
+    e.preventDefault(); input.focus(); const n = input.value.length; try{ input.setSelectionRange(n, n); }catch{}
+  });
+  document.addEventListener('focusin', e=>{
+    const f = e.target; if(!f.matches?.('input[type="search"],.search-wrap input')) return;
+    for(const [k, v] of [['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false'], ['autocomplete', 'off']]) if(!f.hasAttribute(k)) f.setAttribute(k, v);
+  });
   document.addEventListener('focusout', ()=>setTimeout(()=>typing(!!document.activeElement?.matches?.(TEXT_ENTRY)), 60));
   const vv = window.visualViewport;
   if(!vv) return;
@@ -1897,7 +1930,7 @@ function openSelSheet(sel){
   wrap.id = 'selSheet'; wrap.className = 'sel-sheet';
   wrap.innerHTML = `<div class="sel-scrim"></div><div class="sel-panel" role="dialog" aria-modal="true" aria-label="${esc(selTitle(sel))}">
     <div class="sel-grab"></div><div class="sel-title">${esc(selTitle(sel))}</div>
-    ${long ? `<div class="search-wrap sel-search">${ICON_SEARCH}<input class="search-input" type="search" autocomplete="off" placeholder="${esc(t('selSearch'))}"></div>` : ''}
+    ${long ? `<div class="search-wrap sel-search">${ICON_SEARCH}<input class="search-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="${esc(t('selSearch'))}"></div>` : ''}
     <div class="sel-list" role="listbox"></div></div>`;
   document.body.appendChild(wrap);
   const list = wrap.querySelector('.sel-list');
@@ -2270,12 +2303,12 @@ function renderTopbar(){
   return `
   <header class="topbar${state.account === 'ahmad' ? '' : ' tb-one'}">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : ''}
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}</div>` : ''}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
-      ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
+      ${state.account === 'ahmad' ? '' : renderFxChip()}
       ${canOpen('receipts') && typeof rcButtonHtml === 'function' ? rcButtonHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
@@ -3468,6 +3501,8 @@ function waLink(phone, text){
   return waOpensApp() ? `whatsapp://send?phone=${p}&text=${encodeURIComponent(text)}` : `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
 }
 function waOpensApp(){ return isIOS() || /Android/i.test(navigator.userAgent); }
+/* WhatsApp's mark: a phone inside a round chat bubble with its tail at the bottom left (Rozh, 2026-12-18). */
+const ICON_WHATSAPP = `<svg class="wa-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 20.7l1.35-4.55A8.75 8.75 0 1 1 8.05 19.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path fill="currentColor" d="M9.15 7.2c.34-.13.72.02.86.35l.86 2.02c.13.3.06.64-.18.86l-.66.62c.64 1.28 1.66 2.3 2.94 2.94l.62-.66c.22-.24.56-.31.86-.18l2.02.86c.33.14.48.52.35.86-.38 1.05-1.38 1.72-2.48 1.58-3.5-.42-6.28-3.2-6.7-6.7-.14-1.1.53-2.1 1.51-2.55z"/></svg>`;
 const ICON_CHAT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.5A8.4 8.4 0 1 1 21 11.5Z"/></svg>`;
 const ICON_BACK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
 function renderQueue(){
@@ -3651,7 +3686,7 @@ function orderShareText(rec){
 }
 function orderShareButton(rec){
   const opens = waOpensApp(), href = (opens ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(orderShareText(rec));
-  return `<a class="btn hist-wa" href="${esc(href)}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'} aria-label="${esc(t('orderShareLabel'))}" title="${esc(t('orderShareLabel'))}">${ICON_CHAT}<span>${esc(t('orderShare'))}</span></a>`;
+  return `<a class="btn hist-wa" href="${esc(href)}"${opens ? '' : ' target="_blank" rel="noopener noreferrer"'} aria-label="${esc(t('orderShareLabel'))}" title="${esc(t('orderShareLabel'))}">${ICON_WHATSAPP}<span>${esc(t('orderShare'))}</span></a>`;
 }
 /* Every order still kept (at least 60 days), newest first. */
 function renderHistory(){
@@ -4436,7 +4471,7 @@ function mountStockLink(box, itemId, opts = {}){
     const sugHtml = sug.length ? `<div class="stock-sug" role="group" aria-label="${esc(t('stockLinkSuggested'))}"><div class="stock-sug-head"><span class="stock-sug-title">${esc(links.length ? t('stockLinkAlsoMatches') : t('stockLinkSuggested'))}</span>${clean.length > 1 ? `<button type="button" class="stock-sug-all" data-stock-all>${esc(t('stockLinkAll')(clean.length))}</button>` : ''}</div>${sug.map(r=>stockOptHtml(r, {link:true})).join('')}</div>` : '';
     box.innerHTML = `<label${open ? ' for="mfStockSearch"' : ''}>${esc(links.length > 1 ? t('stockLinkLabelMany') : t('stockLinkLabel'))}</label>${now}${doubtHtml}${sugHtml}
       <div class="stock-link-actions">${open ? '' : `<button type="button" class="btn btn-ghost" data-stock-open>${esc(links.length ? t('stockLinkAddAnother') : t('stockLinkChoose'))}</button>`}${links.length && !open ? `<button type="button" class="btn btn-ghost danger-text" data-stock-unlink>${esc(links.length > 1 ? t('stockLinkRemoveAll') : t('stockLinkRemove'))}</button>` : ''}</div>
-      ${open ? `<div class="stock-pick"><input id="mfStockSearch" class="stock-pick-input" type="search" autocomplete="off" dir="auto" placeholder="${esc(t('stockLinkSearch'))}" value="${esc(query)}"><div class="stock-pick-list" role="listbox" aria-multiselectable="true" aria-label="${esc(t('stockLinkLabel'))}"></div><button type="button" class="btn btn-ghost" data-stock-cancel>${esc(t('stockLinkDone'))}</button></div>` : ''}`;
+      ${open ? `<div class="stock-pick"><input id="mfStockSearch" class="stock-pick-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" dir="auto" placeholder="${esc(t('stockLinkSearch'))}" value="${esc(query)}"><div class="stock-pick-list" role="listbox" aria-multiselectable="true" aria-label="${esc(t('stockLinkLabel'))}"></div><button type="button" class="btn btn-ghost" data-stock-cancel>${esc(t('stockLinkDone'))}</button></div>` : ''}`;
     if(open){ paintList(); const input = box.querySelector('#mfStockSearch'); input.oninput = ()=>{ query = input.value; paintList(); }; input.onkeydown = e=>{ if(e.key === 'Enter') e.preventDefault(); }; listHighlight(box.querySelector('.stock-pick-list'), '.stock-opt', input); }
   };
   const paintList = ()=>{
