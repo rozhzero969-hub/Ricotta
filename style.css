@@ -5454,7 +5454,7 @@ html.dark .rp-rank li::before{background:rgba(142,182,155,.14)}
 .rc-drag-ghost .rc-thumb{width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden}
 .rc-drag-ghost .rc-thumb img{width:100%;height:100%;object-fit:cover}
 .rc-drag-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html.rc-drag-on,html.rc-drag-on *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+html.rc-drag-on{user-select:none;-webkit-user-select:none}
 .rc-dragging{opacity:.35;transition:opacity 160ms ease}
 .rc-group{border-radius:var(--r-card);transition:background-color 160ms ease,box-shadow 160ms ease}
 .rc-group.rc-drop{background:color-mix(in srgb,var(--ink) 4%,transparent);box-shadow:0 0 0 2px var(--accent-strong)}
@@ -6256,7 +6256,7 @@ html.dark .fx-spark.up{color:#4cd98a}html.dark .fx-spark.down{color:#ff6b61}
 .tb-one .topbar-actions .account-btn{width:36px;height:36px;margin-inline-start:2px}
 @media (max-width:380px){.tb-one .topbar-actions .rico-top .rico-top-word{display:none}.tb-one .topbar-actions .chip,.tb-one .topbar-actions .rico-top{padding:0 8px}.tb-one .fx-spark{display:none}}
 /* While a recipe is being dragged, the page itself stays still; only the gentle edge scroll moves it. */
-html.rc-drag-on,html.rc-drag-on body,html.rc-drag-on #mainContent{overflow:hidden!important;touch-action:none!important;overscroll-behavior:none}
+html.rc-drag-on,html.rc-drag-on #mainContent{touch-action:none;overscroll-behavior:none}
 /* Account menu, option C (Rozh, 2026-12-15): hangs from the photo, drops down, rows arrive in order. */
 .sel-sheet.acct-pop{display:block}
 .sel-sheet.acct-pop .sel-scrim{background:rgba(0,0,0,.14)}
@@ -8660,3 +8660,47 @@ html .content.carding,html .page-ghost>.content{background-color:var(--bg)}
 html:has(.content.carding),html:has(.content.carding) body{background-color:color-mix(in srgb,var(--bg) 90%,#000)}
 html.dark:has(.content.carding),html.dark:has(.content.carding) body{background-color:#1c1c1e}
 html.mac-shell.see-through .page-ghost>.content{background-color:transparent}
+
+/* Recipe drag, smoother and easier (Rozh, 2026-12-18): nothing on the page changes when a drag starts
+   (the old cursor and scroll locks redrew every element, so the see-through sidebar went blank). One
+   clear layer shows the grab cursor, the recipe rides as a small card that says where it will go, and a
+   bar of every category waits at the bottom so no scrolling is needed. */
+.rc-drag-cover{position:fixed;inset:0;z-index:9998;cursor:grabbing;touch-action:none}
+html .rc-drag-ghost{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;column-gap:10px;max-width:260px;padding:7px 16px 7px 7px;border-radius:22px;
+  background:var(--surface);box-shadow:0 18px 40px -10px rgba(0,0,0,.4),0 0 0 .5px rgba(0,0,0,.08);margin:-84px 0 0 -28px;
+  transition:box-shadow .2s ease}
+html .rc-drag-ghost>.rc-thumb{grid-row:span 2;width:44px;height:44px;flex:none;border-radius:14px}
+html .rc-drag-ghost>span{font-size:.9375rem;line-height:1.25}
+html .rc-drag-ghost>em{font-style:normal;font-size:.8125rem;font-weight:500;color:var(--ink-soft);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .rc-drag-ghost.to>em{color:var(--accent-strong)}
+html.dark .rc-drag-ghost{background:#2c2c2e;box-shadow:0 18px 40px -10px rgba(0,0,0,.8),0 0 0 .5px rgba(255,255,255,.1)}
+html.dark .rc-drag-ghost.to>em{color:#7fcfa6}
+.rc-drag-ghost-in{animation:rcGhostIn .22s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes rcGhostIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+html .rc-dragging{opacity:1!important;position:relative;background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html .rc-dragging::after{content:"";position:absolute;inset:0;border-radius:22px;background:color-mix(in srgb,var(--bg) 62%,transparent);
+  outline:2px dashed color-mix(in srgb,var(--ink) 28%,transparent);outline-offset:-2px;pointer-events:none;z-index:3}
+.rc-drop-dock{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));z-index:9999;translate:-50% 0;display:flex;align-items:center;gap:8px;
+  max-width:min(92vw,880px);padding:8px;border-radius:999px;overflow-x:auto;scrollbar-width:none;
+  background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:0 16px 40px -12px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.08);animation:rcDockIn .26s cubic-bezier(.2,.9,.3,1)}
+html.dark .rc-drop-dock{background:rgba(44,44,46,.82);box-shadow:0 16px 40px -12px rgba(0,0,0,.8),0 0 0 .5px rgba(255,255,255,.1)}
+@keyframes rcDockIn{from{opacity:0;translate:-50% 24px}to{opacity:1;translate:-50% 0}}
+.rc-drop-dock>b{flex:none;padding:0 6px 0 10px;font-size:.8125rem;font-weight:600;color:var(--ink-soft);white-space:nowrap}
+.rc-drop-dock>i{flex:none;display:inline-flex;align-items:center;height:44px;padding:0 18px;border-radius:999px;font-style:normal;font-weight:600;font-size:.9375rem;white-space:nowrap;
+  background:var(--gl-s,var(--fill));color:var(--ink);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 10%,transparent);transition:transform .16s ease,background-color .16s ease,color .16s ease}
+html .rc-drop-dock>i.rc-drop{background:linear-gradient(180deg,#3e8a6c,#235347);color:#fff;transform:scale(1.06);box-shadow:0 8px 20px -8px rgba(35,83,71,.8)}
+html .rc-group.rc-drop{background:color-mix(in srgb,var(--accent-strong) 7%,transparent);box-shadow:0 0 0 2px var(--accent-strong)}
+@media (prefers-reduced-motion:reduce){.rc-drag-ghost-in,.rc-drop-dock{animation:none}html .rc-drop-dock>i.rc-drop{transform:none}}
+/* Computer: an open recipe shows its whole photo, not a cropped strip (Rozh, 2026-12-18). The photo keeps
+   its own shape at a comfortable height, lined up with the title below it; Back and Edit stay on its corners. */
+@media (min-width:900px){
+  html .rc-banner.has-photo{width:fit-content;max-width:100%;margin-inline:0 auto}
+  html .rc-banner .rc-hero-photo.has-img{width:auto;max-width:100%;height:auto;aspect-ratio:auto}
+  html .rc-banner .rc-hero-photo.has-img .rc-hero-img{width:auto;max-width:100%;height:min(600px,66vh);object-fit:contain}
+}
+/* The big recipe photo grows from the small one: the dark layer fades, the photo itself moves. */
+html .rc-viewer img{cursor:zoom-out;will-change:transform}
+html .rc-viewer.out{background:transparent;transition:background-color .3s ease}
+html .rc-viewer.out>:not(img){opacity:0;transition:opacity .15s ease}
+html .rc-viewer.out{opacity:1}

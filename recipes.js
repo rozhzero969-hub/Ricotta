@@ -1141,8 +1141,9 @@ function recipeMoveSheet(r){
 }
 /* The category under a point: a category's section in the list, or its pill (not "All"). */
 function recipeDropAt(x, y){
-  const el = document.elementFromPoint(x, y)?.closest?.('#rcList .rc-group[data-rc-cat], .rc-pills [data-rc-group]');
-  if(!el || el.dataset.rcGroup === '') return null;
+  const under = document.elementsFromPoint(x, y).find(e=>!e.classList.contains('rc-drag-cover') && !e.classList.contains('rc-drag-ghost'));
+  const el = under?.closest?.('#rcList .rc-group[data-rc-cat], .rc-pills [data-rc-group], .rc-drop-dock [data-rc-group]');
+  if(!el || (el.dataset.rcGroup === '' && !el.closest('.rc-drop-dock'))) return null;
   return {el, cat:el.dataset.rcCat ?? el.dataset.rcGroup ?? ''};
 }
 function recipeDragStart(row){
@@ -1150,8 +1151,19 @@ function recipeDragStart(row){
   if(!r) return null;
   const ghost = document.createElement('div');
   ghost.className = 'rc-drag-ghost'; ghost.setAttribute('aria-hidden', 'true');
-  ghost.innerHTML = `${recipePic(r, 'rc-thumb')}<span dir="auto">${esc(r.name)}</span>`;
-  document.body.appendChild(ghost);
+  const from = r.data.category || '', fromName = recipeCats().find(c=>c.id === from)?.name || rt('noCategory');
+  ghost.className += ' rc-drag-ghost-in';
+  ghost.innerHTML = `${recipePic(r, 'rc-thumb')}<span dir="auto">${esc(r.name)}</span><em dir="auto">${esc(fromName)}</em>`;
+  const hint = ghost.querySelector('em');
+  // One clear layer above the page shows the grab cursor; nothing else on the page changes.
+  const cover = document.createElement('div');
+  cover.className = 'rc-drag-cover'; cover.setAttribute('aria-hidden', 'true');
+  // Every other category waits in a bar at the bottom, so a far one needs no scrolling.
+  const dock = document.createElement('div');
+  dock.className = 'rc-drop-dock'; dock.setAttribute('aria-hidden', 'true');
+  dock.innerHTML = `<b>${esc(rt('moveTo'))}</b>` + [...recipeCats().map(c=>[c.id, c.name]), ['', rt('noCategory')]]
+    .filter(([id])=>id !== from).map(([id, name])=>`<i data-rc-group="${esc(id)}" data-rc-cat="${esc(id)}" dir="auto">${esc(name)}</i>`).join('');
+  document.body.append(cover, ghost, dock);
   row.classList.add('rc-dragging');
   document.documentElement.classList.add('rc-drag-on');
   haptic('medium');
@@ -1160,7 +1172,7 @@ function recipeDragStart(row){
   const scroller = ()=>box && box.scrollHeight > box.clientHeight + 4 ? box : null;
   // Near the top or bottom edge the list scrolls, so a far category can be reached.
   const edge = ()=>{
-    const h = window.innerHeight, zone = 64, f = py < zone ? -(zone - py) / zone : py > h - zone ? (py - (h - zone)) / zone : 0;
+    const h = dock.getBoundingClientRect().top - 8, zone = 64, f = py < zone ? -(zone - py) / zone : py > h - zone && py < h ? (py - (h - zone)) / zone : 0;
     const s = Math.sign(f) * Math.round(Math.min(1, Math.abs(f)) ** 2 * 9);
     if(s){ const el = scroller(); if(el) el.scrollTop += s; else window.scrollBy(0, s); mark(); }
     raf = requestAnimationFrame(edge);
@@ -1171,6 +1183,9 @@ function recipeDragStart(row){
     over?.classList.remove('rc-drop');
     over = el;
     if(el){ el.classList.add('rc-drop'); haptic('light'); }
+    const name = el ? (recipeCats().find(c=>c.id === (el.dataset.rcCat ?? el.dataset.rcGroup))?.name || rt('noCategory')) : '';
+    ghost.classList.toggle('to', !!el);
+    hint.textContent = el ? rt('moveTo') + ': ' + name : fromName;
   };
   raf = requestAnimationFrame(edge);
   return {
@@ -1179,7 +1194,7 @@ function recipeDragStart(row){
       cancelAnimationFrame(raf);
       const cat = drop && over ? (over.dataset.rcCat ?? over.dataset.rcGroup ?? '') : null;
       over?.classList.remove('rc-drop');
-      ghost.remove(); row.classList.remove('rc-dragging');
+      ghost.remove(); cover.remove(); dock.remove(); row.classList.remove('rc-dragging');
       document.documentElement.classList.remove('rc-drag-on');
       if(cat !== null) recipeMoveTo(r, cat);
     },
@@ -1300,7 +1315,9 @@ async function recipeUpload(file, id = recipeBook.id){
     return true;
   }catch{ toast(rt('photoFailed'), 'error'); return false; }
 }
-function recipePhotoView(start){
+/* A photo grows out of the one that was tapped and shrinks back into it when tapped again, like the
+   receipt photos (Rozh, 2026-12-18). */
+function recipePhotoView(start, from){
   const opener = document.activeElement;
   const cover = recipeBook.data?.covers?.[recipeBook.id];
   const list = recipeBook.photos?.list?.length ? recipeBook.photos.list : cover ? [{id:"cover",url:cover}] : [];
@@ -1317,14 +1334,40 @@ function recipePhotoView(start){
   };
   const go = d=>{ i = (i + d + list.length) % list.length; paint(); };
   const key = e=>{ if(e.key === 'Escape') close(); else if(e.key === 'ArrowRight') go(isRtl() ? -1 : 1); else if(e.key === 'ArrowLeft') go(isRtl() ? 1 : -1); };
-  function close(){ document.removeEventListener('keydown', key, true); layer.classList.add('out'); setTimeout(()=>layer.remove(), 220); if(opener?.isConnected) opener.focus({preventScroll:true}); }
-  let sx = 0;
-  layer.addEventListener('pointerdown', e=>{ sx = e.clientX; });
-  layer.addEventListener('pointerup', e=>{ const dx = e.clientX - sx; if(Math.abs(dx) > 50 && list.length > 1) go((dx < 0 ? 1 : -1) * (isRtl() ? -1 : 1)); });
-  layer.addEventListener('click', e=>{ if(e.target === layer) close(); });
+  const still = reducedMotion();
+  // The move between the tapped photo and the big one: where the small one sits, as seen from the big one.
+  const flip = (img, small)=>{
+    const a = small?.isConnected && small.getBoundingClientRect(), b = img.getBoundingClientRect();
+    if(!a || !a.width || !b.width) return null;
+    const sc = Math.max(a.width / b.width, a.height / b.height);
+    return `translate(${Math.round(a.left + a.width / 2 - (b.left + b.width / 2))}px,${Math.round(a.top + a.height / 2 - (b.top + b.height / 2))}px) scale(${sc.toFixed(4)})`;
+  };
+  let closing = false;
+  function close(){
+    if(closing) return; closing = true;
+    document.removeEventListener('keydown', key, true);
+    const img = layer.querySelector('img'), to = i === Math.max(0, list.findIndex(p=>p.id === start)) && !still ? flip(img, from) : null;
+    layer.classList.add('out');
+    if(to && img.animate){
+      img.animate([{transform:'none', borderRadius:'14px'}, {transform:to, borderRadius:'24px'}], {duration:300, easing:'cubic-bezier(.32,.72,0,1)', fill:'forwards'});
+      setTimeout(()=>layer.remove(), 300);
+    }else setTimeout(()=>layer.remove(), 220);
+    if(opener?.isConnected) opener.focus({preventScroll:true});
+  }
+  let sx = 0, moved = false;
+  layer.addEventListener('pointerdown', e=>{ sx = e.clientX; moved = false; });
+  layer.addEventListener('pointerup', e=>{ const dx = e.clientX - sx; moved = Math.abs(dx) > 10; if(Math.abs(dx) > 50 && list.length > 1) go((dx < 0 ? 1 : -1) * (isRtl() ? -1 : 1)); });
+  // A tap outside the photo or on the photo itself puts it back.
+  layer.addEventListener('click', e=>{ if(moved) return; if(e.target === layer || e.target.tagName === 'IMG') close(); });
   document.addEventListener('keydown', key, true);
   paint();
   document.body.appendChild(layer);
+  const big = layer.querySelector('img');
+  if(from && !still && big.animate){
+    big.style.opacity = '0';
+    const grow = ()=>{ const at = flip(big, from); big.style.opacity = ''; if(at) big.animate([{transform:at, borderRadius:'24px'}, {transform:'none', borderRadius:'14px'}], {duration:380, easing:'cubic-bezier(.32,.72,0,1)'}); };
+    (big.decode ? big.decode() : Promise.resolve()).then(grow, grow);
+  }
   layer.querySelector('.rc-viewer-close')?.focus({preventScroll:true});
 }
 async function recipePhotoDelete(id){
@@ -1394,12 +1437,12 @@ function recipePhotoMenu(el){
 function recipeBindPhotos(){
   document.querySelectorAll('[data-rc-photo-add]').forEach(b=>b.onclick = ()=>document.getElementById('rcPhoto')?.click());
   document.querySelectorAll('#rcPhotos [data-rc-photo]').forEach(el=>{
-    el.onclick = ()=>recipePhotoView(el.dataset.rcPhoto);
+    el.onclick = ()=>recipePhotoView(el.dataset.rcPhoto, el.querySelector('img') || el);
     recipeHold(el, recipePhotoMenu);
   });
   const hero = document.getElementById('rcHeroPhoto');
   if(hero){
-    const view = ()=>recipePhotoView();
+    const view = ()=>recipePhotoView(undefined, hero.querySelector('.rc-hero-img') || hero);
     hero.onclick = view;
     recipeHold(hero, el=>recipeMenu(el,[['view',rt('viewPhoto'),ICON_SEARCH,false,view], ['copy', rt('copyImage'), ICON_COPY, false, ()=>recipeCopyImage(recipePhotoUrl())]]));
   }
