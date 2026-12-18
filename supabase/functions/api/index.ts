@@ -1630,9 +1630,12 @@ Deno.serve(async (req) => {
       const { data: result, error } = await db.rpc("app_internal_set_own_pin", { p_account: s.account, p_current: String(b.currentPin ?? ""), p_new: newPin, p_session: s.id });
       if (error) return fail("save_failed", 500);
       if (result === "wrong") return fail("wrong_pin", 403);
+      // A new PIN that is already another person's or the recovery code stays a failed sign-in try,
+      // so a phone left signed in can't keep trying new PINs until it finds someone else's. The answer
+      // only says to pick another one, never whose it is.
+      if (result === "duplicate") return fail("duplicate_pin");
       await completeAttempt(attempt);
       if (result === "same") return fail("same_pin");
-      if (result === "duplicate") return fail("duplicate_pin");
       if (result !== "ok") return fail(result === "forbidden" ? "forbidden" : "save_failed", result === "forbidden" ? 403 : 500);
       return ok();
     }
