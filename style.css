@@ -8593,7 +8593,7 @@ html button#tfCheck.rr-sum-total>.rr-sum-go{grid-column:2;grid-row:1/3;align-sel
 /* History's chips (Rozh, 2026-12-18: "the shadows look square, an outline behind the buttons"): no hidden
    see-through border (the shadow was drawn around it, a box bigger than the button), and the row has room
    above and below so no shadow is cut flat. */
-html .hist-chips .btn{border:0!important;height:38px!important;min-height:38px!important;padding:0 16px!important;background-clip:border-box!important}
+html .hist-chips .btn{border:0!important;height:44px!important;min-height:44px!important;padding:0 16px!important;background-clip:border-box!important}
 html .hist-tools.hist-chips{margin-inline:-16px;padding:6px 16px 16px;margin-block:-6px -6px;overflow-x:auto;overflow-y:visible}
 /* Record's filter chips (same fix as History's): the scrolling row leaves room on every side so the round
    shadows are never cut flat. */
@@ -8606,3 +8606,11 @@ html :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{background:#25
   box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 18px -10px rgba(37,211,102,.8)!important}
 @media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa):hover{background:#22c55e!important}}
 html :is(.hist-actions .btn.hist-wa,a.rc-wa) svg{color:#fff;flex:none}
+/* WhatsApp buttons from Rozh's two pictures (2026-12-18): light mode is WhatsApp's green tile with the white
+   mark; dark mode is a near-black tile with the mark in WhatsApp green. */
+html :is(.hist-actions .btn.hist-wa,a.rc-wa),html :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{background:linear-gradient(180deg,#5cc95f,#3f9c43)!important;color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 18px -10px rgba(63,156,67,.85)!important}
+html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa),html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{background:linear-gradient(180deg,#2e2e2e,#161616)!important;color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 .5px rgba(255,255,255,.08),0 8px 18px -10px rgba(0,0,0,.8)!important}
+html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa) svg{color:#5fd36a;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+@media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa):hover{filter:brightness(1.06)!important}}

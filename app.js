@@ -3480,7 +3480,7 @@ function waLink(phone, text){
 }
 function waOpensApp(){ return isIOS() || /Android/i.test(navigator.userAgent); }
 /* WhatsApp's mark: a phone inside a round chat bubble with its tail at the bottom left (Rozh, 2026-12-18). */
-const ICON_WHATSAPP = `<svg class="wa-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 20.4l1.25-4.3A8.6 8.6 0 1 1 8.1 19.3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path fill="currentColor" d="M9.3 7.4c.32-.12.66.02.78.32l.84 1.95c.12.28.05.6-.17.8l-.62.58c.62 1.24 1.6 2.22 2.84 2.84l.58-.62c.2-.22.52-.29.8-.17l1.95.84c.3.12.44.46.32.78-.36 1-1.3 1.62-2.34 1.5-3.38-.4-6.06-3.08-6.46-6.46-.12-1.04.5-1.98 1.48-2.36z"/></svg>`;
+const ICON_WHATSAPP = `<svg class="wa-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 20.7l1.35-4.55A8.75 8.75 0 1 1 8.05 19.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path fill="currentColor" d="M9.15 7.2c.34-.13.72.02.86.35l.86 2.02c.13.3.06.64-.18.86l-.66.62c.64 1.28 1.66 2.3 2.94 2.94l.62-.66c.22-.24.56-.31.86-.18l2.02.86c.33.14.48.52.35.86-.38 1.05-1.38 1.72-2.48 1.58-3.5-.42-6.28-3.2-6.7-6.7-.14-1.1.53-2.1 1.51-2.55z"/></svg>`;
 const ICON_CHAT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.5A8.4 8.4 0 1 1 21 11.5Z"/></svg>`;
 const ICON_BACK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
 function renderQueue(){
