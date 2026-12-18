@@ -1665,12 +1665,13 @@ function renderTransferView(){
     <div class="rr-card"><dl class="rr-facts">${facts.map(([a, b, actor])=>`<dt>${esc(a)}</dt><dd ${actor ? 'class="action-meta"' : 'dir="auto"'}>${actor ? actionMeta([b], actor) : esc(b || '')}</dd>`).join('')}</dl></div>
     <div class="section-title">${esc(t('rrItemCount')(r.lines.length))}</div>
     <section class="rr-card rv-items">${tfLinesList(r)}</section>
-    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div><div class="rr-card rr-log">${rrTaskLog(r.log)}</div>` : ''}
+    ${r.log?.length ? `<div class="section-title">${esc(t('rrWhatRicoDid'))}</div>${rrTermLog(r, t('rrTermTransfer'))}` : ''}
     ${actFirst ? '' : actions}
   </div>`;
 }
 function attachTransferView(){
   const r = tfFind(tf.id); if(!r) return;
+  attachRrTerm();
   document.getElementById('rrBack').onclick = tfBack;
   const act = async (action)=>{
     // Approving shows what will move once more (and anything to check), and Enter approves; cancelling asks plainly.

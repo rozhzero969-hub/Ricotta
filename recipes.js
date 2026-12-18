@@ -434,7 +434,6 @@ function recipeRow({r, c}){
 function recipeListHtml(){
   const rows = recipeRowsFor(), look = recipeLook();
   if(!rows.length) return recipeEmpty(rt('noMatch'), rt('noMatchHint'));
-  if(featureOn('recipeStack')) return recipeStackHtml(recipeGroups(rows).flatMap(g=>g.rows));
   const small = look === 'rows', cls = small ? '' : look === 'two' ? ' rc-cards rc-two' : ' rc-cards';
   return recipeGroups(rows).map(g=>`<section class="rc-group" data-rc-cat="${esc(g.cat?.id || '')}"><h2 class="section-title" dir="auto">${esc(g.cat?.name || rt('noGroup'))}</h2>
     <div class="rc-list${cls}">${g.rows.map(small ? recipeRow : recipeCard).join('')}</div></section>`).join('');
@@ -2026,14 +2025,13 @@ function maybeShowRecipesTour(tries = 0){
    (computer only) and one card at a time. Before 2026-12-16 only Ahmad's Settings had it. */
 function renderRecipeLookSection(){
   if(!canOpen('recipes')) return '';
-  const id = 'recipeStack';
-  return `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${renderRecipeLookRow()}${renderRecipeInfoRow()}<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label></div>`;
+  return `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${renderRecipeLookRow()}${renderRecipeInfoRow()}</div>`;
 }
 function renderRecipeSettings(){
   const access = [['order', t('order'), rt('accessOrder')], ['assistant', t('ricoName'), rt('accessRico')], ['receipts', t('rrTitle'), rt('accessReceipts')], ['transfers', t('tfTitle'), rt('accessTransfers')]];
   const row = ([role, label, hint])=>{ const on = canOpen(role); return `<div class="settings-row rc-access-row"><span class="rc-access-text"><span>${esc(label)}</span><small>${esc(hint)}</small></span><span class="rc-access-value${on ? ' on' : ''}">${esc(on ? rt('available') : rt('locked'))}</span></div>`; };
   const check = id=>`<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${id}" ${featureOn(id) ? 'checked' : ''}>${setIcon(id)}<span>${esc(t('feat_' + id))}<small>${esc(t('feat_' + id + '_hint'))}</small></span></label>`;
-  const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${renderRecipeInfoRow()}${check('recipeStack')}</div>`;
+  const alerts = `<div class="section-title">${esc(t('recipesTitle'))}</div><div class="form-card">${check('recipeAlerts')}${renderRecipeLookRow()}${renderRecipeInfoRow()}</div>`;
   return `<div class="settings-page">${canOpen('order') ? renderPendingSync() : ''}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${alerts}${renderFeatureSettings()}
     <div class="section-title">${esc(rt('access'))}</div><div class="form-card settings-rows">${access.map(row).join('')}</div><p class="rc-settings-foot">${esc(rt('lockedHint'))}</p>
     ${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;

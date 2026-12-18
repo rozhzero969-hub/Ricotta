@@ -432,7 +432,7 @@ function openSpotlight(initial = ''){
 /* [keys, label, needs ⌘/Ctrl]. Keys are written the Mac way here; keyCaps shows them as each computer
    names them (⌘ ⌥ ⇧ ↩ on a Mac, Ctrl Alt Shift Enter on Windows). */
 const SHORTCUTS = [
-  ['K', 'shortSearch', true], ['/', 'shortSearch'], ['F', 'shortFind'], ['1 – 6', 'shortTabs'], ['R', 'shortRico'], [',', 'shortSettings'], [',', 'shortSettings', true],
+  ['K', 'shortSearch', true], ['/', 'shortSearch'], ['F', 'shortFind'], ['1 – 6', 'shortTabs'], ['R', 'shortRico'], ['`', 'shortRicoWindow'], [',', 'shortSettings'], [',', 'shortSettings', true],
   ['N', 'shortNew'], ['S', 'shortSend'], ['[  ]', 'shortSupplierTabs'], ['C', 'shortCheckNow'], ['G', 'shortRicoLive'], ['L', 'shortLang'], ['E', 'shortExport'],
   ['T', 'shortTop'], ['?', 'shortHelp'], ['Esc', 'shortClose'],
   ['Enter', 'shortRrSend', true], ['Enter', 'shortRrApprove'], ['Esc', 'shortRrBack'],
@@ -501,6 +501,16 @@ document.addEventListener('keydown', e=>{
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
   // Ctrl/Cmd + K opens search from anywhere, even while typing.
   if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k'){ e.preventDefault(); if(!spotClose) openSpotlight(); return; }
+  // One key shows Rico's small window and the same key hides it (Rozh, 2026-12-18): the key left of 1 (` on
+  // most keyboards, § on some Macs). It works while typing to Rico too; any other box types the key as usual.
+  if((e.code === 'Backquote' || e.code === 'IntlBackslash') && !e.metaKey && !e.ctrlKey && !e.altKey && canOpen('assistant')
+    && (!typing || document.activeElement?.closest?.('#ricoMini'))){
+    e.preventDefault();
+    if(document.getElementById('ricoMini')) return ricoMiniClose();
+    if(state.view === 'assistant'){ if(typeof ricoCanMinimize === 'function' && ricoCanMinimize()) ricoMinimize(); return; }
+    if(document.querySelector('#modalRoot .modal-overlay, .sel-sheet, .spot-layer, .ctx-layer, #langLayer, .pad-sheet')) return;
+    return ricoMiniOpen();
+  }
   // ⌘, (Ctrl+, on Windows): Settings, as in every Mac app.
   if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ','){ e.preventDefault(); if(canOpen('settings')) goView('settings'); return; }
   if(typing || e.metaKey || e.ctrlKey || e.altKey) return;
