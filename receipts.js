@@ -1014,15 +1014,15 @@ function rrTermLog(r, label){
 function attachRrTerm(root = document){
   root.querySelectorAll('.rr-term-wrap').forEach(wrap=>{
     const win = wrap.querySelector('.rr-term'), open = wrap.querySelector('.rr-term-open');
-    const exitFull = ()=>{ win.classList.remove('full'); wrap.style.minHeight = ''; document.removeEventListener('keydown', onKey, true); };
-    const onKey = e=>{ if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); exitFull(); } };
+    const exitFull = ()=>{ win.classList.remove('full'); wrap.style.minHeight = ''; window.removeEventListener('keydown', onKey, true); };
+    const onKey = e=>{ if(e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); exitFull(); } };
     wrap.querySelectorAll('[data-term]').forEach(b=>b.onclick = ()=>{
       const k = b.dataset.term;
       if(k === 'close'){ exitFull(); win.hidden = true; open.hidden = false; open.focus({preventScroll:true}); }
       else if(k === 'open'){ win.hidden = false; open.hidden = true; win.classList.remove('folded'); }
       else if(k === 'fold'){ exitFull(); win.classList.toggle('folded'); }
       else if(win.classList.contains('full')) exitFull();
-      else { wrap.style.minHeight = win.offsetHeight + 'px'; win.classList.remove('folded'); win.classList.add('full'); document.addEventListener('keydown', onKey, true); }
+      else { wrap.style.minHeight = win.offsetHeight + 'px'; win.classList.remove('folded'); win.classList.add('full'); window.addEventListener('keydown', onKey, true); }
     });
     // A folded window opens again from its title bar too.
     wrap.querySelector('.rr-term-bar').addEventListener('click', e=>{ if(!e.target.closest('button') && win.classList.contains('folded')) win.classList.remove('folded'); });
