@@ -1601,6 +1601,9 @@ function attachReceiptEdit(){
     el.addEventListener('blur', ()=>rrAfterPress(()=>{
       if(!el.isConnected || document.activeElement === el || rr.typingLine !== i) return;
       rr.typingLine = null;
+      // A supplier or item search owns its uncommitted text and highlighted
+      // option. Rebuilding it here would discard the next keystroke or pick.
+      if(document.activeElement?.matches('.rr-edit [role="combobox"]')) return;
       if(state.view === 'receipts' && rr.page === 'edit' && rrFind(rr.id) === r) rrRepaintKeepFocus();
     }));
   };
