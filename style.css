@@ -8777,13 +8777,61 @@ html .item-row.pinned::after{display:none}
 /* Each title stays inside its own page while it trails behind. */
 .content.carding,.page-ghost>.content{overflow-x:clip}
 
-.rr-stable details{font-size:.8125rem;color:var(--ink-soft);min-width:0}
-.rr-stable summary{cursor:pointer;padding-block:5px}
-.rr-stable details>div{display:grid;gap:6px;overflow-wrap:anywhere}
-.rr-stable details small{font-size:inherit;line-height:1.4}
 .rr-cost-box input.rr-filled{color:var(--accent);font-weight:600}
 @media(prefers-reduced-motion:no-preference){
   html :is(.btn,.rr-choice,.pill-seg-btn,.navbtn,.icon-btn,.tab-pill,.sheet-row):not(:disabled):active{transition-duration:65ms;transition-delay:0s}
-  .rr-stable details[open]>div{animation:rrSoftIn 190ms ease-out}
-  @keyframes rrSoftIn{from{opacity:.3;transform:translateY(-4px)}}
 }
+/* Stable prices (2026-12-20): the mark beside a filled price, like the unit-cost pencil but quieter. */
+.rr-stable-mark{position:absolute;z-index:1;top:-7px;inset-inline-end:-7px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;pointer-events:auto;
+  background:var(--accent);color:#fff;box-shadow:0 0 0 2.5px var(--surface),0 3px 8px -3px color-mix(in srgb,var(--accent) 80%,transparent)}
+.rr-stable-mark svg{width:11px;height:11px}
+.rr-cost-box:has(.rr-stable-mark):has(.rr-total-edit) .rr-stable-mark{inset-inline-end:-7px}
+.stable-hint{margin:-4px 4px 10px}
+/* Round close button (Rico settings, Past months), Glass C like every button: replaces the word Done. */
+.sheet-x,.rico-settings-bar .sheet-x,.mp-back.sheet-x{width:40px;height:40px;min-height:40px;padding:0;flex:none;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:var(--ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.45));-webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(0,0,0,.1),0 2px 6px -2px rgba(0,0,0,.16);
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease}
+.sheet-x svg{width:15px;height:15px}
+html.dark .sheet-x{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.1),0 2px 6px -2px rgba(0,0,0,.5)}
+@media (hover:hover){.sheet-x:hover{transform:translateY(-1px) scale(1.05);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgba(0,0,0,.1),0 8px 18px -6px rgba(0,0,0,.24)}}
+.sheet-x:active{transform:scale(.92);transition-duration:.1s}
+/* History > Rico's orders: an open card keeps its header plain on hover and stands apart from its item rows. */
+@media (hover:hover){html .ro-row[open]>summary:hover{background:none}}
+html .ro-row[open]>summary{border-bottom:.5px solid var(--line);border-radius:18px 18px 0 0;margin-bottom:10px}
+html .ro-row[open] .ro-body{padding-top:0}
+/* Test badge: the app's purple, not yellow. */
+.ro-test,html.dark .ro-test{background:color-mix(in srgb,var(--pin-p,#5856D6) 14%,transparent);color:var(--pin-p,#5856D6)}
+html.dark .ro-test{color:#A5A3FF}
+/* Pinned heading (2026-12-20): the pin stays only on the items; the heading gets a short purple bar with a
+   soft glow and its count in a solid purple pill. */
+html .pin-head-bar{display:inline-block;width:4px;height:18px;border-radius:2px;margin-inline-end:10px;vertical-align:-3px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--pin-p) 70%,#fff),var(--pin-p));box-shadow:0 0 10px color-mix(in srgb,var(--pin-p) 60%,transparent)}
+html .supplier-item-count.pin-head-count{min-width:22px;height:22px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;background:var(--pin-p);color:#fff;font-size:.75rem;font-weight:700;margin-inline-start:8px;vertical-align:1px}
+/* Food / Expenses in Manage: the count on the chosen (green) side is white like its label. */
+html .manage-kind .pill-seg-btn[aria-checked="true"] .seg-count{color:inherit;opacity:.92}
+/* Manage > Items as cards (2026-12-20): each item its own card with space around it, so a hovered card
+   never runs into the next one. */
+html .plain-list.item-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;background:none;border-radius:0;overflow:visible;box-shadow:none}
+@media (min-width:700px){html .plain-list.item-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1500px){html .plain-list.item-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+html .plain-list.item-cards>.item-card{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 14px;border-radius:18px!important;background:var(--surface);border:0!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px color-mix(in srgb,var(--ink) 7%,transparent);transition:transform .3s cubic-bezier(.23,1,.32,1),box-shadow .3s ease}
+html .plain-list.item-cards>.item-card::before{display:none}
+html.dark .plain-list.item-cards>.item-card{background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.08)}
+@media (hover:hover){html .plain-list.item-cards>.item-card:hover{background:var(--surface);transform:translateY(-2px);box-shadow:0 12px 26px -14px rgba(0,0,0,.28),0 0 0 .5px color-mix(in srgb,var(--ink) 9%,transparent)}
+  html.dark .plain-list.item-cards>.item-card:hover{background:#232325;box-shadow:0 12px 26px -14px rgba(0,0,0,.7),0 0 0 .5px rgba(255,255,255,.12)}}
+html .plain-list.item-cards>.item-card:active{transform:scale(.985)}
+html .item-card .ic-tile{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 82%,#fff),var(--accent));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 10px -5px color-mix(in srgb,var(--accent) 80%,transparent)}
+html.dark .item-card .ic-tile{color:#fff;background:linear-gradient(180deg,#3a6e58,#244a3b);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+html .item-card .ic-tile svg{width:20px;height:20px}
+html .item-card>div{flex:1;min-width:0}
+html .item-card .name{font-size:1rem;font-weight:600;line-height:1.3}
+html .item-card .meta{font-size:.8125rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .item-card .ic-unit{flex:none;max-width:38%;padding:4px 10px;border-radius:999px;background:var(--fill);font-size:.8125rem;font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .item-card.off .ic-tile{filter:grayscale(1);opacity:.55}
+html .item-card .sheet-chevron{flex:none;opacity:.5}
+html .form-card.stable-sup{max-width:none}
+@media (min-width:1100px){html .form-card.stable-sup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
+html .stable-hint{max-width:none}

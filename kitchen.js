@@ -710,8 +710,10 @@ function openMonthsSheet(start = 'list'){
   };
   const show = (view, dir = 1)=>{
     views[view]();
-    back.innerHTML = stack.length ? `${chev}<span>${esc(t('pfBack'))}</span>` : `<span>${esc(t('done'))}</span>`;
+    back.innerHTML = stack.length ? `${chev}<span>${esc(t('pfBack'))}</span>` : ICON_CLOSE_SM;
     back.classList.toggle('is-back', !!stack.length);
+    back.classList.toggle('sheet-x', !stack.length);
+    if(stack.length) back.removeAttribute('aria-label'); else back.setAttribute('aria-label', t('olClose'));
     body.scrollTop = 0;
     if(!reducedMotion()) body.animate?.([{opacity:0, transform:`translateX(${(document.documentElement.dir === 'rtl' ? -1 : 1) * dir * 24}px)`}, {opacity:1, transform:'none'}], {duration:260, easing:'cubic-bezier(.32,.72,0,1)'});
     stack.push(view);

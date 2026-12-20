@@ -722,10 +722,12 @@ const server=http.createServer((req,res)=>{
     assert.equal(await y.page.locator('#settingsSignOut').count(),1,'Sign Out is at the end of Settings');
     assert.match(await y.page.locator('a.settings-link').getAttribute('href'),/^privacy\.html#en$/,'Settings links to the privacy policy');
     assert.equal(await y.page.locator('[data-sn-mode]').count(),0);
-    await y.page.locator('#ricoSettingsLink').click();
+    assert.equal(await y.page.locator('#ricoSettingsLink').count(),0,'Rico settings open only from his own tab (Rozh, 2026-12-20)');
+    await y.page.evaluate(()=>openRicoSettings());
     const prefs = y.page.locator('.rico-set-sheet:not(.out)');
     assert.equal(await prefs.locator('[data-sn-mode]').count(),3);
     assert.equal(await prefs.locator('#rrStop').count(),0);
+    assert.equal(await prefs.locator('[data-set-done].sheet-x svg').count(),1,'a round X, not the word Done');
     await prefs.locator('[data-set-done]').click();
     await settle(y.page);
     await snapshot(y.page,'phone-yunis.png');

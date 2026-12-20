@@ -1215,7 +1215,7 @@ Deno.serve(async (req) => {
       const r = await askSync(db, s.account);
       return r.error ? json({ error: r.error, helper: r.helper }, 409) : json(r.helper);
     }
-    if (path === "receipts" || path === "receipts-settings" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/") || path === "receipt-papers" || path.startsWith("receipt-papers/")) {
+    if (path === "receipts" || path === "receipts-settings" || path === "receipts-stable" || path === "receipts-settings/rico" || path === "receipts-activity" || path.startsWith("receipts/") || path === "receipt-papers" || path.startsWith("receipt-papers/")) {
       if (!can(s, "receipts")) return fail("forbidden", 403);
       return (await receiptsRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
     }

@@ -75,7 +75,7 @@ async function run(){
           price:{perBase:1000,unit:'کارتۆن',cost:20000,day:'2026-11-21',supplier:'Produce'}},
         {name:'Oranges',base:'گرام',count:{name:'کیلۆ',factor:1000},main:4000},
       ]};
-      else if(key === 'receipts') data = {receipts:[], stable:{Bakery:{automatic:true,prices:[['Bun','piece','IQD',400]]}}, helper:{online:true}, catalog:{zones,suppliers:['Produce','Bakery'],items:[{name:'Lettuce',base:'kg'},{name:'Bun',base:'piece'}]}};
+      else if(key === 'receipts') data = {receipts:[], stable:{Bakery:{prices:[['Bun','piece','IQD',400,'2026-12-19']]}}, helper:{online:true,stableSuppliers:['Bakery']}, catalog:{zones,suppliers:['Produce','Bakery'],items:[{name:'Lettuce',base:'kg'},{name:'Bun',base:'piece'}]}};
       else if(key.startsWith('receipts/') && method === 'PUT'){
         receiptSaves.push(req.postDataJSON());
         data = {id:key.split('/')[1],version:1};
@@ -621,6 +621,7 @@ async function run(){
     await choose('#rrItem0','Bun');
     await page.locator('#rrQty0').fill('5');
     assert.equal(await page.locator('#rrCost0').inputValue(),'400');
+    assert.equal(await page.locator('.rr-stable-mark').count(),1,'a filled stable price is marked');
     await page.locator('[data-cur=USD]').click();
     assert.equal(await page.locator('#rrCost0').inputValue(),'');
     await page.locator('[data-cur=IQD]').click();
