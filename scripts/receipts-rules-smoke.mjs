@@ -237,3 +237,16 @@ console.log("receipt send checks ok");
   assert.ok(!c2.errors.some((e) => e.code === "notEnough"), JSON.stringify(c2.errors));
 }
 console.log("Receipts and Transfers safety PASS: amounts as written, open form kept, newest copy kept, saves one at a time, stock shown can be moved");
+{ // Stable prices (Rozh, 2026-12-20): the last price, turned into the chosen unit.
+  const bread = { name: "Bun", base: "دانە", units: [{ name: "سیت", factor: 6, label: "سیت (6×)" }] };
+  const rows = [["Bun", "دانە", "IQD", 400, "2026-12-19"], ["Bun", "سیت", "IQD", 2300, "2026-12-01"]];
+  assert.equal(R.stablePrice(bread, "سیت (6×)", "IQD", rows), 2400, "a piece at 400 makes a set of 6 cost 2,400");
+  assert.equal(R.stablePrice(bread, "دانە", "IQD", rows), 400);
+  assert.equal(R.stablePrice(bread, "دانە", "USD", rows), null, "another currency is never used");
+  assert.equal(R.stablePrice(bread, "سیت (6×)", "IQD", [["Bun", "سیت", "IQD", 2300, "2026-12-01"]]), 2300, "a unit written without its size still matches");
+  const cheese = { name: "Cheese", base: "گرام", units: [{ name: "کیلۆ", factor: 1000, label: "کیلۆ (1000×)" }] };
+  assert.equal(R.stablePrice(cheese, "گرام", "IQD", [["Cheese", "کیلۆ (1000×)", "IQD", 2000, "2026-12-19"]]), 2, "a kilo at 2,000 makes a gram cost 2");
+  assert.equal(R.stablePrice(cheese, "گرام", "IQD", [["Cheese", "box", "IQD", 2000, "2026-12-19"]]), null, "an unknown unit is never guessed");
+  assert.equal(R.lineTotal({ qty: 2500, cost: 2 }, "IQD"), 5000);
+  console.log("Stable prices PASS: last price per unit, sets and grams worked out, other currencies and unknown units left empty");
+}

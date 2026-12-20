@@ -605,7 +605,7 @@ async function ricoSetAuto(on){
   toast(on ? t('ricoAutoOn') : t('ricoAutoOff'));
   render();
 }
-/* Shared by the Rico header, sidebar and General Settings. */
+/* Rico's settings open only from his own tab: the header on a phone, the sidebar on a computer. */
 function openRicoSettings(){
   const sw = (attr, on, label, hint)=>`<label class="rico-side-row rico-set-row"><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><input type="checkbox" role="switch" ${attr} ${on ? 'checked' : ''}></label>`;
   // Filling the order and Rico's button on the Order screen are for whoever has the Order screen (not Ahmad).
@@ -614,7 +614,7 @@ function openRicoSettings(){
   const chat = canOpen('assistant');
   const {el, close} = openKitchenSheet('rico-set-sheet', `
     <header class="rico-settings-bar"><h1>${esc(t('ricoSettings'))}</h1>
-      <button type="button" data-set-done>${esc(t('ricoDone'))}</button></header>
+      <button type="button" class="icon-btn sheet-x" data-set-done aria-label="${esc(t('olClose'))}" title="${esc(t('olClose'))}">${ICON_CLOSE_SM}</button></header>
     <div class="rico-settings-body"><div class="rico-settings-grid">
       ${chat ? `<div>
         <div data-set-people>${ricoWhoPicker()}</div>
@@ -639,7 +639,7 @@ function openRicoSettings(){
     </div></div>`, t('ricoSettings'), {returnFocus:document.activeElement});
   const done = el.querySelector('[data-set-done]');
   done.onclick = ()=>close();
-  done.focus({preventScroll:true});
+  done.focus({preventScroll:true, focusVisible:false});
   attachFeatureSwitches(el);
   refreshRicoHelperSettings();
   if(!chat) return;

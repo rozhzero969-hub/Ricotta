@@ -137,7 +137,7 @@ export function helperView(h: any) {
   const ls = h.launcher_seen ? Date.parse(h.launcher_seen) : 0;
   const online = !!seen && Date.now() - seen < 90_000;
   return { online, lastSeen: h.last_seen ?? null, signedIn: !!h.signed_in, busyWith: h.busy_with ?? null,
-    stopped: !!h.stopped, limits: limitsOf(h), version: h.version ?? null, mode: h.mode ?? null,
+    stopped: !!h.stopped, stableSuppliers: Array.isArray(h.stable_suppliers) ? h.stable_suppliers : [], limits: limitsOf(h), version: h.version ?? null, mode: h.mode ?? null,
     launcher: { online: !!ls && Date.now() - ls < LAUNCHER_FRESH, command: h.command ?? null, result: h.launch_result ?? null, at: h.launch_at ?? null },
     sync: syncView(h), canSync: online && String(h.version ?? "") >= SYNC_VERSION };
 }
@@ -272,12 +272,15 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
   if (!["draft", "problem"].includes(r.status) && !(retry && r.status === "review")) return { error: "already_sent" };
   if (r.status === "draft" && r.created_by !== who) return { error: "forbidden", status: 403 };
   const [h, catalog, last] = await Promise.all([helperRow(db), catalogOf(db), lastPrices(db)]);
-  // A draft can be open on another device when a price changes.
+  // A draft can be open on another device when a price changes: a filled price must still be the
+  // supplier's last price, worked out the same way the app did.
   if (r.status === "draft" && r.lines?.some((l: any) => l.stableCost != null)) {
-    const prices = (await stablePrices(db))[r.supplier]?.prices ?? [];
-    const errors = r.lines.flatMap((l: any, i: number) => l.stableCost == null || prices.some(
-      ([item,unit,currency,cost]: any[]) => item === l.item && unit === l.unit && currency === r.currency && cost === l.cost
-    ) ? [] : [{code:"cost", line:i+1}]);
+    const rows = (await stablePrices(db))[r.supplier]?.prices ?? [];
+    const errors = r.lines.flatMap((l: any, i: number) => {
+      if (l.stableCost == null) return [];
+      const item = (catalog.items ?? []).find((x: any) => x.name === l.item);
+      return R.stablePrice(item, l.unit, r.currency, rows) === l.cost ? [] : [{code:"cost", line:i+1}];
+    });
     if (errors.length) return {error:"price_changed", status:422, extra:{errors}};
   }
   const c = R.check(view(r), catalog, limitsOf(h), last);
@@ -382,12 +385,16 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
     const since = new Date(Date.now() - 60 * 86400_000).toISOString();
     // The parts the app already has (its tags still match) are left out: see rr-versions.ts.
     const tags = rrTags(await rrVersions(db), "receipts", ctx.account), have = rrHave(tags, ctx.q);
-    const [list, h, catalog, last, stable] = await Promise.all([
+    let [list, h, catalog, last, stable] = await Promise.all([
       have.list ? null : rr(db, "receipts").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(500),
       helperRow(db), have.cat ? catalogAt(db) : catalogOf(db), have.list ? null : lastPrices(db),
       stablePrices(db),
     ]);
     if (list?.error) throw list.error;
+    // Only the stable suppliers' prices come with the list (a few rows); another supplier's come
+    // when a receipt turns the switch on for it (receipts-stable below).
+    const chosen = new Set<string>(Array.isArray(h.stable_suppliers) ? h.stable_suppliers : []);
+    stable = Object.fromEntries(Object.entries(stable).filter(([k]) => chosen.has(k)));
     return json({
       ...(list ? { receipts: (list.data ?? []).filter((r: any) => r.status !== "draft" || r.created_by === ctx.account).map((r: any) => view(r)), last } : {}),
       ...(have.cat ? { catalogAt: catalog } : { catalog }), helper: helperView(h), tags, stable,
@@ -401,10 +408,17 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
     const r = await ricoCommand(db, t(b.action, 20), ctx.account ?? "rozha");
     return r.error ? json({ error: r.error, helper: r.helper }, r.error === "launcher_off" ? 409 : 400) : json(r.helper);
   }
+  if (M === "GET" && path === "receipts-stable") {
+    const name = t(ctx.q?.get("supplier"), 200);
+    return json({ supplier: name, prices: name ? (await stablePrices(db))[name]?.prices ?? [] : [] });
+  }
   if (M === "PUT" && path === "receipts-settings") {
     if (!ctx.rozha) return fail("forbidden", 403);
     const patch: Record<string, unknown> = {};
     if (typeof b.stopped === "boolean") patch.stopped = b.stopped;
+    // Suppliers whose prices stay the same (bakeries): their receipts fill in the last price.
+    if (Array.isArray(b.stableSuppliers) && b.stableSuppliers.length <= 300 && b.stableSuppliers.every((x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 200))
+      patch.stable_suppliers = [...new Set(b.stableSuppliers as string[])];
     const l = b.limits ?? {};
     if (Number.isSafeInteger(l.bigTotal) && l.bigTotal > 0) patch.big_total = l.bigTotal;
     if (Number.isSafeInteger(l.priceJump) && l.priceJump >= 1 && l.priceJump <= 500) patch.price_jump = l.priceJump;

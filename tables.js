@@ -111,6 +111,13 @@ function rowMeta(kind, r){
 function renderPlainList(kind){
   const rows = [...TABLES[kind].rows()].sort((a, b)=>nameCollator().compare(a.name || '', b.name || ''));
   if(!rows.length) return emptyRows(kind, true);
+  // Items (Rozh, 2026-12-20): separate cards, an icon tile for food or expense, the supplier under the
+  // name and the unit as a small chip at the end.
+  if(kind === 'items') return `<div class="plain-list item-cards">${rows.map(r=>`<button type="button" class="list-row tappable item-card${r.available === false ? ' off' : ''}" data-search-row data-table-row="${esc(r.id)}" data-edititem="${esc(r.id)}">
+      <span class="ic-tile" aria-hidden="true">${itemKind(r) === 'expense' ? ICON_EXPENSE : ICON_FOOD}</span>
+      <div><div class="name" dir="auto">${esc(r.name)}${r.available === false ? ` <span class="availability-badge">${esc(t('unavailable'))}</span>` : ''}</div>
+        <div class="meta" dir="auto">${esc(r.supplierId ? supplierName(r.supplierId) : t('noSupplier'))}</div></div>
+      ${unitLabel(r.unit) ? `<span class="ic-unit" dir="auto">${esc(unitLabel(r.unit))}</span>` : ''}<i class="sheet-chevron" aria-hidden="true"></i></button>`).join('')}</div>`;
   return `<div class="plain-list">${rows.map(r=>{
     return `<button type="button" class="list-row tappable" data-search-row data-table-row="${esc(r.id)}" ${kind === 'items' ? `data-edititem="${esc(r.id)}"` : `data-search-text="${esc([r.name, r.phone || ''].join(' '))}"`}><div><div class="name" dir="auto">${esc(r.name)}${r.available === false ? ` <span class="availability-badge">${esc(t('unavailable'))}</span>` : ''}</div><div class="meta">${rowMeta(kind, r)}</div></div><i class="sheet-chevron" aria-hidden="true"></i></button>`;
   }).join('')}</div>`;

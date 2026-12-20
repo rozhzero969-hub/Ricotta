@@ -80,7 +80,9 @@ async function rrLoad(quiet = false){
     // A draft being typed keeps what is on the screen until it is saved.
     const editing = rrFind(rr.formId)?.status === 'draft' ? rrFind(rr.formId) : null;
     const mine = rr.data?.receipts || [];
+    const asked = rr.data?.stable;   // prices fetched for a supplier off the list stay until reload
     rr.data = rrClone(full);
+    if(asked) rr.data.stable = {...asked, ...rr.data.stable};
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
     const previousPhotos = new Map(mine.map(x=>[x.id, x.paperAt]));
     for(const receipt of rr.data.receipts){
@@ -115,7 +117,8 @@ async function rrLoad(quiet = false){
   }
   refreshRicoHelperSettings(true);
   if((state.view === 'receipts' && !document.activeElement?.closest?.('.rr-edit'))
-    || (state.view === 'history' && ['receipts', 'days'].includes(state.histMode) && !document.activeElement?.closest?.('.search-wrap'))) render();
+    || (state.view === 'history' && ['receipts', 'days'].includes(state.histMode) && !document.activeElement?.closest?.('.search-wrap'))
+    || (state.view === 'suppliers' && !document.activeElement?.closest?.('.search-wrap, .modal'))) render();
 }
 /* Runs fn once no finger or mouse button is down (right away otherwise): a redraw in the middle of a
    press moves the page under it and the press is lost. */
@@ -1282,25 +1285,13 @@ function rrQaSum(l, currency){
 }
 const rrQaDetailsDone = (r, cat)=> !!(r.supplier && cat.zones.includes(r.zone) && (r.currency !== 'USD' || r.rate > 0));
 const rrQaDetailsSum = r=> `<b dir="auto">${esc(r.supplier || '')}</b><span class="qa-sum-val">${esc([r.zone, r.invoice ? '#' + r.invoice : '', r.currency].filter(Boolean).join(' · '))}</span>`;
-// Per-account supplier preferences use receipt catalog names. The order catalog
-// can be different, so the same preference is available beside the receipt.
-function rrPriceDefault(name){
-  const saved = state.settings?.stableSuppliers;
-  return saved && Object.hasOwn(saved,name) ? saved[name] : 'auto';
-}
-function rrPriceSelect(name,id){
-  const mode = rrPriceDefault(name);
-  return `<select id="${id}" aria-label="${esc(t('rrStableDefault'))}">${[['auto','rrStableAuto'],['on','rrSwitchOn'],['off','rrSwitchOff']].map(([v,k])=>`<option value="${v}" ${mode === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select>`;
-}
-function rrSavePriceDefault(name,value){
-  const saved = {...state.settings?.stableSuppliers,[name]:value};
-  if(value === 'auto') delete saved[name];
-  return setSetting('stableSuppliers',saved);
-}
+/* Stable prices (Rozh, 2026-12-20): suppliers whose prices stay the same, like the bakeries, are
+   chosen once in Manage > Suppliers, for everyone. Their receipts start with the switch on, others off;
+   the switch on a receipt changes only that receipt. */
+const rrStableList = ()=>rr.data?.helper?.stableSuppliers || [];
 function rrStableOn(r){
   if(typeof r.stableOn === 'boolean') return r.stableOn;
-  const mode = rrPriceDefault(r.supplier);
-  return mode === 'auto' ? rr.data?.stable?.[r.supplier]?.automatic === true : mode === 'on';
+  return !!r.supplier && rrStableList().includes(r.supplier);
 }
 function rrStableField(r){
   const on = rrStableOn(r);
@@ -1308,11 +1299,47 @@ function rrStableField(r){
     <div class="rr-cur rr-switch" role="group" aria-label="${esc(t('rrStable'))}">
       <button type="button" class="rr-choice" data-stable="off" aria-pressed="${!on}">${esc(t('rrSwitchOff'))}</button>
       <button type="button" class="rr-choice" data-stable="on" aria-pressed="${on}">${esc(t('rrSwitchOn'))}</button>
-    </div>
-    ${r.supplier ? `<details><summary>${esc(t('rrStableDefault'))}</summary>
-      <div><bdi>${esc(r.supplier)}</bdi>${rrPriceSelect(r.supplier,'rrStableDefault')}<small>${esc(t('rrStableHint'))}</small></div></details>` : ''}
-  </div>`;
+    </div></div>`;
 }
+/* A supplier off the stable list: its last prices are asked for only when a receipt turns the switch on. */
+async function rrFetchStable(r){
+  const name = r.supplier, res = await api('receipts-stable?supplier=' + encodeURIComponent(name), {quiet:true});
+  if(!res.ok || !rr.data || r.supplier !== name) return;
+  rr.data.stable = {...rr.data.stable, [name]:{prices:res.data?.prices || []}};
+  if(rrRefreshStable(r) && rrFind(rr.id) === r){ rrSaveSoon(r); rrRepaintKeepFocus(); }
+}
+/* The mark beside a filled stable price; it goes as soon as the price is typed over. */
+function rrStableMarkSync(box, l){
+  const wrap = box?.closest('.rr-cost-box'), mark = wrap?.querySelector('.rr-stable-mark');
+  if(!wrap || (l.stableCost != null) === !!mark) return;
+  if(mark){ mark.remove(); return; }
+  wrap.insertAdjacentHTML('afterbegin', `<span class="rr-stable-mark" title="${esc(t('rrStableMark'))}" aria-label="${esc(t('rrStableMark'))}" role="img">${ICON_STABLE}</span>`);
+  if(!reducedMotion()) wrap.firstElementChild.animate([{opacity:0, transform:'scale(.6)'}, {opacity:1, transform:'none'}], {duration:220, easing:'cubic-bezier(.23,1,.32,1)'});
+}
+/* Manage > Suppliers: the Ricotta Restaurant suppliers, each with a Stable prices switch (Rozh changes
+   them; everyone else sees them). Names are the restaurant app's own, as receipts use them. */
+function renderStableSuppliers(){
+  if(!canOpen('receipts')) return '';
+  const names = rr.data?.catalog?.suppliers;
+  if(!names){ if(!rr.loading) rrLoad(true); return ''; }
+  if(!names.length) return '';
+  const on = new Set(rrStableList()), edit = isRozha();
+  const sorted = [...names].sort((a, b)=>(on.has(b) - on.has(a)) || a.localeCompare(b));
+  return `<div class="section-title">${esc(t('rrStableTitle'))}</div><p class="notif-sub stable-hint">${esc(t('rrStableHint'))}</p>
+    <div class="form-card stable-sup">${sorted.map(n=>`<label class="check-row preference-row"><input type="checkbox" role="switch" data-stable-sup="${esc(n)}" ${on.has(n) ? 'checked' : ''} ${edit ? '' : 'disabled'}><span dir="auto">${esc(n)}</span></label>`).join('')}</div>`;
+}
+function attachStableSuppliers(){
+  document.querySelectorAll('[data-stable-sup]').forEach(box=>box.onchange = async ()=>{
+    const name = box.dataset.stableSup, list = new Set(rrStableList());
+    if(box.checked) list.add(name); else list.delete(name);
+    box.disabled = true;
+    const r = await api('receipts-settings', {method:'PUT', body:{stableSuppliers:[...list]}});
+    box.disabled = false;
+    if(r.ok && r.data){ rr.data.helper = r.data; rrKeepCopy('rr', rr.data); toast(t(box.checked ? 'rrStableOnFor' : 'rrStableOffFor')(name)); }
+    else { box.checked = !box.checked; toast(t('saveFailed')); }
+  });
+}
+const ICON_STABLE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/></svg>';
 // Never replace a typed price, even when the person deliberately cleared it.
 // A changed unit, currency or supplier invalidates an automatic value immediately.
 function rrApplyStable(r,l){
@@ -1323,8 +1350,8 @@ function rrApplyStable(r,l){
   delete l.stableCost;
   if(rrStableOn(r) && !rrOffline() && !rr.copyAt && l.qty > 0 && Number.isFinite(l.qty)
     && l.item && l.unit && !l.manualCost && l.cost == null && !l.costText && l.mathText == null && !l.mathCost){
-    const match = rr.data?.stable?.[r.supplier]?.prices?.find(([item,unit,currency])=>item===l.item && unit===l.unit && currency===r.currency);
-    if(match && Number.isFinite(match[3]) && match[3]>0) l.cost = l.stableCost = match[3];
+    const v = globalThis.RicottaReceipts.stablePrice(rrItem(l.item), l.unit, r.currency, rr.data?.stable?.[r.supplier]?.prices);
+    if(v != null) l.cost = l.stableCost = v;
   }
   return before !== l.cost;
 }
@@ -1358,6 +1385,7 @@ function renderReceiptEdit(){
       <div class="rr-field"><label for="rrQty${i}">${esc(t('rrQty'))}</label><input id="rrQty${i}" class="rr-input rr-n" inputmode="decimal" autocomplete="off" data-l-qty="${i}" value="${esc(rrBoxText(l, 'qty'))}" placeholder="0"></div>
       <div class="rr-field"><label for="rrCost${i}">${esc(t(typingTotal ? 'rrMathLineTotal' : 'rrUnitCost'))}${usd ? ' ($)' : ''}</label>
         <div class="rr-cost-box"><input id="rrCost${i}" class="rr-input rr-n${l.stableCost != null ? ' rr-filled' : ''}" inputmode="decimal" autocomplete="off" data-l-cost="${i}" ${typingTotal ? 'data-rr-total-entry' : ''} value="${esc(typingTotal ? l.mathText || '' : rrBoxText(l, 'cost', true))}" placeholder="0">
+        ${l.stableCost != null && !typingTotal ? `<span class="rr-stable-mark" title="${esc(t('rrStableMark'))}" aria-label="${esc(t('rrStableMark'))}" role="img">${ICON_STABLE}</span>` : ''}
         ${r.math && !typingTotal ? `<button type="button" class="rr-total-edit" data-rr-recalc="${i}" aria-label="${esc(t('rrMathLineTotal'))}" title="${esc(t('rrMathLineTotal'))}">${ICON_EDIT_ITEM}</button>` : ''}</div></div>
       <div class="rr-field rr-total"><span>${esc(t('rrTotal'))}</span><b>${lineTotal ? esc(rrMoney(lineTotal, r.currency)) : ''}</b></div>
       <button type="button" class="rr-del" data-l-del="${i}" tabindex="-1" aria-label="${esc(t('rrRemoveItem')(i + 1))}">${ICON_DELETE}</button>
@@ -1519,6 +1547,7 @@ function attachReceiptEdit(){
   const toggleStable = ()=>{
     const on = rrStableOn(r);
     document.querySelectorAll('[data-stable]').forEach(b=>b.setAttribute('aria-pressed',String(on === (b.dataset.stable === 'on'))));
+    if(on && r.supplier && !rr.data?.stable?.[r.supplier]) rrFetchStable(r);
     if(rrRefreshStable(r)){ changed(true); return; }
     rrKeep();
   };
@@ -1530,17 +1559,6 @@ function attachReceiptEdit(){
     const active = document.querySelector(`[data-stable="${mode}"]`);
     if(!reducedMotion()) active?.animate([{scale:'.96 1'},{scale:'1.035 .985',offset:.45},{scale:'1'}],{duration:240,easing:'ease-out'});
   });
-  const pref = document.getElementById('rrStableDefault');
-  if(pref) pref.onchange = async ()=>{
-    const name = r.supplier;
-    pref.disabled = true;
-    const ok = await rrSavePriceDefault(name,pref.value);
-    if(!pref.isConnected || r.supplier !== name) return;
-    pref.disabled = false;
-    if(!ok){ pref.value = rrPriceDefault(name); return; }
-    delete r.stableOn;
-    toggleStable();
-  };
   const switchDeliveryOff = async ()=>{
     if(r.delivery && !await showConfirm(esc(t('rrDeliveryRemove')), {okLabel:t('rrDiscard'), okClass:'btn-primary'})) return false;
     r.delivery = null; delete r.deliveryText; r.deliveryOn = false;
@@ -1620,6 +1638,7 @@ function attachReceiptEdit(){
         if(box){
           box.value = rrBoxText(l,'cost',true);
           box.classList.toggle('rr-filled',l.stableCost != null);
+          rrStableMarkSync(box, l);
           if(l.stableCost != null && !reducedMotion()) box.animate([{backgroundColor:'color-mix(in srgb,var(--accent) 18%,transparent)'},{}],{duration:340,easing:'ease-out'});
         }
       }
@@ -1649,7 +1668,7 @@ function attachReceiptEdit(){
     el.oninput = ()=>{
       const l = r.lines[i];
       if(!l || rrFind(rr.id) !== r) return;
-      delete l.stableCost; l.manualCost = true; el.classList.remove('rr-filled');
+      delete l.stableCost; l.manualCost = true; el.classList.remove('rr-filled'); rrStableMarkSync(el, l);
       rrMathReset(l);
       if(totalEntry){ numType(el, {dec:true}); l.mathText = el.value; l.cost = null; delete l.costText; }
       else { l.cost = rrOnlyNum(el, true, true); rrKeepTyped(l, 'cost', el); }

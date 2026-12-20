@@ -3154,7 +3154,7 @@ function renderOrderResults(){
   }).join('');
 
   const pinnedHtml = pinned.length ? `<div class="supplier-group pinned-group">
-      <div class="supplier-head"><span class="supplier-heading-name"><span class="pin-head-ic" aria-hidden="true">${ICON_PIN}</span>${esc(t('pinnedTitle'))}<span class="supplier-item-count">${pinned.length}</span></span></div>
+      <div class="supplier-head"><span class="supplier-heading-name"><span class="pin-head-bar" aria-hidden="true"></span>${esc(t('pinnedTitle'))}<span class="supplier-item-count pin-head-count">${pinned.length}</span></span></div>
       <div class="supplier-items-grid">${pinned.map(i=>itemRowHtml(i, lastQty)).join('')}</div>
     </div>` : '';
   return groupHtml || pinnedHtml ? pinnedHtml + groupHtml : groupHtml;
@@ -4311,7 +4311,7 @@ function renderSuppliers(){
       ${canDo('exports') ? `<button class="btn btn-ghost" data-export="suppliers">${ICON_SHEET} ${esc(t('exportBtn'))}</button>` : ''}
       ${canOpen('record') ? `<button class="btn btn-ghost" data-gorecord="supplier">${NAV_ICONS.record} ${t('record')}</button>` : ''}
     </div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    ${renderCatalogSearch()}<div class="section-title">${t('suppliers')} (${state.suppliers.length})</div><div id="suppliersTable">${renderDataTable('suppliers')}</div>`;
+    ${renderCatalogSearch()}<div class="section-title">${t('suppliers')} (${state.suppliers.length})</div><div id="suppliersTable">${renderDataTable('suppliers')}</div>${renderStableSuppliers()}`;
 }
 function openSupplierModal(id){
   if(offlineBlocked()) return;   // the catalog is shared: its edits need the server
@@ -4325,7 +4325,6 @@ function openSupplierModal(id){
       <div class="field"><label>${t('name')}</label><input id="mfName" data-clear="1" autocomplete="off" value="${esc(existing?.name||'')}"></div>
       <div class="field"><label>${t('phone')}</label><input id="mfPhone" data-clear="1" inputmode="tel" placeholder="07xxxxxxxxx" value="${esc(existing?.phone||'')}"></div>
       ${buysFieldHtml(existing ? supplierBuys(existing) : (state.view === 'order' && orderKind() === 'expense' ? 'expenses' : 'food'))}
-      ${canOpen('receipts') ? `<div class="field"><label for="mfStable">${esc(t('rrStable'))}</label>${rrPriceSelect(existing?.name || '', 'mfStable')}<small class="field-hint">${esc(t('rrStableHint'))}</small></div>` : ''}
       ${reminderFieldsHtml(existing?.reminder)}`,
     okLabel: t('save'),
     againLabel: existing ? null : t('saveAndAddAnother'),
@@ -4341,8 +4340,6 @@ function openSupplierModal(id){
       }
       const remDays = DAY_ORDER.filter(d=>rem.days.includes(d));
       const newRem = rem.on ? {enabled:true, time:rem.time, days:remDays} : null;
-      const stable = document.getElementById('mfStable');
-      if(stable && stable.value !== rrPriceDefault(existing?.name || '') && !await rrSavePriceDefault(name,stable.value)) return {error:t('saveFailed')};
       const newCode = reminderCode(newRem);
       const now = new Date().toISOString();
       const buys = readBuysField() || (existing ? supplierBuys(existing) : 'food');
@@ -4402,6 +4399,7 @@ function attachSupplierEvents(){
   const add = document.getElementById('supAddBtn');
   if(add) add.onclick = ()=> openSupplierModal(null);
   attachDataTable('suppliers', document.getElementById('suppliersTable'));
+  if(typeof attachStableSuppliers === 'function') attachStableSuppliers();
 }
 async function testSupplierReminder(id){
   const sup = state.suppliers.find(s=>s.id===id);
@@ -5198,12 +5196,9 @@ function versionCmp(a, b){
   for(let i = 0; i < Math.max(pa.length, pb.length); i++){ const d = (+pa[i] || 0) - (+pb[i] || 0); if(d) return d; }
   return 0;
 }
-function renderRicoSettingsLink(){
-  return `<div class="form-card settings-rows"><button type="button" class="settings-link" id="ricoSettingsLink" aria-haspopup="dialog">${setIcon('ricoSheet')}<span>${esc(t('ricoSettings'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button></div>`;
-}
 function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderRicoSettingsLink()}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){
@@ -5303,8 +5298,6 @@ function bindAppearance(){
   });
 }
 function attachSettingsEvents(){
-  const ricoLink = document.getElementById('ricoSettingsLink');
-  if(ricoLink) ricoLink.onclick = openRicoSettings;
  const retry=document.getElementById('syncRetryBtn');
  if(retry) retry.onclick=async()=>{retry.disabled=true;await flushOutbox();await loadData();render();};
  const exp=document.getElementById('syncExportBtn');

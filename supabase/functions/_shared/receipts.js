@@ -126,5 +126,30 @@
     if (!errors.length && t.iqd >= lim.bigTotal) warnings.push({ code: 'bigTotal', iqd: t.iqd, limit: lim.bigTotal });
     return { errors, warnings, ...t };
   }
-  globalThis.RicottaReceipts = Object.freeze({ unitOptions, totals, lineTotal, check, unitIsOdd, defaultUnit, unitWord, MAX_LINES });
+  /* A stable price: the last price this supplier was paid for the item, in any of its units, turned into
+     the chosen unit by Ricotta Restaurant's unit sizes. A piece at 400 makes a set of 6 cost 2,400; a kilo
+     at 2,000 makes a gram cost 2. rows: [item, unit, currency, price, day], newest day wins. */
+  function stablePrice(item, unitLabel, currency, rows) {
+    const opts = unitOptions(item), want = opts.find((o) => o.label === unitLabel);
+    if (!item || !want || !Array.isArray(rows)) return null;
+    const find = (u) => {
+      const exact = opts.find((o) => o.label === u);
+      if (exact) return exact;
+      const same = opts.filter((o) => unitWord(o.label) === unitWord(u));
+      return same.length === 1 ? same[0] : null;
+    };
+    let best = null;
+    for (const row of rows) {
+      const [name, unit, cur, price, day] = Array.isArray(row) ? row : [];
+      if (name !== item.name || cur !== currency || !(typeof price === 'number' && price > 0)) continue;
+      const o = find(unit);
+      if (!o) continue;
+      const d = String(day || '');
+      if (!best || d > best.d || (d === best.d && o.label === unitLabel)) best = { o, price, d };
+    }
+    if (!best) return null;
+    const v = Math.round((best.price / best.o.factor) * want.factor * 1000) / 1000;
+    return costOk(v) ? v : null;
+  }
+  globalThis.RicottaReceipts = Object.freeze({ stablePrice, unitOptions, totals, lineTotal, check, unitIsOdd, defaultUnit, unitWord, MAX_LINES });
 })();
