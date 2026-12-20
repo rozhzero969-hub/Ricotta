@@ -75,7 +75,7 @@ async function run(){
           price:{perBase:1000,unit:'کارتۆن',cost:20000,day:'2026-11-21',supplier:'Produce'}},
         {name:'Oranges',base:'گرام',count:{name:'کیلۆ',factor:1000},main:4000},
       ]};
-      else if(key === 'receipts') data = {receipts:[], helper:{online:true}, catalog:{zones,suppliers:['Produce'],items:[{name:'Lettuce',base:'kg'}]}};
+      else if(key === 'receipts') data = {receipts:[], stable:{Bakery:{automatic:true,prices:[['Bun','piece','IQD',400]]}}, helper:{online:true}, catalog:{zones,suppliers:['Produce','Bakery'],items:[{name:'Lettuce',base:'kg'},{name:'Bun',base:'piece'}]}};
       else if(key.startsWith('receipts/') && method === 'PUT'){
         receiptSaves.push(req.postDataJSON());
         data = {id:key.split('/')[1],version:1};
@@ -615,6 +615,25 @@ async function run(){
     await rate.waitFor({state:'detached'});
     assert.equal(await delivery.count(),0);
     assert.equal(await page.locator('#rrScan, .rr-scan').count(),0,'no From a photo option');
+    const choose = async (id,value)=>{ await page.locator(id).fill(value); await page.locator(id).press('Enter'); };
+    await choose('#rrSupplier','Bakery');
+    assert.equal(await page.locator('[data-stable=on]').getAttribute('aria-pressed'),'true');
+    await choose('#rrItem0','Bun');
+    await page.locator('#rrQty0').fill('5');
+    assert.equal(await page.locator('#rrCost0').inputValue(),'400');
+    await page.locator('[data-cur=USD]').click();
+    assert.equal(await page.locator('#rrCost0').inputValue(),'');
+    await page.locator('[data-cur=IQD]').click();
+    assert.equal(await page.locator('#rrCost0').inputValue(),'400');
+    await page.locator('[data-stable=off]').click();
+    assert.equal(await page.locator('#rrCost0').inputValue(),'');
+    await page.locator('[data-stable=on]').click();
+    await page.locator('#rrCost0').fill('420');
+    await page.locator('#rrQty0').fill('7');
+    assert.equal(await page.locator('#rrCost0').inputValue(),'420');
+    await page.locator('#rrCost0').fill('');
+    await choose('#rrSupplier','Produce');
+    assert.equal(await page.locator('[data-stable=off]').getAttribute('aria-pressed'),'true');
     const mathOn = page.locator('.rr-options [data-rr-math=on]');
     const mathOff = page.locator('.rr-options [data-rr-math=off]');
     assert.equal(await mathOff.getAttribute('aria-pressed'),'true');

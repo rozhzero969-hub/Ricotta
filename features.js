@@ -8,7 +8,7 @@ const SETTINGS = [
   {id:'compactRows', group:'order', on:false},
   {id:'soundQty', group:'sound', on:true},
   {id:'soundSent', group:'sound', on:true},
-  {id:'soundRico', group:'sound', on:true, role:'assistant'},
+  {id:'soundRico', group:'ricoTab', on:true, role:'assistant'},
   {id:'soundError', group:'sound', on:true},
   {id:'soundMilestone', group:'sound', on:true},
   {id:'soundUndo', group:'sound', on:true},
@@ -152,7 +152,10 @@ function renderFeatureSettings(){
 }
 function attachFeatureSettings(){
   if(typeof attachRecipeLookRow === 'function') attachRecipeLookRow();
-  document.querySelectorAll('[data-feature]').forEach(box=>box.onchange = async ()=>{
+  attachFeatureSwitches(document);
+}
+function attachFeatureSwitches(root){
+  root.querySelectorAll('[data-feature]').forEach(box=>box.onchange = async ()=>{
     if(!(await setFeature(box.dataset.feature, box.checked))) box.checked = !box.checked;
     if(box.dataset.feature === 'tables' && state.view !== 'settings') render();
   });

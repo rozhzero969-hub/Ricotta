@@ -207,15 +207,44 @@ async function run(){
         rico.chats=[{id:'1',account:'rozha',title:'My chat'},{id:'2',account:'yunis',title:'Team chat'}];
         ricoRepaintChats();
       });
-      if(phone) await page.locator('[data-rt-chats]').click();
       const list=page.locator(phone?'#rdList':'#ricoSideList');
-      await list.locator('summary').click({timeout:2500});
-      await list.locator('[data-rico-who="yunis"]').click();
+      assert.equal(await list.locator('[data-rico-who]').count(),0);
+      await page.evaluate(()=>{
+        state.views.push('receipts');
+        rr.data = {helper:{online:true,limits:{bigTotal:100000,priceJump:30,rateMin:1500,rateMax:1800}}};
+        rr.tg = {ready:false};
+      });
+      await page.locator(phone?'[data-rt-settings]':'#ricoSide [data-rico-settings-open]').click({timeout:3000});
+      const settings = page.locator('.rico-set-sheet:not(.out) .sel-panel');
+      await settings.waitFor();
+      assert.deepEqual(await settings.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[page.viewportSize().width,page.viewportSize().height]);
+      assert.equal(await settings.locator('[data-sn-mode]').count(),3);
+      assert.equal(await settings.locator('#rrStop').count(),1);
+      assert(await settings.evaluate(el=>el.scrollWidth===el.clientWidth && el.querySelector('.rico-settings-body').scrollWidth===el.clientWidth));
+      await settings.locator('[data-sn-mode="quiet"]').click();
+      assert.equal(await page.evaluate(()=>notesMode()),'quiet');
+      await settings.locator('[data-sn-mode="show"]').click();
+      assert.equal(await settings.locator('[data-feature="soundRico"]').count(),1);
+      assert(await settings.locator('[data-set-ai]').evaluate(el=>el.parentElement.offsetWidth===el.parentElement.parentElement.clientWidth));
+      if(!phone){
+        const row = settings.locator('label:has([data-set-ai])');
+        await row.hover({position:{x:2,y:24},timeout:3000});
+        assert(await row.evaluate(el=>el.matches(':hover') && getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)'));
+      }
+      await settings.locator('[data-rico-who="yunis"]').click();
+      if(phone){
+        await settings.locator('[data-set-done]').click();
+        await page.locator('[data-rt-chats]').click();
+        assert.equal(await list.locator('[data-rico-who]').count(),0);
+      }
       assert.equal(await list.locator('[data-side-open]').count(),1);
       assert.equal(await list.locator('[data-side-open]').getAttribute('data-side-open'),'2');
-      await list.locator('summary').click();
-      await list.locator('[data-rico-who="all"]').click();
-      if(phone) await page.evaluate(()=>rico.drawerClose?.());
+      if(phone){
+        await page.evaluate(()=>rico.drawerClose?.());
+        await page.locator('[data-rt-settings]').click({timeout:3000});
+      }
+      await settings.locator('[data-rico-who="all"]').click();
+      await settings.locator('[data-set-done]').click();
       await page.evaluate(()=>{ricoLeave();});
       assert.equal(await page.evaluate(()=>sideFolded()),false);
       await rico.click();

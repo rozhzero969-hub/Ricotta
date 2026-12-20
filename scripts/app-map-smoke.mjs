@@ -30,7 +30,8 @@ for (const p of M.PLACES) if (p.in) assert.ok(ids.has(p.in), p.id + ' is inside 
 const views = Object.keys(eval('(' + app.match(/const VIEW_LABEL_KEYS = (\{[^}]*\})/)[1] + ')'));
 const adminPages = eval(admin.match(/const ADMIN_PAGES = (\[[^\]]*\])/)[1]);
 const runs = assistant.slice(assistant.indexOf('const APP_PLACE_RUN = {'), assistant.indexOf('};', assistant.indexOf('const APP_PLACE_RUN = {')));
-const ricoSheet = assistant.slice(assistant.indexOf('function openRicoSettings(){'), assistant.indexOf('/* A small date and time line'));
+const ricoSheet = assistant.slice(assistant.indexOf('function openRicoSettings(){'), assistant.indexOf('/* A small date and time line'))
+  + receipts.slice(receipts.indexOf('function renderRicoReceiptSettings()'), receipts.indexOf('function refreshRicoHelperSettings('));
 const selectorFound = (sel, src) => {
   const m = sel.match(/^#([\w-]+)$/) || sel.match(/^\.([\w-]+)$/) || sel.match(/^\[([\w-]+)(?:="([^"]+)")?\]$/);
   assert.ok(m, 'a simple selector: ' + sel);
@@ -52,7 +53,7 @@ for (const p of M.PLACES) {
 // Every Admin page and every Settings switch can be found.
 for (const page of adminPages.filter(x => x !== 'person')) assert.ok(M.PLACES.some(p => p.go.admin === page), 'Admin, ' + page + ' is on the map');
 for (const id of [...features.matchAll(/\{id:'(\w+)', group:'(?!none)\w+'/g)].map(m => m[1]).filter(id => id !== 'ricoAutoStart'))
-  assert.ok(M.PLACES.some(p => p.go.sel === `[data-feature="${id}"]` || (id === 'ricoSheet' && p.go.rico)), 'the setting ' + id + ' is on the map');
+  assert.ok(M.PLACES.some(p => p.go.sel === `[data-feature="${id}"]` || p.go.rico === `[data-feature="${id}"]` || (id === 'ricoSheet' && p.go.rico)), 'the setting ' + id + ' is on the map');
 
 // 3. Each account finds only what it can use.
 const rozha = { account: 'rozha', roles: [] };

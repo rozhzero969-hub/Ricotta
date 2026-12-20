@@ -8,6 +8,16 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await db.exec(fs.readFileSync('supabase/baseline.sql','utf8'));
  for(const sql of migrations) await db.exec(sql);
  const q=async(sql)=> (await db.query(sql)).rows;
+ const stable=async()=> (await q('select app_internal_rr_stable_prices() as prices'))[0].prices;
+ await db.exec(`insert into app_rr_invoices(id,supplier_name,entry_date,lines) select 'bread'||n,'Bakery',current_date-n,'[{"item":"Bun","unit":"piece","qty":5,"unit_cost":400}]' from unnest(array[0,10,20]) n`);
+ assert.equal((await stable()).Bakery.automatic,false);
+ await db.exec("update app_rr_invoices set entry_date=current_date-35 where id='bread20'");
+ assert.deepEqual((await stable()).Bakery,{automatic:true,prices:[['Bun','piece','IQD',400]]});
+ await db.exec("update app_rr_invoices set lines=jsonb_set(lines,'{0,unit_cost}','410') where id='bread10'");
+ await db.exec("update app_rr_invoices set lines=jsonb_set(lines,'{0,unit_cost}','400') where id='bread10'");
+ assert.deepEqual((await stable()).Bakery,{automatic:false,prices:[]});
+ await db.exec("delete from app_rr_invoices where supplier_name='Bakery'");
+ assert.equal((await stable()).Bakery.automatic,false);
  // Browsers can't reach the tables or the claim function; only the API (service role) can.
  for(const t of ['app_rr_receipts','app_rr_catalog','app_rr_helper']) assert.equal((await q(`select has_table_privilege('anon','${t}','select') as a`))[0].a,false,t);
  assert.equal((await q("select has_function_privilege('authenticated','app_internal_rr_claim(text)','execute') as a"))[0].a,false);

@@ -468,9 +468,9 @@ function sheetLeave(wrap, velocity = 0){
   const start = from === 'none' ? 'translateY(0)' : from;
   const moved = from === 'none' ? 0 : Number(from.match(/matrix\([^)]*,\s*([-\d.]+)\)$/)?.[1]) || 0;
   const rest = Math.max(0, panel.offsetHeight + 24 - moved);
-  const ms = velocity > .3 ? Math.max(160, Math.min(320, rest / velocity)) : 300;
+  const ms = velocity > .3 ? Math.max(130, Math.min(240, rest / velocity)) : wide ? 165 : 230;
   scrim.animate([{opacity:fromOpacity}, {opacity:0}], {duration:ms, easing:'ease', fill:'forwards'});
-  const out = wide ? panel.animate([{transform:start, opacity:1}, {transform:'scale(.96)', opacity:0}], {duration:220, easing:'ease', fill:'forwards'})
+  const out = wide ? panel.animate([{transform:start, opacity:1}, {transform:'scale(.96)', opacity:0}], {duration:ms, easing:'ease', fill:'forwards'})
     : panel.animate([{transform:start}, {transform:'translateY(calc(100% + 24px))'}], {duration:ms, easing:velocity > .3 ? 'cubic-bezier(.2,.6,.3,1)' : SHEET_EASE, fill:'forwards'});
   return out.finished.catch(()=>{}).then(()=>wrap.remove());
 }
@@ -502,7 +502,7 @@ function attachSheetDrag(wrap, close){
     if(dy > panel.offsetHeight / 3 || (v > .5 && dy > 12)){ close(v); return; }
     const from = panel.style.transform || 'translateY(0)';
     panel.style.transform = ''; scrim.style.opacity = '';
-    panel.animate([{transform:from}, {transform:'translateY(0)'}], {duration:420, easing:SHEET_EASE});
+    panel.animate([{transform:from}, {transform:'translateY(0)'}], {duration:300, easing:SHEET_EASE});
   };
   panel.addEventListener('pointerup', end);
   panel.addEventListener('pointercancel', end);

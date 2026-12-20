@@ -97,6 +97,13 @@ export async function catalogOf(db: any) {
   const data = await catalogRow(db);
   return data ? { ...data.data, at: data.updated_at } : { suppliers: [], zones: [], items: [], at: null };
 }
+// Fail closed if the history is unavailable, without blocking manual entry.
+async function stablePrices(db: any) {
+  try {
+    const { data, error } = await db.rpc("app_internal_rr_stable_prices");
+    return error || !data ? {} : data;
+  } catch { return {}; }
+}
 /* The last price paid per item, unit and currency, from saved receipts (newest first). */
 export async function lastPrices(db: any) {
   const { data, error } = await rr(db, "receipts").select("currency,lines,saved_at").eq("status", "saved").order("saved_at", { ascending: false }).limit(400);
@@ -207,6 +214,7 @@ function cleanDraft(b: any) {
     item: t(l?.item, 200), unit: t(l?.unit, 80),
     qty: typeof l?.qty === "number" && Number.isFinite(l.qty) ? l.qty : null,
     cost: typeof l?.cost === "number" && Number.isFinite(l.cost) ? l.cost : null,
+    ...(typeof l?.stableCost === "number" && l.stableCost === l.cost ? {stableCost:l.cost} : {}),
   }));
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   return {
@@ -264,6 +272,14 @@ export async function sendReceipt(db: any, r: any, who: string, confirm: unknown
   if (!["draft", "problem"].includes(r.status) && !(retry && r.status === "review")) return { error: "already_sent" };
   if (r.status === "draft" && r.created_by !== who) return { error: "forbidden", status: 403 };
   const [h, catalog, last] = await Promise.all([helperRow(db), catalogOf(db), lastPrices(db)]);
+  // A draft can be open on another device when a price changes.
+  if (r.status === "draft" && r.lines?.some((l: any) => l.stableCost != null)) {
+    const prices = (await stablePrices(db))[r.supplier]?.prices ?? [];
+    const errors = r.lines.flatMap((l: any, i: number) => l.stableCost == null || prices.some(
+      ([item,unit,currency,cost]: any[]) => item === l.item && unit === l.unit && currency === r.currency && cost === l.cost
+    ) ? [] : [{code:"cost", line:i+1}]);
+    if (errors.length) return {error:"price_changed", status:422, extra:{errors}};
+  }
   const c = R.check(view(r), catalog, limitsOf(h), last);
   if (c.errors.length) return { error: "invalid_receipt", status: 422, extra: { errors: c.errors } };
   // Every warning must have been seen and confirmed before Rico gets the receipt.
@@ -366,14 +382,15 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
     const since = new Date(Date.now() - 60 * 86400_000).toISOString();
     // The parts the app already has (its tags still match) are left out: see rr-versions.ts.
     const tags = rrTags(await rrVersions(db), "receipts", ctx.account), have = rrHave(tags, ctx.q);
-    const [list, h, catalog, last] = await Promise.all([
+    const [list, h, catalog, last, stable] = await Promise.all([
       have.list ? null : rr(db, "receipts").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(500),
       helperRow(db), have.cat ? catalogAt(db) : catalogOf(db), have.list ? null : lastPrices(db),
+      stablePrices(db),
     ]);
     if (list?.error) throw list.error;
     return json({
       ...(list ? { receipts: (list.data ?? []).filter((r: any) => r.status !== "draft" || r.created_by === ctx.account).map((r: any) => view(r)), last } : {}),
-      ...(have.cat ? { catalogAt: catalog } : { catalog }), helper: helperView(h), tags,
+      ...(have.cat ? { catalogAt: catalog } : { catalog }), helper: helperView(h), tags, stable,
     });
   }
   // The receipt's own photo and the tray of photos waiting for a receipt (receipt-papers.ts).

@@ -58,7 +58,7 @@ const rrClone = v=> typeof structuredClone === 'function' ? structuredClone(v) :
 /* A change came in while the page that shows it is closed: it is read again when that page opens
    (rrFreshen), not at once. Reading whole lists for a page nobody is looking at was most of the
    project's data traffic. */
-const rrShown = ()=> state.view === 'receipts' || (state.view === 'settings' && isRozha()) || (state.view === 'history' && ['receipts', 'days'].includes(state.histMode));
+const rrShown = ()=> state.view === 'receipts' || !!document.querySelector('.rico-helper-settings:not(:empty)') || (state.view === 'history' && ['receipts', 'days'].includes(state.histMode));
 function rrFreshen(){ if(rr.stale && rr.data && !rr.loading){ rr.stale = false; rrLoad(true); } }
 async function rrLoad(quiet = false){
   // Asked again while one is on its way (a save or a send just happened): read once more after it,
@@ -94,6 +94,15 @@ async function rrLoad(quiet = false){
     rr.copyAt = null; rr.failed = false;
     rrKeepCopy('rr', rr.data);
     rrMergeDrafts('rr', rr.data.receipts).forEach(d=>rrSaveDraft(d));
+    for(const draft of rr.data.receipts){
+      if(draft.status !== 'draft' || !draft.lines?.some(l=>l.stableCost != null)) continue;
+      if(rrRefreshStable(draft)){
+        delete draft.pendingSend;
+        if(draft === editing) rrSaveSoon(draft);
+        else { draft.dirty = true; rrKeep(); rrSaveDraft(draft); }
+        if(draft === editing && state.view === 'receipts') rrRepaintKeepFocus();
+      }
+    }
     if(photoChanged && state.view==='receipts' && rr.page==='edit' && rr.id===editing.id && document.getElementById('rpCard')){
       rrKeep(); rrPaperRepaint();
       return;
@@ -104,7 +113,8 @@ async function rrLoad(quiet = false){
     const c = rrCopyOf('rr');
     if(c){ rr.data = c.data; rr.copyAt = c.at; rrMergeDrafts('rr', rr.data.receipts); } else rr.failed = true;
   }
-  if((state.view === 'receipts' && !document.activeElement?.closest?.('.rr-edit')) || (state.view === 'settings' && !document.activeElement?.closest?.('.rr-limits'))
+  refreshRicoHelperSettings(true);
+  if((state.view === 'receipts' && !document.activeElement?.closest?.('.rr-edit'))
     || (state.view === 'history' && ['receipts', 'days'].includes(state.histMode) && !document.activeElement?.closest?.('.search-wrap'))) render();
 }
 /* Runs fn once no finger or mouse button is down (right away otherwise): a redraw in the middle of a
@@ -185,10 +195,11 @@ function rrMergeDrafts(kind, list){
         if(d.pendingSend) s.pendingSend = true;
         // Restore local entry controls only when they belong to this exact server revision.
         if(s.version === d.version && kind === 'rr'){
-          s.math = d.math; s.deliveryOn = d.deliveryOn;
+          s.stableOn = d.stableOn; s.math = d.math; s.deliveryOn = d.deliveryOn;
           s.lines.forEach((line, i)=>{
             const old = d.lines?.[i];
             if(old && line.item === old.item && line.unit === old.unit && line.qty === old.qty && line.cost === old.cost){
+              line.stableCost = old.stableCost; line.manualCost = old.manualCost;
               line.mathCost = old.mathCost; line.mathText = old.mathText;
             }
           });
@@ -1271,6 +1282,57 @@ function rrQaSum(l, currency){
 }
 const rrQaDetailsDone = (r, cat)=> !!(r.supplier && cat.zones.includes(r.zone) && (r.currency !== 'USD' || r.rate > 0));
 const rrQaDetailsSum = r=> `<b dir="auto">${esc(r.supplier || '')}</b><span class="qa-sum-val">${esc([r.zone, r.invoice ? '#' + r.invoice : '', r.currency].filter(Boolean).join(' · '))}</span>`;
+// Per-account supplier preferences use receipt catalog names. The order catalog
+// can be different, so the same preference is available beside the receipt.
+function rrPriceDefault(name){
+  const saved = state.settings?.stableSuppliers;
+  return saved && Object.hasOwn(saved,name) ? saved[name] : 'auto';
+}
+function rrPriceSelect(name,id){
+  const mode = rrPriceDefault(name);
+  return `<select id="${id}" aria-label="${esc(t('rrStableDefault'))}">${[['auto','rrStableAuto'],['on','rrSwitchOn'],['off','rrSwitchOff']].map(([v,k])=>`<option value="${v}" ${mode === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select>`;
+}
+function rrSavePriceDefault(name,value){
+  const saved = {...state.settings?.stableSuppliers,[name]:value};
+  if(value === 'auto') delete saved[name];
+  return setSetting('stableSuppliers',saved);
+}
+function rrStableOn(r){
+  if(typeof r.stableOn === 'boolean') return r.stableOn;
+  const mode = rrPriceDefault(r.supplier);
+  return mode === 'auto' ? rr.data?.stable?.[r.supplier]?.automatic === true : mode === 'on';
+}
+function rrStableField(r){
+  const on = rrStableOn(r);
+  return `<div class="rr-field rr-stable"><span class="rr-label">${esc(t('rrStable'))}</span>
+    <div class="rr-cur rr-switch" role="group" aria-label="${esc(t('rrStable'))}">
+      <button type="button" class="rr-choice" data-stable="off" aria-pressed="${!on}">${esc(t('rrSwitchOff'))}</button>
+      <button type="button" class="rr-choice" data-stable="on" aria-pressed="${on}">${esc(t('rrSwitchOn'))}</button>
+    </div>
+    ${r.supplier ? `<details><summary>${esc(t('rrStableDefault'))}</summary>
+      <div><bdi>${esc(r.supplier)}</bdi>${rrPriceSelect(r.supplier,'rrStableDefault')}<small>${esc(t('rrStableHint'))}</small></div></details>` : ''}
+  </div>`;
+}
+// Never replace a typed price, even when the person deliberately cleared it.
+// A changed unit, currency or supplier invalidates an automatic value immediately.
+function rrApplyStable(r,l){
+  const before = l.cost;
+  if(l.stableCost != null && l.cost === l.stableCost){
+    l.cost = null; delete l.costText;
+  }
+  delete l.stableCost;
+  if(rrStableOn(r) && !rrOffline() && !rr.copyAt && l.qty > 0 && Number.isFinite(l.qty)
+    && l.item && l.unit && !l.manualCost && l.cost == null && !l.costText && l.mathText == null && !l.mathCost){
+    const match = rr.data?.stable?.[r.supplier]?.prices?.find(([item,unit,currency])=>item===l.item && unit===l.unit && currency===r.currency);
+    if(match && Number.isFinite(match[3]) && match[3]>0) l.cost = l.stableCost = match[3];
+  }
+  return before !== l.cost;
+}
+function rrRefreshStable(r){
+  let changed = false;
+  for(const l of r.lines) if(rrApplyStable(r,l)) changed = true;
+  return changed;
+}
 function renderReceiptEdit(){
   const r = rrFind(rr.id); if(!r){ rr.page = 'list'; rr.id = null; rr.formId = null; return renderReceipts(); }
   const cat = rr.data.catalog;
@@ -1282,7 +1344,7 @@ function renderReceiptEdit(){
     const item = rrItem(l.item), units = item ? globalThis.RicottaReceipts.unitOptions(item) : [];
     // A unit the item no longer has (changed in Ricotta Restaurant) is cleared, so it is picked again: put in
     // quietly, the quantity typed would count a different unit.
-    if(item && l.unit && !units.some(u=>u.label === l.unit)){ l.unit = ''; rrSaveSoon(r); }
+    if(item && l.unit && !units.some(u=>u.label === l.unit)){ l.unit = ''; rrApplyStable(r,l); rrSaveSoon(r); }
     const lineTotal = globalThis.RicottaReceipts.lineTotal(l, r.currency);
     const typingTotal = r.math && (l.mathText != null || l.cost == null);
     // The line being typed in isn't judged until its box is left (8 on the way to 800 is not "price down").
@@ -1295,7 +1357,7 @@ function renderReceiptEdit(){
       <div class="rr-field rr-f-unit"><label for="rrUnit${i}">${esc(t('rrUnit'))}</label><select id="rrUnit${i}" data-l-unit="${i}" data-inline ${item ? '' : 'disabled'}>${!l.unit ? `<option value="" selected hidden>${esc(t(item ? 'rrErrUnit' : 'rrBaseUnit'))}</option>` : ''}${units.map(u=>opt(u.label, rrUnitShow(u.label), u.label === l.unit)).join('')}${!item && l.unit ? opt(l.unit, rrUnitShow(l.unit), true) : ''}</select></div>
       <div class="rr-field"><label for="rrQty${i}">${esc(t('rrQty'))}</label><input id="rrQty${i}" class="rr-input rr-n" inputmode="decimal" autocomplete="off" data-l-qty="${i}" value="${esc(rrBoxText(l, 'qty'))}" placeholder="0"></div>
       <div class="rr-field"><label for="rrCost${i}">${esc(t(typingTotal ? 'rrMathLineTotal' : 'rrUnitCost'))}${usd ? ' ($)' : ''}</label>
-        <div class="rr-cost-box"><input id="rrCost${i}" class="rr-input rr-n" inputmode="decimal" autocomplete="off" data-l-cost="${i}" ${typingTotal ? 'data-rr-total-entry' : ''} value="${esc(typingTotal ? l.mathText || '' : rrBoxText(l, 'cost', true))}" placeholder="0">
+        <div class="rr-cost-box"><input id="rrCost${i}" class="rr-input rr-n${l.stableCost != null ? ' rr-filled' : ''}" inputmode="decimal" autocomplete="off" data-l-cost="${i}" ${typingTotal ? 'data-rr-total-entry' : ''} value="${esc(typingTotal ? l.mathText || '' : rrBoxText(l, 'cost', true))}" placeholder="0">
         ${r.math && !typingTotal ? `<button type="button" class="rr-total-edit" data-rr-recalc="${i}" aria-label="${esc(t('rrMathLineTotal'))}" title="${esc(t('rrMathLineTotal'))}">${ICON_EDIT_ITEM}</button>` : ''}</div></div>
       <div class="rr-field rr-total"><span>${esc(t('rrTotal'))}</span><b>${lineTotal ? esc(rrMoney(lineTotal, r.currency)) : ''}</b></div>
       <button type="button" class="rr-del" data-l-del="${i}" tabindex="-1" aria-label="${esc(t('rrRemoveItem')(i + 1))}">${ICON_DELETE}</button>
@@ -1335,7 +1397,7 @@ function renderReceiptEdit(){
       <div class="rr-col-q">
         <section class="rr-card"><h2 class="rr-card-title"><span>${esc(t('rrDetails'))}</span></h2>
           <div class="rr-grid">${P.supplier}${P.invoice}${P.zone}
-            <div class="rr-options">${P.currency}${P.delivery}${P.math}${P.money}</div>
+            <div class="rr-options">${P.currency}${P.delivery}${P.math}${rrStableField(r)}${P.money}</div>
           </div></section>
         ${rrPaperCard(r)}
       </div>
@@ -1420,7 +1482,7 @@ function rrSaveDraft(r){
     // Typing that goes on while this save is on its way keeps the draft unsaved on this device.
     const edits = r.edits || 0;
     const body = {supplier:r.supplier || null, invoice:r.invoice || null, zone:r.zone, currency:r.currency, rate:Number.isFinite(r.rate) ? r.rate : null,
-      delivery:Number.isFinite(r.delivery) ? r.delivery : null, lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, cost:Number.isFinite(l.cost) ? l.cost : null}))};
+      delivery:Number.isFinite(r.delivery) ? r.delivery : null, lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, cost:Number.isFinite(l.cost) ? l.cost : null, ...(l.stableCost != null ? {stableCost:l.stableCost} : {})}))};
     const res = await api('receipts/' + r.id, {method:'PUT', body, quiet:true});
     if(gen !== rr.gen || res.stale) return false;
     if(res.ok && res.data?.id){
@@ -1447,13 +1509,38 @@ function attachReceiptEdit(){
   // Supplier: pick, then the invoice number.
   const supBox = document.getElementById('rrSupplier');
   if(supBox) rrComboBind(supBox, cat.suppliers, (v, again)=>{
-    if(!again && v !== r.supplier){ r.supplier = v; changed(true); }
+    if(!again && v !== r.supplier){ r.supplier = v; delete r.stableOn; rrRefreshStable(r); changed(true); }
     go('rrInvoice');
   });
   const zone = document.getElementById('rrZone'); if(zone) zone.onchange = ()=>{ r.zone = zone.value; changed(); };
   const inv = document.getElementById('rrInvoice');
   if(inv) inv.oninput = ()=>{ const v = String(inv.value).replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6f0).replace(/\D/g, ''); if(v !== inv.value) inv.value = v; r.invoice = v; changed(); };
   enter(inv, ()=>go(moneyBox()));
+  const toggleStable = ()=>{
+    const on = rrStableOn(r);
+    document.querySelectorAll('[data-stable]').forEach(b=>b.setAttribute('aria-pressed',String(on === (b.dataset.stable === 'on'))));
+    if(rrRefreshStable(r)){ changed(true); return; }
+    rrKeep();
+  };
+  document.querySelectorAll('[data-stable]').forEach(b=>b.onclick=()=>{
+    if(b.getAttribute('aria-pressed') === 'true') return;
+    const mode = b.dataset.stable;
+    r.stableOn = mode === 'on';
+    toggleStable();
+    const active = document.querySelector(`[data-stable="${mode}"]`);
+    if(!reducedMotion()) active?.animate([{scale:'.96 1'},{scale:'1.035 .985',offset:.45},{scale:'1'}],{duration:240,easing:'ease-out'});
+  });
+  const pref = document.getElementById('rrStableDefault');
+  if(pref) pref.onchange = async ()=>{
+    const name = r.supplier;
+    pref.disabled = true;
+    const ok = await rrSavePriceDefault(name,pref.value);
+    if(!pref.isConnected || r.supplier !== name) return;
+    pref.disabled = false;
+    if(!ok){ pref.value = rrPriceDefault(name); return; }
+    delete r.stableOn;
+    toggleStable();
+  };
   const switchDeliveryOff = async ()=>{
     if(r.delivery && !await showConfirm(esc(t('rrDeliveryRemove')), {okLabel:t('rrDiscard'), okClass:'btn-primary'})) return false;
     r.delivery = null; delete r.deliveryText; r.deliveryOn = false;
@@ -1479,7 +1566,7 @@ function attachReceiptEdit(){
     if(r.currency === b.dataset.cur) return;
     if(r.lines.some(l=>l.mathText?.trim())){ toast(t('rrMathPending'), 'warn'); return; }
     if(b.dataset.cur === 'USD' && !await switchDeliveryOff()) return;
-    r.currency = b.dataset.cur;
+    r.currency = b.dataset.cur; rrRefreshStable(r);
     for(const l of r.lines) if(l.mathCost){ l.cost = null; delete l.costText; rrMathReset(l); r.math = true; }
     if(r.currency !== 'USD'){ r.rate = null; delete r.rateText; }
     changed(true);
@@ -1498,12 +1585,12 @@ function attachReceiptEdit(){
         // "gram" that counts 1000 grams); a click changes it.
         const lastLabels = Object.keys(rr.data.last || {}).filter(k=>k.startsWith(v + '|') && k.endsWith('|' + r.currency)).map(k=>k.slice(v.length + 1, k.lastIndexOf('|')));
         l.unit = rrItem(v) ? globalThis.RicottaReceipts.defaultUnit(rrItem(v), lastLabels) : '';
-        changed(true);
+        rrApplyStable(r,l); changed(true);
       }
       go('rrQty' + i);
     });
   });
-  document.querySelectorAll('[data-l-unit]').forEach(s=>s.onchange = ()=>{ const i = +s.dataset.lUnit; if(!r.lines[i]) return; const l = r.lines[i]; if(l.mathCost && l.unit !== s.value){ l.cost = null; delete l.costText; rrMathReset(l); } l.unit = s.value; changed(true); go('rrQty' + i); });
+  document.querySelectorAll('[data-l-unit]').forEach(s=>s.onchange = ()=>{ const i = +s.dataset.lUnit; if(!r.lines[i]) return; const l = r.lines[i]; if(l.mathCost && l.unit !== s.value){ l.cost = null; delete l.costText; rrMathReset(l); } l.unit = s.value; rrApplyStable(r,l); changed(true); go('rrQty' + i); });
   // Typing an amount or a price: that line's question waits; leaving the box shows it at once (or clears it).
   const judgeOnLeave = (el, i)=>{
     el.addEventListener('focus', ()=>{ rr.typingLine = i; });
@@ -1523,8 +1610,18 @@ function attachReceiptEdit(){
     el.oninput = ()=>{ if(!r.lines[i] || rrFind(rr.id) !== r) return; const v = rrOnlyNum(el, true), l = r.lines[i];
       const recalc = l.mathCost && v !== l.qty;
       if(recalc){ l.mathText = l.mathCost.text; delete l.mathCost; delete l.costText; l.cost = null; }
-      l.qty = v; rrKeepTyped(r.lines[i], 'qty', el); el.classList.toggle('bad', Number.isNaN(v)); changed();
-      if(recalc){ r.math = true; rrRepaintKeepFocus(); } else autoLine(el);
+      l.qty = v;
+      const filled = rrApplyStable(r,l);
+      if(filled && !r.math){
+        const box = document.getElementById('rrCost'+i);
+        if(box){
+          box.value = rrBoxText(l,'cost',true);
+          box.classList.toggle('rr-filled',l.stableCost != null);
+          if(l.stableCost != null && !reducedMotion()) box.animate([{backgroundColor:'color-mix(in srgb,var(--accent) 18%,transparent)'},{}],{duration:340,easing:'ease-out'});
+        }
+      }
+      rrKeepTyped(r.lines[i], 'qty', el); el.classList.toggle('bad', Number.isNaN(v)); changed();
+      if(recalc){ r.math = true; rrRepaintKeepFocus(); } else if(filled && r.math) rrRepaintKeepFocus(); else autoLine(el);
     };
     el.addEventListener('blur', ()=>rrTidyTyped(r.lines[i], 'qty', el));
     enter(el, ()=>go('rrCost' + i));
@@ -1549,6 +1646,7 @@ function attachReceiptEdit(){
     el.oninput = ()=>{
       const l = r.lines[i];
       if(!l || rrFind(rr.id) !== r) return;
+      delete l.stableCost; l.manualCost = true; el.classList.remove('rr-filled');
       rrMathReset(l);
       if(totalEntry){ numType(el, {dec:true}); l.mathText = el.value; l.cost = null; delete l.costText; }
       else { l.cost = rrOnlyNum(el, true, true); rrKeepTyped(l, 'cost', el); }
@@ -1608,7 +1706,7 @@ function attachReceiptEdit(){
   document.onkeydown = e=>{
     if(state.view !== 'receipts' || rr.page !== 'edit'){ document.onkeydown = null; return; }
     if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); document.activeElement?.blur?.(); rrSend(r); return; }
-    rrLineKeys(e, {add:()=>addLine(), dup:i=>{ const l = r.lines[i]; if(!l) return; r.lines.splice(i + 1, 0, {item:l.item, unit:l.unit, qty:null, cost:l.mathCost ? null : l.cost}); changed(true); go('rrQty' + (i + 1)); }});
+    rrLineKeys(e, {add:()=>addLine(), dup:i=>{ const l = r.lines[i]; if(!l) return; r.lines.splice(i + 1, 0, {item:l.item, unit:l.unit, qty:null, cost:l.mathCost || l.stableCost != null ? null : l.cost}); changed(true); go('rrQty' + (i + 1)); }});
   };
   // A new receipt starts on the supplier box (on a computer; a phone waits for a tap).
   if(rr.fresh){
@@ -1673,6 +1771,7 @@ async function rrSendNow(r, keepForm, gen){
     const res = await rrPost(r, c.warnings.map(w=>w.code));
     if(!res) return;
     if(!res.ok){
+      if(res.data?.error === 'price_changed') rrLoad(true);
       const msg = res.data?.error === 'invoice_already_sent' ? t('rrErrAlreadySent') : res.data?.errors ? res.data.errors.map(e=>rrErrText(e, r.lines)).join(' · ') : t('saveFailed');
       toast(msg, 'error'); return;
     }
@@ -1908,7 +2007,7 @@ function renderRicoReceiptSettings(){
   // While it loads, the section keeps its place (nothing below it jumps when it arrives).
   rrFreshen();
   if(!h){ if(!rr.loading) rrLoad(true); return `<div class="section-title">${esc(t('rrSettingsTitle'))}</div><div class="form-card rs-card rs-loading">${loadingLines(4)}</div>`; }
-  if(!rr.tg && !rr.tgLoading){ rr.tgLoading = true; api('receipts-settings/telegram', {quiet:true}).then(r=>{ rr.tgLoading = false; if(r.ok){ rr.tg = r.data; if(state.view === 'settings') render(); } }); }
+  if(!rr.tg && !rr.tgLoading){ rr.tgLoading = true; api('receipts-settings/telegram', {quiet:true}).then(r=>{ rr.tgLoading = false; if(r.ok){ rr.tg = r.data; refreshRicoHelperSettings(true); } }); }
   const L = h.limits;
   const row = (icon, label, value)=>`<div class="rs-row has-ico">${setIcon(icon)}<span>${esc(label)}</span><b dir="ltr">${esc(value)}</b></div>`;
   return `<div class="section-title">${esc(t('rrSettingsTitle'))}</div>
@@ -1929,15 +2028,23 @@ function renderRicoReceiptSettings(){
         ${rr.tg?.ready ? `<button type="button" class="rs-edit" id="rrTgConnect">${esc(rr.tg.connected ? t('rrTgReconnect') : t('rrTgConnect'))}</button>` : ''}</div>
     </div>`;
 }
-function attachRicoReceiptSettings(){
+function refreshRicoHelperSettings(loaded = false){
+  const root = document.querySelector('.rico-set-sheet:not(.out) .rico-helper-settings');
+  if(!root || !isRozha() || !canOpen('receipts')) return;
+  if(loaded && !rr.data?.helper){ root.innerHTML = emptyState(t('loadFailed')); return; }
+  root.innerHTML = renderRicoReceiptSettings();
+  attachFeatureSwitches(root);
+  attachRicoReceiptSettings(root);
+}
+function attachRicoReceiptSettings(root){
   // redraw: only when the numbers on the page change (the limits). A switch keeps the page as it is.
   const put = async (body, redraw = true)=>{
     const res = await api('receipts-settings', {method:'PUT', body});
     if(res.ok && rr.data){ rr.data.helper = res.data; toast(t('rrSettingsSaved')); } else toast(t('saveFailed'), 'error');
-    if(redraw) render();
+    if(redraw) refreshRicoHelperSettings();
     return res.ok;
   };
-  const inline = document.getElementById('ricoInlineWindow');
+  const inline = root.querySelector('#ricoInlineWindow');
   if(inline) inline.onchange = async ()=>{
     const value = inline.checked;
     inline.disabled = true;
@@ -1947,20 +2054,20 @@ function attachRicoReceiptSettings(){
     else { inline.checked = !value; toast(t('saveFailed'), 'error'); }
     inline.disabled = false;
   };
-  const s = document.getElementById('rrStop'); if(s) s.onchange = async ()=>{
+  const s = root.querySelector('#rrStop'); if(s) s.onchange = async ()=>{
     if(!(await put({stopped:s.checked}, false))){ s.checked = !s.checked; return; }
     // The status line follows at once (the page itself is not drawn again).
-    const h = rr.data?.helper, b = document.querySelector('.rs-status b');
+    const h = rr.data?.helper, b = root.querySelector('.rs-status b');
     if(h && b) b.innerHTML = `<i class="rr-dot ${h.online && !h.stopped ? 'ok' : ''}" aria-hidden="true"></i>${esc(rrHelperLine(h))}`;
   };
   // Transfers without a second approval: asked once more when it is turned on.
-  const au = document.getElementById('tfAutoSet'); if(au) au.onchange = async ()=>{
+  const au = root.querySelector('#tfAutoSet'); if(au) au.onchange = async ()=>{
     if(au.checked && !await showConfirm(esc(t('rsTfAutoAsk')), {title:t('rsTfAuto'), okLabel:t('rsTurnOn'), okClass:'btn-primary'})){ au.checked = false; return; }
     if(!(await setFeature('tfAuto', au.checked))) au.checked = !au.checked;
   };
   // Edit: a small box with the limits; Standard puts the usual ones in it, Save keeps them.
-  const ed = document.getElementById('rrLimEdit'); if(ed) ed.onclick = ()=>rrEditLimits(put);
-  const tgb = document.getElementById('rrTgConnect'); if(tgb) tgb.onclick = async ()=>{
+  const ed = root.querySelector('#rrLimEdit'); if(ed) ed.onclick = ()=>rrEditLimits(put);
+  const tgb = root.querySelector('#rrTgConnect'); if(tgb) tgb.onclick = async ()=>{
     const win = window.open('', '_blank');
     const r = await api('receipts-settings/telegram', {method:'POST', body:{}});
     if(!r.ok || !r.data?.link){ win?.close(); toast(t('saveFailed'), 'error'); return; }
@@ -2427,7 +2534,8 @@ function rrCheckOpen(r){
         if(!opts.some(u=>u.label === l.unit)) l.unit = item ? globalThis.RicottaReceipts.defaultUnit(item, lastLabels) : '';
       } else if(key === 'unit') l.unit = v;
       else { l[key] = v; delete l[key + 'Text']; rrMathReset(l); }
-      rrSaveSoon(r); rrRepaintKeep();
+      if(key === 'cost'){ delete l.stableCost; l.manualCost = true; }
+      rrApplyStable(r,l); rrSaveSoon(r); rrRepaintKeep();
     }});
 }
 
@@ -2846,7 +2954,7 @@ function rrStepsPage(r, P){
       <div class="rs-go rs-stick">${next(lineDone ? t('rsItemsDone')(rrMoney(P.c.total, r.currency)) : t('rsItemsNeed'), lineDone, 'data-rs-items-next')}</div>`;
   } else if(name === 'extras'){
     q = `<h2 class="rs-h">${esc(t('rsExtrasQ'))}</h2><p class="rs-s">${esc(t('rsExtrasS'))}</p>
-      <div class="rs-extras">${P.zone}${P.currency}${P.delivery}${P.money}${P.math}</div>
+      <div class="rs-extras">${P.zone}${P.currency}${P.delivery}${P.money}${P.math}${rrStableField(r)}</div>
       <div class="rs-go">${next(t('rsExtrasNext'), true, 'data-rs-extras-next')}</div>`;
   } else {
     const c = P.c;
@@ -2917,7 +3025,7 @@ function attachReceiptSteps(){
     };
     const pick = v=>{
       if(v !== r.supplier){
-        r.supplier = v;
+        r.supplier = v; delete r.stableOn;
         // Their zone and currency from last time (both can still be changed under Extras).
         const last = rrSupLast(v, r.id);
         if(last){
@@ -2925,6 +3033,7 @@ function attachReceiptSteps(){
           if(last.currency && last.currency !== r.currency && !r.lines.some(l=>l.cost != null || l.mathText) && !r.delivery){ r.currency = last.currency; if(r.currency !== 'USD'){ r.rate = null; delete r.rateText; } }
         }
       }
+      rrRefreshStable(r);
       rr.stepFocus = true; rrStepGo(step + 1);
     };
     input.oninput = paint;

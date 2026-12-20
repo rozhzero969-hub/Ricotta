@@ -1648,6 +1648,8 @@ Deno.serve(async (req) => {
       const ok_ = SETTING_KEYS.has(key) ? typeof value === "boolean"
         // The day "Off today" was chosen for screen notes (they show again the next day).
         : key === "notesOffDay" ? typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        : key === "stableSuppliers" ? can(s,"receipts") && value && typeof value === "object" && !Array.isArray(value)
+          && Object.keys(value).length <= 500 && Object.entries(value).every(([k,v]) => k.length>0 && k.length<=200 && (v==="on" || v==="off"))
         : key === "pinnedSuppliers" ? Array.isArray(value) && value.length <= 30 && value.every((v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 120)
         // Her own keys for the Receipts and Transfers line shortcuts ({add:"Alt+KeyN", ...}); {} is the standard ones.
         : key === "keys" ? !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length <= 12

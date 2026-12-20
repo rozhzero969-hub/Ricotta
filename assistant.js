@@ -209,35 +209,16 @@ function ricoChatsShown(){
   if(who === 'mine') return list.filter(c=>!c.account || c.account === state.account);
   return list.filter(c=>c.account === who);
 }
-function ricoWhoPicker(cls){
+function ricoWhoPicker(){
   const others = [...new Set((rico.chats || []).map(c=>c.account).filter(a=>a && a !== state.account))];
   if(!others.length) return '';
   const who = ricoChatWho(), choices = [['all',t('ricoChatAll')],['mine',t('ricoChatMine')],...others.map(a=>[a,accountLabel(a)])];
-  const label = choices.find(([v])=>v === who)?.[1] || t('ricoChatAll');
-  return `<details class="chat-filter ${cls}"><summary aria-label="${esc(t('ricoChatWho'))} · ${esc(label)}"><span>${esc(t('ricoChats'))}</span>
-    <bdi>${esc(label)}</bdi><i aria-hidden="true"></i></summary>
-    <div class="chat-people">${choices.map(([v,name])=>{
-      const account = v === 'mine' ? state.account : v;
-      return `<button type="button" data-rico-who="${esc(v)}" aria-pressed="${v === who}">
-        <span class="chat-face" aria-hidden="true">${v === 'all' ? ICON_SIDEBAR : avatarInner(account)}</span>
-        <bdi>${esc(name)}</bdi>${v === who ? ICON_CHECK : ''}</button>`;
-    }).join('')}</div></details>`;
+  return `<div class="rico-set-label">${esc(t('ricoChatWho'))}</div>
+    <div class="rico-set-group chat-people" role="group" aria-label="${esc(t('ricoChatWho'))}">${choices.map(([v,name])=>`
+      <button type="button" data-rico-who="${esc(v)}" aria-pressed="${v === who}">
+        <span class="chat-face" aria-hidden="true">${v === 'all' ? ICON_SIDEBAR : avatarInner(v === 'mine' ? state.account : v)}</span>
+        <bdi>${esc(name)}</bdi>${ICON_CHECK}</button>`).join('')}</div>`;
 }
-document.addEventListener('click', e=>{
-  const sel = e.target.closest?.('[data-rico-who]');
-  document.querySelectorAll('.chat-filter[open]').forEach(f=>{ if(!f.contains(e.target)) f.open = false; });
-  if(!sel) return;
-  const list = sel.closest('.rd-who') ? '#rdList' : '#ricoSideList';
-  rico.chatWho = sel.dataset.ricoWho;
-  lset('ricoChatWho', rico.chatWho === 'all' ? null : rico.chatWho);
-  ricoRepaintChats();
-  document.querySelector(list+' summary')?.focus({preventScroll:true});
-});
-document.addEventListener('keydown', e=>{
-  if(e.key !== 'Escape') return;
-  const filter = e.target.closest?.('.chat-filter[open]');
-  if(filter){ e.preventDefault(); e.stopPropagation(); filter.open = false; filter.querySelector('summary').focus(); }
-},true);
 function ricoChatGroups(list){ return {pinned:list.filter(c=>c.pinned), rest:list.filter(c=>!c.pinned)}; }
 const ICON_RD_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M17.6 3.9a1.9 1.9 0 0 1 2.7 2.7L12.6 14.3l-3.4.7.7-3.4Z"/></svg>`;
 const RD_RECENT = 12;
@@ -248,14 +229,13 @@ function ricoDrawerRows(){
   const q = (rico.drawerQuery || '').trim().toLocaleLowerCase();
   const all = ricoChatsShown().filter(c=>!q || String(c.title || '').toLocaleLowerCase().includes(q));
   const list = [...all.filter(c=>c.pinned), ...all.filter(c=>!c.pinned)].slice(0, q ? 60 : RD_RECENT + all.filter(c=>c.pinned).length);
-  const pick = q ? '' : ricoWhoPicker('rd-who');
-  if(!list.length) return pick + `<p class="rd-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
+  if(!list.length) return `<p class="rd-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
   const row = c=>{
     const on = c.id === rico.chatId || c.id === rico.viewedId, other = c.account && c.account !== state.account;
     return `<button type="button" class="rd-chat${on ? ' on' : ''}" data-side-open="${esc(c.id)}"${on ? ' aria-current="true"' : ''}><span dir="auto">${esc(c.title || t('ricoUntitled'))}</span>${other ? `<small>${esc(accountLabel(c.account))}</small>` : ''}</button>`;
   };
   const g = ricoChatGroups(list);
-  return pick + (g.pinned.length ? `<div class="rd-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}${g.rest.length ? `<div class="rd-label">${esc(t('ricoChats'))}</div>` : ''}` : '')
+  return (g.pinned.length ? `<div class="rd-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}${g.rest.length ? `<div class="rd-label">${esc(t('ricoChats'))}</div>` : ''}` : '')
     + g.rest.map(row).join('') + (!q && all.length > RD_RECENT ? `<button type="button" class="rd-all" data-rd-all>${esc(t('inboxSeeAll')(all.length))}</button>` : '');
 }
 /* The dimmed screen beside the open menu: a tap on it closes the menu. Put back if a redraw dropped it. */
@@ -375,15 +355,14 @@ function ricoSideRows(){
   const q = (rico.sideQuery || '').trim().toLocaleLowerCase();
   // Search looks through every chat, then the first 60 matches are shown.
   const list = ricoChatsShown().filter(c=>!q || String(c.title || '').toLocaleLowerCase().includes(q)).slice(0, 60);
-  const pick = q ? '' : ricoWhoPicker('side-who');
-  if(!list.length) return pick + `<p class="rico-side-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
+  if(!list.length) return `<p class="rico-side-empty">${esc(q ? t('rrNoMatch') : t('ricoNoChatsYet'))}</p>`;
   const row = c=>{
     const on = c.id === rico.chatId || c.id === rico.viewedId, other = c.account && c.account !== state.account;
     return `<button type="button" class="rico-side-chat${on ? ' on' : ''}" data-side-open="${esc(c.id)}"${on ? ' aria-current="true"' : ''}><span dir="auto">${esc(c.title || t('ricoUntitled'))}</span>${other ? `<small>${esc(accountLabel(c.account))}</small>` : ''}</button>`;
   };
   const g = ricoChatGroups(list);
-  return pick + (g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}` : '')
-    + (g.rest.length ? `${!pick || g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoChats'))}</div>` : ''}${g.rest.map(row).join('')}` : '');
+  return (g.pinned.length ? `<div class="rico-side-label">${esc(t('ricoPinned'))}</div>${g.pinned.map(row).join('')}` : '')
+    + (g.rest.length ? `<div class="rico-side-label">${esc(t('ricoChats'))}</div>${g.rest.map(row).join('')}` : '');
 }
 function renderRicoSide(){
   return `<aside class="rico-side" id="ricoSide" aria-label="${esc(t('ricoChats'))}">
@@ -626,24 +605,54 @@ async function ricoSetAuto(on){
   toast(on ? t('ricoAutoOn') : t('ricoAutoOff'));
   render();
 }
-/* Rico's own settings, from the sliders button in his sidebar (or his header on a phone): everything
-   about the chat Rico lives here; Rico the helper on the Mac stays in Settings. */
+/* Shared by the Rico header, sidebar and General Settings. */
 function openRicoSettings(){
   const sw = (attr, on, label, hint)=>`<label class="rico-side-row rico-set-row"><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><input type="checkbox" role="switch" ${attr} ${on ? 'checked' : ''}></label>`;
   // Filling the order and Rico's button on the Order screen are for whoever has the Order screen (not Ahmad).
   const order = canOpen('order');
   const styles = CHOICES.ricoStyle.map(v=>`<label class="rico-style-opt"><input type="radio" name="ricoStyle" value="${v}" ${ricoStyle() === v ? 'checked' : ''}><span>${esc(t('style_' + v))}</span></label>`).join('');
-  const {el, close} = openKitchenSheet('rico-set-sheet', `<div class="sel-title">${esc(t('ricoSettings'))}</div>
-    <div class="rico-set-group">
-      ${order ? sw('data-set-auto', ricoAutoOrder(), t('ricoAutoOrderLabel'), t('ricoAutoOrderHint')) : ''}
-      <button type="button" class="rico-side-row rico-set-row" data-set-memory><span>${esc(t('memoryTitle'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
-    </div>
-    <div class="rico-set-label">${esc(t('styleLabel'))}</div>
-    <div class="rico-set-group rico-style">${styles}</div>
-    <div class="rico-set-group">
-      ${order ? sw('data-set-sheet', featureOn('ricoSheet'), t('feat_ricoSheet'), t('feat_ricoSheet_hint')) : ''}
-      ${sw('data-set-ai', aiConsented(), t('aiSettingLabel'), t('aiSettingHint'))}
-    </div>`, t('ricoSettings'));
+  const chat = canOpen('assistant');
+  const {el, close} = openKitchenSheet('rico-set-sheet', `
+    <header class="rico-settings-bar"><h1>${esc(t('ricoSettings'))}</h1>
+      <button type="button" data-set-done>${esc(t('ricoDone'))}</button></header>
+    <div class="rico-settings-body"><div class="rico-settings-grid">
+      ${chat ? `<div>
+        <div data-set-people>${ricoWhoPicker()}</div>
+        <div class="rico-set-label">${esc(t('styleLabel'))}</div>
+        <div class="rico-set-group rico-style">${styles}</div>
+        <div class="rico-set-group">
+          <button type="button" class="rico-side-row rico-set-row" data-set-memory><span>${esc(t('memoryTitle'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
+          ${sw('data-set-ai', aiConsented(), t('aiSettingLabel'), t('aiSettingHint'))}
+        </div>
+      </div>` : ''}
+      <div>
+        <div class="rico-set-label">${esc(t('snSetGroup'))}</div>
+        <div class="rico-set-group">${renderNotesSetting()}
+          ${chat ? sw('data-feature="soundRico"', featureOn('soundRico'), t('feat_soundRico'), t('feat_soundRico_hint')) : ''}
+        </div>
+        ${chat && order ? `<div class="rico-set-group">
+          ${sw('data-set-auto', ricoAutoOrder(), t('ricoAutoOrderLabel'), t('ricoAutoOrderHint'))}
+          ${sw('data-set-sheet', featureOn('ricoSheet'), t('feat_ricoSheet'), t('feat_ricoSheet_hint'))}
+        </div>` : ''}
+      </div>
+      <div class="rico-helper-settings"></div>
+    </div></div>`, t('ricoSettings'), {returnFocus:document.activeElement});
+  const done = el.querySelector('[data-set-done]');
+  done.onclick = ()=>close();
+  done.focus({preventScroll:true});
+  attachFeatureSwitches(el);
+  refreshRicoHelperSettings();
+  if(!chat) return;
+  const people = el.querySelector('[data-set-people]');
+  if(!rico.chats) ricoLoadChats();
+  people.onclick = e=>{
+    const sel = e.target.closest('[data-rico-who]');
+    if(!sel) return;
+    rico.chatWho = sel.dataset.ricoWho;
+    lset('ricoChatWho', rico.chatWho === 'all' ? null : rico.chatWho);
+    people.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b === sel)));
+    ricoRepaintChats();
+  };
   const auto = el.querySelector('[data-set-auto]'), sheet = el.querySelector('[data-set-sheet]');
   if(auto) auto.onchange = e=>{ const on = e.currentTarget.checked; close(); ricoSetAuto(on); };
   el.querySelector('[data-set-memory]').onclick = ()=>{ close(); openRicoMemory(); };
@@ -2353,7 +2362,11 @@ async function ricoLoadChats(){
     if(r.ok && Array.isArray(r.data?.chats) && state.account === account){ rico.chats = r.data.chats.filter(c=>c.id !== ricoPendingDelete?.id).sort(ricoRecentFirst); if(!r.stale) setTimeout(ricoRenameOld, 1500); }
     // Offline or refused: say so instead of gray lines that never fill in (opening the list again retries).
     else if(state.account === account) rico.chatsFailed = true;
-  }finally{ rico.chatsBusy = false; }
+  }finally{
+    rico.chatsBusy = false;
+    const people = document.querySelector('.rico-set-sheet:not(.out) [data-set-people]');
+    if(people && state.account === account) people.innerHTML = ricoWhoPicker();
+  }
 }
 /* Whose chat it is: the person's initial in a small circle (green for Rozh, gray for Yunis). */
 function chatOwnerMark(c){
@@ -2415,12 +2428,13 @@ function ricoOpenHistory(){
     <p class="rico-hist-hint">${esc(t('ricoHoldHint'))}</p></div>`;
   document.body.appendChild(wrap);
   const list = wrap.querySelector('.rico-hist-list');
-  // One list of every chat, newest first and grouped by day. A tap opens it; a long press offers Rename and Delete.
+  // One list of the selected chats, newest first and grouped by day. A tap opens it; a long press offers Rename and Delete.
   const paint = ()=>{
     if(!rico.chats){ list.innerHTML = loadingLines(4); return; }
-    if(!rico.chats.length){ list.innerHTML = `<div class="field-hint rico-hist-empty">${esc(t('ricoHistoryEmpty'))}</div>`; return; }
+    const shown = ricoChatsShown();
+    if(!shown.length){ list.innerHTML = `<div class="field-hint rico-hist-empty">${esc(t('ricoHistoryEmpty'))}</div>`; return; }
     let lastDay = '';
-    list.innerHTML = rico.chats.map(c=>{
+    list.innerHTML = shown.map(c=>{
       const day = dayLabel(c.updatedAt), head = day !== lastDay ? `<div class="rico-hist-day">${esc(day)}</div>` : '';
       lastDay = day;
       return `${head}<button type="button" class="rico-hist-open${c.id === rico.chatId || c.id === rico.viewedId ? ' on' : ''}" data-hist-open="${esc(c.id)}">${chatOwnerMark(c)}<span class="rico-hist-title" dir="auto">${esc(c.title || t('ricoUntitled'))}</span><small>${esc(accountLabel(c.account || state.account))} · ${esc(formatIraqDateTime(c.updatedAt,{hour:'numeric',minute:'2-digit'}))}</small></button>`;
