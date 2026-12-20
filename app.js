@@ -1766,7 +1766,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeLangMenu(); 
    like the iPhone Home Screen (Rozh, 2026-11-04): the two pages sit side by side and slide together,
    nothing else. They finish on a soft spring (0.5 s, no bounce) that starts at the finger's own speed.
    Only a transform moves, so phones draw it on the GPU without lag. Sections inside Manage still fade. */
-const CARD = {settle:.5, turnAt:.35, flick:1.4, maxSpeed:5};
+const CARD = {settle:.33, turnAt:.35, flick:1.4, maxSpeed:5};
 const PAGE_EASE = 'cubic-bezier(.25,.1,.25,1)';
 let glide = null;
 function endGlide(){
@@ -1794,7 +1794,7 @@ const LIST_ROWS = '.item-row,.hist-card,.rec-card,.ad-tile-card,.list-row,.unit-
 function listsComeIn(content){
   if(reducedMotion()) return;
   [...content.querySelectorAll(LIST_ROWS)].slice(0, 12).forEach((row, i)=>{
-    row.animate?.([{opacity:0, transform:'translateY(10px)'}, {opacity:1, transform:'none'}], {duration:340, delay:60 + i * 28, easing:'cubic-bezier(.23,1,.32,1)', fill:'backwards'});
+    row.animate?.([{opacity:.6, transform:'translateY(5px)'}, {opacity:1, transform:'none'}], {duration:210, delay:Math.min(48, i * 8), easing:'cubic-bezier(.23,1,.32,1)', fill:'backwards'});
   });
 }
 /* A page's place when it sits off screens from the middle (0 in place, -1 one screen to the left). */
@@ -3072,10 +3072,10 @@ function switchOrderKind(kind){
   if(reducedMotion()) return true;
   const thumb = document.querySelector('.kind-thumb');
   const side = isRtl() ? -100 : 100, pos = k=>`translateX(${k === 'expense' ? side : 0}%)`;
-  thumb?.animate?.([{transform:pos(kind === 'expense' ? 'food' : 'expense')}, {transform:pos(kind)}], {duration:380, easing:'cubic-bezier(.32,.72,0,1)'});
+  thumb?.animate?.([{transform:pos(kind === 'expense' ? 'food' : 'expense')}, {transform:pos(kind)}], {duration:245, easing:'cubic-bezier(.32,.72,0,1)'});
   [...document.querySelectorAll(hero ? '.order-hero ~ *' : '.kind-switch-row ~ *')].slice(0, 6).forEach((el, n)=>el.animate?.(
-    [{opacity:0, transform:'translate3d(0,-18px,0)'}, {opacity:1, transform:'none'}],
-    {duration:420, delay:120 + n * 35, easing:'cubic-bezier(.23,1,.32,1)', fill:'backwards'}));
+    [{opacity:.45, transform:'translate3d(0,-6px,0)'}, {opacity:1, transform:'none'}],
+    {duration:230, delay:n * 9, easing:'cubic-bezier(.23,1,.32,1)', fill:'backwards'}));
   return true;
 }
 document.addEventListener('click', e=>{
@@ -4325,6 +4325,7 @@ function openSupplierModal(id){
       <div class="field"><label>${t('name')}</label><input id="mfName" data-clear="1" autocomplete="off" value="${esc(existing?.name||'')}"></div>
       <div class="field"><label>${t('phone')}</label><input id="mfPhone" data-clear="1" inputmode="tel" placeholder="07xxxxxxxxx" value="${esc(existing?.phone||'')}"></div>
       ${buysFieldHtml(existing ? supplierBuys(existing) : (state.view === 'order' && orderKind() === 'expense' ? 'expenses' : 'food'))}
+      ${canOpen('receipts') ? `<div class="field"><label for="mfStable">${esc(t('rrStable'))}</label>${rrPriceSelect(existing?.name || '', 'mfStable')}<small class="field-hint">${esc(t('rrStableHint'))}</small></div>` : ''}
       ${reminderFieldsHtml(existing?.reminder)}`,
     okLabel: t('save'),
     againLabel: existing ? null : t('saveAndAddAnother'),
@@ -4340,6 +4341,8 @@ function openSupplierModal(id){
       }
       const remDays = DAY_ORDER.filter(d=>rem.days.includes(d));
       const newRem = rem.on ? {enabled:true, time:rem.time, days:remDays} : null;
+      const stable = document.getElementById('mfStable');
+      if(stable && stable.value !== rrPriceDefault(existing?.name || '') && !await rrSavePriceDefault(name,stable.value)) return {error:t('saveFailed')};
       const newCode = reminderCode(newRem);
       const now = new Date().toISOString();
       const buys = readBuysField() || (existing ? supplierBuys(existing) : 'food');
@@ -5195,11 +5198,12 @@ function versionCmp(a, b){
   for(let i = 0; i < Math.max(pa.length, pb.length); i++){ const d = (+pa[i] || 0) - (+pb[i] || 0); if(d) return d; }
   return 0;
 }
+function renderRicoSettingsLink(){
+  return `<div class="form-card settings-rows"><button type="button" class="settings-link" id="ricoSettingsLink" aria-haspopup="dialog">${setIcon('ricoSheet')}<span>${esc(t('ricoSettings'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button></div>`;
+}
 function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
-  // Everyday choices first (notifications, ordering, sounds, look), then Rico the helper (Rozh), then
-  // help and privacy. Rico the chat assistant has his own settings in his tab.
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${typeof renderNotesSetting === 'function' ? `<div class="section-title">${esc(t('snSetGroup'))}</div><div class="form-card">${renderNotesSetting()}</div>` : ''}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderRicoReceiptSettings()}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderRicoSettingsLink()}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){
@@ -5225,8 +5229,7 @@ function openReportProblem(){
     }
   });
 }
-/* Privacy: Rico's AI permission (asked the first time Rico is used, and taken back here),
-   the privacy policy, and Sign Out at the very end, like the iPhone's Settings. */
+/* Privacy policy and Sign Out stay at the end of General Settings. */
 function renderPrivacySettings(){
   return `<div class="section-title">${esc(t('settingsPrivacy'))}</div><div class="form-card settings-rows">
     ${typeof renderPhoneRow === 'function' ? renderPhoneRow() : ''}
@@ -5300,7 +5303,8 @@ function bindAppearance(){
   });
 }
 function attachSettingsEvents(){
-  attachRicoReceiptSettings();
+  const ricoLink = document.getElementById('ricoSettingsLink');
+  if(ricoLink) ricoLink.onclick = openRicoSettings;
  const retry=document.getElementById('syncRetryBtn');
  if(retry) retry.onclick=async()=>{retry.disabled=true;await flushOutbox();await loadData();render();};
  const exp=document.getElementById('syncExportBtn');

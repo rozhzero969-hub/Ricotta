@@ -716,11 +716,18 @@ const server=http.createServer((req,res)=>{
     await y.page.evaluate(()=>goView('settings')); await settle(y.page);
     await featureBox('showLastQty').click();
     assert.deepEqual(await y.page.evaluate(()=>[...document.querySelectorAll('[data-feature]')].map(i=>i.dataset.feature+':'+i.checked)),
-      ['swipe:true','showLastQty:false','compactRows:false','soundQty:true','soundSent:true','soundRico:true','soundError:true','soundMilestone:true','soundUndo:true','simpleView:false','tables:false','kitchenMode:false'],'the defaults, in their sections (the chat Rico settings are in his tab)');
-    assert.deepEqual(await y.page.locator('.content .section-title').evaluateAll(els=>els.map(e=>e.textContent)),['Notifications','Notes','Ordering','Sounds','Look','Help','Privacy'],'settings are in sections (the chat Rico settings are in his tab)');
+      ['swipe:true','showLastQty:false','compactRows:false','soundQty:true','soundSent:true','soundError:true','soundMilestone:true','soundUndo:true','simpleView:false','tables:false','kitchenMode:false'],'the defaults, in their sections (the chat Rico settings are in his tab)');
+    assert.deepEqual(await y.page.locator('.content .section-title').evaluateAll(els=>els.map(e=>e.textContent)),['Notifications','Ordering','Sounds','Look','Help','Privacy'],'settings are in sections (the chat Rico settings are in his tab)');
     assert.equal(await y.page.locator('#reminderEnabled,#reminderTime').count(),0,'no daily reminder');
     assert.equal(await y.page.locator('#settingsSignOut').count(),1,'Sign Out is at the end of Settings');
-    assert.match(await y.page.locator('.settings-link').getAttribute('href'),/^privacy\.html#en$/,'Settings links to the privacy policy');
+    assert.match(await y.page.locator('a.settings-link').getAttribute('href'),/^privacy\.html#en$/,'Settings links to the privacy policy');
+    assert.equal(await y.page.locator('[data-sn-mode]').count(),0);
+    await y.page.locator('#ricoSettingsLink').click();
+    const prefs = y.page.locator('.rico-set-sheet:not(.out)');
+    assert.equal(await prefs.locator('[data-sn-mode]').count(),3);
+    assert.equal(await prefs.locator('#rrStop').count(),0);
+    await prefs.locator('[data-set-done]').click();
+    await settle(y.page);
     await snapshot(y.page,'phone-yunis.png');
     await y.ctx.close();
 

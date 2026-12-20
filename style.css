@@ -776,10 +776,10 @@ html.rtl .hist-day{letter-spacing:0}
    Forms are white cards. Questions and messages are the iPhone's alert: narrow, centred text,
    a bold title and round buttons side by side. */
 .modal-overlay{position:fixed;inset:auto 0;top:var(--vv-top,0px);height:var(--vv-height,100dvh);z-index:100;display:flex;align-items:center;justify-content:center;padding:12px 10px calc(10px + var(--safe-bottom));background:rgba(0,0,0,.25);animation:fadeIn 200ms ease both}
-.modal-box{position:relative;width:100%;max-width:440px;max-height:calc(var(--vv-height,100dvh) - 40px);overflow-y:auto;border-radius:28px;padding:22px 20px 20px;background:var(--surface);box-shadow:var(--float-shadow);animation:sheetIn 265ms cubic-bezier(.2,.8,.25,1) both;overscroll-behavior:contain}
+.modal-box{position:relative;width:100%;max-width:440px;max-height:calc(var(--vv-height,100dvh) - 40px);overflow-y:auto;border-radius:28px;padding:22px 20px 20px;background:var(--surface);box-shadow:var(--float-shadow);animation:sheetIn 205ms cubic-bezier(.2,.8,.25,1) both;overscroll-behavior:contain}
 @keyframes sheetIn{from{transform:translateY(14px) scale(.985);opacity:0}to{transform:none;opacity:1}}
-.modal-overlay.closing{pointer-events:none;animation:fadeOut 180ms ease forwards}
-.modal-overlay.closing .modal-box{animation:sheetOut 180ms var(--ease) forwards}
+.modal-overlay.closing{pointer-events:none;animation:fadeOut 150ms ease forwards}
+.modal-overlay.closing .modal-box{animation:sheetOut 150ms var(--ease) forwards}
 @keyframes sheetOut{to{transform:scale(.98);opacity:0}}
 .modal-msg{text-wrap:balance;font-size:1.0625rem;font-weight:400;color:var(--ink);line-height:1.4;margin-bottom:18px;overflow-wrap:anywhere}
 .modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding-top:6px}
@@ -1107,7 +1107,7 @@ select.sel-native{position:absolute!important;width:1px!important;height:1px!imp
 /* Sheets: the iPhone's sheet, floating just above the bottom edge with large round corners, the page dimmed behind. */
 .sel-sheet{position:fixed;inset:0;z-index:300;display:flex;align-items:flex-end;justify-content:center}
 .sel-scrim{position:absolute;inset:0;background:rgba(0,0,0,.25);animation:fadeIn 200ms ease both}
-.sel-panel{position:relative;width:calc(100% - 16px);max-width:520px;max-height:72vh;margin-bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;background:var(--surface);border-radius:34px;padding:8px 12px 14px;box-shadow:0 -4px 40px rgba(0,0,0,.12);animation:selUp 325ms cubic-bezier(.18,.85,.25,1) both}
+.sel-panel{position:relative;width:calc(100% - 16px);max-width:520px;max-height:72vh;margin-bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;background:var(--surface);border-radius:34px;padding:8px 12px 14px;box-shadow:0 -4px 40px rgba(0,0,0,.12);animation:selUp 255ms cubic-bezier(.18,.85,.25,1) both}
 .sel-grab{position:relative;width:36px;height:5px;border-radius:3px;background:rgba(var(--deep-rgb),.3);margin:2px auto 10px;touch-action:none}
 /* The handle's touch area spans the sheet's top, so it is easy to catch and pull down. */
 .sel-grab::before{content:"";position:absolute;inset:-14px -120px -10px}
@@ -2466,14 +2466,13 @@ html.dark .rico-pct.up{color:#FF6961}html.dark .rico-pct.down{color:#30D158}
   html.rico-mode .rico-hello .rico-bot{--size:48px}
   html.rico-mode .rico-hello h2{font-size:2rem}
 }
-.rico-set-sheet .sel-title{margin-bottom:14px}
-.rico-set-group{display:flex;flex-direction:column;margin-bottom:14px;padding:2px 12px;border-radius:14px;background:var(--surface-2)}
-.rico-set-row{min-height:52px;padding:8px 0}
+.rico-set-group{display:flex;flex-direction:column;margin-bottom:18px;overflow:hidden;border-radius:18px;background:var(--surface)}
+.rico-set-group>.rico-set-row{min-height:54px;padding:12px 16px;border-radius:0}
 .rico-set-group>.rico-set-row+.rico-set-row,.rico-style-opt+.rico-style-opt{border-top:.5px solid var(--line)}
 .rico-set-row span{display:flex;flex-direction:column;gap:2px}
 .rico-set-row small{font-size:.8125rem;line-height:1.35;color:var(--ink-soft)}
 .rico-set-label{margin:0 4px 6px;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
-.rico-style-opt{display:flex;align-items:center;justify-content:space-between;min-height:46px;cursor:pointer;font-size:.9375rem}
+.rico-style-opt{padding:0 16px;display:flex;align-items:center;justify-content:space-between;min-height:46px;cursor:pointer;font-size:.9375rem}
 .rico-style-opt input{order:2;appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 .rico-style-opt input:checked{box-shadow:inset 0 0 0 5.5px var(--accent-strong)}
 /* Admin › Devices (2026-11-14): one calm card per device. What it is and whose on top with its status,
@@ -2858,7 +2857,7 @@ html.dark .help-pop{box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 .5px rgba
 .settings-page .set-head{align-items:center}
 .settings-page .form-card:not(.rs-card):not(.settings-rows){padding-block:6px}
 .settings-page .form-card:not(.rs-card)>.check-row,.settings-page .form-card:not(.rs-card)>.dark-row{position:relative;margin:0;min-height:52px;padding:10px 0}
-.settings-page .form-card:not(.rs-card)>:is(.check-row,.dark-row)+:is(.check-row,.dark-row)::before{content:'';position:absolute;top:0;inset-inline:42px 0;border-top:.5px solid var(--line)}
+.settings-page .form-card:not(.rs-card)>:is(.check-row,.dark-row)+:is(.check-row,.dark-row)::before{content:'';position:absolute;top:0;inset-inline:58px 16px;border-top:.5px solid var(--line)}
 .settings-page .form-card:not(.rs-card)>.dark-row{padding-bottom:12px}
 /* The name with its small "i" right after it, on the same line (the row's spans are flex columns). */
 .preference-row .set-title,.set-title{display:block}
@@ -5671,14 +5670,14 @@ html .rico-intro.q-intro .q-mark::before{background:radial-gradient(circle,rgba(
 html .rico-intro.q-intro .q-mark .gspark{width:48px;height:48px}
 html .rico-intro.q-enter .q-mark .gspark{animation:q-mark-in .7s var(--q-spring) both}
 html .rico-intro.q-intro .rico-hello h2.q-hi{display:block!important;background:none;color:var(--ink);-webkit-background-clip:border-box;background-clip:border-box;font-size:clamp(1.6rem,5.2vw,2.3rem);font-weight:600;letter-spacing:-.025em}
-html .rico-intro.q-enter .rico-hello h2.q-hi{animation:q-rise .55s var(--ease-out) .05s both}
+html .rico-intro.q-enter .rico-hello h2.q-hi{animation:q-rise .28s var(--ease-out) 0s both}
 .q-sub{margin:0;color:var(--ink-soft);font-size:1rem}
-.q-enter .q-sub{animation:q-rise .55s var(--ease-out) .12s both}
+.q-enter .q-sub{animation:q-rise .28s var(--ease-out) .03s both}
 .q-wrap{order:2;width:100%;max-width:640px;margin:4px auto 6px}
 .q-list{list-style:none;margin:0;padding:6px;border-radius:22px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px -18px rgba(0,0,0,.18)}
 html.dark .q-list{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .q-row{display:grid;grid-template-columns:36px 1fr auto auto;align-items:center;gap:12px;padding:10px 10px;border-radius:16px}
-.q-enter .q-row{animation:q-rise .5s var(--ease-out) both;animation-delay:calc(.16s + var(--i,0) * 60ms)}
+.q-enter .q-row{animation:q-rise .24s var(--ease-out) both;animation-delay:min(85ms,calc(40ms + var(--i,0) * 12ms))}
 .q-row+.q-row{box-shadow:0 -.5px 0 var(--line)}
 .q-ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--fill);color:var(--ink-soft)}
 .q-ic svg{width:18px;height:18px}
@@ -6266,7 +6265,7 @@ html.dark .sel-sheet.acct-pop .sel-scrim{background:rgba(0,0,0,.4)}
 .sel-sheet.acct-pop .sel-grab{display:none}
 .sel-sheet.acct-pop .sheet-group:last-child{margin-bottom:0}
 .sel-sheet.acct-pop .sel-panel>.account-head,.sel-sheet.acct-pop .sheet-group>.sheet-row,.sel-sheet.acct-pop .sel-panel>.sheet-group:last-child{
-  animation:acctRow .34s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0) * 35ms + 60ms)}
+  animation:acctRow .22s cubic-bezier(.32,.72,0,1) both;animation-delay:min(65ms,calc(var(--i,0) * 10ms))}
 .sel-sheet.acct-pop .sel-panel>.sheet-group:last-child>.sheet-row{animation:none}
 @keyframes acctDrop{from{opacity:0;transform:translateY(-14px) scale(.96)}}
 @keyframes acctRow{from{opacity:0;transform:translateY(-6px)}}
@@ -6447,8 +6446,8 @@ html.dark #app .g-corner{background:none}
    Opening upward it rises from the button instead, the row nearest the button first. */
 .rico-tools-menu.rico-plus-menu{animation:rpmDrop .38s cubic-bezier(.32,.72,0,1) both}
 .rico-tools-menu.rico-plus-menu:not(.down){animation-name:rpmRise}
-.rico-plus-menu.rpm-enter .rico-tools-list>*{animation:rpmRow .34s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0) * 35ms + 60ms)}
-.rico-plus-menu.rpm-enter:not(.down) .rico-tools-list>*{animation-name:rpmRowUp;animation-delay:calc((var(--n,1) - var(--i,0) - 1) * 35ms + 60ms)}
+.rico-plus-menu.rpm-enter .rico-tools-list>*{animation:rpmRow .22s cubic-bezier(.32,.72,0,1) both;animation-delay:min(65ms,calc(var(--i,0) * 10ms))}
+.rico-plus-menu.rpm-enter:not(.down) .rico-tools-list>*{animation-name:rpmRowUp;animation-delay:min(65ms,calc((var(--n,1) - var(--i,0) - 1) * 10ms))}
 @keyframes rpmDrop{from{opacity:0;transform:translateY(-14px) scale(.96)}}
 @keyframes rpmRise{from{opacity:0;transform:translateY(14px) scale(.96)}}
 @keyframes rpmRow{from{opacity:0;transform:translateY(-6px)}}
@@ -6651,23 +6650,47 @@ html #app .rico-page.temp .q-mark::before,html #app .rico-page.temp .g-hero::bef
 .rico-mini.phone{border-radius:24px;border:1px solid var(--line);padding-bottom:0}
 .rico-mini.phone textarea{font-size:16px}
 .rico-mini .rm-thread{overscroll-behavior:contain}
-.chat-filter{margin:4px 4px 8px;border-top:1px solid var(--line);padding-top:6px;color:var(--ink)}
-.chat-filter summary,.chat-people button{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 10px;cursor:pointer;border-radius:14px}
-.chat-filter summary{list-style:none;font-size:.8125rem;font-weight:600;color:var(--ink-soft)}
-.chat-filter summary::-webkit-details-marker{display:none}
-.chat-filter bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-filter summary bdi{margin-inline-start:auto;color:var(--accent)}
-.chat-filter summary i{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .18s}
-.chat-filter[open] summary i{transform:rotate(225deg)}
-.chat-people{padding:4px;border-radius:18px;background:var(--surface);box-shadow:0 1px 4px #0001;max-height:36dvh;overflow:auto;overscroll-behavior:contain}
-.chat-people button{border:0;width:100%;background:none;color:inherit;font:inherit;font-size:.875rem}
-.chat-people button[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--ink) 6%,transparent);font-weight:600}
-.chat-people button>svg{width:16px;height:16px;margin-inline-start:auto}
+/* Rico preferences share a single scrolling area below the fixed header. */
+.sel-sheet.rico-set-sheet .sel-panel{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;overflow:hidden;background:var(--bg)}
+.rico-set-sheet .sel-grab{display:none}
+.rico-settings-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) max(16px,calc((100% - 960px)/2)) 8px;border-bottom:1px solid var(--line)}
+.rico-settings-bar h1{font-size:1.25rem;margin:0;letter-spacing:-.025em}
+.rico-settings-bar button{font:600 1rem var(--font);border:0;background:transparent;color:var(--accent);min-height:44px;cursor:pointer}
+.rico-settings-body{overflow:auto;overscroll-behavior:contain;flex:1;padding:24px max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.rico-settings-grid{display:grid;grid-template-columns:minmax(0,1fr);max-width:640px;margin:auto;gap:8px 24px}
+@media(min-width:840px){
+  .rico-settings-grid:has([data-set-people]){grid-template-columns:repeat(2,minmax(0,1fr));max-width:960px}
+}
+.rico-helper-settings{grid-column:1/-1}
+.rico-helper-settings:empty{display:none}
+.rico-set-group .sn-set-row{margin:0;padding:14px 16px;gap:14px}
+.sn-set-row .pill-seg{flex:auto;flex-wrap:wrap}
+.sn-set-row .pill-seg-btn{flex:auto}
+.chat-people button{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;cursor:pointer;border:0;width:100%;background:none;color:inherit;font:inherit;font-size:.9375rem;text-align:start;overflow-wrap:anywhere}
+.chat-people button[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
+.chat-people button>svg{width:18px;height:18px;margin-inline-start:auto;opacity:0;transform:scale(.45)}
+.chat-people button[aria-pressed=true]>svg{opacity:1;transform:scale(1)}
+.chat-face svg{width:16px;height:16px}
+@media(prefers-reduced-motion:no-preference){
+  .chat-people button{transition:background-color .2s,color .2s}
+  .chat-people button>svg{transition:opacity .16s,transform .3s cubic-bezier(.2,1.6,.35,1)}
+}
 .chat-face{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--fill);overflow:hidden;font-weight:600;font-size:.75rem}
 .chat-face img{width:100%;height:100%;object-fit:cover}
-@media(hover:hover){.chat-filter summary:hover,.chat-people button:hover{background:var(--fill)}}
-@media(prefers-reduced-motion:no-preference){.chat-filter[open] .chat-people{animation:fadeIn .18s ease both}}
-@media(prefers-reduced-motion:reduce){.rico-mini,.chat-filter summary i{transition:none}}
+@media(prefers-reduced-motion:reduce){.rico-mini{transition:none}}
+
+/* Put the gutters inside each interactive row so its entire area responds. */
+.form-card.settings-rows{padding:0}
+.settings-page .form-card:not(.rs-card):has(>:is(.check-row,.dark-row)),.form-card.ad-switches{padding:0;overflow:hidden}
+.settings-page .form-card:not(.rs-card)>:is(.check-row,.dark-row),.ad-switches>.check-row{padding-inline:16px}
+.settings-page .form-card:not(.rs-card)>:is(.check-row,.dark-row):first-child,.ad-switches>.check-row:first-child{padding-top:16px}
+.settings-page .form-card:not(.rs-card)>:is(.check-row,.dark-row):last-child,.ad-switches>.check-row:last-child{padding-bottom:16px}
+.rs-card{overflow:hidden}
+.rs-card>.rs-switch{margin-inline:-16px;padding-inline:16px}
+@media(hover:hover){
+  :is(.rico-style-opt,.chat-people button,.settings-link,.preference-row,.ad-switches>.check-row,.dark-row):hover{background-color:var(--fill)}
+}
+.rico-set-group :focus-visible{outline-offset:-3px}
 
 /* One alignment for menu icons, tool selections and sent messages. */
 #app .rico-tools-menu.rico-plus-menu{width:min(354px,calc(100vw - 16px))!important;padding:6px;border-radius:22px}
@@ -7915,7 +7938,7 @@ html.dark .sel-sheet.ck-sheet .sel-scrim{background:rgba(0,0,0,.45)}
 .ck-sheet .ck-foot small{flex-basis:100%;text-align:end;color:var(--ink-soft);font-size:.8125rem}
 .ck-sheet.ck-plain .ck-foot small{flex-basis:auto;font-size:.9375rem}
 /* Lines arrive one by one when the window opens, like the account menu's rows (not again after an edit). */
-.ck-sheet:not(.ck-ready) .ck-row{animation:acctRow .34s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0) * 30ms + 60ms)}
+.ck-sheet:not(.ck-ready) .ck-row{animation:acctRow .22s cubic-bezier(.32,.72,0,1) both;animation-delay:min(65ms,calc(var(--i,0) * 10ms))}
 .ck-sheet.ck-up:not(.ck-ready) .ck-row{animation-name:ckRowUp}
 /* Phones: the name on its own line, the amount, price and total under it. */
 @media (max-width:699px){
@@ -8091,7 +8114,7 @@ html .ro-lines li b{font-size:.875rem;padding:2px 9px;border-radius:999px;backgr
 html .ro-why{margin-top:10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
 html .ro-why span{display:flex;align-items:center;gap:6px}
 html .ro-why .gspark{width:14px;height:14px}
-.ro-row.opening .ro-lines li,.ro-row.opening .ro-why{animation:roDrop .42s cubic-bezier(.32,.72,0,1) both;animation-delay:calc(var(--i,0) * 28ms + 60ms)}
+.ro-row.opening .ro-lines li,.ro-row.opening .ro-why{animation:roDrop .23s cubic-bezier(.32,.72,0,1) both;animation-delay:min(65ms,calc(var(--i,0) * 10ms))}
 @keyframes roDrop{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.ro-row.opening .ro-lines li,.ro-row.opening .ro-why{animation:none}html .ro-row{transition:none}}
 @media (max-width:699px){
@@ -8753,3 +8776,14 @@ html .item-row.pinned::after{display:none}
 .content.carding>.page-heading,.page-ghost>.content>.page-heading{will-change:transform}
 /* Each title stays inside its own page while it trails behind. */
 .content.carding,.page-ghost>.content{overflow-x:clip}
+
+.rr-stable details{font-size:.8125rem;color:var(--ink-soft);min-width:0}
+.rr-stable summary{cursor:pointer;padding-block:5px}
+.rr-stable details>div{display:grid;gap:6px;overflow-wrap:anywhere}
+.rr-stable details small{font-size:inherit;line-height:1.4}
+.rr-cost-box input.rr-filled{color:var(--accent);font-weight:600}
+@media(prefers-reduced-motion:no-preference){
+  html :is(.btn,.rr-choice,.pill-seg-btn,.navbtn,.icon-btn,.tab-pill,.sheet-row):not(:disabled):active{transition-duration:65ms;transition-delay:0s}
+  .rr-stable details[open]>div{animation:rrSoftIn 190ms ease-out}
+  @keyframes rrSoftIn{from{opacity:.3;transform:translateY(-4px)}}
+}
