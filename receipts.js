@@ -1482,7 +1482,7 @@ function rrSaveDraft(r){
     // Typing that goes on while this save is on its way keeps the draft unsaved on this device.
     const edits = r.edits || 0;
     const body = {supplier:r.supplier || null, invoice:r.invoice || null, zone:r.zone, currency:r.currency, rate:Number.isFinite(r.rate) ? r.rate : null,
-      delivery:Number.isFinite(r.delivery) ? r.delivery : null, lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, cost:Number.isFinite(l.cost) ? l.cost : null, ...(l.stableCost != null ? {stableCost:l.stableCost} : {})}))};
+      delivery:Number.isFinite(r.delivery) ? r.delivery : null, lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, cost:Number.isFinite(l.cost) ? l.cost : null, stableCost:l.stableCost ?? undefined}))};
     const res = await api('receipts/' + r.id, {method:'PUT', body, quiet:true});
     if(gen !== rr.gen || res.stale) return false;
     if(res.ok && res.data?.id){
