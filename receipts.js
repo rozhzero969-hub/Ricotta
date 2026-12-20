@@ -82,6 +82,7 @@ async function rrLoad(quiet = false){
     const mine = rr.data?.receipts || [];
     const asked = rr.data?.stable;   // prices fetched for a supplier off the list stay until reload
     rr.data = rrClone(full);
+    rrStableList();
     if(asked) rr.data.stable = {...asked, ...rr.data.stable};
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
     const previousPhotos = new Map(mine.map(x=>[x.id, x.paperAt]));
@@ -1288,7 +1289,12 @@ const rrQaDetailsSum = r=> `<b dir="auto">${esc(r.supplier || '')}</b><span clas
 /* Stable prices (Rozh, 2026-12-20): suppliers whose prices stay the same, like the bakeries, are
    chosen once in Manage > Suppliers, for everyone. Their receipts start with the switch on, others off;
    the switch on a receipt changes only that receipt. */
-const rrStableList = ()=>rr.data?.helper?.stableSuppliers || [];
+// Kept when a shorter helper status (Rico's signals) replaces the full one.
+const rrStableList = ()=>{
+  const l = rr.data?.helper?.stableSuppliers;
+  if(Array.isArray(l)) rr.stableList = l;
+  return rr.stableList || [];
+};
 function rrStableOn(r){
   if(typeof r.stableOn === 'boolean') return r.stableOn;
   return !!r.supplier && rrStableList().includes(r.supplier);
