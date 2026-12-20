@@ -9,7 +9,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  for(const sql of migrations) await db.exec(sql);
  const q=async(sql)=> (await db.query(sql)).rows;
  const stable=async()=> (await q('select app_internal_rr_stable_prices() as prices'))[0].prices;
- await db.exec(`insert into app_rr_invoices(id,supplier_name,entry_date,lines) select 'bread'||n,'Bakery',current_date-n,'[{"item":"Bun","unit":"piece","qty":5,"unit_cost":400}]' from unnest(array[0,10,20]) n`);
+ await db.exec(`insert into app_rr_invoices(id,supplier_name,status,entry_date,lines) select 'bread'||n,'Bakery','pending',current_date-n,'[{"item":"Bun","unit":"piece","qty":5,"unit_cost":400}]' from unnest(array[0,10,20]) n`);
  assert.equal((await stable()).Bakery.automatic,false);
  await db.exec("update app_rr_invoices set entry_date=current_date-35 where id='bread20'");
  assert.deepEqual((await stable()).Bakery,{automatic:true,prices:[['Bun','piece','IQD',400]]});

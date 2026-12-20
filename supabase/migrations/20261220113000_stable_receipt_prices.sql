@@ -42,8 +42,10 @@ end $$;
 revoke all on function public.app_internal_rr_record_prices() from public,anon,authenticated;
 create trigger rr_saved_cost after insert or update on public.app_rr_receipts
   for each row when (new.status='saved') execute function public.app_internal_rr_record_prices();
+-- The restaurant labels imported invoices 'pending' even after payment.
+-- These are persisted purchases, distinct from unsubmitted app drafts.
 create trigger rr_invoice_cost after insert or update on public.app_rr_invoices
-  for each row when (lower(new.status) not in ('draft','cancelled','canceled','void','rejected','pending')) execute function public.app_internal_rr_record_prices();
+  for each row when (lower(new.status) not in ('draft','cancelled','canceled','void','rejected')) execute function public.app_internal_rr_record_prices();
 
 -- Keep each old IQD price even when the reader replaces its last-known record.
 -- Older USD costs have already been converted and cannot establish a USD price.
@@ -58,7 +60,7 @@ begin
   for r in select * from public.app_rr_receipts where status='saved' loop
     perform public.app_internal_rr_note_prices(r.supplier,r.currency,(r.saved_at at time zone 'Asia/Baghdad')::date,r.lines,'cost');
   end loop;
-  for r in select * from public.app_rr_invoices where lower(status) not in ('draft','cancelled','canceled','void','rejected','pending') loop
+  for r in select * from public.app_rr_invoices where lower(status) not in ('draft','cancelled','canceled','void','rejected') loop
     perform public.app_internal_rr_note_prices(r.supplier_name,r.currency,r.entry_date,r.lines,'unit_cost');
   end loop;
 end $$;
