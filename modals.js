@@ -340,6 +340,32 @@ function showChallenge(title, hint) {
 /* Popup form. onSubmit(again) returns {error}, {keepOpen:true, message},
    or a success value. Only explicit Save or Cancel dismisses a draft.
    okClass 'btn-danger' makes the main button red (a delete). */
+/* The Action Button (Rozh, 2026-12-21): the main button of a popup says what it is doing. "Save" becomes
+   "Saving" with a spinner, then "Saved" with a check that draws itself; the old text fades out fast, the new
+   one rises in, and the button's width follows on a spring so nothing jumps. */
+const AM_CHECK = `<svg class="am-check" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6" pathLength="1"/></svg>`;
+function amSwap(btn, label, icon = '') {
+  const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const from = btn.getBoundingClientRect().width;
+  // A button stretched by its row (two buttons side by side) keeps its width; only a button sized by its
+  // own text follows the new text.
+  const saved = btn.style.width;
+  btn.style.width = 'max-content';
+  const own = btn.getBoundingClientRect().width;
+  btn.style.width = saved;
+  const stretched = !btn.classList.contains('am-on') && from > own + 2 || btn.dataset.amStretched === '1';
+  btn.dataset.amStretched = stretched ? '1' : '';
+  btn.classList.add('am-on');
+  btn.innerHTML = `<span class="am-t">${esc(label)}</span>${icon ? `<span class="am-i">${icon}</span>` : ''}`;
+  if (still || !from || stretched) return;
+  btn.style.width = '';
+  const to = btn.getBoundingClientRect().width;
+  btn.style.width = from + 'px';
+  void btn.offsetWidth;
+  btn.style.width = to + 'px';
+  clearTimeout(btn._amT);
+  btn._amT = setTimeout(() => { btn.style.width = ''; }, 520);
+}
 function showFormModal(opts) {
   const dialog = createModal(ensureModalRoot(), `
     <div class="modal-overlay modal-overlay-top"><div class="modal-box modal-form">
@@ -376,10 +402,12 @@ function showFormModal(opts) {
     const controls = Array.from(box.querySelectorAll('button, input, select, textarea'));
     const disabled = controls.map(control => control.disabled);
     controls.forEach(control => { control.disabled = true; });
-    action.classList.add('is-busy');
+    const before = action.innerHTML, saveLike = action === ok && opts.okClass !== 'btn-danger';
+    if (saveLike) amSwap(action, (opts.okLabel || t('save')) === t('save') ? t('amSaving') : (opts.okLabel || t('save')), '<span class="am-spin" aria-hidden="true"></span>');
+    else action.classList.add('is-busy');
     action.setAttribute('aria-busy', 'true');
     box.querySelector('.modal-body').setAttribute('aria-busy', 'true');
-    setStatus(t('loading'), 'pending');
+    if (!saveLike) setStatus(t('loading'), 'pending');
     let result;
     try { result = await opts.onSubmit(!!again); }
     catch (error) {
@@ -392,8 +420,10 @@ function showFormModal(opts) {
     controls.forEach((control, index) => { control.disabled = disabled[index]; });
     action.classList.remove('is-busy');
     action.removeAttribute('aria-busy');
+    const ended = result => { if (saveLike && (!result || result.error || result.keepOpen)) { action.innerHTML = before; action.classList.remove('am-on'); action.style.width = ''; delete action.dataset.amStretched; } };
     box.querySelector('.modal-body').removeAttribute('aria-busy');
     result = result || {};
+    ended(result);
     if (result.error) {
       setStatus(result.error, 'error');
       dialog.focus(status);
@@ -408,9 +438,14 @@ function showFormModal(opts) {
     // Saved: the button turns into a check for a moment, then the popup closes.
     if (!reducedMotion()) {
       busy = true;
-      action.classList.add('is-done');
-      action.innerHTML = `${ICON_CHECK}<span class="sr-only">${esc(t('done'))}</span>`;
-      await new Promise(done => setTimeout(done, 420));
+      if (saveLike) {
+        amSwap(action, (opts.okLabel || t('save')) === t('save') ? t('amSaved') : t('done'), AM_CHECK);
+        await new Promise(done => setTimeout(done, 700));
+      } else {
+        action.classList.add('is-done');
+        action.innerHTML = `${ICON_CHECK}<span class="sr-only">${esc(t('done'))}</span>`;
+        await new Promise(done => setTimeout(done, 420));
+      }
       busy = false;
     }
     close();
@@ -506,4 +541,126 @@ function attachSheetDrag(wrap, close){
   };
   panel.addEventListener('pointerup', end);
   panel.addEventListener('pointercancel', end);
+}
+
+/* ---------- Split button (Rozh's Notion idea "Split Button", 2026-12-21) ----------
+   The main action, a thin divider, and an arrow that opens a short menu of the other things you can do
+   there. The menu's rows slide in one after another; a red row (discard, delete) always comes last. When
+   the main label changes, the letters both words share stay put and only the new ones rise in. */
+const SB_CHEVRON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function splitBtnHtml({id, mainId, label, icon = '', disabled = false, attrs = '', moreLabel}){
+  return `<div class="sb" id="${id}"><button type="button" class="btn btn-primary sb-main" id="${mainId}" ${disabled ? 'disabled' : ''} ${attrs}>${icon}<span class="sb-label">${esc(label)}</span></button><button type="button" class="btn btn-primary sb-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(moreLabel || t('sbMore'))}">${SB_CHEVRON}</button></div>`;
+}
+/* items: [{label, icon, run, danger, hidden}] */
+function attachSplitBtn(id, items){
+  const box = document.getElementById(id), more = box?.querySelector('.sb-more');
+  if(!more) return;
+  more.onclick = e=>{ e.stopPropagation(); sbOpen(box, more, items.filter(x=>x && !x.hidden)); };
+  more.onkeydown = e=>{ if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); more.click(); } };
+}
+function sbOpen(box, more, items){
+  const open = document.querySelector('.sb-menu');
+  if(open){ open._close?.(); if(open._for === more) return; }
+  if(!items.length) return;
+  const rows = [...items.filter(x=>!x.danger), ...items.filter(x=>x.danger)];
+  const menu = document.createElement('div');
+  menu.className = 'sb-menu'; menu.setAttribute('role', 'menu'); menu._for = more;
+  menu.innerHTML = rows.map((x, i)=>`${x.danger && i && !rows[i - 1].danger ? '<hr aria-hidden="true">' : ''}<button type="button" role="menuitem" class="sb-row${x.danger ? ' danger' : ''}" style="--i:${i}" data-i="${i}">${x.icon || ''}<span>${esc(x.label)}</span></button>`).join('');
+  document.body.appendChild(menu);
+  const r = box.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+  const rtl = document.documentElement.dir === 'rtl';
+  let left = rtl ? r.left : r.right - mw;
+  left = Math.max(8, Math.min(left, innerWidth - mw - 8));
+  const below = r.bottom + 8 + mh < innerHeight - 8;
+  menu.style.left = left + 'px';
+  menu.style.top = (below ? r.bottom + 8 : r.top - 8 - mh) + 'px';
+  menu.style.transformOrigin = `${rtl ? 'left' : 'right'} ${below ? 'top' : 'bottom'}`;
+  more.setAttribute('aria-expanded', 'true'); box.classList.add('open');
+  const close = (focus = true)=>{
+    if(!menu.isConnected) return;
+    more.setAttribute('aria-expanded', 'false'); box.classList.remove('open');
+    document.removeEventListener('pointerdown', outside, true); removeEventListener('resize', closeNow); scrollBox?.()?.removeEventListener?.('scroll', closeNow);
+    menu.classList.add('out');
+    setTimeout(()=>menu.remove(), 160);
+    if(focus) more.focus({preventScroll:true});
+  };
+  const closeNow = ()=>close(false);
+  const outside = e=>{ if(!menu.contains(e.target) && !more.contains(e.target)) close(false); };
+  menu._close = close;
+  document.addEventListener('pointerdown', outside, true); addEventListener('resize', closeNow); scrollBox?.()?.addEventListener?.('scroll', closeNow, {passive:true});
+  const btns = [...menu.querySelectorAll('.sb-row')];
+  btns.forEach(b=>b.onclick = ()=>{ const x = rows[Number(b.dataset.i)]; close(false); x.run?.(more); });
+  menu.onkeydown = e=>{
+    const k = btns.indexOf(document.activeElement);
+    if(e.key === 'Escape'){ e.preventDefault(); close(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); btns[(k + 1) % btns.length].focus(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); btns[(k - 1 + btns.length) % btns.length].focus(); }
+    else if(e.key === 'Home'){ e.preventDefault(); btns[0].focus(); }
+    else if(e.key === 'End'){ e.preventDefault(); btns.at(-1).focus(); }
+    else if(e.key === 'Tab') close(false);
+  };
+  btns[0].focus({preventScroll:true});
+}
+/* "Send" becomes "Sending": the shared letters stay, the new ones rise in from a soft blur one by one, and
+   the button's width follows on a spring. */
+function splitMorph(btn, text){
+  const label = btn?.querySelector('.sb-label');
+  if(!label || label.textContent === text) return;
+  const from = btn.getBoundingClientRect().width, old = [...label.textContent], next = [...text];
+  let same = 0; while(same < old.length && same < next.length && old[same] === next[same]) same++;
+  label.innerHTML = next.map((ch, i)=>i < same ? esc(ch) : `<span class="sb-ch" style="--d:${(i - same) * 28}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
+  label.setAttribute('aria-label', text);
+  if(reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  btn.style.width = '';
+  const to = btn.getBoundingClientRect().width;
+  btn.style.width = from + 'px'; void btn.offsetWidth;
+  btn.classList.add('sb-grow'); btn.style.width = to + 'px';
+  setTimeout(()=>{ btn.style.width = ''; btn.classList.remove('sb-grow'); }, 520);
+}
+
+/* Live number ticker (Rozh's video, 2026-12-21): when a number changes, only the digits that changed roll,
+   up when it grew and down when it fell, the right-most first, and the number flashes green or red once.
+   A number seen for the first time counts in from zeros. Plain text again once it settles. */
+const TK_DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9]/;
+const tkZero = c=>c >= '\u06F0' ? '\u06F0' : c >= '\u0660' ? '\u0660' : '0';
+const tkValue = s=>parseFloat(String(s).replace(/[\u0660-\u0669]/g, c=>c.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, c=>c.charCodeAt(0) - 0x6F0).replace(/[^\d.-]/g, '')) || 0;
+function tickNumber(el, from, to, dir){
+  if(!el) return;
+  to = String(to);
+  if(from == null || !TK_DIGIT.test(String(from))) from = to.replace(/./g, c=>TK_DIGIT.test(c) ? tkZero(c) : c);
+  from = String(from);
+  const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(from === to || still || !el.animate || !TK_DIGIT.test(to)){ el.textContent = to; return; }
+  const up = dir ? dir !== 'down' : tkValue(to) >= tkValue(from);
+  const f = from.length >= to.length ? from.slice(-to.length) : from.padStart(to.length, ' ');
+  el.textContent = '';
+  el.classList.add('tk-on');
+  const cols = [];
+  [...to].forEach((c, i)=>{
+    const o = f[i];
+    if(o === c || !TK_DIGIT.test(c)){ const s = document.createElement('span'); s.textContent = c; el.appendChild(s); return; }
+    const col = document.createElement('span'); col.className = 'tk-c'; col.setAttribute('aria-hidden', 'true');
+    const strip = document.createElement('span'); strip.className = 'tk-s';
+    const a = TK_DIGIT.test(o || '') ? o : '';
+    for(const d of up ? [a || '\u00A0', c] : [c, a || '\u00A0']){ const x = document.createElement('span'); x.textContent = d; strip.appendChild(x); }
+    col.appendChild(strip); el.appendChild(col); cols.push(strip);
+  });
+  const n = cols.length;
+  let end = 0;
+  cols.forEach((s, k)=>{
+    const delay = (n - 1 - k) * 45, dur = 620;
+    end = Math.max(end, delay + dur);
+    s.animate(up ? [{transform:'translateY(0)'}, {transform:'translateY(-50%)'}] : [{transform:'translateY(-50%)'}, {transform:'translateY(0)'}],
+      {duration:dur, delay, easing:'cubic-bezier(.2,1.25,.35,1)', fill:'both'});
+  });
+  el.animate([{color:up ? '#1FA35C' : '#E5484D'}, {color:up ? '#1FA35C' : '#E5484D', offset:.55}, {}], {duration:end + 500, easing:'ease-out'});
+  clearTimeout(el._tk);
+  el._tk = setTimeout(()=>{ el.textContent = to; el.classList.remove('tk-on'); }, end + 60);
+}
+/* Admin and other lists mark a changed number with data-roll-from; this rolls every one on the page. */
+function rollPending(){
+  requestAnimationFrame(()=>document.querySelectorAll('[data-roll-from]').forEach(el=>{
+    const from = el.dataset.rollFrom; el.removeAttribute('data-roll-from');
+    tickNumber(el, from === '' ? null : from, el.textContent.trim());
+  }));
 }

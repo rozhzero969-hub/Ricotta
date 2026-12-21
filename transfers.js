@@ -1122,8 +1122,8 @@ function renderTransferEdit(){
       <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>`}
     <div class="rr-sum">
       <button type="button" class="rr-sum-total" id="tfCheck" title="${esc(t('tfCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small><i class="rr-sum-go" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></button>
-      <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
-        <button type="button" class="btn btn-primary" id="tfSend" ${ready && !asking ? '' : 'disabled'}>${ICON_CHECK}<span>${esc(featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'))}</span></button></div>
+      <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard" hidden>${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
+        ${splitBtnHtml({id:'tfSendSplit', mainId:'tfSend', label:featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'), icon:ICON_CHECK, disabled:!(ready && !asking)})}</div>
     </div>
     `}
     ${tfBelow()}
@@ -1341,13 +1341,18 @@ function attachTransferEdit(){
     document.getElementById('tfYest')?.focus({preventScroll:true});
   };
   document.getElementById('tfDiscard').onclick = async ()=>{
-    if(!tfIsEmpty(r) && !await showConfirm(esc(t('tfDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.getElementById('tfDiscard')})) return;
+    if(!tfIsEmpty(r) && !await showConfirm(esc(t('tfDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.querySelector('#tfSendSplit .sb-more') || document.getElementById('tfDiscard')})) return;
     clearTimeout(tf.saveTimer);
     if(r.version) await api('transfers/' + r.id, {method:'DELETE'});
     tf.data.transfers = tf.data.transfers.filter(x=>x.id !== r.id); tfKeep();
     tfNewDraft(null, true, tf.smartMode ? {to:r.to} : null);
   };
-  document.getElementById('tfSend').onclick = ()=>tfSend(r);
+  document.getElementById('tfSend').onclick = e=>{ if(!featureOn('tfAuto')) splitMorph(e.currentTarget, t('sbSending')); tfSend(r); };
+  // The arrow beside Send: check the list, and Discard in red at the end (Rozh's Split Button, 2026-12-21).
+  attachSplitBtn('tfSendSplit', [
+    {label:t('sbCheck'), icon:ICON_SHEET, hidden:!r.lines.some(l=>l.item), run:()=>tfCheckOpen(r)},
+    {label:t('rrDiscard'), icon:ICON_DELETE, danger:true, run:()=>document.getElementById('tfDiscard')?.click()},
+  ]);
   if(rrQa()) qaBind(document.querySelector('.tf-edit'), box=>box.classList.contains('tf-route') ? !!(r.from && r.to && r.from !== r.to) : tfQaDone(r.lines[+box.dataset.line] || {}),
     box=>box.classList.contains('tf-route') ? tfQaRouteSum(r) : tfQaSum(r.lines[+box.dataset.line] || {}));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.

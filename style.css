@@ -8835,3 +8835,380 @@ html .item-card .sheet-chevron{flex:none;opacity:.5}
 html .form-card.stable-sup{max-width:none}
 @media (min-width:1100px){html .form-card.stable-sup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
 html .stable-hint{max-width:none}
+
+/* ===== PIN boxes, "Input OTP" look (Rozh, 2026-12-21) =====
+   Two groups of three with a dash between; a faint 0 waits in each empty box; the ring glides (a soft
+   spring) to the next box; a typed digit flips up into its box, then turns into a dot; a right PIN sweeps
+   green across the boxes with a small bounce. */
+.pin-boxes{grid-template-columns:repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr))}
+.pin-sep{align-self:center;justify-self:center;width:12px;height:2px;border-radius:2px;background:var(--ink-soft);opacity:.55}
+.pin-cursor{grid-column:auto;grid-row:auto;top:0;bottom:0;left:0;right:auto;width:var(--ring-w,0px);transform:translateX(var(--ring-x,0px));box-shadow:0 0 0 2.5px var(--l-accent)}
+.pin-cursor::before{content:none}
+.pin-box{position:relative;perspective:240px}
+.pin-box > *{grid-area:1 / 1}
+.pin-box b{font:600 1.5rem/1 var(--font);font-variant-numeric:tabular-nums;color:var(--ink);opacity:.16;transition:opacity 150ms ease-out var(--land,0ms)}
+.pin-box.filled b{opacity:0}
+.pin-box em{font:600 1.5rem/1 var(--font);font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink);opacity:0;transform-origin:center bottom;transition:opacity 180ms ease-out}
+.pin-box.digit em{opacity:1}
+.pin-box.filled.digit i{transform:scale(.3);background:transparent}
+.pin-boxes.ok .pin-cursor{opacity:0}
+.pin-boxes.ok .pin-box.filled i{background:#1FA35C}
+@media(prefers-reduced-motion:no-preference){
+  .pin-cursor{transition:transform 330ms cubic-bezier(.34,1.3,.5,1),width 330ms cubic-bezier(.34,1.3,.5,1),opacity 100ms ease}
+  .pin-box.digit em{animation:pinDigitIn 320ms cubic-bezier(.3,1.25,.5,1) var(--land,0ms) both}
+  .pin-boxes.ok .pin-box{animation:pinOk 440ms cubic-bezier(.3,1.3,.5,1) calc(var(--d,0) * 48ms) both}
+}
+.pin-box[data-i="1"]{--d:1}.pin-box[data-i="2"]{--d:2}.pin-box[data-i="3"]{--d:3}.pin-box[data-i="4"]{--d:4}.pin-box[data-i="5"]{--d:5}
+@keyframes pinDigitIn{from{opacity:0;transform:translateY(6px) rotateX(-35deg);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+@keyframes pinOk{0%{box-shadow:0 0 0 0 rgba(31,163,92,0)}45%{box-shadow:0 0 0 3px #1FA35C;transform:translateY(-3px) scale(1.05)}100%{box-shadow:0 0 0 2px #1FA35C;transform:none}}
+
+/* ===== Swap orders by QR code (Rozh, 2026-12-21) ===== */
+.qs-top{display:grid;place-items:center;width:38px;height:40px;padding:0;border:0;background:none;color:var(--ink);flex:none;border-radius:50%;cursor:pointer}
+.qs-top svg{width:21px;height:21px}
+@media (hover:hover){.qs-top:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}}
+.qs-sheet .sel-panel{padding:6px 20px calc(22px + env(safe-area-inset-bottom));max-width:420px}
+.qs-title{margin:6px 0 14px;text-align:center;font-size:1.0625rem;font-weight:700;color:var(--ink)}
+.qs-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px;margin:0 auto 18px;max-width:280px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.qs-seg i{position:absolute;top:3px;bottom:3px;inset-inline-start:3px;width:calc(50% - 3px);border-radius:999px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);transition:transform .38s cubic-bezier(.3,1.3,.5,1)}
+.qs-seg[data-on="scan"] i{transform:translateX(100%)}
+[dir="rtl"] .qs-seg[data-on="scan"] i{transform:translateX(-100%)}
+.qs-seg button{position:relative;z-index:1;height:32px;border:0;background:none;font:inherit;font-size:.875rem;font-weight:600;color:var(--ink-soft);border-radius:999px;cursor:pointer}
+.qs-seg button[aria-selected="true"]{color:var(--ink)}
+.qs-card{width:min(300px,100%);margin:0 auto;padding:16px;border-radius:28px;background:#1B1B1D;box-shadow:0 0 0 1px rgba(255,255,255,.07) inset,0 18px 40px -18px rgba(0,0,0,.55)}
+.qs-code{position:relative;aspect-ratio:1;width:100%}
+.qs-code canvas{display:block;touch-action:none;cursor:crosshair}
+.qs-logo{position:absolute;left:50%;top:50%;width:21%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;color:#fff;background:radial-gradient(circle at 35% 28%,#5FD38A,#1FA35C 55%,#0B7A47);box-shadow:0 2px 10px rgba(31,163,92,.45),inset 0 1px 0 rgba(255,255,255,.35);pointer-events:none}
+.qs-logo svg{width:52%;height:52%}
+.qs-code.dim canvas{opacity:.22;filter:blur(1.5px)}
+.qs-code.dim .qs-logo{opacity:.35}
+.qs-empty{position:absolute;inset:auto 8% 8% 8%;margin:0;text-align:center;font-size:.875rem;line-height:1.35;color:#EDEDEF}
+.qs-meta{min-height:1.3em;margin:14px 0 0;text-align:center;font-size:.8125rem;color:var(--ink-soft)}
+.qs-actions{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.qs-actions .btn{min-width:0;padding-inline:18px}
+.qs-cam{position:relative;width:min(300px,100%);aspect-ratio:1;margin:0 auto;border-radius:28px;overflow:hidden;background:#111}
+.qs-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.qs-frame{position:absolute;inset:16%;pointer-events:none}
+.qs-frame i{position:absolute;width:26px;height:26px;border:3px solid #fff;border-radius:2px;transition:border-color .2s,transform .3s cubic-bezier(.3,1.4,.5,1)}
+.qs-frame i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:12px}
+.qs-frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:12px}
+.qs-frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:12px}
+.qs-frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:12px}
+.qs-cam.got .qs-frame i{border-color:#5CE296}
+.qs-cam-msg{position:absolute;inset:auto 10px 12px;margin:0;text-align:center;font-size:.8125rem;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.qs-cam-msg:empty{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .qs-cam:not(.got) .qs-frame{animation:qsBreathe 2.2s ease-in-out infinite}
+  .qs-cam.got .qs-frame i{transform:scale(.86)}
+}
+@keyframes qsBreathe{50%{transform:scale(.96)}}
+.qs-seg i{background:#fff}
+html.dark .qs-seg{background:rgba(255,255,255,.08)}
+html.dark .qs-seg i{background:#48484C;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+html.dark .qs-card{box-shadow:0 0 0 1px rgba(255,255,255,.09) inset}
+
+/* Action Button: Save → Saving → Saved (Rozh, 2026-12-21) */
+.btn.am-on{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;overflow:hidden;transition:width .5s cubic-bezier(.3,1.25,.4,1)}
+.am-spin{display:block;width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:.75;animation:spin .7s linear infinite}
+.am-i{display:inline-grid;place-items:center}
+@media (prefers-reduced-motion:no-preference){
+  .am-t{animation:amText .22s cubic-bezier(.2,.8,.2,1) both}
+  .am-i{animation:amIcon .34s cubic-bezier(.3,1.5,.5,1) both}
+  .am-check path{stroke-dasharray:1;stroke-dashoffset:1;animation:amDraw .32s cubic-bezier(.2,.8,.2,1) .05s forwards}
+}
+@keyframes amText{from{opacity:0;transform:translateY(2px)}}
+@keyframes amIcon{from{opacity:0;transform:scale(.6);filter:blur(2px)}}
+@keyframes amDraw{to{stroke-dashoffset:0}}
+
+/* Rico: words fade in through green (Rozh, 2026-12-21) */
+.rico-text .rw{animation:ricoWord .65s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ricoWord{0%{opacity:0;color:#7FE8AE;filter:blur(3px)}35%{opacity:1;color:#2FB56B;filter:blur(0)}}
+@media (prefers-reduced-motion:reduce){.rico-text .rw{animation:none}}
+
+/* Rico thinking (Rozh, 2026-12-21): dot grid, shimmering line, steps fading up; then "Thought for 7s" */
+.rico-think{display:grid;gap:6px;padding:4px 2px 6px;max-width:520px}
+.rico-think-head{display:flex;align-items:center;gap:9px;font-size:.9375rem;font-weight:500}
+.rico-dotgrid{display:grid;grid-template-columns:repeat(3,3px);gap:2.5px;flex:none}
+.rico-dotgrid i{width:3px;height:3px;border-radius:50%;background:var(--ink-soft);opacity:.25;animation:ricoDot 1.4s ease-in-out infinite;animation-delay:calc(var(--k) * -155ms)}
+@keyframes ricoDot{0%,100%{opacity:.2}45%{opacity:1;background:#1FA35C}}
+.rico-shimmer{background:linear-gradient(90deg,var(--ink-soft) 0 38%,var(--ink) 50%,var(--ink-soft) 62% 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ricoShimmer 2s linear infinite}
+@keyframes ricoShimmer{from{background-position:100% 0}to{background-position:0 0}}
+[dir="rtl"] .rico-shimmer{animation-direction:reverse}
+.rico-think-log{display:grid;gap:4px;max-height:5.6em;overflow:hidden;font-size:.875rem;line-height:1.35;color:var(--ink-soft);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 55%);mask-image:linear-gradient(to bottom,transparent,#000 55%)}
+.rico-think-log p{margin:0}
+.rico-think-log p.new{animation:ricoLogUp .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ricoLogUp{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.rico-dotgrid i,.rico-shimmer,.rico-think-log p.new{animation:none}.rico-shimmer{color:var(--ink-soft);background:none}}
+.rico-thought summary{display:inline-flex;align-items:center;gap:4px;cursor:pointer;list-style:none;font-size:.9375rem;color:var(--ink-soft)}
+.rico-thought summary::-webkit-details-marker{display:none}
+.rico-thought summary b{font-weight:500;color:var(--ink)}
+.rico-thought summary svg{margin-inline-start:2px;transition:transform .25s cubic-bezier(.3,1.3,.5,1)}
+.rico-thought[open] summary svg{transform:rotate(180deg)}
+
+/* Tables in Rico's replies (Rozh's picked design, 2026-12-21) */
+.rico-table{margin:10px 0;border:1px solid rgba(var(--deep-rgb),.1);border-radius:16px;overflow-x:auto;background:var(--card,#fff);-webkit-overflow-scrolling:touch}
+html.dark .rico-table{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.04)}
+.rico-table table{width:100%;border-collapse:collapse;font-size:.875rem;line-height:1.35}
+.rico-table th,.rico-table td{padding:10px 12px;text-align:start;vertical-align:middle}
+.rico-table thead th{white-space:normal;min-width:4.5em}
+.rico-table .rt-n,.rt-name{white-space:nowrap}
+.rico-table thead th{font-size:.75rem;font-weight:600;color:var(--ink-soft);background:rgba(var(--deep-rgb),.035);border-bottom:1px solid rgba(var(--deep-rgb),.08)}
+html.dark .rico-table thead th{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+.rico-table tbody tr+tr>*{border-top:1px solid rgba(var(--deep-rgb),.07)}
+html.dark .rico-table tbody tr+tr>*{border-color:rgba(255,255,255,.07)}
+.rico-table tbody th{font-weight:600;color:var(--ink)}
+.rico-table .rt-c{text-align:center}
+.rico-table .rt-n{text-align:end;font-variant-numeric:tabular-nums}
+.rt-name{display:inline-flex;align-items:center;gap:10px}
+.rt-tile{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:.75rem;font-weight:700;color:var(--ink-soft);background:rgba(var(--deep-rgb),.06);box-shadow:inset 0 0 0 1px rgba(var(--deep-rgb),.06)}
+html.dark .rt-tile{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rt-yes{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:#1FA35C;color:#fff;vertical-align:middle}
+.rt-no{display:inline-block;width:12px;height:2px;border-radius:2px;background:var(--ink-soft);opacity:.45;vertical-align:middle}
+
+/* Split button (Rozh's Notion idea, 2026-12-21) */
+.sb{display:inline-flex;align-items:stretch;flex:none;border-radius:999px;isolation:isolate}
+.sb .btn{margin:0}
+.sb-main{border-start-end-radius:0!important;border-end-end-radius:0!important;padding-inline-end:14px}
+.sb-more{border-start-start-radius:0!important;border-end-start-radius:0!important;padding:0!important;width:42px;min-width:42px;justify-content:center;position:relative}
+.sb-more::before{content:'';position:absolute;inset-inline-start:0;top:28%;bottom:28%;width:1px;background:rgba(255,255,255,.32)}
+.sb-more svg{transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+.sb.open .sb-more svg{transform:rotate(180deg)}
+.sb-main.sb-grow{transition:width .5s cubic-bezier(.3,1.25,.4,1);overflow:hidden;white-space:nowrap}
+.sb-ch{display:inline-block;animation:sbCh .38s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
+@keyframes sbCh{from{opacity:0;transform:translateY(7px);filter:blur(4px)}}
+.sb-menu{position:fixed;z-index:3000;min-width:210px;max-width:min(300px,calc(100vw - 16px));padding:6px;border-radius:18px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 0 0 1px rgba(var(--deep-rgb),.08),0 12px 36px rgba(0,0,0,.16);animation:sbIn .22s cubic-bezier(.2,.9,.25,1.15) both}
+html.dark .sb-menu{background:rgba(38,38,42,.9);box-shadow:0 0 0 1px rgba(255,255,255,.09),0 14px 40px rgba(0,0,0,.5)}
+.sb-menu.out{animation:sbOut .15s ease-in forwards}
+@keyframes sbIn{from{opacity:0;transform:scale(.92) translateY(-4px)}}
+@keyframes sbOut{to{opacity:0;transform:scale(.96)}}
+.sb-menu hr{border:0;height:1px;margin:5px 8px;background:rgba(var(--deep-rgb),.08)}
+html.dark .sb-menu hr{background:rgba(255,255,255,.08)}
+.sb-row{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:.9375rem;font-weight:500;text-align:start;cursor:pointer;animation:sbRow .3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 35ms + 40ms)}
+.sb-row svg{width:18px;height:18px;flex:none;color:var(--ink-soft)}
+.sb-row:hover,.sb-row:focus-visible{background:rgba(var(--deep-rgb),.06);outline:none}
+html.dark .sb-row:hover,html.dark .sb-row:focus-visible{background:rgba(255,255,255,.08)}
+.sb-row.danger,.sb-row.danger svg{color:#E5484D}
+.sb-row.danger:hover,.sb-row.danger:focus-visible{background:rgba(229,72,77,.1)}
+@keyframes sbRow{from{opacity:0;transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.sb-menu,.sb-row,.sb-ch{animation:none}}
+#rrNewSplit{margin-inline-start:auto}
+#rrNewSplit .btn{height:40px}
+#rrNewSplit .sb-main{gap:8px;padding-inline-start:18px}
+@media (max-width:699px){
+  #rrNewSplit .sb-main{width:44px;padding:0 0 0 4px;justify-content:center}
+  [dir="rtl"] #rrNewSplit .sb-main{padding:0 4px 0 0}
+  #rrNewSplit .sb-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  #rrNewSplit .sb-main svg{width:20px;height:20px}
+  #rrNewSplit .sb-more{width:36px;min-width:36px}
+}
+.sb .btn:hover,.sb .btn:active,.sb .btn:focus-visible{transform:none}
+.sb{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){.sb:hover{transform:translateY(-1px)}}
+.sb:active{transform:scale(.98)}
+.sb-more{flex:none!important}
+#tfSendSplit .sb-main{flex:1 1 auto}
+.sb:has(.sb-main:disabled) .sb-more{opacity:.6}
+.sb-menu{background:rgba(255,255,255,.98)}
+html.dark .sb-menu{background:rgba(38,38,42,.98)}
+.rr-sum-acts>.sb{padding:0;display:flex}
+@media (max-width:560px){.rr-sum-acts>.sb{grid-column:1/-1;order:2}.rr-sum-acts:has(>.sb) .rr-keep{grid-column:1/-1}}
+#rrNewSplit .btn{min-height:40px}
+@media (hover:hover){html .sb .btn:not(:disabled):hover{transform:none}html .sb:hover{transform:translateY(-1px) scale(1.02)}}
+html .sb .btn:active{transform:none}
+.sb-menu{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dark .sb-menu{background:#26262A}
+
+/* Bar charts (Rozh's video, 2026-12-21): solid bars beside gradient bars, a dashed grid, bars that grow in
+   one after another, and a glass card with the numbers. */
+.ad-bars{position:relative;padding-top:4px}
+.ad-bars::before{content:'';position:absolute;inset:0 0 18px;pointer-events:none;
+  background-image:linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0),linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0),linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0),linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0);
+  background-size:6px 1px;background-repeat:repeat-x;background-position:0 4px,0 calc(33% + 3px),0 calc(66% + 1px),0 100%}
+html.dark .ad-bars::before{background-image:linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0),linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0),linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0),linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0)}
+.ad-bar{position:relative;z-index:1;outline:none;cursor:default}
+.ad-bar-pair i{background:#1FA35C;border-radius:4px 4px 1px 1px;transform-origin:bottom;animation:adBarUp .7s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--i,0) * 28ms)}
+.ad-bar-pair i.y,.ad-bars.single .ad-bar-pair i{background:linear-gradient(to top,rgba(95,211,138,.18),#5FD38A)}
+.ad-bars.single .ad-bar-pair i{box-shadow:inset 0 1.5px 0 #A9EFC4}
+.ad-legend i{background:#1FA35C}.ad-legend i.y{background:linear-gradient(to top,rgba(95,211,138,.25),#5FD38A)}
+.ad-bar.tip-on .ad-bar-pair i,.ad-bar:focus-visible .ad-bar-pair i{filter:brightness(1.12) saturate(1.1)}
+.ad-bars:has(.tip-on) .ad-bar:not(.tip-on) .ad-bar-pair i{opacity:.45;transition:opacity .2s}
+@keyframes adBarUp{from{transform:scaleY(0)}}
+.chart-tip{position:fixed;z-index:3000;pointer-events:none;display:grid;gap:4px;min-width:150px;padding:9px 12px;border-radius:14px;
+  background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px -8px rgba(0,0,0,.28);
+  font-size:.8125rem;opacity:0;transform:translateY(4px) scale(.97);transition:opacity .16s ease,transform .22s cubic-bezier(.2,.9,.25,1.2)}
+html.dark .chart-tip{background:rgba(40,40,44,.72);box-shadow:0 0 0 .5px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.08),0 12px 30px -8px rgba(0,0,0,.6)}
+.chart-tip.on{opacity:1;transform:none}
+.chart-tip b{font-weight:600;color:var(--ink)}
+.chart-tip span{display:flex;align-items:center;gap:7px;color:var(--ink-soft)}
+.chart-tip i{width:8px;height:8px;border-radius:2.5px;background:#1FA35C;flex:none}.chart-tip i.y{background:#5FD38A}
+.chart-tip em{font-style:normal;flex:1}
+.chart-tip code{font:500 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:none;padding:0}
+@media (prefers-reduced-motion:reduce){.ad-bar-pair i{animation:none}.chart-tip{transition:none}}
+.chart-tip{background:rgba(255,255,255,.88)}
+html.dark .chart-tip{background:rgba(40,40,44,.92)}
+
+/* Sidebar hover pill (Rozh's Navigation Menu idea, 2026-12-21) */
+@media (hover:hover) and (pointer:fine) and (min-width:960px){
+  .bottomnav .nav-hover{position:absolute;z-index:0;left:var(--hx);top:var(--hy);width:var(--hw);height:var(--hh);border-radius:22px;pointer-events:none;
+    background:var(--side-hover,var(--fill));opacity:0;transform-origin:center;
+    transition:top .42s cubic-bezier(.3,1.3,.4,1),height .42s cubic-bezier(.3,1.3,.4,1),opacity .18s ease}
+  .bottomnav .nav-hover.on{opacity:1}
+  html .bottomnav .navbtn:not(.active):hover,html:not(.see-through) .bottomnav .navbtn:not(.active):hover{background:transparent}
+  .bottomnav .navbtn{position:relative;z-index:1}
+}
+@media (prefers-reduced-motion:reduce){.bottomnav .nav-hover{transition:opacity .18s ease}}
+
+/* Rico's sources as one chip with a card (Rozh's video, 2026-12-21) */
+.rs-chip-row{position:relative}
+.rs-chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 4px;border:0;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line-strong,rgba(0,0,0,.12));color:var(--ink);font:inherit;font-size:.8125rem;font-weight:500;cursor:pointer;transition:background .2s,transform .2s cubic-bezier(.3,1.4,.5,1)}
+.rs-chip:hover,.rs-chip[aria-expanded="true"]{background:var(--fill)}
+.rs-chip:active{transform:scale(.97)}
+.rs-ics{display:inline-flex}
+.rs-ics .rico-source-ic{box-shadow:0 0 0 2px var(--surface)}
+.rs-ics .rico-source-ic+.rico-source-ic{margin-inline-start:-8px}
+.rs-chip b{font-weight:600;color:var(--ink-soft)}
+.rs-site{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-card{position:absolute;z-index:20;bottom:calc(100% + 8px);inset-inline-start:0;width:min(320px,calc(100vw - 48px));padding:10px 12px 12px;border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 14px 36px -10px rgba(0,0,0,.3);transform-origin:bottom left;animation:rsIn .22s cubic-bezier(.2,.9,.25,1.15) both}
+[dir="rtl"] .rs-card{transform-origin:bottom right}
+html.dark .rs-card{background:#26262A;box-shadow:0 0 0 .5px rgba(255,255,255,.12),0 16px 40px -10px rgba(0,0,0,.7)}
+.rs-card.out{animation:rsOut .14s ease-in forwards}
+@keyframes rsIn{from{opacity:0;transform:translateY(6px) scale(.96)}}
+@keyframes rsOut{to{opacity:0;transform:translateY(4px) scale(.98)}}
+.rs-top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.rs-nav{width:26px;height:26px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--fill);color:var(--ink);cursor:pointer}
+.rs-nav:disabled{opacity:.35;cursor:default}
+.rs-n{font:500 .75rem ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-soft);min-width:2.6em;text-align:center}
+.rs-link{display:grid;gap:5px;color:inherit;text-decoration:none;border-radius:10px;outline-offset:3px}
+.rs-where{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--ink-soft)}
+.rs-where .rico-source-ic{width:18px;height:18px;font-size:.625rem}
+.rs-link b{font-size:.9375rem;line-height:1.3;font-weight:600;color:var(--ink)}
+.rs-link:hover b{text-decoration:underline;text-underline-offset:2px}
+.rs-link q{font-size:.8125rem;line-height:1.45;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;quotes:none}
+.rs-link small{font-size:.75rem;color:var(--ink-soft);opacity:.8}
+@media (prefers-reduced-motion:reduce){.rs-card,.rs-card.out{animation:none}}
+.rs-body{height:148px;overflow:hidden}
+.rs-link b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rs-body{display:flex;flex-direction:column}
+.rs-link{align-content:start}
+html .rs-ics .rico-source-ic,html .rs-where .rico-source-ic{width:22px;height:22px;border-radius:50%;font-size:.625rem;background:color-mix(in srgb,var(--ink) 10%,var(--surface));color:var(--ink-soft)}
+html .rs-where .rico-source-ic{width:18px;height:18px}
+.rs-chip:hover .rs-ics .rico-source-ic,.rs-chip[aria-expanded="true"] .rs-ics .rico-source-ic{box-shadow:0 0 0 2px var(--fill)}
+html .rs-card .rs-link{margin:0;padding:0;background:none;box-shadow:none;min-height:0}
+.rs-body{height:152px}
+
+/* Rico: Your messages (Rozh's video, 2026-12-21) */
+.rico-mine-btn{width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;flex-shrink:0;background:transparent;color:var(--ink-soft);cursor:pointer;transition:background .2s,color .2s,transform .3s cubic-bezier(.3,1.4,.5,1)}
+.rico-mine-btn:hover{background:var(--fill);color:var(--ink)}
+.rico-mine-btn.on{background:var(--fill);color:var(--ink);transform:rotate(90deg)}
+.rico-mine-btn.on svg{transform:rotate(-90deg)}
+.mine-blur{filter:blur(7px);opacity:.45;transition:filter .3s ease,opacity .3s ease;pointer-events:none}
+#ricoThread,.rm-thread{transition:filter .3s ease,opacity .3s ease}
+.rico-mine{position:absolute;inset-inline:6px;bottom:calc(100% + 10px);z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-height:min(52vh,420px);overflow-y:auto;padding:4px;scrollbar-width:none}
+.rico-mine-q{max-width:min(92%,440px);padding:9px 14px;border:0;border-radius:18px;border-end-end-radius:6px;background:var(--bubble-me,var(--fill-strong));color:var(--ink);font:inherit;font-size:.9375rem;line-height:1.35;text-align:start;cursor:pointer;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 6px 18px -8px rgba(0,0,0,.25);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:ricoMineIn .38s cubic-bezier(.2,.9,.25,1.15) both;animation-delay:calc(var(--k) * 32ms)}
+.rico-mine-q:hover,.rico-mine-q:focus-visible{outline:none;box-shadow:0 0 0 2px #1FA35C,0 6px 18px -8px rgba(0,0,0,.25)}
+.rico-mine.out .rico-mine-q{animation:ricoMineOut .16s ease-in both}
+@keyframes ricoMineIn{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(3px)}}
+@keyframes ricoMineOut{to{opacity:0;transform:translateY(8px) scale(.98)}}
+.rico-msg.mine-lit .rico-bubble{animation:ricoMineLit 1.5s ease both}
+@keyframes ricoMineLit{0%,30%{box-shadow:0 0 0 3px rgba(31,163,92,.55)}100%{box-shadow:0 0 0 3px rgba(31,163,92,0)}}
+@media (prefers-reduced-motion:reduce){.rico-mine-q,.rico-mine.out .rico-mine-q,.rico-msg.mine-lit .rico-bubble{animation:none}.mine-blur{transition:none}}
+.rico-mine-q{background:#E5E5EA}
+html.dark .rico-mine-q{background:#2C2C2E}
+.rm-form{position:relative}.rm-form .rico-mine-btn{width:32px;height:32px;align-self:flex-end;margin-bottom:2px}
+.rico-table th,.rico-table td{word-break:normal;overflow-wrap:normal;hyphens:none}.rico-table thead th{min-width:0}
+
+/* Recipe drag (Rozh's board video, 2026-12-21): the card lifts and tilts; where it came from shows as a striped gap. */
+html .rc-drag-ghost{transition:box-shadow .2s ease;box-shadow:0 18px 40px -12px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.08)}
+.rc-dragging{position:relative;opacity:1!important}
+.rc-dragging>*{visibility:hidden}
+.rc-dragging::after{content:'';position:absolute;inset:0;border-radius:inherit;border:1.5px dashed rgba(31,163,92,.5);
+  background:repeating-linear-gradient(-45deg,rgba(31,163,92,.08) 0 6px,transparent 6px 12px);animation:rcGap .25s ease both}
+@keyframes rcGap{from{opacity:0;transform:scale(.97)}}
+.rc-dragging::after{background:repeating-linear-gradient(-45deg,rgba(31,163,92,.13) 0 6px,transparent 6px 12px)}
+
+/* Live number ticker (Rozh's video, 2026-12-21) */
+.tk-on{display:inline-flex;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tk-c{display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:bottom;
+  -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.tk-s{display:flex;flex-direction:column}
+.tk-s>span{height:1.2em;line-height:1.2em;text-align:center}
+.adh-num,.fx-val,.fx-tile b{font-variant-numeric:tabular-nums}
+
+/* Receipt photo drop box on computers (Rozh's video, 2026-12-21) */
+.dz{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:168px;margin-top:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  border:1.5px dashed color-mix(in srgb,var(--ink) 16%,transparent);border-radius:20px;background:transparent;color:var(--ink);font:inherit;cursor:pointer;
+  transition:border-color .25s ease,background-color .25s ease,transform .35s cubic-bezier(.3,1.4,.5,1)}
+.dz-dots{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(color-mix(in srgb,var(--ink) 22%,transparent) 1.1px,transparent 1.3px);background-size:14px 14px;
+  -webkit-mask-image:radial-gradient(120% 90% at 50% 50%,#000 30%,transparent 80%);mask-image:radial-gradient(120% 90% at 50% 50%,#000 30%,transparent 80%);transition:opacity .25s}
+.dz-glow{position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .25s;
+  background-image:radial-gradient(#1FA35C 1.4px,transparent 1.6px);background-size:14px 14px;
+  -webkit-mask-image:radial-gradient(130px circle at var(--x,50%) var(--y,50%),#000,transparent 75%);mask-image:radial-gradient(130px circle at var(--x,50%) var(--y,50%),#000,transparent 75%)}
+.dz-ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin-bottom:4px;background:var(--surface);color:var(--ink);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 6px 16px -6px rgba(0,0,0,.2);transition:transform .35s cubic-bezier(.3,1.5,.5,1),background-color .25s,color .25s}
+.dz-t{font-size:.9375rem;font-weight:600}
+.dz-s{font-size:.8125rem;color:var(--ink-soft);max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dz:hover{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
+.dz:hover .dz-ic{transform:translateY(-2px)}
+.dz:focus-visible{outline:none;border-color:#1FA35C;box-shadow:0 0 0 3px rgba(31,163,92,.25)}
+.dz.over{border-color:#1FA35C;border-style:solid;background:rgba(31,163,92,.06);transform:scale(1.01)}
+.dz.over .dz-glow{opacity:1}
+.dz.over .dz-dots{opacity:.5}
+.dz.over .dz-ic{transform:translateY(-4px) scale(1.08);background:#1FA35C;color:#fff}
+.dz-ripple{position:absolute;left:var(--x,50%);top:var(--y,50%);width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid #1FA35C;pointer-events:none;
+  animation:dzRipple .8s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes dzRipple{from{transform:scale(.4);opacity:.9}to{transform:scale(18);opacity:0}}
+.dz.busy{cursor:progress;border-color:#1FA35C;border-style:solid}
+.dz.busy .dz-ic{background:#1FA35C;color:#fff;animation:dzBob 1s ease-in-out infinite}
+@keyframes dzBob{50%{transform:translateY(-4px)}}
+.dz.busy .dz-glow{opacity:1;-webkit-mask-image:linear-gradient(90deg,transparent,#000,transparent);mask-image:linear-gradient(90deg,transparent,#000,transparent);
+  -webkit-mask-size:50% 100%;mask-size:50% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:dzSweep 1.1s linear infinite}
+@keyframes dzSweep{from{-webkit-mask-position:-100% 0;mask-position:-100% 0}to{-webkit-mask-position:200% 0;mask-position:200% 0}}
+.dz.no{animation:dzNo .4s ease}
+@keyframes dzNo{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+html.dark .dz-ic{background:#2C2C2E}
+@media (prefers-reduced-motion:reduce){.dz,.dz-ic{transition:none}.dz-ripple,.dz.busy .dz-ic,.dz.busy .dz-glow,.dz.no{animation:none}}
+.dz{box-sizing:border-box;max-width:100%}
+.dz-dots{-webkit-mask-image:radial-gradient(240px 90px at 50% 55%,transparent 40%,#000 100%);mask-image:radial-gradient(240px 90px at 50% 55%,transparent 40%,#000 100%)}
+.dz{width:auto}
+.dz{width:calc(100% - 40px);margin-inline:20px}
+
+/* Liquid + menu (Rozh's Liquid Action, 2026-12-21) */
+.rico-goo{position:fixed;inset:0;z-index:2147482000;pointer-events:none;filter:url(#ricoGoo)}
+.rico-goo i{position:fixed;display:block;background:var(--goo)}
+.rpm-liquid :is(.rico-tool-row,.rico-tools-group,.rico-plus-sep){animation:gooIn .26s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(364ms + min(var(--gi,0), 7) * 32ms)}
+.rpm-liquid .rico-tool-row .rico-tool-ic{animation:gooIc .3s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(345ms + min(var(--gi,0), 7) * 32ms)}
+@keyframes gooIn{from{opacity:0;filter:blur(4px);transform:translateY(4px)}}
+@keyframes gooIc{from{opacity:0;transform:scale(.6)}}
+.rico-goo{filter:url(#ricoGoo) drop-shadow(0 0 .6px rgba(0,0,0,.28)) drop-shadow(0 12px 28px rgba(0,0,0,.16))}
+html.dark .rico-goo{filter:url(#ricoGoo) drop-shadow(0 0 .6px rgba(255,255,255,.22)) drop-shadow(0 12px 28px rgba(0,0,0,.5))}
+
+/* Receipts board on wide computers (Rozh's video, 2026-12-21) */
+.rr-boardpage{max-width:1280px}
+.rb-top{justify-content:flex-end}
+.rr-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-top:12px}
+.rb-col{border-radius:22px;padding:10px;background:color-mix(in srgb,var(--ink) 4%,transparent);min-height:220px;display:flex;flex-direction:column;gap:8px}
+html.dark .rb-col{background:rgba(255,255,255,.04)}
+.rb-head{display:flex;align-items:center;gap:8px;padding:6px 8px 4px;font-size:.9375rem}
+.rb-head b{font-weight:600}
+.rb-dot{width:8px;height:8px;border-radius:50%;background:#F5A524;flex:none}
+.rb-col[data-rb="way"] .rb-dot{background:#0A84FF}
+.rb-col[data-rb="done"] .rb-dot{background:#1FA35C}
+.rb-n{min-width:22px;height:22px;padding:0 7px;border-radius:11px;display:inline-grid;place-items:center;font-size:.75rem;font-weight:600;background:var(--surface);color:var(--ink-soft);box-shadow:0 0 0 .5px rgba(0,0,0,.08);font-variant-numeric:tabular-nums}
+html.dark .rb-n{background:#2C2C2E}
+.rb-sum{margin-inline-start:auto;color:var(--ink-soft);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.rb-cards{display:flex;flex-direction:column;gap:8px}
+.rb-sub{padding:8px 8px 0;font-size:.75rem;font-weight:600;color:var(--ink-soft);text-transform:none}
+.rb-card{border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 2px 6px -3px rgba(0,0,0,.12);overflow:hidden;
+  animation:rbIn .42s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(min(var(--i,0), 8) * 40ms);transition:transform .25s cubic-bezier(.3,1.4,.5,1),box-shadow .25s ease}
+html.dark .rb-card{background:#1E1F22;box-shadow:0 0 0 .5px rgba(255,255,255,.08)}
+.rb-card:hover{transform:translateY(-2px) rotate(-.6deg);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 14px 28px -12px rgba(0,0,0,.28)}
+.rb-card>.rr-row{margin:0!important;border:0!important;box-shadow:none!important;background:transparent!important;width:100%;min-height:0!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main amt" "chip chip";align-items:start;gap:8px 12px;padding:14px 16px!important;text-align:start;border-radius:16px}
+.rb-card>.rr-row>.rr-row-main{grid-area:main;min-width:0}
+.rb-card>.rr-row>.rr-row-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb-card>.rr-row>.rr-row-amt{grid-area:amt;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rb-card>.rr-row>:not(.rr-row-main):not(.rr-row-amt){grid-area:chip;justify-self:start;margin:0}
+.rb-none{margin:0;padding:22px 10px;text-align:center;color:var(--ink-soft);font-size:.875rem;border:1.5px dashed color-mix(in srgb,var(--ink) 12%,transparent);border-radius:16px}
+@keyframes rbIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){.rb-card{animation:none;transition:none}}

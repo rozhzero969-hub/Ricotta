@@ -181,6 +181,7 @@ const viewName = v=>VIEW_LABEL_KEYS[v] ? viewLabel(v) : v;
    Nothing technical on the home: the server's space shows only when it is getting full, and the
    numbers behind each part are on its own page. Only real rows are counted: a number that could not be
    read says so and is never shown as 0. */
+const adTickWas = {};
 const adNum = n=>Number(n || 0).toLocaleString('en-US');
 /* "Today 4:33 PM · Yunis": when something last happened and who did it. */
 function adWhen(at, by){
@@ -259,7 +260,13 @@ function renderAdminHome(){
       <button type="button" class="adh-act" ${i.device ? `data-adh-refresh="${esc(i.device)}"` : i.unlock ? 'data-adh-unlock' : i.page ? `data-admin-jump="${i.page}"` : `data-admin-go="${i.go}" data-admin-id="${esc(i.id || '')}"`}>${esc(i.act)}</button></div>`).join('')}</div>` : '';
 
   // 3. Today.
-  const cell = (go, label, part)=>`<button type="button" class="adh-row adh-today-row" data-admin-go="${go}">${adSquare(go)}<span class="adh-main"><b>${esc(label)}</b></span><span class="adh-val"><b class="adh-num">${ov ? adNum(part.today) : adminData.failed.overview ? '–' : '·'}</b></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+  const cell = (go, label, part)=>{
+    const v = ov ? adNum(part?.today) : adminData.failed.overview ? '–' : '·', was = adTickWas[go];
+    adTickWas[go] = v;
+    const roll = ov && was !== v ? ` data-roll-from="${esc(was && /\d/.test(was) ? was : '')}"` : '';
+    if(roll) rollPending();
+    return `<button type="button" class="adh-row adh-today-row" data-admin-go="${go}">${adSquare(go)}<span class="adh-main"><b>${esc(label)}</b></span><span class="adh-val"><b class="adh-num"${roll}>${v}</b></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+  };
   const today = `<div class="section-title">${esc(t('today'))}</div><div class="adh-list">${cell('history', t('adTodayOrders'), ov?.orders)}${views.includes('receipts') ? cell('receipts', t('adTodayReceipts'), ov?.receipts) : ''}${views.includes('transfers') ? cell('transfers', t('adTodayTransfers'), ov?.transfers) : ''}</div>`;
 
   // 4. The pages.
@@ -789,7 +796,7 @@ function renderAdminTime(){
     : period === 'week' ? (u.weeks || []).slice(-8).map(w=>({...w, label:formatIraqDateTime(at(w.start), {day:'numeric', month:'numeric'}), title:`${formatIraqDateTime(at(w.start), {day:'numeric', month:'short'})} – ${formatIraqDateTime(new Date(at(w.start).getTime() + 6 * DAY_MS), {day:'numeric', month:'short'})}`}))
     : (u.months || []).slice(-6).map(m=>({...m, label:formatIraqDateTime(at(m.month + '-15'), {month:'short'}), title:formatIraqDateTime(at(m.month + '-15'), {month:'long', year:'numeric'})}));
   const max = Math.max(1, ...series.map(d=>Math.max(Number(d.rozha) || 0, Number(d.yunis) || 0)));
-  const bars = series.map(d=>`<div class="ad-bar" title="${esc(d.title)} · ${esc(accountLabel('rozha'))} ${esc(fmtDuration(d.rozha))} · ${esc(accountLabel('yunis'))} ${esc(fmtDuration(d.yunis))}"><div class="ad-bar-pair"><i class="r" style="--h:${Math.round((Number(d.rozha) || 0) / max * 100)}%"></i><i class="y" style="--h:${Math.round((Number(d.yunis) || 0) / max * 100)}%"></i></div><small>${esc(d.label)}</small></div>`).join('');
+  const bars = series.map((d, i)=>`<div class="ad-bar" style="--i:${i}" tabindex="0" aria-label="${esc(d.title)} · ${esc(accountLabel('rozha'))} ${esc(fmtDuration(d.rozha))} · ${esc(accountLabel('yunis'))} ${esc(fmtDuration(d.yunis))}" data-tip-h="${esc(d.title)}" data-tip-rows="${esc(JSON.stringify([['r', accountLabel('rozha'), fmtDuration(d.rozha)], ['y', accountLabel('yunis'), fmtDuration(d.yunis)]]))}"><div class="ad-bar-pair"><i class="r" style="--h:${Math.round((Number(d.rozha) || 0) / max * 100)}%"></i><i class="y" style="--h:${Math.round((Number(d.yunis) || 0) / max * 100)}%"></i></div><small>${esc(d.label)}</small></div>`).join('');
   const value = p=>Number(period === 'day' ? p.today : p[period]) || 0;
   const person = p=>`<section class="ad-card ad-time">
     <div class="ad-card-head">${whoBadge(p.account, true)}</div>
@@ -830,7 +837,7 @@ function renderAdminRico(){
       <div class="ad-chart-head"><b>${esc(t('adRicoWho'))}</b></div>
       <div class="report-who"><i class="r" style="--w:${Math.round(ro / both * 100)}%"></i><i class="y" style="--w:${Math.round(yu / both * 100)}%"></i></div>
       <div class="report-who-names"><span>${esc(accountLabel('rozha'))} ${ro}</span><span>${esc(accountLabel('yunis'))} ${yu}</span></div>
-      ${days.length ? `<div class="ad-chart-head ad-gap"><b>${esc(t('adLast14'))}</b><span>${esc(t('adRicoTotal')(total))}</span></div><div class="ad-bars single" dir="ltr">${days.map(d=>`<div class="ad-bar" title="${esc(formatIraqDateTime(new Date(d.day + 'T09:00:00Z'), {weekday:'long', day:'numeric', month:'short'}))} · ${Number(d.calls) || 0}"><div class="ad-bar-pair"><i class="r" style="--h:${Math.round((Number(d.calls) || 0) / max * 100)}%"></i></div><small>${esc(formatIraqDateTime(new Date(d.day + 'T09:00:00Z'), {weekday:'narrow'}))}</small></div>`).join('')}</div>` : ''}
+      ${days.length ? `<div class="ad-chart-head ad-gap"><b>${esc(t('adLast14'))}</b><span>${esc(t('adRicoTotal')(total))}</span></div><div class="ad-bars single" dir="ltr">${days.map((d, i)=>`<div class="ad-bar" style="--i:${i}" tabindex="0" aria-label="${esc(formatIraqDateTime(new Date(d.day + 'T09:00:00Z'), {weekday:'long', day:'numeric', month:'short'}))} · ${Number(d.calls) || 0}" data-tip-h="${esc(formatIraqDateTime(new Date(d.day + 'T09:00:00Z'), {weekday:'long', day:'numeric', month:'short'}))}" data-tip-rows="${esc(JSON.stringify([['r', t('adRicoChats'), adNum(Number(d.calls) || 0)]]))}"><div class="ad-bar-pair"><i class="r" style="--h:${Math.round((Number(d.calls) || 0) / max * 100)}%"></i></div><small>${esc(formatIraqDateTime(new Date(d.day + 'T09:00:00Z'), {weekday:'narrow'}))}</small></div>`).join('')}</div>` : ''}
       <details class="ad-details ad-more"><summary>${esc(t('adMoreNumbers'))}</summary>
         <div class="ad-chart-head ad-gap"><b>${esc(t('adRicoTokens'))}</b><span>${esc(t('adTokensInOut')(fmtTokens(tokens.input), fmtTokens(tokens.output)))}</span></div>
         <div class="ad-chart-head ad-gap"><b>${esc(t('adRicoHour'))}</b><span>${esc(t('adRicoHourValue')(r.thisHour || 0, r.hourLimit || 400))}</span></div>
@@ -1027,3 +1034,27 @@ function attachAdminAiSwitches(root){
     paintAdmin();
   });
 }
+
+
+/* The bar charts' glass card (Rozh's bar chart video, 2026-12-21): point at a bar (or tap it, or Tab to it)
+   and a small glass card above it gives the day and each number, lined up in a fixed-width font. */
+(function(){
+  let tip = null, on = null;
+  const hide = ()=>{ if(tip){ tip.classList.remove('on'); } on?.classList.remove('tip-on'); on = null; };
+  const show = bar=>{
+    if(on === bar) return;
+    hide(); on = bar; bar.classList.add('tip-on');
+    if(!tip){ tip = document.createElement('div'); tip.className = 'chart-tip'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip); }
+    let rows = [];
+    try{ rows = JSON.parse(bar.dataset.tipRows || '[]'); }catch{ rows = []; }
+    tip.innerHTML = `<b>${esc(bar.dataset.tipH || '')}</b>${rows.map(([k, name, v])=>`<span><i class="${k === 'y' ? 'y' : 'r'}"></i><em>${esc(name)}</em><code>${esc(v)}</code></span>`).join('')}`;
+    const r = bar.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+    tip.style.top = Math.max(8, r.top - h - 8) + 'px';
+    requestAnimationFrame(()=>tip.classList.add('on'));
+  };
+  document.addEventListener('pointerover', e=>{ const b = e.target.closest?.('.ad-bar[data-tip-h]'); if(b) show(b); else if(on && e.pointerType === 'mouse') hide(); });
+  document.addEventListener('pointerdown', e=>{ const b = e.target.closest?.('.ad-bar[data-tip-h]'); if(b) show(b); else hide(); }, true);
+  document.addEventListener('focusin', e=>{ const b = e.target.closest?.('.ad-bar[data-tip-h]'); if(b) show(b); else hide(); });
+  addEventListener('scroll', hide, true);
+})();
