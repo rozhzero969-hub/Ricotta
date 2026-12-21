@@ -89,12 +89,14 @@ function renderFxChip(){
 function paintFxChip(changed){
   const old = document.getElementById('fxChip');
   if(!old) return;
+  const before = old.querySelector('.fx-val')?.textContent;
   old.outerHTML = renderFxChip();
   const chip = document.getElementById('fxChip');
   chip.onclick = openFxSheet;
   // A new rate: the number rolls in and the pill glows once in its colour.
   if(changed && !reducedMotion()){
-    chip.querySelector('.fx-val')?.animate?.([{transform:'translateY(55%)', opacity:0}, {transform:'none', opacity:1}], {duration:380, easing:'cubic-bezier(.32,.72,0,1)'});
+    const val = chip.querySelector('.fx-val');
+    if(val && before && typeof tickNumber === 'function') tickNumber(val, before, val.textContent, [...chip.classList].includes('down') ? 'down' : 'up');
     chip.classList.add('fx-flash'); setTimeout(()=>chip.classList.remove('fx-flash'), 1400);
   }
   // An open sheet takes the new numbers, unless the converter is being typed in.

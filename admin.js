@@ -181,6 +181,7 @@ const viewName = v=>VIEW_LABEL_KEYS[v] ? viewLabel(v) : v;
    Nothing technical on the home: the server's space shows only when it is getting full, and the
    numbers behind each part are on its own page. Only real rows are counted: a number that could not be
    read says so and is never shown as 0. */
+const adTickWas = {};
 const adNum = n=>Number(n || 0).toLocaleString('en-US');
 /* "Today 4:33 PM · Yunis": when something last happened and who did it. */
 function adWhen(at, by){
@@ -259,7 +260,13 @@ function renderAdminHome(){
       <button type="button" class="adh-act" ${i.device ? `data-adh-refresh="${esc(i.device)}"` : i.unlock ? 'data-adh-unlock' : i.page ? `data-admin-jump="${i.page}"` : `data-admin-go="${i.go}" data-admin-id="${esc(i.id || '')}"`}>${esc(i.act)}</button></div>`).join('')}</div>` : '';
 
   // 3. Today.
-  const cell = (go, label, part)=>`<button type="button" class="adh-row adh-today-row" data-admin-go="${go}">${adSquare(go)}<span class="adh-main"><b>${esc(label)}</b></span><span class="adh-val"><b class="adh-num">${ov ? adNum(part.today) : adminData.failed.overview ? '–' : '·'}</b></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+  const cell = (go, label, part)=>{
+    const v = ov ? adNum(part?.today) : adminData.failed.overview ? '–' : '·', was = adTickWas[go];
+    adTickWas[go] = v;
+    const roll = ov && was !== v ? ` data-roll-from="${esc(was && /\d/.test(was) ? was : '')}"` : '';
+    if(roll) rollPending();
+    return `<button type="button" class="adh-row adh-today-row" data-admin-go="${go}">${adSquare(go)}<span class="adh-main"><b>${esc(label)}</b></span><span class="adh-val"><b class="adh-num"${roll}>${v}</b></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+  };
   const today = `<div class="section-title">${esc(t('today'))}</div><div class="adh-list">${cell('history', t('adTodayOrders'), ov?.orders)}${views.includes('receipts') ? cell('receipts', t('adTodayReceipts'), ov?.receipts) : ''}${views.includes('transfers') ? cell('transfers', t('adTodayTransfers'), ov?.transfers) : ''}</div>`;
 
   // 4. The pages.
