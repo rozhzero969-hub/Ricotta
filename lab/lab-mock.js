@@ -309,8 +309,8 @@
         {url:'https://lab.example/block.jpg', exp:4102444800, sig:sig('b'), page:'https://shop.example.com/mozzarella-2kg', site:'shop.example.com', title:'Mozzarella block 2 kg'},
         {url:'https://lab.example/none.jpg', exp:4102444800, sig:sig('c'), page:'https://news.example.org/erbil-food-prices', site:'news.example.org', title:'Erbil food prices'}]}});
       events.push({type:'proposal', proposal:{id:pid('s'), kind:'web_sources', sources:[
-        {url:'https://www.example-market.iq/cheese/mozzarella', title:'Mozzarella prices', site:'example-market.iq'},
-        {url:'https://shop.example.com/mozzarella-2kg', title:'Mozzarella block 2 kg', site:'shop.example.com'},
+        {url:'https://www.example-market.iq/cheese/mozzarella', title:'Mozzarella prices', site:'example-market.iq', age:'December 18, 2026', quote:'Fresh mozzarella, 1 kg: 12,000 to 14,000 IQD depending on the brand and the size of the block.'},
+        {url:'https://shop.example.com/mozzarella-2kg', title:'Mozzarella block 2 kg', site:'shop.example.com', age:'1 week ago', quote:'Mozzarella block 2 kg for pizza kitchens, delivered across Erbil.'},
         {url:'https://news.example.org/erbil-food-prices', title:'Erbil food prices this week', site:'news.example.org'}]}});
     } else if(/table|side by side|خشتە|جدول/.test(q)){
       const tb = '\n\n| Supplier | Delivers daily | Price per kg | Credit |\n|---|---|---|---|\n| Zakho Dairy | ✓ | 13,200 | ✓ |\n| Erbil Veg Market | ✓ | 1,250 | — |\n| Ankawa Bakery | — | 2,000 | ✓ |\n\nZakho Dairy is the only one with daily delivery and credit.';

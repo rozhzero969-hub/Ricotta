@@ -1060,13 +1060,61 @@ const ricoWebSite = u=>{ try{ return new URL(u).hostname.replace(/^www\./, ''); 
 function renderRicoSources(p){
   const list = (Array.isArray(p.sources) ? p.sources : []).map(s=>({...s, href:ricoWebLink(s?.url)})).filter(s=>s.href).slice(0, 6);
   if(!list.length) return '';
-  // Each site with its own small icon (2026-12-04), read through our server; its first letter until then.
-  return `<div class="rico-sources" data-card="${esc(p.id)}"><span class="rico-sources-label">${esc(t('ricoSources'))}</span>${list.map(s=>{
-    const site = String(s.site || ricoWebSite(s.href)).slice(0, 60), title = String(s.title || site).slice(0, 160);
-    const letter = esc((site.replace(/^[^a-z0-9؀-ۿ]+/i, '')[0] || '?').toUpperCase()), icon = ricoSiteIcons.get(site.toLowerCase());
-    return `<a class="rico-source" href="${esc(s.href)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}"><span class="rico-source-ic${icon ? ' has-img' : ''}" aria-hidden="true"${icon === undefined ? ` data-rico-site="${esc(site.toLowerCase())}"` : ''}>${icon ? `<img src="${esc(icon)}" alt="">` : letter}</span><span class="rico-source-tx"><span class="rico-source-site" dir="ltr">${esc(site)}</span>${title && title !== site ? `<small dir="auto">${esc(title)}</small>` : ''}</span></a>`;
-  }).join('')}</div>`;
+  // One small chip under the answer (Rozh's video, 2026-12-21): the first sites' icons, the first site's
+  // name and "+2". Pointing at it (or tapping it) opens a card that goes through the sources one by one.
+  const clean = list.map(s=>{
+    const site = String(s.site || ricoWebSite(s.href)).slice(0, 60);
+    return {href:s.href, site, title:String(s.title || site).slice(0, 160), quote:String(s.quote || '').slice(0, 240), age:String(s.age || '').slice(0, 40)};
+  });
+  const ic = s=>{
+    const letter = esc((s.site.replace(/^[^a-z0-9؀-ۿ]+/i, '')[0] || '?').toUpperCase()), icon = ricoSiteIcons.get(s.site.toLowerCase());
+    return `<span class="rico-source-ic${icon ? ' has-img' : ''}" aria-hidden="true"${icon === undefined ? ` data-rico-site="${esc(s.site.toLowerCase())}"` : ''}>${icon ? `<img src="${esc(icon)}" alt="">` : letter}</span>`;
+  };
+  return `<div class="rico-sources rs-chip-row" data-card="${esc(p.id)}" data-rico-src="${esc(JSON.stringify(clean))}"><button type="button" class="rs-chip" aria-expanded="false" aria-label="${esc(t('ricoSources'))}: ${esc(clean.map(s=>s.site).join(', '))}"><span class="rs-ics">${clean.slice(0, 3).map(ic).join('')}</span><span class="rs-site" dir="ltr">${esc(clean[0].site)}</span>${clean.length > 1 ? `<b dir="ltr">+${clean.length - 1}</b>` : ''}</button></div>`;
 }
+/* The card for a source chip: ← and → (or the arrow keys) go through the sources, "1/3" says where you are. */
+function ricoSourceCard(row){
+  let list = [];
+  try{ list = JSON.parse(row.dataset.ricoSrc || '[]'); }catch{ list = []; }
+  const chip = row.querySelector('.rs-chip');
+  if(!list.length || !chip) return;
+  let card = null, k = 0, timer = 0;
+  const icon = s=>{ const src = ricoSiteIcons.get(s.site.toLowerCase()); return src ? `<img src="${esc(src)}" alt="">` : esc((s.site[0] || '?').toUpperCase()); };
+  const paint = dir=>{
+    const s = list[k];
+    card.querySelector('.rs-n').textContent = `${k + 1}/${list.length}`;
+    const body = card.querySelector('.rs-body');
+    body.innerHTML = `<a class="rs-link" href="${esc(s.href)}" target="_blank" rel="noopener noreferrer"><span class="rs-where"><span class="rico-source-ic${ricoSiteIcons.get(s.site.toLowerCase()) ? ' has-img' : ''}" aria-hidden="true">${icon(s)}</span><span dir="ltr">${esc(s.site)}</span></span><b dir="auto">${esc(s.title)}</b>${s.quote ? `<q dir="auto">${esc(s.quote)}</q>` : ''}${s.age ? `<small dir="auto">${esc(s.age)}</small>` : ''}</a>`;
+    if(dir && !reducedMotion()) body.animate([{opacity:0, transform:`translateX(${dir * 10}px)`, filter:'blur(2px)'}, {opacity:1, transform:'none', filter:'none'}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
+    card.querySelector('[data-rs="-1"]').disabled = k === 0;
+    card.querySelector('[data-rs="1"]').disabled = k === list.length - 1;
+  };
+  const close = ()=>{ clearTimeout(timer); if(!card) return; const c = card; card = null; chip.setAttribute('aria-expanded', 'false'); c.classList.add('out'); setTimeout(()=>c.remove(), 150); };
+  const open = ()=>{
+    clearTimeout(timer);
+    if(card) return;
+    card = document.createElement('div');
+    card.className = 'rs-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', t('ricoSources'));
+    const rtl = document.documentElement.dir === 'rtl';
+    card.innerHTML = `<div class="rs-top"><button type="button" class="rs-nav" data-rs="-1" aria-label="${esc(t('rsPrev'))}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${rtl ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg></button><span class="rs-n" dir="ltr"></span><button type="button" class="rs-nav" data-rs="1" aria-label="${esc(t('rsNext'))}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${rtl ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg></button></div><div class="rs-body"></div>`;
+    row.appendChild(card);
+    chip.setAttribute('aria-expanded', 'true'); row._rsAt = performance.now();
+    card.querySelectorAll('[data-rs]').forEach(b=>b.onclick = e=>{ e.stopPropagation(); const d = Number(b.dataset.rs); const n = Math.max(0, Math.min(list.length - 1, k + d)); if(n !== k){ k = n; paint(d * (rtl ? -1 : 1)); } });
+    card.onkeydown = e=>{ if(e.key === 'Escape'){ close(); chip.focus(); } else if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); card.querySelector(`[data-rs="${(e.key === 'ArrowRight') !== rtl ? 1 : -1}"]`).click(); } };
+    card.onpointerenter = ()=>clearTimeout(timer);
+    card.onpointerleave = e=>{ if(e.pointerType === 'mouse') timer = setTimeout(()=>{ const at = document.elementFromPoint(ricoPtr.x, ricoPtr.y); if(!row.contains(at)) close(); }, 220); };
+    paint(0);
+  };
+  chip.onclick = e=>{ e.stopPropagation(); if(card && chip.getAttribute('aria-expanded') === 'true' && performance.now() - (row._rsAt || 0) > 450) close(); else if(!card){ open(); card?.querySelector('[data-rs="1"]:not(:disabled), .rs-link')?.focus({preventScroll:true}); } };
+  chip.onpointerenter = e=>{ if(e.pointerType === 'mouse') open(); };
+  chip.onpointerleave = e=>{ if(e.pointerType === 'mouse') timer = setTimeout(()=>{ const at = document.elementFromPoint(ricoPtr.x, ricoPtr.y); if(!row.contains(at)) close(); }, 220); };
+  row._rsClose = close;
+}
+// Where the pointer is: Safari sends "left" when the card's inside is redrawn, so the card asks this instead.
+const ricoPtr = {x:-1, y:-1};
+document.addEventListener('pointermove', e=>{ ricoPtr.x = e.clientX; ricoPtr.y = e.clientY; }, {passive:true, capture:true});
+// One listener for every source card: a tap anywhere else closes the open one.
+document.addEventListener('pointerdown', e=>{ document.querySelectorAll('.rs-chip-row').forEach(r=>{ if(!r.contains(e.target)) r._rsClose?.(); }); }, true);
 const ricoSiteIcons = new Map();    // site -> blob: URL of its icon ('' when it has none), for this visit
 const ricoSiteIconWait = new Map(); // site -> the request still on its way
 function ricoLoadSiteIcons(root){
@@ -1828,6 +1876,7 @@ function ricoRevealWords(root){
 }
 function attachRicoThreadEvents(root){
   ricoRevealWords(root);
+  root.querySelectorAll('[data-rico-src]').forEach(ricoSourceCard);
   ricoLoadWebPhotos(root);
   ricoLoadSiteIcons(root);
   root.querySelectorAll('[data-rico-copy]').forEach(button=>button.onclick = async()=>{

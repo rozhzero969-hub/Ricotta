@@ -9057,3 +9057,41 @@ html.dark .chart-tip{background:rgba(40,40,44,.92)}
   .bottomnav .navbtn{position:relative;z-index:1}
 }
 @media (prefers-reduced-motion:reduce){.bottomnav .nav-hover{transition:opacity .18s ease}}
+
+/* Rico's sources as one chip with a card (Rozh's video, 2026-12-21) */
+.rs-chip-row{position:relative}
+.rs-chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 4px;border:0;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 .5px var(--line-strong,rgba(0,0,0,.12));color:var(--ink);font:inherit;font-size:.8125rem;font-weight:500;cursor:pointer;transition:background .2s,transform .2s cubic-bezier(.3,1.4,.5,1)}
+.rs-chip:hover,.rs-chip[aria-expanded="true"]{background:var(--fill)}
+.rs-chip:active{transform:scale(.97)}
+.rs-ics{display:inline-flex}
+.rs-ics .rico-source-ic{box-shadow:0 0 0 2px var(--surface)}
+.rs-ics .rico-source-ic+.rico-source-ic{margin-inline-start:-8px}
+.rs-chip b{font-weight:600;color:var(--ink-soft)}
+.rs-site{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-card{position:absolute;z-index:20;bottom:calc(100% + 8px);inset-inline-start:0;width:min(320px,calc(100vw - 48px));padding:10px 12px 12px;border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 14px 36px -10px rgba(0,0,0,.3);transform-origin:bottom left;animation:rsIn .22s cubic-bezier(.2,.9,.25,1.15) both}
+[dir="rtl"] .rs-card{transform-origin:bottom right}
+html.dark .rs-card{background:#26262A;box-shadow:0 0 0 .5px rgba(255,255,255,.12),0 16px 40px -10px rgba(0,0,0,.7)}
+.rs-card.out{animation:rsOut .14s ease-in forwards}
+@keyframes rsIn{from{opacity:0;transform:translateY(6px) scale(.96)}}
+@keyframes rsOut{to{opacity:0;transform:translateY(4px) scale(.98)}}
+.rs-top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.rs-nav{width:26px;height:26px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--fill);color:var(--ink);cursor:pointer}
+.rs-nav:disabled{opacity:.35;cursor:default}
+.rs-n{font:500 .75rem ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink-soft);min-width:2.6em;text-align:center}
+.rs-link{display:grid;gap:5px;color:inherit;text-decoration:none;border-radius:10px;outline-offset:3px}
+.rs-where{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--ink-soft)}
+.rs-where .rico-source-ic{width:18px;height:18px;font-size:.625rem}
+.rs-link b{font-size:.9375rem;line-height:1.3;font-weight:600;color:var(--ink)}
+.rs-link:hover b{text-decoration:underline;text-underline-offset:2px}
+.rs-link q{font-size:.8125rem;line-height:1.45;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;quotes:none}
+.rs-link small{font-size:.75rem;color:var(--ink-soft);opacity:.8}
+@media (prefers-reduced-motion:reduce){.rs-card,.rs-card.out{animation:none}}
+.rs-body{height:148px;overflow:hidden}
+.rs-link b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rs-body{display:flex;flex-direction:column}
+.rs-link{align-content:start}
+html .rs-ics .rico-source-ic,html .rs-where .rico-source-ic{width:22px;height:22px;border-radius:50%;font-size:.625rem;background:color-mix(in srgb,var(--ink) 10%,var(--surface));color:var(--ink-soft)}
+html .rs-where .rico-source-ic{width:18px;height:18px}
+.rs-chip:hover .rs-ics .rico-source-ic,.rs-chip[aria-expanded="true"] .rs-ics .rico-source-ic{box-shadow:0 0 0 2px var(--fill)}
+html .rs-card .rs-link{margin:0;padding:0;background:none;box-shadow:none;min-height:0}
+.rs-body{height:152px}
