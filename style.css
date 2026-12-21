@@ -8905,3 +8905,16 @@ html .stable-hint{max-width:none}
 html.dark .qs-seg{background:rgba(255,255,255,.08)}
 html.dark .qs-seg i{background:#48484C;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 html.dark .qs-card{box-shadow:0 0 0 1px rgba(255,255,255,.09) inset}
+
+/* Action Button: Save → Saving → Saved (Rozh, 2026-12-21) */
+.btn.am-on{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;overflow:hidden;transition:width .5s cubic-bezier(.3,1.25,.4,1)}
+.am-spin{display:block;width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:.75;animation:spin .7s linear infinite}
+.am-i{display:inline-grid;place-items:center}
+@media (prefers-reduced-motion:no-preference){
+  .am-t{animation:amText .22s cubic-bezier(.2,.8,.2,1) both}
+  .am-i{animation:amIcon .34s cubic-bezier(.3,1.5,.5,1) both}
+  .am-check path{stroke-dasharray:1;stroke-dashoffset:1;animation:amDraw .32s cubic-bezier(.2,.8,.2,1) .05s forwards}
+}
+@keyframes amText{from{opacity:0;transform:translateY(2px)}}
+@keyframes amIcon{from{opacity:0;transform:scale(.6);filter:blur(2px)}}
+@keyframes amDraw{to{stroke-dashoffset:0}}

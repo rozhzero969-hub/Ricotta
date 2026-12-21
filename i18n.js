@@ -1954,6 +1954,7 @@ Object.assign(T.ar, {
    has every key. */
 Object.assign(T.en, {
   loginEnterPin:'Enter your PIN', pinTyped:(n,m)=>n+' of '+m+' digits',
+  amSaving:'Saving', amSaved:'Saved',
   done:'Done', backToTop:'Back to top', deletedMsg:n=>'“'+n+'” deleted', noUnit:'No unit',
   sendNoAccess:'Rozh sends the orders', catalogReadOnly:'You can look through the catalog. Rozh can let you change it in Admin.',
   ricoNoAccess:'This isn’t turned on for you. Ask Rozh.', ricoChatDeleted:'Chat deleted',
@@ -2036,6 +2037,7 @@ Object.assign(T.en, {
 });
 Object.assign(T.ku, {
   loginEnterPin:'کۆدەکەت بنووسە', pinTyped:(n,m)=>n+' لە '+m+' ژمارە',
+  amSaving:'پاشەکەوت دەکرێت', amSaved:'پاشەکەوت کرا',
   done:'تەواو', backToTop:'گەڕانەوە بۆ سەرەوە', deletedMsg:n=>'«'+n+'» سڕایەوە', noUnit:'بێ یەکە',
   sendNoAccess:'ڕۆژ داواکارییەکان دەنێرێت', catalogReadOnly:'دەتوانیت سەیری لیستەکە بکەیت. ڕۆژ دەتوانێت لە ئەدمین ڕێگەت پێ بدات بیگۆڕیت.',
   ricoNoAccess:'ئەمە بۆ تۆ چالاک نییە. لە ڕۆژ بپرسە.', ricoChatDeleted:'گفتوگۆکە سڕایەوە',
@@ -2113,6 +2115,7 @@ Object.assign(T.ku, {
 });
 Object.assign(T.ar, {
   loginEnterPin:'أدخل رمزك', pinTyped:(n,m)=>n+' من '+m+' أرقام',
+  amSaving:'جارٍ الحفظ', amSaved:'تم الحفظ',
   done:'تم', backToTop:'العودة إلى الأعلى', deletedMsg:n=>'حُذف «'+n+'»', noUnit:'بدون وحدة',
   sendNoAccess:'روژ ترسل الطلبات', catalogReadOnly:'يمكنك تصفح القائمة. يمكن لروژ أن تسمح لك بتعديلها من المشرف.',
   ricoNoAccess:'هذا غير مفعّل لك. اسأل روژ.', ricoChatDeleted:'حُذفت المحادثة',

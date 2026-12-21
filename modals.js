@@ -340,6 +340,32 @@ function showChallenge(title, hint) {
 /* Popup form. onSubmit(again) returns {error}, {keepOpen:true, message},
    or a success value. Only explicit Save or Cancel dismisses a draft.
    okClass 'btn-danger' makes the main button red (a delete). */
+/* The Action Button (Rozh, 2026-12-21): the main button of a popup says what it is doing. "Save" becomes
+   "Saving" with a spinner, then "Saved" with a check that draws itself; the old text fades out fast, the new
+   one rises in, and the button's width follows on a spring so nothing jumps. */
+const AM_CHECK = `<svg class="am-check" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6" pathLength="1"/></svg>`;
+function amSwap(btn, label, icon = '') {
+  const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const from = btn.getBoundingClientRect().width;
+  // A button stretched by its row (two buttons side by side) keeps its width; only a button sized by its
+  // own text follows the new text.
+  const saved = btn.style.width;
+  btn.style.width = 'max-content';
+  const own = btn.getBoundingClientRect().width;
+  btn.style.width = saved;
+  const stretched = !btn.classList.contains('am-on') && from > own + 2 || btn.dataset.amStretched === '1';
+  btn.dataset.amStretched = stretched ? '1' : '';
+  btn.classList.add('am-on');
+  btn.innerHTML = `<span class="am-t">${esc(label)}</span>${icon ? `<span class="am-i">${icon}</span>` : ''}`;
+  if (still || !from || stretched) return;
+  btn.style.width = '';
+  const to = btn.getBoundingClientRect().width;
+  btn.style.width = from + 'px';
+  void btn.offsetWidth;
+  btn.style.width = to + 'px';
+  clearTimeout(btn._amT);
+  btn._amT = setTimeout(() => { btn.style.width = ''; }, 520);
+}
 function showFormModal(opts) {
   const dialog = createModal(ensureModalRoot(), `
     <div class="modal-overlay modal-overlay-top"><div class="modal-box modal-form">
@@ -376,10 +402,12 @@ function showFormModal(opts) {
     const controls = Array.from(box.querySelectorAll('button, input, select, textarea'));
     const disabled = controls.map(control => control.disabled);
     controls.forEach(control => { control.disabled = true; });
-    action.classList.add('is-busy');
+    const before = action.innerHTML, saveLike = action === ok && opts.okClass !== 'btn-danger';
+    if (saveLike) amSwap(action, (opts.okLabel || t('save')) === t('save') ? t('amSaving') : (opts.okLabel || t('save')), '<span class="am-spin" aria-hidden="true"></span>');
+    else action.classList.add('is-busy');
     action.setAttribute('aria-busy', 'true');
     box.querySelector('.modal-body').setAttribute('aria-busy', 'true');
-    setStatus(t('loading'), 'pending');
+    if (!saveLike) setStatus(t('loading'), 'pending');
     let result;
     try { result = await opts.onSubmit(!!again); }
     catch (error) {
@@ -392,8 +420,10 @@ function showFormModal(opts) {
     controls.forEach((control, index) => { control.disabled = disabled[index]; });
     action.classList.remove('is-busy');
     action.removeAttribute('aria-busy');
+    const ended = result => { if (saveLike && (!result || result.error || result.keepOpen)) { action.innerHTML = before; action.classList.remove('am-on'); action.style.width = ''; delete action.dataset.amStretched; } };
     box.querySelector('.modal-body').removeAttribute('aria-busy');
     result = result || {};
+    ended(result);
     if (result.error) {
       setStatus(result.error, 'error');
       dialog.focus(status);
@@ -408,9 +438,14 @@ function showFormModal(opts) {
     // Saved: the button turns into a check for a moment, then the popup closes.
     if (!reducedMotion()) {
       busy = true;
-      action.classList.add('is-done');
-      action.innerHTML = `${ICON_CHECK}<span class="sr-only">${esc(t('done'))}</span>`;
-      await new Promise(done => setTimeout(done, 420));
+      if (saveLike) {
+        amSwap(action, (opts.okLabel || t('save')) === t('save') ? t('amSaved') : t('done'), AM_CHECK);
+        await new Promise(done => setTimeout(done, 700));
+      } else {
+        action.classList.add('is-done');
+        action.innerHTML = `${ICON_CHECK}<span class="sr-only">${esc(t('done'))}</span>`;
+        await new Promise(done => setTimeout(done, 420));
+      }
       busy = false;
     }
     close();
