@@ -403,6 +403,11 @@ const T = {
     ricoSuggestUsual:(sup,day)=>'Your usual '+day+' order from '+sup+'.',
     ricoSuggestDue:(sup,time)=>'\u2068'+sup+'\u2069: not sent yet, due at '+time+'.',
     ricoSuggestAdd:n=>'Add '+n+' item'+(n===1?'':'s'), ricoSuggestAdded:(n,sup)=>n+' item'+(n===1?'':'s')+' from '+sup+' added', ricoSuggestDismiss:'Hide suggestion',
+    sbMore:'More choices', sbScan:'Scan a receipt', sbCopyLast:'Copy the last receipt', sbHistory:'See History', sbCheck:'Check the list', sbSending:'Sending',
+    rsPrev:'Previous source', rsNext:'Next source',
+    ricoMine:'Your messages',
+    rtYes:'Yes', rtNo:'No',
+    ricoThought:n=>['Thought','for '+n+'s'],
     ricoWorkedSteps:n=>'Worked through '+n+' step'+(n===1?'':'s'),
 
     ricoSetsDraft:'Only these items change; the rest of your draft stays as it is.', ricoApplyChanges:'Apply changes',
@@ -1353,6 +1358,11 @@ const T = {
     ricoSuggestUsual:(sup,day)=>'داواکاریی ئاسایی ڕۆژی '+day+' لە '+sup+'.',
     ricoSuggestDue:(sup,time)=>'\u2068'+sup+'\u2069: هێشتا نەنێردراوە، کاتەکەی '+time+' بوو.',
     ricoSuggestAdd:n=>'زیادکردنی '+n+' کاڵا', ricoSuggestAdded:(n,sup)=>n+' کاڵا لە '+sup+' زیادکرا', ricoSuggestDismiss:'شاردنەوەی پێشنیار',
+    sbMore:'هەڵبژاردەی زیاتر', sbScan:'سکانکردنی پسوڵە', sbCopyLast:'کۆپیکردنی دوایین پسوڵە', sbHistory:'بینینی مێژوو', sbCheck:'پشکنینی لیستەکە', sbSending:'دەنێردرێت',
+    rsPrev:'سەرچاوەی پێشوو', rsNext:'سەرچاوەی دواتر',
+    ricoMine:'نامەکانی تۆ',
+    rtYes:'بەڵێ', rtNo:'نەخێر',
+    ricoThought:n=>['بیرکردنەوە',n+' چرکە'],
     ricoWorkedSteps:n=>n+' هەنگاو تەواو کرا',
 
     ricoSetsDraft:'تەنها ئەم کاڵایانە دەگۆڕێن؛ باقی ڕەشنووسەکەت وەک خۆی دەمێنێتەوە.', ricoApplyChanges:'جێبەجێکردنی گۆڕانکارییەکان',
@@ -1805,6 +1815,11 @@ const T = {
     ricoSuggestUsual:(sup,day)=>'طلبك المعتاد يوم '+day+' من '+sup+'.',
     ricoSuggestDue:(sup,time)=>'\u2068'+sup+'\u2069: لم يُرسل بعد، موعده '+time+'.',
     ricoSuggestAdd:n=>'أضف '+AR_N(n,'مادة واحدة','مادتين','مواد','مادة'), ricoSuggestAdded:(n,sup)=>'أُضيفت '+AR_N(n,'مادة واحدة','مادتان','مواد','مادة')+' من '+sup, ricoSuggestDismiss:'إخفاء الاقتراح',
+    sbMore:'خيارات أخرى', sbScan:'مسح إيصال', sbCopyLast:'نسخ آخر إيصال', sbHistory:'عرض السجل', sbCheck:'تدقيق القائمة', sbSending:'جارٍ الإرسال',
+    rsPrev:'المصدر السابق', rsNext:'المصدر التالي',
+    ricoMine:'رسائلك',
+    rtYes:'نعم', rtNo:'لا',
+    ricoThought:n=>['فكّر','لمدة '+n+' ث'],
     ricoWorkedSteps:n=>'أنهى '+AR_N(n,'خطوة واحدة','خطوتين','خطوات','خطوة'),
 
     ricoSetsDraft:'تتغير هذه المواد فقط، ويبقى باقي المسودة كما هو.', ricoApplyChanges:'تطبيق التغييرات',
@@ -1954,6 +1969,7 @@ Object.assign(T.ar, {
    has every key. */
 Object.assign(T.en, {
   loginEnterPin:'Enter your PIN', pinTyped:(n,m)=>n+' of '+m+' digits',
+  amSaving:'Saving', amSaved:'Saved',
   done:'Done', backToTop:'Back to top', deletedMsg:n=>'“'+n+'” deleted', noUnit:'No unit',
   sendNoAccess:'Rozh sends the orders', catalogReadOnly:'You can look through the catalog. Rozh can let you change it in Admin.',
   ricoNoAccess:'This isn’t turned on for you. Ask Rozh.', ricoChatDeleted:'Chat deleted',
@@ -2036,6 +2052,7 @@ Object.assign(T.en, {
 });
 Object.assign(T.ku, {
   loginEnterPin:'کۆدەکەت بنووسە', pinTyped:(n,m)=>n+' لە '+m+' ژمارە',
+  amSaving:'پاشەکەوت دەکرێت', amSaved:'پاشەکەوت کرا',
   done:'تەواو', backToTop:'گەڕانەوە بۆ سەرەوە', deletedMsg:n=>'«'+n+'» سڕایەوە', noUnit:'بێ یەکە',
   sendNoAccess:'ڕۆژ داواکارییەکان دەنێرێت', catalogReadOnly:'دەتوانیت سەیری لیستەکە بکەیت. ڕۆژ دەتوانێت لە ئەدمین ڕێگەت پێ بدات بیگۆڕیت.',
   ricoNoAccess:'ئەمە بۆ تۆ چالاک نییە. لە ڕۆژ بپرسە.', ricoChatDeleted:'گفتوگۆکە سڕایەوە',
@@ -2113,6 +2130,7 @@ Object.assign(T.ku, {
 });
 Object.assign(T.ar, {
   loginEnterPin:'أدخل رمزك', pinTyped:(n,m)=>n+' من '+m+' أرقام',
+  amSaving:'جارٍ الحفظ', amSaved:'تم الحفظ',
   done:'تم', backToTop:'العودة إلى الأعلى', deletedMsg:n=>'حُذف «'+n+'»', noUnit:'بدون وحدة',
   sendNoAccess:'روژ ترسل الطلبات', catalogReadOnly:'يمكنك تصفح القائمة. يمكن لروژ أن تسمح لك بتعديلها من المشرف.',
   ricoNoAccess:'هذا غير مفعّل لك. اسأل روژ.', ricoChatDeleted:'حُذفت المحادثة',
@@ -2758,6 +2776,7 @@ Object.assign(T.en, {
   snLove:'Love', snThanks:'Thanks', snReply:'Reply', snMore:n=>'+'+n+' more', snAckLove:name=>name+' loved your note', snAckThanks:name=>name+' said thanks',
   snTooMany:'They already got 3 notes from you today. Send it tomorrow.', snSetGroup:'Notes', snSetTitle:'Screen notes', snSetHint:'Notes your team sends you through Rico',
   snSetShow:'Show', snSetQuiet:'Quiet', snSetOff:'Off today',
+  qsTitle:'Swap orders', qsMine:'My code', qsScan:'Scan', qsNew:'New code', qsEmpty:'Add items to your basket, then show this code to a teammate.', qsScanHint:'Point the camera at a teammate’s order code.', qsNoCamera:'The camera can’t open. Allow camera access in Settings.', qsNoLib:'The code reader couldn’t load. Check the connection.', qsNotOurs:'That isn’t a Ricotta order code.',
   olShare:'Share as link', olShareBtn:'Share', olReadyTitle:'Order link', olItems:n=>n === 1 ? '1 item' : n+' items', olWorksUntil:when=>'Works for 24 hours, until '+when,
   olTo:n=>'Send to '+n, olOpen:'Open order link', olPaste:'Paste a Ricotta order link', olInvalid:'Check the link and try again.',
   olDirect:'Send in Ricotta', olCopy:'Copy link', olCopied:'Link copied', olCopiedShort:'Copied', olHint:'Whoever opens it can change the items and amounts, then send it. Your basket stays as it is.',
@@ -2813,6 +2832,7 @@ Object.assign(T.ku, {
   snLove:'خۆشەویستی', snThanks:'سوپاس', snReply:'وەڵام', snMore:n=>'+'+n+' تر', snAckLove:name=>name+' دڵێکی بۆ ناردیت', snAckThanks:name=>name+' سوپاسی کردیت',
   snTooMany:'ئەمڕۆ 3 تێبینیی لە تۆوە پێگەیشتووە. سبەی بینێرە.', snSetGroup:'تێبینییەکان', snSetTitle:'تێبینیی سەر شاشە', snSetHint:'ئەو تێبینیانەی تیمەکەت لە ڕێگەی ریکۆوە بۆت دەنێرن',
   snSetShow:'پیشاندان', snSetQuiet:'بێدەنگ', snSetOff:'ئەمڕۆ کوژاوە',
+  qsTitle:'گۆڕینەوەی داواکاری', qsMine:'کۆدەکەم', qsScan:'سکان', qsNew:'کۆدی نوێ', qsEmpty:'کاڵا بخەرە سەبەتەکەت، پاشان ئەم کۆدە نیشانی هاوکارێک بدە.', qsScanHint:'کامێراکە ڕووبکە کۆدی داواکاری هاوکارەکەت.', qsNoCamera:'کامێرا ناکرێتەوە. لە ڕێکخستنەکان ڕێگە بە کامێرا بدە.', qsNoLib:'خوێنەری کۆد بار نەبوو. پەیوەندییەکە بپشکنە.', qsNotOurs:'ئەمە کۆدی داواکاری ریکۆتا نییە.',
   olShare:'وەک بەستەر هاوبەشی بکە', olShareBtn:'هاوبەشکردن', olReadyTitle:'بەستەری داواکاری', olItems:n=>n+' کاڵا', olWorksUntil:when=>'بۆ 24 کاتژمێر کار دەکات، تا '+when,
   olTo:n=>'ناردن بۆ '+n, olOpen:'کردنەوەی بەستەری داواکاری', olPaste:'بەستەری داواکاری ڕیکۆتا دابنێ', olInvalid:'بەستەرەکە بپشکنە و دووبارە هەوڵ بدە.',
   olDirect:'ناردن لە ڕیکۆتا', olCopy:'کۆپیکردنی بەستەر', olCopied:'بەستەرەکە کۆپی کرا', olCopiedShort:'کۆپی کرا', olHint:'هەر کەسێک بیکاتەوە دەتوانێت کاڵا و بڕەکان بگۆڕێت و بینێرێت. سەبەتەکەی تۆ وەک خۆی دەمێنێتەوە.',
@@ -2868,6 +2888,7 @@ Object.assign(T.ar, {
   snLove:'حب', snThanks:'شكرًا', snReply:'رد', snMore:n=>'+'+n+' أخرى', snAckLove:name=>name+' أرسل لك قلبًا', snAckThanks:name=>name+' شكرك',
   snTooMany:'وصلته 3 ملاحظات منك اليوم. أرسلها غدًا.', snSetGroup:'الملاحظات', snSetTitle:'ملاحظات الشاشة', snSetHint:'الملاحظات التي يرسلها فريقك إليك عبر ريكو',
   snSetShow:'إظهار', snSetQuiet:'هادئ', snSetOff:'إيقاف اليوم',
+  qsTitle:'تبادل الطلبات', qsMine:'رمزي', qsScan:'مسح', qsNew:'رمز جديد', qsEmpty:'أضف أصنافاً إلى سلتك، ثم اعرض هذا الرمز على زميلك.', qsScanHint:'وجّه الكاميرا نحو رمز طلب زميلك.', qsNoCamera:'تعذّر فتح الكاميرا. اسمح بالوصول إلى الكاميرا من الإعدادات.', qsNoLib:'تعذّر تحميل قارئ الرموز. تحقّق من الاتصال.', qsNotOurs:'هذا ليس رمز طلب من ريكوتا.',
   olShare:'مشاركة كرابط', olShareBtn:'مشاركة', olReadyTitle:'رابط الطلب', olItems:n=>n === 1 ? 'صنف واحد' : n+' أصناف', olWorksUntil:when=>'يعمل لمدة 24 ساعة، حتى '+when,
   olTo:n=>'إرسال إلى '+n, olOpen:'فتح رابط الطلب', olPaste:'ألصق رابط طلب ريكوتا', olInvalid:'تحقق من الرابط وحاول مرة أخرى.',
   olDirect:'إرسال في ريكوتا', olCopy:'نسخ الرابط', olCopied:'تم نسخ الرابط', olCopiedShort:'تم النسخ', olHint:'من يفتحه يمكنه تعديل الأصناف والكميات ثم إرساله. تبقى سلتك كما هي.',

@@ -18,7 +18,7 @@ cp -R ../fonts dist/fonts
 cp -R ../mac-icons dist/mac-icons
 cp ../install-icon.webp dist/
 mkdir -p dist/vendor
-cp ../vendor/xlsx-0.20.3.min.js dist/vendor/
+cp ../vendor/xlsx-0.20.3.min.js ../vendor/zxing-0.23.0.min.js dist/vendor/
 cp lab-mock.js lab-panel.js lab-panel.css page.html dist/
 # An Artifact shows the page inside a frame, and the app refuses to run framed (so nobody can wrap
 # the real sign-in in another site). Only a build for an Artifact (sh lab/build.sh artifact) drops that

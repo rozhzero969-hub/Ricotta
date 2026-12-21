@@ -1167,7 +1167,7 @@ function recipeDragStart(row){
   row.classList.add('rc-dragging');
   document.documentElement.classList.add('rc-drag-on');
   haptic('medium');
-  let over = null, px = 0, py = 0, raf = 0;
+  let over = null, px = 0, py = 0, raf = 0, lastX = null, tilt = 2.5, settle = 0;
   const box = document.getElementById('mainContent');
   const scroller = ()=>box && box.scrollHeight > box.clientHeight + 4 ? box : null;
   // Near the top or bottom edge the list scrolls, so a far category can be reached.
@@ -1189,11 +1189,18 @@ function recipeDragStart(row){
   };
   raf = requestAnimationFrame(edge);
   return {
-    move(x, y){ px = x; py = y; ghost.style.transform = `translate3d(${x}px,${y}px,0)`; mark(); },
+    // The card tilts the way it is moving and lifts (Rozh's board video, 2026-12-21), settling back upright when still.
+    move(x, y){
+      const vx = lastX == null ? 0 : x - lastX; lastX = x; px = x; py = y;
+      tilt += (Math.max(-9, Math.min(9, 2.5 + vx * .45)) - tilt) * .35;
+      ghost.style.transform = `translate3d(${x}px,${y}px,0) rotate(${reducedMotion() ? 0 : tilt.toFixed(2)}deg) scale(1.03)`; mark();
+      clearTimeout(settle); settle = setTimeout(()=>{ tilt = 2.5; ghost.style.transform = `translate3d(${px}px,${py}px,0) rotate(${reducedMotion() ? 0 : 2.5}deg) scale(1.03)`; }, 120);
+    },
     end(drop){
       cancelAnimationFrame(raf);
       const cat = drop && over ? (over.dataset.rcCat ?? over.dataset.rcGroup ?? '') : null;
       over?.classList.remove('rc-drop');
+      clearTimeout(settle);
       ghost.remove(); cover.remove(); dock.remove(); row.classList.remove('rc-dragging');
       document.documentElement.classList.remove('rc-drag-on');
       if(cat !== null) recipeMoveTo(r, cat);

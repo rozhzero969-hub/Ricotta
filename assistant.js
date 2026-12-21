@@ -769,12 +769,19 @@ function renderRicoMessage(m, i){
   }
   const body = m.text ? ricoFormat(m.text) : '';
   const steps = m.steps || [];
-  const typing = m.streaming && !m.text && !steps.length ? `<div class="rico-typing"><i aria-hidden="true"></i><span>${esc(ricoStatusLabel(m.statusKey))}</span></div>` : '';
+  // While Rico works (Rozh's video, 2026-12-21): a small grid of dots, what it is doing now with a light
+  // sweeping across the words, and the steps before it rising and fading out above. Once the answer starts
+  // it folds into "Thought for 7s", which opens to show the steps again.
+  const thinking = m.streaming && !m.stepsDone && (steps.length || !m.text);
+  const phase = n=>`animation-delay:-${Date.now() % n}ms`;
+  const grownLog = steps.length !== m._seenSteps; m._seenSteps = steps.length;
+  const typing = thinking ? `<div class="rico-think" role="status"><div class="rico-think-head"><span class="rico-dotgrid" aria-hidden="true">${[0,1,2,3,4,5,6,7,8].map(k=>`<i style="--k:${k};${phase(1400)}"></i>`).join('')}</span><span class="rico-shimmer" style="${phase(2000)}">${esc(ricoStatusLabel(m.statusKey || 'thinking'))}</span></div>${steps.length > 1 ? `<div class="rico-think-log">${steps.slice(-5, -1).map((k, n, a)=>`<p${grownLog && n === a.length - 1 ? ' class="new"' : ''}>${esc(ricoStatusLabel(k))}</p>`).join('')}</div>` : ''}</div>` : '';
   const tick = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const stepRow = (k, running)=>`<div class="rico-step"><span class="rico-step-ic ${running?'spin':'ok'}">${running?'':tick}</span>${esc(ricoStatusLabel(k))}</div>`;
   // What Rico is doing, as a short checklist; it folds into one line once the answer starts.
-  const stepsHtml = !steps.length ? '' : (m.streaming && !m.stepsDone)
-    ? `<div class="rico-steps">${steps.map((k,n)=>stepRow(k, n===steps.length-1)).join('')}</div>`
+  const thought = m.thinkMs >= 1000 ? t('ricoThought')(Math.round(m.thinkMs / 1000)) : null;
+  const stepsHtml = !steps.length || thinking ? '' : thought
+    ? `<details class="rico-steps done rico-thought" data-rico-steps="${i}" ${m.stepsOpen?'open':''}><summary><b>${esc(thought[0])}</b> <span>${esc(thought[1])}</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="rico-steps-list">${steps.map(k=>stepRow(k,false)).join('')}</div></details>`
     : `<details class="rico-steps done" data-rico-steps="${i}" ${m.stepsOpen?'open':''}><summary><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>${esc(t('ricoWorkedSteps')(steps.length))}</summary><div class="rico-steps-list">${steps.map(k=>stepRow(k,false)).join('')}</div></details>`;
   const err = m.error ? `<div class="rico-error">${esc(ricoErrorText(m.error))}${m.error==='not_configured' && isRozha() ? ` <button class="rico-link" data-rico-settings>${esc(t('ricoOpenSettings'))}</button>` : ''}${!rico.viewing && ricoRetryExchange(rico.messages, i) ? ` <button class="rico-link" data-rico-retry="${i}">${esc(t('retry'))}</button>` : ''}</div>` : '';
   const status = m.streaming && m.text && m.statusKey && m.stepsDone ? `<div class="rico-status-line"><i></i>${esc(ricoStatusLabel(m.statusKey))}</div>` : '';
@@ -814,9 +821,14 @@ const RICO_PICTURES = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u2713\u2717
 function ricoNoPictures(s){
   return String(s || '').replace(RICO_PICTURES, m=>/^[\u00A9\u00AE\u2122]/.test(m) ? m : '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+|[ \t]+$/gm, '');
 }
+function ricoTableMarks(s){
+  // In a table row a lone check or dash is a yes or no, not a picture or a pause: keep it as a word so the
+  // clean-up below leaves it alone (ricoTable draws the green check and the soft dash).
+  return s.replace(/^\s*\|.*\|\s*$/gm, row=>row.split('|').map(c=>/^\s*(✓|✔|✔️|✅)\s*$/u.test(c) ? ' yes ' : /^\s*(—|–|✗|✘|❌|×)\s*$/u.test(c) ? ' no ' : c).join('|'));
+}
 function ricoClean(s){
   // Older replies may still carry an em dash (or a spaced en dash) as a pause: a comma reads cleaner.
-  return ricoNoPictures(String(s || '').replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, '$1').replace(/<<\/?DATA>>/gi, '').replace(RICO_MOOD_TAG, '')
+  return ricoNoPictures(ricoTableMarks(String(s || '')).replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, '$1').replace(/<<\/?DATA>>/gi, '').replace(RICO_MOOD_TAG, '')
     .replace(/\s*\u2014\s*|\s+\u2013\s+/g, ', '));
 }
 /* A small, safe Markdown subset: **bold**, `code`, bullet and numbered lists, paragraphs. */
@@ -835,12 +847,36 @@ function ricoFormat(src){
       return;
     }
     if(list){ out.push(`</${list}>`); list = null; }
+    if(/^\s*\|.*\|\s*$/.test(line)){ flush(); (out.table ||= []).push(line); return; }
+    if(out.table){ out.push(ricoTable(out.table, inline)); out.table = null; }
     if(h){ flush(); out.push(`<p><b>${inline(h[1])}</b></p>`); return; }
     if(!line.trim()){ flush(); return; }
     para.push(line);
   });
   flush(); if(list) out.push(`</${list}>`);
+  if(out.table) out.push(ricoTable(out.table, inline));
   return out.join('');
+}
+/* A table in Rico's reply (Rozh's picked design, 2026-12-21): a rounded card, a quiet header row, thin
+   lines between rows, a small letter tile before each row's name, a green check for yes and a soft dash
+   for no. A table still arriving (no separator row yet) shows as plain lines until it is whole. */
+function ricoTable(rows, inline){
+  const cells = r=>r.trim().replace(/^\||\|$/g, '').split('|').map(c=>c.trim());
+  const sep = rows.findIndex(r=>/^\s*\|?\s*:?-{2,}/.test(r) && cells(r).every(c=>/^:?-{2,}:?$/.test(c)));
+  if(sep !== 1) return `<p>${rows.map(inline).join('<br>')}</p>`;
+  const head = cells(rows[0]), body = rows.slice(2).map(cells), n = head.length;
+  const yes = /^(✓|✔|✅|yes|y|true|بەڵێ|نعم)$/i, no = /^(✗|✘|❌|—|–|-|no|n|false|نەخێر|لا)$/i;
+  const tick = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const cell = (c, k)=>{
+    // Only for matching: the raw cell with its bold or code marks taken off; it is escaped wherever it is shown.
+    const txt = c.replace(/[*_`]/g, '').trim();
+    if(k && yes.test(txt)) return `<td class="rt-c"><span class="rt-yes" role="img" aria-label="${esc(t('rtYes'))}">${tick}</span></td>`;
+    if(k && no.test(txt)) return `<td class="rt-c"><span class="rt-no" role="img" aria-label="${esc(t('rtNo'))}"></span></td>`;
+    const num = k && /^[\d.,%+−-]+(\s?\S{0,4})?$/.test(txt);
+    if(!k && /^\p{L}/u.test(txt)) return `<th scope="row"><span class="rt-name"><span class="rt-tile" aria-hidden="true">${esc([...txt][0].toUpperCase())}</span><span>${inline(c)}</span></span></th>`;
+    return k ? `<td${num ? ' class="rt-n"' : ''}>${inline(c)}</td>` : `<th scope="row">${inline(c)}</th>`;
+  };
+  return `<div class="rico-table" role="region" tabindex="0"><table><thead><tr>${head.map((h, k)=>`<th scope="col"${k ? ' class="rt-c"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${Array.from({length:n}, (_, k)=>cell(r[k] ?? '', k)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- Places in the app (find_in_app) ----------
@@ -1025,13 +1061,61 @@ const ricoWebSite = u=>{ try{ return new URL(u).hostname.replace(/^www\./, ''); 
 function renderRicoSources(p){
   const list = (Array.isArray(p.sources) ? p.sources : []).map(s=>({...s, href:ricoWebLink(s?.url)})).filter(s=>s.href).slice(0, 6);
   if(!list.length) return '';
-  // Each site with its own small icon (2026-12-04), read through our server; its first letter until then.
-  return `<div class="rico-sources" data-card="${esc(p.id)}"><span class="rico-sources-label">${esc(t('ricoSources'))}</span>${list.map(s=>{
-    const site = String(s.site || ricoWebSite(s.href)).slice(0, 60), title = String(s.title || site).slice(0, 160);
-    const letter = esc((site.replace(/^[^a-z0-9؀-ۿ]+/i, '')[0] || '?').toUpperCase()), icon = ricoSiteIcons.get(site.toLowerCase());
-    return `<a class="rico-source" href="${esc(s.href)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}"><span class="rico-source-ic${icon ? ' has-img' : ''}" aria-hidden="true"${icon === undefined ? ` data-rico-site="${esc(site.toLowerCase())}"` : ''}>${icon ? `<img src="${esc(icon)}" alt="">` : letter}</span><span class="rico-source-tx"><span class="rico-source-site" dir="ltr">${esc(site)}</span>${title && title !== site ? `<small dir="auto">${esc(title)}</small>` : ''}</span></a>`;
-  }).join('')}</div>`;
+  // One small chip under the answer (Rozh's video, 2026-12-21): the first sites' icons, the first site's
+  // name and "+2". Pointing at it (or tapping it) opens a card that goes through the sources one by one.
+  const clean = list.map(s=>{
+    const site = String(s.site || ricoWebSite(s.href)).slice(0, 60);
+    return {href:s.href, site, title:String(s.title || site).slice(0, 160), quote:String(s.quote || '').slice(0, 240), age:String(s.age || '').slice(0, 40)};
+  });
+  const ic = s=>{
+    const letter = esc((s.site.replace(/^[^a-z0-9؀-ۿ]+/i, '')[0] || '?').toUpperCase()), icon = ricoSiteIcons.get(s.site.toLowerCase());
+    return `<span class="rico-source-ic${icon ? ' has-img' : ''}" aria-hidden="true"${icon === undefined ? ` data-rico-site="${esc(s.site.toLowerCase())}"` : ''}>${icon ? `<img src="${esc(icon)}" alt="">` : letter}</span>`;
+  };
+  return `<div class="rico-sources rs-chip-row" data-card="${esc(p.id)}" data-rico-src="${esc(JSON.stringify(clean))}"><button type="button" class="rs-chip" aria-expanded="false" aria-label="${esc(t('ricoSources'))}: ${esc(clean.map(s=>s.site).join(', '))}"><span class="rs-ics">${clean.slice(0, 3).map(ic).join('')}</span><span class="rs-site" dir="ltr">${esc(clean[0].site)}</span>${clean.length > 1 ? `<b dir="ltr">+${clean.length - 1}</b>` : ''}</button></div>`;
 }
+/* The card for a source chip: ← and → (or the arrow keys) go through the sources, "1/3" says where you are. */
+function ricoSourceCard(row){
+  let list = [];
+  try{ list = JSON.parse(row.dataset.ricoSrc || '[]'); }catch{ list = []; }
+  const chip = row.querySelector('.rs-chip');
+  if(!list.length || !chip) return;
+  let card = null, k = 0, timer = 0;
+  const icon = s=>{ const src = ricoSiteIcons.get(s.site.toLowerCase()); return src ? `<img src="${esc(src)}" alt="">` : esc((s.site[0] || '?').toUpperCase()); };
+  const paint = dir=>{
+    const s = list[k];
+    card.querySelector('.rs-n').textContent = `${k + 1}/${list.length}`;
+    const body = card.querySelector('.rs-body');
+    body.innerHTML = `<a class="rs-link" href="${esc(s.href)}" target="_blank" rel="noopener noreferrer"><span class="rs-where"><span class="rico-source-ic${ricoSiteIcons.get(s.site.toLowerCase()) ? ' has-img' : ''}" aria-hidden="true">${icon(s)}</span><span dir="ltr">${esc(s.site)}</span></span><b dir="auto">${esc(s.title)}</b>${s.quote ? `<q dir="auto">${esc(s.quote)}</q>` : ''}${s.age ? `<small dir="auto">${esc(s.age)}</small>` : ''}</a>`;
+    if(dir && !reducedMotion()) body.animate([{opacity:0, transform:`translateX(${dir * 10}px)`, filter:'blur(2px)'}, {opacity:1, transform:'none', filter:'none'}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
+    card.querySelector('[data-rs="-1"]').disabled = k === 0;
+    card.querySelector('[data-rs="1"]').disabled = k === list.length - 1;
+  };
+  const close = ()=>{ clearTimeout(timer); if(!card) return; const c = card; card = null; chip.setAttribute('aria-expanded', 'false'); c.classList.add('out'); setTimeout(()=>c.remove(), 150); };
+  const open = ()=>{
+    clearTimeout(timer);
+    if(card) return;
+    card = document.createElement('div');
+    card.className = 'rs-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', t('ricoSources'));
+    const rtl = document.documentElement.dir === 'rtl';
+    card.innerHTML = `<div class="rs-top"><button type="button" class="rs-nav" data-rs="-1" aria-label="${esc(t('rsPrev'))}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${rtl ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg></button><span class="rs-n" dir="ltr"></span><button type="button" class="rs-nav" data-rs="1" aria-label="${esc(t('rsNext'))}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${rtl ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg></button></div><div class="rs-body"></div>`;
+    row.appendChild(card);
+    chip.setAttribute('aria-expanded', 'true'); row._rsAt = performance.now();
+    card.querySelectorAll('[data-rs]').forEach(b=>b.onclick = e=>{ e.stopPropagation(); const d = Number(b.dataset.rs); const n = Math.max(0, Math.min(list.length - 1, k + d)); if(n !== k){ k = n; paint(d * (rtl ? -1 : 1)); } });
+    card.onkeydown = e=>{ if(e.key === 'Escape'){ close(); chip.focus(); } else if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); card.querySelector(`[data-rs="${(e.key === 'ArrowRight') !== rtl ? 1 : -1}"]`).click(); } };
+    card.onpointerenter = ()=>clearTimeout(timer);
+    card.onpointerleave = e=>{ if(e.pointerType === 'mouse') timer = setTimeout(()=>{ const at = document.elementFromPoint(ricoPtr.x, ricoPtr.y); if(!row.contains(at)) close(); }, 220); };
+    paint(0);
+  };
+  chip.onclick = e=>{ e.stopPropagation(); if(card && chip.getAttribute('aria-expanded') === 'true' && performance.now() - (row._rsAt || 0) > 450) close(); else if(!card){ open(); card?.querySelector('[data-rs="1"]:not(:disabled), .rs-link')?.focus({preventScroll:true}); } };
+  chip.onpointerenter = e=>{ if(e.pointerType === 'mouse') open(); };
+  chip.onpointerleave = e=>{ if(e.pointerType === 'mouse') timer = setTimeout(()=>{ const at = document.elementFromPoint(ricoPtr.x, ricoPtr.y); if(!row.contains(at)) close(); }, 220); };
+  row._rsClose = close;
+}
+// Where the pointer is: Safari sends "left" when the card's inside is redrawn, so the card asks this instead.
+const ricoPtr = {x:-1, y:-1};
+document.addEventListener('pointermove', e=>{ ricoPtr.x = e.clientX; ricoPtr.y = e.clientY; }, {passive:true, capture:true});
+// One listener for every source card: a tap anywhere else closes the open one.
+document.addEventListener('pointerdown', e=>{ document.querySelectorAll('.rs-chip-row').forEach(r=>{ if(!r.contains(e.target)) r._rsClose?.(); }); }, true);
 const ricoSiteIcons = new Map();    // site -> blob: URL of its icon ('' when it has none), for this visit
 const ricoSiteIconWait = new Map(); // site -> the request still on its way
 function ricoLoadSiteIcons(root){
@@ -1579,6 +1663,7 @@ function renderRicoComposer(){
     <div class="rico-tool-pills" id="ricoToolPills">${ricoToolPills()}</div>
     <label class="sr-only" for="ricoInput">${esc(t('ricoPlaceholder'))}</label>
     <textarea id="ricoInput" rows="1" maxlength="2000" enterkeyhint="send" placeholder="${esc(appOffline() ? t('offlineRicoShort') : t('ricoPlaceholder'))}" dir="auto"></textarea>
+    <button type="button" class="rico-mine-btn" id="ricoMineBtn" aria-label="${esc(t('ricoMine'))}" title="${esc(t('ricoMine'))}" aria-expanded="false" ${rico.messages.filter(m=>m.role === 'user' && m.text).length > 1 ? '' : 'hidden'}>${RICO_MINE_IC}</button>
     <button type="submit" class="rico-send ${rico.streaming?'stop':''}" id="ricoSendBtn" aria-label="${esc(rico.streaming?t('ricoStop'):t('ricoSend'))}">${rico.streaming?ICON_STOP:ICON_SEND_UP}</button>
   </form>`;
 }
@@ -1754,7 +1839,46 @@ function attachAssistantEvents(){
   if(rico.messages.length) ricoScroll(false);
   ricoMarkInboxRead();
 }
+/* Rico's words arrive one after another (Rozh's video, 2026-12-21): each fades in through Rico's green and
+   settles to the normal colour, at a steady pace however the text comes in. The message is drawn again for
+   every new piece of text, so each word keeps the time it started at and carries on where it was. */
+const RICO_WORD_GAP = 32, RICO_WORD_MS = 650;
+function ricoRevealWords(root){
+  if(reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const msgs = root.matches?.('.rico-msg.bot') ? [root] : root.querySelectorAll('.rico-msg.bot');
+  const now = performance.now();
+  for(const el of msgs){
+    const m = rico.messages[Number(el.id.replace('rico-m-', ''))];
+    const text = el.querySelector('.rico-text');
+    if(!m || !text) continue;
+    if(!m.streaming && !m._words) continue;                       // an old answer: shown as it is
+    const times = m._words ||= [];
+    if(!m.streaming && (times.at(-1) ?? 0) + RICO_WORD_MS < now) continue;
+    const walker = document.createTreeWalker(text, window.NodeFilter.SHOW_TEXT, {acceptNode:n=>n.parentElement.closest('pre,code,.rico-caret,svg') ? window.NodeFilter.FILTER_REJECT : window.NodeFilter.FILTER_ACCEPT});
+    const nodes = [];
+    while(walker.nextNode()) nodes.push(walker.currentNode);
+    let k = 0;
+    for(const node of nodes){
+      const parts = node.data.split(/(\s+)/);
+      if(parts.length === 1 && !parts[0]) continue;
+      const frag = document.createDocumentFragment();
+      for(const part of parts){
+        if(!part || /^\s+$/.test(part)){ if(part) frag.append(part); continue; }
+        if(times[k] === undefined) times[k] = Math.max(now, (times[k - 1] ?? now - RICO_WORD_GAP) + RICO_WORD_GAP);
+        const span = document.createElement('span');
+        span.className = 'rw';
+        span.style.animationDelay = Math.round(times[k] - now) + 'ms';
+        span.textContent = part;
+        frag.append(span);
+        k++;
+      }
+      node.replaceWith(frag);
+    }
+  }
+}
 function attachRicoThreadEvents(root){
+  ricoRevealWords(root);
+  root.querySelectorAll('[data-rico-src]').forEach(ricoSourceCard);
   ricoLoadWebPhotos(root);
   ricoLoadSiteIcons(root);
   root.querySelectorAll('[data-rico-copy]').forEach(button=>button.onclick = async()=>{
@@ -1953,7 +2077,7 @@ async function ricoAsk(text, options = {}){
   };
   await apiStream('assistant/chat', body, ev=>{
     if(!ricoContextCurrent(context)) return;
-    if(ev.type === 'text'){ bot.text += ev.text; bot.statusKey = null; bot.stepsDone = true; paint(); }
+    if(ev.type === 'text'){ if(!bot.stepsDone) bot.thinkMs = Date.now() - bot.ts; bot.text += ev.text; bot.statusKey = null; bot.stepsDone = true; paint(); }
     else if(ev.type === 'status'){
       bot.statusKey = ev.tool;
       if(bot.steps[bot.steps.length-1] !== ev.tool) bot.steps.push(ev.tool);
@@ -2017,6 +2141,7 @@ function ricoPaintMessage(i){
   if(wasNear) ricoScroll(false);
 }
 function ricoRefreshComposer(){
+  ricoMineSync();
   const attach = document.getElementById('ricoAttachBtn');
   if(attach) attach.disabled = rico.streaming;
   const btn = document.getElementById('ricoSendBtn');
@@ -2462,3 +2587,54 @@ function ricoOpenHistory(){
   };
   requestAnimationFrame(()=>{ if(!closed) list.querySelector('button')?.focus({preventScroll:true}); });
 }
+
+
+/* Your messages (Rozh's video, 2026-12-21): the clock in the composer blurs the chat and stacks what you
+   asked above the box, newest at the bottom; the clock turns into an X. Tapping a question closes the stack
+   and scrolls to it, lit for a moment. */
+const RICO_MINE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+const RICO_MINE_X = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function ricoMineSync(){
+  const mine = document.getElementById('ricoMineBtn');
+  if(mine && mine.getAttribute('aria-expanded') !== 'true') mine.hidden = rico.messages.filter(m=>m.role === 'user' && m.text).length < 2;
+}
+function ricoMineClose(focus){
+  const btn = document.getElementById('ricoMineBtn'), list = document.getElementById('ricoMineList');
+  const thread = btn?.closest('#ricoMini, .rico-page, .rico-main')?.querySelector('.rm-thread, #ricoThread') || document.getElementById('ricoThread');
+  thread?.classList.remove('mine-blur');
+  if(btn){ btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = RICO_MINE_IC; btn.classList.remove('on'); if(focus) btn.focus({preventScroll:true}); }
+  if(list){ list.id = ''; list.classList.add('out'); setTimeout(()=>list.remove(), 180); }
+}
+function ricoMineOpen(btn){
+  const form = btn.closest('form') || btn.parentElement;
+  const thread = btn.closest('#ricoMini, .rico-page, .rico-main')?.querySelector('.rm-thread, #ricoThread') || document.getElementById('ricoThread');
+  const asked = rico.messages.map((m, i)=>({m, i})).filter(x=>x.m.role === 'user' && x.m.text).slice(-8);
+  if(!asked.length) return;
+  const list = document.createElement('div');
+  list.className = 'rico-mine'; list.id = 'ricoMineList'; list.setAttribute('role', 'menu'); list.setAttribute('aria-label', t('ricoMine'));
+  list.innerHTML = asked.map((x, k)=>`<button type="button" role="menuitem" class="rico-mine-q" style="--k:${asked.length - 1 - k}" data-rico-mine="${x.i}" dir="auto">${esc(String(x.m.text).replace(/\s+/g, ' ').slice(0, 140))}</button>`).join('');
+  form.appendChild(list);
+  thread?.classList.add('mine-blur');
+  btn.setAttribute('aria-expanded', 'true'); btn.innerHTML = RICO_MINE_X; btn.classList.add('on');
+  list.querySelectorAll('[data-rico-mine]').forEach(q=>q.onclick = ()=>{
+    const i = Number(q.dataset.ricoMine);
+    ricoMineClose(false);
+    const el = document.getElementById('rico-m-' + i);
+    if(!el) return;
+    el.scrollIntoView({block:'center', behavior:reducedMotion() ? 'auto' : 'smooth'});
+    el.classList.remove('mine-lit'); void el.offsetWidth; el.classList.add('mine-lit');
+    setTimeout(()=>el.classList.remove('mine-lit'), 1600);
+  });
+  list.onkeydown = e=>{
+    const qs = [...list.querySelectorAll('.rico-mine-q')], k = qs.indexOf(document.activeElement);
+    if(e.key === 'Escape'){ e.preventDefault(); ricoMineClose(true); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); qs[Math.max(0, k - 1)]?.focus(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); qs[Math.min(qs.length - 1, k + 1)]?.focus(); }
+  };
+  list.querySelector('.rico-mine-q:last-child')?.focus({preventScroll:true});
+}
+document.addEventListener('click', e=>{
+  const btn = e.target.closest?.('#ricoMineBtn');
+  if(btn){ e.preventDefault(); if(btn.getAttribute('aria-expanded') === 'true') ricoMineClose(false); else ricoMineOpen(btn); return; }
+  if(document.getElementById('ricoMineList') && !e.target.closest?.('#ricoMineList')) ricoMineClose(false);
+}, true);

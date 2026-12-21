@@ -186,25 +186,33 @@ export async function checkSignature(url: unknown, exp: unknown, sig: unknown, n
 }
 
 /* ---------- what the search returned (kept per reply) ---------- */
-export type WebFound = { url: string; title: string; cited: boolean; order: number };
+export type WebFound = { url: string; title: string; cited: boolean; order: number; age?: string; quote?: string };
 export const siteOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const okLink = (v: unknown) => typeof v === "string" && /^https?:\/\//i.test(v) && v.length <= 2000;
 
 /* Notes one finished content block from Anthropic: search results, a fetched page, or a text block's citations. */
 export function noteWebBlock(found: Map<string, WebFound>, block: any) {
-  const add = (url: unknown, title: unknown, cited: boolean) => {
+  // The page's date as the search gave it ("April 3, 2026") and the line Rico quoted from it, for the source card.
+  const clean = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
+  const add = (url: unknown, title: unknown, cited: boolean, age?: unknown, quote?: unknown) => {
     if (!okLink(url)) return;
     const key = String(url);
     const cur = found.get(key);
-    if (cur) { cur.cited ||= cited; if (!cur.title && title) cur.title = String(title).slice(0, 160); return; }
-    found.set(key, { url: key, title: String(title ?? "").replace(/\s+/g, " ").trim().slice(0, 160), cited, order: found.size });
+    if (cur) {
+      cur.cited ||= cited;
+      if (!cur.title && title) cur.title = String(title).slice(0, 160);
+      if (!cur.age && clean(age, 40)) cur.age = clean(age, 40);
+      if (!cur.quote && clean(quote, 240)) cur.quote = clean(quote, 240);
+      return;
+    }
+    found.set(key, { url: key, title: clean(title, 160), cited, order: found.size, age: clean(age, 40) || undefined, quote: clean(quote, 240) || undefined });
   };
   if (block?.type === "web_search_tool_result" && Array.isArray(block.content)) {
-    for (const r of block.content) if (r?.type === "web_search_result") add(r.url, r.title, false);
+    for (const r of block.content) if (r?.type === "web_search_result") add(r.url, r.title, false, r.page_age);
   } else if (block?.type === "web_fetch_tool_result" && block.content?.type === "web_fetch_result") {
     add(block.content.url, block.content.content?.title, false);
   } else if (block?.type === "text" && Array.isArray(block.citations)) {
-    for (const c of block.citations) if (c && (c.type === "web_search_result_location" || c.url)) add(c.url, c.title, true);
+    for (const c of block.citations) if (c && (c.type === "web_search_result_location" || c.url)) add(c.url, c.title, true, undefined, c.cited_text);
   }
 }
 
@@ -215,7 +223,7 @@ export function sourcesCard(found: Map<string, WebFound>, id: string) {
   const cited = all.filter((f) => f.cited).sort((a, b) => a.order - b.order);
   const list = (cited.length ? cited : all.sort((a, b) => a.order - b.order).slice(0, 3)).slice(0, 6);
   if (!list.length) return null;
-  return { id, kind: "web_sources", sources: list.map((f) => ({ url: f.url, title: f.title || siteOf(f.url), site: siteOf(f.url) })) };
+  return { id, kind: "web_sources", sources: list.map((f) => ({ url: f.url, title: f.title || siteOf(f.url), site: siteOf(f.url), ...(f.age ? { age: f.age } : {}), ...(f.quote ? { quote: f.quote } : {}) })) };
 }
 
 /* show_web_photos: each page's preview picture, read here, signed for the app. Only pages found in this reply. */

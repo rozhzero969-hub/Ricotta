@@ -299,7 +299,7 @@
     } else if(/online|internet|\bweb\b|search the|look up|google|photo of|picture of|ئینتەرنێت|ئۆنلاین|الإنترنت|ابحث/.test(q)){
       // Rico on the web (rico-web.ts): a short answer, a row of preview photos and the cited sources.
       // The Lab's pictures are drawn here; the real server reads each page's own preview picture.
-      events.push({type:'status', tool:'web_search'});
+      events.push({type:'status', tool:'web_search'}, {type:'status', tool:'web_fetch'}, {type:'status', tool:'show_web_photos'});
       say('calm', 'Online, fresh mozzarella in Erbil is listed at about **12,000 to 14,000 IQD a kilo** this week, and a few shops sell 2 kg blocks for less. You last paid 13,200 IQD a kilo to Zakho Dairy, so you are in the middle of the range. Want me to compare it with your other cheese prices?',
         'لە ئینتەرنێت، مۆزارێلای تازە لە هەولێر ئەم هەفتەیە نزیکەی **12,000 تا 14,000 دینار بۆ کیلۆیەک** نرخی دانراوە، و هەندێک دووکان بلۆکی 2 کیلۆیی هەرزانتر دەفرۆشن. دوایین جار کیلۆیەکت بە 13,200 دینار لە Zakho Dairy کڕی، واتە لە ناوەڕاستی نرخەکانیت. دەتەوێت لەگەڵ نرخی پەنیرەکانی ترت بەراوردی بکەم؟',
         'على الإنترنت، تُعرض الموزاريلا الطازجة في أربيل هذا الأسبوع بنحو **12,000 إلى 14,000 دينار للكيلو**، وبعض المحلات تبيع قوالب 2 كغ بسعر أقل. آخر مرة دفعت 13,200 دينار للكيلو لـ Zakho Dairy، أي أنك في منتصف النطاق. هل أقارنها بأسعار الأجبان الأخرى؟');
@@ -309,9 +309,12 @@
         {url:'https://lab.example/block.jpg', exp:4102444800, sig:sig('b'), page:'https://shop.example.com/mozzarella-2kg', site:'shop.example.com', title:'Mozzarella block 2 kg'},
         {url:'https://lab.example/none.jpg', exp:4102444800, sig:sig('c'), page:'https://news.example.org/erbil-food-prices', site:'news.example.org', title:'Erbil food prices'}]}});
       events.push({type:'proposal', proposal:{id:pid('s'), kind:'web_sources', sources:[
-        {url:'https://www.example-market.iq/cheese/mozzarella', title:'Mozzarella prices', site:'example-market.iq'},
-        {url:'https://shop.example.com/mozzarella-2kg', title:'Mozzarella block 2 kg', site:'shop.example.com'},
+        {url:'https://www.example-market.iq/cheese/mozzarella', title:'Mozzarella prices', site:'example-market.iq', age:'December 18, 2026', quote:'Fresh mozzarella, 1 kg: 12,000 to 14,000 IQD depending on the brand and the size of the block.'},
+        {url:'https://shop.example.com/mozzarella-2kg', title:'Mozzarella block 2 kg', site:'shop.example.com', age:'1 week ago', quote:'Mozzarella block 2 kg for pizza kitchens, delivered across Erbil.'},
         {url:'https://news.example.org/erbil-food-prices', title:'Erbil food prices this week', site:'news.example.org'}]}});
+    } else if(/table|side by side|خشتە|جدول/.test(q)){
+      const tb = '\n\n| Supplier | Delivers daily | Price per kg | Credit |\n|---|---|---|---|\n| Zakho Dairy | ✓ | 13,200 | ✓ |\n| Erbil Veg Market | ✓ | 1,250 | — |\n| Ankawa Bakery | — | 2,000 | ✓ |\n\nZakho Dairy is the only one with daily delivery and credit.';
+      say('calm', 'Here are your three suppliers side by side:' + tb, 'ئەمە سێ دابینکەرەکەتن لە تەنیشت یەک:' + tb, 'هؤلاء الموردون الثلاثة جنبًا إلى جنب:' + tb);
     } else if(/compare|vs |versus|than last|بەراورد|مقارنة|قارن/.test(q)){
       if(isAhmad) say('calm', 'Comparing orders and spending is for the ordering accounts. I can help with your recipes and their costs.', 'بەراوردی داواکاری و خەرجی بۆ هەژمارەکانی داواکارییە. دەتوانم یارمەتیت بدەم لە ڕەچەتەکانت و تێچوونیان.', 'مقارنة الطلبات والمصروف لحسابات الطلب. أستطيع مساعدتك في وصفاتك وتكلفتها.');
       else {
@@ -454,7 +457,7 @@
     const stream = new ReadableStream({
       async start(controller){
         await new Promise(r=>setTimeout(r, 700));
-        for(const ev of out){ controller.enqueue(enc.encode(JSON.stringify(ev)+'\n')); await new Promise(r=>setTimeout(r, ev.type==='text' ? 45 : 120)); }
+        for(const ev of out){ controller.enqueue(enc.encode(JSON.stringify(ev)+'\n')); await new Promise(r=>setTimeout(r, ev.type==='text' ? 45 : ev.type==='status' ? 1100 : 120)); }
         controller.close();
       }
     });

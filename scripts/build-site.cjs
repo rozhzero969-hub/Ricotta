@@ -38,7 +38,7 @@ assert.ok(!code.includes('ricotta-map.jpg'),'the map picture is not used by any 
 // The updater must refresh deployed files, not development source paths.
 code=code.replace(/const APP_FILES = \[[^\]]*\];/,`const APP_FILES = ${JSON.stringify(['config.js','sw.js',css,fontCss,boot])};`);
 const barcode=asset('barcode','js',read('vendor/zxing-0.23.0.min.js'));
-code=code.replace('vendor/zxing-0.23.0.min.js',barcode);
+code=code.replaceAll('vendor/zxing-0.23.0.min.js',barcode);
 const app=asset('app','js',minjs(code));
 let html=read('index.html').toString();
 html=html.replace('src="config.js"',`src="${config}"`);
