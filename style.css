@@ -8963,3 +8963,56 @@ html.dark .rico-table tbody tr+tr>*{border-color:rgba(255,255,255,.07)}
 html.dark .rt-tile{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .rt-yes{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:#1FA35C;color:#fff;vertical-align:middle}
 .rt-no{display:inline-block;width:12px;height:2px;border-radius:2px;background:var(--ink-soft);opacity:.45;vertical-align:middle}
+
+/* Split button (Rozh's Notion idea, 2026-12-21) */
+.sb{display:inline-flex;align-items:stretch;flex:none;border-radius:999px;isolation:isolate}
+.sb .btn{margin:0}
+.sb-main{border-start-end-radius:0!important;border-end-end-radius:0!important;padding-inline-end:14px}
+.sb-more{border-start-start-radius:0!important;border-end-start-radius:0!important;padding:0!important;width:42px;min-width:42px;justify-content:center;position:relative}
+.sb-more::before{content:'';position:absolute;inset-inline-start:0;top:28%;bottom:28%;width:1px;background:rgba(255,255,255,.32)}
+.sb-more svg{transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+.sb.open .sb-more svg{transform:rotate(180deg)}
+.sb-main.sb-grow{transition:width .5s cubic-bezier(.3,1.25,.4,1);overflow:hidden;white-space:nowrap}
+.sb-ch{display:inline-block;animation:sbCh .38s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d)}
+@keyframes sbCh{from{opacity:0;transform:translateY(7px);filter:blur(4px)}}
+.sb-menu{position:fixed;z-index:3000;min-width:210px;max-width:min(300px,calc(100vw - 16px));padding:6px;border-radius:18px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 0 0 1px rgba(var(--deep-rgb),.08),0 12px 36px rgba(0,0,0,.16);animation:sbIn .22s cubic-bezier(.2,.9,.25,1.15) both}
+html.dark .sb-menu{background:rgba(38,38,42,.9);box-shadow:0 0 0 1px rgba(255,255,255,.09),0 14px 40px rgba(0,0,0,.5)}
+.sb-menu.out{animation:sbOut .15s ease-in forwards}
+@keyframes sbIn{from{opacity:0;transform:scale(.92) translateY(-4px)}}
+@keyframes sbOut{to{opacity:0;transform:scale(.96)}}
+.sb-menu hr{border:0;height:1px;margin:5px 8px;background:rgba(var(--deep-rgb),.08)}
+html.dark .sb-menu hr{background:rgba(255,255,255,.08)}
+.sb-row{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;font-size:.9375rem;font-weight:500;text-align:start;cursor:pointer;animation:sbRow .3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 35ms + 40ms)}
+.sb-row svg{width:18px;height:18px;flex:none;color:var(--ink-soft)}
+.sb-row:hover,.sb-row:focus-visible{background:rgba(var(--deep-rgb),.06);outline:none}
+html.dark .sb-row:hover,html.dark .sb-row:focus-visible{background:rgba(255,255,255,.08)}
+.sb-row.danger,.sb-row.danger svg{color:#E5484D}
+.sb-row.danger:hover,.sb-row.danger:focus-visible{background:rgba(229,72,77,.1)}
+@keyframes sbRow{from{opacity:0;transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.sb-menu,.sb-row,.sb-ch{animation:none}}
+#rrNewSplit{margin-inline-start:auto}
+#rrNewSplit .btn{height:40px}
+#rrNewSplit .sb-main{gap:8px;padding-inline-start:18px}
+@media (max-width:699px){
+  #rrNewSplit .sb-main{width:44px;padding:0 0 0 4px;justify-content:center}
+  [dir="rtl"] #rrNewSplit .sb-main{padding:0 4px 0 0}
+  #rrNewSplit .sb-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  #rrNewSplit .sb-main svg{width:20px;height:20px}
+  #rrNewSplit .sb-more{width:36px;min-width:36px}
+}
+.sb .btn:hover,.sb .btn:active,.sb .btn:focus-visible{transform:none}
+.sb{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){.sb:hover{transform:translateY(-1px)}}
+.sb:active{transform:scale(.98)}
+.sb-more{flex:none!important}
+#tfSendSplit .sb-main{flex:1 1 auto}
+.sb:has(.sb-main:disabled) .sb-more{opacity:.6}
+.sb-menu{background:rgba(255,255,255,.98)}
+html.dark .sb-menu{background:rgba(38,38,42,.98)}
+.rr-sum-acts>.sb{padding:0;display:flex}
+@media (max-width:560px){.rr-sum-acts>.sb{grid-column:1/-1;order:2}.rr-sum-acts:has(>.sb) .rr-keep{grid-column:1/-1}}
+#rrNewSplit .btn{min-height:40px}
+@media (hover:hover){html .sb .btn:not(:disabled):hover{transform:none}html .sb:hover{transform:translateY(-1px) scale(1.02)}}
+html .sb .btn:active{transform:none}
+.sb-menu{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.dark .sb-menu{background:#26262A}

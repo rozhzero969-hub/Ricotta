@@ -280,7 +280,7 @@ function rrListPage(){
   return `<div class="rr-page rr-listpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
     <div class="rr-list-head">
       <div class="pill-seg rr-seg" role="group" aria-label="${esc(t('rrSegLabel'))}">${segBtn('needs')}${segBtn('way')}${segBtn('done')}</div>
-      <button type="button" class="btn btn-primary rr-new" id="rrNew" title="${esc(t('rrNewHint'))}">${ICON_PLUS}<span>${esc(t('rrNewReceipt'))}</span></button>
+      ${splitBtnHtml({id:'rrNewSplit', mainId:'rrNew', label:t('rrNewReceipt'), icon:ICON_PLUS, attrs:`title="${esc(t('rrNewHint'))}"`})}
     </div>
     ${rrFilterBar(list)}
     <div class="rr-seg-body" data-seg="${seg}">${body}</div>
@@ -299,6 +299,14 @@ function rrToList(seg){
 function attachReceiptList(){
   document.querySelectorAll('[data-rr-seg]').forEach(b=>b.onclick = ()=>{ rr.seg = b.dataset.rrSeg; rrRepaintKeep(); });
   const nb = document.getElementById('rrNew'); if(nb) nb.onclick = ()=>rrNewDraft(rr.lastZone ? {zone:rr.lastZone} : null);
+  // The arrow beside New receipt: the camera, a copy of the last finished receipt, and History.
+  const last = rr.data?.receipts?.filter(r=>!rrIsPractice(r) && ['saved','problem','cancelled'].includes(r.status) && r.lines?.some(l=>l.item))
+    .sort((a, b)=>String(b.sentAt || b.createdAt).localeCompare(String(a.sentAt || a.createdAt)))[0];
+  attachSplitBtn('rrNewSplit', [
+    {label:t('sbScan'), icon:ICON_SCAN, run:btn=>rcOpen(btn)},
+    last && {label:t('sbCopyLast'), icon:ICON_COPY, run:()=>rrNewDraft(last)},
+    {label:t('sbHistory'), icon:NAV_ICONS.history, run:()=>{ state.histMode = 'receipts'; goView('history'); }},
+  ]);
   // N starts a new receipt (spotlight.js: rrFocusFree).
 }
 /* The status of a receipt or transfer as one small label, the same everywhere: waiting (orange), on its

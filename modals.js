@@ -542,3 +542,78 @@ function attachSheetDrag(wrap, close){
   panel.addEventListener('pointerup', end);
   panel.addEventListener('pointercancel', end);
 }
+
+/* ---------- Split button (Rozh's Notion idea "Split Button", 2026-12-21) ----------
+   The main action, a thin divider, and an arrow that opens a short menu of the other things you can do
+   there. The menu's rows slide in one after another; a red row (discard, delete) always comes last. When
+   the main label changes, the letters both words share stay put and only the new ones rise in. */
+const SB_CHEVRON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function splitBtnHtml({id, mainId, label, icon = '', disabled = false, attrs = '', moreLabel}){
+  return `<div class="sb" id="${id}"><button type="button" class="btn btn-primary sb-main" id="${mainId}" ${disabled ? 'disabled' : ''} ${attrs}>${icon}<span class="sb-label">${esc(label)}</span></button><button type="button" class="btn btn-primary sb-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(moreLabel || t('sbMore'))}">${SB_CHEVRON}</button></div>`;
+}
+/* items: [{label, icon, run, danger, hidden}] */
+function attachSplitBtn(id, items){
+  const box = document.getElementById(id), more = box?.querySelector('.sb-more');
+  if(!more) return;
+  more.onclick = e=>{ e.stopPropagation(); sbOpen(box, more, items.filter(x=>x && !x.hidden)); };
+  more.onkeydown = e=>{ if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); more.click(); } };
+}
+function sbOpen(box, more, items){
+  const open = document.querySelector('.sb-menu');
+  if(open){ open._close?.(); if(open._for === more) return; }
+  if(!items.length) return;
+  const rows = [...items.filter(x=>!x.danger), ...items.filter(x=>x.danger)];
+  const menu = document.createElement('div');
+  menu.className = 'sb-menu'; menu.setAttribute('role', 'menu'); menu._for = more;
+  menu.innerHTML = rows.map((x, i)=>`${x.danger && i && !rows[i - 1].danger ? '<hr aria-hidden="true">' : ''}<button type="button" role="menuitem" class="sb-row${x.danger ? ' danger' : ''}" style="--i:${i}" data-i="${i}">${x.icon || ''}<span>${esc(x.label)}</span></button>`).join('');
+  document.body.appendChild(menu);
+  const r = box.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+  const rtl = document.documentElement.dir === 'rtl';
+  let left = rtl ? r.left : r.right - mw;
+  left = Math.max(8, Math.min(left, innerWidth - mw - 8));
+  const below = r.bottom + 8 + mh < innerHeight - 8;
+  menu.style.left = left + 'px';
+  menu.style.top = (below ? r.bottom + 8 : r.top - 8 - mh) + 'px';
+  menu.style.transformOrigin = `${rtl ? 'left' : 'right'} ${below ? 'top' : 'bottom'}`;
+  more.setAttribute('aria-expanded', 'true'); box.classList.add('open');
+  const close = (focus = true)=>{
+    if(!menu.isConnected) return;
+    more.setAttribute('aria-expanded', 'false'); box.classList.remove('open');
+    document.removeEventListener('pointerdown', outside, true); removeEventListener('resize', closeNow); scrollBox?.()?.removeEventListener?.('scroll', closeNow);
+    menu.classList.add('out');
+    setTimeout(()=>menu.remove(), 160);
+    if(focus) more.focus({preventScroll:true});
+  };
+  const closeNow = ()=>close(false);
+  const outside = e=>{ if(!menu.contains(e.target) && !more.contains(e.target)) close(false); };
+  menu._close = close;
+  document.addEventListener('pointerdown', outside, true); addEventListener('resize', closeNow); scrollBox?.()?.addEventListener?.('scroll', closeNow, {passive:true});
+  const btns = [...menu.querySelectorAll('.sb-row')];
+  btns.forEach(b=>b.onclick = ()=>{ const x = rows[Number(b.dataset.i)]; close(false); x.run?.(more); });
+  menu.onkeydown = e=>{
+    const k = btns.indexOf(document.activeElement);
+    if(e.key === 'Escape'){ e.preventDefault(); close(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); btns[(k + 1) % btns.length].focus(); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); btns[(k - 1 + btns.length) % btns.length].focus(); }
+    else if(e.key === 'Home'){ e.preventDefault(); btns[0].focus(); }
+    else if(e.key === 'End'){ e.preventDefault(); btns.at(-1).focus(); }
+    else if(e.key === 'Tab') close(false);
+  };
+  btns[0].focus({preventScroll:true});
+}
+/* "Send" becomes "Sending": the shared letters stay, the new ones rise in from a soft blur one by one, and
+   the button's width follows on a spring. */
+function splitMorph(btn, text){
+  const label = btn?.querySelector('.sb-label');
+  if(!label || label.textContent === text) return;
+  const from = btn.getBoundingClientRect().width, old = [...label.textContent], next = [...text];
+  let same = 0; while(same < old.length && same < next.length && old[same] === next[same]) same++;
+  label.innerHTML = next.map((ch, i)=>i < same ? esc(ch) : `<span class="sb-ch" style="--d:${(i - same) * 28}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
+  label.setAttribute('aria-label', text);
+  if(reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  btn.style.width = '';
+  const to = btn.getBoundingClientRect().width;
+  btn.style.width = from + 'px'; void btn.offsetWidth;
+  btn.classList.add('sb-grow'); btn.style.width = to + 'px';
+  setTimeout(()=>{ btn.style.width = ''; btn.classList.remove('sb-grow'); }, 520);
+}

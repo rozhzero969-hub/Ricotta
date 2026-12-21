@@ -849,7 +849,8 @@ const server=http.createServer((req,res)=>{
     assert.equal(await mp.locator('label[for="regressionDraft"]').count(),1,'form labels point to their fields');
     await mp.locator('#modalFormOk').click();
     assert.equal(await mp.locator('#modalFormOk').getAttribute('aria-busy'),'true','saving is announced on the action');
-    assert.equal(await mp.locator('#modalFormOk').evaluate(el=>getComputedStyle(el,'::before').animationName),'spin','the saving indicator turns, Reduce Motion or not');
+    assert.equal(await mp.locator('#modalFormOk .am-spin').evaluate(el=>getComputedStyle(el).animationName),'spin','the saving indicator turns, Reduce Motion or not');
+    assert.match(await mp.locator('#modalFormOk').innerText(),/Saving/,'the save button says it is saving');
     assert.equal(await mp.locator('#regressionDraft').isDisabled(),true,'saving locks the submitted values');
     await mp.keyboard.press('Escape');
     await mp.evaluate(()=>document.querySelector('#modalFormOk').click());
