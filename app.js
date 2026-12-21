@@ -884,16 +884,28 @@ async function boot(){
   });
   scanIconStart();
 }
-/* Opened from the Scan icon: straight to the receipt camera, and again each time the icon brings the
-   app back after a while away (iPhone keeps the page, so it does not start over). */
+/* Opened from the Scan icon: straight to the receipt camera. It keeps trying for two minutes, so it
+   still opens after signing in (a new Home Screen icon starts signed out) or over a popup such as
+   What's new, and again each time the icon brings the app back after a while away. */
 function scanIconStart(){
   if(!window.RICOTTA_SCAN) return;
-  const open = ()=>{ if(state.account && canOpen('receipts') && !document.querySelector('.rc-cam, .modal-backdrop')) rcOpen(); };
-  setTimeout(open, 350);
+  let until = 0, timer = 0;
+  const tick = ()=>{
+    clearTimeout(timer);
+    if(Date.now() > until) return;
+    if(state.account && canOpen('receipts') && typeof rcOpen === 'function'){
+      until = 0;
+      if(!document.querySelector('.rc-cam')) rcOpen();
+      return;
+    }
+    timer = setTimeout(tick, 400);
+  };
+  const want = delay=>{ until = Date.now() + 120000; clearTimeout(timer); timer = setTimeout(tick, delay); };
+  want(350);
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', ()=>{
     if(document.hidden){ hiddenAt = Date.now(); return; }
-    if(hiddenAt && Date.now() - hiddenAt > 20000) setTimeout(open, 250);
+    if(hiddenAt && Date.now() - hiddenAt > 20000) want(250);
   });
 }
 function showStartFailure(){
