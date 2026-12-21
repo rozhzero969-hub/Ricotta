@@ -9016,3 +9016,33 @@ html.dark .sb-menu{background:rgba(38,38,42,.98)}
 html .sb .btn:active{transform:none}
 .sb-menu{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
 html.dark .sb-menu{background:#26262A}
+
+/* Bar charts (Rozh's video, 2026-12-21): solid bars beside gradient bars, a dashed grid, bars that grow in
+   one after another, and a glass card with the numbers. */
+.ad-bars{position:relative;padding-top:4px}
+.ad-bars::before{content:'';position:absolute;inset:0 0 18px;pointer-events:none;
+  background-image:linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0),linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0),linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0),linear-gradient(to right,rgba(var(--deep-rgb),.13) 50%,transparent 0);
+  background-size:6px 1px;background-repeat:repeat-x;background-position:0 4px,0 calc(33% + 3px),0 calc(66% + 1px),0 100%}
+html.dark .ad-bars::before{background-image:linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0),linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0),linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0),linear-gradient(to right,rgba(255,255,255,.12) 50%,transparent 0)}
+.ad-bar{position:relative;z-index:1;outline:none;cursor:default}
+.ad-bar-pair i{background:#1FA35C;border-radius:4px 4px 1px 1px;transform-origin:bottom;animation:adBarUp .7s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--i,0) * 28ms)}
+.ad-bar-pair i.y,.ad-bars.single .ad-bar-pair i{background:linear-gradient(to top,rgba(95,211,138,.18),#5FD38A)}
+.ad-bars.single .ad-bar-pair i{box-shadow:inset 0 1.5px 0 #A9EFC4}
+.ad-legend i{background:#1FA35C}.ad-legend i.y{background:linear-gradient(to top,rgba(95,211,138,.25),#5FD38A)}
+.ad-bar.tip-on .ad-bar-pair i,.ad-bar:focus-visible .ad-bar-pair i{filter:brightness(1.12) saturate(1.1)}
+.ad-bars:has(.tip-on) .ad-bar:not(.tip-on) .ad-bar-pair i{opacity:.45;transition:opacity .2s}
+@keyframes adBarUp{from{transform:scaleY(0)}}
+.chart-tip{position:fixed;z-index:3000;pointer-events:none;display:grid;gap:4px;min-width:150px;padding:9px 12px;border-radius:14px;
+  background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px -8px rgba(0,0,0,.28);
+  font-size:.8125rem;opacity:0;transform:translateY(4px) scale(.97);transition:opacity .16s ease,transform .22s cubic-bezier(.2,.9,.25,1.2)}
+html.dark .chart-tip{background:rgba(40,40,44,.72);box-shadow:0 0 0 .5px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.08),0 12px 30px -8px rgba(0,0,0,.6)}
+.chart-tip.on{opacity:1;transform:none}
+.chart-tip b{font-weight:600;color:var(--ink)}
+.chart-tip span{display:flex;align-items:center;gap:7px;color:var(--ink-soft)}
+.chart-tip i{width:8px;height:8px;border-radius:2.5px;background:#1FA35C;flex:none}.chart-tip i.y{background:#5FD38A}
+.chart-tip em{font-style:normal;flex:1}
+.chart-tip code{font:500 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:none;padding:0}
+@media (prefers-reduced-motion:reduce){.ad-bar-pair i{animation:none}.chart-tip{transition:none}}
+.chart-tip{background:rgba(255,255,255,.88)}
+html.dark .chart-tip{background:rgba(40,40,44,.92)}
