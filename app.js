@@ -882,6 +882,19 @@ async function boot(){
     if(state.account && (pushBannerMode() || banner)) render();
     handleLaunchIntent();
   });
+  scanIconStart();
+}
+/* Opened from the Scan icon: straight to the receipt camera, and again each time the icon brings the
+   app back after a while away (iPhone keeps the page, so it does not start over). */
+function scanIconStart(){
+  if(!window.RICOTTA_SCAN) return;
+  const open = ()=>{ if(state.account && canOpen('receipts') && !document.querySelector('.rc-cam, .modal-backdrop')) rcOpen(); };
+  setTimeout(open, 350);
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden){ hiddenAt = Date.now(); return; }
+    if(hiddenAt && Date.now() - hiddenAt > 20000) setTimeout(open, 250);
+  });
 }
 function showStartFailure(){
   const app = document.getElementById('app');

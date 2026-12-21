@@ -5,6 +5,17 @@
    font (SF Pro and SF Arabic on Apple devices); Noto Kufi Arabic covers Kurdish
    and Arabic elsewhere, and Manrope draws the ricotta logo. */
 window.__splashStart = performance.now();
+/* The Scan icon (Rozh, 2026-12-21): Ricotta opened as ./?scan=1 is its own Home Screen app with the
+   scanner symbol, named Scan, that opens straight on the receipt camera. Safari reads these when
+   "Add to Home Screen" is pressed on that address. */
+window.RICOTTA_SCAN = /[?&]scan=1\b/.test(location.search);
+if(window.RICOTTA_SCAN){
+  var setHead = function(sel, attr, value){ var el = document.querySelector(sel); if(el) el.setAttribute(attr, value); };
+  setHead('link[rel="manifest"]', 'href', 'manifest-scan.json');
+  setHead('link[rel="apple-touch-icon"]', 'href', 'scan-touch-icon.png');
+  setHead('meta[name="apple-mobile-web-app-title"]', 'content', 'Scan');
+  document.title = 'Scan';
+}
 /* Opened from the Home Screen, or inside the iPhone app, on a phone or tablet:
    run as an app, not a web page. The page itself never scrolls; only the
    screen's content scrolls inside a frame that always fits the visible area
