@@ -8835,3 +8835,29 @@ html .item-card .sheet-chevron{flex:none;opacity:.5}
 html .form-card.stable-sup{max-width:none}
 @media (min-width:1100px){html .form-card.stable-sup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
 html .stable-hint{max-width:none}
+
+/* ===== PIN boxes, "Input OTP" look (Rozh, 2026-12-21) =====
+   Two groups of three with a dash between; a faint 0 waits in each empty box; the ring glides (a soft
+   spring) to the next box; a typed digit flips up into its box, then turns into a dot; a right PIN sweeps
+   green across the boxes with a small bounce. */
+.pin-boxes{grid-template-columns:repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr))}
+.pin-sep{align-self:center;justify-self:center;width:12px;height:2px;border-radius:2px;background:var(--ink-soft);opacity:.55}
+.pin-cursor{grid-column:auto;grid-row:auto;top:0;bottom:0;left:0;right:auto;width:var(--ring-w,0px);transform:translateX(var(--ring-x,0px));box-shadow:0 0 0 2.5px var(--l-accent)}
+.pin-cursor::before{content:none}
+.pin-box{position:relative;perspective:240px}
+.pin-box > *{grid-area:1 / 1}
+.pin-box b{font:600 1.5rem/1 var(--font);font-variant-numeric:tabular-nums;color:var(--ink);opacity:.16;transition:opacity 150ms ease-out var(--land,0ms)}
+.pin-box.filled b{opacity:0}
+.pin-box em{font:600 1.5rem/1 var(--font);font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink);opacity:0;transform-origin:center bottom;transition:opacity 180ms ease-out}
+.pin-box.digit em{opacity:1}
+.pin-box.filled.digit i{transform:scale(.3);background:transparent}
+.pin-boxes.ok .pin-cursor{opacity:0}
+.pin-boxes.ok .pin-box.filled i{background:#1FA35C}
+@media(prefers-reduced-motion:no-preference){
+  .pin-cursor{transition:transform 330ms cubic-bezier(.34,1.3,.5,1),width 330ms cubic-bezier(.34,1.3,.5,1),opacity 100ms ease}
+  .pin-box.digit em{animation:pinDigitIn 320ms cubic-bezier(.3,1.25,.5,1) var(--land,0ms) both}
+  .pin-boxes.ok .pin-box{animation:pinOk 440ms cubic-bezier(.3,1.3,.5,1) calc(var(--d,0) * 48ms) both}
+}
+.pin-box[data-i="1"]{--d:1}.pin-box[data-i="2"]{--d:2}.pin-box[data-i="3"]{--d:3}.pin-box[data-i="4"]{--d:4}.pin-box[data-i="5"]{--d:5}
+@keyframes pinDigitIn{from{opacity:0;transform:translateY(6px) rotateX(-35deg);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+@keyframes pinOk{0%{box-shadow:0 0 0 0 rgba(31,163,92,0)}45%{box-shadow:0 0 0 3px #1FA35C;transform:translateY(-3px) scale(1.05)}100%{box-shadow:0 0 0 2px #1FA35C;transform:none}}

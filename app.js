@@ -2868,7 +2868,7 @@ function renderLogin(){
         <h1 class="login-title">${esc(t('loginTitle'))}</h1>
         <p class="login-sub" id="pinLabel" aria-live="polite"></p>
         <div class="pin-field">
-          <div class="pin-boxes" role="img" aria-labelledby="pinLabel" aria-describedby="pinCount"><span class="sr-only" id="pinCount"></span>${'<span class="pin-box"><i></i></span>'.repeat(MAX_PIN_LEN)}<span class="pin-cursor" aria-hidden="true"></span></div>
+          <div class="pin-boxes" role="img" aria-labelledby="pinLabel" aria-describedby="pinCount"><span class="sr-only" id="pinCount"></span>${Array.from({length:MAX_PIN_LEN}, (_, i)=>`${i === MAX_PIN_LEN / 2 ? '<span class="pin-sep" aria-hidden="true"></span>' : ''}<span class="pin-box" data-i="${i}"><b aria-hidden="true">0</b><em aria-hidden="true"></em><i></i></span>`).join('')}<span class="pin-cursor" aria-hidden="true"></span></div>
           <input class="pin-input" id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="${MAX_PIN_LEN}" aria-label="${esc(t('loginEnterPin'))}" aria-describedby="pinCount">
         </div>
         <p class="login-hint">${esc(t('loginKeysHint')).replace('Esc', '<kbd>Esc</kbd>')}</p>
@@ -2885,18 +2885,52 @@ function renderLogin(){
     </main>
   </div>`;
 }
-/* The boxes fill in as digits are typed and the next one waits with a green ring; they shake and turn
-   red on a wrong PIN and ripple while the PIN is checked. */
+/* The PIN boxes (from Rozh's "Input OTP" idea, 2026-12-21): two groups of three with a faint 0 in each
+   empty box. A ring glides to the box that is next; a typed digit flips up into its box, shows for a
+   moment and then turns into a dot (it is a PIN); digits pasted at once land one after another. A right
+   PIN sweeps green across the boxes with a small bounce; a wrong one shakes them red. */
+let pinShown = 0, pinBatchFrom = null;   // pinBatchFrom: where pasted digits began, so they land one by one
+const pinDotTimers = new Map();
+function pinPlaceRing(boxes, n){
+  const box = boxes.querySelectorAll('.pin-box')[Math.min(n, MAX_PIN_LEN - 1)];
+  if(!box) return;
+  boxes.style.setProperty('--ring-x', box.offsetLeft + 'px');
+  boxes.style.setProperty('--ring-w', box.offsetWidth + 'px');
+}
+function pinRevealDigits(boxes, n){
+  const list = boxes.querySelectorAll('.pin-box');
+  const calm = reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(let i = pinShown; i < n; i++){
+    const box = list[i], em = box?.querySelector('em');
+    if(!box || !em) continue;
+    const wait = calm ? 0 : (i - (pinBatchFrom ?? i)) * 45;
+    em.textContent = state.pinBuffer[i];
+    box.style.setProperty('--land', wait + 'ms');
+    box.classList.remove('dot'); box.classList.add('digit');
+    void box.offsetWidth;
+    clearTimeout(pinDotTimers.get(i));
+    pinDotTimers.set(i, setTimeout(()=>{ box.classList.remove('digit'); box.classList.add('dot'); setTimeout(()=>{ if(!box.classList.contains('digit')) em.textContent = ''; }, 220); }, calm ? 0 : wait + 650));
+  }
+  for(let i = n; i < list.length; i++){
+    clearTimeout(pinDotTimers.get(i));
+    list[i].classList.remove('digit', 'dot', 'ok');
+    list[i].querySelector('em').textContent = '';
+  }
+  pinShown = n;
+}
 function updateLoginFeedback(){
   const boxes = document.querySelector('.pin-boxes');
   if(!boxes) return;
   const n = state.pinBuffer.length, bad = LOGIN_ERRORS.includes(state.pinError), msg = loginMessage();
   boxes.style.setProperty('--pin-index', Math.min(n, MAX_PIN_LEN - 1));
+  pinPlaceRing(boxes, n);
   boxes.classList.toggle('err', bad);
   boxes.classList.toggle('busy', state.pinBusy);
+  if(n === 0) boxes.classList.remove('ok');
   boxes.querySelectorAll('.pin-box').forEach((box, i)=>{
     box.classList.toggle('filled', i < n);
   });
+  pinRevealDigits(boxes, n);
   document.getElementById('pinCount').textContent = t('pinTyped')(n, MAX_PIN_LEN);
   const sub = document.getElementById('pinLabel');
   sub.textContent = msg || t('loginPinSub');
@@ -2924,6 +2958,12 @@ async function pressKey(k){
     setTimeout(()=>{ state.pinBuffer=''; if(!state.account) updateLoginFeedback(); }, 650);
     return;
   }
+  // The right PIN: a green sweep and a small bounce across the boxes, then the app opens.
+  const boxes = document.querySelector('.pin-boxes');
+  if(boxes && !reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    boxes.classList.add('ok');
+    await new Promise(r=>setTimeout(r, 520));
+  }
   await completeSignIn(res);
 }
 /* After the PIN: "Welcome back, Yunis" covers the workspace while it loads, then lifts. */
@@ -2943,7 +2983,10 @@ async function completeSignIn(res){
   if(pushStatus.supported) resyncPush();
 }
 function attachLoginEvents(){
+  pinShown = 0; pinDotTimers.forEach(clearTimeout); pinDotTimers.clear();
   updateLoginFeedback();
+  const boxes = document.querySelector('.pin-boxes');
+  if(boxes && typeof ResizeObserver === 'function') new ResizeObserver(()=>pinPlaceRing(boxes, state.pinBuffer.length)).observe(boxes);
   const lang = document.getElementById('loginLangRow');
   if(lang) lang.onclick = e=>{ e.stopPropagation(); openLangMenu(lang); };
   // A key answers the moment the finger lands on it (a light tick), like the iPhone's passcode pad: it
@@ -2956,7 +2999,7 @@ function attachLoginEvents(){
   // On a computer the boxes hold a hidden field, so the PIN can be typed (or pasted) straight away.
   const pin = document.getElementById('pinInput');
   if(pin){
-    pin.oninput = ()=>{ const digits = pin.value.replace(/\D/g, ''); pin.value = ''; [...digits].forEach(d=>pressKey(d)); };
+    pin.oninput = ()=>{ const digits = foldText(pin.value).replace(/\D/g, ''); pin.value = ''; pinBatchFrom = state.pinBuffer.length; [...digits].forEach(d=>pressKey(d)); pinBatchFrom = null; };
     if(pin.offsetParent && matchMedia('(hover:hover) and (pointer:fine)').matches) pin.focus({preventScroll:true});
   }
 }
