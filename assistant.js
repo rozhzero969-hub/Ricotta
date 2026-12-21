@@ -769,12 +769,19 @@ function renderRicoMessage(m, i){
   }
   const body = m.text ? ricoFormat(m.text) : '';
   const steps = m.steps || [];
-  const typing = m.streaming && !m.text && !steps.length ? `<div class="rico-typing"><i aria-hidden="true"></i><span>${esc(ricoStatusLabel(m.statusKey))}</span></div>` : '';
+  // While Rico works (Rozh's video, 2026-12-21): a small grid of dots, what it is doing now with a light
+  // sweeping across the words, and the steps before it rising and fading out above. Once the answer starts
+  // it folds into "Thought for 7s", which opens to show the steps again.
+  const thinking = m.streaming && !m.stepsDone && (steps.length || !m.text);
+  const phase = n=>`animation-delay:-${Date.now() % n}ms`;
+  const grownLog = steps.length !== m._seenSteps; m._seenSteps = steps.length;
+  const typing = thinking ? `<div class="rico-think" role="status"><div class="rico-think-head"><span class="rico-dotgrid" aria-hidden="true">${[0,1,2,3,4,5,6,7,8].map(k=>`<i style="--k:${k};${phase(1400)}"></i>`).join('')}</span><span class="rico-shimmer" style="${phase(2000)}">${esc(ricoStatusLabel(m.statusKey || 'thinking'))}</span></div>${steps.length > 1 ? `<div class="rico-think-log">${steps.slice(-5, -1).map((k, n, a)=>`<p${grownLog && n === a.length - 1 ? ' class="new"' : ''}>${esc(ricoStatusLabel(k))}</p>`).join('')}</div>` : ''}</div>` : '';
   const tick = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const stepRow = (k, running)=>`<div class="rico-step"><span class="rico-step-ic ${running?'spin':'ok'}">${running?'':tick}</span>${esc(ricoStatusLabel(k))}</div>`;
   // What Rico is doing, as a short checklist; it folds into one line once the answer starts.
-  const stepsHtml = !steps.length ? '' : (m.streaming && !m.stepsDone)
-    ? `<div class="rico-steps">${steps.map((k,n)=>stepRow(k, n===steps.length-1)).join('')}</div>`
+  const thought = m.thinkMs >= 1000 ? t('ricoThought')(Math.round(m.thinkMs / 1000)) : null;
+  const stepsHtml = !steps.length || thinking ? '' : thought
+    ? `<details class="rico-steps done rico-thought" data-rico-steps="${i}" ${m.stepsOpen?'open':''}><summary><b>${esc(thought[0])}</b> <span>${esc(thought[1])}</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="rico-steps-list">${steps.map(k=>stepRow(k,false)).join('')}</div></details>`
     : `<details class="rico-steps done" data-rico-steps="${i}" ${m.stepsOpen?'open':''}><summary><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>${esc(t('ricoWorkedSteps')(steps.length))}</summary><div class="rico-steps-list">${steps.map(k=>stepRow(k,false)).join('')}</div></details>`;
   const err = m.error ? `<div class="rico-error">${esc(ricoErrorText(m.error))}${m.error==='not_configured' && isRozha() ? ` <button class="rico-link" data-rico-settings>${esc(t('ricoOpenSettings'))}</button>` : ''}${!rico.viewing && ricoRetryExchange(rico.messages, i) ? ` <button class="rico-link" data-rico-retry="${i}">${esc(t('retry'))}</button>` : ''}</div>` : '';
   const status = m.streaming && m.text && m.statusKey && m.stepsDone ? `<div class="rico-status-line"><i></i>${esc(ricoStatusLabel(m.statusKey))}</div>` : '';
@@ -1754,7 +1761,45 @@ function attachAssistantEvents(){
   if(rico.messages.length) ricoScroll(false);
   ricoMarkInboxRead();
 }
+/* Rico's words arrive one after another (Rozh's video, 2026-12-21): each fades in through Rico's green and
+   settles to the normal colour, at a steady pace however the text comes in. The message is drawn again for
+   every new piece of text, so each word keeps the time it started at and carries on where it was. */
+const RICO_WORD_GAP = 32, RICO_WORD_MS = 650;
+function ricoRevealWords(root){
+  if(reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const msgs = root.matches?.('.rico-msg.bot') ? [root] : root.querySelectorAll('.rico-msg.bot');
+  const now = performance.now();
+  for(const el of msgs){
+    const m = rico.messages[Number(el.id.replace('rico-m-', ''))];
+    const text = el.querySelector('.rico-text');
+    if(!m || !text) continue;
+    if(!m.streaming && !m._words) continue;                       // an old answer: shown as it is
+    const times = m._words ||= [];
+    if(!m.streaming && (times.at(-1) ?? 0) + RICO_WORD_MS < now) continue;
+    const walker = document.createTreeWalker(text, window.NodeFilter.SHOW_TEXT, {acceptNode:n=>n.parentElement.closest('pre,code,.rico-caret,svg') ? window.NodeFilter.FILTER_REJECT : window.NodeFilter.FILTER_ACCEPT});
+    const nodes = [];
+    while(walker.nextNode()) nodes.push(walker.currentNode);
+    let k = 0;
+    for(const node of nodes){
+      const parts = node.data.split(/(\s+)/);
+      if(parts.length === 1 && !parts[0]) continue;
+      const frag = document.createDocumentFragment();
+      for(const part of parts){
+        if(!part || /^\s+$/.test(part)){ if(part) frag.append(part); continue; }
+        if(times[k] === undefined) times[k] = Math.max(now, (times[k - 1] ?? now - RICO_WORD_GAP) + RICO_WORD_GAP);
+        const span = document.createElement('span');
+        span.className = 'rw';
+        span.style.animationDelay = Math.round(times[k] - now) + 'ms';
+        span.textContent = part;
+        frag.append(span);
+        k++;
+      }
+      node.replaceWith(frag);
+    }
+  }
+}
 function attachRicoThreadEvents(root){
+  ricoRevealWords(root);
   ricoLoadWebPhotos(root);
   ricoLoadSiteIcons(root);
   root.querySelectorAll('[data-rico-copy]').forEach(button=>button.onclick = async()=>{
@@ -1953,7 +1998,7 @@ async function ricoAsk(text, options = {}){
   };
   await apiStream('assistant/chat', body, ev=>{
     if(!ricoContextCurrent(context)) return;
-    if(ev.type === 'text'){ bot.text += ev.text; bot.statusKey = null; bot.stepsDone = true; paint(); }
+    if(ev.type === 'text'){ if(!bot.stepsDone) bot.thinkMs = Date.now() - bot.ts; bot.text += ev.text; bot.statusKey = null; bot.stepsDone = true; paint(); }
     else if(ev.type === 'status'){
       bot.statusKey = ev.tool;
       if(bot.steps[bot.steps.length-1] !== ev.tool) bot.steps.push(ev.tool);

@@ -299,7 +299,7 @@
     } else if(/online|internet|\bweb\b|search the|look up|google|photo of|picture of|ئینتەرنێت|ئۆنلاین|الإنترنت|ابحث/.test(q)){
       // Rico on the web (rico-web.ts): a short answer, a row of preview photos and the cited sources.
       // The Lab's pictures are drawn here; the real server reads each page's own preview picture.
-      events.push({type:'status', tool:'web_search'});
+      events.push({type:'status', tool:'web_search'}, {type:'status', tool:'web_fetch'}, {type:'status', tool:'show_web_photos'});
       say('calm', 'Online, fresh mozzarella in Erbil is listed at about **12,000 to 14,000 IQD a kilo** this week, and a few shops sell 2 kg blocks for less. You last paid 13,200 IQD a kilo to Zakho Dairy, so you are in the middle of the range. Want me to compare it with your other cheese prices?',
         'لە ئینتەرنێت، مۆزارێلای تازە لە هەولێر ئەم هەفتەیە نزیکەی **12,000 تا 14,000 دینار بۆ کیلۆیەک** نرخی دانراوە، و هەندێک دووکان بلۆکی 2 کیلۆیی هەرزانتر دەفرۆشن. دوایین جار کیلۆیەکت بە 13,200 دینار لە Zakho Dairy کڕی، واتە لە ناوەڕاستی نرخەکانیت. دەتەوێت لەگەڵ نرخی پەنیرەکانی ترت بەراوردی بکەم؟',
         'على الإنترنت، تُعرض الموزاريلا الطازجة في أربيل هذا الأسبوع بنحو **12,000 إلى 14,000 دينار للكيلو**، وبعض المحلات تبيع قوالب 2 كغ بسعر أقل. آخر مرة دفعت 13,200 دينار للكيلو لـ Zakho Dairy، أي أنك في منتصف النطاق. هل أقارنها بأسعار الأجبان الأخرى؟');
@@ -454,7 +454,7 @@
     const stream = new ReadableStream({
       async start(controller){
         await new Promise(r=>setTimeout(r, 700));
-        for(const ev of out){ controller.enqueue(enc.encode(JSON.stringify(ev)+'\n')); await new Promise(r=>setTimeout(r, ev.type==='text' ? 45 : 120)); }
+        for(const ev of out){ controller.enqueue(enc.encode(JSON.stringify(ev)+'\n')); await new Promise(r=>setTimeout(r, ev.type==='text' ? 45 : ev.type==='status' ? 1100 : 120)); }
         controller.close();
       }
     });

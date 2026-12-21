@@ -403,6 +403,7 @@ const T = {
     ricoSuggestUsual:(sup,day)=>'Your usual '+day+' order from '+sup+'.',
     ricoSuggestDue:(sup,time)=>'\u2068'+sup+'\u2069: not sent yet, due at '+time+'.',
     ricoSuggestAdd:n=>'Add '+n+' item'+(n===1?'':'s'), ricoSuggestAdded:(n,sup)=>n+' item'+(n===1?'':'s')+' from '+sup+' added', ricoSuggestDismiss:'Hide suggestion',
+    ricoThought:n=>['Thought','for '+n+'s'],
     ricoWorkedSteps:n=>'Worked through '+n+' step'+(n===1?'':'s'),
 
     ricoSetsDraft:'Only these items change; the rest of your draft stays as it is.', ricoApplyChanges:'Apply changes',
@@ -1353,6 +1354,7 @@ const T = {
     ricoSuggestUsual:(sup,day)=>'داواکاریی ئاسایی ڕۆژی '+day+' لە '+sup+'.',
     ricoSuggestDue:(sup,time)=>'\u2068'+sup+'\u2069: هێشتا نەنێردراوە، کاتەکەی '+time+' بوو.',
     ricoSuggestAdd:n=>'زیادکردنی '+n+' کاڵا', ricoSuggestAdded:(n,sup)=>n+' کاڵا لە '+sup+' زیادکرا', ricoSuggestDismiss:'شاردنەوەی پێشنیار',
+    ricoThought:n=>['بیرکردنەوە',n+' چرکە'],
     ricoWorkedSteps:n=>n+' هەنگاو تەواو کرا',
 
     ricoSetsDraft:'تەنها ئەم کاڵایانە دەگۆڕێن؛ باقی ڕەشنووسەکەت وەک خۆی دەمێنێتەوە.', ricoApplyChanges:'جێبەجێکردنی گۆڕانکارییەکان',
@@ -1805,6 +1807,7 @@ const T = {
     ricoSuggestUsual:(sup,day)=>'طلبك المعتاد يوم '+day+' من '+sup+'.',
     ricoSuggestDue:(sup,time)=>'\u2068'+sup+'\u2069: لم يُرسل بعد، موعده '+time+'.',
     ricoSuggestAdd:n=>'أضف '+AR_N(n,'مادة واحدة','مادتين','مواد','مادة'), ricoSuggestAdded:(n,sup)=>'أُضيفت '+AR_N(n,'مادة واحدة','مادتان','مواد','مادة')+' من '+sup, ricoSuggestDismiss:'إخفاء الاقتراح',
+    ricoThought:n=>['فكّر','لمدة '+n+' ث'],
     ricoWorkedSteps:n=>'أنهى '+AR_N(n,'خطوة واحدة','خطوتين','خطوات','خطوة'),
 
     ricoSetsDraft:'تتغير هذه المواد فقط، ويبقى باقي المسودة كما هو.', ricoApplyChanges:'تطبيق التغييرات',
