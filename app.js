@@ -5515,3 +5515,30 @@ boot();
   new MutationObserver(soon).observe(document.documentElement, {childList:true, subtree:false});
   document.addEventListener('DOMContentLoaded', ()=>{ const app = document.getElementById('app'); if(app) new MutationObserver(soon).observe(app, {childList:true}); soon(); });
 })();
+
+/* The sidebar hover pill (Rozh's Navigation Menu idea, 2026-12-21): on a computer a soft pill glides to
+   whichever tab the pointer is over, stretching a little on the way, and fades out when the pointer leaves
+   the sidebar or rests on the open tab. It replaces each row lighting up on its own. */
+(function(){
+  let pill = null, shown = false, lastY = null;
+  const nav = ()=>document.querySelector('.bottomnav');
+  const hide = ()=>{ if(pill){ pill.classList.remove('on'); } shown = false; };
+  document.addEventListener('pointerover', e=>{
+    if(e.pointerType !== 'mouse' || isPhoneLayout()) return;
+    const n = nav(); if(!n || !n.contains(e.target)){ if(shown) hide(); return; }
+    const b = e.target.closest('.navbtn');
+    if(!b || b.classList.contains('active') || !b.offsetHeight){ hide(); return; }
+    if(!pill || !n.contains(pill)){ pill = document.createElement('i'); pill.className = 'nav-hover'; pill.setAttribute('aria-hidden', 'true'); n.prepend(pill); shown = false; }
+    const y = b.getBoundingClientRect().top - n.getBoundingClientRect().top + n.scrollTop, h = b.offsetHeight;
+    const r = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
+    pill.style.setProperty('--hx', (r.left - nr.left) + 'px'); pill.style.setProperty('--hw', r.width + 'px');
+    if(!shown){ pill.style.transition = 'none'; pill.style.setProperty('--hy', y + 'px'); pill.style.setProperty('--hh', h + 'px'); void pill.offsetWidth; pill.style.transition = ''; }
+    else if(lastY != null && Math.abs(lastY - y) > 2 && !reducedMotion()){
+      pill.animate?.([{scale:'1 1'}, {scale:'.97 1.12'}, {scale:'1 1'}], {duration:360, easing:'cubic-bezier(.3,.7,.3,1)'});
+    }
+    pill.style.setProperty('--hy', y + 'px'); pill.style.setProperty('--hh', h + 'px');
+    pill.classList.add('on'); shown = true; lastY = y;
+  });
+  document.addEventListener('pointerleave', hide);
+  document.addEventListener('click', e=>{ if(e.target.closest?.('.bottomnav .navbtn')) hide(); }, true);
+})();

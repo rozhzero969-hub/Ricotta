@@ -9046,3 +9046,14 @@ html.dark .chart-tip{background:rgba(40,40,44,.72);box-shadow:0 0 0 .5px rgba(25
 @media (prefers-reduced-motion:reduce){.ad-bar-pair i{animation:none}.chart-tip{transition:none}}
 .chart-tip{background:rgba(255,255,255,.88)}
 html.dark .chart-tip{background:rgba(40,40,44,.92)}
+
+/* Sidebar hover pill (Rozh's Navigation Menu idea, 2026-12-21) */
+@media (hover:hover) and (pointer:fine) and (min-width:960px){
+  .bottomnav .nav-hover{position:absolute;z-index:0;left:var(--hx);top:var(--hy);width:var(--hw);height:var(--hh);border-radius:22px;pointer-events:none;
+    background:var(--side-hover,var(--fill));opacity:0;transform-origin:center;
+    transition:top .42s cubic-bezier(.3,1.3,.4,1),height .42s cubic-bezier(.3,1.3,.4,1),opacity .18s ease}
+  .bottomnav .nav-hover.on{opacity:1}
+  html .bottomnav .navbtn:not(.active):hover,html:not(.see-through) .bottomnav .navbtn:not(.active):hover{background:transparent}
+  .bottomnav .navbtn{position:relative;z-index:1}
+}
+@media (prefers-reduced-motion:reduce){.bottomnav .nav-hover{transition:opacity .18s ease}}
