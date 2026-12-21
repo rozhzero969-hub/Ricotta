@@ -9118,3 +9118,12 @@ html .rs-card .rs-link{margin:0;padding:0;background:none;box-shadow:none;min-he
 html.dark .rico-mine-q{background:#2C2C2E}
 .rm-form{position:relative}.rm-form .rico-mine-btn{width:32px;height:32px;align-self:flex-end;margin-bottom:2px}
 .rico-table th,.rico-table td{word-break:normal;overflow-wrap:normal;hyphens:none}.rico-table thead th{min-width:0}
+
+/* Recipe drag (Rozh's board video, 2026-12-21): the card lifts and tilts; where it came from shows as a striped gap. */
+html .rc-drag-ghost{transition:box-shadow .2s ease;box-shadow:0 18px 40px -12px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.08)}
+.rc-dragging{position:relative;opacity:1!important}
+.rc-dragging>*{visibility:hidden}
+.rc-dragging::after{content:'';position:absolute;inset:0;border-radius:inherit;border:1.5px dashed rgba(31,163,92,.5);
+  background:repeating-linear-gradient(-45deg,rgba(31,163,92,.08) 0 6px,transparent 6px 12px);animation:rcGap .25s ease both}
+@keyframes rcGap{from{opacity:0;transform:scale(.97)}}
+.rc-dragging::after{background:repeating-linear-gradient(-45deg,rgba(31,163,92,.13) 0 6px,transparent 6px 12px)}
