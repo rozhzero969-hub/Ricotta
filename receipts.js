@@ -277,6 +277,27 @@ function rrListPage(){
     body = (saved.length ? `<div class="section-title rr-today-title"><span>${esc(t('rrToday'))}</span><small>${esc(t('rrSavedToday')(saved.length))} · IQD ${esc(rrNum(sum))}</small></div>` : '')
       + (done.length ? `<div class="rr-list">${done.map(rrRow).join('')}</div>` : `<p class="rr-none">${esc(t('rrNoneToday'))}</p>`);
   }
+  // Wide computers: all three parts side by side as a board (Rozh's video, 2026-12-21), no switch.
+  if(rrBoardWide()){
+    const col = (k, inner, n, extra = '')=>`<section class="rb-col" data-rb="${k}" aria-label="${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}">
+        <header class="rb-head"><i class="rb-dot" aria-hidden="true"></i><b>${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}</b><span class="rb-n">${n}</span>${extra}</header>
+        <div class="rb-cards">${inner}</div></section>`;
+    const cards = rows=>rows.map((r, i)=>`<div class="rb-card" style="--i:${i}">${rrRow(r)}</div>`).join('');
+    const needsHtml = rrWaitingHtml(waiting, rrRow, 'rr') + cards(needs) + (drafts.length ? `<div class="rb-sub">${esc(t('rrDrafts'))}</div>${cards(drafts)}` : '');
+    return `<div class="rr-page rr-listpage rr-boardpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
+    <div class="rr-list-head rb-top">
+      ${splitBtnHtml({id:'rrNewSplit', mainId:'rrNew', label:t('rrNewReceipt'), icon:ICON_PLUS, attrs:`title="${esc(t('rrNewHint'))}"`})}
+    </div>
+    ${rrFilterBar(list)}
+    <div class="rr-board">
+      ${col('needs', counts.needs ? needsHtml : `<p class="rb-none">${esc(t('rrNoNeeds'))}</p>`, counts.needs)}
+      ${col('way', way.length ? cards(way) : `<p class="rb-none">${esc(t('rrNoWay'))}</p>`, way.length)}
+      ${col('done', done.length ? cards(done) : `<p class="rb-none">${esc(t('rrNoneToday'))}</p>`, done.length, saved.length ? `<small class="rb-sum">IQD ${esc(rrNum(sum))}</small>` : '')}
+    </div>
+    <button type="button" class="rr-to-history" data-to-history="receipts">${esc(t('rrSeeHistory'))}</button>
+    ${rrStockNote(rr.data.catalog?.at, rr.data.catalog?.history?.at)}
+  </div>`;
+  }
   return `<div class="rr-page rr-listpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
     <div class="rr-list-head">
       <div class="pill-seg rr-seg" role="group" aria-label="${esc(t('rrSegLabel'))}">${segBtn('needs')}${segBtn('way')}${segBtn('done')}</div>
@@ -288,6 +309,15 @@ function rrListPage(){
     ${rrStockNote(rr.data.catalog?.at, rr.data.catalog?.history?.at)}
   </div>`;
 }
+function rrBoardWide(){ return !isPhoneLayout() && innerWidth >= 1180; }
+// Crossing the board width while the list shows swaps list and board.
+let rrBoardWas = null;
+addEventListener('resize', ()=>{
+  if(typeof state === 'undefined' || state.view !== 'receipts' || rr.page !== 'list') return;
+  const now = rrBoardWide();
+  if(rrBoardWas !== null && now !== rrBoardWas) rrRepaintKeep();
+  rrBoardWas = now;
+});
 /* Back to the list, on the part where the receipt just went (sent: On the way; kept: Needs you). */
 function rrToList(seg){
   rrDropBlankForm();

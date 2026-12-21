@@ -9182,3 +9182,33 @@ html.dark .dz-ic{background:#2C2C2E}
 @keyframes gooIc{from{opacity:0;transform:scale(.6)}}
 .rico-goo{filter:url(#ricoGoo) drop-shadow(0 0 .6px rgba(0,0,0,.28)) drop-shadow(0 12px 28px rgba(0,0,0,.16))}
 html.dark .rico-goo{filter:url(#ricoGoo) drop-shadow(0 0 .6px rgba(255,255,255,.22)) drop-shadow(0 12px 28px rgba(0,0,0,.5))}
+
+/* Receipts board on wide computers (Rozh's video, 2026-12-21) */
+.rr-boardpage{max-width:1280px}
+.rb-top{justify-content:flex-end}
+.rr-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin-top:12px}
+.rb-col{border-radius:22px;padding:10px;background:color-mix(in srgb,var(--ink) 4%,transparent);min-height:220px;display:flex;flex-direction:column;gap:8px}
+html.dark .rb-col{background:rgba(255,255,255,.04)}
+.rb-head{display:flex;align-items:center;gap:8px;padding:6px 8px 4px;font-size:.9375rem}
+.rb-head b{font-weight:600}
+.rb-dot{width:8px;height:8px;border-radius:50%;background:#F5A524;flex:none}
+.rb-col[data-rb="way"] .rb-dot{background:#0A84FF}
+.rb-col[data-rb="done"] .rb-dot{background:#1FA35C}
+.rb-n{min-width:22px;height:22px;padding:0 7px;border-radius:11px;display:inline-grid;place-items:center;font-size:.75rem;font-weight:600;background:var(--surface);color:var(--ink-soft);box-shadow:0 0 0 .5px rgba(0,0,0,.08);font-variant-numeric:tabular-nums}
+html.dark .rb-n{background:#2C2C2E}
+.rb-sum{margin-inline-start:auto;color:var(--ink-soft);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.rb-cards{display:flex;flex-direction:column;gap:8px}
+.rb-sub{padding:8px 8px 0;font-size:.75rem;font-weight:600;color:var(--ink-soft);text-transform:none}
+.rb-card{border-radius:16px;background:var(--surface);box-shadow:0 0 0 .5px rgba(0,0,0,.07),0 2px 6px -3px rgba(0,0,0,.12);overflow:hidden;
+  animation:rbIn .42s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(min(var(--i,0), 8) * 40ms);transition:transform .25s cubic-bezier(.3,1.4,.5,1),box-shadow .25s ease}
+html.dark .rb-card{background:#1E1F22;box-shadow:0 0 0 .5px rgba(255,255,255,.08)}
+.rb-card:hover{transform:translateY(-2px) rotate(-.6deg);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 14px 28px -12px rgba(0,0,0,.28)}
+.rb-card>.rr-row{margin:0!important;border:0!important;box-shadow:none!important;background:transparent!important;width:100%;min-height:0!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main amt" "chip chip";align-items:start;gap:8px 12px;padding:14px 16px!important;text-align:start;border-radius:16px}
+.rb-card>.rr-row>.rr-row-main{grid-area:main;min-width:0}
+.rb-card>.rr-row>.rr-row-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb-card>.rr-row>.rr-row-amt{grid-area:amt;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rb-card>.rr-row>:not(.rr-row-main):not(.rr-row-amt){grid-area:chip;justify-self:start;margin:0}
+.rb-none{margin:0;padding:22px 10px;text-align:center;color:var(--ink-soft);font-size:.875rem;border:1.5px dashed color-mix(in srgb,var(--ink) 12%,transparent);border-radius:16px}
+@keyframes rbIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){.rb-card{animation:none;transition:none}}
