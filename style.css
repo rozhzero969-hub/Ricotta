@@ -9097,7 +9097,6 @@ html .rs-card .rs-link{margin:0;padding:0;background:none;box-shadow:none;min-he
 .rs-body{height:152px}
 
 /* Rico: Your messages (Rozh's video, 2026-12-21) */
-.rico-composer{position:relative}
 .rico-mine-btn{width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;flex-shrink:0;background:transparent;color:var(--ink-soft);cursor:pointer;transition:background .2s,color .2s,transform .3s cubic-bezier(.3,1.4,.5,1)}
 .rico-mine-btn:hover{background:var(--fill);color:var(--ink)}
 .rico-mine-btn.on{background:var(--fill);color:var(--ink);transform:rotate(90deg)}
@@ -9173,3 +9172,13 @@ html.dark .dz-ic{background:#2C2C2E}
 .dz-dots{-webkit-mask-image:radial-gradient(240px 90px at 50% 55%,transparent 40%,#000 100%);mask-image:radial-gradient(240px 90px at 50% 55%,transparent 40%,#000 100%)}
 .dz{width:auto}
 .dz{width:calc(100% - 40px);margin-inline:20px}
+
+/* Liquid + menu (Rozh's Liquid Action, 2026-12-21) */
+.rico-goo{position:fixed;inset:0;z-index:2147482000;pointer-events:none;filter:url(#ricoGoo)}
+.rico-goo i{position:fixed;display:block;background:var(--goo)}
+.rpm-liquid :is(.rico-tool-row,.rico-tools-group,.rico-plus-sep){animation:gooIn .26s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(364ms + min(var(--gi,0), 7) * 32ms)}
+.rpm-liquid .rico-tool-row .rico-tool-ic{animation:gooIc .3s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(345ms + min(var(--gi,0), 7) * 32ms)}
+@keyframes gooIn{from{opacity:0;filter:blur(4px);transform:translateY(4px)}}
+@keyframes gooIc{from{opacity:0;transform:scale(.6)}}
+.rico-goo{filter:url(#ricoGoo) drop-shadow(0 0 .6px rgba(0,0,0,.28)) drop-shadow(0 12px 28px rgba(0,0,0,.16))}
+html.dark .rico-goo{filter:url(#ricoGoo) drop-shadow(0 0 .6px rgba(255,255,255,.22)) drop-shadow(0 12px 28px rgba(0,0,0,.5))}
