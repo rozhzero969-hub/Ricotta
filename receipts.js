@@ -2300,7 +2300,11 @@ function rrPaperCard(r){
       <button type="button" class="rp-thumb big" data-rp-open="${esc(r.id)}" aria-label="${esc(t('rpOpen'))}">${url ? `<img src="${esc(url)}" alt="">` : '<span class="rp-wait"></span>'}</button>
       <div class="rp-on-text"><b>${esc(t('rpOnReceipt'))}</b><small>${esc(t('rpRicoAdds'))}</small>
         <div class="rp-on-acts"><button type="button" class="rp-link danger" data-rp-remove>${esc(t('rpRemove'))}</button></div></div></div>` : '';
-  const empty = !r.paper ? `<p class="rp-hint">${esc(t('rpHint'))}</p>` : '';
+  // Computers get a drop box (Rozh's video, 2026-12-21): drag the photo in, or click to choose one.
+  const empty = r.paper ? '' : isPhoneLayout() ? `<p class="rp-hint">${esc(t('rpHint'))}</p>` : `<button type="button" class="dz" data-dz aria-describedby="dzHint">
+      <span class="dz-dots" aria-hidden="true"></span><span class="dz-glow" aria-hidden="true"></span>
+      <span class="dz-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 14.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"/></svg></span>
+      <b class="dz-t">${esc(t('dzDrop'))}</b><small class="dz-s" id="dzHint">${esc(t('dzOr'))}</small></button>`;
   return `<section class="rr-card rp-card" id="rpCard"><h2 class="rr-card-title"><span>${esc(t('rpTitle'))}</span>
       <button type="button" data-rp-refresh title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">${ICON_REFRESH}</button>
       <button type="button" class="btn btn-ghost rp-add" data-rp-add>${ICON_CAMERA}<span>${esc(t(r.paper ? 'rpChange' : 'rpAdd'))}</span></button></h2>
@@ -2337,6 +2341,12 @@ async function rrPaperUrl(id,force=false){
     }
   }else rrPaperRepaint();
   return true;
+}
+async function rrPaperBase64(file){
+  try{
+    const blob = await tpJpeg(file, 2000, .82);
+    return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
+  }catch(_){ toast(t('rpFailed'), 'error'); return null; }
 }
 async function rrPaperFile(camera=false){
   const input = document.createElement('input');
@@ -2381,6 +2391,32 @@ function rrPaperBind(r){
     if(!photo || rrFind(r.id)!==r)return;
     if(await rrPaperPut(r,{photo,expectedPaperAt})) toast(t('rpAdded'),'ok');
   });
+  const dz = card.querySelector('[data-dz]');
+  if(dz){
+    dz.onclick = ()=>card.querySelector('[data-rp-add]')?.click();
+    let depth = 0;
+    const at = e=>{ const b = dz.getBoundingClientRect(); dz.style.setProperty('--x', (e.clientX - b.left) + 'px'); dz.style.setProperty('--y', (e.clientY - b.top) + 'px'); };
+    const isFile = e=>[...(e.dataTransfer?.types || [])].includes('Files');
+    card.addEventListener('dragenter', e=>{ if(!isFile(e)) return; e.preventDefault(); depth++; dz.classList.add('over'); at(e); });
+    card.addEventListener('dragover', e=>{ if(!isFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; at(e); });
+    card.addEventListener('dragleave', ()=>{ if(--depth <= 0){ depth = 0; dz.classList.remove('over'); } });
+    card.addEventListener('drop', async e=>{
+      if(!isFile(e)) return;
+      e.preventDefault(); depth = 0; at(e);
+      const file = [...(e.dataTransfer.files || [])].find(f=>/^image\//.test(f.type));
+      dz.classList.remove('over');
+      if(!file){ dz.classList.remove('no'); void dz.offsetWidth; dz.classList.add('no'); toast(t('dzOnlyPhoto'), 'error'); return; }
+      const ring = document.createElement('i'); ring.className = 'dz-ripple'; ring.setAttribute('aria-hidden', 'true'); dz.appendChild(ring);
+      setTimeout(()=>ring.remove(), 900);
+      haptic('light');
+      dz.classList.add('busy'); dz.querySelector('.dz-t').textContent = t('dzAdding'); dz.querySelector('.dz-s').textContent = file.name;
+      const expectedPaperAt = r.paperAt ?? null;
+      const photo = await rrPaperBase64(file);
+      if(!photo || rrFind(r.id) !== r){ dz.classList.remove('busy'); return; }
+      if(await rrPaperPut(r, {photo, expectedPaperAt})) toast(t('rpAdded'), 'ok');
+      else if(dz.isConnected){ dz.classList.remove('busy'); dz.querySelector('.dz-t').textContent = t('dzDrop'); dz.querySelector('.dz-s').textContent = t('dzOr'); }
+    });
+  }
   card.querySelector('[data-rp-remove]')?.addEventListener('click', e=>withBusy(e.currentTarget, async ()=>{
     const res = await api('receipts/' + r.id + '/paper', {method:'DELETE'});
     if(!res.ok){ toast(t('saveFailed'), 'error'); return; }
