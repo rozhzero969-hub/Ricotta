@@ -288,6 +288,7 @@ function ricoMiniOpen(){
       <button type="button" class="rm-ic" data-rm-close aria-label="${esc(t('cancel'))}" title="${esc(t('cancel'))}">${ICON_CLOSE_SM}</button></header>
     <div class="rico-thread rm-thread" id="ricoThread"></div>
     <form class="rm-form" autocomplete="off"><textarea rows="1" maxlength="2000" placeholder="${esc(t('rmPlaceholder'))}" aria-label="${esc(t('rmPlaceholder'))}" dir="auto"></textarea>
+      <button type="button" class="rico-mine-btn" id="ricoMineBtn" aria-label="${esc(t('ricoMine'))}" title="${esc(t('ricoMine'))}" aria-expanded="false" hidden>${RICO_MINE_IC}</button>
       <button type="submit" class="rm-send" aria-label="${esc(t('ricoSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>`;
   document.body.appendChild(box);
   ricoMiniPaint();
@@ -340,6 +341,7 @@ function ricoMiniExpand(box){
     {delay:90,duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
 }
 function ricoMiniPaint(){
+  ricoMineSync();
   const thread = document.querySelector('#ricoMini #ricoThread');
   if(!thread) return;
   const from = Math.max(0, rico.messages.length - 30);

@@ -1662,6 +1662,7 @@ function renderRicoComposer(){
     <div class="rico-tool-pills" id="ricoToolPills">${ricoToolPills()}</div>
     <label class="sr-only" for="ricoInput">${esc(t('ricoPlaceholder'))}</label>
     <textarea id="ricoInput" rows="1" maxlength="2000" enterkeyhint="send" placeholder="${esc(appOffline() ? t('offlineRicoShort') : t('ricoPlaceholder'))}" dir="auto"></textarea>
+    <button type="button" class="rico-mine-btn" id="ricoMineBtn" aria-label="${esc(t('ricoMine'))}" title="${esc(t('ricoMine'))}" aria-expanded="false" ${rico.messages.filter(m=>m.role === 'user' && m.text).length > 1 ? '' : 'hidden'}>${RICO_MINE_IC}</button>
     <button type="submit" class="rico-send ${rico.streaming?'stop':''}" id="ricoSendBtn" aria-label="${esc(rico.streaming?t('ricoStop'):t('ricoSend'))}">${rico.streaming?ICON_STOP:ICON_SEND_UP}</button>
   </form>`;
 }
@@ -2139,6 +2140,7 @@ function ricoPaintMessage(i){
   if(wasNear) ricoScroll(false);
 }
 function ricoRefreshComposer(){
+  ricoMineSync();
   const attach = document.getElementById('ricoAttachBtn');
   if(attach) attach.disabled = rico.streaming;
   const btn = document.getElementById('ricoSendBtn');
@@ -2584,3 +2586,54 @@ function ricoOpenHistory(){
   };
   requestAnimationFrame(()=>{ if(!closed) list.querySelector('button')?.focus({preventScroll:true}); });
 }
+
+
+/* Your messages (Rozh's video, 2026-12-21): the clock in the composer blurs the chat and stacks what you
+   asked above the box, newest at the bottom; the clock turns into an X. Tapping a question closes the stack
+   and scrolls to it, lit for a moment. */
+const RICO_MINE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+const RICO_MINE_X = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function ricoMineSync(){
+  const mine = document.getElementById('ricoMineBtn');
+  if(mine && mine.getAttribute('aria-expanded') !== 'true') mine.hidden = rico.messages.filter(m=>m.role === 'user' && m.text).length < 2;
+}
+function ricoMineClose(focus){
+  const btn = document.getElementById('ricoMineBtn'), list = document.getElementById('ricoMineList');
+  const thread = btn?.closest('#ricoMini, .rico-page, .rico-main')?.querySelector('.rm-thread, #ricoThread') || document.getElementById('ricoThread');
+  thread?.classList.remove('mine-blur');
+  if(btn){ btn.setAttribute('aria-expanded', 'false'); btn.innerHTML = RICO_MINE_IC; btn.classList.remove('on'); if(focus) btn.focus({preventScroll:true}); }
+  if(list){ list.id = ''; list.classList.add('out'); setTimeout(()=>list.remove(), 180); }
+}
+function ricoMineOpen(btn){
+  const form = btn.closest('form') || btn.parentElement;
+  const thread = btn.closest('#ricoMini, .rico-page, .rico-main')?.querySelector('.rm-thread, #ricoThread') || document.getElementById('ricoThread');
+  const asked = rico.messages.map((m, i)=>({m, i})).filter(x=>x.m.role === 'user' && x.m.text).slice(-8);
+  if(!asked.length) return;
+  const list = document.createElement('div');
+  list.className = 'rico-mine'; list.id = 'ricoMineList'; list.setAttribute('role', 'menu'); list.setAttribute('aria-label', t('ricoMine'));
+  list.innerHTML = asked.map((x, k)=>`<button type="button" role="menuitem" class="rico-mine-q" style="--k:${asked.length - 1 - k}" data-rico-mine="${x.i}" dir="auto">${esc(String(x.m.text).replace(/\s+/g, ' ').slice(0, 140))}</button>`).join('');
+  form.appendChild(list);
+  thread?.classList.add('mine-blur');
+  btn.setAttribute('aria-expanded', 'true'); btn.innerHTML = RICO_MINE_X; btn.classList.add('on');
+  list.querySelectorAll('[data-rico-mine]').forEach(q=>q.onclick = ()=>{
+    const i = Number(q.dataset.ricoMine);
+    ricoMineClose(false);
+    const el = document.getElementById('rico-m-' + i);
+    if(!el) return;
+    el.scrollIntoView({block:'center', behavior:reducedMotion() ? 'auto' : 'smooth'});
+    el.classList.remove('mine-lit'); void el.offsetWidth; el.classList.add('mine-lit');
+    setTimeout(()=>el.classList.remove('mine-lit'), 1600);
+  });
+  list.onkeydown = e=>{
+    const qs = [...list.querySelectorAll('.rico-mine-q')], k = qs.indexOf(document.activeElement);
+    if(e.key === 'Escape'){ e.preventDefault(); ricoMineClose(true); }
+    else if(e.key === 'ArrowUp'){ e.preventDefault(); qs[Math.max(0, k - 1)]?.focus(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); qs[Math.min(qs.length - 1, k + 1)]?.focus(); }
+  };
+  list.querySelector('.rico-mine-q:last-child')?.focus({preventScroll:true});
+}
+document.addEventListener('click', e=>{
+  const btn = e.target.closest?.('#ricoMineBtn');
+  if(btn){ e.preventDefault(); if(btn.getAttribute('aria-expanded') === 'true') ricoMineClose(false); else ricoMineOpen(btn); return; }
+  if(document.getElementById('ricoMineList') && !e.target.closest?.('#ricoMineList')) ricoMineClose(false);
+}, true);
