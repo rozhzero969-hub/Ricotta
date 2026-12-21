@@ -868,7 +868,8 @@ function ricoTable(rows, inline){
   const yes = /^(✓|✔|✅|yes|y|true|بەڵێ|نعم)$/i, no = /^(✗|✘|❌|—|–|-|no|n|false|نەخێر|لا)$/i;
   const tick = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const cell = (c, k)=>{
-    const txt = c.replace(/<[^>]+>/g, '');
+    // Only for matching: the raw cell with its bold or code marks taken off; it is escaped wherever it is shown.
+    const txt = c.replace(/[*_`]/g, '').trim();
     if(k && yes.test(txt)) return `<td class="rt-c"><span class="rt-yes" role="img" aria-label="${esc(t('rtYes'))}">${tick}</span></td>`;
     if(k && no.test(txt)) return `<td class="rt-c"><span class="rt-no" role="img" aria-label="${esc(t('rtNo'))}"></span></td>`;
     const num = k && /^[\d.,%+−-]+(\s?\S{0,4})?$/.test(txt);
