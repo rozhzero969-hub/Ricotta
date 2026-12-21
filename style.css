@@ -8861,3 +8861,47 @@ html .stable-hint{max-width:none}
 .pin-box[data-i="1"]{--d:1}.pin-box[data-i="2"]{--d:2}.pin-box[data-i="3"]{--d:3}.pin-box[data-i="4"]{--d:4}.pin-box[data-i="5"]{--d:5}
 @keyframes pinDigitIn{from{opacity:0;transform:translateY(6px) rotateX(-35deg);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
 @keyframes pinOk{0%{box-shadow:0 0 0 0 rgba(31,163,92,0)}45%{box-shadow:0 0 0 3px #1FA35C;transform:translateY(-3px) scale(1.05)}100%{box-shadow:0 0 0 2px #1FA35C;transform:none}}
+
+/* ===== Swap orders by QR code (Rozh, 2026-12-21) ===== */
+.qs-top{display:grid;place-items:center;width:38px;height:40px;padding:0;border:0;background:none;color:var(--ink);flex:none;border-radius:50%;cursor:pointer}
+.qs-top svg{width:21px;height:21px}
+@media (hover:hover){.qs-top:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}}
+.qs-sheet .sel-panel{padding:6px 20px calc(22px + env(safe-area-inset-bottom));max-width:420px}
+.qs-title{margin:6px 0 14px;text-align:center;font-size:1.0625rem;font-weight:700;color:var(--ink)}
+.qs-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px;margin:0 auto 18px;max-width:280px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.qs-seg i{position:absolute;top:3px;bottom:3px;inset-inline-start:3px;width:calc(50% - 3px);border-radius:999px;background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);transition:transform .38s cubic-bezier(.3,1.3,.5,1)}
+.qs-seg[data-on="scan"] i{transform:translateX(100%)}
+[dir="rtl"] .qs-seg[data-on="scan"] i{transform:translateX(-100%)}
+.qs-seg button{position:relative;z-index:1;height:32px;border:0;background:none;font:inherit;font-size:.875rem;font-weight:600;color:var(--ink-soft);border-radius:999px;cursor:pointer}
+.qs-seg button[aria-selected="true"]{color:var(--ink)}
+.qs-card{width:min(300px,100%);margin:0 auto;padding:16px;border-radius:28px;background:#1B1B1D;box-shadow:0 0 0 1px rgba(255,255,255,.07) inset,0 18px 40px -18px rgba(0,0,0,.55)}
+.qs-code{position:relative;aspect-ratio:1;width:100%}
+.qs-code canvas{display:block;touch-action:none;cursor:crosshair}
+.qs-logo{position:absolute;left:50%;top:50%;width:21%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;color:#fff;background:radial-gradient(circle at 35% 28%,#5FD38A,#1FA35C 55%,#0B7A47);box-shadow:0 2px 10px rgba(31,163,92,.45),inset 0 1px 0 rgba(255,255,255,.35);pointer-events:none}
+.qs-logo svg{width:52%;height:52%}
+.qs-code.dim canvas{opacity:.22;filter:blur(1.5px)}
+.qs-code.dim .qs-logo{opacity:.35}
+.qs-empty{position:absolute;inset:auto 8% 8% 8%;margin:0;text-align:center;font-size:.875rem;line-height:1.35;color:#EDEDEF}
+.qs-meta{min-height:1.3em;margin:14px 0 0;text-align:center;font-size:.8125rem;color:var(--ink-soft)}
+.qs-actions{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.qs-actions .btn{min-width:0;padding-inline:18px}
+.qs-cam{position:relative;width:min(300px,100%);aspect-ratio:1;margin:0 auto;border-radius:28px;overflow:hidden;background:#111}
+.qs-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.qs-frame{position:absolute;inset:16%;pointer-events:none}
+.qs-frame i{position:absolute;width:26px;height:26px;border:3px solid #fff;border-radius:2px;transition:border-color .2s,transform .3s cubic-bezier(.3,1.4,.5,1)}
+.qs-frame i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:12px}
+.qs-frame i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:12px}
+.qs-frame i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:12px}
+.qs-frame i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:12px}
+.qs-cam.got .qs-frame i{border-color:#5CE296}
+.qs-cam-msg{position:absolute;inset:auto 10px 12px;margin:0;text-align:center;font-size:.8125rem;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.qs-cam-msg:empty{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .qs-cam:not(.got) .qs-frame{animation:qsBreathe 2.2s ease-in-out infinite}
+  .qs-cam.got .qs-frame i{transform:scale(.86)}
+}
+@keyframes qsBreathe{50%{transform:scale(.96)}}
+.qs-seg i{background:#fff}
+html.dark .qs-seg{background:rgba(255,255,255,.08)}
+html.dark .qs-seg i{background:#48484C;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+html.dark .qs-card{box-shadow:0 0 0 1px rgba(255,255,255,.09) inset}

@@ -2660,6 +2660,7 @@ function renderTopbar(){
       ${state.account === 'ahmad' ? '' : renderFxChip()}
       ${canOpen('receipts') && typeof rcButtonHtml === 'function' ? rcButtonHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
+      ${canOpen('order') && typeof qrSwapButtonHtml === 'function' ? qrSwapButtonHtml() : ''}
       <button type="button" class="account-btn${typeof newsUnread === 'function' && newsUnread() ? ' has-news' : ''}" id="accountBtn" data-pav="${esc(state.account)}" aria-haspopup="dialog" aria-label="${esc(t('accountMenu')(accountLabel(state.account)))}">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</button>
     </div>
   </header>`;
