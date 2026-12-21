@@ -821,9 +821,14 @@ const RICO_PICTURES = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u2713\u2717
 function ricoNoPictures(s){
   return String(s || '').replace(RICO_PICTURES, m=>/^[\u00A9\u00AE\u2122]/.test(m) ? m : '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+|[ \t]+$/gm, '');
 }
+function ricoTableMarks(s){
+  // In a table row a lone check or dash is a yes or no, not a picture or a pause: keep it as a word so the
+  // clean-up below leaves it alone (ricoTable draws the green check and the soft dash).
+  return s.replace(/^\s*\|.*\|\s*$/gm, row=>row.split('|').map(c=>/^\s*(✓|✔|✔️|✅)\s*$/u.test(c) ? ' yes ' : /^\s*(—|–|✗|✘|❌|×)\s*$/u.test(c) ? ' no ' : c).join('|'));
+}
 function ricoClean(s){
   // Older replies may still carry an em dash (or a spaced en dash) as a pause: a comma reads cleaner.
-  return ricoNoPictures(String(s || '').replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, '$1').replace(/<<\/?DATA>>/gi, '').replace(RICO_MOOD_TAG, '')
+  return ricoNoPictures(ricoTableMarks(String(s || '')).replace(/\[\[\s*data\s*:\s*([^\]]*?)\s*\]\]/gi, '$1').replace(/<<\/?DATA>>/gi, '').replace(RICO_MOOD_TAG, '')
     .replace(/\s*\u2014\s*|\s+\u2013\s+/g, ', '));
 }
 /* A small, safe Markdown subset: **bold**, `code`, bullet and numbered lists, paragraphs. */
@@ -842,12 +847,35 @@ function ricoFormat(src){
       return;
     }
     if(list){ out.push(`</${list}>`); list = null; }
+    if(/^\s*\|.*\|\s*$/.test(line)){ flush(); (out.table ||= []).push(line); return; }
+    if(out.table){ out.push(ricoTable(out.table, inline)); out.table = null; }
     if(h){ flush(); out.push(`<p><b>${inline(h[1])}</b></p>`); return; }
     if(!line.trim()){ flush(); return; }
     para.push(line);
   });
   flush(); if(list) out.push(`</${list}>`);
+  if(out.table) out.push(ricoTable(out.table, inline));
   return out.join('');
+}
+/* A table in Rico's reply (Rozh's picked design, 2026-12-21): a rounded card, a quiet header row, thin
+   lines between rows, a small letter tile before each row's name, a green check for yes and a soft dash
+   for no. A table still arriving (no separator row yet) shows as plain lines until it is whole. */
+function ricoTable(rows, inline){
+  const cells = r=>r.trim().replace(/^\||\|$/g, '').split('|').map(c=>c.trim());
+  const sep = rows.findIndex(r=>/^\s*\|?\s*:?-{2,}/.test(r) && cells(r).every(c=>/^:?-{2,}:?$/.test(c)));
+  if(sep !== 1) return `<p>${rows.map(inline).join('<br>')}</p>`;
+  const head = cells(rows[0]), body = rows.slice(2).map(cells), n = head.length;
+  const yes = /^(✓|✔|✅|yes|y|true|بەڵێ|نعم)$/i, no = /^(✗|✘|❌|—|–|-|no|n|false|نەخێر|لا)$/i;
+  const tick = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const cell = (c, k)=>{
+    const txt = c.replace(/<[^>]+>/g, '');
+    if(k && yes.test(txt)) return `<td class="rt-c"><span class="rt-yes" role="img" aria-label="${esc(t('rtYes'))}">${tick}</span></td>`;
+    if(k && no.test(txt)) return `<td class="rt-c"><span class="rt-no" role="img" aria-label="${esc(t('rtNo'))}"></span></td>`;
+    const num = k && /^[\d.,%+−-]+(\s?\S{0,4})?$/.test(txt);
+    if(!k && /^\p{L}/u.test(txt)) return `<th scope="row"><span class="rt-name"><span class="rt-tile" aria-hidden="true">${esc([...txt][0].toUpperCase())}</span><span>${inline(c)}</span></span></th>`;
+    return k ? `<td${num ? ' class="rt-n"' : ''}>${inline(c)}</td>` : `<th scope="row">${inline(c)}</th>`;
+  };
+  return `<div class="rico-table" role="region" tabindex="0"><table><thead><tr>${head.map((h, k)=>`<th scope="col"${k ? ' class="rt-c"' : ''}>${inline(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${Array.from({length:n}, (_, k)=>cell(r[k] ?? '', k)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- Places in the app (find_in_app) ----------

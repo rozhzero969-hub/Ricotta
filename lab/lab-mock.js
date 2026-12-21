@@ -312,6 +312,9 @@
         {url:'https://www.example-market.iq/cheese/mozzarella', title:'Mozzarella prices', site:'example-market.iq'},
         {url:'https://shop.example.com/mozzarella-2kg', title:'Mozzarella block 2 kg', site:'shop.example.com'},
         {url:'https://news.example.org/erbil-food-prices', title:'Erbil food prices this week', site:'news.example.org'}]}});
+    } else if(/table|side by side|خشتە|جدول/.test(q)){
+      const tb = '\n\n| Supplier | Delivers daily | Price per kg | Credit |\n|---|---|---|---|\n| Zakho Dairy | ✓ | 13,200 | ✓ |\n| Erbil Veg Market | ✓ | 1,250 | — |\n| Ankawa Bakery | — | 2,000 | ✓ |\n\nZakho Dairy is the only one with daily delivery and credit.';
+      say('calm', 'Here are your three suppliers side by side:' + tb, 'ئەمە سێ دابینکەرەکەتن لە تەنیشت یەک:' + tb, 'هؤلاء الموردون الثلاثة جنبًا إلى جنب:' + tb);
     } else if(/compare|vs |versus|than last|بەراورد|مقارنة|قارن/.test(q)){
       if(isAhmad) say('calm', 'Comparing orders and spending is for the ordering accounts. I can help with your recipes and their costs.', 'بەراوردی داواکاری و خەرجی بۆ هەژمارەکانی داواکارییە. دەتوانم یارمەتیت بدەم لە ڕەچەتەکانت و تێچوونیان.', 'مقارنة الطلبات والمصروف لحسابات الطلب. أستطيع مساعدتك في وصفاتك وتكلفتها.');
       else {
