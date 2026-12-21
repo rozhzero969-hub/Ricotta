@@ -642,7 +642,7 @@ function tickNumber(el, from, to, dir){
     const col = document.createElement('span'); col.className = 'tk-c'; col.setAttribute('aria-hidden', 'true');
     const strip = document.createElement('span'); strip.className = 'tk-s';
     const a = TK_DIGIT.test(o || '') ? o : '';
-    strip.innerHTML = up ? `<span>${a || '&nbsp;'}</span><span>${c}</span>` : `<span>${c}</span><span>${a || '&nbsp;'}</span>`;
+    for(const d of up ? [a || '\u00A0', c] : [c, a || '\u00A0']){ const x = document.createElement('span'); x.textContent = d; strip.appendChild(x); }
     col.appendChild(strip); el.appendChild(col); cols.push(strip);
   });
   const n = cols.length;
