@@ -617,3 +617,50 @@ function splitMorph(btn, text){
   btn.classList.add('sb-grow'); btn.style.width = to + 'px';
   setTimeout(()=>{ btn.style.width = ''; btn.classList.remove('sb-grow'); }, 520);
 }
+
+/* Live number ticker (Rozh's video, 2026-12-21): when a number changes, only the digits that changed roll,
+   up when it grew and down when it fell, the right-most first, and the number flashes green or red once.
+   A number seen for the first time counts in from zeros. Plain text again once it settles. */
+const TK_DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9]/;
+const tkZero = c=>c >= '\u06F0' ? '\u06F0' : c >= '\u0660' ? '\u0660' : '0';
+const tkValue = s=>parseFloat(String(s).replace(/[\u0660-\u0669]/g, c=>c.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, c=>c.charCodeAt(0) - 0x6F0).replace(/[^\d.-]/g, '')) || 0;
+function tickNumber(el, from, to, dir){
+  if(!el) return;
+  to = String(to);
+  if(from == null || !TK_DIGIT.test(String(from))) from = to.replace(/./g, c=>TK_DIGIT.test(c) ? tkZero(c) : c);
+  from = String(from);
+  const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(from === to || still || !el.animate || !TK_DIGIT.test(to)){ el.textContent = to; return; }
+  const up = dir ? dir !== 'down' : tkValue(to) >= tkValue(from);
+  const f = from.length >= to.length ? from.slice(-to.length) : from.padStart(to.length, ' ');
+  el.textContent = '';
+  el.classList.add('tk-on');
+  const cols = [];
+  [...to].forEach((c, i)=>{
+    const o = f[i];
+    if(o === c || !TK_DIGIT.test(c)){ const s = document.createElement('span'); s.textContent = c; el.appendChild(s); return; }
+    const col = document.createElement('span'); col.className = 'tk-c'; col.setAttribute('aria-hidden', 'true');
+    const strip = document.createElement('span'); strip.className = 'tk-s';
+    const a = TK_DIGIT.test(o || '') ? o : '';
+    for(const d of up ? [a || '\u00A0', c] : [c, a || '\u00A0']){ const x = document.createElement('span'); x.textContent = d; strip.appendChild(x); }
+    col.appendChild(strip); el.appendChild(col); cols.push(strip);
+  });
+  const n = cols.length;
+  let end = 0;
+  cols.forEach((s, k)=>{
+    const delay = (n - 1 - k) * 45, dur = 620;
+    end = Math.max(end, delay + dur);
+    s.animate(up ? [{transform:'translateY(0)'}, {transform:'translateY(-50%)'}] : [{transform:'translateY(-50%)'}, {transform:'translateY(0)'}],
+      {duration:dur, delay, easing:'cubic-bezier(.2,1.25,.35,1)', fill:'both'});
+  });
+  el.animate([{color:up ? '#1FA35C' : '#E5484D'}, {color:up ? '#1FA35C' : '#E5484D', offset:.55}, {}], {duration:end + 500, easing:'ease-out'});
+  clearTimeout(el._tk);
+  el._tk = setTimeout(()=>{ el.textContent = to; el.classList.remove('tk-on'); }, end + 60);
+}
+/* Admin and other lists mark a changed number with data-roll-from; this rolls every one on the page. */
+function rollPending(){
+  requestAnimationFrame(()=>document.querySelectorAll('[data-roll-from]').forEach(el=>{
+    const from = el.dataset.rollFrom; el.removeAttribute('data-roll-from');
+    tickNumber(el, from === '' ? null : from, el.textContent.trim());
+  }));
+}

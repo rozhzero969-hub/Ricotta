@@ -1534,6 +1534,7 @@ function ricoPaintToolsMenu(){
     // The + menu goes back up into the + button (Rozh's pick C, 2026-12-15); the others just close.
     if(menu?.classList.contains('rico-plus-menu') && menu.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches){
       menu.id = ''; menu.inert = true;
+      if(btn && ricoGoo(menu, btn, false)) return;
       const up = menu.classList.contains('down') ? -8 : 8;
       menu.animate([{opacity:1, transform:'none'}, {opacity:0, transform:`translateY(${up}px) scale(.96)`}], {duration:180, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'}).finished.catch(()=>{}).then(()=>menu.remove());
     } else menu?.remove();
@@ -1573,6 +1574,7 @@ function ricoPaintToolsMenu(){
         else { menu.style.bottom = (r.bottom - plusBr.top + 8) + 'px'; menu.style.top = 'auto'; menu.style.maxHeight = Math.max(180, Math.min(440, plusBr.top - top - 24)) + 'px'; }
       }
       setTimeout(()=>menu.classList.remove('rpm-enter'), 900);
+      menu.dataset.goo = '1';
     }
     const mr = menu.getBoundingClientRect(), fit = Math.min(Math.max(8, mr.left), Math.max(8, innerWidth - 8 - mr.width));
     if(Math.abs(fit - mr.left) > .5){ menu.style.left = (fit - r.left) + 'px'; menu.style.right = 'auto'; }
@@ -1588,6 +1590,7 @@ function ricoPaintToolsMenu(){
     }
   }
   ricoPaintToolsList();
+  if(menu.dataset.goo){ delete menu.dataset.goo; ricoGoo(menu, btn, true); }
 }
 function ricoPaintToolsList(){
   const list = document.getElementById('ricoToolsList');
@@ -2638,3 +2641,79 @@ document.addEventListener('click', e=>{
   if(btn){ e.preventDefault(); if(btn.getAttribute('aria-expanded') === 'true') ricoMineClose(false); else ricoMineOpen(btn); return; }
   if(document.getElementById('ricoMineList') && !e.target.closest?.('#ricoMineList')) ricoMineClose(false);
 }, true);
+
+
+/* Liquid + menu (Rozh's "Liquid Action" code, 2026-12-21): the menu pours out of the + button as one drop.
+   A gooey layer (blur 5 to 7.5, alpha matrix 20 -9) joins the button and a growing drop: the button swells
+   10% by the neck (.35), the drop reaches .42 of the width and .62 of the height, stretches 9px past and
+   lands back 3px; then the menu's own surface shows (.51 to .58), icons (.53 to .65) and words (.56 to .7)
+   come in from a 4px blur. Closing plays it backwards into the +. 650 ms, cubic-bezier(.5,0,.15,1). */
+const GOO_MS = 650;
+function ricoGooLayer(color){
+  const NS = 'http://www.w3.org/2000/svg';
+  let svg = document.getElementById('ricoGooSvg');
+  if(!svg){
+    svg = document.createElementNS(NS, 'svg'); svg.id = 'ricoGooSvg'; svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+    svg.innerHTML = '<filter id="ricoGoo" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="5"><animate attributeName="stdDeviation" values="5;7.5;5" dur="0.65s" fill="freeze"/></feGaussianBlur><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/></filter>';
+    document.body.appendChild(svg);
+  }
+  const layer = document.createElement('div');
+  layer.className = 'rico-goo'; layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = '<i class="rg-btn"></i><i class="rg-drop"></i>';
+  layer.style.setProperty('--goo', color);
+  document.body.appendChild(layer);
+  return layer;
+}
+function ricoGoo(menu, btn, opening){
+  if(!menu?.animate || !btn || matchMedia('(prefers-reduced-motion:reduce)').matches || (typeof reducedMotion === 'function' && reducedMotion())) return false;
+  const b = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+  if(!b.width || !m.width) return false;
+  const color = getComputedStyle(menu).backgroundColor;
+  const layer = ricoGooLayer(color), bl = layer.querySelector('.rg-btn'), dr = layer.querySelector('.rg-drop');
+  const ease = 'cubic-bezier(.5,0,.15,1)';
+  const down = m.top > b.top, dir = down ? 1 : -1, rtl = document.documentElement.dir === 'rtl';
+  const box = (x, y, w, h, r)=>({left:x + 'px', top:y + 'px', width:w + 'px', height:h + 'px', borderRadius:r + 'px'});
+  const bx = b.left, by = b.top;
+  Object.assign(bl.style, box(bx, by, b.width, b.height, b.width / 2));
+  // The drop at the neck: .42 of the width and .62 of the height, hanging from the + on the menu's side.
+  const dw = m.width * .42, dh = m.height * .62;
+  const dx = rtl ? b.right - dw : b.left, dy = down ? b.bottom + 2 : b.top - 2 - dh;
+  const full = box(m.left, m.top, m.width, m.height, 20);
+  const stretch = box(m.left, down ? m.top : m.top - 9, m.width, m.height + 9, 20);
+  const land = box(m.left, down ? m.top : m.top + 3, m.width, m.height - 3, 20);
+  const start = box(bx, by, b.width, b.height, b.width / 2);
+  const neck = box(dx, dy, dw, dh, Math.min(dw, dh) / 2);
+  const frames = [{...start, offset:0}, {...neck, offset:.35}, {...stretch, offset:.5}, {...land, offset:.58}, {...full, offset:.66}, {...full, offset:1}];
+  const rows = [...menu.querySelectorAll('.rico-tool-row, .rico-tools-group, .rico-plus-sep, hr')];
+  btn.querySelector('svg')?.animate([{transform:'rotate(0)'}, {transform:'rotate(45deg)'}].map(f=>opening ? f : f).slice(opening ? 0 : 0), {duration:GOO_MS, easing:ease, fill:'forwards', direction:opening ? 'normal' : 'reverse'});
+  if(opening){
+    menu.classList.add('rpm-liquid');
+    menu.classList.remove('rpm-enter');
+    menu.style.setProperty('--goo-n', rows.length);
+    // The rows you can see come in nearest the + first; rows further down the list need no stagger.
+    const cy = b.top + b.height / 2;
+    rows.map(r=>({r, x:r.getBoundingClientRect()})).filter(o=>o.x.bottom > m.top && o.x.top < m.bottom)
+      .sort((p, q)=>Math.abs(p.x.top + p.x.height / 2 - cy) - Math.abs(q.x.top + q.x.height / 2 - cy))
+      .forEach((o, i)=>o.r.style.setProperty('--gi', i));
+    bl.animate([{transform:'scale(1)'}, {transform:'scale(1.1)', offset:.35}, {transform:'scale(1)', offset:.6}, {transform:'scale(.6)', offset:1}], {duration:GOO_MS * .66, easing:ease, fill:'forwards'});
+    dr.animate(frames.slice(0, 5).map(f=>({...f, offset:f.offset / .66})), {duration:GOO_MS * .66, easing:ease, fill:'forwards'});
+    // The menu's own surface takes over at .51 to .58; the gooey layer goes once it has.
+    const ms = getComputedStyle(menu), shown = {backgroundColor:ms.backgroundColor, borderColor:ms.borderTopColor, boxShadow:ms.boxShadow};
+    const hid = {backgroundColor:'transparent', borderColor:'transparent', boxShadow:'none'};
+    menu.animate([{...hid, offset:0}, {...hid, offset:.51}, {...shown, offset:.58}, {...shown, offset:1}], {duration:GOO_MS, easing:'linear'});
+    layer.animate([{opacity:1}, {opacity:1, offset:.8}, {opacity:0, offset:.9}, {opacity:0}], {duration:GOO_MS * .66, fill:'forwards'}).finished.catch(()=>{}).then(()=>layer.remove());
+    setTimeout(()=>menu.classList.remove('rpm-liquid'), GOO_MS + 400);
+    return true;
+  }
+  // Closing: words and icons go first, the surface hands back to the drop, and it pours back into the +.
+  menu.style.pointerEvents = 'none';
+  const out = GOO_MS * .8;
+  menu.animate([{opacity:1}, {opacity:1, offset:.12}, {opacity:0, offset:.28}], {duration:out, fill:'forwards'});
+  rows.forEach(r=>r.animate([{opacity:1, filter:'blur(0)'}, {opacity:0, filter:'blur(4px)'}], {duration:out * .22, fill:'forwards'}));
+  const back = [{...full}, {...land, offset:.3}, {...neck, offset:.62}, {...start, offset:1}];
+  layer.animate([{opacity:0}, {opacity:1, offset:.1}, {opacity:1, offset:.92}, {opacity:0}], {duration:out, fill:'forwards'});
+  bl.animate([{transform:'scale(.6)'}, {transform:'scale(1.1)', offset:.65}, {transform:'scale(1)'}], {duration:out, easing:ease, fill:'forwards'});
+  dr.animate(back, {duration:out, easing:ease, fill:'forwards'}).finished.catch(()=>{}).then(()=>{ layer.remove(); menu.remove(); });
+  return true;
+}

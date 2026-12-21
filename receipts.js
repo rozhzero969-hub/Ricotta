@@ -277,6 +277,27 @@ function rrListPage(){
     body = (saved.length ? `<div class="section-title rr-today-title"><span>${esc(t('rrToday'))}</span><small>${esc(t('rrSavedToday')(saved.length))} · IQD ${esc(rrNum(sum))}</small></div>` : '')
       + (done.length ? `<div class="rr-list">${done.map(rrRow).join('')}</div>` : `<p class="rr-none">${esc(t('rrNoneToday'))}</p>`);
   }
+  // Wide computers: all three parts side by side as a board (Rozh's video, 2026-12-21), no switch.
+  if(rrBoardWide()){
+    const col = (k, inner, n, extra = '')=>`<section class="rb-col" data-rb="${k}" aria-label="${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}">
+        <header class="rb-head"><i class="rb-dot" aria-hidden="true"></i><b>${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}</b><span class="rb-n">${n}</span>${extra}</header>
+        <div class="rb-cards">${inner}</div></section>`;
+    const cards = rows=>rows.map((r, i)=>`<div class="rb-card" style="--i:${i}">${rrRow(r)}</div>`).join('');
+    const needsHtml = rrWaitingHtml(waiting, rrRow, 'rr') + cards(needs) + (drafts.length ? `<div class="rb-sub">${esc(t('rrDrafts'))}</div>${cards(drafts)}` : '');
+    return `<div class="rr-page rr-listpage rr-boardpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
+    <div class="rr-list-head rb-top">
+      ${splitBtnHtml({id:'rrNewSplit', mainId:'rrNew', label:t('rrNewReceipt'), icon:ICON_PLUS, attrs:`title="${esc(t('rrNewHint'))}"`})}
+    </div>
+    ${rrFilterBar(list)}
+    <div class="rr-board">
+      ${col('needs', counts.needs ? needsHtml : `<p class="rb-none">${esc(t('rrNoNeeds'))}</p>`, counts.needs)}
+      ${col('way', way.length ? cards(way) : `<p class="rb-none">${esc(t('rrNoWay'))}</p>`, way.length)}
+      ${col('done', done.length ? cards(done) : `<p class="rb-none">${esc(t('rrNoneToday'))}</p>`, done.length, saved.length ? `<small class="rb-sum">IQD ${esc(rrNum(sum))}</small>` : '')}
+    </div>
+    <button type="button" class="rr-to-history" data-to-history="receipts">${esc(t('rrSeeHistory'))}</button>
+    ${rrStockNote(rr.data.catalog?.at, rr.data.catalog?.history?.at)}
+  </div>`;
+  }
   return `<div class="rr-page rr-listpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
     <div class="rr-list-head">
       <div class="pill-seg rr-seg" role="group" aria-label="${esc(t('rrSegLabel'))}">${segBtn('needs')}${segBtn('way')}${segBtn('done')}</div>
@@ -288,6 +309,15 @@ function rrListPage(){
     ${rrStockNote(rr.data.catalog?.at, rr.data.catalog?.history?.at)}
   </div>`;
 }
+function rrBoardWide(){ return !isPhoneLayout() && innerWidth >= 1180; }
+// Crossing the board width while the list shows swaps list and board.
+let rrBoardWas = null;
+addEventListener('resize', ()=>{
+  if(typeof state === 'undefined' || state.view !== 'receipts' || rr.page !== 'list') return;
+  const now = rrBoardWide();
+  if(rrBoardWas !== null && now !== rrBoardWas) rrRepaintKeep();
+  rrBoardWas = now;
+});
 /* Back to the list, on the part where the receipt just went (sent: On the way; kept: Needs you). */
 function rrToList(seg){
   rrDropBlankForm();
@@ -2300,7 +2330,11 @@ function rrPaperCard(r){
       <button type="button" class="rp-thumb big" data-rp-open="${esc(r.id)}" aria-label="${esc(t('rpOpen'))}">${url ? `<img src="${esc(url)}" alt="">` : '<span class="rp-wait"></span>'}</button>
       <div class="rp-on-text"><b>${esc(t('rpOnReceipt'))}</b><small>${esc(t('rpRicoAdds'))}</small>
         <div class="rp-on-acts"><button type="button" class="rp-link danger" data-rp-remove>${esc(t('rpRemove'))}</button></div></div></div>` : '';
-  const empty = !r.paper ? `<p class="rp-hint">${esc(t('rpHint'))}</p>` : '';
+  // Computers get a drop box (Rozh's video, 2026-12-21): drag the photo in, or click to choose one.
+  const empty = r.paper ? '' : isPhoneLayout() ? `<p class="rp-hint">${esc(t('rpHint'))}</p>` : `<button type="button" class="dz" data-dz aria-describedby="dzHint">
+      <span class="dz-dots" aria-hidden="true"></span><span class="dz-glow" aria-hidden="true"></span>
+      <span class="dz-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 14.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"/></svg></span>
+      <b class="dz-t">${esc(t('dzDrop'))}</b><small class="dz-s" id="dzHint">${esc(t('dzOr'))}</small></button>`;
   return `<section class="rr-card rp-card" id="rpCard"><h2 class="rr-card-title"><span>${esc(t('rpTitle'))}</span>
       <button type="button" data-rp-refresh title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">${ICON_REFRESH}</button>
       <button type="button" class="btn btn-ghost rp-add" data-rp-add>${ICON_CAMERA}<span>${esc(t(r.paper ? 'rpChange' : 'rpAdd'))}</span></button></h2>
@@ -2337,6 +2371,12 @@ async function rrPaperUrl(id,force=false){
     }
   }else rrPaperRepaint();
   return true;
+}
+async function rrPaperBase64(file){
+  try{
+    const blob = await tpJpeg(file, 2000, .82);
+    return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
+  }catch(_){ toast(t('rpFailed'), 'error'); return null; }
 }
 async function rrPaperFile(camera=false){
   const input = document.createElement('input');
@@ -2381,6 +2421,32 @@ function rrPaperBind(r){
     if(!photo || rrFind(r.id)!==r)return;
     if(await rrPaperPut(r,{photo,expectedPaperAt})) toast(t('rpAdded'),'ok');
   });
+  const dz = card.querySelector('[data-dz]');
+  if(dz){
+    dz.onclick = ()=>card.querySelector('[data-rp-add]')?.click();
+    let depth = 0;
+    const at = e=>{ const b = dz.getBoundingClientRect(); dz.style.setProperty('--x', (e.clientX - b.left) + 'px'); dz.style.setProperty('--y', (e.clientY - b.top) + 'px'); };
+    const isFile = e=>[...(e.dataTransfer?.types || [])].includes('Files');
+    card.addEventListener('dragenter', e=>{ if(!isFile(e)) return; e.preventDefault(); depth++; dz.classList.add('over'); at(e); });
+    card.addEventListener('dragover', e=>{ if(!isFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; at(e); });
+    card.addEventListener('dragleave', ()=>{ if(--depth <= 0){ depth = 0; dz.classList.remove('over'); } });
+    card.addEventListener('drop', async e=>{
+      if(!isFile(e)) return;
+      e.preventDefault(); depth = 0; at(e);
+      const file = [...(e.dataTransfer.files || [])].find(f=>/^image\//.test(f.type));
+      dz.classList.remove('over');
+      if(!file){ dz.classList.remove('no'); void dz.offsetWidth; dz.classList.add('no'); toast(t('dzOnlyPhoto'), 'error'); return; }
+      const ring = document.createElement('i'); ring.className = 'dz-ripple'; ring.setAttribute('aria-hidden', 'true'); dz.appendChild(ring);
+      setTimeout(()=>ring.remove(), 900);
+      haptic('light');
+      dz.classList.add('busy'); dz.querySelector('.dz-t').textContent = t('dzAdding'); dz.querySelector('.dz-s').textContent = file.name;
+      const expectedPaperAt = r.paperAt ?? null;
+      const photo = await rrPaperBase64(file);
+      if(!photo || rrFind(r.id) !== r){ dz.classList.remove('busy'); return; }
+      if(await rrPaperPut(r, {photo, expectedPaperAt})) toast(t('rpAdded'), 'ok');
+      else if(dz.isConnected){ dz.classList.remove('busy'); dz.querySelector('.dz-t').textContent = t('dzDrop'); dz.querySelector('.dz-s').textContent = t('dzOr'); }
+    });
+  }
   card.querySelector('[data-rp-remove]')?.addEventListener('click', e=>withBusy(e.currentTarget, async ()=>{
     const res = await api('receipts/' + r.id + '/paper', {method:'DELETE'});
     if(!res.ok){ toast(t('saveFailed'), 'error'); return; }
