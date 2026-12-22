@@ -1,9 +1,10 @@
 /* Swap orders by QR code (Rozh, 2026-12-21: "instead of links u can just scan a QR code to exchange orders
-   between staff", her favourite of the ideas she found). The button sits next to the profile in the top bar.
-   "My code" turns the basket into a 24-hour order link (the same app_order_links row as Share as link) and
-   draws it as a dotted QR code: round corner eyes, the Ricotta bowl in the middle, dots that light up green
-   around the pointer or finger, and a green ripple from the middle each time a new code arrives. "Scan" reads
-   another person's code with the camera and opens it in the basket. Both use the bundled ZXing library. */
+   between staff"; 2026-12-22: "make barcode full screen and make it fun to play with ... remove links when
+   sharing orders only keep barcodes"). The button sits next to the profile in the top bar, and beside Send.
+   "My code" keeps the basket on the server for 24 hours (an app_order_links row) and draws its code over the
+   whole screen (qr-play.js). Share sends that code to WhatsApp or another app: what is sent opens code.html,
+   a web page with only the code on it, never the app. "Scan" reads another person's code with the camera or
+   from a photo and opens it in the basket. Both use the bundled ZXing library. */
 
 const QS_LIB = 'vendor/zxing-0.23.0.min.js';
 let qsLibLoad = null;
@@ -21,196 +22,161 @@ function qsLib(){
 }
 
 const ICON_QR = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="2"/><path d="M14 14h.01M17.2 14h.01M20.4 14h.01M14 17.2h.01M17.2 17.2h.01M14 20.4h.01M17.2 20.4h.01M20.4 20.4h.01M20.4 17.2h.01" stroke-width="2.4"/></svg>`;
+const QS_SHARE_IC = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M6 11.5H5a1 1 0 0 0-1 1V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-6.5a1 1 0 0 0-1-1h-1"/></svg>`;
 
 function qrSwapButtonHtml(){
   return `<button type="button" class="qs-top" id="qrSwapBtn" aria-label="${esc(t('qsTitle'))}" title="${esc(t('qsTitle'))}" aria-haspopup="dialog">${ICON_QR}</button>`;
 }
 
 const qsMotion = ()=>!reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const qsMix = (a, b, k)=>Math.round(a + (b - a) * k);
-const QS_WHITE = [236, 236, 238], QS_GREEN = [92, 226, 150];
-const qsSmooth = x=>x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-
-/* The drawing: one canvas, every dark module a dot. The three finder patterns become rounded rings with a
-   round centre, and the middle is cleared for the logo (level H leaves 30% for repair, the hole is ~4%). */
-function qsCode(host, text, {dim = false} = {}){
-  const Z = window.ZXing;
-  const qr = Z.QRCodeEncoder.encode(text, Z.QRCodeDecoderErrorCorrectionLevel.H);
-  const m = qr.getMatrix(), n = m.getWidth();
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  host.querySelector('canvas')?.remove();
-  host.prepend(canvas);
-  host.classList.toggle('dim', dim);
-  const mid = (n - 1) / 2, hole = n * 0.105;
-  const finder = (x, y)=>(x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
-  const dots = [];
-  for(let y = 0; y < n; y++) for(let x = 0; x < n; x++){
-    if(!m.get(x, y) || finder(x, y) || Math.hypot(x - mid, y - mid) < hole) continue;
-    dots.push({x:x + .5, y:y + .5, v:0, d:Math.hypot(x - mid, y - mid) / (n / Math.SQRT2)});
-  }
-  const eyes = [[3.5, 3.5], [n - 3.5, 3.5], [3.5, n - 3.5]].map(([x, y])=>({x, y, v:0, d:Math.hypot(x - n / 2, y - n / 2) / (n / Math.SQRT2)}));
-  const st = {n, size:0, dpr:1, ptr:null, aim:null, born:qsMotion() && !dim ? performance.now() : 0, raf:0, alive:true};
-
-  const fit = ()=>{
-    const size = Math.round(host.clientWidth);
-    if(!size) return;
-    st.size = size; st.dpr = Math.min(3, window.devicePixelRatio || 1);
-    canvas.width = canvas.height = Math.round(size * st.dpr);
-    canvas.style.width = canvas.style.height = size + 'px';
-    kick();
-  };
-  const colour = v=>`rgb(${qsMix(QS_WHITE[0], QS_GREEN[0], v)},${qsMix(QS_WHITE[1], QS_GREEN[1], v)},${qsMix(QS_WHITE[2], QS_GREEN[2], v)})`;
-  const RIPPLE = 1150;                                            // ms for the green to reach the far corners
-  const draw = now=>{
-    st.raf = 0;
-    if(!st.alive || !canvas.isConnected) return;
-    const S = st.size, c = S / n, R = S * .3;
-    if(st.aim){                                                   // the glow trails the pointer a little
-      st.ptr ||= {...st.aim};
-      st.ptr.x += (st.aim.x - st.ptr.x) * .22; st.ptr.y += (st.aim.y - st.ptr.y) * .22;
-    }
-    const age = st.born ? (now - st.born) / RIPPLE : 2;
-    const front = 1 - Math.pow(1 - Math.min(1, age), 3);          // ease out
-    const fade = age < 1 ? 1 : Math.max(0, 1 - (age - 1) / .55);
-    let busy = age < 1.6;
-    ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-    ctx.clearRect(0, 0, S, S);
-    // A soft green light under the dots: around the pointer, and across the card while the ripple runs.
-    if(st.ptr && st.aim){
-      const g = ctx.createRadialGradient(st.ptr.x, st.ptr.y, 0, st.ptr.x, st.ptr.y, R * 1.15);
-      g.addColorStop(0, 'rgba(60,203,127,.20)'); g.addColorStop(1, 'rgba(60,203,127,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
-    }
-    if(age < 1.6){
-      const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * .75 * Math.max(.05, front));
-      g.addColorStop(0, `rgba(60,203,127,${.16 * fade})`); g.addColorStop(1, 'rgba(60,203,127,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
-    }
-    const target = p=>{
-      let v = 0, grow = 1;
-      if(st.ptr && st.aim) v = qsSmooth(1 - Math.hypot(p.x * c - st.ptr.x, p.y * c - st.ptr.y) / R);
-      if(age < 1.6){
-        const behind = front - p.d;
-        grow = qsSmooth(behind * 9 + .15);
-        v = Math.max(v, behind >= 0 ? Math.exp(-behind * 2.6) * fade : 0);
-      }
-      return [v, grow];
-    };
-    const step = (p, v)=>{ p.v += (v - p.v) * .2; if(Math.abs(v - p.v) > .004) busy = true; };
-    for(const p of dots){
-      const [v, grow] = target(p);
-      step(p, v);
-      const r = c * .37 * grow * (1 + p.v * .08);
-      if(r <= .05) continue;
-      ctx.fillStyle = colour(p.v);
-      ctx.beginPath(); ctx.arc(p.x * c, p.y * c, r, 0, Math.PI * 2); ctx.fill();
-    }
-    for(const e of eyes){
-      const [v, grow] = target(e);
-      step(e, v);
-      const k = Math.max(.001, grow), x = e.x * c, y = e.y * c;
-      ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-      ctx.strokeStyle = ctx.fillStyle = colour(e.v);
-      ctx.lineWidth = c * 1.05;
-      const h = c * 3;                                            // ring on the 6-module centre line
-      ctx.beginPath(); ctx.roundRect(-h, -h, h * 2, h * 2, c * 1.75); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, c * 1.45, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    if(busy || st.aim) kick();
-  };
-  const kick = ()=>{ if(!st.raf && st.alive) st.raf = requestAnimationFrame(draw); };
-  const at = e=>{ const r = canvas.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; };
-  if(qsMotion() && !dim){
-    canvas.onpointermove = canvas.onpointerdown = e=>{ st.aim = at(e); kick(); };
-    canvas.onpointerleave = canvas.onpointerup = canvas.onpointercancel = e=>{
-      if(e.type === 'pointerup' && e.pointerType === 'mouse') return;
-      st.aim = null; st.ptr = null; kick();
-    };
-  }
-  const ro = new ResizeObserver(fit); ro.observe(host);
-  fit();
-  return {stop(){ st.alive = false; ro.disconnect(); if(st.raf) cancelAnimationFrame(st.raf); }};
-}
-
 function qsOrderUrl(id){
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set('order', orderCode(id));
   return url.href;
 }
 
-async function openQrSwap(opener){
-  const account = state.account;
-  if(!account || !canOpen('order')) return;
-  const tabs = `<div class="qs-seg" role="tablist"><i aria-hidden="true"></i>
-    <button type="button" role="tab" data-qs-tab="show" aria-selected="true">${esc(t('qsMine'))}</button>
-    <button type="button" role="tab" data-qs-tab="scan" aria-selected="false">${esc(t('qsScan'))}</button></div>`;
-  const {el, close} = openKitchenSheet('qs-sheet', `
-    <h2 class="qs-title">${esc(t('qsTitle'))}</h2>
-    ${tabs}
-    <div class="qs-pane" data-qs-pane="show">
-      <div class="qs-card"><div class="qs-code"><span class="qs-logo" aria-hidden="true">${ICON_FOOD}</span><p class="qs-empty" hidden></p></div></div>
-      <p class="qs-meta" role="status" aria-live="polite"></p>
-      <div class="qs-actions"><button type="button" class="btn btn-ghost" data-qs-new>${esc(t('qsNew'))}</button><button type="button" class="btn btn-ghost" data-qs-link>${esc(t('olShare'))}</button></div>
-    </div>
-    <div class="qs-pane" data-qs-pane="scan" hidden>
-      <div class="qs-cam"><video playsinline muted></video><span class="qs-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span><p class="qs-cam-msg"></p></div>
-      <p class="qs-meta">${esc(t('qsScanHint'))}</p>
-    </div>`, t('qsTitle'), {returnFocus:opener});
-  const live = ()=>el.isConnected && state.account === account;
-  const meta = el.querySelector('[data-qs-pane="show"] .qs-meta');
-  const host = el.querySelector('.qs-code'), empty = el.querySelector('.qs-empty');
-  const newBtn = el.querySelector('[data-qs-new]'), linkBtn = el.querySelector('[data-qs-link]');
-  let code = null, cam = null;
-
-  const makeCode = async ()=>{
-    code?.stop(); code = null;
-    const lines = orderLinkLines(false);
-    newBtn.disabled = linkBtn.disabled = !lines.length;
-    try{ await qsLib(); }catch{ meta.textContent = t('qsNoLib'); return; }
-    if(!live()) return;
-    if(!lines.length){
-      empty.hidden = false; empty.textContent = t('qsEmpty');
-      code = qsCode(host, location.origin + location.pathname, {dim:true});
-      meta.textContent = '';
-      return;
+/* The web page that shows this code: the order's code, when it ends (minutes, base 36) and the language it
+   speaks. After the #, so it is never sent to a server. */
+function qsShareUrl(id, expiresAt){
+  const url = new URL('code.html', location.origin + location.pathname);
+  url.hash = [orderCode(id), Math.floor(Date.parse(expiresAt) / 60000).toString(36), state.lang].join('.');
+  return url.href;
+}
+/* An order code in a picture (a canvas): its text, or null. The code is light on dark, so the inverted
+   picture is tried as well. */
+function qsRead(Z, cv){
+  const px = cv.getContext('2d', {willReadFrequently:true}).getImageData(0, 0, cv.width, cv.height).data, gray = new Uint8ClampedArray(cv.width * cv.height);
+  for(let i = 0; i < gray.length; i++){ const p = i * 4; gray[i] = (px[p] + 2 * px[p + 1] + px[p + 2]) >>> 2; }
+  const reader = new Z.QRCodeReader(), hints = new Map([[Z.DecodeHintType.TRY_HARDER, true]]);
+  for(let turn = 0; turn < 2; turn++){
+    try{ return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(gray, cv.width, cv.height))), hints).getText(); }
+    catch{ for(let i = 0; i < gray.length; i++) gray[i] = 255 - gray[i]; }
+  }
+  return null;
+}
+async function qsReadPhoto(file){
+  const Z = await qsLib(), url = URL.createObjectURL(file);
+  try{
+    const img = new Image(); img.src = url; await img.decode();
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
+    for(const most of [900, 1500, 520]){
+      const k = Math.min(1, most / Math.max(img.naturalWidth, img.naturalHeight));
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cx.drawImage(img, 0, 0, cv.width, cv.height);
+      const text = qsRead(Z, cv);
+      if(text) return text;
     }
-    empty.hidden = true;
-    if(appOffline()){ meta.textContent = t('olOffline'); return; }
-    meta.textContent = t('loading');
-    newBtn.disabled = true;
+    return null;
+  }finally{ URL.revokeObjectURL(url); }
+}
+
+async function openQrSwap(opener, {fromQueue = false} = {}){
+  const account = state.account;
+  if(!account || !canOpen('order') || document.querySelector('.qs-full')) return;
+  const {el, close} = openKitchenSheet('qs-full', `
+    <div class="qs-stage"></div>
+    <div class="qs-cam" hidden><video playsinline muted></video></div>
+    <header class="qs-bar"><div class="qs-seg" role="tablist"><i aria-hidden="true"></i>
+      <button type="button" role="tab" data-qs-tab="show" aria-selected="true">${esc(t('qsMine'))}</button>
+      <button type="button" role="tab" data-qs-tab="scan" aria-selected="false">${esc(t('qsScan'))}</button></div>
+      <button type="button" class="qs-x" data-qs-close aria-label="${esc(t('olClose'))}">${ICON_CLOSE_SM}</button></header>
+    <div class="qs-spot"><span class="qs-logo" aria-hidden="true">${ICON_FOOD}</span><span class="qs-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+    <footer class="qs-foot"><p class="qs-meta" role="status" aria-live="polite"></p>
+      <div class="qs-actions" data-qs-for="show"><button type="button" class="qs-btn" data-qs-new>${esc(t('qsNew'))}</button><button type="button" class="qs-btn go" data-qs-share aria-haspopup="menu" aria-expanded="false">${esc(t('olShareBtn'))}</button></div>
+      <div class="qs-actions" data-qs-for="scan" hidden><button type="button" class="qs-btn" data-qs-photo>${esc(t('qsPhoto'))}</button><input type="file" accept="image/*" hidden></div>
+    </footer>`, t('qsTitle'), {returnFocus:opener});
+  const q = x=>el.querySelector(x);
+  const live = ()=>el.isConnected && !el.classList.contains('out') && state.account === account;
+  const stage = q('.qs-stage'), spot = q('.qs-spot'), logo = q('.qs-logo'), meta = q('.qs-meta');
+  const newBtn = q('[data-qs-new]'), shareBtn = q('[data-qs-share]'), panel = q('.sel-panel');
+  let code = null, cam = null, link = null, which = 'show', said = '';
+  const say = text=>{ said = text; if(which === 'show') meta.textContent = text; };
+
+  // The screen opens as a circle from the button that was pressed.
+  if(qsMotion() && panel.animate && opener?.isConnected){
+    const r = opener.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if(r.width) panel.animate([{clipPath:`circle(${r.width / 2}px at ${x}px ${y}px)`}, {clipPath:`circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`}], {duration:620, easing:'cubic-bezier(.32,.72,0,1)'});
+  }
+
+  const drawCode = (text, dim = false)=>{
+    code?.stop();
+    code = window.qrPlay(stage, text, {spot, logo, dim, still:!qsMotion(), onTouch:kind=>{ try{ haptic(kind === 'tap' ? 'light' : 'medium'); }catch{} }});
+  };
+  const makeCode = async ()=>{
+    const lines = orderLinkLines(fromQueue);
+    link = null; closeShare();
+    newBtn.disabled = shareBtn.disabled = true;
+    try{ await qsLib(); }catch{ say(t('qsNoLib')); newBtn.disabled = false; return; }
+    if(!live()) return;
+    if(!lines.length){ drawCode(location.origin + location.pathname, true); say(t('qsEmpty')); return; }
+    if(!code) drawCode(location.origin + location.pathname, true);
+    if(appOffline()){ say(t('olOffline')); newBtn.disabled = false; return; }
+    say(t('loading'));
     const r = await api('order-links', {method:'POST', body:{lines}});
     if(!live()) return;
     newBtn.disabled = false;
     if(!r.ok || !OL_ID.test(r.data?.id || '')){
-      meta.textContent = t(r.data?.error === 'not_orderable' ? 'olNotOrderable' : r.status === 429 ? 'pmTooMany' : 'olMakeFailed');
+      say(t(r.data?.error === 'not_orderable' ? 'olNotOrderable' : r.status === 429 ? 'pmTooMany' : 'olMakeFailed'));
       return;
     }
-    code = qsCode(host, qsOrderUrl(r.data.id));
-    meta.textContent = t('olItems')(r.data.lines?.length || lines.length) + ' · ' + t('olWorksUntil')(olUntil(r.data.expiresAt));
+    link = {...r.data, lines}; link.count = r.data.lines?.length || lines.length;
+    shareBtn.disabled = false;
+    drawCode(qsOrderUrl(link.id));
+    say(t('olItems')(link.count) + ' · ' + t('olWorksUntil')(olUntil(link.expiresAt)));
+  };
+
+  /* Share: WhatsApp, another app (or copy), and straight to a teammate's Ricotta. */
+  const closeShare = ()=>{ const m = q('.qs-menu'); if(!m) return; m.classList.add('out'); setTimeout(()=>m.remove(), 150); shareBtn.setAttribute('aria-expanded', 'false'); };
+  const openShare = ()=>{
+    if(q('.qs-menu:not(.out)')) return closeShare();
+    if(!link) return;
+    const sent = link, url = qsShareUrl(sent.id, sent.expiresAt), text = t('olShareText')(accountLabel(account));
+    const message = ['*Ricotta Orders · ' + t('olItems')(sent.count) + '*', text, url].join('\n');
+    const people = PERSON_IDS.filter(id=>id !== account && sent.recipients?.includes(id));
+    const menu = document.createElement('div');
+    menu.className = 'qs-menu'; menu.setAttribute('role', 'menu');
+    menu.innerHTML = `<a role="menuitem" class="ol-wa" href="${esc((waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message))}" target="_blank" rel="noopener noreferrer">${ICON_WHATSAPP}<span>WhatsApp</span></a>
+      ${navigator.share ? `<button type="button" role="menuitem" data-qs-other>${QS_SHARE_IC}<span>${esc(t('qsOther'))}</span></button>` : ''}
+      <button type="button" role="menuitem" data-qs-copy>${ICON_LINK}<span>${esc(t('olCopy'))}</span></button>
+      ${people.map(id=>`<button type="button" role="menuitem" data-direct="${id}">${snAvatar(id)}<span dir="auto">${esc(t('olTo')(accountLabel(id)))}</span></button>`).join('')}`;
+    [...menu.children].forEach((row, i, all)=>row.style.setProperty('--i', all.length - 1 - i));
+    q('.qs-foot').appendChild(menu);
+    shareBtn.setAttribute('aria-expanded', 'true');
+    menu.querySelector('.ol-wa').addEventListener('click', ()=>setTimeout(closeShare, 0));
+    menu.querySelector('[data-qs-other]')?.addEventListener('click', async ()=>{
+      try{ await navigator.share({title:'Ricotta Orders', text, url}); closeShare(); }catch(err){ if(err?.name !== 'AbortError') toast(t('saveFailed'), 'warn'); }
+    });
+    menu.querySelector('[data-qs-copy]').onclick = async e=>{
+      const label = e.currentTarget.querySelector('span');
+      if(await olCopy(url)) label.textContent = t('olCopiedShort'); else toast(t('saveFailed'), 'warn');
+    };
+    menu.querySelectorAll('[data-direct]').forEach(b=>b.onclick = async ()=>{
+      if(b.disabled || b.dataset.sent || state.account !== account) return;
+      b.disabled = true;
+      try{
+        const r = await api('order-requests', {method:'POST', body:{to:b.dataset.direct, lines:sent.lines}});
+        if(!r.ok){ b.disabled = false; toast(t(r.data?.error === 'cannot_order' ? 'olNoOrder' : 'saveFailed'), 'warn'); return; }
+        b.dataset.sent = 'true';
+        b.querySelector('span:last-child').textContent = t('qsSentTo')(accountLabel(b.dataset.direct));
+        void orderRequestsLoad();
+      }catch{ b.disabled = false; toast(t('saveFailed'), 'warn'); }
+    });
   };
 
   const stopCam = ()=>{ if(!cam) return; cam.alive = false; clearTimeout(cam.timer); cam.stream?.getTracks().forEach(tr=>tr.stop()); cam = null; };
-  const camMsg = el.querySelector('.qs-cam-msg');
+  const tell = text=>{ if(which === 'scan') meta.textContent = text; };
   const startCam = async ()=>{
     stopCam();
     const me = cam = {alive:true};
-    camMsg.textContent = '';
     let Z;
-    try{ Z = await qsLib(); }catch{ camMsg.textContent = t('qsNoLib'); return; }
+    try{ Z = await qsLib(); }catch{ tell(t('qsNoLib')); return; }
     try{ me.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}, audio:false}); }
-    catch{ if(me.alive) camMsg.textContent = t('qsNoCamera'); return; }
+    catch{ if(me.alive) tell(t('qsNoCamera')); return; }
     if(!me.alive || !live()){ me.stream.getTracks().forEach(tr=>tr.stop()); return; }
-    const video = el.querySelector('.qs-cam video');
+    const video = q('.qs-cam video');
     video.srcObject = me.stream;
     try{ await video.play(); }catch{}
-    const reader = new Z.QRCodeReader(), cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
-    const hints = new Map([[Z.DecodeHintType.TRY_HARDER, true]]);
-    const read = gray=>{
-      try{ return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(gray, cv.width, cv.height))), hints).getText(); }
-      catch{ return null; }
-    };
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
     const tick = ()=>{
       if(!me.alive || !live()) return;
       const w = video.videoWidth, h = video.videoHeight;
@@ -218,11 +184,7 @@ async function openQrSwap(opener){
         const s = Math.min(1, 900 / Math.max(w, h));
         cv.width = Math.round(w * s); cv.height = Math.round(h * s);
         cx.drawImage(video, 0, 0, cv.width, cv.height);
-        const px = cx.getImageData(0, 0, cv.width, cv.height).data, gray = new Uint8ClampedArray(cv.width * cv.height);
-        for(let i = 0; i < gray.length; i++){ const p = i * 4; gray[i] = (px[p] + 2 * px[p + 1] + px[p + 2]) >>> 2; }
-        // The code on screen is light on dark, so the inverted picture is tried as well.
-        let text = read(gray);
-        if(!text){ for(let i = 0; i < gray.length; i++) gray[i] = 255 - gray[i]; text = read(gray); }
+        const text = qsRead(Z, cv);
         if(text && found(text)) return;
       }
       me.timer = setTimeout(tick, 220);
@@ -236,32 +198,48 @@ async function openQrSwap(opener){
       const v = orderId(url.searchParams.get('order'));
       if(url.origin === location.origin && OL_ID.test(v || '')) id = v.toLowerCase();
     }catch{}
-    if(!id){ camMsg.textContent = t('qsNotOurs'); return false; }
-    el.querySelector('.qs-cam').classList.add('got');
+    if(!id){ tell(t('qsNotOurs')); return false; }
+    spot.classList.add('got');
     stopCam();
+    try{ haptic('success'); }catch{}
     if(navigator.vibrate) navigator.vibrate(18);
-    setTimeout(()=>{ close(); if(state.account === account && !olState.busy){ lset(OL_KEY, id); orderLinkOpen(); } }, qsMotion() ? 360 : 0);
+    setTimeout(()=>{ close(); if(state.account === account && !olState.busy){ lset(OL_KEY, id); orderLinkOpen(); } }, qsMotion() ? 420 : 0);
     return true;
   };
-
-  const seg = el.querySelector('.qs-seg');
-  const show = which=>{
-    seg.dataset.on = which;
-    seg.querySelectorAll('[data-qs-tab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.qsTab === which)));
-    el.querySelectorAll('[data-qs-pane]').forEach(p=>{ p.hidden = p.dataset.qsPane !== which; });
-    if(which === 'scan') startCam(); else stopCam();
+  const photo = q('input[type=file]');
+  q('[data-qs-photo]').onclick = ()=>photo.click();
+  photo.onchange = async ()=>{
+    const file = photo.files?.[0]; photo.value = '';
+    if(!file) return;
+    tell(t('loading'));
+    let text = null;
+    try{ text = await qsReadPhoto(file); }catch{}
+    if(!live() || which !== 'scan') return;
+    if(text) found(text); else tell(t('qsNoCode'));
   };
-  seg.querySelectorAll('[data-qs-tab]').forEach(b=>b.onclick = ()=>show(b.dataset.qsTab));
+
+  const show = next=>{
+    which = next; el.dataset.on = next; closeShare();
+    el.querySelectorAll('[data-qs-tab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.qsTab === next)));
+    el.querySelectorAll('[data-qs-for]').forEach(p=>{ p.hidden = p.dataset.qsFor !== next; });
+    q('.qs-cam').hidden = next !== 'scan';
+    meta.textContent = next === 'scan' ? t('qsScanHint') : said;
+    if(next === 'scan') startCam(); else stopCam();
+  };
+  el.querySelectorAll('[data-qs-tab]').forEach(b=>b.onclick = ()=>{ if(b.dataset.qsTab !== which) show(b.dataset.qsTab); });
+  q('[data-qs-close]').onclick = ()=>close();
   newBtn.onclick = makeCode;
-  linkBtn.onclick = ()=>{ close(); shareOrderLink(document.getElementById('shareOrderLinkBtn') || linkBtn); };
-  // Stops the camera and the drawing when the sheet goes, however it was closed.
-  new MutationObserver((_, obs)=>{ if(!el.isConnected || el.classList.contains('leaving')){ stopCam(); code?.stop(); obs.disconnect(); } })
-    .observe(document.body, {childList:true});
-  const leaveWatch = setInterval(()=>{ if(!el.isConnected){ stopCam(); code?.stop(); clearInterval(leaveWatch); } }, 1000);
+  shareBtn.onclick = openShare;
+  panel.addEventListener('pointerdown', e=>{ if(!e.target.closest('.qs-menu, [data-qs-share]')) closeShare(); });
+  // Stops the camera and the drawing when the screen goes, however it was closed.
+  const gone = ()=>{ stopCam(); code?.stop(); };
+  new MutationObserver((_, obs)=>{ if(!el.isConnected || el.classList.contains('out')){ obs.disconnect(); stopCam(); } if(!el.isConnected) gone(); }).observe(el, {attributes:true, attributeFilter:['class']});
+  const leaveWatch = setInterval(()=>{ if(!el.isConnected){ gone(); clearInterval(leaveWatch); } }, 1000);
+  el.dataset.on = 'show';
   makeCode();
 }
 
 document.addEventListener('click', e=>{
-  const b = e.target.closest?.('#qrSwapBtn');
-  if(b) openQrSwap(b);
+  const b = e.target.closest?.('#qrSwapBtn, #shareOrderLinkBtn, #shareQueueLinkBtn');
+  if(b && !b.disabled) openQrSwap(b, {fromQueue:b.id === 'shareQueueLinkBtn'});
 });

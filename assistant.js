@@ -172,10 +172,12 @@ const ICON_RT_MENU = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ICON_RT_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`;
 function renderRicoTopbar(){
   const title = rico.messages.length || rico.viewing ? ricoHeadTitle() : t('ricoName');
+  // Opened from the small chat: a button back to it, with the same room kept on the other side so the name stays centred.
+  const min = ricoCanMinimize();
   return `<header class="topbar rico-topbar" id="ricoTopbar">
-      <button type="button" class="rico-round rt-menu" data-rt-chats aria-label="${esc(t('ricoChats'))}" title="${esc(t('ricoChats'))}">${ICON_RT_MENU}</button>
+      <button type="button" class="rico-round rt-menu" data-rt-chats aria-label="${esc(t('ricoChats'))}" title="${esc(t('ricoChats'))}">${ICON_RT_MENU}</button>${min ? '<span class="rico-round rt-room" aria-hidden="true"></span>' : ''}
       <button type="button" class="rico-pill" data-rt-settings aria-label="${esc(t('ricoSettings'))}" title="${esc(t('ricoSettings'))}"><span class="rico-pill-ic">${ricoFace('', 'rico-pill-orb')}</span><span class="rico-pill-name" dir="auto">${esc(title)}</span><span class="rico-pill-down">${ICON_RT_DOWN}</span></button>
-      <button type="button" class="rico-round" data-rt-new aria-label="${esc(t('ricoNewChat'))}" title="${esc(t('ricoNewChat'))}" ${rico.messages.length ? '' : 'disabled'}>${ICON_NEW_CHAT}</button>
+      ${min ? `<button type="button" class="rico-round" data-rico-min aria-label="${esc(t('ricoMinimize'))}" title="${esc(t('ricoMinimize'))}">${ICON_MINIMIZE}</button>` : ''}<button type="button" class="rico-round" data-rt-new aria-label="${esc(t('ricoNewChat'))}" title="${esc(t('ricoNewChat'))}" ${rico.messages.length ? '' : 'disabled'}>${ICON_NEW_CHAT}</button>
     </header>`;
 }
 function syncRicoTopbar(){
@@ -2402,7 +2404,7 @@ function ricoCornerHtml(){
   return `<div class="g-corner" role="group">${ricoCanMinimize() && state.view === 'assistant' ? ricoMinHtml() : ''}<button type="button" class="g-corner-btn${rico.temp ? ' on' : ''}" id="ricoTempBtn" aria-pressed="${!!rico.temp}" aria-label="${esc(t('ricoTempChat'))}" title="${esc(t('ricoTempChat'))}">${ICON_TEMP_CHAT}</button><button type="button" class="g-corner-btn" id="ricoCornerNew" aria-label="${esc(t('ricoNewChat'))}" title="${esc(t('ricoNewChat'))}">${ICON_G_NEW}</button></div>`;
 }
 document.addEventListener('click', e=>{
-  if(e.target.closest?.('#ricoMinBtn')){ ricoMinimize(); return; }
+  if(e.target.closest?.('#ricoMinBtn, [data-rico-min]')){ ricoMinimize(); return; }
   if(e.target.closest?.('#ricoCornerNew')){ ricoNewChat(); return; }
   if(e.target.closest?.('#ricoTempBtn')){
     // Temporary and regular cross over smoothly (2026-12-15): the browser blends the old page into the new one,

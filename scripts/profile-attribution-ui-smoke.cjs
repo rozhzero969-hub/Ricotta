@@ -74,23 +74,27 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('.pf-time strong').textContent(),await page.evaluate(()=>fmtDuration(7260)));
   assert.equal(await page.locator('.pf-task').count(),1);
   await page.evaluate(()=>{closeSelSheet();state.cart={orange:2};});
-  await page.evaluate(()=>shareOrderLink(document.createElement('button')));
-  const link=await page.locator('.ol-url input').inputValue();
-  assert.equal(await page.evaluate(link=>orderId(new URL(link).searchParams.get('order')),link),'12121212-3456-4890-aabb-ffeeddccbbaa');
-  assert.ok(decodeURIComponent(await page.locator('.ol-wa').getAttribute('href')).includes(link));
+  // Sharing is a QR code (2026-12-22): what is sent opens the code's own page, and the code itself holds the order.
+  await page.evaluate(()=>openQrSwap(document.createElement('button')));
+  await page.locator('[data-qs-share]:not([disabled])').click();
+  const shared=decodeURIComponent(await page.locator('.qs-menu .ol-wa').getAttribute('href')).match(/https?:\/\/\S+code\.html#\S+/)[0];
+  const [short,ends,codeLang]=new URL(shared).hash.slice(1).split('.');
+  assert.equal(await page.evaluate(code=>orderId(code),short),'12121212-3456-4890-aabb-ffeeddccbbaa');
+  assert.ok(parseInt(ends,36)*60000>0);
+  assert.equal(codeLang,lang);
   assert.equal(await page.locator('[data-direct]').count(),1);
   await page.locator('[data-direct=yunis]').click();
   await page.locator('[data-direct][data-sent]').waitFor();
   assert.deepEqual(sent,[{to:'yunis',lines:[{itemId:'orange',qty:2}]}]);
-  await page.locator('#modalFormCancel').click();
-  await page.locator('.ol-url').waitFor({state:'detached'});
-  await page.evaluate(()=>{state.cart={};state.items=[{id:'orange',name:'Orange',unit:'kg',available:true}];openAccountSheet();});
-  await page.locator('#olOpen').click();
-  await page.locator('#olPaste').fill(link.replace(new URL(link).origin,'https://example.invalid'));
-  await page.locator('#modalFormOk').click();
-  await page.locator('#modalFormStatus.error').waitFor();
-  await page.locator('#olPaste').fill(link);
-  await page.locator('#modalFormOk').click();
+  // The code on the screen reads back while it moves, as another phone's photo of it would.
+  await page.locator('.qs-spot').click({force:true,position:{x:4,y:4}}).catch(()=>{});
+  await page.waitForTimeout(2500);
+  const shot=(await page.screenshot({scale:'css'})).toString('base64');
+  const read=await page.evaluate(async png=>qsReadPhoto(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'})),shot);
+  assert.equal(new URL(read).searchParams.get('order'),short);
+  await page.evaluate(()=>{state.cart={};state.items=[{id:'orange',name:'Orange',unit:'kg',available:true}];});
+  await page.locator('[data-qs-tab=scan]').click();
+  await page.locator('.qs-full input[type=file]').setInputFiles({name:'code.png',mimeType:'image/png',buffer:Buffer.from(shot,'base64')});
   await page.waitForFunction(()=>state.cart.orange===2);
   // Keep a real Undo toast visible long enough to check the report while it is active.
   await page.evaluate(()=>toast(document.querySelector('#toast span')?.textContent || 'Basket added','ok',{

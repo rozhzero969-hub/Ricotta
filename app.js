@@ -2689,7 +2689,6 @@ function openAccountSheet(){
   const sheet = openKitchenSheet('account-sheet', `
     <button type="button" class="account-head" id="profileOpen" aria-label="${esc(t('pfTitle'))}"><span class="account-mono${typeof personPhoto === 'function' && personPhoto(state.account) ? ' has-photo' : ''}" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><div><b dir="auto">${esc(accountLabel(state.account))}</b><small>${esc(t('pfOpen'))}</small></div><i class="sheet-chevron" aria-hidden="true"></i></button>
     <div class="sheet-group">
-      ${canOpen('order') ? `<button type="button" class="sheet-row" id="olOpen">${ICON_LINK}<span>${esc(t('olOpen'))}</span>${chevron}</button>` : ''}
       <button type="button" class="sheet-row" id="teamOpen">${NAV_ICONS.manage}<span>${esc(t('pfTeam'))}</span>${chevron}</button>
       <button type="button" class="sheet-row" id="langBtn" aria-haspopup="dialog">${ICON_GLOBE}<span>${esc(t('language'))}</span><em>${esc(LANG_NAMES[state.lang])}</em>${chevron}</button>
       ${canOpen('settings') ? `<button type="button" class="sheet-row" data-account-go="settings">${NAV_ICONS.settings || ''}<span>${esc(t('settings'))}</span>${chevron}</button>` : ''}
@@ -2699,7 +2698,6 @@ function openAccountSheet(){
     <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(t('logout'))}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
   const el = sheet.el;
   anchorAccountMenu(el);
-  el.querySelector('#olOpen')?.addEventListener('click', ()=>{ sheet.close(); pasteOrderLink(); });
   el.querySelector('#teamOpen').onclick = ()=>{ sheet.close(); openTeam(); };
   el.querySelector('#langBtn').onclick = ()=>{ sheet.close(); openLangMenu(document.getElementById('accountBtn')); };
   el.querySelector('[data-account-go]')?.addEventListener('click', ()=>{ sheet.close(); goView('settings'); });
@@ -2943,9 +2941,11 @@ async function pressKey(k){
   if(state.pinBusy) return;
   if(!navigator.onLine){ updateLoginFeedback(); return; }   // signing in needs the internet
   if(state.pinError && state.pinError !== 'session') state.pinError = '';
+  if((k==='clear' || k==='back') && state.pinBuffer) playPinDigit(-1);
   if(k==='clear'){ state.pinBuffer=''; updateLoginFeedback(); return; }
   if(k==='back'){ state.pinBuffer = state.pinBuffer.slice(0,-1); updateLoginFeedback(); return; }
   if(state.pinBuffer.length >= MAX_PIN_LEN) return;
+  playPinDigit(state.pinBuffer.length, (state.pinBuffer.length - (pinBatchFrom ?? state.pinBuffer.length)) * .045);
   state.pinBuffer += k;
   if(state.pinBuffer.length < MAX_PIN_LEN){ updateLoginFeedback(); return; }
 
@@ -2954,12 +2954,13 @@ async function pressKey(k){
   state.pinBusy = false;
   if(res.error){
     state.pinError = res.error==='cancelled'?'':res.error; updateLoginFeedback();
-    if(state.pinError) playError();
+    if(['wrong','locked'].includes(state.pinError)) playPinWrong(); else if(state.pinError) playError();
     if(LOGIN_ERRORS.includes(state.pinError)) haptic('error');
     setTimeout(()=>{ state.pinBuffer=''; if(!state.account) updateLoginFeedback(); }, 650);
     return;
   }
   // The right PIN: a green sweep and a small bounce across the boxes, then the app opens.
+  playPinRight();
   const boxes = document.querySelector('.pin-boxes');
   if(boxes && !reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     boxes.classList.add('ok');
@@ -3924,7 +3925,7 @@ function renderQueueSummary(done, total, saveState){
   return `<div class="queue-head">
       <button class="queue-back" id="queueBackBtn" aria-label="${esc(t('backToOrder'))}">${ICON_BACK}</button>
       <div class="queue-progress"><div class="queue-progress-label">${t('sentProgress')(done,total)}</div><div class="queue-bar"><i style="--p:${Math.round(done/total*100)}%"></i></div></div>
-      <button type="button" class="queue-link" id="shareQueueLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}">${ICON_LINK}</button>
+      <button type="button" class="queue-link" id="shareQueueLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}">${ICON_QR}</button>
     </div>
     ${done===total ? `<div class="queue-done" role="status"><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${t('allSentTitle')}</b><small>${saveState === 'failed' ? esc(t('orderRetrySaveHint')) : saveState === 'saving' ? esc(t('loading')) : t('allSentSub')}</small></span>${saveState === 'failed' ? `<button type="button" class="btn btn-primary" id="queueRetrySave">${esc(t('retry'))}</button>` : ''}</div>` : ''}
     `;
