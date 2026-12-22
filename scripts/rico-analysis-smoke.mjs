@@ -93,7 +93,7 @@ assert.deepEqual(nextQuestions(null), []);
 
 // 6. Harder questions get more thinking, in every language.
 for (const q of ['Why did we spend more?', 'compare dairy this month', 'بۆچی نرخەکە گۆڕا؟', 'لماذا زاد السعر؟']) assert.equal(effortFor(q), 'high', q);
-for (const q of ['hi', 'how much cheese is left', 'سڵاو']) assert.equal(effortFor(q), 'medium', q);
+for (const q of ['hi', 'how much cheese is left', 'stock forecast for tomatoes', 'سڵاو']) assert.equal(effortFor(q), 'medium', q);
 
 // 7. Lookups are kept for the same chat, person and access; private ones and temporary chats never.
 const kept = [];
