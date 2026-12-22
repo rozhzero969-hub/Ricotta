@@ -630,7 +630,6 @@ function openRicoSettings(){
         </div>
         ${chat && order ? `<div class="rico-set-group">
           ${sw('data-set-auto', ricoAutoOrder(), t('ricoAutoOrderLabel'), t('ricoAutoOrderHint'))}
-          ${sw('data-set-sheet', featureOn('ricoSheet'), t('feat_ricoSheet'), t('feat_ricoSheet_hint'))}
         </div>` : ''}
       </div>
       <div class="rico-helper-settings"></div>
@@ -651,11 +650,10 @@ function openRicoSettings(){
     people.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b === sel)));
     ricoRepaintChats();
   };
-  const auto = el.querySelector('[data-set-auto]'), sheet = el.querySelector('[data-set-sheet]');
+  const auto = el.querySelector('[data-set-auto]');
   if(auto) auto.onchange = e=>{ const on = e.currentTarget.checked; close(); ricoSetAuto(on); };
   el.querySelector('[data-set-memory]').onclick = ()=>{ close(); openRicoMemory(); };
   el.querySelectorAll('input[name=ricoStyle]').forEach(r=>r.onchange = ()=>setSetting('ricoStyle', r.value));
-  if(sheet) sheet.onchange = async e=>{ const box = e.currentTarget; if(!(await setFeature('ricoSheet', box.checked))) box.checked = !box.checked; };
   // Turning the AI on asks first, in a box that must not sit behind this sheet: the sheet closes.
   el.querySelector('[data-set-ai]').onchange = async e=>{ const box = e.currentTarget; if(!box.checked){ setAiConsent(false); return; } close(); await aiConsent(); };
 }
@@ -692,7 +690,7 @@ function ricoStarterChips(){
     ...(receipts ? [['', q.ownSpend, 'reports'], ['', q.ownPrices, 'price'], ['', q.ownInvoices, 'history']] : []),
     ...(stock ? [['', q.ownLow, 'stock']] : []),
     ...(receipts || stock ? [['', q.ownNeeds, 'needs']] : []),
-    ['', q.ownProblems, 'check'],
+    ['', q.ownCheck, 'check'],
     // Without Receipts or Stock (an older set-up) her list still has the day's order.
     ...(!receipts && !stock && past ? [['prepare_order', q.ordPrepare, 'order'], ['check_order', q.ordCheck, 'check']] : []),
   ];
@@ -787,12 +785,16 @@ function renderRicoMessage(m, i){
   return `<div class="rico-msg bot${live?' streaming':''}" id="rico-m-${i}">
     ${ricoFace('', 'rico-sm')}
     <div class="rico-col">
-      ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${body && !live && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${err}
+      ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${body && !live && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${ricoNext(m, i, live)}${err}
     </div>
   </div>`;
 }
 /* What Rico thought and looked up, in order, as short lines: his own words where the AI gives them, and the
    name of each lookup. An older chat has only the lookups. */
+function ricoNext(m, i, live){
+  if(live || m.error || rico.viewing || i !== rico.messages.length - 1 || !Array.isArray(m.next) || !m.next.length) return '';
+  return `<div class="rico-next" role="group" aria-label="${esc(t('ricoNextLabel'))}">${m.next.map(q=>`<button type="button" data-rico-ask="${esc(q)}" dir="auto">${esc(q)}</button>`).join('')}</div>`;
+}
 function ricoThoughts(m){
   if(!Array.isArray(m.log)) return (m.steps || []).map(ricoStatusLabel);
   return m.log.flatMap(x=>x.s ? [ricoStatusLabel(x.s)] : String(x.t || '').split(/\n+/).map(line=>line.replace(/[*#`]+/g, '').replace(/^\s*[-•]\s+/, '').replace(/\s*\u2014\s*/g, ', ').replace(/([a-z])_(?=[a-z])/g, '$1 ').trim()).filter(Boolean));
@@ -1032,7 +1034,7 @@ function renderRicoProposalCard(p, mi){
     body = `<div class="rico-card-note" dir="auto">${esc(p.from)} → ${esc(p.to)}</div>${(p.lines||[]).map(l=>`<div class="rico-card-line"><span dir="auto">${esc(l.item)}</span><b dir="auto">${esc(l.qty)} ${esc(l.unit)}</b></div>`).join('')}${(p.warnings||[]).map(x=>`<div class="rico-card-note" dir="auto">${esc(x)}</div>`).join('')}`;
     return ricoCard(NAV_ICONS.transfers, viewLabel('transfers'), body, `<div class="rico-card-actions"><button class="btn btn-primary" data-rico-transfer="${esc(p.transferId)}">${esc(t('ricoOpenScreen')(viewLabel('transfers')))}</button></div>`, p);
   }
-  if(['supplier_quotes','stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare'].includes(p.kind)) return renderRicoData(p);
+  if(['supplier_quotes','stock_list','needs_list','price_list','spend','invoice_report','invoice_research','price_lookup','compare','chart','kitchen_check'].includes(p.kind)) return renderRicoData(p);
   if(p.kind === 'web_sources') return renderRicoSources(p);
   if(p.kind === 'web_photos') return renderRicoWebPhotos(p);
   // A supplier's Call and WhatsApp (contact_supplier). A message is only typed into WhatsApp; the person sends it there.
@@ -1387,6 +1389,42 @@ function ricoResearchAttach(root){
     return exportResearch(v.result, b.dataset.rsFile);
   }));
 }
+const ricoChartLabel = (group, k)=>group === 'weekday' ? weekdayName(Number(k)) : group === 'month' ? invMonthName(k) : group === 'day' ? invDay(k) : group === 'week' ? t('rkWeekOf')(invDay(k)) : k || t('noSupplier');
+function ricoChart(p){
+  const rows = (Array.isArray(p.rows) ? p.rows : []).filter(r=>Array.isArray(r) && Number.isFinite(Number(r[1])));
+  const range = p.from === p.to ? invDay(p.from) : invDay(p.from) + ' ' + t('rkTo') + ' ' + invDay(p.to), what = t('rkMeasure')[p.measure] || '';
+  const title = p.title || what, caption = p.title ? [what, range].filter(Boolean).join(', ') : range, opt = {caption, unit:p.unit === 'IQD' ? 'IQD' : p.unit || '', cls:'rico-chart'};
+  if(p.chart === 'share') return chartShare(title, rows.map(([k, n])=>[ricoChartLabel(p.group, k), n]), opt);
+  if(p.chart === 'line' && rows.length > 2){
+    const before = Array.isArray(p.before) && p.before.length === rows.length;
+    return chartLine(title, rows.map(([k])=>ricoChartLabel(p.group, k)), [[t(before ? 'rkNow' : 'rkValue'), rows.map(r=>r[1])], ...(before ? [[t('rkBefore'), p.before]] : [])], {...opt, whole:p.average ? undefined : rows.reduce((n, r)=>n + Number(r[1]), 0)});
+  }
+  // A ranking reads best as rows with long names; days, weeks and weekdays as columns.
+  if(['supplier','item','storage','from_storage'].includes(p.group)){
+    const top = Math.max(...rows.map(r=>Number(r[1])), 1);
+    return `<section class="ch rico-chart rico-rank"><header class="ch-head"><h3 dir="auto">${esc(title)}</h3><p class="ch-cap" dir="auto">${esc(caption)}</p></header><ol>${rows.map(([k, n])=>`<li style="--w:${Math.max(1.5, Number(n) / top * 100).toFixed(1)}%"><span dir="auto">${esc(ricoChartLabel(p.group, k))}</span><b>${esc(chartNum(n))}${opt.unit ? ` <small>${esc(opt.unit)}</small>` : ''}</b></li>`).join('')}</ol></section>`;
+  }
+  const short = k=>p.group === 'weekday' ? t('rxDays')[Number(k)] : p.group === 'day' || p.group === 'week' ? String(Number(String(k).slice(8))) : invMonthName(k).split(' ')[0].slice(0, 3);
+  return chartBars(title, rows.map(([k, n])=>[ricoChartLabel(p.group, k), n, short(k)]), {...opt, average:!!p.average});
+}
+function ricoFinding(r){
+  const own = x=>'\u2068' + String(x ?? '') + '\u2069';   // a name keeps its own direction inside the sentence
+  const f = t('rkFind'), money = r.money ? t('rkMonth')(ricoNum(r.money)) : '';
+  const see = {late:'order', runs_out:'transfers', price_up:'receipts', cheaper:'receipts', duplicate:'receipts', spend_up:'receipts', recipe:'recipes', waiting:canOpen('receipts') ? 'receipts' : 'transfers'}[r.type];
+  if(!see || !(canOpen(see) || (r.type === 'runs_out' && canOpen('stock')))) return '';
+  const [name, line, ask] = {
+    late:()=>[r.supplier, f.late(Math.floor(r.minutes / 60), r.minutes % 60), f.askLate(r.supplier)],
+    runs_out:()=>[r.item, r.days <= 0 ? f.empty : f.days(ricoNum(r.days)), f.askStock(r.item)],
+    price_up:()=>[r.item, f.up(ricoNum(r.from), ricoNum(r.to), own(r.unit), own(r.supplier)), f.askPrice(r.item)],
+    cheaper:()=>[r.item, f.cheaper(ricoNum(r.to), ricoNum(r.from), own(r.cheaper_from), own(r.supplier)), f.askPrice(r.item)],
+    duplicate:()=>[r.supplier, f.twice(invDay(r.other_day), invDay(r.day)), f.askTwice(r.supplier)],
+    spend_up:()=>[r.supplier, f.spend(r.pct), f.askSpend(r.supplier)],
+    recipe:()=>[r.recipe, f.recipe(ricoNum(r.margin)), f.askRecipe(r.recipe)],
+    waiting:()=>[f.waiting(r.count), '', f.askWaiting],
+  }[r.type]();
+  const amount = r.type === 'duplicate' ? ricoNum(r.money) + ' IQD' : ['price_up', 'cheaper', 'spend_up'].includes(r.type) ? money : '';
+  return `<button type="button" class="rico-data-row link" data-rico-ask="${esc(ask)}"><i class="rico-dot ${r.level === 'now' ? 'red' : r.level === 'look' ? 'gray' : 'amber'}" aria-hidden="true"></i><span class="rico-data-name" dir="auto">${esc(name)}${line ? `<small dir="${document.documentElement.dir || 'ltr'}">${esc(line)}</small>` : ''}</span>${amount ? `<b class="rk-money">${esc(amount)}</b>` : ''}</button>`;
+}
 function renderRicoData(p){
   const rows = Array.isArray(p.rows) ? p.rows : [];
   const more = p.more > 0 ? `<div class="rico-data-more">${esc(t('ricoMoreRows')(p.more))}</div>` : '';
@@ -1410,6 +1448,16 @@ function renderRicoData(p){
     const body = rows.map(r=>`<div class="rico-data-row"><i class="rico-dot ${r.empty ? 'red' : search ? '' : 'amber'}"></i><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(sub(r))}</small></span><b dir="ltr">${esc(ricoNum(r.qty))} <bdi>${esc(r.unit)}</bdi></b></div>`).join('');
     const foot = `${canOpen('stock') ? `<button type="button" class="btn btn-ghost" data-rico-open="stock">${esc(t('ricoOpenScreen')(viewLabel('stock')))}</button>` : ''}${!search && canOpen('transfers') ? `<button type="button" class="btn btn-primary" data-rico-ask="${esc(t('ricoMoveLowAsk')(p.storage || ''))}">${esc(t('ricoMoveLow'))}</button>` : ''}`;
     return card(RICO_TILE_ICONS.stock, search ? t('ricoCardStockOf')(p.query || '', p.storage || '') : t('ricoCardLow')(p.storage || ''), p.at ? timeAgo(p.at) : '', body, foot);
+  }
+  // A chart Rico drew for his answer (analyze_data), with the app's own charts (charts.js).
+  if(p.kind === 'chart'){
+    if(!canOpen({orders:'history', invoices:'receipts', transfers:'transfers'}[p.data] || 'history')) return '';
+    return ricoChart(p);
+  }
+  // What the kitchen check found, the most urgent first. Tapping one asks Rico to look deeper into it.
+  if(p.kind === 'kitchen_check'){
+    const body = rows.map(ricoFinding).join('');
+    return body ? card(RICO_TILE_ICONS.needs, t('rkTitle'), '', body) : '';
   }
   if(p.kind === 'needs_list'){
     const body = rows.filter(r=>canOpen(r.type === 'receipt' ? 'receipts' : 'transfers')).map(r=>`<button type="button" class="rico-data-row link" data-rico-need="${esc(r.type)}|${esc(r.id)}"><i class="rico-dot ${r.level === 'stop' ? 'red' : r.level === 'old' ? 'gray' : 'amber'}"></i><span class="rico-data-name" dir="auto">${esc(viewLabel(r.type === 'receipt' ? 'receipts' : 'transfers'))}: ${esc(r.title)}<small dir="auto">${esc(r.why)}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`).join('');
@@ -1479,7 +1527,7 @@ function invCoverLine(p){
 function ricoCmpRow(name, r, unit){
   const v = n=>`${ricoNum(n)}${unit ? ' ' + unit : ''}`;
   const pill = r.pct == null ? (Number(r.a) > 0 && !Number(r.b) ? `<span class="rico-pct up">${esc(t('ricoCmpNew'))}</span>` : '<span class="rico-pct"></span>') : `<span class="rico-pct ${r.pct > 0 ? 'up' : r.pct < 0 ? 'down' : ''}" dir="ltr">${r.pct > 0 ? '+' : ''}${esc(r.pct)}%</span>`;
-  return `<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(name)}<small>${esc(t('ricoCmpWas')(ltrPiece(v(r.b))))}</small></span><b dir="ltr">${esc(v(r.a))}</b>${pill}</div>`;
+  return `<div class="rico-data-row"><span class="rico-data-name"><bdi>${esc(name)}</bdi><small>${esc(t('ricoCmpWas')(ltrPiece(v(r.b))))}</small></span><b dir="ltr">${esc(v(r.a))}</b>${pill}</div>`;
 }
 const ricoCmpTitle = p=>{ const map = t('ricoCmpPresets') || {}; return [map[p.preset] || map.custom, p.supplier || p.item].filter(Boolean).join(' · '); };
 const ricoCmpRange = r=>{
@@ -1511,6 +1559,9 @@ const RICO_TOOLS = [
   {id:'transfers', can:()=>canOpen('transfers'), group:'rr', name:()=>t('ricoToolTransfers'), sub:()=>t('ricoToolTransfersSub'), words:'transfer move storage', icon:RT_SVG('<path d="M4 8h13l-3-3M20 16H7l3 3"/>')},
   {id:'prices', can:()=>canOpen('order') || canOpen('recipes'), group:'money', name:()=>t('ricoToolPrices'), sub:()=>t('ricoToolPricesSub'), words:'price change history', icon:RT_SVG('<path d="M4 17l5-5 4 3 7-8"/><path d="M15 7h5v5"/>')},
   {id:'spending', can:()=>canOpen('history'), group:'money', name:()=>t('ricoToolSpending'), sub:()=>t('ricoToolSpendingSub'), words:'spend money cost', icon:RT_SVG('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>')},
+  {id:'analysis', can:()=>canOpen('history') || canOpen('receipts') || canOpen('transfers'), group:'money', name:()=>t('ricoToolAnalysis'), sub:()=>t('ricoToolAnalysisSub'), words:'analysis chart trend why compare numbers', icon:RT_SVG('<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>')},
+  {id:'forecast', can:()=>canOpen('transfers'), group:'rr', name:()=>t('ricoToolForecast'), sub:()=>t('ricoToolForecastSub'), words:'forecast run out last days plan', icon:RT_SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')},
+  {id:'check', can:()=>canOpen('order'), group:'more', name:()=>t('ricoToolCheck'), sub:()=>t('ricoToolCheckSub'), words:'check everything problems save money', icon:RT_SVG('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>')},
   {id:'currency', group:'money', name:()=>t('ricoToolCurrency'), sub:()=>t('ricoToolCurrencySub'), words:'dollar dinar usd iqd currency rate', icon:RT_SVG('<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.6 4 3 4 1.4 4 3.2-1.8 3-4 3-4-1.3-4-3"/>')},
   {id:'day', can:()=>canOpen('order') || canOpen('history'), group:'more', name:()=>t('ricoToolDay'), sub:()=>t('ricoToolDaySub'), words:'day today summary week', icon:RT_SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')},
   {id:'supplier', can:()=>canOpen('order'), group:'more', name:()=>t('ricoToolSupplier'), sub:()=>t('ricoToolSupplierSub'), words:'supplier call whatsapp contact', icon:RT_SVG('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>')},
@@ -1932,6 +1983,7 @@ function ricoPaintText(i, m){
   if(near) ricoFollow();
 }
 function attachRicoThreadEvents(root){
+  attachCharts(root);
   if(root.nodeType){ (root.matches('.rico-msg') ? [root] : root.querySelectorAll('.rico-msg')).forEach(ricoStamp); ricoRevealWords(root); }
   root.querySelectorAll('[data-rico-src]').forEach(ricoSourceCard);
   ricoLoadWebPhotos(root);
@@ -2034,8 +2086,8 @@ function ricoHistoryForServer(){
   return rico.messages.filter(m=>!m.streaming && !(m.role==='assistant' && !m.text && !(m.proposals||[]).length)).slice(-RICO_HISTORY_SENT).map(m=>{
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
-      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
-      content += ['supplier_quotes','stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
+      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, chart:`chart of ${p.data} by ${p.group}, ${p.from} to ${p.to}`, kitchen_check:'list of what the kitchen check found', streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
+      content += ['supplier_quotes','stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact','chart','kitchen_check'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
     return {role:m.role, content: content.trim() || '…'};
@@ -2127,7 +2179,10 @@ async function ricoAsk(text, options = {}){
   rico.abort = controller;
   let frame = 0;
   const paint = ()=>{ if(frame) return; frame = requestAnimationFrame(()=>{ frame = 0; if(ricoContextCurrent(context)) ricoPaintMessage(idx); }); };
+  // The chat's id lets the server keep what Rico looked up for his next answer (not in a temporary chat).
+  if(!rico.temp && !rico.chatId) rico.chatId = globalThis.crypto?.randomUUID?.() || 'c' + Date.now();
   const body = {
+    chatId: rico.temp ? undefined : rico.chatId,
     messages: ricoHistoryForServer(), lang: state.lang, screen: previousView,
     autoOrder: ricoAutoOrder(), cart: Object.fromEntries(Object.entries(state.cart).filter(([,q])=>q>0)),
     quickAction: options.quickAction || undefined, supplierIds: options.supplierIds || undefined, style: typeof ricoStyle === 'function' ? ricoStyle() : undefined,
@@ -2158,6 +2213,7 @@ async function ricoAsk(text, options = {}){
       if(p.kind === 'order' && ricoAutoOrder()){ ricoApplyOrder(p, true); }
       paint();
     }
+    else if(ev.type === 'next'){ bot.next = (Array.isArray(ev.items) ? ev.items : []).filter(q=>typeof q === 'string' && q).slice(0, 3); }
     else if(ev.type === 'mood'){ /* older servers: moods are no longer shown */ }
     else if(ev.type === 'error'){ bot.error = ev.code; paint(); }
   }, controller.signal);
@@ -2552,7 +2608,7 @@ async function ricoSave(){
   if(rico.viewing || rico.temp) return;
   const messages = ricoSerialize();
   if(!messages.some(m=>m.role === 'user')) return;
-  if(!rico.chatId) rico.chatId = crypto.randomUUID();
+  if(!rico.chatId) rico.chatId = globalThis.crypto?.randomUUID?.() || 'c' + Date.now();
   const id = rico.chatId, account = state.account, title = rico.chatTitle || ricoChatTitle();
   const token = ricoSessionToken(), body = {title, messages, keepTitle:!!rico.titleLoaded};
   const save = (ricoWriting.get(id) || Promise.resolve()).then(()=>{

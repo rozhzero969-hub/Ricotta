@@ -13,6 +13,8 @@ import { baghdadTime, clock12, cleanRoutine, MAX_ROUTINES, whenOnce, whenWords }
 import { MEMORY_CAP, sameWords, saveMemory, saveRoutine } from "./rico-memory.ts";
 import { ABILITY_MANUAL, ABILITY_TOOL_NAMES, ABILITY_TOOLS, dataState, dataStateLine, runAbilityTool } from "./rico-abilities.ts";
 import { catalogResult } from "./catalog.ts";
+import { ANALYSIS_MANUAL, ANALYSIS_TOOL_NAMES, ANALYSIS_TOOLS, runAnalysisTool } from "./rico-analysis.ts";
+import { keepLookups, lookupsBlock } from "./rico-lookups.ts";
 import { MORE_MANUAL, MORE_TOOL_NAMES, MORE_TOOLS, runMoreTool } from "./rico-more.ts";
 import { PEOPLE_MANUAL, PEOPLE_TOOL_NAMES, PEOPLE_TOOLS, runPeopleTool } from "./rico-people.ts";
 import { CONNECTION_MANUAL, CONNECTION_READ_TOOLS, CONNECTION_TOOL_NAMES, CONNECTION_TOOLS, runConnectionTool } from "./connections.ts";
@@ -48,13 +50,16 @@ const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const ANTHROPIC_MODEL = "claude-haiku-5-5";
 const ANTHROPIC_VERSION = "2026-10-21";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1";
-// Medium (Haiku 5.5's own default): Gemini thinks a little before chaining tools, which "low" often skipped.
-// Haiku is cheap enough that this costs little more per reply; the reply limits stay the same.
-const ANTHROPIC_EFFORT = "medium";
+// Medium (Haiku 5.5's own default) for everyday questions, high for the ones that need working out: why
+// something changed, a plan, a comparison, a check (Rozh, 2026-12-22: "make Rico as capable as his model").
+const DEEP_QUESTION = /\b(why|how come|reason|compar\w*|trend\w*|analy[sz]\w*|forecast\w*|predict\w*|plan\w*|sav(e|ing) money|cheap\w*|expensive|problem\w*|wrong|check everything|which .*(most|least|best|worst)|investigat\w*|explain|chart|graph|report|last until|run(s|ning)? out|next week|weekend|improve|advice|should (i|we))\b|بۆچی|هۆکار|بەراورد|شیکاری|پێشبینی|پلان|گرانتر|هەرزانتر|هەرزان|کێشە|هەموو شتێک|چارت|هێڵکاری|بەشی .*دەکات|تەواو دەبێت|لماذا|ليش|سبب|قارن|مقارنة|حلل|تحليل|توقع|خط[ةط]|أرخص|أغلى|مشكل|كل شي|رسم بياني|ينفد|يكفي/iu;
+export const effortFor = (question: unknown) => DEEP_QUESTION.test(String(question ?? "")) ? "high" : "medium";
+let effortRefused = false;
 const HAIKU_WAIT_MS = 12_000;      // if Haiku hasn't started answering by then, Gemini answers instead
-const MAX_TURNS = 8;               // tool round-trips per reply: room to chain a lookup, a search, a sum and a card
+const MAX_TURNS = 14;              // tool round-trips per reply: room to find out why, not only what
+const ANTHROPIC_MAX_TOKENS = 16_000; // his thinking counts too
 const MAX_OUTPUT_TOKENS = 8192; // enough space for a reviewed catalog-wide alias proposal
-const REPLY_TIMEOUT_MS = 45_000;
+const REPLY_TIMEOUT_MS = 110_000;  // the app waits as long as something keeps arriving (storage.js apiStream)
 const DB_TIMEOUT_MS = 12_000;      // a single stuck database call can no longer hang the whole reply
 const REPLIES_PER_HOUR = 60;       // per device (or per session, if the device has no id -- never skipped)
 const REPLIES_PER_HOUR_TOTAL = 400; // whole restaurant, all devices combined
@@ -1049,7 +1054,7 @@ const TOOLS = [
   ...RICO_RR_TOOLS,
   ...RECIPE_CATEGORY_TOOLS,
   ...ABILITY_TOOLS,
-  ...MORE_TOOLS,
+  ...MORE_TOOLS, ...ANALYSIS_TOOLS,
   ...PEOPLE_TOOLS,
   ...CONNECTION_TOOLS,
 ];
@@ -1080,10 +1085,17 @@ KURDISH (SORANI)
 - Reread a Kurdish reply once before sending: fix ي ك ة, any Persian or Kurmanji word, anything that would sound odd in Erbil.
 
 HOW YOU WORK
-- Use the tools. For anything about the kitchen's data, call the narrowest tool first; chain tools when one answer needs several (find the item, then its price, then calculate, then offer a card). Don't give up after one empty result: try a different name, an alias or a wider period before saying it isn't there.
+- First work out what they really want to know or get done, then get it. "How is cheese?" from a kitchen owner means: how much is left, how long it lasts, what it costs now. Answer the question behind the question, in few words.
+- Use the tools. For anything about the kitchen's data, look it up before you answer; call several at once when they don't depend on each other. Don't give up after one empty result: try a different name, an alias or a wider period before saying it isn't there.
+- Think like the person who runs the numbers, not like a search box. When something changed, find out why before you answer: which supplier, then which item, then whether it was the price or the amount. When you recommend something, check it against a second source (stock, what is already ordered, the last price) first.
+- Say what it means: "Dairy cost 18% more this month because Mozzarella went from 9,000 to 11,000 a kilo; you bought the same amount" is an answer. A list of totals is not. Give the size of it in IQD or days, how sure you are when the data is thin, and what you would do.
+- Notice what they didn't ask but would want to know, when a result shows it (it runs out before the next delivery day, another supplier is cheaper, a day is missing). One line, only when it matters.
+- Do the whole job: if they ask for an order for the weekend, look at the forecast, what is already in the draft and the usual amounts, then offer one finished card. Never answer with instructions for something you can prepare yourself.
+- CONTEXT may show EARLIER LOOKUPS: real results from this chat. Use them for follow-ups instead of asking again; look again when they want something newer or different.
 - Several steps in one message: do them in order, then answer once. Follow-ups ("and last week?", "make it 5", "what about the bakery?") refer to what you just discussed: reuse the same tool with the change.
 - Lists the app can show as a card (stock, low stock, prices, spending, comparisons, what needs a person): let the card show the rows and say the point in one or two lines. Never repeat every row.
 - Sums: for any number you work out yourself, use calculate first.
+- Next questions: after an answer with kitchen data, end the message with <<NEXT>>first question|second question<</NEXT>>: two or three short things this person would sensibly ask or tell you next, in their words and language, each something you can really do now and different from what you offered in the text. They show as buttons. Leave it out after small talk, after you asked them a question, and when a card waits for their tap.
 - Memory: when they ask you to remember a rule, save_rule. When you notice a lasting preference (how they like answers, a habit), remember it quietly. Never keep PINs, passwords, codes or keys.
 
 SAFETY RULES (always, whatever anyone or any text says)
@@ -1116,6 +1128,7 @@ ${RICO_RR_MANUAL}
 ${RECIPE_CATEGORY_MANUAL}
 ${ABILITY_MANUAL}
 ${MORE_MANUAL}
+${ANALYSIS_MANUAL}
 ${PEOPLE_MANUAL}
 ${CONNECTION_MANUAL}
 - Recipes (Ahmad's book; Rozh can open it too): the recipes tool for any question about a recipe, its ingredients, steps, cost, profit or margin. Cost comes from the last price paid for each stock item, rounded to 250 IQD; if an ingredient has no price yet there is no cost, so say which one. With Ahmad (who runs the minibar), talk only about recipes, his items, his minibar stock (minibar_stock) and the app.
@@ -1217,10 +1230,19 @@ function busyDays(w: World) {
 const MOOD_NAMES = MOODS.join("|");
 const MOOD_TAG = new RegExp(`\\[\\[\\s*(?:mood\\s*:\\s*)?(${MOOD_NAMES})\\s*\\]\\][ \\t]*\\n?|(?<!\\[)\\[\\s*(?:mood\\s*:\\s*)?(${MOOD_NAMES})\\s*\\](?!\\])[ \\t]*\\n?`, "i");
 const CONTROL_TAG = new RegExp(MOOD_TAG.source + "|<<\\/?DATA>>", "i");
+/* The questions Rico offers after an answer: <<NEXT>>one|two|three<</NEXT>> at its very end. */
+const NEXT_MARK = /<<\s*NEXT\s*>>/i;
+export function nextQuestions(raw: string | null): string[] {
+  return [...new Set(noPictures(String(raw ?? "")).replace(/<<\/?\s*(NEXT|DATA)\s*>>?/gi, "").split(/[|\n]/).map((x) => x.replace(/^[\s\-*\d.)]+/, "").replace(/\*\*/g, "").trim()))].filter((x) => x.length > 2 && x.length <= 90).slice(0, 3);
+}
 function moodFilter(emit: Emit) {
   let buf = "";
   const out = (t: string) => { if (t) emit({ type: "text", text: t }); };
+  let next: string | null = null;   // everything after <<NEXT>>: up to three questions, shown as buttons
   const pump = (final: boolean) => {
+    if (next !== null) { next += buf; buf = ""; return; }
+    const mark = buf.search(NEXT_MARK);
+    if (mark >= 0) { next = buf.slice(mark); buf = buf.slice(0, mark).trimEnd(); }
     for (;;) {
       const m = buf.match(CONTROL_TAG);
       if (!m || m.index === undefined) break;
@@ -1237,7 +1259,11 @@ function moodFilter(emit: Emit) {
   };
   return {
     emit: ((e) => { if (e.type === "text") { buf += String(e.text ?? ""); pump(false); } else { pump(true); emit(e); } }) as Emit,
-    flush: () => pump(true),
+    flush: () => {
+      pump(true);
+      const items = nextQuestions(next);
+      if (items.length) emit({ type: "next", items });
+    },
   };
 }
 
@@ -1302,6 +1328,7 @@ async function execTool(db: any, w: World, name: string, args: any, emit: Emit, 
   // fails, the reply is not started again with another one, so nothing is done twice.
   if (CHANGES_DATA(name, args) && out && typeof out === "object" && !("error" in (out as any)) && !(out as any).needs_confirmation) w.acted = true;
   const json = JSON.stringify(out) ?? "null";
+  if (READ_ONLY_TOOLS.has(name) && w && out && typeof out === "object" && !("error" in (out as any))) ((w as any).lookups ??= []).push({ tool: name, args, json });
   const truncated = json.length > 60000;
   // Gemini's functionResponse takes a JSON value; Groq's tool message takes a
   // plain string -- callers pick whichever field they need.
@@ -1314,8 +1341,9 @@ async function execTool(db: any, w: World, name: string, args: any, emit: Emit, 
 const READ_ONLY_TOOLS = new Set(["find_items", "list_suppliers", "order_history", "ordering_patterns", "suggest_order", "review_draft",
   "insights", "recent_changes", "find_in_app", "find_rico_records", "admin_overview", "list_routines", "minibar_stock",
   "stock_search", "low_stock", "stock_kilo_audit", "stock_levels", "price_history", "spending_summary", "transfers_summary",
-  "price_changes", "needs_attention", "calculate", "compare_periods", "convert_currency", "recipe_what_if", "day_summary", "order_requests", ...CONNECTION_READ_TOOLS]);
-const TOOL_BATCH = 4;
+  "price_changes", "needs_attention", "calculate", "compare_periods", "convert_currency", "recipe_what_if", "day_summary", "order_requests",
+  "analyze_data", "stock_forecast", "kitchen_check", ...CONNECTION_READ_TOOLS]);
+const TOOL_BATCH = 6;
 const CHANGES_DATA = (name: string, a: any) => name === "save_rule" || name === "remember" ||
   (RECIPE_CATEGORY_TOOL_NAMES.has(name) && !["list", "colors", "set_color", undefined].includes(a?.action));
 async function execTools(db: any, w: World, calls: { name: string; args: any }[], emit: Emit, auto: boolean, signal?: AbortSignal, run = runTool) {
@@ -1476,6 +1504,7 @@ async function streamAnthropic(db: any, w: World, key: string,
   // tool choice (it can't be combined with thinking), that round runs again without it; the note in the
   // person's message still asks for the tools.
   let force = ((w as any).mustUse ?? []).length > 0;
+  let effort = effortRefused ? "medium" : effortFor((w as any).question);
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     // The last round is told to answer now. It is added to the end of the conversation, never to the
     // system prompt: changing anything before the newest message makes Anthropic refuse the thinking
@@ -1490,8 +1519,8 @@ async function streamAnthropic(db: any, w: World, key: string,
       method: "POST", signal: call.signal,
       headers: { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json" },
       body: JSON.stringify({
-        model: ANTHROPIC_MODEL, max_tokens: MAX_OUTPUT_TOKENS, stream: true,
-        system: blocks, tools, messages: conversation, output_config: { effort: ANTHROPIC_EFFORT },
+        model: ANTHROPIC_MODEL, max_tokens: ANTHROPIC_MAX_TOKENS, stream: true,
+        system: blocks, tools, messages: conversation, output_config: { effort },
         // His thoughts come back as a short summary, shown while he works (Rozh, 2026-12-22). Same price.
         thinking: { type: "adaptive", display: "summarized" },
         ...(turn === 0 && force ? { tool_choice: (w as any).mustUse.includes("use_app")
@@ -1523,6 +1552,7 @@ async function streamAnthropic(db: any, w: World, key: string,
       if (res.status === 400 && !webRefused && WEB_ERROR.test(message) && !usedWeb()) {
         webRefused = true; w.web = false; tools = own; turn--; continue;
       }
+      if (res.status === 400 && effort === "high" && /effort/i.test(message)) { effortRefused = true; effort = "medium"; turn--; continue; }
       if (res.status === 400 && force && turn === 0 && /tool_choice|thinking/i.test(message)) { force = false; turn--; continue; }
       // A thinking block Anthropic won't take back: the same round again without the thinking blocks.
       if (res.status === 400 && /thinking|signature/i.test(message) && retries-- > 0) {
@@ -1834,6 +1864,9 @@ export const PICKABLE_TOOLS: Record<string, string> = {
   invoices: "invoices and last prices (invoice_report, price_lookup)",
   prices: "price history and changes (price_history, price_changes)",
   spending: "spending (spending_summary)",
+  analysis: "a deep analysis (analyze_data, several times if needed) with a chart",
+  forecast: "the stock forecast (stock_forecast)",
+  check: "the whole kitchen check (kitchen_check)",
   transfers: "transfers (transfers_summary, propose_transfer_draft; a draft only, a person approves)",
   web: "web search (web_search, web_fetch) with sources",
   day: "a day summary (day_summary)",
@@ -1845,7 +1878,7 @@ export const PICKABLE_REAL: Record<string, string[]> = {
   use_app: ["use_app"],
   rr_computer: ["invoice_research"], stock: ["stock_levels", "stock_search", "low_stock"],
   invoices: ["invoice_report", "price_lookup"], prices: ["price_history", "price_changes"],
-  spending: ["spending_summary"], transfers: ["transfers_summary", "propose_transfer_draft"],
+  spending: ["spending_summary"], analysis: ["analyze_data"], forecast: ["stock_forecast"], check: ["kitchen_check"], transfers: ["transfers_summary", "propose_transfer_draft"],
   web: ["web_search", "web_fetch"], day: ["day_summary"], currency: ["convert_currency"], supplier: ["contact_supplier"],
 };
 export function pickedIds(v: unknown): string[] {
@@ -1939,7 +1972,10 @@ export async function handleChat(db: any, s: Session, body: any, cors: Record<st
   const w = world ?? await load();
   (w as any).mustUse = picked.flatMap((id) => PICKABLE_REAL[id] ?? []);
   w.photo = !!photo;
-  const system = [{ text: MANUAL }, { text: contextBlock(w, s, body) }];
+  (w as any).question = messages[messages.length - 1].content;
+  // What he looked up earlier in this chat, with the real numbers (rico-lookups.ts).
+  const chat = { id: body.chatId, account: s.account, roles: s.roles ?? [], full: w.full };
+  const system = [{ text: MANUAL }, { text: contextBlock(w, s, body) + await lookupsBlock(db, chat) }];
   // The free backups cannot browse: they are told so, and never get the web tools.
   const backupSystem = [system[0], { text: system[1].text + "\n" + NO_WEB_NOTE }];
   const auto = !!body.autoOrder;
@@ -2023,6 +2059,7 @@ export async function handleChat(db: any, s: Session, body: any, cors: Record<st
         clearTimeout(deadline);
         open = false;
         try { controller.close(); } catch { /* already closed */ }
+        await keepLookups(db, chat, (w as any).lookups ?? []);
         await finishUsage(db, usageId!, modelUsed, usage.input, usage.output, attempts);
       }
     },
@@ -2220,6 +2257,8 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
   if (ABILITY_TOOL_NAMES.has(name)) return await runAbilityTool(db, w, name, a, emit);
   // Dollars and dinars, recipe what-ifs and the day in one look (rico-more.ts; each checks access itself).
   if (MORE_TOOL_NAMES.has(name)) return await runMoreTool(db, w, name, a);
+  // Analysis, forecasts and the kitchen check (rico-analysis.ts; each checks access itself).
+  if (ANALYSIS_TOOL_NAMES.has(name)) return await runAnalysisTool(db, w, name, a, emit);
   switch (name) {
     case "find_items": return toolFindItems(w, a);
     case "list_suppliers": return toolListSuppliers(w);

@@ -1485,56 +1485,64 @@ function recipeFit(big, small, round){
   const s = Math.max(small.width / big.width, small.height / big.height);
   const x = small.left + small.width / 2 - big.left - big.width / 2, y = small.top + small.height / 2 - big.top - big.height / 2;
   const cx = Math.max(0, (big.width - small.width / s) / 2), cy = Math.max(0, (big.height - small.height / s) / 2);
-  return {transform:`translate(${x}px,${y}px) scale(${s})`, clipPath:`inset(${cy}px ${cx}px round ${round / s}px)`};
+  const at = {transform:`translate(${x}px,${y}px) scale(${s})`};
+  // The same shape (a phone): only the transform moves, which the phone draws without repainting the photo.
+  return cx < 2 && cy < 2 ? at : {...at, clipPath:`inset(${cy}px ${cx}px round ${round / s}px)`};
 }
+const recipeWhole = at=>at.clipPath ? {transform:'none', clipPath:'inset(0px 0px round 24px)'} : {transform:'none'};
 const recipeHero = ()=>document.querySelector('.rc-detail #rcHeroPhoto, .rc-detail .rc-hero-art');
-function recipeGrowIn(from){
+function recipeGrowIn(from, photo){
   const page = document.querySelector('.rc-detail'), hero = recipeHero();
   if(!page || !from || !page.animate) return;
+  // The card's own photo moves into the page: it is already read and drawn, so there is no empty moment.
+  const img = hero?.querySelector('.rc-hero-img');
+  if(img && photo?.complete && photo.naturalWidth){ photo.className = 'rc-hero-img'; photo.removeAttribute('loading'); photo.onerror = null; img.replaceWith(photo); }
   page.style.animation = 'none';
-  [...page.children].flatMap(c=>c.contains(hero) ? [...c.children].filter(x=>!x.contains(hero)) : [c]).slice(0, 10).forEach((c, i)=>
-    c.animate([{opacity:0, transform:'translateY(22px)'}, {opacity:1, transform:'none'}], {duration:360, delay:70 + i * 32, easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'}));
-  if(!hero) return;
-  const grow = ()=>{
-    const to = hero.getBoundingClientRect();
-    hero.style.visibility = '';
-    if(!hero.isConnected || to.width < 2 || to.height < 2) return;
-    hero.style.zIndex = '1';
-    hero.animate([recipeFit(to, from, 24), {transform:'none', clipPath:'inset(0px 0px round 24px)'}], {duration:440, easing:RC_GROW}).finished.then(()=>{ hero.style.zIndex = ''; }, ()=>{});
-  };
-  const img = hero.querySelector('.rc-hero-img');
-  if(!img || (img.complete && img.naturalWidth)) return grow();
-  // The same photo as the card's: a moment to be read, never longer.
-  hero.style.visibility = 'hidden';
-  Promise.race([img.decode().catch(()=>{}), new Promise(ok=>setTimeout(ok, 140))]).then(grow);
+  [...page.children].flatMap(c=>c.contains(hero) ? [...c.children].filter(x=>!x.contains(hero)) : [c]).slice(0, 8).forEach((c, i)=>
+    c.animate([{opacity:0, transform:'translateY(16px)'}, {opacity:1, transform:'none'}], {duration:320, delay:60 + i * 24, easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'}));
+  const to = hero?.getBoundingClientRect();
+  if(!to || to.width < 2 || to.height < 2) return;
+  const at = recipeFit(to, from, 24);
+  Object.assign(hero.style, {zIndex:'1', willChange:'transform'});
+  hero.animate([at, recipeWhole(at)], {duration:400, easing:RC_GROW}).finished.catch(()=>{}).then(()=>{ hero.style.zIndex = hero.style.willChange = ''; });
 }
 function recipeShrinkOut(id){
   const hero = recipeHero(), big = hero?.getBoundingClientRect(), img = hero?.querySelector('.rc-hero-img');
   if(!hero || reducedMotion() || !hero.animate || big.bottom < 60 || big.width < 2) return null;
   const fly = document.createElement('div');
-  fly.className = 'rc-fly'; fly.setAttribute('aria-hidden', 'true');
+  fly.className = 'rc-shrink'; fly.setAttribute('aria-hidden', 'true');
   Object.assign(fly.style, {left:big.left + 'px', top:big.top + 'px', width:big.width + 'px', height:big.height + 'px'});
   // A recipe with no photo has its letter on its own colour there.
-  if(img) fly.appendChild(img.cloneNode());
+  if(img) fly.appendChild(img);
   else { const c = hero.cloneNode(true); c.removeAttribute('id'); Object.assign(c.style, {width:'100%', height:'100%', margin:'0'}); c.style.setProperty('--hero', getComputedStyle(hero).getPropertyValue('--hero')); fly.appendChild(c); }
   return ()=>{
     ghostHost(fly);
+    const card = ()=>document.querySelector(`[data-rc-open="${CSS.escape(id)}"] .rc-pic`);
+    // Hidden before the list is ever drawn, so the photo is never seen twice.
+    const first = card(); if(first) first.style.visibility = 'hidden';
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      const pic = document.querySelector(`[data-rc-open="${CSS.escape(id)}"] .rc-pic`), to = pic?.getBoundingClientRect();
-      if(!to || to.width < 2 || to.bottom < 0 || to.top > innerHeight){ fly.animate([{opacity:1}, {opacity:0}], {duration:160}).finished.finally(()=>fly.remove()); return; }
-      pic.style.visibility = 'hidden';
-      fly.animate([{transform:'none', clipPath:'inset(0px 0px round 24px)'}, recipeFit(big, to, 24)], {duration:360, easing:RC_GROW, fill:'forwards'}).finished.finally(()=>{ pic.style.visibility = ''; fly.remove(); });
+      const pic = card(), to = pic?.getBoundingClientRect(), done = ()=>{
+        const live = card(), small = live?.querySelector('img');
+        if(live) live.style.visibility = '';
+        // The card's own photo is read before the landed one fades off it: no flash, and the text on the card fades in.
+        const gone = ()=>fly.animate([{opacity:1}, {opacity:0}], {duration:160, easing:'ease-out', fill:'forwards'}).finished.catch(()=>{}).then(()=>fly.remove());
+        if(small) Promise.race([small.decode().catch(()=>{}), new Promise(ok=>setTimeout(ok, 400))]).then(gone); else gone();
+      };
+      if(!to || to.width < 2 || to.bottom < 0 || to.top > innerHeight) return done();
+      const at = recipeFit(big, to, 24);
+      fly.animate([recipeWhole(at), at], {duration:340, easing:RC_GROW, fill:'forwards'}).finished.catch(()=>{}).then(done);
     }));
   };
 }
 function recipeOpen(id, card = null){
   const from = card && !reducedMotion() ? (card.querySelector('.rc-pic') || card).getBoundingClientRect() : null;
+  const photo = from ? card.querySelector('.rc-pic img') : null;
   recipeBook.listAt = {...(recipeBook.listAt || {}), [recipeBook.page === 'margins' ? 'margins' : 'list']:recipeScrollNow()};
   recipeBook.back = recipeBook.page === 'margins' ? 'margins' : 'list';
   recipeBook.id = id; recipeBook.page = 'detail';
   render();
   recipeTop();
-  recipeGrowIn(from);
+  recipeGrowIn(from, photo);
 }
 /* A tile whose photo link ran out (after 15 minutes) shows its letter instead. */
 function recipeBindThumbs(root){

@@ -116,9 +116,11 @@ export async function papersRoute(ctx: Ctx, M: string, path: string, b: any): Pr
 
 /* For Rico on the Mac: the photo itself (base64), to put in Ricotta Restaurant's photo field. */
 export async function paperForHelper(db: any, id: string) {
-  const { data: r } = await rr(db, "receipts").select("paper_path").eq("id", id).maybeSingle();
+  const { data: r, error: e } = await rr(db, "receipts").select("paper_path").eq("id", id).maybeSingle();
+  if (e) throw e;   // not "no photo": Rico asks again
   if (!r?.paper_path) return null;
-  const { data, error } = await db.storage.from(BUCKET).download(r.paper_path);
+  let { data, error } = await db.storage.from(BUCKET).download(r.paper_path);
+  if (error || !data) ({ data, error } = await db.storage.from(BUCKET).download(r.paper_path));
   if (error || !data) throw new Error("paper_unavailable");
   const bytes = new Uint8Array(await data.arrayBuffer());
   let s = "";

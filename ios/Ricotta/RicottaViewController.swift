@@ -239,11 +239,12 @@ final class RicottaViewController: UIViewController, WKNavigationDelegate, WKUID
         present(alert, animated: true)
     }
 
+    // The system asks once for the camera; the page itself never asks again on top of that (Rozh, 2026-12-22).
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(origin.protocol == "https" && origin.host == RicottaNavigation.home.host &&
-                        frame.isMainFrame && frame.request.url.map(RicottaNavigation.isAppPage) == true ? .prompt : .deny)
+                        frame.isMainFrame && frame.request.url.map(RicottaNavigation.isAppPage) == true ? .grant : .deny)
     }
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {

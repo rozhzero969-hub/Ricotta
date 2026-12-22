@@ -32,7 +32,7 @@ const state = {
   cart: {},              // itemId -> qty
   search: '',
   orderTab: 'all',        // 'all' | supplierId | '__none'
-  orderKind: 'food',      // the Order screen's tab: 'food' or 'expense' (pull down to switch)
+  orderKind: 'food',      // the Order screen's tab: 'food' or 'expense' (kept until the person switches it)
   manageKind: lget('manageKind') === 'expense' ? 'expense' : 'food',   // Manage, Items: food or expense items
   expensesReady: false,  // the server saves suppliers' food/expenses and items' kind
   itemFormSupplierId: null, // supplier "locked in" for the add-item form
@@ -460,19 +460,10 @@ setInterval(()=>{
   heartbeat();
   if(state.account && ['receipts','transfers'].includes(state.view) && document.querySelector('[data-rr-slow]')) rrCheckNetwork();
 }, HEARTBEAT_MS);
-/* The Order screen opens on Food, 2026-12-11 (Rozh): a phone keeps the app in memory, so reopening it
-   used to land back on Expenses. Back after more than 30 seconds away it starts on Food again, unless an
-   order is still being sent (a quick trip to WhatsApp keeps the tab). A fresh load starts on Food anyway. */
-let hiddenAt = 0;
-function backToFoodAfterAway(){
-  if(state.orderKind !== 'expense' || !hiddenAt || Date.now() - hiddenAt < 30000 || state.queue) return;
-  state.orderKind = 'food'; state.orderTab = 'all';
-  if(state.view === 'order') render();
-}
 document.addEventListener('visibilitychange', ()=>{
   // Back from WhatsApp: an order whose suppliers are all sent is saved now if it wasn't yet.
-  if(isVisible() && state.account){ backToFoodAfterAway(); hiddenAt = 0; checkCommands(); heartbeat(); maybeFinishQueue(); liveStart(); }
-  else { if(!isVisible()) hiddenAt = hiddenAt || Date.now(); liveStop(); }
+  if(isVisible() && state.account){ checkCommands(); heartbeat(); maybeFinishQueue(); liveStart(); }
+  else liveStop();
 });
 
 /* ============ Live changes ============
@@ -585,6 +576,8 @@ const tabsFor = ()=> navScreens().length ? navScreens().slice(0, 4) : ['order'];
 function applyAccount(a){
   const previousAccount=state.account;
   state.account = ['rozha','yunis','ahmad'].includes(a.account) ? a.account : null;
+  // Food or Expenses stays as this person left it until they switch it (Rozh, 2026-12-22).
+  if(state.account && previousAccount !== state.account){ state.orderKind = lget('orderKind:' + state.account) === 'expense' ? 'expense' : 'food'; state.orderTab = 'all'; }
   if(state.account === 'ahmad' && previousAccount !== 'ahmad')state.view='recipes';
   state.name = a.name || ({rozha:'Rozh', yunis:'Yunis', ahmad:'Ahmad'})[state.account] || '';
   const views = Array.isArray(a.views) && a.views.length ? a.views : (ACCOUNT_VIEWS[state.account] || []);
@@ -2018,7 +2011,7 @@ function pagePeek(view, content){
 }
 (function initPageSwipe(){
   let g = null;
-  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('.order-quick-actions,input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
+  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
   const dropPeek = s=>{ s.peek?.layer.remove(); s.peek = null; };
   // A row that scrolls sideways (the Recipes category pills, any carousel) keeps its own swipe: the
   // page doesn't go to the next tab from inside it (Rozh's video, 2026-12-07).
@@ -2846,33 +2839,22 @@ function loginMessage(){
   return ({wrong:t('wrongPin'), locked:t('tooManyAttempts'), network:t('loadFailed'), verification:t('securityCheckFailed'), device:t('deviceInUse'), session:state.sessionMsg})[state.pinError] || '';
 }
 const LOGIN_ERRORS = ['wrong','locked','network','verification'];
-/* The sign-in. A phone: Ricotta's street in green at the top with the date and Directions, then a white
-   (or black) sheet with "Sign in", six boxes and number keys that answer the moment a finger lands.
-   A computer: the green map fills one half and the other half holds only the six boxes; the PIN is typed
-   on the keyboard and Esc clears it. A tablet keeps the keys. The message under "Sign in" says what to
-   do, "Signing in…", or what went wrong. */
+/* The sign-in: a kitchen table seen from above (login-art.js). A phone has the table at the top, then a white
+   (or black) sheet with "Sign in", six boxes and number keys that answer the moment a finger lands. On a
+   computer the table fills the screen and the sign-in is a card on it; the PIN is typed on the keyboard and
+   Esc clears it. A tablet keeps the keys. The message under "Sign in" says what to do, "Signing in...", or
+   what went wrong. */
 function renderLogin(){
-  const date = esc(formatIraqDateTime(new Date(), {weekday:'long', day:'numeric', month:'long'}));
+  const word = '<div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>';
   const key = k=>`<button type="button" class="key" data-key="${k}">${k}</button>`;
   return `
   <div class="login-wrap">
     <section class="login-map login-hero" id="loginMap" aria-label="Ricotta">
-      <div class="login-plate" aria-hidden="true"></div>
-      <div class="login-map-top">
-        <p class="login-date map-glass">${date}</p>
-      </div>
-      <div class="login-map-foot">
-        <span class="login-symbol" aria-hidden="true">${ICON_FOOD}</span>
-        <div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>
-        <h2 class="login-tagline">${esc(t('loginTagline'))}</h2>
-        <ul class="login-features">
-          ${[[ICON_FOOD, 'welcomeF1'], [NAV_ICONS.receipts || ICON_NOTE, 'welcomeF2'], [ICON_SPARKLE, 'welcomeF3']].map(([ic, k])=>`<li><span aria-hidden="true">${ic}</span><div><b>${esc(t(k))}</b><small>${esc(t(k + 'Sub'))}</small></div></li>`).join('')}
-        </ul>
-        <div class="login-place">${mapDirections('map-glass')}</div>
-      </div>
+      ${LOGIN_TABLE}
+      ${word}
     </section>
     <main class="login-panel">
-      <p class="login-date login-date-side">${date}</p>
+      ${word}
       <div class="login-card">
         <h1 class="login-title">${esc(t('loginTitle'))}</h1>
         <p class="login-sub" id="pinLabel" aria-live="polite"></p>
@@ -2889,6 +2871,7 @@ function renderLogin(){
       </div>
       <footer class="login-foot">
         <button type="button" class="login-lang" id="loginLangRow" aria-haspopup="dialog" aria-label="${esc(t('language'))}">${ICON_GLOBE}<span>${LANG_NAMES[state.lang]}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        ${mapDirections('login-dir')}
         <a class="login-privacy" href="${esc(privacyHref())}">${esc(t('privacyPolicy'))}</a>
       </footer>
     </main>
@@ -3080,12 +3063,13 @@ function orderTabCounts(){
   const shown = state.orderTab==='all' ? items : items.filter(i=>(i.supplierId||'__none')===state.orderTab);
   return [shown.length, state.orderTab==='all' ? new Set(items.map(i=>i.supplierId).filter(Boolean)).size : (shown.length ? 1 : 0)];
 }
-function renderOrderHero(itemCount=orderableItems().length, supplierCount=new Set(orderableItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense'} = {}){
+function renderOrderHero(itemCount=orderableItems().length, supplierCount=new Set(orderableItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense', clear = false} = {}){
   return `<div class="hero-card order-hero${exp ? ' hero-expenses' : ''}">
     <div class="hero-copy"><div class="hero-eyebrow">${t(exp ? 'heroEyebrowExpenses' : 'heroEyebrow')}</div>
     <div class="hero-stat" aria-live="polite" aria-label="${esc(t('heroStat')(selCount))}"><span class="hero-count">${selCount}</span><span class="hero-word">${t('heroStatWord')(selCount)}</span></div>
     <div class="hero-sub">${t('heroSub')(itemCount, supplierCount)}</div></div>
     <div class="hero-footer"><span class="draft-state">${selCount?draftProgressLabel():t('heroNothingYet')}</span></div>
+    ${clear ? `<button type="button" class="hero-clear" id="clearOrderBtn" ${selCount ? '' : 'hidden'}>${esc(t('clearOrder'))}</button>` : ''}
   </div>`;
 }
 function renderOrderArrangeControl(){
@@ -3107,11 +3091,10 @@ function orderTabs(){
    since one Send sends both. */
 const kindPicked = k=>Object.keys(state.cart).filter(id=>state.cart[id] > 0 && itemKind(state.items.find(i=>i.id===id)) === k).length;
 function renderKindSwitch(){
-  const kind = orderKind(), other = kind === 'expense' ? 'food' : 'expense';
+  const kind = orderKind();
   const pill = k=>{ const n = k === kind ? 0 : kindPicked(k);
     return `<button type="button" class="kind-pill${k===kind?' on':''}" data-kind="${k}" role="tab" aria-selected="${k===kind}">${k === 'expense' ? ICON_EXPENSE : ICON_FOOD}<span>${esc(kindLabel(k))}</span>${n ? `<span class="kind-badge">${n}</span>` : ''}</button>`; };
-  return `<div class="kind-switch-row"><div class="kind-switch ${kind}" role="tablist" aria-label="${esc(t('orderKindSwitch'))}"><span class="kind-thumb" aria-hidden="true"></span>${pill('food')}${pill('expense')}</div>
-    <span class="kind-hint">${esc(t(other === 'expense' ? 'pullHintToExpenses' : 'pullHintToFood'))}</span></div>`;
+  return `<div class="kind-switch-row"><div class="kind-switch ${kind}" role="tablist" aria-label="${esc(t('orderKindSwitch'))}"><span class="kind-thumb" aria-hidden="true"></span>${pill('food')}${pill('expense')}</div></div>`;
 }
 /* Goes to Food or Expenses: the switch's thumb slides across, the summary card turns over like a card
    (the old side turns away while the new tab's numbers come round on the back, about 460 ms, transform
@@ -3124,6 +3107,7 @@ function switchOrderKind(kind){
   const before = document.querySelector('.order-hero'), rect = before?.getBoundingClientRect();
   const ghost = before && rect.width ? before.cloneNode(true) : null;
   state.orderKind = kind; state.orderTab = 'all';
+  lset('orderKind:' + state.account, kind);
   haptic('light');
   render();
   scrollBox().scrollTop = 0;
@@ -3186,14 +3170,9 @@ function renderOrder(){
   return `
     ${renderKindSwitch()}
     <div id="sharedDraftStatus">${draftStatusHtml()}</div>
-    ${renderOrderHero(selectedCount, selectedSupplierCount)}
+    ${renderOrderHero(selectedCount, selectedSupplierCount, {clear:true})}
     <div id="ricoSuggest">${renderRicoSuggestion()}</div>
     <div id="orderRequests">${typeof renderOrderRequests === 'function' ? renderOrderRequests() : ''}</div>
-    <div class="order-quick-actions">
-      ${renderRicoOrderButton()}
-      <button class="quick-btn" id="dayOrderBtn" aria-haspopup="dialog">${ICON_CALENDAR}<span>${esc(t('dayOrderBtn'))}</span></button>
-      <button class="quick-btn clear-order-btn" id="clearOrderBtn" ${cartCount()===0?'hidden':''}>${ICON_DELETE}<span>${t('clearOrder')}</span></button>
-    </div>
     ${tabsHtml}
     <div class="search-row">
       <div class="search-wrap">${ICON_SEARCH}<input class="search-input" id="itemSearch" aria-label="${t('searchPlaceholder')}" placeholder="${t('searchPlaceholder')}" value="${esc(state.search)}"><button type="button" class="search-clear" id="itemSearchClear" aria-label="${esc(t('clearSearch'))}" ${state.search?'':'hidden'}>&times;</button></div>
@@ -3517,8 +3496,6 @@ function attachOrderEvents(){
   };
   const send = document.getElementById('sendOrdersBtn');
   if(send) send.onclick = ()=>startSendQueue();
-  document.getElementById('dayOrderBtn')?.addEventListener('click', loadWeekdayOrder);
-  document.getElementById('ricoFloat')?.addEventListener('click', openRicoOrderSheet);
   const options=document.querySelector('.order-options');
   options?.addEventListener('toggle',()=>{if(options.open)loadRicoSuggestion();});
 }
@@ -4049,28 +4026,29 @@ function dayLabel(date){
 /* One sent order, read like a receipt: the time, who sent it and how much went out on top; each
    supplier with its items one per line (the name, then the amount); Send Again, Undo and Delete at
    the bottom. */
-function orderHistoryCard(rec){
+/* One order (Rozh, 2026-12-22): a short row with the time, the suppliers and how many items. Opening it shows
+   every item; on a computer that opens beside the list (histShow). */
+const HIST_WIDE = matchMedia('(min-width:1100px)');
+function orderHistoryCard(rec, open){
   const time = formatIraqDateTime(rec.date,{hour:'numeric',minute:'2-digit'});
   const lineCount = rec.entries.reduce((n,e)=>n + e.items.length, 0);
-  const sections = rec.entries.map(e=>{
-    // Prefer the live name; fall back to the name saved with the order (a deleted supplier).
-    const live = state.suppliers.find(s=>s.id===e.supplierId);
-    const name = live ? live.name : (e.supplierName || t('noSupplier'));
+  // Prefer the live name; fall back to the name saved with the order (a deleted supplier).
+  const names = rec.entries.map(e=>state.suppliers.find(s=>s.id===e.supplierId)?.name || e.supplierName || t('noSupplier'));
+  const sections = rec.entries.map((e, n)=>{
     const lines = e.items.map(i=>`<li><span dir="auto">${esc(i.name)}</span><b dir="auto">${i.qty} ${esc(unitLabel(i.unit))}</b></li>`).join('');
-    return `<section class="hist-entry"><div class="hist-supplier"><span dir="auto">${esc(name)}</span></div><ul class="hist-lines">${lines}</ul></section>`;
+    return `<section class="hist-entry"><div class="hist-supplier"><span dir="auto">${esc(names[n])}</span><small>${esc(t('itemCount')(e.items.length))}</small></div><ul class="hist-lines">${lines}</ul></section>`;
   }).join('');
-  return `<article class="hist-card" data-order-id="${esc(rec.id)}" data-search-row data-search-text="${esc([rec.date,...rec.entries.flatMap(e=>[state.suppliers.find(s=>s.id===e.supplierId)?.name||e.supplierName||'',...e.items.flatMap(l=>[l.name,...(state.items.find(i=>i.id===l.itemId)?.aliases||[])])])].join(' '))}">
-    <div class="hist-top">
-      <div class="hist-date"><b>${esc(time)}</b></div>
-      <span class="hist-count">${esc(t('itemCount')(lineCount))}${rec.entries.length > 1 ? ` \u00b7 ${esc(t('supplierCount')(rec.entries.length))}` : ''}</span>
-    </div>
+  return `<article class="hist-card hist-order${open ? ' open' : ''}" data-order-id="${esc(rec.id)}" data-search-row data-search-text="${esc([rec.date,...rec.entries.flatMap(e=>[state.suppliers.find(s=>s.id===e.supplierId)?.name||e.supplierName||'',...e.items.flatMap(l=>[l.name,...(state.items.find(i=>i.id===l.itemId)?.aliases||[])])])].join(' '))}">
+    <button type="button" class="hist-top" data-hist-open aria-expanded="${!!open}"><span class="hist-date"><b>${esc(time)}</b></span>
+      <span class="hist-main"><b dir="auto">${esc(names.join(state.lang === 'en' ? ', ' : '\u060c '))}</b><small>${esc(t('itemCount')(lineCount))}</small></span>${HX_CHEV}</button>
+    <div class="hist-body"><div class="hist-in"><header class="hist-full"><h2>${esc(dayLabel(rec.date))}, <bdi>${esc(time)}</bdi></h2><p>${esc(t('itemCount')(lineCount))} \u00b7 ${esc(t('supplierCount')(rec.entries.length))}</p></header>
     ${sections}
     <div class="hist-actions">
       ${orderShareButton(rec)}
       <button type="button" class="btn btn-ghost hist-again" data-reorderhist="${esc(rec.id)}">${ICON_REPEAT}<span>${esc(t('orderAgain'))}</span></button>
       ${canUndoOrder(rec) ? `<button type="button" class="btn btn-ghost hist-undo" data-undohist="${esc(rec.id)}">${esc(t('undo'))}</button>` : ''}
       ${isRozha() ? `<button type="button" class="icon-btn danger" data-delhist="${esc(rec.id)}" aria-label="${esc(t('delete'))}" title="${esc(t('delete'))}">${ICON_DELETE}</button>` : ''}
-    </div>
+    </div></div></div>
   </article>`;
 }
 /* Send a past order on WhatsApp, 2026-12-11 (Rozh: "just like recipes"): one tap opens WhatsApp with the
@@ -4100,24 +4078,45 @@ function renderHistory(){
     ${groups.map(g=>`<button type="button" class="pill-seg-btn" role="radio" aria-checked="${mode === g}" data-histmode="${g}">${esc(label[g])}</button>`).join('')}</div>` : '';
   return switcher + (mode === 'days' ? renderDaysHistory() : mode === 'receipts' ? renderReceiptHistory() : mode === 'transfers' ? renderTransferHistory() : renderOrderHistory());
 }
+const monthShort = key=>formatIraqDateTime(new Date(key + '-15T09:00:00Z').toISOString(), {month:'long'});
 function renderOrderHistory(){
-  const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
-  // Header, 2026-12-08 (Rozh): three small chips in one row that scrolls, not three big buttons.
-  const tools = wipeBanner() + `<div class="hist-tools hist-chips">
-    <button type="button" class="btn btn-ghost hist-report-btn" id="reportOpen" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V6"/></svg><span>${esc(t('reportOpen'))}</span></button>
-    <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
-    ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
+  const list = [...state.history].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  // The two reports as cards with their figures; everything about a month is one tap away.
+  const m = monthReportSummary(), past = state.months || [], before = past[0];
+  const card = (id, title, n, foot, mini)=>`<button type="button" class="hist-tile" id="${id}" aria-haspopup="dialog"><span>${esc(title)}</span><b>${n}</b><small dir="auto">${esc(foot)}</small>${mini}</button>`;
+  const tools = wipeBanner() + `<div class="hist-tools">
+    ${card('reportOpen', t('reportOpen'), esc(reportCount(m.orders)), monthShort(m.month), rxMini(m.daily.slice(Math.max(0, m.elapsed - 10), m.elapsed), Math.min(9, m.elapsed - 1)))}
+    ${card('monthsBtn', t('monthsTitle'), before ? esc(reportCount(before.orders || 0)) : '0', before ? monthShort(before.month) : t('rxNoneYet'), past.length ? rxMini(past.slice(0, 6).reverse().map(x=>x.orders || 0)) : '')}
+    ${state.account === 'rozha' ? `<button type="button" class="hist-tile slim" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span>${HX_CHEV}</button>` : ''}
   </div>`;
-  if(!entries.length) return tools + emptyState(t('noHistory'), 'order');
+  if(!list.length) return tools + emptyState(t('noHistory'), 'order');
+  // The newest order is open at first; closing it leaves all of them closed.
+  const open = state.histOpen === null ? null : list.some(r=>r.id === state.histOpen) ? state.histOpen : list[0].id;
   let lastDay = '';
-  const cards = entries.map(e=>{
-    const day = dayLabel(e.day);
-    const heading = day !== lastDay ? `<div class="hist-day">${esc(day)}</div>` : '';
+  const cards = list.map(rec=>{
+    const day = dayLabel(rec.date), heading = day !== lastDay ? `<div class="hist-day">${esc(day)}</div>` : '';
     lastDay = day;
-    return heading + e.html;
+    return heading + orderHistoryCard(rec, rec.id === open);
   }).join('');
-  return tools + renderCatalogSearch() + cards;
+  return tools + `<div class="hist-split"><div class="hist-list">${renderCatalogSearch()}${cards}</div><aside class="hist-pane" aria-live="polite"></aside></div>`;
 }
+/* Opens an order in its row, or on a computer in the panel beside the list. */
+function histShow(card, quiet = false){
+  const pane = document.querySelector('.hist-pane'), wide = HIST_WIDE.matches && pane, was = document.querySelector('.hist-order.open');
+  if(wide){
+    const back = pane.querySelector('.hist-body'); if(back) (pane.from?.isConnected ? pane.from.append(back) : back.remove());
+    if(was && was !== card) was.classList.remove('open');
+    card.classList.add('open'); pane.from = card; pane.append(card.querySelector('.hist-body')); pane.scrollTop = 0;
+    if(!quiet && !reducedMotion()) pane.firstElementChild.animate?.([{opacity:0, transform:'translateY(8px)'}, {opacity:1, transform:'none'}], {duration:220, easing:'cubic-bezier(.32,.72,0,1)'});
+  }else{
+    if(was && was !== card){ was.classList.remove('open'); was.querySelector('.hist-top').setAttribute('aria-expanded', 'false'); }
+    if(!quiet) card.classList.toggle('open');
+  }
+  const on = card.classList.contains('open');
+  document.querySelectorAll('.hist-order .hist-top').forEach(b=>b.setAttribute('aria-expanded', String(b.parentElement === card && on)));
+  state.histOpen = on ? card.dataset.orderId : null;
+}
+HIST_WIDE.addEventListener?.('change', ()=>{ if(state.view === 'history') render(); });
 function attachHistoryEvents(){
   document.querySelectorAll('[data-histmode]').forEach(b=>b.onclick = ()=>{ state.histMode = b.dataset.histmode; render(); scrollBox().scrollTo({top:0}); });
   if(state.histMode === 'days' && (state.views.includes('receipts') || state.views.includes('transfers'))) return attachDaysHistory();
@@ -4125,6 +4124,7 @@ function attachHistoryEvents(){
   if(state.views.includes('transfers') && state.histMode === 'transfers') return attachTransferHistory();
   document.getElementById('reportOpen')?.addEventListener('click', e=>openReportSheet(e.currentTarget));
   document.getElementById('monthsBtn')?.addEventListener('click', ()=>openMonthsSheet('list'));
+  document.querySelectorAll('[data-hist-open]').forEach(b=>b.onclick = ()=>histShow(b.closest('.hist-order')));
   document.getElementById('ricoOrdersBtn')?.addEventListener('click', e=>withBusy(e.currentTarget, openRicoOrdersSheet));
   document.querySelectorAll('[data-undohist]').forEach(b=>b.onclick=()=>withBusy(b, ()=>undoOrder(b.dataset.undohist)));
   document.querySelectorAll('[data-reorderhist]').forEach(b=>b.onclick=()=>{
@@ -4166,6 +4166,8 @@ function attachHistoryEvents(){
       }
     });
   });
+  // Last, so the buttons above are wired wherever the open order ends up.
+  if(HIST_WIDE.matches){ const card = document.querySelector('.hist-order.open') || document.querySelector('.hist-order'); if(card) histShow(card, true); }
 }
 
 /* ============ Record (activity log) ============ */
@@ -5487,10 +5489,10 @@ boot();
     s.style.opacity = String(k); s.style.transform = `translate(-50%, ${p.d * .45}px) scale(${.6 + k * .4}) rotate(${k * 180}deg)`;
     if(p.kinds){
       const l = label(), ready = k >= 1, to = otherKind();
-      const text = t(ready ? (to === 'expense' ? 'pullToExpenses' : 'pullToFood') : (to === 'expense' ? 'pullHintToExpenses' : 'pullHintToFood'));
+      const text = t(to === 'expense' ? 'pullToExpenses' : 'pullToFood');
       if(l.textContent !== text) l.textContent = text;
       if(ready !== p.ready){ p.ready = ready; l.classList.toggle('ready', ready); l.dataset.to = to; if(ready) haptic('light'); }
-      l.style.opacity = String(Math.max(0, k * 1.4 - .4)); l.style.transform = `translate(-50%, ${p.d * .45}px)`;
+      l.style.opacity = ready ? '1' : '0'; l.style.transform = `translate(-50%, ${p.d * .45}px)`;
     }
   }, {passive:true});
   const end = async ()=>{
