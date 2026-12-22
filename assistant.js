@@ -1527,7 +1527,7 @@ function invCoverLine(p){
 function ricoCmpRow(name, r, unit){
   const v = n=>`${ricoNum(n)}${unit ? ' ' + unit : ''}`;
   const pill = r.pct == null ? (Number(r.a) > 0 && !Number(r.b) ? `<span class="rico-pct up">${esc(t('ricoCmpNew'))}</span>` : '<span class="rico-pct"></span>') : `<span class="rico-pct ${r.pct > 0 ? 'up' : r.pct < 0 ? 'down' : ''}" dir="ltr">${r.pct > 0 ? '+' : ''}${esc(r.pct)}%</span>`;
-  return `<div class="rico-data-row"><span class="rico-data-name" dir="auto">${esc(name)}<small>${esc(t('ricoCmpWas')(ltrPiece(v(r.b))))}</small></span><b dir="ltr">${esc(v(r.a))}</b>${pill}</div>`;
+  return `<div class="rico-data-row"><span class="rico-data-name"><bdi>${esc(name)}</bdi><small>${esc(t('ricoCmpWas')(ltrPiece(v(r.b))))}</small></span><b dir="ltr">${esc(v(r.a))}</b>${pill}</div>`;
 }
 const ricoCmpTitle = p=>{ const map = t('ricoCmpPresets') || {}; return [map[p.preset] || map.custom, p.supplier || p.item].filter(Boolean).join(' · '); };
 const ricoCmpRange = r=>{

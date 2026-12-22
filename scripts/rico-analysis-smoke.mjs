@@ -109,4 +109,12 @@ assert.equal(await lk.lookupsBlock(store, { ...chat, account: 'rozha' }), '');
 assert.equal(await lk.lookupsBlock(store, { ...chat, id: undefined }), '');
 await lk.keepLookups(store, { ...chat, id: undefined }, [{ tool: 'analyze_data', args: {}, json: '{}' }]); assert.equal(kept.length, 1);
 
+// What is bought again and again is what is used, when few transfers were recorded.
+{
+  const kg = { name: 'Tomato', base: 'kg', units: [], stock: { 'Main Storage': 60 } }, l = (n, qty, item = 'Tomato') => ({ item, unit: 'kg', qty, day: day(n) });
+  const p = an.boughtPace([l(1, 20), l(8, 20), l(15, 16), l(30, 10), l(40, 18), l(2, 50, 'Bulk')], [kg, { ...kg, name: 'Bulk' }], today);
+  assert.equal(p.now.get('Tomato').base / 14, 2, '56 kg bought in 28 days is 2 kg a day');
+  assert.equal(p.before.get('Tomato').base / 14, 1, 'and it was 1 kg a day before');
+  assert.equal(p.now.has('Bulk'), false, 'one big purchase is not a pace');
+}
 console.log('Rico analysis PASS: orders, invoices and transfers by any group with the period before, gaps as 0, units never mixed, access by role; price rises, cheaper suppliers and repeated invoices; next questions never show as text; harder questions think longer; lookups kept per chat, person and access');

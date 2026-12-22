@@ -394,7 +394,8 @@ const paperShown = (r) => page.getByText(paperName(r), { exact: true }).first().
 let paperCache = null;
 async function paperBytes(r) {
   if (paperCache?.key === r.id + r.paperAt) return paperCache.bytes;
-  const got = await api(`helper/receipts/${r.id}/paper`).catch(() => null);
+  // A photo can be slow to come (it stopped a receipt on 2026-12-22): he keeps asking for about a minute.
+  const got = await api(`helper/receipts/${r.id}/paper`, { timeout: 30_000, retries: 6 }).catch((e) => { log("the receipt photo did not come:", e.message); return null; });
   if (!got?.image) stop("Rico couldn't download the receipt photo from the app. Nothing was saved.");
   paperCache = { key: r.id + r.paperAt, bytes: Buffer.from(got.image, "base64") };
   return paperCache.bytes;

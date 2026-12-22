@@ -251,8 +251,22 @@ function earlier(was: Map<string, any>, before: { from: string }, range: { from:
 }
 
 /* ================= stock_forecast ================= */
-/* The real pace an item leaves a storage: the last 14 and the 14 days before, so a change in pace shows. */
-async function stockPace(db: any, zoneAsked?: string) {
+/* What is bought of each item, as a pace over USE_DAYS days (the last 28 days of invoices, and the 28 before).
+   What a kitchen buys again and again is what it uses, so this fills in where few transfers were recorded. */
+const BUY_DAYS = 28;
+export function boughtPace(lines: { item: string; unit: string; qty: number; day: string }[], titems: any[], today: string) {
+  const pace = (from: string, to: string) => {
+    const m: Map<string, any> = SL.usage([{ lines: lines.filter((l) => l.day > from && l.day <= to) }], titems);
+    for (const [k, v] of m) if (v.n < 2) m.delete(k); else v.base *= SL.USE_DAYS / BUY_DAYS;
+    return m;
+  };
+  const cut = addDays(today, -BUY_DAYS);
+  return { now: pace(cut, today), before: pace(addDays(cut, -BUY_DAYS), cut) };
+}
+/* The real pace an item leaves a storage: the last 14 days and the 14 before, so a change in pace shows. In
+   Main Storage, where everything bought arrives, the buying pace is used when it is the faster of the two:
+   both can miss some use, neither invents any. */
+async function stockPace(db: any, zoneAsked?: string, invoices?: { today: string; read: any }) {
   const cat: any = await withTimeout(catalogOf(db), "catalog"), titems: any[] = cat.titems ?? [];
   if (!titems.length) return { error: "no_stock", note: "Rico has not read the stock from Ricotta Restaurant yet. Say so." };
   const zones: string[] = T.zonesOf(cat);
@@ -263,12 +277,22 @@ async function stockPace(db: any, zoneAsked?: string) {
     .gte("moved_at", since(2 * SL.USE_DAYS)).order("moved_at", { ascending: false }).limit(3000), "transfers");
   if (error) throw new Error("transfers_unavailable");
   const cut = since(SL.USE_DAYS), rows = (data ?? []) as any[];
-  return { zone, titems, at: cat.stockAt ?? cat.at ?? null, used: SL.usage(rows.filter((r) => r.moved_at >= cut), titems, zone) as Map<string, any>,
-    usedBefore: SL.usage(rows.filter((r) => r.moved_at < cut), titems, zone) as Map<string, any> };
+  const used: Map<string, any> = SL.usage(rows.filter((r) => r.moved_at >= cut), titems, zone);
+  const usedBefore: Map<string, any> = SL.usage(rows.filter((r) => r.moved_at < cut), titems, zone);
+  if (invoices && zone === "Main Storage") {
+    const f = await invoiceFacts(db, monthsIn(addDays(invoices.today, -2 * BUY_DAYS), invoices.today), invoices.read).catch(() => null);
+    const buy = boughtPace(f?.lines ?? [], titems, invoices.today);
+    for (const [name, b] of buy.now) if (b.base > (used.get(name)?.base ?? 0)) {
+      used.set(name, { ...b, bought: true });
+      const was = buy.before.get(name);
+      if (was) usedBefore.set(name, was); else usedBefore.delete(name);
+    }
+  }
+  return { zone, titems, at: cat.stockAt ?? cat.at ?? null, used, usedBefore };
 }
-export async function stockForecast(db: any, w: any, a: any) {
+export async function stockForecast(db: any, w: any, a: any, read: any = readMonthNow) {
   if (!w.can.transfers) return NO_TRANSFERS;
-  const s: any = await stockPace(db, str(a?.storage, 60));
+  const s: any = await stockPace(db, str(a?.storage, 60), w.can.receipts ? { today: w.now.date, read } : undefined);
   if (s.error) return s;
   const cover = Math.max(1, Math.min(Math.floor(Number(a?.cover_days) || 7), 60)), today: string = w.now.date;
   const asked = str(a?.item) ? matching(s.titems.map((i: any) => i.name), a.item, aliasMap(w)) : null;
@@ -282,15 +306,15 @@ export async function stockForecast(db: any, w: any, a: any) {
     const perDay = n ? u.base / SL.USE_DAYS : 0, was = (s.usedBefore.get(it.name)?.base ?? 0) / SL.USE_DAYS, days = perDay > 0 ? have / perDay : null;
     if (!asked && (days === null || days > cover)) continue;
     const show = (base: number) => { const c = T.inCounting(it, base, true); return `${c.qty} ${c.unit}`; }, link = orderItem(it.name);
-    rows.push({ item: it.name, in_storage: show(have), leaves_per_day: perDay ? show(perDay) : null, days_left: days === null ? null : r2(days),
+    rows.push({ item: it.name, in_storage: show(have), used_per_day: perDay ? show(perDay) : null, ...(perDay ? { pace_from: u.bought ? `what was bought in the last ${BUY_DAYS} days` : `what left ${s.zone} in the last ${SL.USE_DAYS} days` } : {}), days_left: days === null ? null : r2(days),
       runs_out: days === null ? null : have <= 0 ? "already empty" : `${WEEKDAYS[weekdayOf(addDays(today, Math.floor(days)))]} ${addDays(today, Math.floor(days))}`,
       pace_change_pct: was ? pctOf(perDay, was) : null, short_for_period: perDay ? show(Math.max(0, perDay * cover - have)) : null,
-      sure: n >= 6 ? "good" : n >= 3 ? "fair" : n ? "weak: it left only " + n + " times" : "no recent use",
+      sure: n >= 6 ? "good" : n >= 3 ? "fair" : n ? "weak: seen only " + n + (n === 1 ? " time" : " times") : "no recent use",
       ...(link ? { order_item: { item_id: link.id, name: link.name, unit: w.units.find((x: any) => x.id === link.unit_id)?.en ?? "", supplier: w.suppliers.find((x: any) => x.id === link.supplier_id)?.name ?? null } } : {}) });
   }
   rows.sort((x, y) => (x.days_left ?? 1e9) - (y.days_left ?? 1e9));
   return { storage: s.zone, cover_days: cover, items: rows.slice(0, 40), more: Math.max(0, rows.length - 40) || undefined, stock_read_at: s.at,
-    note: rows.length ? `Worked out from what left ${s.zone} in the last ${SL.USE_DAYS} days. runs_out is a forecast at that pace: say "about". short_for_period is what is missing to cover ${cover} days, in the counting unit; the order unit can differ, so convert only when you know the size, otherwise use the usual amount. Offer one propose_order_draft card for what needs ordering.`
+    note: rows.length ? `pace_from says where each pace comes from. runs_out is a forecast at that pace: say "about". When sure is weak, say the forecast is unsure and do not say that nothing needs ordering. short_for_period is what is missing to cover ${cover} days, in the counting unit; the order unit can differ, so convert only when you know the size, otherwise use the usual amount. Offer one propose_order_draft card for what needs ordering.`
       : `At its real pace nothing in ${s.zone} runs out within ${cover} days.` };
 }
 
@@ -352,7 +376,7 @@ export async function kitchenCheck(db: any, w: any, emit: Emit, read = readMonth
       }
     }),
     ...(w.can.transfers ? [part("Main Storage", async () => {
-      const s: any = await stockPace(db);
+      const s: any = await stockPace(db, undefined, w.can.receipts ? { today, read } : undefined);
       if (s.error) throw new Error(s.error);
       for (const it of s.titems) {
         const l = SL.level(it, s.used), n = s.used.get(it.name)?.n ?? 0;
