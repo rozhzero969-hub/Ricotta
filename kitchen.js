@@ -389,7 +389,7 @@ function reportData(){
   const who = {};
   orders.forEach(h=>{ if(h.by) who[h.by] = (who[h.by] || 0) + 1; });
   return {...summary, top:tally.slice(0, 5),
-    suppliers:supplierTally().slice(0, 4), who, busiest:busiestWeekday()};
+    suppliers:supplierTally(), who, busiest:busiestWeekday()};
 }
 /* Current month insights from live History, with a like-for-like previous month comparison. */
 function monthPulse(){
@@ -438,7 +438,8 @@ function reportPeriod(key){
     const days = sum(m=>m.days) + now.days, orders = sum(m=>m.orders) + now.orders;
     return {key, title:t('reportAllTime'), hint:t('reportAllHint')(days, months.length + 1), orders, days, lines:sum(m=>m.lines) + now.lines, byWeekday:wd,
       top:[...top.values()].sort((a, b)=>b.n - a.n).slice(0, 8).map(x=>({name:x.name, times:x.n})),
-      suppliers:[...sup.values()].sort((a, b)=>b.n - a.n).slice(0, 6).map(x=>({name:x.name, n:x.n})), who, busiest:Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1};
+      suppliers:[...sup.values()].sort((a, b)=>b.n - a.n).map(x=>({name:x.name, n:x.n})), who,
+      byMonth:[...months.slice(0, 11)].reverse().map(m=>[monthLabel(m.month), m.orders]).concat([[monthLabel(now.month), now.orders]]), busiest:Math.max(...wd) > 0 ? wd.indexOf(Math.max(...wd)) : -1};
   }
   const m = months.find(x=>x.month === key);
   if(!m) return reportPeriod('now');
@@ -571,13 +572,15 @@ function openReportSheet(opener = document.activeElement){
         ${reportActivity(d)}
         ${reportObservations(d, p)}
         ${reportRanking('reportTop', d.top.map(x=>[x.name, x.times]))}
-        ${reportRanking('reportSuppliers', d.suppliers.map(x=>[x.name, x.n]))}
+        ${d.byMonth ? ringHtml(t('yearByMonth'), d.byMonth, {most:12, order:true, cls:'report-overview-panel'}) : ''}
+        ${ringHtml(t('ringSuppliers'), d.suppliers.map(x=>[x.name, x.n]), {cls:'report-overview-panel'})}
         ${reportRanking('reportWho', people)}
         ${trends ? `<section class="report-overview-panel">${trends}</section>` : ''}
       </div>
       ${canDo('exports') && (d.live || d.past) ? `<footer class="report-overview-footer">
         <p>${esc(t('reportExportTitle'))}</p><div class="form-actions">${d.live ? `<button type="button" class="btn btn-primary" data-report-file="excel">${ICON_SHEET} ${esc(t('reportExcel'))}</button>` : ''}<button type="button" class="btn ${d.live ? 'btn-ghost' : 'btn-primary'}" data-report-file="pdf">${NAV_ICONS.record} ${esc(t('reportPrint'))}</button></div></footer>` : ''}
     </div>`;
+    attachRings(layer);
     const slider = layer.querySelector('.rp-chart input');
     if(slider){
       const bars = layer.querySelectorAll('.rp-cols li');
@@ -610,12 +613,16 @@ const canUndoOrder = rec => isRozha() && rec && rec.by === state.account && Date
 async function undoOrder(id){
   const rec = state.history.find(h=>h.id === id);
   if(!rec) return;
-  const r = await api(`orders/${encodeURIComponent(id)}`, {method:'DELETE'});
-  if(!r.ok){ await showAlert(r.status === 403 ? t('undoFailed') : t('saveFailed')); return; }
-  state.history = state.history.filter(h=>h.id !== id);
+  const row = instantRemove(()=>state.history, id), before = {...state.cart};
+  instantly('history', {
+    change:()=>row.out(),
+    send:()=>api(`orders/${encodeURIComponent(id)}`, {method:'DELETE'}),
+    back:()=>{ row.back(); state.cart = before; persistCartDraft(); },
+    message:r=>r.status === 403 ? t('undoFailed') : t('saveFailed'),
+    done:r=>{ if(r.data?.streak) streakArrived(r.data.streak, null); },
+    draw:()=>{ if(state.view === 'history' || state.view === 'order') render(); }});
   (rec.entries||[]).forEach(e=>(e.items||[]).forEach(it=>{ if(state.items.some(i=>i.id === it.itemId && i.available!==false)) state.cart[it.itemId] = Math.max(state.cart[it.itemId] || 0, it.qty); }));
   persistCartDraft();
-  if(r.data && r.data.streak) streakArrived(r.data.streak, null);
   toast(t('orderUndone')); playUndo();
   if(state.view === 'history' || state.view === 'order') render();
 }
@@ -648,7 +655,6 @@ function openMonthsSheet(start = 'list'){
     const before = list[i + 1], delta = before ? (m.orders || 0) - (before.orders || 0) : null;
     const days = new Date(Date.UTC(+m.month.slice(0, 4), +m.month.slice(5, 7), 0)).getUTCDate();
     const topItems = (m.topItems || []).slice(0, 5), maxI = Math.max(1, ...topItems.map(x=>x.times || 0));
-    const sups = (m.suppliers || []).slice(0, 5), maxS = Math.max(1, ...sups.map(x=>x.orders || 0));
     const rank = (rows, max, val, label)=> rows.map((x, k)=>`<li><span class="mc-rank">${k + 1}</span><span class="mc-name" dir="auto">${esc(label(x))}</span><span class="mc-val">${esc(val(x))}</span><i style="width:${Math.max(4, Math.round((x.times ?? x.orders ?? 0) / max * 100))}%"></i></li>`).join('');
     const who = Object.entries(m.byPerson || {}).filter(([k])=>accountLabel(k)).sort((a, b)=>b[1] - a[1]);
     return `<details class="month-card mc"${i === 0 ? ' open' : ''}>
@@ -659,7 +665,7 @@ function openMonthsSheet(start = 'list'){
       <div class="mc-body">
         <div class="mc-tiles"><div><b>${m.orders || 0}</b><span>${esc(t('reportOrders'))}</span></div><div><b>${m.activeDays || 0}<small>/${days}</small></b><span>${esc(t('reportDays'))}</span></div><div><b>${(m.suppliers || []).length}</b><span>${esc(t('reportSuppliers'))}</span></div></div>
         ${topItems.length ? `<div class="mc-sec"><h4>${esc(t('reportTop'))}</h4><ol class="mc-rankl">${rank(topItems, maxI, x=>`${t('monthsTimes')(x.times)} · ${Number(x.qty)} ${unitLabel(x.unit)}`, x=>x.name)}</ol></div>` : ''}
-        ${sups.length ? `<div class="mc-sec"><h4>${esc(t('reportSuppliers'))}</h4><ol class="mc-rankl">${rank(sups, maxS, x=>t('monthsOrders')(x.orders), x=>x.name === '-' ? t('noSupplier') : x.name)}</ol></div>` : ''}
+        ${ringHtml(t('ringSuppliers'), (m.suppliers || []).map(x=>[x.name === '-' ? t('noSupplier') : x.name, x.orders]), {cls:'mc-sec'})}
         ${who.length ? `<div class="mc-sec"><h4>${esc(t('reportWho'))}</h4><div class="mc-who">${who.map(([k, n])=>`<span>${whoBadge(k)}<b>${n}</b></span>`).join('')}</div></div>` : ''}
         ${canDo('exports') ? `<div class="mc-foot"><button type="button" class="hx-open" data-month-pdf="${i}">${ICON_SHEET}<span>${esc(t('monthPdf'))}</span></button></div>` : ''}
       </div>
@@ -679,6 +685,7 @@ function openMonthsSheet(start = 'list'){
       body.innerHTML = `<p class="notif-sub">${esc(t('monthsHint'))}</p>
         <div class="months-tools mc-tools">${list.length >= 2 ? `<button type="button" class="mc-tool" data-mp-go="compare"><span>${esc(t('compareBtn'))}</span>${HX_CHEV}</button>` : ''}<button type="button" class="mc-tool" data-mp-go="year"><span>${esc(t('yearBtn'))}</span>${HX_CHEV}</button></div>
         <div class="months-list">${list.length ? list.map(card).join('') : `<div class="empty-mini">${esc(t('monthsNone'))}</div>`}</div>`;
+      attachRings(body);
       body.querySelectorAll('[data-month-pdf]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
         try{ await exportPastMonth(list[+b.dataset.monthPdf]); }
         catch(e){ console.error('Month file failed', e); await showAlert(esc(t('exportFailed'))); }
@@ -698,16 +705,17 @@ function openMonthsSheet(start = 'list'){
     year(){
       const y = yearSummary();
       title.textContent = t('yearTitle')(y.year);
-      const bars = yearMonthBars(y.year), max = Math.max(1, ...bars.map(b=>b.orders));
+      const bars = yearMonthBars(y.year);
       body.innerHTML = `<section class="yr-hero"><span class="yr-year">${esc(y.year)}</span><b class="yr-big">${y.orders}</b><span class="yr-cap">${esc(t('reportOrders'))}</span></section>
         <div class="yr-tiles">
           <div class="yr-tile"><b>${y.streak}</b><span>${esc(t('yearStreak'))}</span></div>
           <div class="yr-tile"><b>${bars.filter(b=>b.orders).length}</b><span>${esc(t('yearMonthsCount'))}</span></div>
           ${y.best ? `<div class="yr-tile yr-wide"><b dir="auto">${esc(monthLabel(y.best.month))}</b><span>${esc(t('yearBestTile')(y.best.orders || 0))}</span></div>` : ''}
         </div>
-        <section class="yr-card"><h3>${esc(t('yearByMonth'))}</h3><div class="yr-bars">${bars.map(b=>`<div class="yr-bar${b.now ? ' now' : ''}"><i style="height:${Math.max(3, Math.round(b.orders / max * 100))}%"></i><small>${esc(b.label)}</small></div>`).join('')}</div></section>
+        ${ringHtml(t('yearByMonth'), bars.map(b=>[b.label, b.orders]), {most:12, order:true, cls:'yr-card'})}
         ${y.top.length ? `<section class="yr-card"><h3>${esc(t('reportTop'))}</h3><ol class="yr-top">${y.top.map(([n, c], i)=>`<li><span class="yr-rank">${i + 1}</span><span dir="auto">${esc(n)}</span><em>${esc(t('monthsTimes')(c))}</em></li>`).join('')}</ol></section>` : ''}
         <p class="notif-sub">${esc(t('yearHint'))}</p>`;
+      attachRings(body);
     },
   };
   const show = (view, dir = 1)=>{
@@ -728,7 +736,7 @@ function openMonthsSheet(start = 'list'){
     page.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(24px)'}], {duration:220, easing:'ease', fill:'forwards'}).finished.then(done, done);
   };
   const goBack = ()=>{ if(stack.length > 1){ stack.pop(); const prev = stack.pop(); show(prev, -1); } else close(); };
-  const onKey = e=>{ if(e.key === 'Escape' && !document.querySelector('.modal-backdrop')){ e.preventDefault(); e.stopImmediatePropagation(); goBack(); } };
+  const onKey = e=>{ if(!page.isConnected){ document.removeEventListener('keydown', onKey, true); return; } if(e.key === 'Escape' && !topModalDialog()){ e.preventDefault(); e.stopImmediatePropagation(); goBack(); } };
   document.addEventListener('keydown', onKey, true);
   back.onclick = goBack;
   // Opened straight on Compare or Your year: Back still leads to the months.

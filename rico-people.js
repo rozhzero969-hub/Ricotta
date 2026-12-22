@@ -99,6 +99,7 @@ function ricoPeopleCard(p, mi, actions){
     const body = `<ul class="orq-lines in-card">${p.lines.map(l=>`<li><span dir="auto">${esc(l.name)}</span><b><bdi>${esc(ricoNum(l.qty))}</bdi>${unitLabel(l.unitId) ? ` <small>${esc(unitLabel(l.unitId))}</small>` : ''}</b></li>`).join('')}</ul>${p.note ? `<div class="rico-card-msg" dir="auto">${esc(p.note)}</div>` : ''}<div class="rico-card-note">${esc(t('orqCardNote')(name))}</div>`;
     return ricoCard(NAV_ICONS.order, t('orqCardTitle')(name), body, actions(esc(t('pmSend'))), p);
   }
+  if(p.kind === 'countdown' && (p.stop === true || Number.isFinite(Date.parse(p.endsAt)))) return ricoCountdownCard(p, actions);
   if(p.kind === 'calendar_add'){
     const when = d=>d ? formatIraqDateTime(new Date(d), {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
     const body = ricoFields([[t('calWhat'), p.title], [t('calWhen'), when(p.start) + (p.end ? ' – ' + formatIraqDateTime(new Date(p.end), {hour:'numeric', minute:'2-digit'}) : '')], ...(p.note ? [[t('itemNoteLabel'), p.note]] : [])]);
@@ -132,6 +133,7 @@ async function ricoPeopleApply(p){
     orderRequestsLoad();
     return true;
   }
+  if(p.kind === 'countdown') return ricoCountdownApply(p);
   if(p.kind === 'calendar_add'){
     const res = await api('connections/google/calendar', {method:'POST', body:{title:p.title, start:p.start, end:p.end || undefined, note:p.note || ''}});
     if(!res.ok) return fail(res, {not_connected:'connGoogleOff'});
@@ -452,7 +454,7 @@ function snHeartBadge(){ document.documentElement.classList.toggle('sn-heart', !
 function snBusy(){
   const a = document.activeElement;
   if(a && (a.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable="true"]'))) return true;
-  if(document.querySelector('.modal-overlay, .sel-sheet, .pad-sheet, dialog[open]')) return true;   // a sheet or a question is open
+  if(document.querySelector('.modal-overlay:not(.closing), .sel-sheet, .pad-sheet, dialog[open]')) return true;   // a sheet or a question is open
   const vv = window.visualViewport;
   if(vv && vv.height < window.innerHeight * .72) return true;              // the keyboard is up
   if(Date.now() - snState.lastTouch < 1800) return true;                    // in the middle of tapping
@@ -461,7 +463,7 @@ function snBusy(){
 document.addEventListener('pointerdown', e=>{ if(!e.target.closest?.('.sni, .snp')) snState.lastTouch = Date.now(); }, true);
 document.addEventListener('focusout', ()=>snSchedule(900));
 // A sheet or question opening over a note tucks the note into Rico (it can be opened again from there).
-new MutationObserver(()=>{ if(snState.showing && document.querySelector('.modal-overlay, .sel-sheet, .pad-sheet')) snClose(false); })
+new MutationObserver(()=>{ if(snState.showing && document.querySelector('.modal-overlay:not(.closing), .sel-sheet, .pad-sheet')) snClose(false); })
   .observe(document.body, {childList:true, subtree:true});
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') snSchedule(1200); });
 function snSchedule(wait = 1500){
@@ -1143,13 +1145,25 @@ function dmBubbles(id){
   if(!list.length) return `<p class="dm-empty">${esc(t('dmEmpty')(accountLabel(id)))}</p>`;
   let lastDay = '';
   const earlier = dm.more[id] ? `<button type="button" class="btn btn-ghost dm-earlier" data-dm-earlier>${esc(t('dmEarlier'))}</button>` : '';
-  return earlier + list.map(m=>{
-    const day = erbilDate(new Date(m.at)), mine = m.from === state.account;
-    const divider = day !== lastDay ? `<div class="dm-day">${esc(formatIraqDateTime(new Date(m.at), {weekday:'short', day:'numeric', month:'short'}))}</div>` : '';
+  // Below the bubbles, never beside them (Rozh, 2026-12-22): the time once per group, Seen under the last
+  // message the other person has seen, and Sent under a newer one they have not.
+  const mineLast = list.findLastIndex(m=>m.from === state.account), seenLast = list.findLastIndex(m=>m.from === state.account && m.read);
+  return earlier + list.map((m, i)=>{
+    const day = erbilDate(new Date(m.at)), mine = m.from === state.account, next = list[i + 1];
+    const divider = day !== lastDay ? `<div class="dm-day">${esc(dmDay(m.at))}</div>` : '';
     lastDay = day;
-    return `${divider}<div class="dm-msg${mine ? ' mine' : ''}${m.pending ? ' pending' : ''}"><p dir="auto">${esc(m.text)}</p><small>${esc(formatIraqDateTime(new Date(m.at), {hour:'numeric', minute:'2-digit'}))}${mine && m.read ? ' · ' + esc(t('dmSeen')) : ''}</small></div>`;
+    const joined = next && next.from === m.from && erbilDate(new Date(next.at)) === day && Date.parse(next.at) - Date.parse(m.at) < 5 * 60000;
+    const state_ = i === seenLast ? (m.readAt ? t('dmSeenAt')(dmTime(m.readAt)) : t('dmSeen')) : i === mineLast && !m.pending ? t('dmSent') : '';
+    const under = [joined && !state_ ? '' : dmTime(m.at), state_].filter(Boolean).join(' · ');
+    return `${divider}<div class="dm-msg${mine ? ' mine' : ''}${m.pending ? ' pending' : ''}${joined ? ' joined' : ''}"><p dir="auto">${esc(m.text)}</p></div>${under ? `<small class="dm-under${mine ? ' mine' : ''}">${esc(under)}</small>` : ''}`;
   }).join('');
 }
+const dmTime = at=>{ const d = new Date(at), clock = formatIraqDateTime(d, {hour:'numeric', minute:'2-digit'}); return erbilDate(d) === erbilDate(new Date()) ? clock : `${formatIraqDateTime(d, {day:'numeric', month:'short'})}, ${clock}`; };
+function dmDay(at){
+  const d = new Date(at), day = erbilDate(d), now = Date.now(), full = formatIraqDateTime(d, {weekday:'long', day:'numeric', month:'long', ...(day.slice(0, 4) === erbilDate(new Date()).slice(0, 4) ? {} : {year:'numeric'})});
+  return day === erbilDate(new Date(now)) ? t('today') + ', ' + full : day === erbilDate(new Date(now - 864e5)) ? t('yesterday') + ', ' + full : full;
+}
+document.addEventListener('visibilitychange', ()=>{ if(dm.open && isVisible() && state.account) dmRefresh(dm.open); });
 async function dmRefresh(id){
   const me = dmMine();
   const r = await api('messages/'+id, {quiet:true});
@@ -1161,10 +1175,12 @@ async function dmRefresh(id){
   const box = document.querySelector('.dm-thread');
   if(box){
     const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-    box.innerHTML = dmBubbles(id);
+    const html = dmBubbles(id);
+    if(box._html !== html){ box._html = html; box.innerHTML = html; }
     if(atEnd) box.scrollTop = box.scrollHeight;
   }
-  if(r.data.messages.some(m=>m.from === id && !m.read)){
+  // Seen means seen: only while the conversation is really on the screen.
+  if(isVisible() && r.data.messages.some(m=>m.from === id && !m.read)){
     await api('messages/'+id+'/read', {method:'PUT', quiet:true});
     dm.unread[id] = 0;
     messagesLoad();
@@ -1187,7 +1203,8 @@ function openMessages(id){
   dm.open = id;
   const sheet = openKitchenSheet('account-sheet pf-directory dm-sheet', `
     <div class="dm-head"><button class="btn btn-ghost pf-back" data-profile>${esc(t('pfBack'))}</button>
-      ${teamAvatar(id, 'team-av')}<b dir="auto">${esc(accountLabel(id))}</b></div>
+      ${teamAvatar(id, 'team-av')}<b dir="auto">${esc(accountLabel(id))}</b>
+      <button type="button" class="dm-x" data-dm-close aria-label="${esc(t('shortClose'))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="dm-thread" role="log" aria-live="polite">${dm.threads[id] ? dmBubbles(id) : loadingLines(3)}</div>
     <form class="dm-compose"><textarea rows="1" maxlength="1000" dir="auto" aria-label="${esc(t('dmWrite')(accountLabel(id)))}" placeholder="${esc(t('dmWrite')(accountLabel(id)))}"></textarea>
       <button class="dm-send" type="submit" aria-label="${esc(t('dmSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>`, accountLabel(id));
@@ -1195,6 +1212,7 @@ function openMessages(id){
   const closeObs = new MutationObserver(()=>{ if(!sheet.el.isConnected){ if(dm.open === id) dm.open = null; closeObs.disconnect(); } });
   thread.addEventListener('click', e=>{ const b = e.target.closest('[data-dm-earlier]'); if(b){ b.disabled = true; dmEarlier(id, thread); } });
   closeObs.observe(document.body, {childList:true, subtree:true});
+  sheet.el.querySelector('[data-dm-close]').onclick = ()=>sheet.close();
   sheet.el.querySelector('[data-profile]').onclick = ()=>{ dm.open = null; openTeamMember(id); };
   const grow = ()=>{ box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 140) + 'px'; send.disabled = !box.value.trim(); };
   box.oninput = grow;

@@ -90,7 +90,7 @@ async function recipeLoad(){
   if(recipeBook.loading) return;
   recipeBook.loading = true;
   // With no connection, the copy this phone kept (offline.js), with its changes not sent yet laid over it.
-  const session = recipeSession(), [r] = await Promise.all([apiCached('recipes'), rpLoadAll()]);
+  const asked = Date.now(), session = recipeSession(), [r] = await Promise.all([apiCached('recipes'), rpLoadAll()]);
   if(recipeStale(session)) return;
   recipeBook.loading = false;
   recipeBook.error = !r.ok && !recipeBook.data;
@@ -99,7 +99,7 @@ async function recipeLoad(){
   // A quiet reload that brings nothing new leaves the page alone (a hold or a scroll is not interrupted).
   // Photo links get a new token on every read: that alone is not a change.
   const raw = r.ok ? JSON.stringify(r.data).replace(/\?token=[^"]*/g, '') + '|' + recipeQueuedMark() : null, same = r.ok && !!recipeBook.data && raw === recipeBook.raw;
-  if(r.ok && !same){ recipeBook.raw = raw; recipeBook.data = {...r.data, categories:Array.isArray(r.data.categories) ? r.data.categories : []}; recipeLogPrices(r.data.prices); recipeDailyPrices(recipeBook.data); recipeOverlay(recipeBook.data); recipeBook.ctx = null; recipeBook.stockBy = null; rpWarm(Object.values(recipeBook.data.covers || {})); }
+  if(r.ok && !same){ recipeBook.raw = raw; recipeBook.data = {...r.data, categories:Array.isArray(r.data.categories) ? r.data.categories : []}; recipeLogPrices(r.data.prices); recipeDailyPrices(recipeBook.data); recipeOverlay(recipeBook.data); instantOverlay('recipes', asked); recipeBook.ctx = null; recipeBook.stockBy = null; rpWarm(Object.values(recipeBook.data.covers || {})); }
   if(same) return;
   if(r.ok && !recipeBook.prices) recipePricesLoad();
   // While a recipe is being written the page is not drawn again (that would take the cursor away):
@@ -1025,30 +1025,31 @@ async function recipeDeleteIngredient(ing){
   if(offlineBlocked()) return false;
   const local = recipeUsers(ing.id).map(r=>r.name);
   if(local.length){ await showAlert(esc(rt('inUseNamed')(recipeNameList(local))), {title:rt('cantDelete')}); return false; }
-  const d = recipeBook.data, r = await api('recipe-ingredients/' + ing.id, {method:'DELETE'});
-  if(!r.ok){
-    if(r.data?.error === 'ingredient_in_use'){ const names = Array.isArray(r.data.recipes) ? r.data.recipes : []; await showAlert(esc(names.length ? rt('inUseNamed')(recipeNameList(names)) : rt('inUse')), {title:rt('cantDelete')}); recipeLoad(); }
-    else toast(t('saveFailed'), 'error');
-    return false;
-  }
-  d.ingredients = d.ingredients.filter(x=>x.id !== ing.id);
-  recipeBook.ctx = null;
+  const row = instantRemove(()=>recipeBook.data?.ingredients, ing.id);
+  instantly('recipes', {
+    change:()=>{ row.out(); recipeBook.ctx = null; }, back:()=>{ row.back(); recipeBook.ctx = null; }, draw:()=>{ if(recipeOnScreen()) render(); },
+    send:()=>api('recipe-ingredients/' + ing.id, {method:'DELETE'}),
+    message:r=>{
+      if(r.data?.error !== 'ingredient_in_use') return '';
+      const names = Array.isArray(r.data.recipes) ? r.data.recipes : [];
+      showAlert(esc(names.length ? rt('inUseNamed')(recipeNameList(names)) : rt('inUse')), {title:rt('cantDelete')}); recipeLoad();
+      return null;
+    }});
   toast(rt('ingredientDeleted'));
-  render();
   return true;
 }
 async function recipeDelete(r){
   if(offlineBlocked()) return false;
   if(!(await showConfirm(esc(rt('deleteAsk')(r.name)), {title:rt('deleteRecipe'), okLabel:t('delete')}))) return false;
-  const answer = await api('recipes/' + r.id, {method:'DELETE'});
-  if(!answer.ok){ toast(t('saveFailed'), 'error'); return false; }
-  const d = recipeBook.data;
-  d.recipes = d.recipes.filter(x=>x.id !== r.id);
-  if(d.covers) delete d.covers[r.id];
+  const row = instantRemove(()=>recipeBook.data?.recipes, r.id), cover = recipeBook.data.covers?.[r.id];
   if(recipeBook.editing?.id === r.id){ clearTimeout(recipeBook.timer); recipeBook.editing = null; recipeBook.dirty = false; }
   if(recipeBook.id === r.id){ recipeBook.id = null; recipeBook.page = 'list'; }
+  instantly('recipes', {
+    change:()=>{ row.out(); if(recipeBook.data?.covers) delete recipeBook.data.covers[r.id]; },
+    back:()=>{ row.back(); if(cover && recipeBook.data?.covers) recipeBook.data.covers[r.id] = cover; },
+    draw:()=>{ if(recipeOnScreen()) render(); },
+    send:()=>api('recipes/' + r.id, {method:'DELETE'})});
   toast(rt('deleted'));
-  render();
   return true;
 }
 
@@ -1271,11 +1272,10 @@ function recipeIngredientMenu(row){
     }]]);
 }
 function recipeBindRows(root){
-  root.querySelectorAll('[data-rc-open]').forEach(b=>{ b.onclick = ()=>recipeOpen(b.dataset.rcOpen); recipeHold(b, recipeRowMenu); recipeBindDrag(b); });
+  root.querySelectorAll('[data-rc-open]').forEach(b=>{ b.onclick = ()=>recipeOpen(b.dataset.rcOpen, b); recipeHold(b, recipeRowMenu); recipeBindDrag(b); });
   root.querySelectorAll('[data-rc-ingredient]').forEach(b=>{ b.onclick = ()=>recipeIngredientForm(b.dataset.rcIngredient); recipeHold(b, recipeIngredientMenu); });
   root.querySelectorAll('[data-rc-ask]').forEach(b=>b.onclick = ()=>{ goView('assistant'); setTimeout(()=>ricoAsk(b.dataset.rcAsk), 60); });
   recipeBindThumbs(root);
-  recipeBindStack(root);
 }
 function recipeBindWhy(){
   document.querySelectorAll('[data-rc-why]').forEach(b=>b.onclick = ()=>{ const r = recipeBook.editing || recipeCurrent(); if(r) recipeWhySheet(r); });
@@ -1380,11 +1380,12 @@ function recipePhotoView(start, from){
 async function recipePhotoDelete(id){
   if(offlineBlocked()) return;
   if(!(await showConfirm(esc(rt('deletePhoto')), {okLabel:t('delete')}))) return;
-  const r = await api('recipes/' + recipeBook.id + '/photos/' + id, {method:'DELETE'});
-  if(!r.ok){ toast(t('saveFailed'), 'error'); return; }
+  const at = recipeBook.id, row = instantRemove(()=>recipeBook.photos?.id === at ? recipeBook.photos.list : null, id);
+  instantly('recipe-photos', {
+    change:row.out, back:row.back, draw:()=>{ if(recipeOnScreen() && !recipeBook.editing && recipeBook.id === at) render(); },
+    send:()=>api('recipes/' + at + '/photos/' + id, {method:'DELETE'}),
+    done:()=>{ if(recipeBook.id === at) recipeBook.photos = null; recipeBook.raw = null; recipeLoad(); }});
   toast(rt('photoDeleted'));
-  recipeBook.photos = null; recipeBook.raw = null;
-  recipeLoad();
 }
 /* Copy image (2026-12-08, Rozh): the photo goes to the clipboard as a PNG, to paste in WhatsApp or a
    document. The clipboard is asked at once, in the tap, with the picture still loading (Safari needs that). */
@@ -1476,12 +1477,64 @@ function recipeScrollBack(at){
   const go = ()=>{ const m = document.getElementById('mainContent'); if(m) m.scrollTop = at.m; window.scrollTo({top:at.w}); };
   go(); requestAnimationFrame(()=>requestAnimationFrame(go));
 }
-function recipeOpen(id){
+/* A tapped recipe's photo grows out of its card into the page while the rest rises in under it, and Back
+   shrinks it into its card again (Rozh, 2026-12-22). Only transform, clip and opacity move. */
+const RC_GROW = 'cubic-bezier(.32,.72,0,1)';
+/* The big box drawn so that exactly the small box shows. */
+function recipeFit(big, small, round){
+  const s = Math.max(small.width / big.width, small.height / big.height);
+  const x = small.left + small.width / 2 - big.left - big.width / 2, y = small.top + small.height / 2 - big.top - big.height / 2;
+  const cx = Math.max(0, (big.width - small.width / s) / 2), cy = Math.max(0, (big.height - small.height / s) / 2);
+  return {transform:`translate(${x}px,${y}px) scale(${s})`, clipPath:`inset(${cy}px ${cx}px round ${round / s}px)`};
+}
+const recipeHero = ()=>document.querySelector('.rc-detail #rcHeroPhoto, .rc-detail .rc-hero-art');
+function recipeGrowIn(from){
+  const page = document.querySelector('.rc-detail'), hero = recipeHero();
+  if(!page || !from || !page.animate) return;
+  page.style.animation = 'none';
+  [...page.children].flatMap(c=>c.contains(hero) ? [...c.children].filter(x=>!x.contains(hero)) : [c]).slice(0, 10).forEach((c, i)=>
+    c.animate([{opacity:0, transform:'translateY(22px)'}, {opacity:1, transform:'none'}], {duration:360, delay:70 + i * 32, easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'}));
+  if(!hero) return;
+  const grow = ()=>{
+    const to = hero.getBoundingClientRect();
+    hero.style.visibility = '';
+    if(!hero.isConnected || to.width < 2 || to.height < 2) return;
+    hero.style.zIndex = '1';
+    hero.animate([recipeFit(to, from, 24), {transform:'none', clipPath:'inset(0px 0px round 24px)'}], {duration:440, easing:RC_GROW}).finished.then(()=>{ hero.style.zIndex = ''; }, ()=>{});
+  };
+  const img = hero.querySelector('.rc-hero-img');
+  if(!img || (img.complete && img.naturalWidth)) return grow();
+  // The same photo as the card's: a moment to be read, never longer.
+  hero.style.visibility = 'hidden';
+  Promise.race([img.decode().catch(()=>{}), new Promise(ok=>setTimeout(ok, 140))]).then(grow);
+}
+function recipeShrinkOut(id){
+  const hero = recipeHero(), big = hero?.getBoundingClientRect(), img = hero?.querySelector('.rc-hero-img');
+  if(!hero || reducedMotion() || !hero.animate || big.bottom < 60 || big.width < 2) return null;
+  const fly = document.createElement('div');
+  fly.className = 'rc-fly'; fly.setAttribute('aria-hidden', 'true');
+  Object.assign(fly.style, {left:big.left + 'px', top:big.top + 'px', width:big.width + 'px', height:big.height + 'px'});
+  // A recipe with no photo has its letter on its own colour there.
+  if(img) fly.appendChild(img.cloneNode());
+  else { const c = hero.cloneNode(true); c.removeAttribute('id'); Object.assign(c.style, {width:'100%', height:'100%', margin:'0'}); c.style.setProperty('--hero', getComputedStyle(hero).getPropertyValue('--hero')); fly.appendChild(c); }
+  return ()=>{
+    ghostHost(fly);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const pic = document.querySelector(`[data-rc-open="${CSS.escape(id)}"] .rc-pic`), to = pic?.getBoundingClientRect();
+      if(!to || to.width < 2 || to.bottom < 0 || to.top > innerHeight){ fly.animate([{opacity:1}, {opacity:0}], {duration:160}).finished.finally(()=>fly.remove()); return; }
+      pic.style.visibility = 'hidden';
+      fly.animate([{transform:'none', clipPath:'inset(0px 0px round 24px)'}, recipeFit(big, to, 24)], {duration:360, easing:RC_GROW, fill:'forwards'}).finished.finally(()=>{ pic.style.visibility = ''; fly.remove(); });
+    }));
+  };
+}
+function recipeOpen(id, card = null){
+  const from = card && !reducedMotion() ? (card.querySelector('.rc-pic') || card).getBoundingClientRect() : null;
   recipeBook.listAt = {...(recipeBook.listAt || {}), [recipeBook.page === 'margins' ? 'margins' : 'list']:recipeScrollNow()};
   recipeBook.back = recipeBook.page === 'margins' ? 'margins' : 'list';
   recipeBook.id = id; recipeBook.page = 'detail';
   render();
   recipeTop();
+  recipeGrowIn(from);
 }
 /* A tile whose photo link ran out (after 15 minutes) shows its letter instead. */
 function recipeBindThumbs(root){
@@ -1570,7 +1623,7 @@ function attachRecipeEvents(){
   on('rcNew', ()=>recipeNew(recipeBook.group));
   on('rcGoItems', ()=>goView('recipeItems'));
   on('rcPrices', recipePricesCheck);
-  on('rcBack', ()=>{ const from = recipeBook.page; recipeBook.page = from === 'detail' && recipeBook.back === 'margins' ? 'margins' : 'list'; recipeBook.back = 'list'; render(); recipeScrollBack(from === 'detail' ? recipeBook.listAt?.[recipeBook.page] : null); });
+  on('rcBack', ()=>{ const from = recipeBook.page, shrink = from === 'detail' ? recipeShrinkOut(recipeBook.id) : null; recipeBook.page = from === 'detail' && recipeBook.back === 'margins' ? 'margins' : 'list'; recipeBook.back = 'list'; render(); recipeScrollBack(from === 'detail' ? recipeBook.listAt?.[recipeBook.page] : null); shrink?.(); });
   on('rcMargins', ()=>{ recipeBook.page = 'margins'; render(); recipeTop(); });
   all('[data-rc-sort]', b=>b.onclick = ()=>{ recipeBook.boardSort = b.dataset.rcSort; haptic('light'); render(); });
   all('[data-rc-group]', b=>b.onclick = ()=>{
@@ -1724,105 +1777,6 @@ function recipeAllergyRow(r){
   return codes ? `<div class="rc-allergy-row">${recipeAllergyChips(codes, true)}<small>${esc(rt('allergyFound'))}</small></div>` : '';
 }
 
-/* ---------- The card stack (Settings, off by default) ----------
-   One big card at a time; swipe it away (left or right) and the next one comes up; after the last, the
-   first again. Tap opens the recipe, hold gives its menu. Up and down still scrolls the page. */
-function recipeStackHtml(rows){
-  const key = recipeBook.group + '|' + recipeBook.query;
-  if(recipeBook.stack?.key !== key) recipeBook.stack = {key, top:0};
-  recipeBook.stack.top = Math.min(recipeBook.stack.top, rows.length - 1);
-  const card = ({r, c}, i)=>{
-    const st = recipeState(c);
-    return `<button type="button" class="rc-stack-card" data-rc-open="${esc(r.id)}" data-i="${i}" aria-haspopup="menu">${recipePic(r, 'rc-thumb')}
-      <span class="rc-onphoto"><b dir="auto">${esc(r.name)}</b><span>${r.data.price ? `<b>${esc(recipeMoney(r.data.price))}</b>` : ''}<small>${esc(st.text)}</small></span></span></button>`;
-  };
-  // Frosted coverflow (2026-12-08, Rozh's pick C): the chosen recipe in the middle, the ones beside it
-  // turned away behind frosted glass, glass dots under it that stretch like a drop of water.
-  const dots = rows.length > 1 && rows.length <= 12 ? `<div class="rc-flow-dots" aria-hidden="true">${rows.map(()=>'<i></i>').join('')}<span class="rc-flow-blob"></span></div>` : '';
-  return `<div class="rc-flow"><div class="rc-stack" id="rcStack" style="--n:${rows.length}">${rows.map(card).join('')}</div>${dots}</div>
-    <p class="rc-stack-count" id="rcStackCount" aria-live="polite"></p><p class="rc-hint">${esc(rt('stackHint'))}</p>`;
-}
-function recipeBindStack(root){
-  const stack = (root.id === 'rcStack' ? root : root.querySelector('#rcStack'));
-  if(!stack) return;
-  const cards = [...stack.querySelectorAll('.rc-stack-card')], n = cards.length, count = document.getElementById('rcStackCount');
-  const blob = stack.parentElement?.querySelector('.rc-flow-blob');
-  const rtl = document.documentElement.classList.contains('rtl') ? -1 : 1;
-  let p = recipeBook.stack.top, v = 0, target = p, raf = 0, drag = null, moved = false;
-  const paint = ()=>{
-    cards.forEach((c, i)=>{
-      const d = i - p, a = Math.abs(d), turn = Math.max(-1, Math.min(1, d));
-      c.style.transform = `translateX(${d * 62 * rtl}%) rotateY(${-turn * 38 * rtl}deg) scale(${1 - Math.min(a, 1.5) * .14})`;
-      c.style.zIndex = String(50 - Math.round(a * 2));
-      c.style.filter = a > .01 ? `blur(${(Math.min(a, 1) * 2).toFixed(2)}px) saturate(${(1 - Math.min(a, 1) * .3).toFixed(2)})` : '';
-      c.style.visibility = a > 2.4 ? 'hidden' : '';
-      c.style.setProperty('--fog', Math.min(a, 1).toFixed(3));
-    });
-    if(blob){
-      const q = Math.max(0, Math.min(n - 1, p)), lo = Math.min(n - 2, Math.floor(q)), fr = q - lo, step = 14, x0 = lo * step;
-      const start = x0 + Math.max(0, fr - .5) * 2 * step, end = x0 + 6 + Math.min(1, fr * 2) * step;
-      blob.style.insetInlineStart = (9 + start) + 'px'; blob.style.width = (end - start) + 'px';
-    }
-  };
-  const settle = ()=>{
-    const top = Math.round(target);
-    cards.forEach((c, i)=>{ c.tabIndex = i === top ? 0 : -1; c.setAttribute('aria-hidden', String(i !== top)); });
-    if(top !== recipeBook.stack.top) haptic('light');
-    recipeBook.stack.top = top;
-    if(count) count.textContent = n > 1 ? rt('stackCount')(top + 1, n) : '';
-  };
-  const tick = ()=>{
-    // A soft spring toward the chosen recipe.
-    v = (v + (target - p) * .085) * .74; p += v;
-    if(Math.abs(target - p) < .001 && Math.abs(v) < .001){ p = target; v = 0; raf = 0; paint(); return; }
-    paint(); raf = requestAnimationFrame(tick);
-  };
-  const go = t=>{
-    target = Math.max(0, Math.min(n - 1, t)); settle();
-    if(reducedMotion()){ p = target; paint(); return; }
-    if(!raf) raf = requestAnimationFrame(tick);
-  };
-  paint(); settle();
-  if(n < 2) return;
-  // A tap on a recipe beside the middle one brings it to the middle instead of opening it.
-  stack.addEventListener('click', e=>{
-    const c = e.target.closest('.rc-stack-card');
-    if(moved || (c && +c.dataset.i !== Math.round(target))){ e.stopPropagation(); e.preventDefault(); if(!moved && c) go(+c.dataset.i); }
-    moved = false;
-  }, true);
-  stack.addEventListener('pointerdown', e=>{
-    if(e.pointerType === 'mouse' && e.button !== 0) return;
-    drag = {x:e.clientX, y:e.clientY, id:e.pointerId, p0:p, on:false, vx:0, last:e.clientX}; moved = false;
-  });
-  stack.addEventListener('pointermove', e=>{
-    if(!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if(!drag.on){
-      if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ drag = null; return; }
-      if(Math.abs(dx) < 8) return;
-      drag.on = true; moved = true; stack.setPointerCapture?.(e.pointerId); cancelAnimationFrame(raf); raf = 0; v = 0;
-    }
-    const w = (stack.clientWidth || 300) * .62;
-    let np = drag.p0 - dx * rtl / w;
-    if(np < 0) np *= .3; else if(np > n - 1) np = n - 1 + (np - n + 1) * .3;   // a little give at the ends
-    drag.vx = e.clientX - drag.last; drag.last = e.clientX;
-    p = np; paint();
-  });
-  const end = e=>{
-    if(!drag || e.pointerId !== drag.id) return;
-    const d = drag; drag = null;
-    if(!d.on) return;
-    const fling = d.vx * rtl < -4 ? 1 : d.vx * rtl > 4 ? -1 : 0;
-    go(fling ? Math.round(d.p0) + fling : Math.round(p));
-    setTimeout(()=>{ moved = false; }, 0);
-  };
-  stack.addEventListener('pointerup', end);
-  stack.addEventListener('pointercancel', end);
-  stack.addEventListener('keydown', e=>{
-    const k = e.key === 'ArrowRight' ? rtl : e.key === 'ArrowLeft' ? -rtl : 0;
-    if(k){ e.preventDefault(); go(Math.round(target) + k); cards[Math.round(target)]?.focus({preventScroll:true}); }
-  });
-}
 
 /* ---------- Margin board ----------
    Every recipe in one list with a coloured bar, lowest margin first (or highest, or by category); the
@@ -2064,7 +2018,7 @@ function openRecipesTour(){
 function maybeShowRecipesTour(tries = 0){
   if(state.account !== 'ahmad' || !canOpen('recipes')) return;
   if(state.settings?.tourRecipes2 === true || lget('rcSeen2:' + state.account)) return;
-  if(document.querySelector('.sel-sheet, .modal-overlay') || state.view === 'login'){ if(tries < 20) setTimeout(()=>maybeShowRecipesTour(tries + 1), 1500); return; }
+  if(document.querySelector('.sel-sheet, .modal-overlay:not(.closing)') || state.view === 'login'){ if(tries < 20) setTimeout(()=>maybeShowRecipesTour(tries + 1), 1500); return; }
   openRecipesTour();
 }
 

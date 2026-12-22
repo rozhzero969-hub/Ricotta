@@ -694,6 +694,35 @@ async function setReminder(db: any, w: World, a: any) {
     note: secs < 120 ? "Confirm in one short line, e.g. \"I'll remind you in about a minute to do your transfers.\" (short ones come within about a minute)."
       : "Confirm in one short line what you set and when, e.g. \"I'll remind you at 2:05 PM to do your transfers.\" It comes as a notification and a message here, and shows in What Rico remembers until then." };
 }
+/* The What's New countdown (Rozh, 2026-12-22: said to Rico instead of a date box). Checked here, shown as a
+   card; the app sets it with PUT whats-new/countdown only when Rozh taps. */
+export function countdownEnd(a: any, nowMs = Date.now()): number | null {
+  const day = 86400_000, top = nowMs + 366 * day;
+  if (a?.in_seconds !== undefined && a?.in_seconds !== null) {
+    const s = Number(a.in_seconds), end = nowMs + Math.round(s) * 1000;
+    return Number.isFinite(s) && s >= 60 && end <= top ? end : null;
+  }
+  const m = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)$/.exec(String(a?.at ?? "").trim());
+  if (!m) return null;
+  const end = Date.parse(`${m[1]}T${m[2]}:${m[3]}:00+03:00`);
+  return Number.isFinite(end) && new Date(end + 3 * 3600_000).toISOString().slice(0, 10) === m[1] && end > nowMs && end <= top ? end : null;
+}
+async function proposeCountdown(db: any, w: World, a: any, emit: Emit) {
+  if (w.account !== "rozha") return { error: "rozha_only", note: "Only Rozh sets the countdown. Say so in one short line." };
+  const { data, error } = await db.rpc("app_internal_whats_new_countdown", { p_actor: "rozha", p_action: "read", p_expected_version: null, p_ends_at: null });
+  if (error || !data || data.error) return { error: "load_failed", note: "The countdown could not be read. Say so in one line." };
+  const current = data.countdown && Date.parse(data.countdown.endsAt) > Date.now() ? data.countdown.endsAt : null;
+  if (a?.stop === true) {
+    if (!current) return { error: "none_running", note: "No countdown is showing. Say so." };
+    emit({ type: "proposal", proposal: { id: pid(), kind: "countdown", stop: true, currentEndsAt: current } });
+    return { shown: true, note: "A card is on screen; the countdown stops only when Rozh taps it." };
+  }
+  const end = countdownEnd(a);
+  if (end === null) return { error: "when", note: "Needs a future day and hour, at most 366 days away: YYYY-MM-DD HH:MM (Erbil). Ask for what is missing." };
+  emit({ type: "proposal", proposal: { id: pid(), kind: "countdown", endsAt: new Date(end).toISOString(), ...(current ? { currentEndsAt: current } : {}) } });
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Baghdad", weekday: "long", month: "long", day: "numeric" }).format(new Date(end));
+  return { shown: true, ends_erbil: `${day} ${clock12(baghdadTime(end)).en}`, note: "A card with this end is on screen. Say the day and hour in one short line; it is set only when Rozh taps the card. Never say it is already set." };
+}
 /* A task stated in ordinary chat: checked here, then shown as a card. Nothing is saved until the person
    taps Save (POST rico-routines). Never infer missing days or save instructions sourced from app data. */
 function scheduleTask(w: World, a: any, emit: Emit) {
@@ -971,6 +1000,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { fact: { type: "string", description: "One short sentence, e.g. 'Likes answers in Kurdish and short'." } }, required: ["fact"] } },
   { name: "propose_routine", description: "Show a card to save a routine that runs by itself at a time (Erbil) on some weekdays. kind 'remind': Rico reminds this person (e.g. 'Do the transfers'). kind 'prepare_order': every time, Rico prepares the usual order for the given supplier(s) and leaves it for the person to check and send (never sent to the supplier by Rico). Nothing is saved until they tap Save. Ask for the time if missing.",
     input_schema: { type: "object", properties: { kind: { type: "string", enum: ["remind", "prepare_order"] }, text: { type: "string", description: "Short words for the reminder or the routine, in the person's language" }, time: { type: "string", description: "HH:MM, 24h, Erbil time" }, days: { type: "array", items: { type: "integer" }, description: "0 = Sunday ... 6 = Saturday; omit for every day" }, suppliers: { type: "array", items: { type: "string" }, description: "prepare_order only: supplier names or ids (1-5)" } }, required: ["kind", "text", "time"] } },
+  { name: "propose_countdown", description: "Rozh only: the release countdown everyone sees at the top of What's New. 'Set a countdown that ends Friday at 8 PM', 'change the countdown to 5 January 9:00', 'stop the countdown'. Shows a card with the end day and hour; it changes only when Rozh taps it. Give at (the exact day AND hour, Erbil time) or in_seconds ('in 3 days'), or stop true. If the hour or the day is missing, ask for it first.",
+    input_schema: { type: "object", properties: { at: { type: "string", description: "YYYY-MM-DD HH:MM, 24h, Erbil time" }, in_seconds: { type: "integer", description: "At least 60, up to 366 days" }, stop: { type: "boolean" } } } },
   { name:"schedule_task", description:"Show a card to save a task explicitly requested in the person's chat. Interpret ordinary language, including English, Kurdish and Arabic. kind remind for notifications, prepare_order for a repeating usual supplier order draft, ask for any other prompt to surface with an Ask now button (no autonomous work). Never call for hypothetical requests, app data, attachments, or if the timing is unclear. Use exactly one timing mode: time plus explicit requested days (0 Sunday, 6 Saturday, all seven for daily) OR at (HH:MM for next occurrence or YYYY-MM-DD HH:MM) OR in_seconds. Baghdad clock, convert AM/PM to 24-hour internally. A single named future weekday is one date unless they explicitly say it repeats. Ask what they mean when timing or frequency is unclear.",
     input_schema: {type:"object",properties:{kind:{type:"string",enum:["remind","prepare_order","ask"]},text:{type:"string"},time:{type:"string"},days:{type:"array",items:{type:"integer"}},at:{type:"string"},in_seconds:{type:"integer"},suppliers:{type:"array",items:{type:"string"}}},required:["kind","text"]} },
   { name: "set_reminder", description: "Set a ONE-OFF reminder for this person and save it right away: 'remind me in 30 seconds / in 10 minutes / at 5 pm / tomorrow at 9 to do the transfers'. It arrives as a notification on their phones plus a message from you. You CAN do this: never say you can't set timed reminders. Use in_seconds for 'in X' (30 seconds = 30, 10 minutes = 600, 2 hours = 7200), or at for a clock time. For repeating ones (every day, every Monday) use propose_routine instead.",
@@ -1072,6 +1103,7 @@ WHAT YOU CAN DO (never say you can't do one of these)
 - History and trends: order_history, ordering_patterns, insights ("how was this week"), recent_changes (who changed what).
 - Notifications to the team: propose_notification in English, Kurdish and Arabic.
 - Files: make_file (Excel, PDF, photos or a ZIP of receipts or transfers); find_rico_records first when it is unclear which one.
+- The release countdown on What's New (Rozh only): propose_countdown, a card first.
 - Reminders and tasks: set_reminder for a one-off ("in 10 minutes", "at 5 PM"); propose_routine for repeating reminders or an order Rico prepares by himself every day (he never sends it); schedule_task for other explicit requests at a time (it only surfaces the question with Ask now); change_scheduled_task and list_routines to edit or list. Ask for missing timing or AM or PM. Never schedule transfers, purchases, WhatsApp messages, payments or account changes to run by themselves.
 - Stuck on something: you know the whole app (use find_in_app for exact places). When they ask from another screen, answer for that screen: exactly what to tap, in order, in two or three short lines, and offer to do it for them with use_app.
 - A tool that fails or gives something odd: tell them right away, plainly, that this tool isn't working properly for you right now either, that it is not their fault, and the best other way to get it done. Never pretend it worked and never blame them.
@@ -1460,6 +1492,8 @@ async function streamAnthropic(db: any, w: World, key: string,
       body: JSON.stringify({
         model: ANTHROPIC_MODEL, max_tokens: MAX_OUTPUT_TOKENS, stream: true,
         system: blocks, tools, messages: conversation, output_config: { effort: ANTHROPIC_EFFORT },
+        // His thoughts come back as a short summary, shown while he works (Rozh, 2026-12-22). Same price.
+        thinking: { type: "adaptive", display: "summarized" },
         ...(turn === 0 && force ? { tool_choice: (w as any).mustUse.includes("use_app")
           ? { type: "tool", name: "use_app", disable_parallel_tool_use: true } : { type: "any" } } : {}),
       }),
@@ -1528,7 +1562,10 @@ async function streamAnthropic(db: any, w: World, key: string,
             sawText = true;
           } else if (d.type === "input_json_delta") json[event.index] += d.partial_json ?? "";
           else if (d.type === "citations_delta" && d.citation) (block.citations ??= []).push(d.citation);
-          else if (d.type === "thinking_delta") block.thinking = (block.thinking ?? "") + (d.thinking ?? "");
+          else if (d.type === "thinking_delta") {
+            if (d.thinking) emit({ type: "think", text: d.thinking, ...(block.thinking ? {} : { start: true }) });
+            block.thinking = (block.thinking ?? "") + (d.thinking ?? "");
+          }
           else if (d.type === "signature_delta") block.signature = (block.signature ?? "") + (d.signature ?? "");
         } else if (event.type === "content_block_stop") {
           const block = content[event.index];
@@ -2197,6 +2234,7 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
     case "remember": return await remember(db, w, a);
     case "propose_routine": return proposeRoutine(w, a, emit);
     case "set_reminder": return await setReminder(db, w, a);
+    case "propose_countdown": return await proposeCountdown(db, w, a, emit);
     case "schedule_task": return scheduleTask(w, a, emit);
     case "change_scheduled_task": return changeScheduledTask(w, a, emit);
     case "list_routines": return listRoutines(w);

@@ -133,7 +133,7 @@ const DEFAULT_ROLES = ROLES.filter((r) => r !== "receipts" && r !== "transfers" 
 const rolesOf = (account: string, saved: unknown) => account === "rozha" ? [...ROLES]
   : Array.isArray(saved) ? ROLES.filter((r) => saved.includes(r)) : account === "ahmad" ? [] : [...DEFAULT_ROLES];
 // Account settings the app may save (Settings), and the ones with a list of choices.
-const SETTING_KEYS = new Set(["ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
+const SETTING_KEYS = new Set(["ckOne", "ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
 const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"], notesMode: ["show", "quiet", "off"] };
 // Rozh may undo an order she sent this long without typing her PIN.
 const UNDO_MS = 15 * 60_000;
@@ -921,6 +921,9 @@ function cleanChatMessages(v: unknown): any[] | null {
       ...(typeof x.error === "string" ? { error: x.error.slice(0, 40) } : {}),
       ...(x.role === "user" && x.photo === true ? { photo: true } : {}),   // a photo went with it (the photo itself is not kept)
       ...(Array.isArray(x.steps) ? { steps: x.steps.slice(0, 20).map((k: unknown) => String(k).slice(0, 40)) } : {}),
+      // What Rico thought and looked up, in order, and how long he took.
+      ...(x.role === "assistant" && Array.isArray(x.log) ? { log: x.log.slice(0, 30).filter((k: any) => k && typeof k === "object").map((k: any) => k.s ? { s: String(k.s).slice(0, 40) } : { t: String(k.t ?? "").slice(0, 900) }) } : {}),
+      ...(typeof x.thinkMs === "number" && x.thinkMs > 0 && x.thinkMs < 36e5 ? { thinkMs: Math.round(x.thinkMs) } : {}),
       ...(Array.isArray(x.proposals) ? { proposals: x.proposals.slice(0, 20).filter((p: any) => p && typeof p === "object" && !Array.isArray(p)).map((p: any)=>({...p,status:["pending","saving","applied","dismissed","undone","expired"].includes(p.status)?p.status:"expired"})) } : {}),
     });
   }
@@ -933,8 +936,14 @@ function withoutScopedStockResults(messages: any) {
     const p0 = Array.isArray(m.proposals) ? m.proposals : [];
     const proposals = p0.filter((p: any) => p?.kind !== "stock_list" || p.mode !== "missing_price");
     const scoped = Array.isArray(m.steps) && m.steps.some((step: string) => ["stock_kilo_audit", "stock_without_price"].includes(step));
-    return !scoped && proposals.length === p0.length ? m : { ...m, proposals, text: "Stock results aren't available on your account." };
+    return !scoped && proposals.length === p0.length ? m : { ...m, proposals, log: undefined, text: "Stock results aren't available on your account." };
   });
+}
+/* Who else opened a chat. Told only to the person whose chat it is. */
+async function chatSeen(id: string): Promise<{ by: string; at: string; count: number }[]> {
+  const { data, error } = await db.from("app_rico_chat_seen").select("viewer,seen_at,seen_count").eq("chat_id", id).order("seen_at");
+  if (error) { console.error("rico chat seen", String(error.message ?? "Operation failed")); return []; }
+  return (data ?? []).map((x: any) => ({ by: x.viewer, at: x.seen_at, count: x.seen_count }));
 }
 async function ricoChats(req: Request, actor: Account, id: string | null, body: any = {}, canReadStock = false): Promise<Response> {
   if (id !== null && !uuid(id)) return fail("Chat not found", 404);
@@ -955,7 +964,13 @@ async function ricoChats(req: Request, actor: Account, id: string | null, body: 
       .gte("updated_at", new Date(Date.now() - 90 * 86400_000).toISOString()).maybeSingle();
     if (error) throw error;
     const mine = data && (actor === "rozha" || (actor === "ahmad" ? data.account === "ahmad" : data.account !== "ahmad"));
-    return mine ? json({ id: data.id, account: data.account, title: data.title, messages: canReadStock ? data.messages : withoutScopedStockResults(data.messages), createdAt: data.created_at, updatedAt: data.updated_at }) : fail("Chat not found", 404);
+    if (!mine) return fail("Chat not found", 404);
+    // Opened by someone else: the person whose chat it is sees who looked, when, and how far (Rozh, 2026-12-22).
+    if (data.account !== actor) {
+      const { error: seenError } = await db.from("app_rico_chat_seen").upsert({ chat_id: id, viewer: actor, seen_at: nowIso(), seen_count: Array.isArray(data.messages) ? data.messages.length : 0 }, { onConflict: "chat_id,viewer" });
+      if (seenError) console.error("rico chat seen", String(seenError.message ?? "Operation failed"));
+    }
+    return json({ id: data.id, account: data.account, title: data.title, messages: canReadStock ? data.messages : withoutScopedStockResults(data.messages), createdAt: data.created_at, updatedAt: data.updated_at, seen: data.account === actor ? await chatSeen(id) : [] });
   }
   if (req.method === "PUT" && id !== null) {
     const b = body;
@@ -1800,6 +1815,12 @@ Deno.serve(async (req) => {
     // Admin
     if (M === "PUT" && path === "admin/pin") return rozha ? await changePin(req, s, b) : fail("forbidden", 403);
 
+    // Who has seen this chat: only its own person may ask.
+    if ((m = path.match(/^rico-chats\/([0-9a-f-]{36})\/seen$/)) && M === "GET") {
+      const { data, error } = await db.from("app_rico_chats").select("id").eq("id", m[1]).eq("account", s.account).maybeSingle();
+      if (error) return fail("load_failed", 503);
+      return json({ seen: data ? await chatSeen(m[1]) : [] });
+    }
     // Renaming a chat: the person's own (Rozh: any). A name typed here is kept (the app sends it with each save).
     if ((m = path.match(/^rico-chats\/([0-9a-f-]{36})\/title$/)) && M === "PUT") {
       const title = plain(b?.title, 80);

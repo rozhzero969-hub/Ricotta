@@ -123,7 +123,7 @@ function formatIraqDateTime(value, options={}){
   if(Number.isNaN(date.getTime())) return '';
   return dateFormatter({
     timeZone: IRAQ_TIME_ZONE, hour12:true, ...options
-  }).format(date);
+  }).format(date).replace(' at ', state.lang === 'en' ? ' at ' : ' ');   // some browsers write the English word in a Kurdish date
 }
 /* Reminder values are stored as an Iraq wall-clock HH:MM value for the
    scheduler. Format that value with AM/PM without shifting its hour. */
@@ -180,7 +180,7 @@ const ltrPiece = s=>'\u2066' + s + '\u2069';
 /* Small, self-dismissing confirmation at the bottom of the screen -- used for
    successes, so they don't need an extra tap like a popup does. */
 let toastTimer = null;
-function toast(msg, kind='ok', {undo, ms} = {}){
+function toast(msg, kind='ok', {undo, undoLabel, ms} = {}){
   let el = document.getElementById('toast');
   if(!el){ el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); }
   el.className = 'toast ' + kind + (undo ? ' has-undo' : '');
@@ -189,7 +189,7 @@ function toast(msg, kind='ok', {undo, ms} = {}){
   const text = document.createElement('span'); text.textContent = msg; text.dir = 'auto'; el.appendChild(text);
   if(undo){
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'toast-undo'; b.textContent = t('undo');
+    b.type = 'button'; b.className = 'toast-undo'; b.textContent = undoLabel || t('undo');
     b.onclick = ()=>{ clearTimeout(toastTimer); el.classList.remove('show'); undo(); };
     el.appendChild(b);
   }
@@ -520,7 +520,7 @@ function liveChanged(kinds, reset){
   if(moved('draft')) syncSharedDraft();
   if(moved('devices')) checkCommands();
   if(moved('admin') && state.view === 'admin' && isRozha()) ['security','problems'].forEach(k=>adminFetch(k, true));
-  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } if(typeof messagesLoad === 'function') messagesLoad(); }
+  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } if(typeof messagesLoad === 'function') messagesLoad(); ricoSeenLoad(); }
   // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
@@ -601,10 +601,11 @@ function applyAccount(a){
 }
 /* Loads everything this account needs from the server in one request. */
 async function loadData(){
-  const r = await api('bootstrap');
+  const asked = Date.now(), r = await api('bootstrap');
   if(!r.ok || !r.data || !r.data.account) return false;
   lastLoadAt = Date.now();
   applyData(r.data);
+  instantOverlay('catalog', asked); instantOverlay('history', asked);
   syncMacReport(r.data.history);
   if(pendingMacWidget === 'report'){
     pendingMacWidget = null;
@@ -786,7 +787,7 @@ let loadedOk = false, lastLoadAt = 0, refreshBusy = false, refreshWaiting = fals
    down (every 2 minutes as a safety net while it is up). A popup, a picker or typing is never
    interrupted: the screen is redrawn after it. */
 const REFRESH_MS = 20000;
-const refreshBlocked = () => !!document.querySelector('#modalRoot .modal-overlay, .sel-sheet, .pad-sheet, .ctx-layer') || document.getElementById('langLayer')
+const refreshBlocked = () => !!document.querySelector('#modalRoot .modal-overlay:not(.closing), .sel-sheet:not(.out), .pad-sheet:not(.out), .ctx-layer') || document.getElementById('langLayer')
   || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 async function refreshData(force){
   if(refreshBusy){ if(force === 'live') refreshAgain = true; return; }
@@ -1224,6 +1225,15 @@ function macRailSync(){
 addEventListener('resize', ()=>macRailSync());
 if(lget('sideHidden')) document.documentElement.classList.add('side-hidden');
 document.addEventListener('click', e=>{ if(e.target.closest('[data-side-toggle]')) setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); });
+/* The Check window on Receipts and Transfers: the key opens it, the same key closes it (Rozh, 2026-12-22). */
+document.addEventListener('keydown', e=>{
+  if(e.repeat || e.isComposing || rrCombo_(e) !== rrKeyOf('check') || (state.view !== 'receipts' && state.view !== 'transfers') || document.querySelector('.modal-overlay:not(.closing)')) return;
+  const open = document.querySelector('.ck2:not(.out)'), button = document.getElementById(state.view === 'receipts' ? 'rrCheck' : 'tfCheck');
+  if(!open && (!button || button.disabled || document.querySelector('.sel-sheet:not(.out)'))) return;
+  e.preventDefault(); e.stopPropagation();
+  if(open) open.querySelector('[data-ck-min]').click();
+  else if(state.view === 'receipts') rrCheckOpen(rrFind(rr.id)); else tfCheckOpen(tfFind(tf.id));
+}, true);
 document.addEventListener('keydown', e=>{ if(!isPhoneLayout() && rrCombo_(e) === rrKeyOf('sidebar') && (e.metaKey || e.ctrlKey || e.altKey || !e.target.closest?.('input, textarea, select, [contenteditable]'))){ e.preventDefault(); setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); } });
 function setMoreOpen(open){
   const nav=document.querySelector('.bottomnav'),button=document.getElementById('navMoreBtn');
@@ -2008,7 +2018,7 @@ function pagePeek(view, content){
 }
 (function initPageSwipe(){
   let g = null;
-  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('.order-quick-actions,input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,.rc-stack,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
+  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('.order-quick-actions,input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
   const dropPeek = s=>{ s.peek?.layer.remove(); s.peek = null; };
   // A row that scrolls sideways (the Recipes category pills, any carousel) keeps its own swipe: the
   // page doesn't go to the next tab from inside it (Rozh's video, 2026-12-07).
@@ -3008,7 +3018,7 @@ function attachLoginEvents(){
 /* Physical keyboards (computers, tablets with a keyboard) type the PIN; the hidden field stays empty. */
 document.addEventListener('keydown', e=>{
   if(state.account || e.ctrlKey || e.metaKey || e.altKey) return;
-  if(document.querySelector('#modalRoot .modal-overlay') || document.getElementById('langLayer')) return;
+  if(document.querySelector('#modalRoot .modal-overlay:not(.closing)') || document.getElementById('langLayer')) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : ({Backspace:'back', Escape:'clear'})[e.key];
   if(!k || !document.querySelector('.pin-boxes')) return;
   e.preventDefault();
@@ -3805,11 +3815,7 @@ async function editItemNote(id){
   const before = i.note || '';
   const next = {note:String(note).trim().slice(0, 120)};
   if(next.note === before) return;
-  const saved = await saveChanges('items', i.id, next);
-  if(saved !== true){ await showAlert(saveError(saved)); return; }
-  Object.assign(i, next);
-  logActivity({action:'edit', type:'item', name:i.name, fields:[{k:'note', from:before, to:next.note}]});
-  refreshOrderResults();
+  instantEdit('items', i.id, next, {log:{action:'edit', type:'item', name:i.name, fields:[{k:'note', from:before, to:next.note}]}});
   toast(t('savedMsg')(i.name));
 }
 
@@ -4356,32 +4362,86 @@ function resetReminderFields(){
   box.querySelectorAll('.day-chip').forEach(b=>b.classList.add('on'));
 }
 
+/* ============ Shown at once, saved behind ============
+   The server is a trip abroad and back for every request, so what a person does shows on the tap and is
+   sent behind it (Rozh, 2026-12-22). change() makes the change on this device and can run again: a list
+   that was asked for before the server had the change has it laid over it (instantOverlay). back() undoes
+   it when the server says no, with a message and Try again. Jobs with the same scope go one after another. */
+const instantJobs = new Set();
+const instantChain = new Map();
+const instantBusy = scope=>[...instantJobs].some(j=>j.scope === scope && !j.doneAt);
+const instantSettled = scope=>instantChain.get(scope) || Promise.resolve();
+function instantOverlay(scope, askedAt){
+  for(const j of instantJobs) if(j.scope === scope && j.account === state.account && (!j.doneAt || j.doneAt >= askedAt)) j.change();
+}
+function instantly(scope, {change, send, back, done, message, draw = render}){
+  const job = {scope, change, account:state.account, token:apiSession()?.token, doneAt:0};
+  instantJobs.add(job); change(); draw();
+  const run = (instantChain.get(scope) || Promise.resolve()).then(async()=>{
+    const mine = ()=>state.account === job.account && apiSession()?.token === job.token;
+    if(!mine()){ instantJobs.delete(job); return {ok:false, stale:true}; }
+    let r;
+    try{ r = await send(); }catch(e){ console.error('Saving failed', e); r = {ok:false, status:0, data:null}; }
+    if(!mine() || r.stale){ instantJobs.delete(job); return {...r, ok:false, stale:true}; }
+    if(r.ok){
+      job.doneAt = Date.now(); setTimeout(()=>instantJobs.delete(job), 60000);
+      done?.(r);
+      return r;
+    }
+    instantJobs.delete(job); back(r); draw();
+    const text = message?.(r);
+    if(text !== null) toast(text || t('saveFailed'), 'error', text ? {ms:8000} : {ms:8000, undoLabel:t('retry'), undo:()=>instantly(scope, {change, send, back, done, message, draw})});
+    return r;
+  });
+  const held = run.catch(()=>{});
+  instantChain.set(scope, held);
+  held.then(()=>{ if(instantChain.get(scope) === held) instantChain.delete(scope); });
+  return run;
+}
+/* Takes one row out of a list and can put it back in its place. list() finds the list again each time. */
+function instantRemove(list, id){
+  const at = (list() || []).findIndex(x=>x.id === id), row = at < 0 ? null : list()[at];
+  return {out:()=>{ const l = list(), i = l ? l.findIndex(x=>x.id === id) : -1; if(i >= 0) l.splice(i, 1); },
+    back:()=>{ const l = list(); if(row && l && !l.some(x=>x.id === id)) l.splice(Math.min(at, l.length), 0, row); }};
+}
+/* An edit (only what changed), or a new row, of a supplier, item or unit. */
+function instantEdit(table, id, changes, {log, whole} = {}){
+  const find = ()=>state[table].find(x=>x.id === id), row = find(), before = {};
+  for(const k of Object.keys(changes)) before[k] = row?.[k];
+  return instantly('catalog', {
+    change:()=>{ const x = find(); if(x) Object.assign(x, changes); },
+    send:()=>api(`${table}/${encodeURIComponent(id)}`, {method:'PUT', instant:true, body:whole ? {id, ...changes} : {...changes, only:Object.keys(changes)}}),
+    back:r=>{ const x = find(); if(x) Object.assign(x, before); if(r.data?.error === 'gone') refreshData(true); },
+    message:r=>r.data?.error === 'gone' ? t('deletedElsewhere') : '',
+    done:()=>{ if(log) logActivity(log); }});
+}
+function instantAdd(table, row, log){
+  return instantly('catalog', {
+    change:()=>{ if(!state[table].some(x=>x.id === row.id)) state[table].push(row); },
+    send:()=>api(`${table}/${encodeURIComponent(row.id)}`, {method:'PUT', instant:true, body:row}),
+    back:()=>{ state[table] = state[table].filter(x=>x.id !== row.id); },
+    done:()=>logActivity(log)});
+}
+
 /* ============ Saving one record ============ */
 async function saveRecord(table, rec){
   return (await api(`${table}/${encodeURIComponent(rec.id)}`, {method:'PUT', body:rec})).ok;
 }
-/* An edit sends only what the person changed: the server leaves every other field as it is, so a form
-   that was open while another phone saved a newer note, number or reminder never puts the old one back. */
-async function saveChanges(table, id, changes){
-  const r = await api(`${table}/${encodeURIComponent(id)}`, {method:'PUT', body:{...changes, only:Object.keys(changes)}});
-  if(r.data?.error === 'gone') refreshData(true);   // deleted on another phone: the list catches up
-  return r.ok ? true : r.data?.error === 'gone' ? 'gone' : false;
-}
-const saveError = result=>t(result === 'gone' ? 'deletedElsewhere' : 'saveFailed');
-async function deleteRecord(table, id){
-  return (await api(`${table}/${encodeURIComponent(id)}`, {method:'DELETE'})).ok;
-}
+/* An edit sends only what the person changed (instantEdit, above): the server leaves every other field as
+   it is, so a form that was open while another phone saved a newer note, number or reminder never puts
+   the old one back. */
 
 /* ============ Suppliers ============ */
+/* Items, Suppliers and Units have the same head (Rozh, 2026-12-22): search with one green Add beside it,
+   then a quiet line with the count at the start and the small tools at the end. */
+const manageHead = (addId, addLabel)=>`<div class="list-toolbar">${renderCatalogSearch()}${canDo('catalog') ? `<button class="btn btn-primary add-btn list-add" id="${addId}" aria-label="${esc(addLabel)}" title="${esc(addLabel)}">${ICON_PLUS}<span>${esc(addLabel)}</span></button>` : ''}</div>`;
+const manageTool = (attr, icon, label)=>`<button type="button" class="btn btn-ghost manage-link-btn" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${icon}<span>${esc(label)}</span></button>`;
+const manageRecordTool = what=>canOpen('record') ? manageTool(`data-gorecord="${what}"`, NAV_ICONS.record, t('record')) : '';
+const manageLine = (start, tools)=>`<div class="manage-sub">${start}<span class="manage-sub-tools">${tools}</span></div>${canDo('catalog') ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}`;
 function renderSuppliers(){
-  const edit = canDo('catalog');
-  return `
-    <div class="action-row">
-      ${edit ? `<button class="btn btn-primary add-btn" id="supAddBtn">${ICON_PLUS} ${t('addSupplier')}</button>` : ''}
-      ${canDo('exports') ? `<button class="btn btn-ghost" data-export="suppliers">${ICON_SHEET} ${esc(t('exportBtn'))}</button>` : ''}
-      ${canOpen('record') ? `<button class="btn btn-ghost" data-gorecord="supplier">${NAV_ICONS.record} ${t('record')}</button>` : ''}
-    </div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    ${renderCatalogSearch()}<div class="section-title">${t('suppliers')} (${state.suppliers.length})</div><div id="suppliersTable">${renderDataTable('suppliers')}</div>${renderStableSuppliers()}`;
+  return `${manageHead('supAddBtn', t('addSupplier'))}
+    ${manageLine(`<h2 class="manage-count">${esc(t('supplierCount')(state.suppliers.length))}</h2>`, (canDo('exports') ? manageTool('data-export="suppliers"', ICON_SHEET, t('exportBtn')) : '') + manageRecordTool('supplier'))}
+    <div id="suppliersTable">${renderDataTable('suppliers')}</div>`;
 }
 function openSupplierModal(id){
   if(offlineBlocked()) return;   // the catalog is shared: its edits need the server
@@ -4426,15 +4486,10 @@ function openSupplierModal(id){
         // updatedAt tells the server when the reminder was last changed, so a time that
         // has already passed today starts tomorrow instead of firing the moment you save.
         if(oldCode !== newCode) changes.reminder = rem.on ? {...newRem, updatedAt: now} : {...(o.reminder||{}), enabled:false, updatedAt: now};
-        const saved = await saveChanges('suppliers', s.id, changes);
-        if(saved !== true) return {error: saveError(saved)};
-        Object.assign(s, changes);
-        logActivity({action:'edit', type:'supplier', name, fields});
+        instantEdit('suppliers', s.id, changes, {log:{action:'edit', type:'supplier', name, fields}});
       } else {
         const next = {id:'s'+outboxJobId(), name, phone, reminder: rem.on ? {...newRem, updatedAt: now} : null, buys};
-        if(!(await saveRecord('suppliers', next))) return {error: t('saveFailed')};
-        state.suppliers.push(next);
-        logActivity({action:'add', type:'supplier', name,
+        instantAdd('suppliers', next, {action:'add', type:'supplier', name,
           fields:[{k:'name', to:name}].concat(phone ? [{k:'phone', to:phone}] : [])
                  .concat(rem.on ? [{k:'reminder', to:newCode}] : []).concat(buys !== 'food' ? [{k:'buys', to:buys}] : [])});
       }
@@ -4469,7 +4524,6 @@ function attachSupplierEvents(){
   const add = document.getElementById('supAddBtn');
   if(add) add.onclick = ()=> openSupplierModal(null);
   attachDataTable('suppliers', document.getElementById('suppliersTable'));
-  if(typeof attachStableSuppliers === 'function') attachStableSuppliers();
 }
 async function testSupplierReminder(id){
   const sup = state.suppliers.find(s=>s.id===id);
@@ -4483,14 +4537,14 @@ async function deleteSupplier(id){
   if(!sup) return;
   if(!(await showConfirm(`<b>${esc(sup.name)}</b><br>${t('confirmDeleteSupplier')}`))) return;
   // The database unassigns that supplier's items by itself.
-  if(!(await deleteRecord('suppliers', id))){ await showAlert(t('saveFailed')); return; }
-  const unassigned = state.items.filter(i=>i.supplierId===id).length;
-  state.suppliers = state.suppliers.filter(s=>s.id!==id);
-  state.items.forEach(i=>{ if(i.supplierId===id) i.supplierId=null; });
+  const row = instantRemove(()=>state.suppliers, id), his = new Set(state.items.filter(i=>i.supplierId===id).map(i=>i.id));
   if(state.itemFormSupplierId === id) state.itemFormSupplierId = null;
-  logActivity({action:'delete', type:'supplier', name:sup.name, unassigned,
-    fields:[{k:'name', from:sup.name}].concat(sup.phone ? [{k:'phone', from:sup.phone}] : [])});
-  render();
+  instantly('catalog', {
+    change:()=>{ row.out(); state.items.forEach(i=>{ if(i.supplierId===id) i.supplierId=null; }); },
+    send:()=>api(`suppliers/${encodeURIComponent(id)}`, {method:'DELETE', instant:true}),
+    back:()=>{ row.back(); state.items.forEach(i=>{ if(his.has(i.id) && !i.supplierId) i.supplierId=id; }); },
+    done:()=>logActivity({action:'delete', type:'supplier', name:sup.name, unassigned:his.size,
+      fields:[{k:'name', from:sup.name}].concat(sup.phone ? [{k:'phone', from:sup.phone}] : [])})});
   toast(t('deletedMsg')(sup.name));
 }
 
@@ -4512,9 +4566,9 @@ function renderItemsAdmin(){
   const tools = `${edit ? `<button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
       ${more.length === 1 && more[0] === 'export' ? `<button class="btn btn-ghost" data-export="items">${ICON_SHEET}<span>${esc(t('exportBtn'))}</span></button>`
         : more.length ? `<button class="icon-btn list-tool-btn manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}`;
-  return `<div class="list-toolbar">${renderCatalogSearch()}${edit ? `<button class="btn btn-primary add-btn list-add" id="itemAddBtn" aria-label="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}" title="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>` : ''}</div>
-    <div class="manage-sub">${sw}<span class="manage-sub-tools">${tools}</span></div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    <div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
+  return `${manageHead('itemAddBtn', t(exp ? 'addExpenseItem' : 'addItem'))}
+    ${manageLine(sw || `<h2 class="manage-count">${esc(t('itemCount')(shown.length))}</h2>`, tools)}
+    <div id="itemsAdminList">${renderDataTable('items')}</div>`;
 }
 /* More, in Manage, Items: Import from Excel / CSV and Export, in a small sheet. */
 function openItemsMore(){
@@ -4726,19 +4780,15 @@ function openItemModal(id, opts = {}){
           if(aliases.join('\n') !== (o.aliases || []).join('\n')) changes.aliases = aliases;
           if(available !== (o.available !== false)) changes.available = available;
           if(kind !== itemKind(o)) changes.kind = kind;
-          const saved = await saveChanges('items', i.id, changes);
-          if(saved !== true) return {error: saveError(saved)};
-          Object.assign(i, changes);if(changes.available === false){delete state.cart[i.id];persistCartDraft();}
-          logActivity({action:'edit', type:'item', name, fields});
+          instantEdit('items', i.id, changes, {log:{action:'edit', type:'item', name, fields}});
+          if(changes.available === false){delete state.cart[i.id];persistCartDraft();}
         }
       } else {
         const supplierItems=state.items.filter(i=>i.supplierId===supplierId);
         const maxSort=supplierItems.reduce((max,i)=>Number.isInteger(i.sortOrder)?Math.max(max,i.sortOrder):max,-1);
         const next = {id:'i'+outboxJobId(), name, kind, unit, supplierId, note, aliases, available, sortOrder:maxSort>=0?maxSort+1:null};
-        if(!(await saveRecord('items', next))) return {error: t('saveFailed')};
-        state.items.push(next);
         state.itemFormSupplierId = supplierId; // keep it locked in for the next item
-        logActivity({action:'add', type:'item', name, fields:[
+        instantAdd('items', next, {action:'add', type:'item', name, fields:[
           {k:'name', to:name}, {k:'unit', to:unitEn(unit)}, {k:'supplier', to:newSupName}
         ].concat(kind === 'expense' ? [{k:'kind', to:kind}] : [])});
       }
@@ -5114,27 +5164,31 @@ async function deleteItemWithUndo(id){
   if(!item) return;
   if(!(await showConfirm(`<b>${esc(item.name)}</b><br>${esc(t('confirmDeleteItem'))}`)) || account !== state.account) return;
   const qty = state.cart[id] || 0;
-  const r = await api(`items/${encodeURIComponent(id)}`, {method:'DELETE'});
-  if(account !== state.account) return;
-  if(!r.ok || !r.data?.undoId){ await showAlert(t('saveFailed')); return; }
   const supName = item.supplierId ? (state.suppliers.find(s=>s.id===item.supplierId)?.name || '') : '';
-  state.items = state.items.filter(i=>i.id!==id);
-  delete state.cart[id];
+  const row = instantRemove(()=>state.items, id);
+  let gone = true;   // Undo puts it back on the screen at once, so a later list may show it again
+  const deleting = instantly('catalog', {
+    change:()=>{ if(gone){ row.out(); delete state.cart[id]; } },
+    send:async()=>{ const r = await api(`items/${encodeURIComponent(id)}`, {method:'DELETE', instant:true}); return r.ok && !r.data?.undoId ? {...r, ok:false} : r; },
+    back:()=>{ row.back(); if(qty && !state.cart[id]) state.cart[id] = qty; persistCartDraft(); },
+    done:()=>logActivity({action:'delete', type:'item', name:item.name, fields:[
+      {k:'name', from:item.name}, {k:'unit', from:unitEn(item.unit)}, {k:'supplier', from:supName}
+    ]})});
   persistCartDraft();
-  logActivity({action:'delete', type:'item', name:item.name, fields:[
-    {k:'name', from:item.name}, {k:'unit', from:unitEn(item.unit)}, {k:'supplier', from:supName}
-  ]});
-  render();
   let restoring = false;
   toast(t('itemDeleted')(item.name), 'ok', {ms:8000, undo:async()=>{
     if(restoring || account !== state.account) return;
-    restoring = true;
+    restoring = true; gone = false;
+    row.back(); if(qty && !state.cart[id]) state.cart[id] = qty;
+    render(); toast(t('itemRestored'));
+    const r = await deleting;
+    if(!r.ok || account !== state.account) return;   // it was never deleted
     const back = await api('items/restore', {method:'POST', body:{undoId:r.data.undoId}});
     if(account !== state.account) return;
-    if(!back.ok){ await showAlert(t('undoExpired')); return; }
+    if(!back.ok){ gone = true; row.out(); delete state.cart[id]; persistCartDraft(); render(); await showAlert(t('undoExpired')); return; }
     if(await loadData()){
       if(qty && !state.cart[id]) state.cart[id] = qty;
-      persistCartDraft(); render(); toast(t('itemRestored'));
+      persistCartDraft(); render();
     }
   }});
 }
@@ -5163,12 +5217,8 @@ function renderUnits(){
       ${canDo('catalog') ? `<button data-editunit="${esc(u.id)}" aria-label="${esc(t('editUnit'))}">${ICON_EDIT}</button>
       <button class="danger" data-delunit="${esc(u.id)}" aria-label="${esc(t('delete'))}">${ICON_DELETE}</button>` : ''}
     </span>`).join('');
-  return `
-    <div class="action-row">
-      ${canDo('catalog') ? `<button class="btn btn-primary add-btn" id="unitAddBtn">${ICON_PLUS} ${esc(t('addUnit'))}</button>` : ''}
-      ${canOpen('record') ? `<button class="btn btn-ghost" data-gorecord="unit">${NAV_ICONS.record} ${esc(t('record'))}</button>` : ''}
-    </div>
-    ${renderCatalogSearch()}<div class="section-title">${esc(t('units'))} (${state.units.length})</div>
+  return `${manageHead('unitAddBtn', t('addUnit'))}
+    ${manageLine(`<h2 class="manage-count">${esc(t('unitCount')(state.units.length))}</h2>`, manageRecordTool('unit'))}
     ${chips ? `<div class="unit-grid">${chips}</div>` : emptyState(t('noUnitsYet'))}`;
 }
 function openUnitModal(unit){
@@ -5186,14 +5236,10 @@ function openUnitModal(unit){
       if(unit){
         const fields = diffFields([['name',unit.en,name]]);
         if(!fields.length) return {};
-        if(!(await saveRecord('units',{id:unit.id, en:name, ku:null, ar:null}))) return {error:t('saveFailed')};
-        Object.assign(unit,{en:name, ku:null, ar:null});
-        logActivity({action:'edit',type:'unit',name,fields});
+        instantEdit('units', unit.id, {en:name, ku:null, ar:null}, {whole:true, log:{action:'edit',type:'unit',name,fields}});
       }else{
         const next = {id:'u'+outboxJobId(), en:name, ku:null, ar:null};
-        if(!(await saveRecord('units', next))) return {error:t('saveFailed')};
-        state.units.push(next);
-        logActivity({action:'add', type:'unit', name, fields:[{k:'name', to:name}]});
+        instantAdd('units', next, {action:'add', type:'unit', name, fields:[{k:'name', to:name}]});
       }
       render();
       if(again) return {keepOpen:true, message:t('savedMsg')(name)};
@@ -5213,11 +5259,12 @@ function attachUnitEvents(){
     const unit = state.units.find(u=>u.id===b.dataset.delunit);
     if(!unit) return;
     if(!(await showConfirm(`<b>${esc(unitName(unit))}</b><br>${esc(t('confirmDeleteUnit'))}`))) return;
-    if(!(await deleteRecord('units', unit.id))){ await showAlert(esc(t('saveFailed'))); return; }
-    state.units = state.units.filter(u=>u.id!==unit.id);
-    state.items.forEach(i=>{ if(i.unit===unit.id) i.unit=null; });
-    logActivity({action:'delete', type:'unit', name:unit.en, fields:[{k:'name', from:unit.en}]});
-    render();
+    const row = instantRemove(()=>state.units, unit.id), its = new Set(state.items.filter(i=>i.unit===unit.id).map(i=>i.id));
+    instantly('catalog', {
+      change:()=>{ row.out(); state.items.forEach(i=>{ if(i.unit===unit.id) i.unit=null; }); },
+      send:()=>api(`units/${encodeURIComponent(unit.id)}`, {method:'DELETE', instant:true}),
+      back:()=>{ row.back(); state.items.forEach(i=>{ if(its.has(i.id) && !i.unit) i.unit=unit.id; }); },
+      done:()=>logActivity({action:'delete', type:'unit', name:unit.en, fields:[{k:'name', from:unit.en}]})});
   });
 }
 
@@ -5268,7 +5315,7 @@ function versionCmp(a, b){
 }
 function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${typeof renderStableSettings === 'function' ? renderStableSettings() : ''}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){
@@ -5383,6 +5430,7 @@ function attachSettingsEvents(){
   attachFeatureSettings();
   addSettingHelpButtons(document.getElementById('mainContent') || document);
   document.getElementById('settingsSignOut').onclick = ()=>doLogout();
+  document.getElementById('stablePricesBtn')?.addEventListener('click', openStablePrices);
   document.getElementById('reportProblemBtn').onclick = openReportProblem;
   document.getElementById('shortcutsBtn').onclick = openShortcuts;
   const phoneBtn = document.getElementById('phoneLinkBtn');
@@ -5486,7 +5534,7 @@ boot();
     const h1 = document.querySelector('#app .page-heading h1');
     if(!el){ el = document.createElement('button'); el.type = 'button'; el.className = 'lg-title'; el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
       el.onclick = ()=>scrollBox().scrollTo({top:0, behavior:reducedMotion() ? 'auto' : 'smooth'}); document.body.appendChild(el); }
-    const busy = document.querySelector('.sel-sheet:not(.out), .modal-overlay, #reportFull, .rico-ghost');
+    const busy = document.querySelector('.sel-sheet:not(.out), .modal-overlay:not(.closing), #reportFull, .rico-ghost');
     if(!h1 || busy || state.view === 'assistant'){ el.classList.remove('on'); return; }
     const r = h1.getBoundingClientRect();
     if(r.bottom >= 20){ el.classList.remove('on'); return; }

@@ -72,19 +72,19 @@ async function run(){
         assert.ok(m.off <= 2, `${name} receipt: Total is ${m.off.toFixed(1)}px off the middle of its ${m.height}px pill`);
         await page.locator('.rr-edit:not(.tf-edit) .rr-sum').screenshot({path:path.join(shots, `receipt-${name}.png`), animations:'disabled'});
         // Rozh, 2026-12-16: the bar stays in its place, the four pills sit in one row with one even gap,
-        // there is no Check button, and the Total opens the Check window once there is an item.
+        // there is no Check button (Draft and Cancel are in the Send button's arrow since 2026-12-22), and the Total opens the Check window once there is an item.
         assert.equal(await page.locator('#rrCheck').isDisabled(), true, `${name}: Check opens with no items`);
         await page.evaluate(()=>{ const r = rrFind(rr.id); r.lines = [{item:'Lettuce', qty:2, unit:'kg', cost:1000}]; render(); });
         const bar = await page.evaluate(()=>{
           const s = document.querySelector('.rr-edit:not(.tf-edit) .rr-sum');
-          const k = [...s.querySelectorAll('.rr-sum-total,.rr-cancel,.rr-keep,.btn-primary')].map(e=>e.getBoundingClientRect());
+          const k = [...s.querySelectorAll('.rr-sum-total,.sb')].map(e=>e.getBoundingClientRect());
           // Rozh, 2026-12-17: one row when it fits; otherwise the Total sits above the three actions, both rows on one edge.
           const rows = new Set(k.map(r=>Math.round(r.top))).size, acts = rows === 1 ? k : k.slice(1);
           const rtl = document.documentElement.dir === 'rtl', edge = r=>Math.round(rtl ? r.right : r.left);
           return {pos:getComputedStyle(s).position, rows:rows <= 2, oneEdge:rows === 1 || edge(k[0]) === edge(k[1]),
-            gaps:[...new Set(acts.slice(1).map((r, i)=>Math.round(rtl ? acts[i].left - r.right : r.left - acts[i].right)))], old:document.querySelectorAll('.rr-check-btn').length};
+            buttons:s.querySelectorAll('.sb').length, gaps:[...new Set(acts.slice(1).map((r, i)=>Math.round(rtl ? acts[i].left - r.right : r.left - acts[i].right)))], old:document.querySelectorAll('.rr-check-btn').length};
         });
-        assert.deepEqual(bar, {pos:'static', rows:true, oneEdge:true, gaps:[10], old:0}, `${name} receipt bar: ${JSON.stringify(bar)}`);
+        assert.deepEqual(bar, {pos:'static', rows:true, oneEdge:true, buttons:1, gaps:bar.gaps.length ? [10] : [], old:0}, `${name} receipt bar: ${JSON.stringify(bar)}`);
         await page.locator('#rrCheck').click();
         await page.locator('.ck2').waitFor();
         await page.keyboard.press('Escape');

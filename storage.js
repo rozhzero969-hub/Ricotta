@@ -104,7 +104,13 @@ const appVersionHeader = () => typeof APP_VERSION === 'string' ? {'x-app-version
 /* A read that meets a short server hiccup (503) is tried once more before anyone hears about it. */
 async function api(path, opts = {}){
   const read = (opts.method || 'GET') === 'GET';
-  const session = read ? apiSession() : null;
+  const session = apiSession();
+  // Anything sent waits for a list change that is still on its way (instantly() in app.js), so an order
+  // never names an item the server hasn't heard of yet.
+  if(!read && !opts.instant && !opts.keepalive && typeof instantBusy === 'function' && instantBusy('catalog')){
+    await instantSettled('catalog');
+    if(!apiPathIsPublic(path) && (!apiSessionMatches(session) || !apiAccountMatchesUi(session))) return staleApiReply();
+  }
   const first = await apiOnce(path, {...opts, retrying:read});
   if(!read || first.status !== 503 || opts.signal?.aborted) return first;
   await new Promise(resolve=>setTimeout(resolve, 700));

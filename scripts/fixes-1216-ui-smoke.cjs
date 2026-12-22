@@ -152,7 +152,7 @@ async function run(){
         await page.locator('.tf-edit .rr-sum').waitFor();
         await page.waitForTimeout(700);
         await screen('transfer-form');
-        await page.locator('#tfDiscard').click();
+        await page.locator('#tfSendSplit .sb-more').click(); await page.locator('.sb-menu .danger').click();
         await page.locator('.modal-box').waitFor();
         await page.waitForTimeout(400);
         await screen('transfer-delete-ask');
