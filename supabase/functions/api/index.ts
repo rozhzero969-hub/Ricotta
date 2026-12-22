@@ -970,7 +970,7 @@ async function ricoChats(req: Request, actor: Account, id: string | null, body: 
       const { error: seenError } = await db.from("app_rico_chat_seen").upsert({ chat_id: id, viewer: actor, seen_at: nowIso(), seen_count: Array.isArray(data.messages) ? data.messages.length : 0 }, { onConflict: "chat_id,viewer" });
       if (seenError) console.error("rico chat seen", String(seenError.message ?? "Operation failed"));
     }
-    return json({ id: data.id, account: data.account, title: data.title, messages: canReadStock ? data.messages : withoutScopedStockResults(data.messages), createdAt: data.created_at, updatedAt: data.updated_at, seen: data.account === actor ? await chatSeen(id) : [] });
+    return json({ id: data.id, account: data.account, title: data.title, messages: canReadStock ? data.messages : withoutScopedStockResults(data.messages), createdAt: data.created_at, updatedAt: data.updated_at, seen: data.account === actor ? await chatSeen(data.id) : [] });
   }
   if (req.method === "PUT" && id !== null) {
     const b = body;
