@@ -33,7 +33,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  // Days already stored with a 0 are repaired from the invoices still kept (the migration run again).
  await db.exec("delete from app_rr_invoices where id='real0'; delete from app_rr_price_days where supplier='Bakery'");
  await db.exec(`insert into app_rr_price_days values('Bakery','Bun','piece','IQD',current_date,0,0),('Bakery','Bun','piece','IQD',current_date-10,0,400),('Bakery','Bun','piece','IQD',current_date-20,400,400)`);
- await db.exec(fs.readFileSync('supabase/migrations/20261221120000_stable_prices_skip_blank_lines.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261222200000_stable_prices_skip_blank_lines.sql','utf8'));
  assert.deepEqual((await q("select (current_date-day)::int ago, low::float, high::float from app_rr_price_days where supplier='Bakery' order by day desc")).map(r=>[r.ago,r.low,r.high]),[[10,400,400],[20,400,400]],'a 0 day is dropped or rebuilt from its invoice');
  assert.deepEqual((await stable()).Bakery,{prices:[['Bun','piece','IQD',400,day(10)]]});
  await db.exec("delete from app_rr_invoices where supplier_name='Bakery'; delete from app_rr_price_days where supplier='Bakery'");
