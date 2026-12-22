@@ -32,7 +32,7 @@ const state = {
   cart: {},              // itemId -> qty
   search: '',
   orderTab: 'all',        // 'all' | supplierId | '__none'
-  orderKind: 'food',      // the Order screen's tab: 'food' or 'expense' (pull down to switch)
+  orderKind: 'food',      // the Order screen's tab: 'food' or 'expense' (kept until the person switches it)
   manageKind: lget('manageKind') === 'expense' ? 'expense' : 'food',   // Manage, Items: food or expense items
   expensesReady: false,  // the server saves suppliers' food/expenses and items' kind
   itemFormSupplierId: null, // supplier "locked in" for the add-item form
@@ -123,7 +123,7 @@ function formatIraqDateTime(value, options={}){
   if(Number.isNaN(date.getTime())) return '';
   return dateFormatter({
     timeZone: IRAQ_TIME_ZONE, hour12:true, ...options
-  }).format(date);
+  }).format(date).replace(' at ', state.lang === 'en' ? ' at ' : ' ');   // some browsers write the English word in a Kurdish date
 }
 /* Reminder values are stored as an Iraq wall-clock HH:MM value for the
    scheduler. Format that value with AM/PM without shifting its hour. */
@@ -180,7 +180,7 @@ const ltrPiece = s=>'\u2066' + s + '\u2069';
 /* Small, self-dismissing confirmation at the bottom of the screen -- used for
    successes, so they don't need an extra tap like a popup does. */
 let toastTimer = null;
-function toast(msg, kind='ok', {undo, ms} = {}){
+function toast(msg, kind='ok', {undo, undoLabel, ms} = {}){
   let el = document.getElementById('toast');
   if(!el){ el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); }
   el.className = 'toast ' + kind + (undo ? ' has-undo' : '');
@@ -189,7 +189,7 @@ function toast(msg, kind='ok', {undo, ms} = {}){
   const text = document.createElement('span'); text.textContent = msg; text.dir = 'auto'; el.appendChild(text);
   if(undo){
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'toast-undo'; b.textContent = t('undo');
+    b.type = 'button'; b.className = 'toast-undo'; b.textContent = undoLabel || t('undo');
     b.onclick = ()=>{ clearTimeout(toastTimer); el.classList.remove('show'); undo(); };
     el.appendChild(b);
   }
@@ -460,19 +460,10 @@ setInterval(()=>{
   heartbeat();
   if(state.account && ['receipts','transfers'].includes(state.view) && document.querySelector('[data-rr-slow]')) rrCheckNetwork();
 }, HEARTBEAT_MS);
-/* The Order screen opens on Food, 2026-12-11 (Rozh): a phone keeps the app in memory, so reopening it
-   used to land back on Expenses. Back after more than 30 seconds away it starts on Food again, unless an
-   order is still being sent (a quick trip to WhatsApp keeps the tab). A fresh load starts on Food anyway. */
-let hiddenAt = 0;
-function backToFoodAfterAway(){
-  if(state.orderKind !== 'expense' || !hiddenAt || Date.now() - hiddenAt < 30000 || state.queue) return;
-  state.orderKind = 'food'; state.orderTab = 'all';
-  if(state.view === 'order') render();
-}
 document.addEventListener('visibilitychange', ()=>{
   // Back from WhatsApp: an order whose suppliers are all sent is saved now if it wasn't yet.
-  if(isVisible() && state.account){ backToFoodAfterAway(); hiddenAt = 0; checkCommands(); heartbeat(); maybeFinishQueue(); liveStart(); }
-  else { if(!isVisible()) hiddenAt = hiddenAt || Date.now(); liveStop(); }
+  if(isVisible() && state.account){ checkCommands(); heartbeat(); maybeFinishQueue(); liveStart(); }
+  else liveStop();
 });
 
 /* ============ Live changes ============
@@ -520,7 +511,7 @@ function liveChanged(kinds, reset){
   if(moved('draft')) syncSharedDraft();
   if(moved('devices')) checkCommands();
   if(moved('admin') && state.view === 'admin' && isRozha()) ['security','problems'].forEach(k=>adminFetch(k, true));
-  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } if(typeof messagesLoad === 'function') messagesLoad(); }
+  if(moved('inbox')){ ricoRefreshInbox(); if(typeof notesLoad === 'function'){ notesLoad(); orderRequestsLoad(); } if(typeof messagesLoad === 'function') messagesLoad(); ricoSeenLoad(); }
   // Receipts and Transfers are read again only while a page that shows them is open; otherwise when
   // one opens (rrFreshen, tfFreshen). Whole lists for closed pages were most of the data traffic.
   if(moved('receipts') && rr.data){ if(rrShown()) rrLoad(true); else rr.stale = true; }
@@ -585,6 +576,8 @@ const tabsFor = ()=> navScreens().length ? navScreens().slice(0, 4) : ['order'];
 function applyAccount(a){
   const previousAccount=state.account;
   state.account = ['rozha','yunis','ahmad'].includes(a.account) ? a.account : null;
+  // Food or Expenses stays as this person left it until they switch it (Rozh, 2026-12-22).
+  if(state.account && previousAccount !== state.account){ state.orderKind = lget('orderKind:' + state.account) === 'expense' ? 'expense' : 'food'; state.orderTab = 'all'; }
   if(state.account === 'ahmad' && previousAccount !== 'ahmad')state.view='recipes';
   state.name = a.name || ({rozha:'Rozh', yunis:'Yunis', ahmad:'Ahmad'})[state.account] || '';
   const views = Array.isArray(a.views) && a.views.length ? a.views : (ACCOUNT_VIEWS[state.account] || []);
@@ -601,10 +594,11 @@ function applyAccount(a){
 }
 /* Loads everything this account needs from the server in one request. */
 async function loadData(){
-  const r = await api('bootstrap');
+  const asked = Date.now(), r = await api('bootstrap');
   if(!r.ok || !r.data || !r.data.account) return false;
   lastLoadAt = Date.now();
   applyData(r.data);
+  instantOverlay('catalog', asked); instantOverlay('history', asked);
   syncMacReport(r.data.history);
   if(pendingMacWidget === 'report'){
     pendingMacWidget = null;
@@ -786,7 +780,7 @@ let loadedOk = false, lastLoadAt = 0, refreshBusy = false, refreshWaiting = fals
    down (every 2 minutes as a safety net while it is up). A popup, a picker or typing is never
    interrupted: the screen is redrawn after it. */
 const REFRESH_MS = 20000;
-const refreshBlocked = () => !!document.querySelector('#modalRoot .modal-overlay, .sel-sheet, .pad-sheet, .ctx-layer') || document.getElementById('langLayer')
+const refreshBlocked = () => !!document.querySelector('#modalRoot .modal-overlay:not(.closing), .sel-sheet:not(.out), .pad-sheet:not(.out), .ctx-layer') || document.getElementById('langLayer')
   || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 async function refreshData(force){
   if(refreshBusy){ if(force === 'live') refreshAgain = true; return; }
@@ -1224,6 +1218,15 @@ function macRailSync(){
 addEventListener('resize', ()=>macRailSync());
 if(lget('sideHidden')) document.documentElement.classList.add('side-hidden');
 document.addEventListener('click', e=>{ if(e.target.closest('[data-side-toggle]')) setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); });
+/* The Check window on Receipts and Transfers: the key opens it, the same key closes it (Rozh, 2026-12-22). */
+document.addEventListener('keydown', e=>{
+  if(e.repeat || e.isComposing || rrCombo_(e) !== rrKeyOf('check') || (state.view !== 'receipts' && state.view !== 'transfers') || document.querySelector('.modal-overlay:not(.closing)')) return;
+  const open = document.querySelector('.ck2:not(.out)'), button = document.getElementById(state.view === 'receipts' ? 'rrCheck' : 'tfCheck');
+  if(!open && (!button || button.disabled || document.querySelector('.sel-sheet:not(.out)'))) return;
+  e.preventDefault(); e.stopPropagation();
+  if(open) open.querySelector('[data-ck-min]').click();
+  else if(state.view === 'receipts') rrCheckOpen(rrFind(rr.id)); else tfCheckOpen(tfFind(tf.id));
+}, true);
 document.addEventListener('keydown', e=>{ if(!isPhoneLayout() && rrCombo_(e) === rrKeyOf('sidebar') && (e.metaKey || e.ctrlKey || e.altKey || !e.target.closest?.('input, textarea, select, [contenteditable]'))){ e.preventDefault(); setSidebarHidden(!document.documentElement.classList.contains('side-hidden')); } });
 function setMoreOpen(open){
   const nav=document.querySelector('.bottomnav'),button=document.getElementById('navMoreBtn');
@@ -2008,7 +2011,7 @@ function pagePeek(view, content){
 }
 (function initPageSwipe(){
   let g = null;
-  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('.order-quick-actions,input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,.rc-stack,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
+  const blocked = el=>(typeof featureOn === 'function' && featureOn('swipe') && el.closest('.item-row')) || el.closest('input,textarea,select,.stepper,.order-tabs,.record-filters,.manage-sections,.pill-seg,.rico-composer,.bottom-stack,.item-sort-list,.day-chips,.unit-grid,.rico-picker-list,.rico-chips,.data-table-scroll,#modalRoot .modal-overlay,.ctx-layer,.lang-layer');
   const dropPeek = s=>{ s.peek?.layer.remove(); s.peek = null; };
   // A row that scrolls sideways (the Recipes category pills, any carousel) keeps its own swipe: the
   // page doesn't go to the next tab from inside it (Rozh's video, 2026-12-07).
@@ -2836,33 +2839,22 @@ function loginMessage(){
   return ({wrong:t('wrongPin'), locked:t('tooManyAttempts'), network:t('loadFailed'), verification:t('securityCheckFailed'), device:t('deviceInUse'), session:state.sessionMsg})[state.pinError] || '';
 }
 const LOGIN_ERRORS = ['wrong','locked','network','verification'];
-/* The sign-in. A phone: Ricotta's street in green at the top with the date and Directions, then a white
-   (or black) sheet with "Sign in", six boxes and number keys that answer the moment a finger lands.
-   A computer: the green map fills one half and the other half holds only the six boxes; the PIN is typed
-   on the keyboard and Esc clears it. A tablet keeps the keys. The message under "Sign in" says what to
-   do, "Signing in…", or what went wrong. */
+/* The sign-in: a kitchen table seen from above (login-art.js). A phone has the table at the top, then a white
+   (or black) sheet with "Sign in", six boxes and number keys that answer the moment a finger lands. On a
+   computer the table fills the screen and the sign-in is a card on it; the PIN is typed on the keyboard and
+   Esc clears it. A tablet keeps the keys. The message under "Sign in" says what to do, "Signing in...", or
+   what went wrong. */
 function renderLogin(){
-  const date = esc(formatIraqDateTime(new Date(), {weekday:'long', day:'numeric', month:'long'}));
+  const word = '<div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>';
   const key = k=>`<button type="button" class="key" data-key="${k}">${k}</button>`;
   return `
   <div class="login-wrap">
     <section class="login-map login-hero" id="loginMap" aria-label="Ricotta">
-      <div class="login-plate" aria-hidden="true"></div>
-      <div class="login-map-top">
-        <p class="login-date map-glass">${date}</p>
-      </div>
-      <div class="login-map-foot">
-        <span class="login-symbol" aria-hidden="true">${ICON_FOOD}</span>
-        <div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>
-        <h2 class="login-tagline">${esc(t('loginTagline'))}</h2>
-        <ul class="login-features">
-          ${[[ICON_FOOD, 'welcomeF1'], [NAV_ICONS.receipts || ICON_NOTE, 'welcomeF2'], [ICON_SPARKLE, 'welcomeF3']].map(([ic, k])=>`<li><span aria-hidden="true">${ic}</span><div><b>${esc(t(k))}</b><small>${esc(t(k + 'Sub'))}</small></div></li>`).join('')}
-        </ul>
-        <div class="login-place">${mapDirections('map-glass')}</div>
-      </div>
+      ${LOGIN_TABLE}
+      ${word}
     </section>
     <main class="login-panel">
-      <p class="login-date login-date-side">${date}</p>
+      ${word}
       <div class="login-card">
         <h1 class="login-title">${esc(t('loginTitle'))}</h1>
         <p class="login-sub" id="pinLabel" aria-live="polite"></p>
@@ -2879,6 +2871,7 @@ function renderLogin(){
       </div>
       <footer class="login-foot">
         <button type="button" class="login-lang" id="loginLangRow" aria-haspopup="dialog" aria-label="${esc(t('language'))}">${ICON_GLOBE}<span>${LANG_NAMES[state.lang]}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        ${mapDirections('login-dir')}
         <a class="login-privacy" href="${esc(privacyHref())}">${esc(t('privacyPolicy'))}</a>
       </footer>
     </main>
@@ -3008,7 +3001,7 @@ function attachLoginEvents(){
 /* Physical keyboards (computers, tablets with a keyboard) type the PIN; the hidden field stays empty. */
 document.addEventListener('keydown', e=>{
   if(state.account || e.ctrlKey || e.metaKey || e.altKey) return;
-  if(document.querySelector('#modalRoot .modal-overlay') || document.getElementById('langLayer')) return;
+  if(document.querySelector('#modalRoot .modal-overlay:not(.closing)') || document.getElementById('langLayer')) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : ({Backspace:'back', Escape:'clear'})[e.key];
   if(!k || !document.querySelector('.pin-boxes')) return;
   e.preventDefault();
@@ -3070,12 +3063,13 @@ function orderTabCounts(){
   const shown = state.orderTab==='all' ? items : items.filter(i=>(i.supplierId||'__none')===state.orderTab);
   return [shown.length, state.orderTab==='all' ? new Set(items.map(i=>i.supplierId).filter(Boolean)).size : (shown.length ? 1 : 0)];
 }
-function renderOrderHero(itemCount=orderableItems().length, supplierCount=new Set(orderableItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense'} = {}){
+function renderOrderHero(itemCount=orderableItems().length, supplierCount=new Set(orderableItems().map(i=>i.supplierId).filter(Boolean)).size, {count:selCount = cartCount(), expense:exp = orderKind() === 'expense', clear = false} = {}){
   return `<div class="hero-card order-hero${exp ? ' hero-expenses' : ''}">
     <div class="hero-copy"><div class="hero-eyebrow">${t(exp ? 'heroEyebrowExpenses' : 'heroEyebrow')}</div>
     <div class="hero-stat" aria-live="polite" aria-label="${esc(t('heroStat')(selCount))}"><span class="hero-count">${selCount}</span><span class="hero-word">${t('heroStatWord')(selCount)}</span></div>
     <div class="hero-sub">${t('heroSub')(itemCount, supplierCount)}</div></div>
     <div class="hero-footer"><span class="draft-state">${selCount?draftProgressLabel():t('heroNothingYet')}</span></div>
+    ${clear ? `<button type="button" class="hero-clear" id="clearOrderBtn" ${selCount ? '' : 'hidden'}>${esc(t('clearOrder'))}</button>` : ''}
   </div>`;
 }
 function renderOrderArrangeControl(){
@@ -3097,11 +3091,10 @@ function orderTabs(){
    since one Send sends both. */
 const kindPicked = k=>Object.keys(state.cart).filter(id=>state.cart[id] > 0 && itemKind(state.items.find(i=>i.id===id)) === k).length;
 function renderKindSwitch(){
-  const kind = orderKind(), other = kind === 'expense' ? 'food' : 'expense';
+  const kind = orderKind();
   const pill = k=>{ const n = k === kind ? 0 : kindPicked(k);
     return `<button type="button" class="kind-pill${k===kind?' on':''}" data-kind="${k}" role="tab" aria-selected="${k===kind}">${k === 'expense' ? ICON_EXPENSE : ICON_FOOD}<span>${esc(kindLabel(k))}</span>${n ? `<span class="kind-badge">${n}</span>` : ''}</button>`; };
-  return `<div class="kind-switch-row"><div class="kind-switch ${kind}" role="tablist" aria-label="${esc(t('orderKindSwitch'))}"><span class="kind-thumb" aria-hidden="true"></span>${pill('food')}${pill('expense')}</div>
-    <span class="kind-hint">${esc(t(other === 'expense' ? 'pullHintToExpenses' : 'pullHintToFood'))}</span></div>`;
+  return `<div class="kind-switch-row"><div class="kind-switch ${kind}" role="tablist" aria-label="${esc(t('orderKindSwitch'))}"><span class="kind-thumb" aria-hidden="true"></span>${pill('food')}${pill('expense')}</div></div>`;
 }
 /* Goes to Food or Expenses: the switch's thumb slides across, the summary card turns over like a card
    (the old side turns away while the new tab's numbers come round on the back, about 460 ms, transform
@@ -3114,6 +3107,7 @@ function switchOrderKind(kind){
   const before = document.querySelector('.order-hero'), rect = before?.getBoundingClientRect();
   const ghost = before && rect.width ? before.cloneNode(true) : null;
   state.orderKind = kind; state.orderTab = 'all';
+  lset('orderKind:' + state.account, kind);
   haptic('light');
   render();
   scrollBox().scrollTop = 0;
@@ -3176,14 +3170,9 @@ function renderOrder(){
   return `
     ${renderKindSwitch()}
     <div id="sharedDraftStatus">${draftStatusHtml()}</div>
-    ${renderOrderHero(selectedCount, selectedSupplierCount)}
+    ${renderOrderHero(selectedCount, selectedSupplierCount, {clear:true})}
     <div id="ricoSuggest">${renderRicoSuggestion()}</div>
     <div id="orderRequests">${typeof renderOrderRequests === 'function' ? renderOrderRequests() : ''}</div>
-    <div class="order-quick-actions">
-      ${renderRicoOrderButton()}
-      <button class="quick-btn" id="dayOrderBtn" aria-haspopup="dialog">${ICON_CALENDAR}<span>${esc(t('dayOrderBtn'))}</span></button>
-      <button class="quick-btn clear-order-btn" id="clearOrderBtn" ${cartCount()===0?'hidden':''}>${ICON_DELETE}<span>${t('clearOrder')}</span></button>
-    </div>
     ${tabsHtml}
     <div class="search-row">
       <div class="search-wrap">${ICON_SEARCH}<input class="search-input" id="itemSearch" aria-label="${t('searchPlaceholder')}" placeholder="${t('searchPlaceholder')}" value="${esc(state.search)}"><button type="button" class="search-clear" id="itemSearchClear" aria-label="${esc(t('clearSearch'))}" ${state.search?'':'hidden'}>&times;</button></div>
@@ -3507,8 +3496,6 @@ function attachOrderEvents(){
   };
   const send = document.getElementById('sendOrdersBtn');
   if(send) send.onclick = ()=>startSendQueue();
-  document.getElementById('dayOrderBtn')?.addEventListener('click', loadWeekdayOrder);
-  document.getElementById('ricoFloat')?.addEventListener('click', openRicoOrderSheet);
   const options=document.querySelector('.order-options');
   options?.addEventListener('toggle',()=>{if(options.open)loadRicoSuggestion();});
 }
@@ -3805,11 +3792,7 @@ async function editItemNote(id){
   const before = i.note || '';
   const next = {note:String(note).trim().slice(0, 120)};
   if(next.note === before) return;
-  const saved = await saveChanges('items', i.id, next);
-  if(saved !== true){ await showAlert(saveError(saved)); return; }
-  Object.assign(i, next);
-  logActivity({action:'edit', type:'item', name:i.name, fields:[{k:'note', from:before, to:next.note}]});
-  refreshOrderResults();
+  instantEdit('items', i.id, next, {log:{action:'edit', type:'item', name:i.name, fields:[{k:'note', from:before, to:next.note}]}});
   toast(t('savedMsg')(i.name));
 }
 
@@ -4043,28 +4026,29 @@ function dayLabel(date){
 /* One sent order, read like a receipt: the time, who sent it and how much went out on top; each
    supplier with its items one per line (the name, then the amount); Send Again, Undo and Delete at
    the bottom. */
-function orderHistoryCard(rec){
+/* One order (Rozh, 2026-12-22): a short row with the time, the suppliers and how many items. Opening it shows
+   every item; on a computer that opens beside the list (histShow). */
+const HIST_WIDE = matchMedia('(min-width:1100px)');
+function orderHistoryCard(rec, open){
   const time = formatIraqDateTime(rec.date,{hour:'numeric',minute:'2-digit'});
   const lineCount = rec.entries.reduce((n,e)=>n + e.items.length, 0);
-  const sections = rec.entries.map(e=>{
-    // Prefer the live name; fall back to the name saved with the order (a deleted supplier).
-    const live = state.suppliers.find(s=>s.id===e.supplierId);
-    const name = live ? live.name : (e.supplierName || t('noSupplier'));
+  // Prefer the live name; fall back to the name saved with the order (a deleted supplier).
+  const names = rec.entries.map(e=>state.suppliers.find(s=>s.id===e.supplierId)?.name || e.supplierName || t('noSupplier'));
+  const sections = rec.entries.map((e, n)=>{
     const lines = e.items.map(i=>`<li><span dir="auto">${esc(i.name)}</span><b dir="auto">${i.qty} ${esc(unitLabel(i.unit))}</b></li>`).join('');
-    return `<section class="hist-entry"><div class="hist-supplier"><span dir="auto">${esc(name)}</span></div><ul class="hist-lines">${lines}</ul></section>`;
+    return `<section class="hist-entry"><div class="hist-supplier"><span dir="auto">${esc(names[n])}</span><small>${esc(t('itemCount')(e.items.length))}</small></div><ul class="hist-lines">${lines}</ul></section>`;
   }).join('');
-  return `<article class="hist-card" data-order-id="${esc(rec.id)}" data-search-row data-search-text="${esc([rec.date,...rec.entries.flatMap(e=>[state.suppliers.find(s=>s.id===e.supplierId)?.name||e.supplierName||'',...e.items.flatMap(l=>[l.name,...(state.items.find(i=>i.id===l.itemId)?.aliases||[])])])].join(' '))}">
-    <div class="hist-top">
-      <div class="hist-date"><b>${esc(time)}</b></div>
-      <span class="hist-count">${esc(t('itemCount')(lineCount))}${rec.entries.length > 1 ? ` \u00b7 ${esc(t('supplierCount')(rec.entries.length))}` : ''}</span>
-    </div>
+  return `<article class="hist-card hist-order${open ? ' open' : ''}" data-order-id="${esc(rec.id)}" data-search-row data-search-text="${esc([rec.date,...rec.entries.flatMap(e=>[state.suppliers.find(s=>s.id===e.supplierId)?.name||e.supplierName||'',...e.items.flatMap(l=>[l.name,...(state.items.find(i=>i.id===l.itemId)?.aliases||[])])])].join(' '))}">
+    <button type="button" class="hist-top" data-hist-open aria-expanded="${!!open}"><span class="hist-date"><b>${esc(time)}</b></span>
+      <span class="hist-main"><b dir="auto">${esc(names.join(state.lang === 'en' ? ', ' : '\u060c '))}</b><small>${esc(t('itemCount')(lineCount))}</small></span>${HX_CHEV}</button>
+    <div class="hist-body"><div class="hist-in"><header class="hist-full"><h2>${esc(dayLabel(rec.date))}, <bdi>${esc(time)}</bdi></h2><p>${esc(t('itemCount')(lineCount))} \u00b7 ${esc(t('supplierCount')(rec.entries.length))}</p></header>
     ${sections}
     <div class="hist-actions">
       ${orderShareButton(rec)}
       <button type="button" class="btn btn-ghost hist-again" data-reorderhist="${esc(rec.id)}">${ICON_REPEAT}<span>${esc(t('orderAgain'))}</span></button>
       ${canUndoOrder(rec) ? `<button type="button" class="btn btn-ghost hist-undo" data-undohist="${esc(rec.id)}">${esc(t('undo'))}</button>` : ''}
       ${isRozha() ? `<button type="button" class="icon-btn danger" data-delhist="${esc(rec.id)}" aria-label="${esc(t('delete'))}" title="${esc(t('delete'))}">${ICON_DELETE}</button>` : ''}
-    </div>
+    </div></div></div>
   </article>`;
 }
 /* Send a past order on WhatsApp, 2026-12-11 (Rozh: "just like recipes"): one tap opens WhatsApp with the
@@ -4094,24 +4078,45 @@ function renderHistory(){
     ${groups.map(g=>`<button type="button" class="pill-seg-btn" role="radio" aria-checked="${mode === g}" data-histmode="${g}">${esc(label[g])}</button>`).join('')}</div>` : '';
   return switcher + (mode === 'days' ? renderDaysHistory() : mode === 'receipts' ? renderReceiptHistory() : mode === 'transfers' ? renderTransferHistory() : renderOrderHistory());
 }
+const monthShort = key=>formatIraqDateTime(new Date(key + '-15T09:00:00Z').toISOString(), {month:'long'});
 function renderOrderHistory(){
-  const entries = state.history.map(rec=>({ts:Date.parse(rec.date), day:rec.date, html:orderHistoryCard(rec)})).sort((a,b)=>b.ts-a.ts);
-  // Header, 2026-12-08 (Rozh): three small chips in one row that scrolls, not three big buttons.
-  const tools = wipeBanner() + `<div class="hist-tools hist-chips">
-    <button type="button" class="btn btn-ghost hist-report-btn" id="reportOpen" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V6"/></svg><span>${esc(t('reportOpen'))}</span></button>
-    <button type="button" class="btn btn-ghost" id="monthsBtn">${ICON_CALENDAR}<span>${esc(t('monthsTitle'))}</span></button>
-    ${state.account === 'rozha' ? `<button type="button" class="btn btn-ghost" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span></button>` : ''}
+  const list = [...state.history].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  // The two reports as cards with their figures; everything about a month is one tap away.
+  const m = monthReportSummary(), past = state.months || [], before = past[0];
+  const card = (id, title, n, foot, mini)=>`<button type="button" class="hist-tile" id="${id}" aria-haspopup="dialog"><span>${esc(title)}</span><b>${n}</b><small dir="auto">${esc(foot)}</small>${mini}</button>`;
+  const tools = wipeBanner() + `<div class="hist-tools">
+    ${card('reportOpen', t('reportOpen'), esc(reportCount(m.orders)), monthShort(m.month), rxMini(m.daily.slice(Math.max(0, m.elapsed - 10), m.elapsed), Math.min(9, m.elapsed - 1)))}
+    ${card('monthsBtn', t('monthsTitle'), before ? esc(reportCount(before.orders || 0)) : '0', before ? monthShort(before.month) : t('rxNoneYet'), past.length ? rxMini(past.slice(0, 6).reverse().map(x=>x.orders || 0)) : '')}
+    ${state.account === 'rozha' ? `<button type="button" class="hist-tile slim" id="ricoOrdersBtn">${ICON_ORB}<span>${esc(t('ricoOrdersTitle'))}</span>${HX_CHEV}</button>` : ''}
   </div>`;
-  if(!entries.length) return tools + emptyState(t('noHistory'), 'order');
+  if(!list.length) return tools + emptyState(t('noHistory'), 'order');
+  // The newest order is open at first; closing it leaves all of them closed.
+  const open = state.histOpen === null ? null : list.some(r=>r.id === state.histOpen) ? state.histOpen : list[0].id;
   let lastDay = '';
-  const cards = entries.map(e=>{
-    const day = dayLabel(e.day);
-    const heading = day !== lastDay ? `<div class="hist-day">${esc(day)}</div>` : '';
+  const cards = list.map(rec=>{
+    const day = dayLabel(rec.date), heading = day !== lastDay ? `<div class="hist-day">${esc(day)}</div>` : '';
     lastDay = day;
-    return heading + e.html;
+    return heading + orderHistoryCard(rec, rec.id === open);
   }).join('');
-  return tools + renderCatalogSearch() + cards;
+  return tools + `<div class="hist-split"><div class="hist-list">${renderCatalogSearch()}${cards}</div><aside class="hist-pane" aria-live="polite"></aside></div>`;
 }
+/* Opens an order in its row, or on a computer in the panel beside the list. */
+function histShow(card, quiet = false){
+  const pane = document.querySelector('.hist-pane'), wide = HIST_WIDE.matches && pane, was = document.querySelector('.hist-order.open');
+  if(wide){
+    const back = pane.querySelector('.hist-body'); if(back) (pane.from?.isConnected ? pane.from.append(back) : back.remove());
+    if(was && was !== card) was.classList.remove('open');
+    card.classList.add('open'); pane.from = card; pane.append(card.querySelector('.hist-body')); pane.scrollTop = 0;
+    if(!quiet && !reducedMotion()) pane.firstElementChild.animate?.([{opacity:0, transform:'translateY(8px)'}, {opacity:1, transform:'none'}], {duration:220, easing:'cubic-bezier(.32,.72,0,1)'});
+  }else{
+    if(was && was !== card){ was.classList.remove('open'); was.querySelector('.hist-top').setAttribute('aria-expanded', 'false'); }
+    if(!quiet) card.classList.toggle('open');
+  }
+  const on = card.classList.contains('open');
+  document.querySelectorAll('.hist-order .hist-top').forEach(b=>b.setAttribute('aria-expanded', String(b.parentElement === card && on)));
+  state.histOpen = on ? card.dataset.orderId : null;
+}
+HIST_WIDE.addEventListener?.('change', ()=>{ if(state.view === 'history') render(); });
 function attachHistoryEvents(){
   document.querySelectorAll('[data-histmode]').forEach(b=>b.onclick = ()=>{ state.histMode = b.dataset.histmode; render(); scrollBox().scrollTo({top:0}); });
   if(state.histMode === 'days' && (state.views.includes('receipts') || state.views.includes('transfers'))) return attachDaysHistory();
@@ -4119,6 +4124,7 @@ function attachHistoryEvents(){
   if(state.views.includes('transfers') && state.histMode === 'transfers') return attachTransferHistory();
   document.getElementById('reportOpen')?.addEventListener('click', e=>openReportSheet(e.currentTarget));
   document.getElementById('monthsBtn')?.addEventListener('click', ()=>openMonthsSheet('list'));
+  document.querySelectorAll('[data-hist-open]').forEach(b=>b.onclick = ()=>histShow(b.closest('.hist-order')));
   document.getElementById('ricoOrdersBtn')?.addEventListener('click', e=>withBusy(e.currentTarget, openRicoOrdersSheet));
   document.querySelectorAll('[data-undohist]').forEach(b=>b.onclick=()=>withBusy(b, ()=>undoOrder(b.dataset.undohist)));
   document.querySelectorAll('[data-reorderhist]').forEach(b=>b.onclick=()=>{
@@ -4160,6 +4166,8 @@ function attachHistoryEvents(){
       }
     });
   });
+  // Last, so the buttons above are wired wherever the open order ends up.
+  if(HIST_WIDE.matches){ const card = document.querySelector('.hist-order.open') || document.querySelector('.hist-order'); if(card) histShow(card, true); }
 }
 
 /* ============ Record (activity log) ============ */
@@ -4356,32 +4364,86 @@ function resetReminderFields(){
   box.querySelectorAll('.day-chip').forEach(b=>b.classList.add('on'));
 }
 
+/* ============ Shown at once, saved behind ============
+   The server is a trip abroad and back for every request, so what a person does shows on the tap and is
+   sent behind it (Rozh, 2026-12-22). change() makes the change on this device and can run again: a list
+   that was asked for before the server had the change has it laid over it (instantOverlay). back() undoes
+   it when the server says no, with a message and Try again. Jobs with the same scope go one after another. */
+const instantJobs = new Set();
+const instantChain = new Map();
+const instantBusy = scope=>[...instantJobs].some(j=>j.scope === scope && !j.doneAt);
+const instantSettled = scope=>instantChain.get(scope) || Promise.resolve();
+function instantOverlay(scope, askedAt){
+  for(const j of instantJobs) if(j.scope === scope && j.account === state.account && (!j.doneAt || j.doneAt >= askedAt)) j.change();
+}
+function instantly(scope, {change, send, back, done, message, draw = render}){
+  const job = {scope, change, account:state.account, token:apiSession()?.token, doneAt:0};
+  instantJobs.add(job); change(); draw();
+  const run = (instantChain.get(scope) || Promise.resolve()).then(async()=>{
+    const mine = ()=>state.account === job.account && apiSession()?.token === job.token;
+    if(!mine()){ instantJobs.delete(job); return {ok:false, stale:true}; }
+    let r;
+    try{ r = await send(); }catch(e){ console.error('Saving failed', e); r = {ok:false, status:0, data:null}; }
+    if(!mine() || r.stale){ instantJobs.delete(job); return {...r, ok:false, stale:true}; }
+    if(r.ok){
+      job.doneAt = Date.now(); setTimeout(()=>instantJobs.delete(job), 60000);
+      done?.(r);
+      return r;
+    }
+    instantJobs.delete(job); back(r); draw();
+    const text = message?.(r);
+    if(text !== null) toast(text || t('saveFailed'), 'error', text ? {ms:8000} : {ms:8000, undoLabel:t('retry'), undo:()=>instantly(scope, {change, send, back, done, message, draw})});
+    return r;
+  });
+  const held = run.catch(()=>{});
+  instantChain.set(scope, held);
+  held.then(()=>{ if(instantChain.get(scope) === held) instantChain.delete(scope); });
+  return run;
+}
+/* Takes one row out of a list and can put it back in its place. list() finds the list again each time. */
+function instantRemove(list, id){
+  const at = (list() || []).findIndex(x=>x.id === id), row = at < 0 ? null : list()[at];
+  return {out:()=>{ const l = list(), i = l ? l.findIndex(x=>x.id === id) : -1; if(i >= 0) l.splice(i, 1); },
+    back:()=>{ const l = list(); if(row && l && !l.some(x=>x.id === id)) l.splice(Math.min(at, l.length), 0, row); }};
+}
+/* An edit (only what changed), or a new row, of a supplier, item or unit. */
+function instantEdit(table, id, changes, {log, whole} = {}){
+  const find = ()=>state[table].find(x=>x.id === id), row = find(), before = {};
+  for(const k of Object.keys(changes)) before[k] = row?.[k];
+  return instantly('catalog', {
+    change:()=>{ const x = find(); if(x) Object.assign(x, changes); },
+    send:()=>api(`${table}/${encodeURIComponent(id)}`, {method:'PUT', instant:true, body:whole ? {id, ...changes} : {...changes, only:Object.keys(changes)}}),
+    back:r=>{ const x = find(); if(x) Object.assign(x, before); if(r.data?.error === 'gone') refreshData(true); },
+    message:r=>r.data?.error === 'gone' ? t('deletedElsewhere') : '',
+    done:()=>{ if(log) logActivity(log); }});
+}
+function instantAdd(table, row, log){
+  return instantly('catalog', {
+    change:()=>{ if(!state[table].some(x=>x.id === row.id)) state[table].push(row); },
+    send:()=>api(`${table}/${encodeURIComponent(row.id)}`, {method:'PUT', instant:true, body:row}),
+    back:()=>{ state[table] = state[table].filter(x=>x.id !== row.id); },
+    done:()=>logActivity(log)});
+}
+
 /* ============ Saving one record ============ */
 async function saveRecord(table, rec){
   return (await api(`${table}/${encodeURIComponent(rec.id)}`, {method:'PUT', body:rec})).ok;
 }
-/* An edit sends only what the person changed: the server leaves every other field as it is, so a form
-   that was open while another phone saved a newer note, number or reminder never puts the old one back. */
-async function saveChanges(table, id, changes){
-  const r = await api(`${table}/${encodeURIComponent(id)}`, {method:'PUT', body:{...changes, only:Object.keys(changes)}});
-  if(r.data?.error === 'gone') refreshData(true);   // deleted on another phone: the list catches up
-  return r.ok ? true : r.data?.error === 'gone' ? 'gone' : false;
-}
-const saveError = result=>t(result === 'gone' ? 'deletedElsewhere' : 'saveFailed');
-async function deleteRecord(table, id){
-  return (await api(`${table}/${encodeURIComponent(id)}`, {method:'DELETE'})).ok;
-}
+/* An edit sends only what the person changed (instantEdit, above): the server leaves every other field as
+   it is, so a form that was open while another phone saved a newer note, number or reminder never puts
+   the old one back. */
 
 /* ============ Suppliers ============ */
+/* Items, Suppliers and Units have the same head (Rozh, 2026-12-22): search with one green Add beside it,
+   then a quiet line with the count at the start and the small tools at the end. */
+const manageHead = (addId, addLabel)=>`<div class="list-toolbar">${renderCatalogSearch()}${canDo('catalog') ? `<button class="btn btn-primary add-btn list-add" id="${addId}" aria-label="${esc(addLabel)}" title="${esc(addLabel)}">${ICON_PLUS}<span>${esc(addLabel)}</span></button>` : ''}</div>`;
+const manageTool = (attr, icon, label)=>`<button type="button" class="btn btn-ghost manage-link-btn" ${attr} aria-label="${esc(label)}" title="${esc(label)}">${icon}<span>${esc(label)}</span></button>`;
+const manageRecordTool = what=>canOpen('record') ? manageTool(`data-gorecord="${what}"`, NAV_ICONS.record, t('record')) : '';
+const manageLine = (start, tools)=>`<div class="manage-sub">${start}<span class="manage-sub-tools">${tools}</span></div>${canDo('catalog') ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}`;
 function renderSuppliers(){
-  const edit = canDo('catalog');
-  return `
-    <div class="action-row">
-      ${edit ? `<button class="btn btn-primary add-btn" id="supAddBtn">${ICON_PLUS} ${t('addSupplier')}</button>` : ''}
-      ${canDo('exports') ? `<button class="btn btn-ghost" data-export="suppliers">${ICON_SHEET} ${esc(t('exportBtn'))}</button>` : ''}
-      ${canOpen('record') ? `<button class="btn btn-ghost" data-gorecord="supplier">${NAV_ICONS.record} ${t('record')}</button>` : ''}
-    </div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    ${renderCatalogSearch()}<div class="section-title">${t('suppliers')} (${state.suppliers.length})</div><div id="suppliersTable">${renderDataTable('suppliers')}</div>${renderStableSuppliers()}`;
+  return `${manageHead('supAddBtn', t('addSupplier'))}
+    ${manageLine(`<h2 class="manage-count">${esc(t('supplierCount')(state.suppliers.length))}</h2>`, (canDo('exports') ? manageTool('data-export="suppliers"', ICON_SHEET, t('exportBtn')) : '') + manageRecordTool('supplier'))}
+    <div id="suppliersTable">${renderDataTable('suppliers')}</div>`;
 }
 function openSupplierModal(id){
   if(offlineBlocked()) return;   // the catalog is shared: its edits need the server
@@ -4426,15 +4488,10 @@ function openSupplierModal(id){
         // updatedAt tells the server when the reminder was last changed, so a time that
         // has already passed today starts tomorrow instead of firing the moment you save.
         if(oldCode !== newCode) changes.reminder = rem.on ? {...newRem, updatedAt: now} : {...(o.reminder||{}), enabled:false, updatedAt: now};
-        const saved = await saveChanges('suppliers', s.id, changes);
-        if(saved !== true) return {error: saveError(saved)};
-        Object.assign(s, changes);
-        logActivity({action:'edit', type:'supplier', name, fields});
+        instantEdit('suppliers', s.id, changes, {log:{action:'edit', type:'supplier', name, fields}});
       } else {
         const next = {id:'s'+outboxJobId(), name, phone, reminder: rem.on ? {...newRem, updatedAt: now} : null, buys};
-        if(!(await saveRecord('suppliers', next))) return {error: t('saveFailed')};
-        state.suppliers.push(next);
-        logActivity({action:'add', type:'supplier', name,
+        instantAdd('suppliers', next, {action:'add', type:'supplier', name,
           fields:[{k:'name', to:name}].concat(phone ? [{k:'phone', to:phone}] : [])
                  .concat(rem.on ? [{k:'reminder', to:newCode}] : []).concat(buys !== 'food' ? [{k:'buys', to:buys}] : [])});
       }
@@ -4469,7 +4526,6 @@ function attachSupplierEvents(){
   const add = document.getElementById('supAddBtn');
   if(add) add.onclick = ()=> openSupplierModal(null);
   attachDataTable('suppliers', document.getElementById('suppliersTable'));
-  if(typeof attachStableSuppliers === 'function') attachStableSuppliers();
 }
 async function testSupplierReminder(id){
   const sup = state.suppliers.find(s=>s.id===id);
@@ -4483,14 +4539,14 @@ async function deleteSupplier(id){
   if(!sup) return;
   if(!(await showConfirm(`<b>${esc(sup.name)}</b><br>${t('confirmDeleteSupplier')}`))) return;
   // The database unassigns that supplier's items by itself.
-  if(!(await deleteRecord('suppliers', id))){ await showAlert(t('saveFailed')); return; }
-  const unassigned = state.items.filter(i=>i.supplierId===id).length;
-  state.suppliers = state.suppliers.filter(s=>s.id!==id);
-  state.items.forEach(i=>{ if(i.supplierId===id) i.supplierId=null; });
+  const row = instantRemove(()=>state.suppliers, id), his = new Set(state.items.filter(i=>i.supplierId===id).map(i=>i.id));
   if(state.itemFormSupplierId === id) state.itemFormSupplierId = null;
-  logActivity({action:'delete', type:'supplier', name:sup.name, unassigned,
-    fields:[{k:'name', from:sup.name}].concat(sup.phone ? [{k:'phone', from:sup.phone}] : [])});
-  render();
+  instantly('catalog', {
+    change:()=>{ row.out(); state.items.forEach(i=>{ if(i.supplierId===id) i.supplierId=null; }); },
+    send:()=>api(`suppliers/${encodeURIComponent(id)}`, {method:'DELETE', instant:true}),
+    back:()=>{ row.back(); state.items.forEach(i=>{ if(his.has(i.id) && !i.supplierId) i.supplierId=id; }); },
+    done:()=>logActivity({action:'delete', type:'supplier', name:sup.name, unassigned:his.size,
+      fields:[{k:'name', from:sup.name}].concat(sup.phone ? [{k:'phone', from:sup.phone}] : [])})});
   toast(t('deletedMsg')(sup.name));
 }
 
@@ -4512,9 +4568,9 @@ function renderItemsAdmin(){
   const tools = `${edit ? `<button class="btn btn-ghost manage-link-btn" id="itemLinkAllBtn">${ICON_LINK}<span>${esc(t('stockLinkMany'))}</span>${toLink ? `<span class="btn-count">${toLink}</span>` : ''}</button>` : ''}
       ${more.length === 1 && more[0] === 'export' ? `<button class="btn btn-ghost" data-export="items">${ICON_SHEET}<span>${esc(t('exportBtn'))}</span></button>`
         : more.length ? `<button class="icon-btn list-tool-btn manage-more-btn" id="itemMoreBtn" aria-haspopup="true" aria-label="${esc(t('more'))}" title="${esc(t('more'))}">${ICON_MORE}</button>` : ''}`;
-  return `<div class="list-toolbar">${renderCatalogSearch()}${edit ? `<button class="btn btn-primary add-btn list-add" id="itemAddBtn" aria-label="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}" title="${esc(t(exp ? 'addExpenseItem' : 'addItem'))}">${ICON_PLUS}<span>${esc(t(exp ? 'addExpenseItem' : 'addItem'))}</span></button>` : ''}</div>
-    <div class="manage-sub">${sw}<span class="manage-sub-tools">${tools}</span></div>${edit ? '' : `<p class="readonly-note">${esc(t('catalogReadOnly'))}</p>`}
-    <div class="section-title">${esc(t(exp ? 'kindExpenses' : 'items'))} (${shown.length})</div><div id="itemsAdminList">${renderDataTable('items')}</div>`;
+  return `${manageHead('itemAddBtn', t(exp ? 'addExpenseItem' : 'addItem'))}
+    ${manageLine(sw || `<h2 class="manage-count">${esc(t('itemCount')(shown.length))}</h2>`, tools)}
+    <div id="itemsAdminList">${renderDataTable('items')}</div>`;
 }
 /* More, in Manage, Items: Import from Excel / CSV and Export, in a small sheet. */
 function openItemsMore(){
@@ -4726,19 +4782,15 @@ function openItemModal(id, opts = {}){
           if(aliases.join('\n') !== (o.aliases || []).join('\n')) changes.aliases = aliases;
           if(available !== (o.available !== false)) changes.available = available;
           if(kind !== itemKind(o)) changes.kind = kind;
-          const saved = await saveChanges('items', i.id, changes);
-          if(saved !== true) return {error: saveError(saved)};
-          Object.assign(i, changes);if(changes.available === false){delete state.cart[i.id];persistCartDraft();}
-          logActivity({action:'edit', type:'item', name, fields});
+          instantEdit('items', i.id, changes, {log:{action:'edit', type:'item', name, fields}});
+          if(changes.available === false){delete state.cart[i.id];persistCartDraft();}
         }
       } else {
         const supplierItems=state.items.filter(i=>i.supplierId===supplierId);
         const maxSort=supplierItems.reduce((max,i)=>Number.isInteger(i.sortOrder)?Math.max(max,i.sortOrder):max,-1);
         const next = {id:'i'+outboxJobId(), name, kind, unit, supplierId, note, aliases, available, sortOrder:maxSort>=0?maxSort+1:null};
-        if(!(await saveRecord('items', next))) return {error: t('saveFailed')};
-        state.items.push(next);
         state.itemFormSupplierId = supplierId; // keep it locked in for the next item
-        logActivity({action:'add', type:'item', name, fields:[
+        instantAdd('items', next, {action:'add', type:'item', name, fields:[
           {k:'name', to:name}, {k:'unit', to:unitEn(unit)}, {k:'supplier', to:newSupName}
         ].concat(kind === 'expense' ? [{k:'kind', to:kind}] : [])});
       }
@@ -5114,27 +5166,31 @@ async function deleteItemWithUndo(id){
   if(!item) return;
   if(!(await showConfirm(`<b>${esc(item.name)}</b><br>${esc(t('confirmDeleteItem'))}`)) || account !== state.account) return;
   const qty = state.cart[id] || 0;
-  const r = await api(`items/${encodeURIComponent(id)}`, {method:'DELETE'});
-  if(account !== state.account) return;
-  if(!r.ok || !r.data?.undoId){ await showAlert(t('saveFailed')); return; }
   const supName = item.supplierId ? (state.suppliers.find(s=>s.id===item.supplierId)?.name || '') : '';
-  state.items = state.items.filter(i=>i.id!==id);
-  delete state.cart[id];
+  const row = instantRemove(()=>state.items, id);
+  let gone = true;   // Undo puts it back on the screen at once, so a later list may show it again
+  const deleting = instantly('catalog', {
+    change:()=>{ if(gone){ row.out(); delete state.cart[id]; } },
+    send:async()=>{ const r = await api(`items/${encodeURIComponent(id)}`, {method:'DELETE', instant:true}); return r.ok && !r.data?.undoId ? {...r, ok:false} : r; },
+    back:()=>{ row.back(); if(qty && !state.cart[id]) state.cart[id] = qty; persistCartDraft(); },
+    done:()=>logActivity({action:'delete', type:'item', name:item.name, fields:[
+      {k:'name', from:item.name}, {k:'unit', from:unitEn(item.unit)}, {k:'supplier', from:supName}
+    ]})});
   persistCartDraft();
-  logActivity({action:'delete', type:'item', name:item.name, fields:[
-    {k:'name', from:item.name}, {k:'unit', from:unitEn(item.unit)}, {k:'supplier', from:supName}
-  ]});
-  render();
   let restoring = false;
   toast(t('itemDeleted')(item.name), 'ok', {ms:8000, undo:async()=>{
     if(restoring || account !== state.account) return;
-    restoring = true;
+    restoring = true; gone = false;
+    row.back(); if(qty && !state.cart[id]) state.cart[id] = qty;
+    render(); toast(t('itemRestored'));
+    const r = await deleting;
+    if(!r.ok || account !== state.account) return;   // it was never deleted
     const back = await api('items/restore', {method:'POST', body:{undoId:r.data.undoId}});
     if(account !== state.account) return;
-    if(!back.ok){ await showAlert(t('undoExpired')); return; }
+    if(!back.ok){ gone = true; row.out(); delete state.cart[id]; persistCartDraft(); render(); await showAlert(t('undoExpired')); return; }
     if(await loadData()){
       if(qty && !state.cart[id]) state.cart[id] = qty;
-      persistCartDraft(); render(); toast(t('itemRestored'));
+      persistCartDraft(); render();
     }
   }});
 }
@@ -5163,12 +5219,8 @@ function renderUnits(){
       ${canDo('catalog') ? `<button data-editunit="${esc(u.id)}" aria-label="${esc(t('editUnit'))}">${ICON_EDIT}</button>
       <button class="danger" data-delunit="${esc(u.id)}" aria-label="${esc(t('delete'))}">${ICON_DELETE}</button>` : ''}
     </span>`).join('');
-  return `
-    <div class="action-row">
-      ${canDo('catalog') ? `<button class="btn btn-primary add-btn" id="unitAddBtn">${ICON_PLUS} ${esc(t('addUnit'))}</button>` : ''}
-      ${canOpen('record') ? `<button class="btn btn-ghost" data-gorecord="unit">${NAV_ICONS.record} ${esc(t('record'))}</button>` : ''}
-    </div>
-    ${renderCatalogSearch()}<div class="section-title">${esc(t('units'))} (${state.units.length})</div>
+  return `${manageHead('unitAddBtn', t('addUnit'))}
+    ${manageLine(`<h2 class="manage-count">${esc(t('unitCount')(state.units.length))}</h2>`, manageRecordTool('unit'))}
     ${chips ? `<div class="unit-grid">${chips}</div>` : emptyState(t('noUnitsYet'))}`;
 }
 function openUnitModal(unit){
@@ -5186,14 +5238,10 @@ function openUnitModal(unit){
       if(unit){
         const fields = diffFields([['name',unit.en,name]]);
         if(!fields.length) return {};
-        if(!(await saveRecord('units',{id:unit.id, en:name, ku:null, ar:null}))) return {error:t('saveFailed')};
-        Object.assign(unit,{en:name, ku:null, ar:null});
-        logActivity({action:'edit',type:'unit',name,fields});
+        instantEdit('units', unit.id, {en:name, ku:null, ar:null}, {whole:true, log:{action:'edit',type:'unit',name,fields}});
       }else{
         const next = {id:'u'+outboxJobId(), en:name, ku:null, ar:null};
-        if(!(await saveRecord('units', next))) return {error:t('saveFailed')};
-        state.units.push(next);
-        logActivity({action:'add', type:'unit', name, fields:[{k:'name', to:name}]});
+        instantAdd('units', next, {action:'add', type:'unit', name, fields:[{k:'name', to:name}]});
       }
       render();
       if(again) return {keepOpen:true, message:t('savedMsg')(name)};
@@ -5213,11 +5261,12 @@ function attachUnitEvents(){
     const unit = state.units.find(u=>u.id===b.dataset.delunit);
     if(!unit) return;
     if(!(await showConfirm(`<b>${esc(unitName(unit))}</b><br>${esc(t('confirmDeleteUnit'))}`))) return;
-    if(!(await deleteRecord('units', unit.id))){ await showAlert(esc(t('saveFailed'))); return; }
-    state.units = state.units.filter(u=>u.id!==unit.id);
-    state.items.forEach(i=>{ if(i.unit===unit.id) i.unit=null; });
-    logActivity({action:'delete', type:'unit', name:unit.en, fields:[{k:'name', from:unit.en}]});
-    render();
+    const row = instantRemove(()=>state.units, unit.id), its = new Set(state.items.filter(i=>i.unit===unit.id).map(i=>i.id));
+    instantly('catalog', {
+      change:()=>{ row.out(); state.items.forEach(i=>{ if(i.unit===unit.id) i.unit=null; }); },
+      send:()=>api(`units/${encodeURIComponent(unit.id)}`, {method:'DELETE', instant:true}),
+      back:()=>{ row.back(); state.items.forEach(i=>{ if(its.has(i.id) && !i.unit) i.unit=unit.id; }); },
+      done:()=>logActivity({action:'delete', type:'unit', name:unit.en, fields:[{k:'name', from:unit.en}]})});
   });
 }
 
@@ -5268,7 +5317,7 @@ function versionCmp(a, b){
 }
 function renderSettings(){
   if(state.account === 'ahmad') return renderRecipeSettings();
-  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
+  return `<div class="settings-page">${renderPendingSync()}${renderNotifSettings()}${renderFeatureSettings()}${typeof renderStableSettings === 'function' ? renderStableSettings() : ''}${typeof renderRecipeLookSection === 'function' ? renderRecipeLookSection() : ''}${renderHelpSettings()}${renderPrivacySettings()}<div class="app-version">${esc(t('appVersionLine')(ltrPiece(APP_VERSION)))}</div></div>`;
 }
 /* Help: tell Rozh about a problem (it arrives in Admin, Problems), and the keyboard shortcuts. */
 function renderHelpSettings(){
@@ -5383,6 +5432,7 @@ function attachSettingsEvents(){
   attachFeatureSettings();
   addSettingHelpButtons(document.getElementById('mainContent') || document);
   document.getElementById('settingsSignOut').onclick = ()=>doLogout();
+  document.getElementById('stablePricesBtn')?.addEventListener('click', openStablePrices);
   document.getElementById('reportProblemBtn').onclick = openReportProblem;
   document.getElementById('shortcutsBtn').onclick = openShortcuts;
   const phoneBtn = document.getElementById('phoneLinkBtn');
@@ -5439,10 +5489,10 @@ boot();
     s.style.opacity = String(k); s.style.transform = `translate(-50%, ${p.d * .45}px) scale(${.6 + k * .4}) rotate(${k * 180}deg)`;
     if(p.kinds){
       const l = label(), ready = k >= 1, to = otherKind();
-      const text = t(ready ? (to === 'expense' ? 'pullToExpenses' : 'pullToFood') : (to === 'expense' ? 'pullHintToExpenses' : 'pullHintToFood'));
+      const text = t(to === 'expense' ? 'pullToExpenses' : 'pullToFood');
       if(l.textContent !== text) l.textContent = text;
       if(ready !== p.ready){ p.ready = ready; l.classList.toggle('ready', ready); l.dataset.to = to; if(ready) haptic('light'); }
-      l.style.opacity = String(Math.max(0, k * 1.4 - .4)); l.style.transform = `translate(-50%, ${p.d * .45}px)`;
+      l.style.opacity = ready ? '1' : '0'; l.style.transform = `translate(-50%, ${p.d * .45}px)`;
     }
   }, {passive:true});
   const end = async ()=>{
@@ -5486,7 +5536,7 @@ boot();
     const h1 = document.querySelector('#app .page-heading h1');
     if(!el){ el = document.createElement('button'); el.type = 'button'; el.className = 'lg-title'; el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
       el.onclick = ()=>scrollBox().scrollTo({top:0, behavior:reducedMotion() ? 'auto' : 'smooth'}); document.body.appendChild(el); }
-    const busy = document.querySelector('.sel-sheet:not(.out), .modal-overlay, #reportFull, .rico-ghost');
+    const busy = document.querySelector('.sel-sheet:not(.out), .modal-overlay:not(.closing), #reportFull, .rico-ghost');
     if(!h1 || busy || state.view === 'assistant'){ el.classList.remove('on'); return; }
     const r = h1.getBoundingClientRect();
     if(r.bottom >= 20){ el.classList.remove('on'); return; }

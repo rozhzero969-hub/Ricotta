@@ -40,7 +40,7 @@ async function openRicoMemory(){
   const paint = rows=>{
     box.className = '';
     box.innerHTML = rows.length ? rows.map(r=>`<div class="mem-rule"><span dir="auto">${esc(r.rule)}<small>${esc(r.source === 'learned' ? t('memLearned') : t('memTaught'))}${r.account && r.account !== state.account ? ' · ' + esc(accountLabel(r.account)) : ''}</small></span>${!r.account || r.account === state.account || isRozha() ? `<button type="button" class="icon-btn danger" data-mem-del="${esc(r.id)}" aria-label="${esc(t('delete'))}">${ICON_DELETE}</button>` : ''}</div>`).join('') : `<div class="empty-mini">${esc(t('memoryNone'))}</div>`;
-    box.querySelectorAll('[data-mem-del]').forEach(b=>b.onclick = async ()=>{ const r = await api('rico-rules/' + b.dataset.memDel, {method:'DELETE'}); if(r.ok) load(); else toast(t('saveFailed'), 'warn'); });
+    box.querySelectorAll('[data-mem-del]').forEach(b=>b.onclick = ()=>rowOut(b.closest('.mem-rule'), 'rico-rules/' + b.dataset.memDel, load));
   };
   const paintRoutines = rows=>{
     rbox.className = '';
@@ -54,7 +54,7 @@ async function openRicoMemory(){
       if(!r.ok){ b.checked = !on; toast(t('saveFailed'), 'warn'); return; }
       b.closest('.mem-routine')?.classList.toggle('off', !on);
     });
-    rbox.querySelectorAll('[data-routine-del]').forEach(b=>b.onclick = async ()=>{ const r = await api('rico-routines/' + b.dataset.routineDel, {method:'DELETE'}); if(r.ok) loadRoutines(); else toast(t('saveFailed'), 'warn'); });
+    rbox.querySelectorAll('[data-routine-del]').forEach(b=>b.onclick = ()=>rowOut(b.closest('.mem-rule'), 'rico-routines/' + b.dataset.routineDel, loadRoutines));
   };
   const load = async ()=>{ const r = await apiCached('rico-rules'); if(el.isConnected){ if(r.ok) paint(r.data || []); else box.textContent = t('saveFailed'); } };
   const loadRoutines = async ()=>{ const r = await apiCached('rico-routines'); if(el.isConnected){ if(r.ok) paintRoutines(r.data || []); else rbox.textContent = t('saveFailed'); } };
@@ -311,32 +311,18 @@ function ricoAutoFillRoutines(){
   });
 }
 
-/* ---------- Rico on the Order screen ---------- */
-function renderRicoOrderButton(){
-  if(!featureOn('ricoSheet') || !canOpen('assistant')) return '';
-  return ricoOrderButtonHtml();
-}
-function ricoOrderButtonHtml(){
-  return `<button class="quick-btn" id="ricoFloat">${ricoFace('')}<span>${esc(t('sheetOpen'))}</span></button>`;
-}
-function ricoOrderSheetHtml(subtitle){
-  return `<div class="check-head">${ricoFace('', 'rico-md')}<div><div class="sel-title">${esc(t('ricoName'))}</div><div class="notif-sub" dir="auto">${esc(subtitle)}</div></div></div>
-    <form id="sheetAsk" class="mem-add"><label class="sr-only" for="sheetInput">${esc(t('sheetAsk'))}</label><input id="sheetInput" maxlength="2000" dir="auto" placeholder="${esc(t('sheetAsk'))}"><button type="submit" class="btn btn-primary">${esc(t('ricoSend'))}</button></form>`;
-}
-function openRicoOrderSheet(){
-  const subtitle = !cartCount() ? t('sheetEmpty') : t('sheetAskAbout');
-  const {el, close} = openKitchenSheet('rico-order-sheet', ricoOrderSheetHtml(subtitle), t('ricoName'));
-  el.querySelector('#sheetAsk').onsubmit = e=>{
-    e.preventDefault();
-    const text = el.querySelector('#sheetInput').value.trim();
-    if(!text) return;
-    close(); goView('assistant'); ricoAsk(text);
-  };
-}
-
 /* A popup that grows out of the button that opened it, with a small spring (Rozh's pick A, 2026-12-15).
    On a computer it sits beside the button; on a phone, just under where the button was. `from` is the
    button or its place on screen (a drawer that closed first passes the place it had). */
+/* A deleted row leaves the list on the tap; it comes back if the server couldn't take it. */
+async function rowOut(row, path, load){
+  if(!row || row.hidden) return;
+  row.hidden = true;
+  const r = await api(path, {method:'DELETE'});
+  if(r.ok){ load(); return; }
+  row.hidden = false;
+  if(!r.stale) toast(t('saveFailed'), 'warn');
+}
 function popFromButton(wrap, from, {below = false} = {}){
   const r = from?.getBoundingClientRect ? from.getBoundingClientRect() : from;
   const panel = wrap.querySelector('.sel-panel');

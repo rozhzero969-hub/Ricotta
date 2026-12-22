@@ -27,8 +27,6 @@ function ricoSparkSvg(color){
 
 }
 const ICON_SPARKLE = ricoSparkSvg('currentColor');
-/* Rico's glass orb (the same look as his screen), small, for every place that stands for him. */
-const ORB_GLASS = `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse class="orb-shine" cx="15.5" cy="12" rx="9" ry="5.2" transform="rotate(-28 15.5 12)"/><circle class="orb-ring" cx="20" cy="20" r="19.2"/><path class="orb-rim" d="M8.6 33.1A17.6 17.6 0 0 0 36.6 25.3"/><circle class="orb-glint" cx="27.5" cy="10.5" r="1.4"/></svg>`;
 /* The top bar's Ask button (Rozh's pick T1): the same sparkle in red, yellow, green and blue. */
 let gsparkN = 0;
 /* Each copy gets its own ids: a copy in a hidden button kept the others from drawing (a square on phones). */

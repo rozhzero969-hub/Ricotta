@@ -427,21 +427,17 @@ function attachAdminProblems(slot){
   slot.querySelectorAll('[data-problem-filter]').forEach(b=>b.onclick = ()=>{ adminFilter.problems = b.dataset.problemFilter; paintAdmin(); });
   slot.querySelectorAll('[data-problem-fix]').forEach(b=>b.onclick = ()=>withBusy(b, async()=>{
     const ids = (adminValue('problems') || []).filter(p=>p.fingerprint === b.dataset.problemFix && !p.resolvedAt).map(p=>p.id);
-    const r = await api('admin/problems/resolve', {method:'POST', body:{ids}});
-    if(!r.ok){ toast(t('saveFailed'), 'error'); return; }
-    const now = new Date().toISOString();
-    adminData.problems.data.forEach(p=>{ if(ids.includes(p.id)) p.resolvedAt = now; });
+    const now = new Date().toISOString(), mark = at=>(adminData.problems?.data || []).forEach(p=>{ if(ids.includes(p.id)) p.resolvedAt = at; });
+    instantly('problems', {change:()=>mark(now), back:()=>mark(null), draw:paintAdmin, send:()=>api('admin/problems/resolve', {method:'POST', body:{ids}})});
     toast(t('adMarkedFixed'));
-    paintAdmin();
   }));
   const clear = slot.querySelector('#problemsClear');
   if(clear) clear.onclick = async()=>{
     if(!(await showConfirm(esc(t('adRemoveFixedAsk')), {okLabel:t('adRemoveFixed')}))) return;
-    const r = await api('admin/problems', {method:'DELETE'});
-    if(!r.ok){ toast(t('saveFailed'), 'error'); return; }
-    adminData.problems.data = adminData.problems.data.filter(p=>!p.resolvedAt);
+    const before = adminData.problems.data;
     adminFilter.problems = 'open';
-    paintAdmin();
+    instantly('problems', {change:()=>{ adminData.problems.data = (adminData.problems.data || []).filter(p=>!p.resolvedAt); }, back:()=>{ adminData.problems.data = before; }, draw:paintAdmin,
+      send:()=>api('admin/problems', {method:'DELETE'})});
   };
 }
 

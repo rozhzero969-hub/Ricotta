@@ -65,7 +65,7 @@ async function rrLoad(quiet = false){
   // so an answer from before the change never stays on the screen.
   if(rr.loading){ rr.loadAgain = true; return; }
   rr.loading = true; rr.stale = false;
-  const gen = rr.gen, base = rr.base, r = await api(rrAsk('receipts', base), {quiet});
+  const asked = Date.now(), gen = rr.gen, base = rr.base, r = await api(rrAsk('receipts', base), {quiet});
   if(gen !== rr.gen) return;
   rr.loading = false;
   if(rr.loadAgain){
@@ -85,6 +85,7 @@ async function rrLoad(quiet = false){
     rrStableList();
     if(asked) rr.data.stable = {...asked, ...rr.data.stable};
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
+    instantOverlay('receipts', asked);
     const previousPhotos = new Map(mine.map(x=>[x.id, x.paperAt]));
     for(const receipt of rr.data.receipts){
       if(receipt.paperAt !== previousPhotos.get(receipt.id)) delete rr.paperUrl[receipt.id];
@@ -208,7 +209,7 @@ function rrMergeDrafts(kind, list){
             }
           });
         } else if(s.version === d.version && kind === 'tf'){
-          s.dayPickedOn = d.dayPickedOn; s.smartText = d.smartText; s.smartRouteLocked = d.smartRouteLocked; s.modeDateDefault = d.modeDateDefault;
+          s.dayPickedOn = d.dayPickedOn; s.smartText = d.smartText; s.modeDateDefault = d.modeDateDefault;
         }
       }
     }
@@ -329,10 +330,13 @@ function rrToList(seg){
 function attachReceiptList(){
   document.querySelectorAll('[data-rr-seg]').forEach(b=>b.onclick = ()=>{ rr.seg = b.dataset.rrSeg; rrRepaintKeep(); });
   const nb = document.getElementById('rrNew'); if(nb) nb.onclick = ()=>rrNewDraft(rr.lastZone ? {zone:rr.lastZone} : null);
-  // The arrow beside New receipt: the camera, a copy of the last finished receipt, and History.
+  const draft = rr.data?.receipts?.filter(r=>r.status === 'draft' && !rrIsEmpty(r))
+    .sort((a, b)=>String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)))[0];
+  // The arrow in New receipt: the last draft, the camera, a copy of the last finished receipt, and History.
   const last = rr.data?.receipts?.filter(r=>!rrIsPractice(r) && ['saved','problem','cancelled'].includes(r.status) && r.lines?.some(l=>l.item))
     .sort((a, b)=>String(b.sentAt || b.createdAt).localeCompare(String(a.sentAt || a.createdAt)))[0];
   attachSplitBtn('rrNewSplit', [
+    draft && {label:t('sbLastDraft'), icon:ICON_NOTE, run:()=>rrOpen(draft.id)},
     {label:t('sbScan'), icon:ICON_SCAN, run:btn=>rcOpen(btn)},
     last && {label:t('sbCopyLast'), icon:ICON_COPY, run:()=>rrNewDraft(last)},
     {label:t('sbHistory'), icon:NAV_ICONS.history, run:()=>{ state.histMode = 'receipts'; goView('history'); }},
@@ -1039,9 +1043,6 @@ const rrWhen = d=> d ? formatIraqDateTime(new Date(d), {day:'numeric', month:'sh
 const rrSourceName = r=> t('rrSource_' + (['telegram','rico'].includes(r.source) ? r.source : 'app'));
 /* These logs name the person who actually sent or retried the job; the draft author can differ. */
 const rrSender = r=> r.sentAt && (r.log || []).find(e=>Date.parse(e.at) === Date.parse(r.sentAt) && accountLabel(e.who))?.who;
-function rrTaskLog(entries){
-  return entries.slice(-20).map(e=>`<p><time>${esc(formatIraqDateTime(new Date(e.at), {hour:'numeric', minute:'2-digit'}))}</time><span class="action-meta">${actionMeta([e.text], e.who)}</span></p>`).join('');
-}
 /* What Rico did, as a Mac Terminal window (Rozh's pick B, 2026-12-18): times in grey, people in blue, done
    steps with a green tick, a step waiting for a person with a yellow ring, a ~ prompt at the end. The three
    dots work: red closes the window (a small button brings it back), yellow folds it to its title bar, green
@@ -1156,7 +1157,7 @@ function rrReveal(el){
    same box on the line above or below, ⌥Y Record for yesterday (Transfers). Keys are matched by
    position, so a Mac's ⌥ letters don't matter. */
 // unit: on an amount, opens the unit menu and then moves through the units; next: from an amount to the next item.
-const RR_KEYS = {sidebar:'Mod+Backslash', unit_menu:'Tab', next:'Enter', add:'Alt+KeyN', dup:'Alt+KeyD', del:'Alt+KeyX', unit:'Alt+KeyU', up:'Alt+ArrowUp', down:'Alt+ArrowDown'};
+const RR_KEYS = {sidebar:'Mod+Backslash', check:'Alt+KeyC', unit_menu:'Tab', next:'Enter', add:'Alt+KeyN', dup:'Alt+KeyD', del:'Alt+KeyX', unit:'Alt+KeyU', up:'Alt+ArrowUp', down:'Alt+ArrowDown'};
 const rrKeyOf = act=> (state.settings?.keys && state.settings.keys[act]) || RR_KEYS[act];
 /* An event as "Mod+Alt+Shift+KeyN" (Mod is ⌘ on a Mac, Ctrl elsewhere). */
 const rrCombo_ = e=> [(e.metaKey || e.ctrlKey) ? 'Mod' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', e.code].filter(Boolean).join('+');
@@ -1168,8 +1169,8 @@ function rrUnitMenuKey(e, sel, before){
   e.preventDefault(); before?.(); openSelPop(sel); return true;
 }
 function rrLineKeys(e, a){
-  if(document.querySelector('.modal-overlay') || !(e.altKey || e.metaKey || e.ctrlKey)) return false;
-  const combo = rrCombo_(e), act = Object.keys(RR_KEYS).find(k=>k !== 'unit_menu' && k !== 'next' && k !== 'sidebar' && rrKeyOf(k) === combo);
+  if(document.querySelector('.modal-overlay:not(.closing)') || !(e.altKey || e.metaKey || e.ctrlKey)) return false;
+  const combo = rrCombo_(e), act = Object.keys(RR_KEYS).find(k=>k !== 'unit_menu' && k !== 'next' && k !== 'sidebar' && k !== 'check' && rrKeyOf(k) === combo);
   if(!act) return false;
   const line = document.activeElement?.closest?.('.rr-line'), i = line ? +line.dataset.line : -1;
   const kind = el=> el?.matches?.('[data-l-item]') ? 'item' : el?.matches?.('[data-l-qty]') ? 'qty' : el?.matches?.('[data-l-cost]') ? 'cost' : el?.classList?.contains('sel-btn') ? 'unit' : 'item';
@@ -1352,38 +1353,70 @@ async function rrFetchStable(r){
   rr.data.stable = {...rr.data.stable, [name]:{prices:res.data?.prices || []}};
   if(rrRefreshStable(r) && rrFind(rr.id) === r){ rrSaveSoon(r); rrRepaintKeepFocus(); }
 }
-/* The mark beside a filled stable price; it goes as soon as the price is typed over. */
+/* A filled stable price is locked (Rozh, 2026-12-22): the box can't be typed in and carries a small lock.
+   To type another price, the receipt's Fill stable prices switch goes off. */
 function rrStableMarkSync(box, l){
+  if(box){ box.readOnly = l.stableCost != null; box.tabIndex = box.readOnly ? -1 : 0; }
   const wrap = box?.closest('.rr-cost-box'), mark = wrap?.querySelector('.rr-stable-mark');
   if(!wrap || (l.stableCost != null) === !!mark) return;
   if(mark){ mark.remove(); return; }
   wrap.insertAdjacentHTML('afterbegin', `<span class="rr-stable-mark" title="${esc(t('rrStableMark'))}" aria-label="${esc(t('rrStableMark'))}" role="img">${ICON_STABLE}</span>`);
   if(!reducedMotion()) wrap.firstElementChild.animate([{opacity:0, transform:'scale(.6)'}, {opacity:1, transform:'none'}], {duration:220, easing:'cubic-bezier(.23,1,.32,1)'});
 }
-/* Manage > Suppliers: the Ricotta Restaurant suppliers, each with a Stable prices switch (Rozh changes
-   them; everyone else sees them). Names are the restaurant app's own, as receipts use them. */
-function renderStableSuppliers(){
-  if(!canOpen('receipts')) return '';
-  const names = rr.data?.catalog?.suppliers;
-  if(!names){ if(!rr.loading) rrLoad(true); return ''; }
-  if(!names.length) return '';
-  const on = new Set(rrStableList()), edit = isRozha();
-  const sorted = [...names].sort((a, b)=>(on.has(b) - on.has(a)) || a.localeCompare(b));
-  return `<div class="section-title">${esc(t('rrStableTitle'))}</div><p class="notif-sub stable-hint">${esc(t('rrStableHint'))}</p>
-    <div class="form-card stable-sup">${sorted.map(n=>`<label class="check-row preference-row"><input type="checkbox" role="switch" data-stable-sup="${esc(n)}" ${on.has(n) ? 'checked' : ''} ${edit ? '' : 'disabled'}><span dir="auto">${esc(n)}</span></label>`).join('')}</div>`;
+/* Settings > Receipts > Stable prices (Rozh, 2026-12-22: set up in Settings only). One row that opens its own
+   window: the chosen suppliers at the top, every other one below, with a search. Names are the restaurant
+   app's own, as receipts use them. Only Rozh changes them. */
+const rrStableCount = ()=>rr.data ? t('supplierCount')(rrStableList().length) : '';
+function renderStableSettings(){
+  if(!canOpen('receipts') || !isRozha()) return '';
+  if(!rr.data && !rr.loading) rrLoad(true).then(()=>{ const el = document.querySelector('#stablePricesBtn small'); if(el) el.textContent = rrStableCount(); });
+  return `<div class="section-title">${esc(t('rrTitle'))}</div><div class="form-card settings-rows"><button type="button" class="settings-row" id="stablePricesBtn">${setIcon('stable')}<span>${esc(t('rrStableTitle'))}<small>${esc(rrStableCount())}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button></div>`;
 }
-function attachStableSuppliers(){
-  document.querySelectorAll('[data-stable-sup]').forEach(box=>box.onchange = async ()=>{
-    const name = box.dataset.stableSup, list = new Set(rrStableList());
-    if(box.checked) list.add(name); else list.delete(name);
-    box.disabled = true;
-    const r = await api('receipts-settings', {method:'PUT', body:{stableSuppliers:[...list]}});
-    box.disabled = false;
-    if(r.ok && r.data){ rr.data.helper = r.data; rrKeepCopy('rr', rr.data); toast(t(box.checked ? 'rrStableOnFor' : 'rrStableOffFor')(name)); }
-    else { box.checked = !box.checked; toast(t('saveFailed')); }
+async function openStablePrices(){
+  const {el, close} = openKitchenSheet('stable-sheet', `<div class="st-head"><h2>${esc(t('rrStableTitle'))}</h2><button type="button" class="dm-x" data-st-close aria-label="${esc(t('shortClose'))}">${TP_ICONS.x}</button></div>
+    <p class="st-hint">${esc(t('rrStableHint'))}</p>
+    <div class="search-wrap st-search">${ICON_SEARCH}<input type="search" class="search-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="${esc(t('rrStableFind'))}" placeholder="${esc(t('rrStableFind'))}"></div>
+    <div class="st-list">${loadingLines(5)}</div>`, t('rrStableTitle'), {returnFocus:document.getElementById('stablePricesBtn')});
+  el.querySelector('[data-st-close]').onclick = ()=>close();
+  const list = el.querySelector('.st-list'), box = el.querySelector('.st-search input'), account = state.account;
+  if(!rr.data) await rrLoad(true);
+  for(let n = 0; !rr.data && rr.loading && n < 50; n++) await new Promise(ok=>setTimeout(ok, 200));
+  if(!el.isConnected || state.account !== account) return;
+  const names = rr.data?.catalog?.suppliers;
+  if(!names?.length){ list.innerHTML = `<p class="st-none">${esc(t('loadFailed'))}</p>`; return; }
+  const row = (n, on)=>`<label class="st-row check-row"><span dir="auto">${esc(n)}</span><input type="checkbox" role="switch" data-stable-sup="${esc(n)}" ${on ? 'checked' : ''}></label>`;
+  const paint = ()=>{
+    const on = new Set(rrStableList()), want = foldText(box.value.trim());
+    const all = [...new Set([...on, ...names])].filter(n=>foldText(n).includes(want)).sort((a, b)=>a.localeCompare(b));
+    const group = (title, part, is)=>part.length ? `<h3>${esc(title)}</h3><div class="st-group">${part.map(n=>row(n, is)).join('')}</div>` : '';
+    list.innerHTML = group(t('rrStableOnes'), all.filter(n=>on.has(n)), true) + group(t('rrStableOthers'), all.filter(n=>!on.has(n)), false) || `<p class="st-none">${esc(t('catalogNoResults'))}</p>`;
+  };
+  paint();
+  box.oninput = paint;
+  let saving = Promise.resolve();
+  list.addEventListener('change', e=>{
+    const sw = e.target.closest('[data-stable-sup]'); if(!sw) return;
+    const name = sw.dataset.stableSup, before = [...rrStableList()], next = sw.checked ? [...before, name] : before.filter(n=>n !== name);
+    // Shown at once: the row goes to its group, the rest glide.
+    const spots = new Map([...list.querySelectorAll('.st-row')].map(r=>[r.querySelector('input').dataset.stableSup, r.getBoundingClientRect().top]));
+    rr.data.helper = {...rr.data.helper, stableSuppliers:next};
+    setTimeout(()=>{
+      paint();
+      if(!reducedMotion()) list.querySelectorAll('.st-row').forEach(r=>{ const was = spots.get(r.querySelector('input').dataset.stableSup), d = was - r.getBoundingClientRect().top; if(d && Math.abs(d) < 900) r.animate([{translate:`0 ${d}px`}, {translate:'0 0'}], {duration:280, easing:'cubic-bezier(.22,.9,.25,1)'}); });
+      const count = document.querySelector('#stablePricesBtn small'); if(count) count.textContent = rrStableCount();
+    }, 180);
+    saving = saving.then(async()=>{
+      const r = await api('receipts-settings', {method:'PUT', body:{stableSuppliers:rrStableList()}});
+      if(state.account !== account) return;
+      if(r.ok && r.data){ const now = rrStableList(); rr.data.helper = {...r.data, stableSuppliers:now}; rrKeepCopy('rr', rr.data); return; }
+      const now = new Set(rrStableList()); if(before.includes(name)) now.add(name); else now.delete(name);
+      rr.data.helper = {...rr.data.helper, stableSuppliers:[...now]};
+      if(el.isConnected) paint();
+      toast(t('saveFailed'), 'error');
+    });
   });
 }
-const ICON_STABLE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/></svg>';
+const ICON_STABLE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/></svg>';
 // Never replace a typed price, even when the person deliberately cleared it.
 // A changed unit, currency or supplier invalidates an automatic value immediately.
 function rrApplyStable(r,l){
@@ -1428,9 +1461,9 @@ function renderReceiptEdit(){
       <div class="rr-field rr-f-unit"><label for="rrUnit${i}">${esc(t('rrUnit'))}</label><select id="rrUnit${i}" data-l-unit="${i}" data-inline ${item ? '' : 'disabled'}>${!l.unit ? `<option value="" selected hidden>${esc(t(item ? 'rrErrUnit' : 'rrBaseUnit'))}</option>` : ''}${units.map(u=>opt(u.label, rrUnitShow(u.label), u.label === l.unit)).join('')}${!item && l.unit ? opt(l.unit, rrUnitShow(l.unit), true) : ''}</select></div>
       <div class="rr-field"><label for="rrQty${i}">${esc(t('rrQty'))}</label><input id="rrQty${i}" class="rr-input rr-n" inputmode="decimal" autocomplete="off" data-l-qty="${i}" value="${esc(rrBoxText(l, 'qty'))}" placeholder="0"></div>
       <div class="rr-field"><label for="rrCost${i}">${esc(t(typingTotal ? 'rrMathLineTotal' : 'rrUnitCost'))}${usd ? ' ($)' : ''}</label>
-        <div class="rr-cost-box"><input id="rrCost${i}" class="rr-input rr-n${l.stableCost != null ? ' rr-filled' : ''}" inputmode="decimal" autocomplete="off" data-l-cost="${i}" ${typingTotal ? 'data-rr-total-entry' : ''} value="${esc(typingTotal ? l.mathText || '' : rrBoxText(l, 'cost', true))}" placeholder="0">
+        <div class="rr-cost-box"><input id="rrCost${i}" class="rr-input rr-n${l.stableCost != null ? ' rr-filled' : ''}" inputmode="decimal" autocomplete="off" data-l-cost="${i}" ${typingTotal ? 'data-rr-total-entry' : ''} ${l.stableCost != null && !typingTotal ? 'readonly tabindex="-1"' : ''} value="${esc(typingTotal ? l.mathText || '' : rrBoxText(l, 'cost', true))}" placeholder="0">
         ${l.stableCost != null && !typingTotal ? `<span class="rr-stable-mark" title="${esc(t('rrStableMark'))}" aria-label="${esc(t('rrStableMark'))}" role="img">${ICON_STABLE}</span>` : ''}
-        ${r.math && !typingTotal ? `<button type="button" class="rr-total-edit" data-rr-recalc="${i}" aria-label="${esc(t('rrMathLineTotal'))}" title="${esc(t('rrMathLineTotal'))}">${ICON_EDIT_ITEM}</button>` : ''}</div></div>
+        ${r.math && !typingTotal && l.stableCost == null ? `<button type="button" class="rr-total-edit" data-rr-recalc="${i}" aria-label="${esc(t('rrMathLineTotal'))}" title="${esc(t('rrMathLineTotal'))}">${ICON_EDIT_ITEM}</button>` : ''}</div></div>
       <div class="rr-field rr-total"><span>${esc(t('rrTotal'))}</span><b>${lineTotal ? esc(rrMoney(lineTotal, r.currency)) : ''}</b></div>
       <button type="button" class="rr-del" data-l-del="${i}" tabindex="-1" aria-label="${esc(t('rrRemoveItem')(i + 1))}">${ICON_DELETE}</button>
       ${l.mathError ? `<p class="rr-line-warn rr-math-error" role="alert">${esc(t(l.mathError))}</p>` : ''}
@@ -1456,8 +1489,8 @@ function renderReceiptEdit(){
       <button type="button" class="rr-add" id="rrAdd">${ICON_PLUS}<span>${esc(t('rrAddItem'))}</span></button>`,
     // The Total opens the Check window (Rozh, 2026-12-16): no separate Check button.
     total:`<button type="button" class="rr-sum-total" id="rrCheck" title="${esc(t('rrCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><span>${esc(t('rrTotal'))}:</span> <b>${esc(rrMoney(c.total, r.currency))}</b><small>${esc(usd ? (c.iqd ? '= IQD ' + rrNum(c.iqd) : '') : (c.delivery ? t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)) : ''))}</small><i class="rr-sum-go" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></button>`,
-    // No Check button any more: the Total opens the Check window, on phones too (Rozh, 2026-12-16).
-    check:'',
+    // Send, with Check, Keep as draft and Discard under its arrow (Rozh, 2026-12-22).
+    send:splitBtnHtml({id:'rrSendSplit', mainId:'rrSend', label:t('rrSend'), icon:ICON_CHECK}),
     c
   };
   // Phones: one question per screen (Rozh's pick, version 1).
@@ -1479,9 +1512,7 @@ function renderReceiptEdit(){
         <p class="rr-keys">${esc(t('rrKeysHint')(RR_MOD))}</p></section>
     <div class="rr-sum">
       ${P.total}
-      <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="rrDiscard">${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="rrKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
-        ${P.check}
-        <button type="button" class="btn btn-primary" id="rrSend">${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div>
+      <div class="rr-sum-acts">${P.send}</div>
     </div></div>
     </div>
   </div>`;
@@ -1690,12 +1721,14 @@ function attachReceiptEdit(){
       if(recalc){ r.math = true; rrRepaintKeepFocus(); } else if(filled && r.math) rrRepaintKeepFocus(); else autoLine(el);
     };
     el.addEventListener('blur', ()=>rrTidyTyped(r.lines[i], 'qty', el));
-    enter(el, ()=>go('rrCost' + i));
+    // A locked stable price is skipped: Enter goes on to the next item.
+    enter(el, ()=>r.lines[i]?.stableCost != null ? nextLine(i) : go('rrCost' + i));
     // Tab opens the line's unit menu, as on Transfers; Enter still goes on to the unit cost.
     el.addEventListener('keydown', e=>rrUnitMenuKey(e, document.getElementById('rrUnit' + i)));
   });
   // Enter in the unit cost opens the next item (a new one after the last), already on its search box.
   const addLine = ()=>{ r.lines.push({item:'', unit:'', qty:null, cost:null}); repaint(); go('rrItem' + (r.lines.length - 1)); };
+  const nextLine = i=>{ if(i < r.lines.length - 1) go('rrItem' + (i + 1)); else addLine(); };
   // Item, Qty and price all filled on the last line: the next empty line appears by itself, and the box
   // being typed in keeps its place.
   const autoLine = el=>{
@@ -1709,9 +1742,10 @@ function attachReceiptEdit(){
     const i = +el.dataset.lCost;
     const totalEntry = el.hasAttribute('data-rr-total-entry');
     judgeOnLeave(el, i);
+    el.addEventListener('click', ()=>{ if(el.readOnly) toast(t('rrStableLocked')); });
     el.oninput = ()=>{
       const l = r.lines[i];
-      if(!l || rrFind(rr.id) !== r) return;
+      if(!l || el.readOnly || rrFind(rr.id) !== r) return;
       delete l.stableCost; l.manualCost = true; el.classList.remove('rr-filled'); rrStableMarkSync(el, l);
       rrMathReset(l);
       if(totalEntry){ numType(el, {dec:true}); l.mathText = el.value; l.cost = null; delete l.costText; }
@@ -1733,8 +1767,8 @@ function attachReceiptEdit(){
         l.cost = result.cost;
         delete l.costText; delete l.mathText; delete l.mathError;
         changed(true);
-      } else rrSaveSoon(r);
-      if(i < r.lines.length - 1) go('rrItem' + (i + 1)); else addLine();
+      } else if(!el.readOnly) rrSaveSoon(r);
+      nextLine(i);
     });
   });
   document.querySelectorAll('[data-rr-recalc]').forEach(b=>b.onclick = ()=>{
@@ -1746,14 +1780,16 @@ function attachReceiptEdit(){
   document.querySelectorAll('[data-l-del]').forEach(b=>b.onclick = ()=>{ r.lines.splice(+b.dataset.lDel, 1); if(!r.lines.length) r.lines.push({item:'', unit:'', qty:null, cost:null}); changed(true); });
   const on = (id, fn)=>{ const el = document.getElementById(id); if(el) el.onclick = fn; };
   on('rrAdd', addLine);
-  on('rrDiscard', async ()=>{
-    if(!await showConfirm(esc(t('rrDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.getElementById('rrDiscard')})) return;
+  const discard = async ()=>{
+    if(!rrIsEmpty(r) && !await showConfirm(esc(t('rrDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.querySelector('#rrSendSplit .sb-more')})) return;
     clearTimeout(rr.saveTimer);
-    if(r.version) await api('receipts/' + r.id, {method:'DELETE'});
-    rr.data.receipts = rr.data.receipts.filter(x=>x.id !== r.id); rrKeep();
+    const row = instantRemove(()=>rr.data?.receipts, r.id);
+    // After a save that is still on its way, so that save never brings it back.
+    instantly('receipts', {change:()=>{ row.out(); rrKeep(); }, back:()=>{ row.back(); rrKeep(); }, draw:()=>{ if(state.view === 'receipts' && rr.page !== 'edit') render(); },
+      send:()=>rrOneAtATime(r.id, async()=>r.version ? api('receipts/' + r.id, {method:'DELETE'}) : {ok:true})});
     rrToList();
-  });
-  on('rrSend', ()=>rrSend(r));
+  };
+  on('rrSend', async()=>{ const back = splitMorph(document.getElementById('rrSend'), t('sbSending')); try{ await rrSend(r); } finally { back(); } });
   // Back to the list: what was typed is kept as a draft (a form nobody typed in is dropped).
   const leave = seg=>{
     if(!rrIsEmpty(r)){ clearTimeout(rr.saveTimer); r.dirty = true; rrKeep(); rrSaveDraft(r); }
@@ -1766,7 +1802,12 @@ function attachReceiptEdit(){
     box=>box.classList.contains('rr-qa-details') ? rrQaDetailsSum(r) : rrQaSum(r.lines[+box.dataset.line] || {}, r.currency));
   document.getElementById('rrCheck')?.addEventListener('click', ()=>rrCheckOpen(r));
   // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
-  on('rrKeepDraft', ()=>{ if(rrIsEmpty(r)) return; r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rr.lastZone = r.zone; rrToList('needs'); });
+  const keepDraft = ()=>{ r.dirty = true; rrKeep(); rrSaveDraft(r); toast(t('rrDraftKept')); rr.lastZone = r.zone; rrToList('needs'); };
+  attachSplitBtn('rrSendSplit', ()=>[
+    {label:t('sbCheck'), icon:ICON_SHEET, hidden:!r.lines.some(l=>l.item), run:()=>rrCheckOpen(r)},
+    {label:t('rrKeepDraft'), icon:ICON_NOTE, off:rrIsEmpty(r), run:keepDraft},
+    {label:t('rrDiscard'), icon:ICON_DELETE, danger:true, run:discard},
+  ]);
   if(document.querySelector('.rr-steps')) attachReceiptSteps();
   // Cmd/Ctrl + Enter sends from anywhere on the page.
   document.onkeydown = e=>{
@@ -2017,7 +2058,7 @@ function attachReceiptView(){
   // Enter on the page approves too (when nothing is being typed and no box is open).
   document.onkeydown = e=>{
     if(state.view !== 'receipts' || rr.page !== 'view'){ document.onkeydown = null; return; }
-    if(document.querySelector('.modal-overlay') || e.target.closest?.('input,textarea,select')) return;
+    if(document.querySelector('.modal-overlay:not(.closing)') || e.target.closest?.('input,textarea,select')) return;
     if(e.key === 'Enter' && ap && !e.target.closest?.('button')){ e.preventDefault(); ap.click(); }
     else if(e.key === 'Escape'){ e.preventDefault(); rrBack(); }
   };
@@ -2329,15 +2370,14 @@ function rrPaperCard(r){
   const on = r.paper ? `<div class="rp-on">
       <button type="button" class="rp-thumb big" data-rp-open="${esc(r.id)}" aria-label="${esc(t('rpOpen'))}">${url ? `<img src="${esc(url)}" alt="">` : '<span class="rp-wait"></span>'}</button>
       <div class="rp-on-text"><b>${esc(t('rpOnReceipt'))}</b><small>${esc(t('rpRicoAdds'))}</small>
-        <div class="rp-on-acts"><button type="button" class="rp-link danger" data-rp-remove>${esc(t('rpRemove'))}</button></div></div></div>` : '';
-  // Computers get a drop box (Rozh's video, 2026-12-21): drag the photo in, or click to choose one.
-  const empty = r.paper ? '' : isPhoneLayout() ? `<p class="rp-hint">${esc(t('rpHint'))}</p>` : `<button type="button" class="dz" data-dz aria-describedby="dzHint">
+        <div class="rp-on-acts"><button type="button" class="rp-link" data-rp-add>${esc(t('rpChange'))}</button><button type="button" class="rp-link danger" data-rp-remove>${esc(t('rpRemove'))}</button></div></div></div>` : '';
+  // The drop box (Rozh's video, 2026-12-21): drag the photo in, or click to choose one. It is the only way in:
+  // no Add or refresh button (Rozh, 2026-12-22), a photo added on another device appears by itself.
+  const empty = r.paper ? '' : `<button type="button" class="dz" data-dz aria-describedby="dzHint">
       <span class="dz-dots" aria-hidden="true"></span><span class="dz-glow" aria-hidden="true"></span>
       <span class="dz-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 14.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"/></svg></span>
       <b class="dz-t">${esc(t('dzDrop'))}</b><small class="dz-s" id="dzHint">${esc(t('dzOr'))}</small></button>`;
-  return `<section class="rr-card rp-card" id="rpCard"><h2 class="rr-card-title"><span>${esc(t('rpTitle'))}</span>
-      <button type="button" data-rp-refresh title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">${ICON_REFRESH}</button>
-      <button type="button" class="btn btn-ghost rp-add" data-rp-add>${ICON_CAMERA}<span>${esc(t(r.paper ? 'rpChange' : 'rpAdd'))}</span></button></h2>
+  return `<section class="rr-card rp-card" id="rpCard"><h2 class="rr-card-title"><span>${esc(t('rpTitle'))}</span></h2>
     ${on}${empty}</section>`;
 }
 // Only merge photo metadata. The open draft owns its fields and its pending edits.
@@ -2374,7 +2414,7 @@ async function rrPaperUrl(id,force=false){
 }
 async function rrPaperBase64(file){
   try{
-    const blob = await tpJpeg(file, 2000, .82);
+    const {blob} = await paperCut(file);
     return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
   }catch(_){ toast(t('rpFailed'), 'error'); return null; }
 }
@@ -2389,7 +2429,7 @@ async function rrPaperFile(camera=false){
   });
   if(!file) return null;
   try{
-    const blob = await tpJpeg(file, 2000, .82);
+    const {blob} = await paperCut(file);
     return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
   }catch(_){ toast(t('rpFailed'), 'error'); return null; }
 }
@@ -2407,15 +2447,8 @@ async function rrPaperPut(r, body){
 }
 function rrPaperBind(r){
   const card = document.getElementById('rpCard'); if(!card) return;
-  card.querySelector('[data-rp-refresh]').onclick=e=>withBusy(e.currentTarget,async()=>{
-    // The arrows turn while it looks (at least one full turn, so a quick answer still shows it happened).
-    const btn = e.currentTarget, began = Date.now();
-    btn.classList.remove('rf-spin'); void btn.offsetWidth; btn.classList.add('rf-spin');
-    const ok=r.version?await rrPaperUrl(r.id,true):true;
-    setTimeout(()=>btn.classList.remove('rf-spin'), Math.max(0, 700 - (Date.now() - began)));
-    if(rrFind(r.id)===r) toast(t(ok?'rpUpdated':'loadFailed'),ok?'ok':'error');
-  });
-  card.querySelector('[data-rp-add]').onclick=e=>withBusy(e.currentTarget,async()=>{
+  const pick = card.querySelector('[data-rp-add],[data-dz]');
+  if(pick) pick.onclick = ()=>withBusy(pick, async()=>{
     const expectedPaperAt=r.paperAt??null;
     const photo=await rrPaperFile();
     if(!photo || rrFind(r.id)!==r)return;
@@ -2423,7 +2456,6 @@ function rrPaperBind(r){
   });
   const dz = card.querySelector('[data-dz]');
   if(dz){
-    dz.onclick = ()=>card.querySelector('[data-rp-add]')?.click();
     let depth = 0;
     const at = e=>{ const b = dz.getBoundingClientRect(); dz.style.setProperty('--x', (e.clientX - b.left) + 'px'); dz.style.setProperty('--y', (e.clientY - b.top) + 'px'); };
     const isFile = e=>[...(e.dataTransfer?.types || [])].includes('Files');
@@ -2448,11 +2480,14 @@ function rrPaperBind(r){
     });
   }
   card.querySelector('[data-rp-remove]')?.addEventListener('click', e=>withBusy(e.currentTarget, async ()=>{
-    const res = await api('receipts/' + r.id + '/paper', {method:'DELETE'});
-    if(!res.ok){ toast(t('saveFailed'), 'error'); return; }
-    r.paper = false; r.paperAt=null; r.version = res.data.version; delete rr.paperUrl[r.id]; rrKeep(); rrPaperRepaint();
+    const at = r.paperAt, url = rr.paperUrl[r.id];
+    r.paper = false; r.paperAt = null; delete rr.paperUrl[r.id]; rrKeep(); rrPaperRepaint();
+    const res = await rrOneAtATime(r.id, ()=>api('receipts/' + r.id + '/paper', {method:'DELETE'}));
+    if(res.ok){ r.version = res.data.version; rrKeep(); return; }
+    if(res.stale || r.paper) return;
+    r.paper = true; r.paperAt = at; if(url) rr.paperUrl[r.id] = url; rrKeep(); rrPaperRepaint(); toast(t('saveFailed'), 'error');
   }));
-  card.querySelectorAll('[data-rp-open]').forEach(b=>b.onclick = ()=>rpViewer(rr.paperUrl[r.id], b));
+  card.querySelectorAll('[data-rp-open]').forEach(b=>b.onclick = ()=>rr.paperUrl[r.id] ? rpViewer(rr.paperUrl[r.id], b) : rrPaperUrl(r.id, true));
 }
 function rrPaperViewBind(r){
   if(!r) return;
@@ -2478,20 +2513,36 @@ function rpViewer(url, from){
    Item and Unit open a list as soon as they are clicked: typing narrows it, Tab and the arrows go through
    it and Enter picks. */
 const CK_MEM = {};
+const rrDigits = s=>String(s || '').trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 function ckOpen(o){
   const anchor = o.anchor;
   if(!anchor) return;
   const id = o.id || o.title, money = !!o.money;
   const rec = o.record || {};
+  // One item at a time: kept with the account, so it stays as it was left (Rozh, 2026-12-22).
+  let single = featureOn('ckOne');
+  const photo = !!o.photo;
   let pending = {...(CK_MEM[id] || rec.ckPending || {})};
-  const {el, close} = openKitchenSheet('ck2 ' + (money ? 'ck-money' : 'ck-plain'), `<header class="ck-head"><div class="ck-head-t"><h2>${esc(o.title)}</h2>${o.meta ? `<small dir="auto">${esc(o.meta)}</small>` : ''}</div>
+  const {el, close} = openKitchenSheet('ck2 ' + (money ? 'ck-money' : 'ck-plain') + (photo ? ' ck-has-photo' : '') + (single ? ' ck-single' : ''), `<header class="ck-head"><div class="ck-head-t"><h2>${esc(o.title)}</h2>${o.meta ? `<small dir="auto">${esc(o.meta)}</small>` : ''}</div>
+      <label class="ck-mode check-row"><span>${esc(t('ckOne'))}</span><input type="checkbox" role="switch" data-ck-one ${single ? 'checked' : ''}></label>
       <button type="button" class="ck-x" data-ck-min aria-label="${esc(t('ckMinimize'))}" title="${esc(t('ckMinimize'))}">${TP_ICONS.x}</button></header>
-    <div class="ck-grid" role="table" aria-label="${esc(o.title)}"><div class="ck-cols" role="row" aria-hidden="true"><span class="ck-c-item">${esc(t('rrCkItem'))}</span><span>${esc(t('rrCkQty'))}</span><span>${esc(t('rrUnit'))}</span>${money ? `<span>${esc(t('rrCkPrice'))}</span><span>${esc(t('rrCkTotal'))}</span>` : ''}</div><div class="ck-list"></div></div>
+    <div class="ck-body">${photo ? `<div class="ck-photo" data-ck-photo><span class="ck-photo-wait">${loadingLines(3)}</span></div>` : ''}<div class="ck-side">
+    <div class="ck-prog"><div class="ck-bar" role="progressbar" aria-valuemin="0" aria-label="${esc(t('ckProgress'))}"><i></i></div><b dir="ltr"></b></div>
+    <div class="ck-grid" role="table" aria-label="${esc(o.title)}"><div class="ck-cols" role="row" aria-hidden="true"><span></span><span class="ck-c-item">${esc(t('rrCkItem'))}</span><span>${esc(t('rrCkQty'))}</span><span>${esc(t('rrUnit'))}</span>${money ? `<span>${esc(t('rrCkPrice'))}</span><span>${esc(t('rrCkTotal'))}</span>` : ''}</div><div class="ck-list"></div></div>
+    <div class="ck-step"><button type="button" class="btn ck-b" data-ck-back>${esc(t('ckBack'))}</button><button type="button" class="btn btn-primary ck-b" data-ck-next></button></div>
+    ${money ? `<div class="ck-match"><label for="ckPaper">${esc(t('ckPaper'))}</label><input id="ckPaper" data-num="money" inputmode="decimal" autocomplete="off" dir="ltr" placeholder="0" value="${esc(numShow(rec.ckPaper))}"><p role="status" aria-live="polite"></p></div>` : ''}
     <footer class="ck-foot"><div class="ck-sum"></div><div class="ck-acts">
       <button type="button" class="btn ck-b ck-cancel" data-ck-cancel>${esc(t('cancel'))}</button>
       <button type="button" class="btn ck-b ck-draft" data-ck-draft>${esc(t('ckDraft'))}</button>
-      <button type="button" class="btn btn-primary ck-b ck-save" data-ck-save>${esc(t('rrCkSave'))}</button></div></footer>`, o.label || o.title, {returnFocus:anchor});
+      <button type="button" class="btn btn-primary ck-b ck-save" data-ck-save>${esc(t('rrCkSave'))}</button></div></footer></div></div>`, o.label || o.title, {returnFocus:anchor});
   const scrim = el.querySelector('.sel-scrim'); if(scrim) scrim.onclick = null;
+  // It grows out of the button it belongs to and goes back into it (sheetLeave), from a tap or from the key.
+  const panel = el.querySelector('.sel-panel'), a = anchor.getBoundingClientRect(), b = {w:panel.offsetWidth, h:panel.offsetHeight};
+  if(!reducedMotion() && panel.animate && a.width && b.w){
+    el._from = {translate:`${Math.round(a.left + a.width / 2 - innerWidth / 2)}px ${Math.round(a.top + a.height / 2 - innerHeight / 2)}px`, scale:Math.max(.08, a.width / b.w).toFixed(3)};
+    panel.style.animation = 'none';
+    panel.animate([{...el._from, opacity:0}, {opacity:1, offset:.3}, {translate:'0 0', scale:'1', opacity:1}], {duration:360, easing:'cubic-bezier(.2,.95,.3,1)'});
+  }
   const list = el.querySelector('.ck-list'), sum = el.querySelector('.ck-sum');
   const rows = o.rows();
   const orig = {};
@@ -2503,20 +2554,109 @@ function ckOpen(o){
   const unitsFor = i=> o.unitsOf ? o.unitsOf(val(i, 'item')) : o.units(i);
   const total = i=>{ if(!changed(i, 'qty') && !changed(i, 'cost') && !changed(i, 'unit') && !changed(i, 'item')) return rows.find(x=>x.i === i)?.total || '';
     const q = +val(i, 'qty'), c = +val(i, 'cost'); return q > 0 && c > 0 && o.fmt ? o.fmt(q * c) : ''; };
-  const field = (i, k, cls, extra = '')=>`<input class="ck-in ck-${k}${changed(i, k) ? ' ck-changed' : ''}" data-ck="${i}:${k}" value="${esc(shown(i, k))}" autocomplete="off" spellcheck="false" ${extra}>`;
+  const LB = {item:'rrCkItem', qty:'rrCkQty', unit:'rrUnit', cost:'rrCkPrice'};
+  const field = (i, k, cls, extra = '')=>`<label class="ck-f ck-f-${k}"><small aria-hidden="true">${esc(t(LB[k]))}</small><input class="ck-in ck-${k}${changed(i, k) ? ' ck-changed' : ''}" data-ck="${i}:${k}" value="${esc(shown(i, k))}" autocomplete="off" spellcheck="false" ${extra}></label>`;
+  /* Ticks (B), the green line (F) and one item at a time (C), all Rozh's picks of 2026-12-22. A tick belongs to
+     the line as it was checked: change the line and it has to be looked at again. */
+  const sig = i=>['item', 'qty', 'unit'].concat(money ? 'cost' : []).map(k=>String(val(i, k) ?? '')).join('|');
+  const ticks = rec.ckDone && typeof rec.ckDone === 'object' ? rec.ckDone : {};
+  const ticked = i=>Object.values(ticks).includes(sig(i)) && ticks[i] === sig(i);
+  let at = Math.max(0, rows.findIndex(r=>!ticked(r.i))), over = rows.length > 0 && rows.every(r=>ticked(r.i));
+  const keepTicks = ()=>{ rec.ckDone = Object.keys(ticks).length ? ticks : undefined; o.keep?.(); };
+  const paintTicks = scroll=>{
+    const n = rows.filter(r=>ticked(r.i)).length, bar = el.querySelector('.ck-bar');
+    bar.firstElementChild.style.width = (rows.length ? n / rows.length * 100 : 0) + '%';
+    bar.setAttribute('aria-valuemax', rows.length); bar.setAttribute('aria-valuenow', n);
+    el.querySelector('.ck-prog b').textContent = `${n} / ${rows.length}`;
+    el.classList.toggle('ck-all', rows.length > 0 && n === rows.length);
+    if(n < rows.length && single && over) over = false;
+    el.classList.toggle('ck-over', single && over);
+    list.querySelectorAll('.ck-row').forEach((row, k)=>{
+      const on = ticked(rows[k].i), b = row.querySelector('.ck-tick');
+      row.classList.toggle('done', on); row.classList.toggle('at', k === at && !over); b.setAttribute('aria-pressed', String(on));
+    });
+    el.querySelector('[data-ck-next]').textContent = over ? t('done') : t('ckRight');
+    el.querySelector('[data-ck-back]').disabled = at === 0 && !over;
+    if(scroll && !single) list.querySelectorAll('.ck-row')[at]?.scrollIntoView({block:'nearest', behavior:reducedMotion() ? 'auto' : 'smooth'});
+  };
+  const goTo = (k, dir = 1)=>{
+    at = Math.max(0, Math.min(rows.length - 1, k)); paintTicks(true);
+    const row = list.querySelectorAll('.ck-row')[at];
+    if(single && row && !over && !reducedMotion()) row.animate([{opacity:0, translate:`${dir * (document.documentElement.dir === 'rtl' ? -1 : 1) * 26}px 0`}, {opacity:1, translate:'0 0'}], {duration:240, easing:'cubic-bezier(.2,.8,.2,1)'});
+    if(!isPhoneLayout()) (single ? el.querySelector('[data-ck-next]') : row?.querySelector('.ck-tick'))?.focus({preventScroll:true});
+  };
+  const right = k=>{
+    ticks[rows[k].i] = sig(rows[k].i); keepTicks(); haptic('light');
+    const next = [...rows.keys()].map(x=>(x + k + 1) % rows.length).find(x=>!ticked(rows[x].i));
+    if(next === undefined){ over = true; at = k; paintTicks(); return; }
+    goTo(next);
+  };
   const paint = ()=>{
     list.innerHTML = rows.length ? rows.map((r, n)=>`<div class="ck-row" role="row" style="--i:${Math.min(n, 12)}">
+        <button type="button" class="ck-tick" data-ck-tick="${n}" aria-pressed="false" aria-label="${esc(t('ckTick'))}: ${esc(r.item || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
         ${field(r.i, 'item', '', 'dir="auto" role="combobox" aria-label="' + esc(t('rrCkItem')) + '"')}
         ${field(r.i, 'qty', '', 'inputmode="decimal" dir="ltr" aria-label="' + esc(t('rrCkQty')) + '"')}
         ${field(r.i, 'unit', '', 'dir="auto" role="combobox" aria-label="' + esc(t('rrUnit')) + '"')}
-        ${money ? field(r.i, 'cost', '', 'inputmode="decimal" dir="ltr" aria-label="' + esc(t('rrCkPrice')) + '"') + `<span class="ck-total" data-ck-total="${r.i}">${esc(total(r.i)) || '<i class="ck-blank">-</i>'}</span>` : ''}
+        ${money ? field(r.i, 'cost', '', 'inputmode="decimal" dir="ltr" aria-label="' + esc(t('rrCkPrice')) + '"' + (o.locked?.(r.i) ? ' readonly tabindex="-1" title="' + esc(t('rrStableLocked')) + '"' : '')) + `<span class="ck-total" data-ck-total="${r.i}">${esc(total(r.i)) || '<i class="ck-blank">-</i>'}</span>` : ''}
       </div>`).join('') : `<p class="ck-empty">${esc(t('rrCkNoItem'))}</p>`;
-    sum.innerHTML = o.foot() + (Object.keys(pending).some(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }) ? `<em class="ck-count">${esc(t('ckChanged')(Object.keys(pending).filter(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }).length))}</em>` : '');
+    sum.innerHTML = o.foot(money ? undefined : 0) + (Object.keys(pending).some(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }) ? `<em class="ck-count">${esc(t('ckChanged')(Object.keys(pending).filter(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }).length))}</em>` : '');
   };
-  paint();
+  paint(); paintTicks();
+  // What the window says the receipt adds up to, with the changes not saved yet.
+  const sumNow = ()=>o.sum() + rows.reduce((a, r)=>{
+    if(!['item', 'qty', 'unit', 'cost'].some(k=>changed(r.i, k))) return a;
+    const q = +val(r.i, 'qty'), c = +val(r.i, 'cost'); return a + (q > 0 && c > 0 ? q * c : 0) - (r.totalRaw || 0); }, 0);
+  const paper = el.querySelector('#ckPaper');
+  const paintMatch = ()=>{
+    if(!paper) return;
+    const v = numRead(paper.value), box = paper.parentElement, say = box.querySelector('p');
+    box.classList.remove('good', 'off');
+    if(!(v > 0)){ say.textContent = ''; return; }
+    const d = Math.round((sumNow() - v) * 1000) / 1000;
+    if(Math.abs(d) < (o.near || .5)){ box.classList.add('good'); say.textContent = t('ckMatch'); return; }
+    box.classList.add('off');
+    // A line that explains the difference by itself: typed twice, or a zero too many or too few.
+    const lines = rows.map(r=>{ const q = +val(r.i, 'qty'), c = +val(r.i, 'cost'); return {name:String(val(r.i, 'item') || ''), n:changed(r.i, 'qty') || changed(r.i, 'cost') ? q * c : r.totalRaw || 0}; }).filter(x=>x.n > 0 && x.name);
+    const near = (a, b)=>Math.abs(a - b) < (o.near || .5), only = f=>{ const hit = lines.filter(f); return hit.length === 1 ? hit[0].name : ''; };
+    const extra = d > 0 && only(x=>near(x.n * .9, d)), short = d < 0 && only(x=>near(x.n * 9, -d)), whole = d > 0 && only(x=>near(x.n, d));
+    say.textContent = t(d > 0 ? 'ckOver' : 'ckShort')(o.fmt(Math.abs(d))) + ' ' + (extra ? t('ckZeroExtra')(extra) : short ? t('ckZeroShort')(short) : whole ? t('ckWhole')(whole) : t('ckLook'));
+  };
+  if(paper) paper.oninput = ()=>{ rec.ckPaper = numRead(paper.value) || undefined; o.keep?.(); paintMatch(); };
   const mark = inp=>{ const [i, k] = inp.dataset.ck.split(':'); inp.classList.toggle('ck-changed', changed(+i, k)); paintSum(); const tt = list.querySelector(`[data-ck-total="${i}"]`); if(tt) tt.innerHTML = esc(total(+i)) || '<i class="ck-blank">-</i>'; };
   const paintSum = ()=>{ const n = Object.keys(pending).filter(k=>{ const [i, f] = k.split(':'); return changed(+i, f); }).length;
-    sum.innerHTML = o.foot() + (n ? `<em class="ck-count">${esc(t('ckChanged')(n))}</em>` : ''); };
+    sum.innerHTML = o.foot(money ? sumNow() : 0) + (n ? `<em class="ck-count">${esc(t('ckChanged')(n))}</em>` : ''); paintTicks(); paintMatch(); };
+  paintSum();
+  list.addEventListener('click', e=>{
+    const b = e.target.closest('[data-ck-tick]'); if(!b) return;
+    const k = +b.dataset.ckTick, i = rows[k].i;
+    if(ticked(i)){ delete ticks[i]; keepTicks(); at = k; over = false; paintTicks(); } else right(k);
+  });
+  el.querySelector('[data-ck-next]').onclick = ()=>{ if(over){ el.querySelector('[data-ck-min]').click(); return; } if(rows.length) right(at); };
+  el.querySelector('[data-ck-back]').onclick = ()=>{ if(over){ over = false; goTo(rows.length - 1, -1); } else goTo(at - 1, -1); };
+  el.querySelector('[data-ck-one]').onchange = e=>{
+    single = e.target.checked; el.classList.toggle('ck-single', single); dropClose();
+    over = rows.length > 0 && rows.every(r=>ticked(r.i)); goTo(at); e.target.focus({preventScroll:true});
+    setFeature('ckOne', single);
+  };
+  // The photo: a tap goes in close where you tapped, dragging moves it, another tap goes back.
+  const pane = el.querySelector('[data-ck-photo]');
+  if(pane) o.photo().then(url=>{
+    if(!pane.isConnected) return;
+    if(!url){ el.classList.remove('ck-has-photo'); pane.remove(); return; }
+    const img = new Image(); img.alt = t('rpTitle'); img.draggable = false; img.src = url;
+    pane.replaceChildren(img);
+    let down = null;
+    pane.onpointerdown = e=>{ down = {x:e.clientX, y:e.clientY, l:pane.scrollLeft, t:pane.scrollTop, moved:false}; if(e.pointerType === 'mouse') pane.setPointerCapture(e.pointerId); };
+    pane.onpointermove = e=>{ if(!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if(Math.hypot(dx, dy) > 5) down.moved = true;
+      if(e.pointerType === 'mouse' && down.moved){ pane.scrollLeft = down.l - dx; pane.scrollTop = down.t - dy; } };
+    pane.onpointercancel = ()=>{ down = null; };
+    pane.onpointerup = e=>{
+      const tap = down && !down.moved; down = null; if(!tap) return;
+      const r = img.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height, p = pane.getBoundingClientRect();
+      if(!pane.classList.toggle('near')) return;
+      pane.scrollLeft = fx * img.offsetWidth - (e.clientX - p.left); pane.scrollTop = fy * img.offsetHeight - (e.clientY - p.top);
+    };
+  });
   // The list under an Item or Unit box.
   let drop = null;
   const dropClose = ()=>{ if(!drop) return; drop.el.remove(); drop.inp.setAttribute('aria-expanded', 'false'); drop = null; };
@@ -2557,7 +2697,7 @@ function ckOpen(o){
     const inp = e.target.closest('.ck-in'); if(!inp) return;
     const [si, k] = inp.dataset.ck.split(':'), i = +si;
     if(k === 'item' || k === 'unit'){ dropOpen(inp, true); return; }
-    const raw = inp.value.trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+    const raw = rrDigits(inp.value);
     const v = raw === '' ? null : rrTextNum(raw);
     inp.classList.toggle('bad', raw !== '' && !(v > 0));
     if(raw === '' || v > 0) pending[i + ':' + k] = v;
@@ -2570,7 +2710,7 @@ function ckOpen(o){
       if(e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)){ e.preventDefault(); dropMove(-1); return; }
       if(e.key === 'Enter'){ e.preventDefault(); pick(drop.hi); return; }
       if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); dropClose(); return; }
-    } else if(e.key === 'Enter'){ e.preventDefault(); const all = [...list.querySelectorAll('.ck-in')], n = all.indexOf(inp); all[n + 1]?.focus(); }
+    } else if(e.key === 'Enter'){ e.preventDefault(); const all = [...list.querySelectorAll('.ck-in:not([readonly])')], n = all.indexOf(inp); if(all[n + 1]?.closest('.ck-row') === inp.closest('.ck-row')) all[n + 1].focus(); else right([...list.children].indexOf(inp.closest('.ck-row'))); }
   });
   list.addEventListener('focusout', e=>{
     const inp = e.target.closest('.ck-item,.ck-unit'); if(!inp) return;
@@ -2607,6 +2747,7 @@ function ckOpen(o){
   gone.observe(document.body, {childList:true});
   addEventListener('resize', ()=>dropClose(), {once:true});
   requestAnimationFrame(()=>el.classList.add('ck-ready'));
+  if(rows.length && !isPhoneLayout()) (single ? el.querySelector('[data-ck-next]') : list.querySelectorAll('.ck-tick')[at])?.focus({preventScroll:true});
   return {el, close, paint};
 }
 function rrCheckOpen(r){
@@ -2614,20 +2755,22 @@ function rrCheckOpen(r){
   const usd = r.currency === 'USD', cat = rr.data.catalog;
   const money = n=> n == null || Number.isNaN(n) ? '' : usd ? '$' + rrNum(n, 3) : rrNum(n, 3);
   const anchor = document.getElementById('rrCheck');
-  ckOpen({anchor, money:true, id:'rr:' + r.id, record:r, keep:rrKeep, fmt:money, unitLabel:rrUnitShow,
+  ckOpen({anchor, money:true, near:usd ? .005 : .5, sum:()=>globalThis.RicottaReceipts.totals(r).total || 0,
+    photo:r.paper ? async()=>{ if(!rr.paperUrl[r.id]) await rrPaperUrl(r.id, true); return rr.paperUrl[r.id] || ''; } : null, id:'rr:' + r.id, record:r, keep:rrKeep, fmt:money, unitLabel:rrUnitShow,
     unitsOf:name=>{ const item = rrItem(name); return item ? globalThis.RicottaReceipts.unitOptions(item).map(u=>({value:u.label, label:rrUnitShow(u.label)})) : []; },
     title:t('rrCkTitle'), meta:[r.supplier, r.invoice ? '#' + r.invoice : '', r.zone].filter(Boolean).join(' · '),
     rows:()=>r.lines.map((l, i)=>({l, i})).filter(({l})=>l.item || l.qty != null || l.cost != null).map(({l, i})=>{
       const total = globalThis.RicottaReceipts.lineTotal(l, r.currency);
       return {i, item:l.item, qty:l.qty != null && !Number.isNaN(l.qty) ? rrNum(l.qty, 3) : '', qtyRaw:l.qty, unit:l.unit ? rrUnitShow(l.unit) : '', unitValue:l.unit,
-        cost:money(l.cost), costRaw:l.cost, total:total ? money(total) : ''};
+        cost:money(l.cost), costRaw:l.cost, total:total ? money(total) : '', totalRaw:total || 0};
     }),
-    foot:()=>{ const c = globalThis.RicottaReceipts.totals(r);
-      return `<span>${esc(t('rrTotal'))}</span><b>${esc(rrMoney(c.total, r.currency))}</b>${c.delivery ? `<small>${esc(t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)))}</small>` : usd && c.iqd ? `<small>= IQD ${esc(rrNum(c.iqd))}</small>` : ''}`; },
+    foot:now=>{ const c = globalThis.RicottaReceipts.totals(r);
+      return `<span>${esc(t('rrTotal'))}</span><b>${esc(rrMoney(now ?? c.total, r.currency))}</b>${c.delivery ? `<small>${esc(t('rrPlusDelivery')(rrNum(c.items), rrNum(c.delivery)))}</small>` : usd && c.iqd ? `<small>= IQD ${esc(rrNum(c.iqd))}</small>` : ''}`; },
     items:()=>cat.items.map(x=>x.name),
     units:i=>{ const item = rrItem(r.lines[i]?.item); return item ? globalThis.RicottaReceipts.unitOptions(item).map(u=>({value:u.label, label:rrUnitShow(u.label)})) : []; },
+    locked:i=>r.lines[i]?.stableCost != null,
     set:(i, key, v)=>{
-      const l = r.lines[i]; if(!l || r.status !== 'draft') return;
+      const l = r.lines[i]; if(!l || r.status !== 'draft' || (key === 'cost' && l.stableCost != null)) return;
       if(key === 'item'){
         if(v === l.item) return;
         l.item = v;
@@ -2706,22 +2849,6 @@ function rcButtonHtml(){
   return `<button type="button" id="rpCamera" class="${waiting ? 'waiting' : ''}" aria-label="${esc(t('rcTitle'))}" aria-haspopup="dialog">${ICON_SCAN}<span class="rc-sweep" aria-hidden="true"></span></button>`;
 }
 async function rrCameraMenu(event){ rcOpen(event?.currentTarget); }
-/* The camera stays on for a little while after it is closed (Rozh, 2026-12-16): on an iPhone a web page
-   is asked "Allow the camera?" every time it turns the camera on again, so several receipts in a row
-   ask only once. It goes off by itself after 60 seconds, or when the app goes to the background. */
-let rcWarm = null, rcWarmTimer = 0;
-function rcKeepWarm(stream){
-  if(!stream) return;
-  if(rcWarm && rcWarm !== stream) rcWarm.getTracks().forEach(tr=>tr.stop());
-  rcWarm = stream; clearTimeout(rcWarmTimer);
-  rcWarmTimer = setTimeout(rcStopWarm, 60000);
-}
-function rcStopWarm(){ clearTimeout(rcWarmTimer); rcWarm?.getTracks().forEach(tr=>tr.stop()); rcWarm = null; }
-function rcTakeWarm(){
-  const s = rcWarm; clearTimeout(rcWarmTimer); rcWarm = null;
-  return s && s.getVideoTracks().some(tr=>tr.readyState === 'live') ? s : (s?.getTracks().forEach(tr=>tr.stop()), null);
-}
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden) rcStopWarm(); });
 let rcLiveRefresh = null;
 async function rcOpen(btn){
   if(document.querySelector('.rc-cam')) return;
@@ -2733,25 +2860,26 @@ async function rcOpen(btn){
       <span class="rc-tag" aria-live="polite"></span>
       <button type="button" class="rc-ic" data-rc-torch aria-label="${esc(t('rcTorch'))}" aria-pressed="false" hidden>${RC_BOLT}</button><span class="rc-ic-space" aria-hidden="true"></span></div>
     <div class="rc-view"><video playsinline muted autoplay aria-hidden="true"></video>
-      <svg class="rc-quad" aria-hidden="true"><rect rx="6" ry="6"></rect></svg>
+      <svg class="rc-quad" aria-hidden="true"><polygon points=""></polygon></svg>
+      <button type="button" class="cam-zoom" aria-label="${esc(t('camZoom'))}">1×</button>
       <div class="rc-msg" hidden></div><div class="rc-blink" aria-hidden="true"></div></div>
     <div class="rc-bottom"><div class="rc-modes" role="listbox" aria-label="${esc(t('rcModes'))}"><span class="rc-mode-wait">${esc(t('rcLoading'))}</span></div>
       <div class="rc-row"><button type="button" class="rc-thumb" data-rc-thumb aria-label="${esc(t('rpOpen'))}" disabled></button>
         <button type="button" class="rc-shutter" data-rc-shoot aria-label="${esc(t('rcShutter'))}" disabled><i></i></button>
-        <button type="button" class="rc-ic rc-lib" data-rc-lib aria-label="${esc(t('rcLibrary'))}" disabled>${RC_PHOTOS}</button></div></div>
+        <button type="button" class="rc-lib" data-rc-lib disabled>${RC_PHOTOS}<span>${esc(t('rcUpload'))}</span></button></div></div>
     <div class="rc-pill" role="status" hidden></div>`;
   document.body.appendChild(layer);
   document.documentElement.classList.add('rc-open');
   requestAnimationFrame(()=>layer.classList.add('in'));
   const $ = s=>layer.querySelector(s);
   const video = $('video'), tag = $('.rc-tag'), modes = $('.rc-modes'), shoot = $('[data-rc-shoot]'), lib = $('[data-rc-lib]'), thumb = $('[data-rc-thumb]'), msg = $('.rc-msg'), pill = $('.rc-pill'), torch = $('[data-rc-torch]'), quad = $('.rc-quad');
-  let stream = null, drafts = [], at = 0, busy = false, closed = false, scanTimer = 0, pillTimer = 0, lastUrl = '', asking = null;
+  let stream = null, zoom = null, seen = null, seenAt = 0, whole = null, lastDraft = null, drafts = [], at = 0, busy = false, closed = false, scanTimer = 0, pillTimer = 0, lastUrl = '', asking = null;
   const opener = btn || document.getElementById('rpCamera');
   function close(){
     if(closed) return; closed = true;
     rcLiveRefresh = null;
-    clearInterval(scanTimer); clearTimeout(pillTimer);
-    rcKeepWarm(stream); stream = null;
+    clearTimeout(scanTimer); clearTimeout(pillTimer);
+    zoom?.stop(); zoom = null; if(stream) camClose(); stream = null;
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVis);
     layer.classList.remove('in'); layer.classList.add('out');
@@ -2831,17 +2959,16 @@ async function rcOpen(btn){
     try{
       if(!navigator.mediaDevices?.getUserMedia) throw new Error('none');
       layer.classList.add('starting');
-      stream = rcTakeWarm() || await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1440}}});
-      if(closed){ rcKeepWarm(stream); return; }
-      video.srcObject = stream;
-      // iPhone sometimes shows a black picture until it is told to play again once the size is known.
-      video.onloadedmetadata = ()=>video.play().catch(()=>{});
-      await video.play().catch(()=>{});
+      const opened = await camOpen();
+      if(closed){ camClose(); return; }
+      stream = opened;
+      zoom ||= camZoom(layer, layer.querySelector('.rc-view'), video, layer.querySelector('.cam-zoom'));
       video.addEventListener('playing', ()=>layer.classList.remove('starting'), {once:true});
-      setTimeout(()=>{ if(!closed && stream && !video.videoWidth){ video.srcObject = null; video.srcObject = stream; video.play().catch(()=>{}); } }, 1500);
+      await camShow(video, stream);
+      setTimeout(()=>{ if(!closed && stream && !video.videoWidth){ video.srcObject = null; camShow(video, stream); } }, 1500);
       const track = stream.getVideoTracks()[0];
       if(track?.getCapabilities?.().torch){ torch.hidden = false; layer.querySelector('.rc-ic-space').hidden = true; }
-      clearInterval(scanTimer); scanTimer = setInterval(findPaper, 280);
+      clearTimeout(scanTimer); findPaper();
       if(drafts.length) msg.hidden = true;
     }catch(_){
       stream = null; layer.classList.remove('starting'); layer.classList.add('no-live');
@@ -2854,44 +2981,42 @@ async function rcOpen(btn){
     const on = torch.getAttribute('aria-pressed') !== 'true';
     try{ await track.applyConstraints({advanced:[{torch:on}]}); torch.setAttribute('aria-pressed', String(on)); }catch(_){}
   };
-  function onVis(){ if(document.hidden){ stream?.getTracks().forEach(tr=>tr.stop()); stream = null; clearInterval(scanTimer); } else if(!closed){ loadDrafts(true); if(!layer.classList.contains('no-live')) startCamera(); } }
+  function onVis(){ if(document.hidden) clearTimeout(scanTimer); else if(!closed){ loadDrafts(true); if(layer.classList.contains('no-live')) return; if(stream && camLive(stream)){ video.play().catch(()=>{}); findPaper(); } else { stream = null; camEnd(); startCamera(); } } }
   document.addEventListener('visibilitychange', onVis);
-  // Finding the paper: a small grey copy of the picture; the light part that is big, fairly full and
-  // not the whole picture is the paper. It only draws the yellow outline; the photo is never cut.
-  const tiny = document.createElement('canvas'), tctx = tiny.getContext('2d', {willReadFrequently:true});
+  // Finding the paper (camera.js): its outline follows the receipt while you aim, and the photo is cut to it.
+  const shape = quad.querySelector('polygon');
   function findPaper(){
-    if(closed || !video.videoWidth || document.hidden) return;
-    const W = 72, H = Math.round(W * video.videoHeight / video.videoWidth);
-    tiny.width = W; tiny.height = H; tctx.drawImage(video, 0, 0, W, H);
-    const px = tctx.getImageData(0, 0, W, H).data, lum = new Float32Array(W * H);
-    let sum = 0, max = 0;
-    for(let i = 0; i < W * H; i++){ const v = px[i*4] * .299 + px[i*4+1] * .587 + px[i*4+2] * .114; lum[i] = v; sum += v; if(v > max) max = v; }
-    const mean = sum / (W * H), thr = Math.max(mean + (max - mean) * .4, 120);
-    const rows = new Array(H).fill(0), cols = new Array(W).fill(0);
-    let bright = 0;
-    for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) if(lum[y * W + x] > thr){ rows[y]++; cols[x]++; bright++; }
-    const edge = (arr, n, from, step)=>{ for(let i = from; i >= 0 && i < arr.length; i += step) if(arr[i] > n * .25) return i; return -1; };
-    const top = edge(rows, W, 0, 1), bottom = edge(rows, W, H - 1, -1), left = edge(cols, H, 0, 1), right = edge(cols, H, W - 1, -1);
-    let found = top >= 0 && left >= 0 && bottom > top && right > left;
-    if(found){
-      const area = (bottom - top + 1) * (right - left + 1), share = area / (W * H), fill = bright / area;
-      found = share > .12 && share < .93 && fill > .55;
-      if(found){
-        // From the small picture to the screen (the video fills the screen and is cut at the sides).
-        const vr = video.getBoundingClientRect(), k = Math.max(vr.width / W, vr.height / H), ox = (vr.width - W * k) / 2, oy = (vr.height - H * k) / 2;
-        const r = quad.querySelector('rect');
-        r.setAttribute('x', ox + left * k - 4); r.setAttribute('y', oy + top * k - 4);
-        r.setAttribute('width', (right - left + 1) * k + 8); r.setAttribute('height', (bottom - top + 1) * k + 8);
-      }
+    clearTimeout(scanTimer);
+    if(closed || document.hidden || !stream) return;
+    const t0 = performance.now();
+    if(video.videoWidth && zoom && !busy){
+      const area = zoom.area(), c = findPaper.cv ||= document.createElement('canvas'), k = 420 / Math.max(area.w, area.h);
+      c.width = Math.round(area.w * k); c.height = Math.round(area.h * k);
+      c.getContext('2d', {willReadFrequently:true}).drawImage(video, area.x, area.y, area.w, area.h, 0, 0, c.width, c.height);
+      const got = paperCorners(c, c.width, c.height, 210);
+      if(got){
+        const now = got.map(([x, y])=>[x / c.width, y / c.height]);
+        // Small shakes are smoothed out; a real move is followed at once.
+        const near = seen && now.every((p, i)=>Math.hypot(p[0] - seen[i][0], p[1] - seen[i][1]) < .05);
+        seen = near ? now.map((p, i)=>[seen[i][0] * .45 + p[0] * .55, seen[i][1] * .45 + p[1] * .55]) : now; seenAt = Date.now();
+        const vr = {w:video.offsetWidth, h:video.offsetHeight}, s = Math.max(vr.w / video.videoWidth, vr.h / video.videoHeight), W = video.videoWidth * s, H = video.videoHeight * s;
+        shape.setAttribute('points', seen.map(([x, y])=>`${((vr.w - W) / 2 + x * W).toFixed(1)},${((vr.h - H) / 2 + y * H).toFixed(1)}`).join(' '));
+      }else if(Date.now() - seenAt > 700) seen = null;
+      if(quad.classList.contains('on') !== !!seen){ quad.classList.toggle('on', !!seen); if(seen) haptic?.('light'); }
     }
-    if(quad.classList.contains('on') !== found){ quad.classList.toggle('on', found); if(found) haptic?.('light'); }
+    scanTimer = setTimeout(findPaper, Math.max(140, (performance.now() - t0) * 3));
   }
-  // The photo: as big as the camera gives, sent like any receipt photo.
+  // The photo: what the camera shows (zoomed in too), as big as it gives.
   async function frameJpeg(){
-    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
-    const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .92));
-    return blob ? tpJpeg(blob, 2000, .82) : null;
+    const c = document.createElement('canvas'), a = zoom ? zoom.area() : {x:0, y:0, w:video.videoWidth, h:video.videoHeight};
+    c.width = Math.round(a.w); c.height = Math.round(a.h);
+    c.getContext('2d').drawImage(video, a.x, a.y, a.w, a.h, 0, 0, c.width, c.height);
+    return new Promise(done=>c.toBlob(done, 'image/jpeg', .94));
+  }
+  // Only the receipt goes up; the table around it is cut away. The photo as taken stays here for "Use the whole photo".
+  async function onlyReceipt(photo, hint = null){
+    try{ const r = await paperCut(photo, {hint}); whole = r.cut ? photo : null; return r.blob; }
+    catch(e){ console.warn('receipt cut failed', e); whole = null; return tpJpeg(photo, 2000, .84).catch(()=>null); }
   }
   const toB64 = blob=>new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
   function say(html, warn){
@@ -2910,8 +3035,8 @@ async function rcOpen(btn){
       pill.querySelector('[data-rc-yes]').focus({preventScroll:true});
     });
   }
-  async function send(d, blob){
-    if(d.paperAt && !await askReplace(d)) return;
+  async function send(d, blob, sure = false){
+    if(!sure && d.paperAt && !await askReplace(d)) return;
     if(closed || gen !== rr.gen) return;
     const photo = await toB64(blob); if(!photo){ toast(t('rpFailed'), 'error'); return; }
     const post = ()=>api('receipts/' + d.id + '/paper', {method:'POST', body:{photo, target:{supplier:d.supplier, invoice:d.invoice, paperAt:d.paperAt}}});
@@ -2920,6 +3045,7 @@ async function rcOpen(btn){
     if(res.data?.error === 'changed_elsewhere') res = await post();
     if(gen !== rr.gen) return;
     if(!res.ok){ toast(t([404,409].includes(res.status) ? 'rpChanged' : 'rpFailed'), 'error'); return; }
+    lastDraft = d;
     d.paperAt = res.data?.paperAt || new Date().toISOString();
     const r = rrFind(d.id);
     if(r?.status === 'draft' && rrSyncPaper(r, res.data)){ rrKeep(); if(rr.id === d.id && !closed) rrPaperRepaint(); }
@@ -2950,7 +3076,8 @@ async function rcOpen(btn){
     try{
       const blink = layer.querySelector('.rc-blink'); blink.classList.remove('go'); void blink.offsetWidth; blink.classList.add('go');
       haptic('medium');
-      const blob = await frameJpeg(); if(!blob || closed){ if(!blob) toast(t('rpFailed'), 'error'); return; }
+      const hint = seen && Date.now() - seenAt < 500 ? seen : null, photo = await frameJpeg();
+      const blob = photo && await onlyReceipt(photo, hint); if(!blob || closed){ if(!blob) toast(t('rpFailed'), 'error'); return; }
       fly(URL.createObjectURL(blob));
       await send(d, blob);
     } finally { busy = false; if(!closed) paint(); }
@@ -2964,7 +3091,7 @@ async function rcOpen(btn){
       if(camera) input.setAttribute('capture', 'environment');
       const file = await new Promise(done=>{ input.onchange = ()=>done(input.files?.[0] || null); input.oncancel = ()=>done(null); input.click(); });
       if(!file || closed) return;
-      const blob = await tpJpeg(file, 2000, .82).catch(()=>null);
+      const blob = await onlyReceipt(file);
       if(!blob){ toast(t('rpFailed'), 'error'); return; }
       fly(URL.createObjectURL(blob));
       await send(d, blob);
@@ -2974,10 +3101,18 @@ async function rcOpen(btn){
   // The last photo, big, on top of the camera; a tap (or Esc) puts it away.
   thumb.onclick = ()=>{
     if(!lastUrl || layer.querySelector('.rc-peek')) return;
-    const v = document.createElement('button'); v.type = 'button'; v.className = 'rc-peek'; v.setAttribute('aria-label', t('done'));
-    v.innerHTML = `<img src="${lastUrl}" alt="${esc(t('rpTitle'))}">`;
-    v.onclick = ()=>{ v.remove(); thumb.focus({preventScroll:true}); };
-    layer.appendChild(v); v.focus({preventScroll:true});
+    const v = document.createElement('div'); v.className = 'rc-peek';
+    v.innerHTML = `<button type="button" class="rc-peek-img" aria-label="${esc(t('done'))}"><img src="${lastUrl}" alt="${esc(t('rpTitle'))}"></button>${whole && lastDraft ? `<button type="button" class="rc-peek-whole">${esc(t('rcWhole'))}</button>` : ''}`;
+    const away = ()=>{ v.remove(); thumb.focus({preventScroll:true}); };
+    v.onclick = away;
+    const back = v.querySelector('.rc-peek-whole');
+    if(back) back.onclick = async e=>{
+      e.stopPropagation(); if(busy) return;
+      const photo = whole, d = lastDraft; busy = true; paint(); away();
+      try{ const blob = await tpJpeg(photo, 2000, .84); whole = null; fly(URL.createObjectURL(blob)); await send(d, blob, true); }
+      catch{ toast(t('rpFailed'), 'error'); } finally{ busy = false; if(!closed) paint(); }
+    };
+    layer.appendChild(v); v.querySelector('button').focus({preventScroll:true});
   };
   $('[data-rc-close]').focus({preventScroll:true});
   await Promise.all([loadDrafts(), startCamera()]);
@@ -3071,9 +3206,7 @@ function rrStepsPage(r, P){
         ${c.delivery ? `<div class="rs-slip-row"><span>${esc(t('rrDelivery'))}</span><b>${esc(rrMoney(c.delivery, r.currency))}</b></div>` : ''}
         <hr><div class="rs-slip-row rs-slip-total">${P.total}</div>
       </div>
-      <div class="rs-review-acts">${P.check}<button type="button" class="rr-keep" id="rrKeepDraft">${esc(t('rrKeepDraft'))}</button></div>
-      <div class="rs-go"><button type="button" class="btn btn-primary rs-send" id="rrSend">${ICON_CHECK}<span>${esc(t('rrSend'))}</span></button></div>
-      <button type="button" class="rs-link danger" id="rrDiscard">${esc(t('rsDelete'))}</button>
+      <div class="rs-go">${P.send}</div>
       ${rrRicoBar(rr.data.helper, rr.copyAt)}`;
   }
   const dir = rr.stepDir > 0 ? ' rs-in' : rr.stepDir < 0 ? ' rs-in back' : '';
@@ -3153,7 +3286,7 @@ function attachReceiptSteps(){
   // Review: a tap on a name, amount or price opens that very box on the items screen.
   page.querySelectorAll('[data-rs-edit]').forEach(b=>b.onclick = ()=>{ const [i, f] = b.dataset.rsEdit.split(':'); rr.stepEdit = {i:+i, f}; rrStepGo(RS_I('items')); });
   if(name === 'items' && rr.stepEdit){
-    const {i, f} = rr.stepEdit; rr.stepEdit = null; rr.stepFocus = false;
+    const {i} = rr.stepEdit, f = rr.stepEdit.f === 'Cost' && r.lines[i]?.stableCost != null ? 'Qty' : rr.stepEdit.f; rr.stepEdit = null; rr.stepFocus = false;
     const el = document.getElementById('rr' + f + i) || document.getElementById('rrItem' + i);
     if(el){ el.closest('.qa-box')?.classList.add('open'); requestAnimationFrame(()=>{ el.scrollIntoView({block:'center', behavior:reducedMotion() ? 'auto' : 'smooth'}); el.focus({preventScroll:true}); el.select?.(); }); }
   }

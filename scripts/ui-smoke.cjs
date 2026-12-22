@@ -217,9 +217,9 @@ const server=http.createServer((req,res)=>{
       const helpers=await page.evaluate(()=>{const keep={history:state.history,cart:state.cart,items:state.items};
         const it=state.items[0],o=q=>({id:'h'+Math.random(),date:new Date(Date.now()-7*86400000).toISOString(),by:'rozha',entries:[{supplierId:it.supplierId,items:[{itemId:it.id,name:it.name,qty:q,unit:it.unit}]}]});
         state.history=[o(5),o(5),o(5),o(5)];
-        const usual=usualAmount(it.id),week=weekdayOrder().map(l=>l.qty);
-        Object.assign(state,keep);return [usual,week];});
-      assert.deepEqual(helpers,[5,[5]],'usual amount, weekday order');
+        const usual=usualAmount(it.id);
+        Object.assign(state,keep);return usual;});
+      assert.equal(helpers,5,'usual amount');
       // History shows 60 days; the report card counts only this month.
       const sixty=await page.evaluate(()=>{const before=reportData().orders;const old={id:'old-45',date:new Date(Date.now()-45*86400000).toISOString(),by:'rozha',entries:[{supplierId:null,supplierName:'Old market',items:[{itemId:'old',name:'Old item',unit:'kg',qty:1}]}]};state.history.unshift(old);const r=[before===reportData().orders,thisMonthOrders().every(o=>o.id!=='old-45'),renderHistory().includes('Old market')];state.history.shift();return r;});
       assert.deepEqual(sixty,[true,true,true],'older orders are in History but not in this month\'s report');
@@ -349,7 +349,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.report-card.pulse').count(),0,'no report banner in History');
     assert.equal(await reportLauncher.getAttribute('aria-haspopup'),'dialog','the report button announces its dialog');
     const reportButtonSize=await reportLauncher.boundingBox();
-    assert.ok(reportButtonSize.width<230 && reportButtonSize.height>=44,'report button is compact but easy to hit');
+    assert.ok(reportButtonSize.width<420 && reportButtonSize.height>=44,'the report card is easy to hit');
     await reportLauncher.focus();
     await page.keyboard.press('Enter');
     await page.locator('#reportFull[role="dialog"]').waitFor({state:'visible'});
@@ -509,7 +509,8 @@ const server=http.createServer((req,res)=>{
     await page.locator('[data-rico-scope-check][value="s1"]').check();
     await page.locator('[data-rico-scope-selected]').click();
     await page.waitForFunction(()=>!rico.streaming);
-    assert.ok((await page.locator('.rico-msg.bot').last().textContent()).includes('Fixture Rico reply'),'selected suppliers reach Rico');
+    // The words come in softly after the answer has arrived.
+    await page.locator('.rico-msg.bot').last().getByText('Fixture Rico reply').waitFor();
     await openView(page,'order');await openView(page,'assistant');
     assert.ok((await page.locator('.rico-msg.bot').count())>=2,'chat stays when switching app tabs');
     await page.reload();await page.waitForSelector('#splash',{state:'detached'});
@@ -740,11 +741,11 @@ const server=http.createServer((req,res)=>{
     assert.equal(await tp.locator('.keypad').isVisible(),true,'phones get the number pad');
     assert.equal(await tp.locator('.login-hint').isVisible(),false,'phones are not told to type');
     assert.equal(await tp.locator('#pinInput').isVisible(),false,'phones never open the keyboard');
-    // A green welcome at the top (Drivn's look): the rounded wordmark, a line under it and Directions.
-    assert.equal(await tp.locator('.login-hero .login-word').isVisible(),true,'the welcome shows the wordmark');
-    assert.equal(await tp.locator('.login-hero .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
-    const phoneRows=await tp.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {dir:r('.login-hero .map-directions'),panel:r('.login-panel')};});
-    assert.ok(phoneRows.dir.bottom<=phoneRows.panel.top,'Directions is above the sheet');
+    // The kitchen table (look C, 2026-12-22) at the top with the wordmark; Directions sits in the footer.
+    assert.equal(await tp.locator('.login-hero .login-word').isVisible(),true,'the table shows the wordmark');
+    assert.equal(await tp.locator('.login-hero .lt-tl').isVisible(),true,'the table is set');
+    assert.equal(await tp.locator('.login-foot .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
+    assert.equal(await tp.locator('.pin-sep').count(),1,'the dash stays between the two groups of three');
     assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),await tp.evaluate(()=>document.documentElement.classList.contains('dark') ? '#000000' : '#F2F2F7'),'the status bar follows light or dark, never the green');
     await tp.evaluate(()=>window.originalKey=document.querySelector('[data-key="1"]'));
     await tp.locator('[data-key="1"]').click();
@@ -772,21 +773,19 @@ const server=http.createServer((req,res)=>{
     }
     await snapshot(tp,'phone-login.png');
     await touchLogin.ctx.close();
-    // A computer: the green welcome on one half, only the boxes on the other. The PIN is typed and Esc clears it.
+    // A computer: the sign-in is a card on the table, with only the boxes. The PIN is typed and Esc clears it.
     const login=await context({loggedIn:false});
     assert.equal(await login.page.locator('.login-hint').isVisible(),true,'computers are told they can type the PIN');
     assert.equal(await login.page.locator('.keypad').isVisible(),false,'computers have no number pad');
-    const dateEdge=await login.page.evaluate(()=>{const d=document.querySelector('.login-date-side').getBoundingClientRect(),c=document.querySelector('.login-card').getBoundingClientRect();return Math.abs(d.right-c.right);});
-    assert.ok(dateEdge<=1,'the date lines up with the end of the PIN column');
+    const middle=await login.page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),p=r('.login-panel'),f=r('.login-foot');return {off:Math.abs(p.left+p.right-innerWidth)/2,foot:f.top-p.bottom};});
+    assert.ok(middle.off<=1 && middle.foot>0,'the card is in the middle of the table and the footer is under it '+JSON.stringify(middle));
     assert.equal(await login.page.evaluate(()=>document.activeElement?.id),'pinInput','typing goes straight into the PIN');
     await login.page.keyboard.press('1');
     assert.equal(await login.page.locator('.pin-box.filled').count(),1,'a typed digit fills the first box');
     assert.equal(await login.page.locator('#pinInput').inputValue(),'','the hidden field keeps no digits');
     await login.page.keyboard.press('Escape');
     assert.equal(await login.page.locator('.pin-box.filled').count(),0,'Escape clears the PIN');
-    // A computer: the welcome lists three things the app does.
-    assert.equal(await login.page.locator('.login-features li').count(),3,'three feature rows on a computer');
-    assert.equal(await login.page.locator('.login-features').isVisible(),true,'the feature rows show on a computer');
+    assert.equal(await login.page.locator('.login-hero .lt').evaluateAll(l=>l.filter(e=>e.getBoundingClientRect().width>200).length),4,'the four corners of the table are set');
     for(const lang of LANGS){
       await login.page.evaluate(lang=>setLang(lang),lang);
       for(const width of viewportWidths){

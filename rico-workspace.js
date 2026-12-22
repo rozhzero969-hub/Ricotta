@@ -343,8 +343,8 @@ async function openShiftWorkspace(mode=1, shortage=null){
             if(!navigator.mediaDevices?.getUserMedia)throw Error(shiftText('Type the barcode or use a connected scanner on this device.'));
             const detector=await shiftCameraDecoder(),video=document.createElement('video');video.muted=true;video.playsInline=true;
             if(!active())return;
-            const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-            const stop=()=>{stream.getTracks().forEach(track=>track.stop());video.remove();};cleanup=stop;
+            const stream=await camOpen();
+            let on=true;const stop=()=>{if(on){on=false;camClose();}video.remove();};cleanup=stop;
             try{
               if(!active())return;
               video.srcObject=stream;area.prepend(video);area.scrollTop=0;await video.play();

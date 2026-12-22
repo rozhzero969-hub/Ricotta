@@ -24,13 +24,7 @@ function trendsHtml(){
   return `<div class="report-sec"><div class="report-sec-title">${esc(t('trendsTitle'))}</div>${rows.map(x=>`<div class="trend-row"><span dir="auto">${esc(x.item.name)}<small>${esc(trendText(x.tr))}</small></span>${sparkline(x.tr.values)}</div>`).join('')}</div>`;
 }
 
-/* ---------- Past months: compare two, and a file for any of them ---------- */
-function compareMonthsHtml(a, b){
-  const row = (label, x, y)=>{ const d = (Number(x) || 0) - (Number(y) || 0); return `<tr><th scope="row">${esc(label)}</th><td>${Number(x) || 0}</td><td>${Number(y) || 0}</td><td class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : ''}${d}</td></tr>`; };
-  const top = m=>new Map((m.topItems || []).map(x=>[x.name, x]));
-  const ta = top(a), tb = top(b), names = [...new Set([...ta.keys(), ...tb.keys()])].slice(0, 8);
-  return `<div class="compare-scroll"><table class="compare"><thead><tr><th></th><th scope="col">${esc(monthLabel(a.month))}</th><th scope="col">${esc(monthLabel(b.month))}</th><th scope="col">${esc(t('compareChange'))}</th></tr></thead><tbody>${row(t('reportOrders'), a.orders, b.orders)}${row(t('reportDays'), a.activeDays, b.activeDays)}${row(t('reportLines'), a.lines, b.lines)}${names.map(n=>row(n, ta.get(n)?.times, tb.get(n)?.times)).join('')}</tbody></table></div>`;
-}
+/* ---------- A file for a past month ---------- */
 /* A past month's report as a PDF, from its summary. */
 async function exportPastMonth(m){
   const rows = (m.topItems || []).map((x, i)=>[String(i + 1), x.name, String(x.times), `${Number(x.qty)} ${unitLabel(x.unit)}`]);
@@ -55,7 +49,7 @@ function yearMonthBars(year){
   for(let m = 1; m <= last; m++){
     const key = `${year}-${String(m).padStart(2, '0')}`, sum = (state.months || []).find(x=>x.month === key);
     const orders = key === now ? thisMonthOrders().length : Number(sum?.orders) || 0;
-    out.push({orders, now:key === now, label:formatIraqDateTime(new Date(Date.UTC(+year, m - 1, 15, 9)).toISOString(), {month:'narrow'})});
+    out.push({orders, now:key === now, label:formatIraqDateTime(new Date(Date.UTC(+year, m - 1, 15, 9)).toISOString(), {month:'long'})});
   }
   return out;
 }

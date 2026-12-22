@@ -42,20 +42,20 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await openButton.click();
   const report=page.getByRole('dialog').filter({has:page.locator('#reportHeading')});
   await report.waitFor();
-  assert.equal(await report.locator('.rc-row:is([data-k=orders],[data-k=days],[data-k=lines]) .rc-val').count(),3);
+  assert.equal(await report.locator('.rx-fig:is([data-k=orders],[data-k=days],[data-k=lines]) .rx-fig-n').count(),3);
   assert.equal(await report.locator('.report-grade, .pulse-ring, .pulse-days').count(),0);
-  assert.equal(await report.locator('.rc-row[data-k=vs]').count(),1);
-  assert.ok(await report.locator('.report-overview-activity li').count()>=1,'order activity is summarized');
-  assert.ok(await report.locator('.rp-cols li').count()>=1,'order activity shows a column for each day so far');
-  assert.ok((await report.locator('.rp-cols li .sr-only').first().textContent()).trim().length>0,'exact-day counts are still accessible');
+  assert.equal(await report.locator('.rx-fig[data-k=orders] .rx-delta').count(),1);
+  assert.ok(await report.locator('.rx-cal .rx-days li').count()>=28,'the order calendar has every day of the month');
+  assert.equal(await report.locator('.rx-cal .today').count(),1,'today is marked');
+  assert.ok((await report.locator('.rx-days li .sr-only').first().textContent()).trim().length>0,'exact-day counts are still accessible');
   await report.locator(`[data-report-key="${previous}"]`).click();
-  assert.deepEqual(await report.locator('.rc-row:is([data-k=orders],[data-k=days],[data-k=lines]) .rc-val').allTextContents(),['9','3','12']);
-  assert.equal(await report.locator('.rp-cols li').count(),7,'archive charts use available weekday totals');
+  assert.deepEqual(await report.locator('.rx-fig:is([data-k=orders],[data-k=days],[data-k=lines]) .rx-fig-n').allTextContents(),['9','3','12']);
+  assert.equal(await report.locator('.ch-bars.report-overview-activity li').count(),7,'archive charts use available weekday totals');
   assert.ok(await report.getByText('Archive item',{exact:true}).count()>=1);
   assert.equal(await report.locator('[data-report-file=excel]').count(),0);
   assert.equal(await report.locator('[data-report-file=pdf]').count(),1);
   await report.locator('[data-report-key="all"]').click();
-  assert.deepEqual(await report.locator('.rc-row:is([data-k=orders],[data-k=days],[data-k=lines]) .rc-val').allTextContents(),['10','4','14']);
+  assert.deepEqual(await report.locator('.rx-fig:is([data-k=orders],[data-k=days],[data-k=lines]) .rx-fig-n').allTextContents(),['10','4','14']);
   assert.equal(await report.locator('[data-report-file]').count(),0);
   assert.equal(await page.locator('html').getAttribute('dir'),lang === 'ar' ? 'rtl' : 'ltr');
   assert.equal(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'no horizontal scrolling on either layout');
@@ -144,7 +144,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
    return {id, empty:!template.content.querySelector('.demo-screen')?.children.length,
     hasId:!!template.content.querySelector('.setting-demo [id]:not(linearGradient)'),text:template.content.textContent};
   }));
-  assert.equal(previews.length,21);
+  assert.equal(previews.length,20);
   previews.forEach(({id,empty,hasId,text})=>{
    assert.equal(empty,false,id);assert.equal(hasId,false,id);assert.doesNotMatch(text,/undefined|NaN/,id);
   });

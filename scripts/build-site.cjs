@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'dist');
 // without editing this file. config.js stays separate (the updater reads it); boot.js is built below.
 const scripts=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script defer src="([^"]+\.js)"><\/script>/g)].map(m=>m[1]).filter(f=>f!=='config.js'&&f!=='boot.js');
 assert.ok(scripts.length>5&&scripts.at(-1)==='update-check.js'&&scripts.includes('app.js'),'the app scripts are read from index.html');
-const copied=['manifest.json','config.js','privacy.html','404.html','icon-192.png','icon-512.png','apple-touch-icon.png','manifest-scan.json','scan-icon-192.png','scan-icon-512.png','scan-touch-icon.png','install-icon.webp','vendor/SHEETJS-LICENSE','vendor/ZXING-LICENSE',...fs.readdirSync(path.join(root,'mac-icons')).filter(f=>/\.(png|svg)$/.test(f)).map(f=>'mac-icons/'+f),...['Manrope','NotoKufiArabic'].map(m=>'fonts/'+m+'-OFL.txt')];
+const copied=['manifest.json','config.js','privacy.html','404.html','icon-192.png','icon-512.png','qr-card.png','apple-touch-icon.png','manifest-scan.json','scan-icon-192.png','scan-icon-512.png','scan-touch-icon.png','install-icon.webp','vendor/SHEETJS-LICENSE','vendor/ZXING-LICENSE',...fs.readdirSync(path.join(root,'mac-icons')).filter(f=>/\.(png|svg)$/.test(f)).map(f=>'mac-icons/'+f),...['Manrope','NotoKufiArabic'].map(m=>'fonts/'+m+'-OFL.txt')];
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
 function read(file){const source=path.join(root,file);assert.ok(fs.lstatSync(source).isFile(),file+' must be a real file');return fs.readFileSync(source);}
 function write(file,bytes){const target=path.join(out,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);}
@@ -45,11 +45,12 @@ html=html.replace('src="config.js"',`src="${config}"`);
 html=html.replace('href="style.css"',`href="${css}"`).replace('href="style.css"',`href="${css}"`).replace('src="boot.js"',`src="${boot}"`);
 html=html.replace(/<script defer src="([^\"]+)"><\/script>/g,(tag,file)=>scripts.includes(file)?(file==='app.js'?`<script defer src="${app}"></script>`:''):tag);
 write('index.html',html);
-// The order code's own page (code.html): its two scripts as one file, and the same barcode library.
+// The order code's own page (qr.html, opened as /qr): its two scripts as one file, and the same barcode
+// library. code.html is the same page, for links shared on 2026-12-22 before the address got shorter.
 const codeJs=asset('code','js',minjs(read('qr-play.js')+'\n;\n'+read('code-page.js')));
-let codePage=read('code.html').toString();
-for(const [from,to] of [['src="vendor/zxing-0.23.0.min.js"',`src="${barcode}"`],['<script defer src="qr-play.js"></script>\n',''],['src="code-page.js"',`src="${codeJs}"`]]){assert.ok(codePage.includes(from),'code.html loads '+from);codePage=codePage.replace(from,to);}
-write('code.html',codePage);
+let codePage=read('qr.html').toString();
+for(const [from,to] of [['src="vendor/zxing-0.23.0.min.js"',`src="${barcode}"`],['<script defer src="qr-play.js"></script>\n',''],['src="code-page.js"',`src="${codeJs}"`]]){assert.ok(codePage.includes(from),'qr.html loads '+from);codePage=codePage.replace(from,to);}
+for(const name of ['qr.html','code.html']) write(name,codePage);
 const version=createHash('sha256').update(emitted.join('|')).digest('hex').slice(0,12);
 let sw=read('sw.js').toString().replace("const STATIC_CACHE = 'ricotta-static-dev';",`const STATIC_CACHE = 'ricotta-static-${version}';`).replace('const STATIC_FILES = [];',`const STATIC_FILES = ${JSON.stringify(emitted)};`);
 write('sw.js',minjs(sw));

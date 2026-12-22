@@ -77,11 +77,17 @@ const server=http.createServer((req,res)=>{
   // Sharing is a QR code (2026-12-22): what is sent opens the code's own page, and the code itself holds the order.
   await page.evaluate(()=>openQrSwap(document.createElement('button')));
   await page.locator('[data-qs-share]:not([disabled])').click();
-  const shared=decodeURIComponent(await page.locator('.qs-menu .ol-wa').getAttribute('href')).match(/https?:\/\/\S+code\.html#\S+/)[0];
-  const [short,ends,codeLang]=new URL(shared).hash.slice(1).split('.');
+  const message=decodeURIComponent(await page.locator('.qs-menu .ol-wa').getAttribute('href')).split('text=')[1].split('\n');
+  assert.equal(message.length,2,'one short sentence and the link');
+  assert.equal(message[0],await page.evaluate(()=>t('olShareText')));
+  assert.match(message[1],/\/qr#[A-Za-z0-9_-]{25}$/);
+  const short=message[1].split('#')[1].slice(0,22);
   assert.equal(await page.evaluate(code=>orderId(code),short),'12121212-3456-4890-aabb-ffeeddccbbaa');
-  assert.ok(parseInt(ends,36)*60000>0);
-  assert.equal(codeLang,lang);
+  // A new ID (60 random bits, then zeros) is 10 characters and comes back whole.
+  assert.deepEqual(await page.evaluate(()=>{const id='0f3c9a71-bd24-e580-0000-000000000000',code=orderCode(id);return [code.length,orderId(code)===id];}),[10,true]);
+  // The picture people send reads back as the same order.
+  const picture=await page.evaluate(async()=>qsReadPhoto(await qsPicture('0f3c9a71-bd24-e580-0000-000000000000',t('olShareText'),'3')));
+  assert.equal(await page.evaluate(u=>orderId(new URL(u).searchParams.get('order')),picture),'0f3c9a71-bd24-e580-0000-000000000000');
   assert.equal(await page.locator('[data-direct]').count(),1);
   await page.locator('[data-direct=yunis]').click();
   await page.locator('[data-direct][data-sent]').waitFor();
@@ -106,8 +112,8 @@ const server=http.createServer((req,res)=>{
     state.history=[{by:'yunis',date:new Date().toISOString(),entries:[]}];
     openReportSheet();
   });
-  await page.locator('.rp-chart input').press('Home');
-  assert.equal(await page.locator('.rp-readout').textContent(),await page.locator('.rp-cols li').first().getAttribute('title'));
+  await page.locator('.rx-cal .today').click();
+  await page.waitForFunction(()=>document.querySelector('.rx-cal .ch-num').textContent==='1' && document.querySelector('.rx-cal .today').classList.contains('on'));
   assert.ok(await page.locator('#reportFull').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.equal(await page.locator('#toast.show .toast-undo').count(),1,'Undo is still active while the report is open');
   assert.ok(await page.evaluate(()=>document.querySelector('#toast').getBoundingClientRect().top >=
@@ -152,21 +158,8 @@ const server=http.createServer((req,res)=>{
     const order=(id,qty)=>({date:new Date().toISOString(),entries:[{supplierId:id,items:[{itemId:id,qty,unit:'kg'}]}]});
     state.history=[order('A',5),order('A',5),order('B',3),order('B',3),order('B',3)];
     state.cart={B:8};
-    loadWeekdayOrder();
   });
-  const sheet=page.locator('.usual-sheet:not(.out)');
-  assert.deepEqual(await sheet.locator('input').evaluateAll(els=>els.map(el=>el.value)),['4','8']);
-  await sheet.locator('input').first().fill('2.5');
-  await sheet.locator('[data-update]').click();
-  assert.deepEqual(await page.evaluate(()=>state.cart),{A:2.5,B:8});
-  await page.evaluate(()=>{state.orderTab='C';loadWeekdayOrder();});
-  assert.equal(await sheet.locator('input').count(),0);
-  await sheet.locator('[data-dismiss]').click();
-  await page.evaluate(()=>{state.orderTab='A';loadWeekdayOrder();});
-  assert.equal(await sheet.locator('input').count(),1);
-  await sheet.locator('[data-update]').click();
-  assert.deepEqual(await page.evaluate(()=>state.cart),{A:4,B:8});
-  assert.deepEqual(await page.evaluate(()=>{state.items[0].supplierId='C';return weekdayOrder(erbilNow().weekday,'C');}),[]);
+  await page.evaluate(()=>{state.items[0].supplierId='C';});
   assert.equal(await page.evaluate(()=>usualAmount('A')),0);
   assert.deepEqual(await page.evaluate(()=>[[4,5],[4,4,5,5],[4,4,5]].map(repeatedAmount)),[0,0,4]);
   const deletedGets=gets.yunis;
