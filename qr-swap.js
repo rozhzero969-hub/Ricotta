@@ -2,8 +2,8 @@
    between staff"; 2026-12-22: "make barcode full screen and make it fun to play with ... remove links when
    sharing orders only keep barcodes"). The button sits next to the profile in the top bar, and beside Send.
    "My code" keeps the basket on the server for 24 hours (an app_order_links row) and draws its code over the
-   whole screen (qr-play.js). Share sends that code to WhatsApp or another app: what is sent opens code.html,
-   a web page with only the code on it, never the app. "Scan" reads another person's code with the camera or
+   whole screen (qr-play.js). Share sends that code to WhatsApp or another app, as a picture or as a short link:
+   the link opens qr.html, a web page with only the code on it, never the app. "Scan" reads another person's code with the camera or
    from a photo and opens it in the basket. Both use the bundled ZXing library. */
 
 const QS_LIB = 'vendor/zxing-0.23.0.min.js';
@@ -35,12 +35,40 @@ function qsOrderUrl(id){
   return url.href;
 }
 
-/* The web page that shows this code: the order's code, when it ends (minutes, base 36) and the language it
-   speaks. After the #, so it is never sent to a server. */
+/* The web page that shows this code. As short as it can be (Rozh, 2026-12-22: a long link looks like a scam):
+   the order's code, then three characters with when it ends (ten-minute steps) and the language. After the
+   #, so it is never sent to a server. GitHub Pages opens qr.html for /qr. */
 function qsShareUrl(id, expiresAt){
-  const url = new URL('code.html', location.origin + location.pathname);
-  url.hash = [orderCode(id), Math.floor(Date.parse(expiresAt) / 60000).toString(36), state.lang].join('.');
-  return url.href;
+  const ends = Math.floor(Date.parse(expiresAt) / 600000) % 65536 * 4 + Math.max(0, ['en', 'ku', 'ar'].indexOf(state.lang));
+  const tail = [12, 6, 0].map(b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[ends >> b & 63]).join('');
+  return new URL('qr', location.origin + location.pathname).href + '#' + orderCode(id) + tail;
+}
+/* The picture to send: the code on white, one short sentence and when it ends. */
+async function qsPicture(id, title, note){
+  await qsLib();
+  const font = "Manrope, 'Noto Kufi Arabic', system-ui, sans-serif";
+  try{ await Promise.all([document.fonts.load('700 56px Manrope', title), document.fonts.load("700 56px 'Noto Kufi Arabic'", title), document.fonts.load("500 36px 'Noto Kufi Arabic'", note), document.fonts.load('500 36px Manrope', note)]); }catch{}
+  const cv = document.createElement('canvas'), W = cv.width = 1080, H = cv.height = 1300, cx = cv.getContext('2d');
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
+  window.qrCard(cx, qsOrderUrl(id), 130, 130, 820);
+  cx.textAlign = 'center'; cx.direction = isRtl() ? 'rtl' : 'ltr';
+  const line = (text, weight, size, y, colour)=>{
+    do cx.font = `${weight} ${size}px ${font}`; while(cx.measureText(text).width > W - 160 && --size > 24);
+    cx.fillStyle = colour; cx.fillText(text, W / 2, y);
+  };
+  line(title, 700, 56, 1090, '#14211C'); line(note, 500, 36, 1160, '#5D6562');
+  return new Promise((ok, no)=>cv.toBlob(b=>b ? ok(b) : no(Error('png')), 'image/png'));
+}
+/* A picture on the clipboard, to paste into a chat. The Mac app does it itself: its page can't. */
+async function qsCopyPicture(picture){
+  const mac = window.webkit?.messageHandlers?.ricotta;
+  if(mac && document.documentElement.classList.contains('mac-shell')){
+    const b = await picture;
+    const data = await new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result)); r.onerror = no; r.readAsDataURL(b); });
+    mac.postMessage({kind:'copy-image', png:data.split(',')[1]});
+    return;
+  }
+  await navigator.clipboard.write([new window.ClipboardItem({'image/png':picture})]);
 }
 /* An order code in a picture (a canvas): its text, or null. The code is light on dark, so the inverted
    picture is tried as well. */
@@ -89,7 +117,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
   const live = ()=>el.isConnected && !el.classList.contains('out') && state.account === account;
   const stage = q('.qs-stage'), spot = q('.qs-spot'), logo = q('.qs-logo'), meta = q('.qs-meta');
   const newBtn = q('[data-qs-new]'), shareBtn = q('[data-qs-share]'), panel = q('.sel-panel');
-  let code = null, cam = null, link = null, which = 'show', said = '';
+  let code = null, cam = null, link = null, picture = null, pictureFile = null, which = 'show', said = '';
   const say = text=>{ said = text; if(which === 'show') meta.textContent = text; };
 
   // The screen opens as a circle from the button that was pressed.
@@ -104,7 +132,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
   };
   const makeCode = async ()=>{
     const lines = orderLinkLines(fromQueue);
-    link = null; closeShare();
+    link = picture = pictureFile = null; closeShare();
     newBtn.disabled = shareBtn.disabled = true;
     try{ await qsLib(); }catch{ say(t('qsNoLib')); newBtn.disabled = false; return; }
     if(!live()) return;
@@ -121,30 +149,41 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     }
     link = {...r.data, lines}; link.count = r.data.lines?.length || lines.length;
     shareBtn.disabled = false;
+    // Drawn now: a phone only opens its share sheet straight from the tap.
+    const mine = picture = qsPicture(link.id, t('olShareText'), t('olItems')(link.count) + ' · ' + t('qsUntil')(olUntil(link.expiresAt)));
+    mine.then(b=>{ if(picture === mine) pictureFile = new File([b], 'ricotta-order.png', {type:'image/png'}); }).catch(()=>{});
     drawCode(qsOrderUrl(link.id));
     say(t('olItems')(link.count) + ' · ' + t('olWorksUntil')(olUntil(link.expiresAt)));
   };
 
-  /* Share: WhatsApp, another app (or copy), and straight to a teammate's Ricotta. */
+  /* Share: the code as a picture, as a link (WhatsApp, another app, copy), and straight to a teammate's Ricotta. */
   const closeShare = ()=>{ const m = q('.qs-menu'); if(!m) return; m.classList.add('out'); setTimeout(()=>m.remove(), 150); shareBtn.setAttribute('aria-expanded', 'false'); };
   const openShare = ()=>{
     if(q('.qs-menu:not(.out)')) return closeShare();
     if(!link) return;
-    const sent = link, url = qsShareUrl(sent.id, sent.expiresAt), text = t('olShareText')(accountLabel(account));
-    const message = ['*Ricotta Orders · ' + t('olItems')(sent.count) + '*', text, url].join('\n');
+    const sent = link, url = qsShareUrl(sent.id, sent.expiresAt), text = t('olShareText');
+    const message = text + '\n' + url, sheet = matchMedia('(pointer:coarse)').matches && !!navigator.share;
     const people = PERSON_IDS.filter(id=>id !== account && sent.recipients?.includes(id));
     const menu = document.createElement('div');
     menu.className = 'qs-menu'; menu.setAttribute('role', 'menu');
-    menu.innerHTML = `<a role="menuitem" class="ol-wa" href="${esc((waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message))}" target="_blank" rel="noopener noreferrer">${ICON_WHATSAPP}<span>WhatsApp</span></a>
+    menu.innerHTML = `<button type="button" role="menuitem" data-qs-picture>${ICON_QR}<span>${esc(t(sheet ? 'qsSendPicture' : 'qsCopyPicture'))}</span></button>
+      <a role="menuitem" class="ol-wa" href="${esc((waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message))}" target="_blank" rel="noopener noreferrer">${ICON_WHATSAPP}<span>${esc(t('qsWhatsapp'))}</span></a>
       ${navigator.share ? `<button type="button" role="menuitem" data-qs-other>${QS_SHARE_IC}<span>${esc(t('qsOther'))}</span></button>` : ''}
       <button type="button" role="menuitem" data-qs-copy>${ICON_LINK}<span>${esc(t('olCopy'))}</span></button>
       ${people.map(id=>`<button type="button" role="menuitem" data-direct="${id}">${snAvatar(id)}<span dir="auto">${esc(t('olTo')(accountLabel(id)))}</span></button>`).join('')}`;
     [...menu.children].forEach((row, i, all)=>row.style.setProperty('--i', all.length - 1 - i));
     q('.qs-foot').appendChild(menu);
     shareBtn.setAttribute('aria-expanded', 'true');
+    menu.querySelector('[data-qs-picture]').onclick = async ()=>{
+      try{
+        if(sheet && pictureFile && navigator.canShare?.({files:[pictureFile]})) await navigator.share({files:[pictureFile]});
+        else{ await qsCopyPicture(picture); toast(t('qsPictureCopied')); }
+        closeShare();
+      }catch(err){ if(err?.name !== 'AbortError') toast(t('saveFailed'), 'warn'); }
+    };
     menu.querySelector('.ol-wa').addEventListener('click', ()=>setTimeout(closeShare, 0));
     menu.querySelector('[data-qs-other]')?.addEventListener('click', async ()=>{
-      try{ await navigator.share({title:'Ricotta Orders', text, url}); closeShare(); }catch(err){ if(err?.name !== 'AbortError') toast(t('saveFailed'), 'warn'); }
+      try{ await navigator.share({text, url}); closeShare(); }catch(err){ if(err?.name !== 'AbortError') toast(t('saveFailed'), 'warn'); }
     });
     menu.querySelector('[data-qs-copy]').onclick = async e=>{
       const label = e.currentTarget.querySelector('span');

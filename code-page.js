@@ -1,4 +1,5 @@
-/* code.html: one order's QR code over the whole screen. The address holds #<code>.<end, minutes in base 36>.<language>.
+/* qr.html: one order's QR code over the whole screen. The address holds #<code><end and language, 3 characters>
+   (qr-swap.js qsShareUrl), or for links shared before that #<code>.<end, minutes in base 36>.<language>.
    The server alone decides whether a code still works; the time here only tells the person looking at it. */
 (function(){
   const WORDS = {
@@ -18,11 +19,20 @@
   }
   function open(){
     clearTimeout(timer);
-    const [code = '', end = '', asked = ''] = location.hash.slice(1).split('.');
-    const lang = Object.hasOwn(WORDS, asked) ? asked : 'en', w = WORDS[lang];
+    let [code = '', end = '', lang = ''] = location.hash.slice(1).split('.'), endsAt = /^[0-9a-z]{4,8}$/.test(end) ? parseInt(end, 36) * 60000 : 0;
+    const short = /^([A-Za-z0-9_-]{10}|[A-Za-z0-9_-]{22})([A-Za-z0-9_-]{3})$/.exec(location.hash.slice(1));
+    if(short){
+      const n = [...short[2]].reduce((v, c)=>v * 64 + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(c), 0);
+      code = short[1]; lang = ['en', 'ku', 'ar'][n & 3];
+      // Ten-minute steps that start again every 455 days: the one nearest to now.
+      const now = Date.now() / 600000, step = n >> 2;
+      endsAt = (step + 65536 * Math.round((now - step) / 65536)) * 600000;
+    }
+    if(!Object.hasOwn(WORDS, lang)) lang = 'en';
+    const w = WORDS[lang];
     document.documentElement.lang = lang === 'ku' ? 'ckb' : lang;
     document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
-    const good = /^[A-Za-z0-9_-]{22}$/.test(code), endsAt = /^[0-9a-z]{4,8}$/.test(end) ? parseInt(end, 36) * 60000 : 0;
+    const good = /^(?:[A-Za-z0-9_-]{10}|[A-Za-z0-9_-]{22})$/.test(code);
     const over = good && endsAt && endsAt <= Date.now();
     const home = new URL('.', location.href); home.search = ''; home.hash = '';
     if(good && !over) home.searchParams.set('order', code);

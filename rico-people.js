@@ -677,14 +677,15 @@ document.addEventListener('click', e=>{
 const OL_KEY = 'openOrderLink';
 const OL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const olState = {banner:null, busy:false};
-// Encode all 128 bits of the existing order ID in a shorter, URL-safe form.
+// The order's ID in a shorter, URL-safe form: 10 characters since 2026-12-22 (the server's IDs are 60 random
+// bits, then zeros), 22 for an older one.
 function orderCode(id){
-  const bytes = id.replaceAll('-', '').match(/../g).map(hex=>parseInt(hex,16));
-  return btoa(String.fromCharCode(...bytes)).slice(0,22).replaceAll('+','-').replaceAll('/','_');
+  const hex = id.replaceAll('-', ''), bytes = hex.match(/../g).map(h=>parseInt(h,16));
+  return btoa(String.fromCharCode(...bytes)).slice(0, /^.{15}0{17}$/.test(hex) ? 10 : 22).replaceAll('+','-').replaceAll('/','_');
 }
 function orderId(code){
-  if(!/^[A-Za-z0-9_-]{22}$/.test(code || '')) return code;
-  const bytes = atob(code.replaceAll('-','+').replaceAll('_','/')+'==');
+  if(!/^(?:[A-Za-z0-9_-]{10}|[A-Za-z0-9_-]{22})$/.test(code || '')) return code;
+  const bytes = atob(code.padEnd(22,'A').replaceAll('-','+').replaceAll('_','/')+'==');
   const hex = Array.from(bytes, c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }

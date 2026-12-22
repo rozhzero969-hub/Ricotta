@@ -5,7 +5,7 @@
    sends a ripple, a swipe drags the dots along, and holding gathers them around the finger until it lets go.
    Tapping the bowl plays a longer move (spin, flip, bloom, in turn). Every move ends with each dot exactly
    home, and at rest the dots stay within a tenth of a square, so the code can always be scanned.
-   Used by the app (qr-swap.js) and by the shared web page (code.html). Needs the ZXing library loaded. */
+   Used by the app (qr-swap.js) and by the shared web page (qr.html). Needs the ZXing library loaded. */
 (function(){
   const WHITE = [236, 236, 238], GREEN = [92, 226, 150];
   const mix = (a, b, k)=>Math.round(a + (b - a) * k);
@@ -278,4 +278,29 @@
     return {stop(){ alive = false; ro.disconnect(); if(raf) cancelAnimationFrame(raf); }, play(){ if(!still && !trick) trick = {i:turn++ % TRICKS.length, at:performance.now()}; }};
   }
   window.qrPlay = qrPlay;
+
+  /* The same code as a still picture on white (Rozh, 2026-12-22: "a nice white background"): draws it on a
+     canvas, its top left corner at x, y. Used for the picture people send and for qr-card.png. */
+  window.qrCard = function(ctx, text, x, y, size){
+    const Z = window.ZXing, m = Z.QRCodeEncoder.encode(text, Z.QRCodeDecoderErrorCorrectionLevel.Q).getMatrix(), n = m.getWidth(), c = size / n;
+    const INK = '#14211C', DEEP = '#1C6A48', mid = n / 2, hole = n * .115;
+    const round = (gx, gy, w, r, colour)=>{ ctx.fillStyle = colour; ctx.beginPath(); ctx.roundRect(x + gx * c, y + gy * c, w * c, w * c, r * c); ctx.fill(); };
+    ctx.fillStyle = INK;
+    for(let j = 0; j < n; j++) for(let i = 0; i < n; i++){
+      const eye = (i < 7 && j < 7) || (i >= n - 7 && j < 7) || (i < 7 && j >= n - 7);
+      if(!m.get(i, j) || eye || Math.hypot(i + .5 - mid, j + .5 - mid) < hole) continue;
+      ctx.beginPath(); ctx.arc(x + (i + .5) * c, y + (j + .5) * c, c * .45, 0, TAU); ctx.fill();
+    }
+    for(const [i, j] of [[0, 0], [n - 7, 0], [0, n - 7]]){
+      round(i, j, 7, 2.1, DEEP); round(i + 1, j + 1, 5, 1.35, '#fff');
+      ctx.fillStyle = DEEP; ctx.beginPath(); ctx.arc(x + (i + 3.5) * c, y + (j + 3.5) * c, c * 1.55, 0, TAU); ctx.fill();
+    }
+    const r = size * .095, cx = x + size / 2, cy = y + size / 2, g = ctx.createRadialGradient(cx - r * .3, cy - r * .44, 0, cx, cy, r * 1.15);
+    g.addColorStop(0, '#3FB77A'); g.addColorStop(.55, '#1C8A53'); g.addColorStop(1, '#0B5F3A');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    ctx.save(); ctx.translate(cx - r * .52, cy - r * .52); ctx.scale(r * 1.04 / 24, r * 1.04 / 24);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineCap = ctx.lineJoin = 'round';
+    for(const d of ['M3 12h18a9 9 0 0 1-18 0Z', 'M8 8c0-1.5 1-2 1-3.5M12 8c0-1.5 1-2 1-3.5M16 8c0-1.5 1-2 1-3.5']) ctx.stroke(new window.Path2D(d));
+    ctx.restore();
+  };
 })();
