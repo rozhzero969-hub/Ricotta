@@ -279,8 +279,10 @@ async function stockPace(db: any, zoneAsked?: string, invoices?: { today: string
   const cut = since(SL.USE_DAYS), rows = (data ?? []) as any[];
   const used: Map<string, any> = SL.usage(rows.filter((r) => r.moved_at >= cut), titems, zone);
   const usedBefore: Map<string, any> = SL.usage(rows.filter((r) => r.moved_at < cut), titems, zone);
+  const lastBought = new Map<string, string>();
   if (invoices && zone === "Main Storage") {
     const f = await invoiceFacts(db, monthsIn(addDays(invoices.today, -2 * BUY_DAYS), invoices.today), invoices.read).catch(() => null);
+    for (const l of f?.lines ?? []) if (l.qty > 0 && l.day <= invoices.today && l.day > (lastBought.get(l.item) ?? "")) lastBought.set(l.item, l.day);
     const buy = boughtPace(f?.lines ?? [], titems, invoices.today);
     for (const [name, b] of buy.now) if (b.base > (used.get(name)?.base ?? 0)) {
       used.set(name, { ...b, bought: true });
@@ -288,8 +290,12 @@ async function stockPace(db: any, zoneAsked?: string, invoices?: { today: string
       if (was) usedBefore.set(name, was); else usedBefore.delete(name);
     }
   }
-  return { zone, titems, at: cat.stockAt ?? cat.at ?? null, used, usedBefore };
+  return { zone, titems, at: cat.stockAt ?? cat.at ?? null, used, usedBefore, lastBought };
 }
+/* What the other storages hold. An item that is bought and goes straight to a kitchen is always at 0 in Main
+   Storage: that is not "run out" (2026-12-22: Bawadi chicken, called empty with 963 kg in Al Sharqiyah). */
+const elsewhere = (it: any, zone: string): number => Object.keys(it.stock ?? {}).filter((z) => z !== zone).reduce((n, z) => n + Math.max(0, Number(T.available(it, z)) || 0), 0);
+const goesStraight = (s: any, it: any) => !!s.used.get(it.name)?.bought && T.available(it, s.zone) <= 0 && elsewhere(it, s.zone) > 0;
 export async function stockForecast(db: any, w: any, a: any, read: any = readMonthNow) {
   if (!w.can.transfers) return NO_TRANSFERS;
   const s: any = await stockPace(db, str(a?.storage, 60), w.can.receipts ? { today: w.now.date, read } : undefined);
@@ -303,18 +309,19 @@ export async function stockForecast(db: any, w: any, a: any, read: any = readMon
     if (asked ? !asked.has(it.name) : !(it.stock && s.zone in it.stock)) continue;
     const u = s.used.get(it.name), have = T.available(it, s.zone), n = u?.n ?? 0;
     if (!asked && n < 2) continue;
-    const perDay = n ? u.base / SL.USE_DAYS : 0, was = (s.usedBefore.get(it.name)?.base ?? 0) / SL.USE_DAYS, days = perDay > 0 ? have / perDay : null;
+    const perDay = n ? u.base / SL.USE_DAYS : 0, was = (s.usedBefore.get(it.name)?.base ?? 0) / SL.USE_DAYS, straight = goesStraight(s, it), others = elsewhere(it, s.zone), days = perDay > 0 && !straight ? have / perDay : null;
     if (!asked && (days === null || days > cover)) continue;
     const show = (base: number) => { const c = T.inCounting(it, base, true); return `${c.qty} ${c.unit}`; }, link = orderItem(it.name);
     rows.push({ item: it.name, in_storage: show(have), used_per_day: perDay ? show(perDay) : null, ...(perDay ? { pace_from: u.bought ? `what was bought in the last ${BUY_DAYS} days` : `what left ${s.zone} in the last ${SL.USE_DAYS} days` } : {}), days_left: days === null ? null : r2(days),
-      runs_out: days === null ? null : have <= 0 ? "already empty" : `${WEEKDAYS[weekdayOf(addDays(today, Math.floor(days)))]} ${addDays(today, Math.floor(days))}`,
-      pace_change_pct: was ? pctOf(perDay, was) : null, short_for_period: perDay ? show(Math.max(0, perDay * cover - have)) : null,
+      ...(others > 0 ? { in_other_storages: show(others) } : {}), ...(s.lastBought.has(it.name) ? { last_bought: s.lastBought.get(it.name) } : {}),
+      runs_out: straight ? `not known: it goes straight to the kitchens, so ${s.zone} keeps none. It is not empty` : days === null ? null : have <= 0 ? "already empty" : `${WEEKDAYS[weekdayOf(addDays(today, Math.floor(days)))]} ${addDays(today, Math.floor(days))}`,
+      pace_change_pct: was ? pctOf(perDay, was) : null, short_for_period: perDay && !straight ? show(Math.max(0, perDay * cover - have)) : null,
       sure: n >= 6 ? "good" : n >= 3 ? "fair" : n ? "weak: seen only " + n + (n === 1 ? " time" : " times") : "no recent use",
       ...(link ? { order_item: { item_id: link.id, name: link.name, unit: w.units.find((x: any) => x.id === link.unit_id)?.en ?? "", supplier: w.suppliers.find((x: any) => x.id === link.supplier_id)?.name ?? null } } : {}) });
   }
   rows.sort((x, y) => (x.days_left ?? 1e9) - (y.days_left ?? 1e9));
   return { storage: s.zone, cover_days: cover, items: rows.slice(0, 40), more: Math.max(0, rows.length - 40) || undefined, stock_read_at: s.at,
-    note: rows.length ? `pace_from says where each pace comes from. runs_out is a forecast at that pace: say "about". When sure is weak, say the forecast is unsure and do not say that nothing needs ordering. short_for_period is what is missing to cover ${cover} days, in the counting unit; the order unit can differ, so convert only when you know the size, otherwise use the usual amount. Offer one propose_order_draft card for what needs ordering.`
+    note: rows.length ? `pace_from says where each pace comes from. days_left counts ${s.zone} only; in_other_storages is what Ricotta Restaurant shows in the kitchens (it can be higher than what is really there, when use was not recorded): mention it when it changes the answer. runs_out is a forecast at that pace: say "about". When sure is weak, say the forecast is unsure and do not say that nothing needs ordering. short_for_period is what is missing to cover ${cover} days, in the counting unit; the order unit can differ, so convert only when you know the size, otherwise use the usual amount. Offer one propose_order_draft card for what needs ordering.`
       : `At its real pace nothing in ${s.zone} runs out within ${cover} days.` };
 }
 
@@ -331,11 +338,11 @@ export function invoiceFindings(f: Facts, today: string): Finding[] {
   }
   const price = (l: Fact) => l.money / l.qty;
   for (const [k, sup] of by) {
-    const [item, unit] = k.split("\u0001"), last = new Map<string, { price: number; day: string; bought: number }>();
+    const [item, unit] = k.split("\u0001"), last = new Map<string, { price: number; day: string; bought: number; times: number }>();
     for (const [supplier, ls] of sup) {
       ls.sort((x, y) => x.day.localeCompare(y.day));
       const now = ls[ls.length - 1], recent = ls.filter((l) => l.day >= month), bought = recent.reduce((n, l) => n + l.qty, 0);
-      last.set(supplier, { price: price(now), day: now.day, bought });
+      last.set(supplier, { price: price(now), day: now.day, bought, times: ls.filter((l) => l.day >= addDays(today, -44)).length });
       const older = ls.filter((l) => l.day < now.day).slice(-4).map(price);
       if (now.day < month || !older.length) continue;
       const usual = median(older), up = pctOf(price(now), usual) ?? 0;
@@ -345,7 +352,7 @@ export function invoiceFindings(f: Facts, today: string): Finding[] {
     const live = [...last].filter(([, x]) => x.day >= addDays(today, -44)).sort((x, y) => x[1].price - y[1].price);
     if (live.length > 1) for (const [supplier, x] of live.slice(1)) {
       const save = pctOf(x.price, live[0][1].price) ?? 0;
-      if (x.bought > 0 && save >= 8 && save <= 200) out.push({ type: "cheaper", level: "money", item, unit, supplier, cheaper_from: live[0][0], from: Math.round(x.price), to: Math.round(live[0][1].price), day: live[0][1].day, money: Math.round((x.price - live[0][1].price) * x.bought) });
+      if (x.bought > 0 && save >= 8 && save <= 200) out.push({ type: "cheaper", level: "money", item, unit, supplier, cheaper_from: live[0][0], from: Math.round(x.price), to: Math.round(live[0][1].price), day: live[0][1].day, times_at_that_supplier: live[0][1].times, money: Math.round((x.price - live[0][1].price) * x.bought) });
     }
   }
   const same = new Map<string, Doc[]>(), content = new Map<string, string>();
@@ -381,9 +388,9 @@ export async function kitchenCheck(db: any, w: any, emit: Emit, read = readMonth
       for (const it of s.titems) {
         const l = SL.level(it, s.used), n = s.used.get(it.name)?.n ?? 0;
         if (n < 2 || (l.level !== "low" && l.level !== "empty")) continue;
-        const link = w.items.find((i: any) => SL.linksOf(i).includes(it.name));
-        const ordered = link && w.can.history ? [...w.history].reverse().find((o: any) => o.lines.some((x: any) => x.itemId === link.id))?.date ?? null : null;
-        found.push({ type: "runs_out", level: l.level === "empty" ? "now" : "soon", item: it.name, days: r2(l.days ?? 0), times_used: n, last_ordered: ordered,
+        if (goesStraight(s, it)) continue;
+        const link = w.items.find((i: any) => SL.linksOf(i).includes(it.name)), bought = s.lastBought.get(it.name);
+        found.push({ type: "runs_out", level: l.level === "empty" ? "now" : "soon", item: it.name, days: r2(l.days ?? 0), times_used: n, ...(bought ? { last_bought: bought } : {}),
           ...(link ? { order_item_id: link.id, supplier: w.suppliers.find((x: any) => x.id === link.supplier_id)?.name ?? null } : {}) });
       }
     })] : []),
@@ -410,7 +417,7 @@ export async function kitchenCheck(db: any, w: any, emit: Emit, read = readMonth
   const seen: Record<string, number> = {}, top = found.filter((x) => (seen[x.type] = (seen[x.type] ?? 0) + 1) <= 4).slice(0, 14);
   if (top.length) emit({ type: "proposal", proposal: { id: cardId("k"), kind: "kitchen_check", rows: top, more: found.length - top.length } });
   return { findings: top, found: found.length, per_kind: seen, checked, ...(could_not.length ? { could_not_check: could_not } : {}), ...(coverage ? { coverage } : {}),
-    note: found.length ? "The app shows these as a card under your reply. Do not repeat the rows: say the one or two that matter most and what to do about them, then offer to fix the first (an order draft, a message to the supplier). money is IQD over the last 30 days. A price or a repeated invoice can have a good reason: say what to check, never accuse."
+    note: found.length ? "The app shows these as a card under your reply. Do not repeat the rows: say the one or two that matter most and what to do about them, then offer to fix the first (an order draft, a message to the supplier). money is not lost or saved yet: it is what the difference comes to for the amount bought in the last 30 days, so say \"about ... a month\". A lower price seen once can be another quality or cut (times_at_that_supplier): say to check that first. late means no order to that supplier is in the app today: it can have been sent another way. runs_out is about Main Storage. A price or a repeated invoice can have a good reason: say what to check, never accuse."
       : "Everything that could be checked looks fine. Say so in one line, and name what was checked." };
 }
 
