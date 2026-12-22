@@ -73,7 +73,7 @@ async function run(){
         await page.locator('.rr-steps[data-step="supplier"]').waitFor();
       } else {
       await card.waitFor();
-      await card.locator('[data-rp-add]').click();
+      await card.locator('[data-dz]').click();
       await card.locator('.rp-on img').waitFor();
       assert.deepEqual(calls.at(-1),['put','/9j/']);
       assert.equal(await card.locator('.rp-tray,[data-rp-use]').count(),0);
@@ -114,8 +114,8 @@ async function run(){
         await card.locator('.rp-on img').waitFor();
         assert.ok(await page.evaluate(()=>document.activeElement===oldInvoice && oldInvoice.value==='12345' && oldInvoice.selectionStart===2));
         synced=[];paperOn=false;
-        await card.locator('[data-rp-refresh]').click();
-        await page.locator('.toast').filter({hasText:'Photo updated'}).waitFor();
+        // No Add or refresh button: a photo added elsewhere appears by itself (Rozh, 2026-12-22).
+        assert.equal(await card.locator('[data-rp-refresh],.rr-card-title button').count(),0);
         await page.locator('[data-cur=USD]').click();
         await page.locator('#rrRate').waitFor();
         if(shot)await page.screenshot({path:shot+'/rate.png'});

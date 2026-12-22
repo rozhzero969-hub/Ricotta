@@ -1,6 +1,28 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-22-check', date:'2026-12-22', notes:{
+    en:['The Check window shows the paper beside the list. Turn on One item at a time to go through it slowly, type the paper\'s total to see if it matches, and a green line fills as you check. Click its button again to close it.',
+      'Rico shows what he is thinking and what he looked up while he answers, and the screen no longer jumps. The + button opens his tools as drops.',
+      'Messages between staff open full screen, with the date, and Seen under your message once it is read.',
+      'Send has Save as draft and Delete behind its arrow, and shows Sending while it works. Save buttons in popups have a new look.',
+      'Past months, Your year and the month report have a ring chart. Tap a part to see its share, and switch between 3D and Flat.',
+      'Suppliers with stable prices are now set in Settings, under Receipts. Their prices are locked, and Enter skips the cost.',
+      'An order\'s QR code can be sent as a picture or a short link. Items, Suppliers and Units have a cleaner page, and deleting and saving feel instant.'],
+    ku:['پەنجەرەی پشکنین کاغەزەکە لە تەنیشت لیستەکە نیشان دەدات. «یەک کاڵا لە هەر جارێک» بکەرەوە بۆ ئەوەی بە هێواشی پێیدا بڕۆیت، کۆی کاغەزەکە بنووسە تا بزانیت یەک دەگرنەوە، و هێڵێکی سەوز پڕ دەبێت لەگەڵ پشکنینەکەت. دووبارە کرتە لە دوگمەکەی بکە بۆ داخستنی.',
+      'ڕیکۆ لە کاتی وەڵامدانەوەدا نیشانی دەدات بیر لە چی دەکاتەوە و سەیری چی کردووە، و شاشەکە چیتر باز نادات. دوگمەی + ئامرازەکانی وەک دڵۆپ دەکاتەوە.',
+      'نامەی نێوان کارمەندان بە پڕی شاشە دەکرێتەوە، لەگەڵ بەروار، و «بینرا» لە ژێر نامەکەت کاتێک دەخوێندرێتەوە.',
+      'دوگمەی ناردن لە پشت تیرەکەیەوە ڕەشنووس و سڕینەوەی هەیە، و لە کاتی کارکردندا نیشانی دەدات کە دەنێرێت. دوگمەکانی پاشەکەوت لە پەنجەرەکاندا شێوەی نوێیان هەیە.',
+      'مانگەکانی پێشوو، ساڵەکەت و ڕاپۆرتی مانگ هێڵکاریی بازنەییان هەیە. دەست لە بەشێک بدە بۆ بینینی ڕێژەکەی، و لە نێوان 3D و تەخت بگۆڕە.',
+      'دابینکەرانی نرخ جێگیر ئێستا لە ڕێکخستن، لە ژێر وەسڵەکان دادەنرێن. نرخەکانیان داخراون، و Enter نرخەکە تێدەپەڕێنێت.',
+      'کۆدی QR ـی داواکاری دەتوانرێت وەک وێنە یان بەستەرێکی کورت بنێردرێت. پەڕەی کاڵاکان، دابینکەران و یەکەکان ڕێکترە، و سڕینەوە و پاشەکەوتکردن یەکسەرە.'],
+    ar:['نافذة التدقيق تعرض الورقة بجانب القائمة. فعّل «صنف واحد في كل مرة» للمرور عليها بهدوء، واكتب مجموع الورقة لترى إن كان مطابقًا، ويمتلئ خط أخضر كلما دققت. انقر زرها مرة أخرى لإغلاقها.',
+      'يعرض ريكو ما يفكر فيه وما بحث عنه أثناء الإجابة، ولم تعد الشاشة تقفز. زر + يفتح أدواته كالقطرات.',
+      'الرسائل بين الموظفين تفتح بملء الشاشة مع التاريخ، وتظهر «تمت المشاهدة» تحت رسالتك بعد قراءتها.',
+      'زر الإرسال فيه حفظ كمسودة وحذف خلف السهم، ويظهر أنه يرسل أثناء العمل. لأزرار الحفظ في النوافذ مظهر جديد.',
+      'الأشهر السابقة وسنتك وتقرير الشهر فيها مخطط حلقي. اضغط على جزء لترى نسبته، وبدّل بين 3D ومسطح.',
+      'يُحدد الموردون ذوو الأسعار الثابتة الآن من الإعدادات، تحت الإيصالات. أسعارهم مقفلة، وEnter يتجاوز السعر.',
+      'يمكن إرسال رمز QR للطلب كصورة أو رابط قصير. صفحات المواد والموردين والوحدات أرتب، والحذف والحفظ فوريان.']}},
   {id:'2026-12-17-check', date:'2026-12-17', notes:{
     en:['The Check window is new. Click any box and type: change items, amounts, units and prices in one go, and every change is marked. Save keeps them all, Draft keeps them for later, Cancel throws them away, and the X puts the window away without losing anything.',
       'Units open a list as soon as you click them. Tab goes through the units and Enter picks one.',
@@ -487,19 +509,19 @@ function renderWhatsNew(){
 const NEWS_COUNTDOWN_PATH = 'whats-new/countdown';
 const NEWS_COUNTDOWN_MAX_MS = 366 * 86400000;
 const NEWS_COPY = {
-  en:{none:'No countdown is showing.', start:'Start countdown', pick:'Pick how long it should run.', exact:'Exact date', howLong:'How long should it run?', formChange:'Change the end time', formStart:'Start a countdown', endsOn:d=>'Ends '+d, showing:'Showing to everyone', nextIn:'Next update lands in', quick:'Quick pick', inDays:n=>n===1?'In 1 day':n===7?'In 1 week':n===14?'In 2 weeks':'In '+n+' days', left:(d,h,m)=>(d?d+(d===1?' day, ':' days, '):'')+h+(h===1?' hour':' hours')+(d?'':', '+m+(m===1?' minute':' minutes'))+' left', ask:'Ask Rico about this update', askPrompt:(day, notes)=>'Explain the '+day+' update to me: what each part does and how I use it.\n'+notes, history:'Release notes', teaser:'Coming soon', title:'Rozh is building something new', days:'Days', hours:'Hours', minutes:'Minutes', seconds:'Seconds',
+  en:{none:'No countdown is showing.', start:'Start countdown', pick:'Pick how long it should run.', askRico:'Ask Rico', ricoSets:'For an exact day and hour, tell Rico.', ricoStart:'Set a countdown that ends on', cardSet:'Set countdown', cardStop:'Stop countdown', cardEnds:'Ends', cardNow:'Showing now, ends', cardGone:'No countdown is showing.', howLong:'How long should it run?', formChange:'Change the end time', formStart:'Start a countdown', endsOn:d=>'Ends '+d, showing:'Showing to everyone', nextIn:'Next update lands in', quick:'Quick pick', inDays:n=>n===1?'In 1 day':n===7?'In 1 week':n===14?'In 2 weeks':'In '+n+' days', left:(d,h,m)=>(d?d+(d===1?' day, ':' days, '):'')+h+(h===1?' hour':' hours')+(d?'':', '+m+(m===1?' minute':' minutes'))+' left', ask:'Ask Rico about this update', askPrompt:(day, notes)=>'Explain the '+day+' update to me: what each part does and how I use it.\n'+notes, history:'Release notes', teaser:'Coming soon', title:'Rozh is building something new', days:'Days', hours:'Hours', minutes:'Minutes', seconds:'Seconds',
     manage:'Release countdown', summary:'A countdown to the next update, at the top of What’s New, for everyone.', end:'Ends at (Baghdad time)', start:'Start countdown',
     replace:'Update the end time', reset:'Start over, same length', remove:'Stop countdown', none:'No countdown is showing to users.',
     active:'Visible to users until', ended:'Countdown ended', loading:'Loading countdown…', invalid:'Choose a future date no more than 366 days away.',
     conflict:'The countdown changed on another device. Check the latest countdown and try again.',
     removeAsk:'Stop the countdown? It disappears from What’s New for everyone.', done:'Countdown updated.', unavailable:'Countdown unavailable. Try again.'},
-  ku:{none:'هیچ ژماردنەوەیەک پیشان نادرێت.', start:'دەستپێکردنی ژماردنەوە', pick:'هەڵبژێرە چەند بخایەنێت.', exact:'بەرواری دیاریکراو', howLong:'چەند بخایەنێت؟', formChange:'گۆڕینی کاتی کۆتایی', formStart:'دەستپێکردنی ژماردنەوە', endsOn:d=>'کۆتایی دێت: '+d, showing:'بۆ هەمووان پیشان دەدرێت', nextIn:'نوێکردنەوەی داهاتوو دەگات لە ماوەی', quick:'هەڵبژاردنی خێرا', inDays:n=>n===7?'دوای هەفتەیەک':n===14?'دوای دوو هەفتە':'دوای '+n+' ڕۆژ', left:(d,h,m)=>(d?d+' ڕۆژ و ':'')+h+' کاتژمێر'+(d?'':' و '+m+' خولەک')+' ماوە', ask:'پرسیار لە ریکۆ بکە دەربارەی ئەم نوێکردنەوەیە', askPrompt:(day, notes)=>'نوێکردنەوەی '+day+'م بۆ ڕوون بکەرەوە: هەر بەشێک چی دەکات و چۆن بەکاری بهێنم.\n'+notes, history:'تێبینییەکانی نوێکردنەوە', teaser:'بەم زووانە', title:'ڕۆژ شتێکی نوێ دروست دەکات', days:'ڕۆژ', hours:'کاتژمێر', minutes:'خولەک', seconds:'چرکە',
+  ku:{none:'هیچ ژماردنەوەیەک پیشان نادرێت.', start:'دەستپێکردنی ژماردنەوە', pick:'هەڵبژێرە چەند بخایەنێت.', askRico:'پرسیار لە ریکۆ بکە', ricoSets:'بۆ ڕۆژ و کاتژمێرێکی دیاریکراو، بە ریکۆ بڵێ.', ricoStart:'ژماردنەوەیەک دابنێ کە کۆتایی بێت لە', cardSet:'دانانی ژماردنەوە', cardStop:'وەستاندنی ژماردنەوە', cardEnds:'کۆتایی دێت', cardNow:'ئێستا پیشان دەدرێت، کۆتایی دێت', cardGone:'هیچ ژماردنەوەیەک پیشان نادرێت.', howLong:'چەند بخایەنێت؟', formChange:'گۆڕینی کاتی کۆتایی', formStart:'دەستپێکردنی ژماردنەوە', endsOn:d=>'کۆتایی دێت: '+d, showing:'بۆ هەمووان پیشان دەدرێت', nextIn:'نوێکردنەوەی داهاتوو دەگات لە ماوەی', quick:'هەڵبژاردنی خێرا', inDays:n=>n===7?'دوای هەفتەیەک':n===14?'دوای دوو هەفتە':'دوای '+n+' ڕۆژ', left:(d,h,m)=>(d?d+' ڕۆژ و ':'')+h+' کاتژمێر'+(d?'':' و '+m+' خولەک')+' ماوە', ask:'پرسیار لە ریکۆ بکە دەربارەی ئەم نوێکردنەوەیە', askPrompt:(day, notes)=>'نوێکردنەوەی '+day+'م بۆ ڕوون بکەرەوە: هەر بەشێک چی دەکات و چۆن بەکاری بهێنم.\n'+notes, history:'تێبینییەکانی نوێکردنەوە', teaser:'بەم زووانە', title:'ڕۆژ شتێکی نوێ دروست دەکات', days:'ڕۆژ', hours:'کاتژمێر', minutes:'خولەک', seconds:'چرکە',
     manage:'ژماردنەوەی بڵاوکردنەوە', summary:'ژماردنەوەیەک بۆ نوێکردنەوەی داهاتوو، لە سەرەوەی «چی نوێیە؟»، بۆ هەمووان.', end:'کاتی کۆتایی (بە کاتی بەغدا)', start:'دەستپێکردنی ژماردنەوە',
     replace:'نوێکردنەوەی کاتی کۆتایی', reset:'دەستپێکردنەوە، هەمان ماوە', remove:'وەستاندنی ژماردنەوە', none:'هیچ ژماردنەوەیەک بۆ بەکارهێنەران پیشان نادرێت.',
     active:'بۆ بەکارهێنەران دیارە تا', ended:'ژماردنەوە تەواو بوو', loading:'ژماردنەوە بار دەکرێت…', invalid:'بەروارێکی داهاتوو هەڵبژێرە کە زیاتر لە 366 ڕۆژ نەبێت.',
     conflict:'ژماردنەوە لە ئامێرێکی تر گۆڕدرا. دووبارە سەیری بکە و هەوڵ بدەوە.',
     removeAsk:'ژماردنەوەکە بوەستێنرێت؟ لە «چی نوێیە؟» بۆ هەمووان نامێنێت.', done:'ژماردنەوە نوێ کرایەوە.', unavailable:'ژماردنەوە بەردەست نییە. دووبارە هەوڵ بدەوە.'},
-  ar:{none:'لا يظهر أي عد تنازلي.', start:'بدء العد التنازلي', pick:'اختر المدة.', exact:'تاريخ محدد', howLong:'كم المدة؟', formChange:'تغيير وقت الانتهاء', formStart:'بدء عد تنازلي', endsOn:d=>'ينتهي '+d, showing:'ظاهر للجميع', nextIn:'التحديث القادم يصل خلال', quick:'اختيار سريع', inDays:n=>n===1?'بعد يوم':n===7?'بعد أسبوع':n===14?'بعد أسبوعين':'بعد '+n+' أيام', left:(d,h,m)=>'باقي '+(d?d+' يوم و':'')+h+' ساعة'+(d?'':' و'+m+' دقيقة'), ask:'اسأل ريكو عن هذا التحديث', askPrompt:(day, notes)=>'اشرح لي تحديث '+day+': ماذا يفعل كل جزء وكيف أستخدمه.\n'+notes, history:'ملاحظات التحديث', teaser:'قريبًا', title:'روز تبني شيئًا جديدًا', days:'أيام', hours:'ساعات', minutes:'دقائق', seconds:'ثوانٍ',
+  ar:{none:'لا يظهر أي عد تنازلي.', start:'بدء العد التنازلي', pick:'اختر المدة.', askRico:'اسأل ريكو', ricoSets:'ليوم وساعة محددين، أخبر ريكو.', ricoStart:'اضبط عدًا تنازليًا ينتهي في', cardSet:'ضبط العد التنازلي', cardStop:'إيقاف العد التنازلي', cardEnds:'ينتهي', cardNow:'ظاهر الآن، ينتهي', cardGone:'لا يظهر أي عد تنازلي.', howLong:'كم المدة؟', formChange:'تغيير وقت الانتهاء', formStart:'بدء عد تنازلي', endsOn:d=>'ينتهي '+d, showing:'ظاهر للجميع', nextIn:'التحديث القادم يصل خلال', quick:'اختيار سريع', inDays:n=>n===1?'بعد يوم':n===7?'بعد أسبوع':n===14?'بعد أسبوعين':'بعد '+n+' أيام', left:(d,h,m)=>'باقي '+(d?d+' يوم و':'')+h+' ساعة'+(d?'':' و'+m+' دقيقة'), ask:'اسأل ريكو عن هذا التحديث', askPrompt:(day, notes)=>'اشرح لي تحديث '+day+': ماذا يفعل كل جزء وكيف أستخدمه.\n'+notes, history:'ملاحظات التحديث', teaser:'قريبًا', title:'روز تبني شيئًا جديدًا', days:'أيام', hours:'ساعات', minutes:'دقائق', seconds:'ثوانٍ',
     manage:'العد التنازلي للإصدار', summary:'عد تنازلي للتحديث القادم، أعلى صفحة «ما الجديد»، للجميع.', end:'وقت الانتهاء (بتوقيت بغداد)', start:'بدء العد التنازلي',
     replace:'تحديث وقت الانتهاء', reset:'البدء من جديد، بنفس المدة', remove:'إيقاف العد التنازلي', none:'لا يظهر أي عد تنازلي للمستخدمين.',
     active:'ظاهر للمستخدمين حتى', ended:'انتهى العد التنازلي', loading:'جارٍ تحميل العد التنازلي…', invalid:'اختر موعدًا مستقبليًا لا يبعد أكثر من 366 يومًا.',
@@ -588,14 +610,32 @@ function attachWhatsNew(){
   refresh();
 }
 
+/* Rico's card for the countdown: the person taps it, and only then it is set or stopped, on top of
+   whatever is showing at that moment. */
+function ricoCountdownCard(p, actions){
+  const stop = p.stop === true;
+  const fields = stop ? [[nw('cardNow'), p.currentEndsAt ? newsLongDate(p.currentEndsAt) : '']] : [[nw('cardEnds'), newsLongDate(p.endsAt)], ...(p.currentEndsAt ? [[nw('cardNow'), newsLongDate(p.currentEndsAt)]] : [])];
+  return ricoCard(NAV_ICONS.history, nw('manage'), ricoFields(fields), actions(esc(nw(stop ? 'cardStop' : 'cardSet'))), p);
+}
+async function ricoCountdownApply(p){
+  const now = await api(NEWS_COUNTDOWN_PATH, {quiet:true}), seen = now.ok ? parseNewsSnapshot(now.data, Date.now()) : null;
+  if(!seen || !seen.canManage){ await showAlert(nw('unavailable')); return false; }
+  const version = seen.item?.version ?? null;
+  if(p.stop && !version){ await showAlert(nw('cardGone')); return false; }
+  const res = await api(NEWS_COUNTDOWN_PATH, {method:'PUT', body:p.stop ? {action:'remove', expectedVersion:version} : {action:'set', expectedVersion:version, endsAt:p.endsAt}});
+  if(!res.ok){ await showAlert(nw(res.status === 409 ? 'conflict' : res.status === 400 ? 'invalid' : 'unavailable')); return false; }
+  p.doneLabel = nw('done');
+  return true;
+}
+
 /* All write controls live in Admin. A server-issued version prevents one admin
    session from silently overwriting another's change. */
 function renderCountdownAdminRow(){
   return `<button type="button" class="adh-row" data-admin-open="countdown">${adSquare('time')}<span class="adh-main"><b>${esc(nw('manage'))}</b><small>${esc(nw('summary'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
 }
 /* Admin, Release countdown, made simple (2026-12-03): while one is running, the live board with Start over
-   and Stop; then "How long should it run?" as quick picks (or an exact date), the end in plain words, and
-   one button. */
+   and Stop; then "How long should it run?" as quick picks, the end in plain words, and one button.
+   An exact day and hour is told to Rico, who shows it on a card (Rozh, 2026-12-22). */
 function renderCountdownAdmin(){
   return `<header class="page-heading admin-heading"><button type="button" class="page-back" data-admin-open="">${ICON_BACK}<span>${esc(t('adminTitle'))}</span></button>
     <div class="page-title-row"><h1>${esc(nw('manage'))}</h1></div><p class="ad-intro">${esc(nw('summary'))}</p></header>
@@ -611,10 +651,9 @@ function renderCountdownAdmin(){
       <form hidden>
         <h2 class="news-admin-title" data-news-form-title>${esc(nw('formStart'))}</h2>
         <span class="news-admin-label" id="newsHowLong">${esc(nw('howLong'))}</span>
-        <div class="news-admin-quick" role="group" aria-labelledby="newsHowLong">${[1, 3, 7, 14].map(d=>`<button type="button" class="chip" aria-pressed="false" data-news-days="${d}">${esc(nw('inDays')(d))}</button>`).join('')}
-          <button type="button" class="chip" aria-pressed="false" data-news-exact>${esc(nw('exact'))}</button></div>
-        <div class="news-admin-exact" data-news-exact-box hidden><label for="newsEnd" class="news-admin-label">${esc(nw('end'))}</label>
-          <input type="datetime-local" id="newsEnd" class="rr-input"></div>
+        <div class="news-admin-quick" role="group" aria-labelledby="newsHowLong">${[1, 3, 7, 14].map(d=>`<button type="button" class="chip" aria-pressed="false" data-news-days="${d}">${esc(nw('inDays')(d))}</button>`).join('')}</div>
+        <input type="hidden" id="newsEnd">
+        ${canOpen('assistant') ? `<p class="news-admin-rico"><span>${esc(nw('ricoSets'))}</span><button type="button" class="btn btn-ghost" data-news-rico>${RICO_MARK}<span>${esc(nw('askRico'))}</span></button></p>` : ''}
         <p class="news-admin-preview" data-news-preview>${esc(nw('pick'))}</p>
         <button type="submit" class="btn btn-primary news-admin-go" data-news-set disabled>${esc(nw('start'))}</button>
       </form>
@@ -634,8 +673,8 @@ function attachCountdownAdmin(slot){
   const reset = root.querySelector('[data-news-reset]'), remove = root.querySelector('[data-news-remove]');
   const status = root.querySelector('#newsAdminStatus'), live = root.querySelector('[data-news-live]');
   const until = root.querySelector('[data-news-until]'), preview = root.querySelector('[data-news-preview]');
-  const exactBox = root.querySelector('[data-news-exact-box]'), formTitle = root.querySelector('[data-news-form-title]');
-  const picks = [...root.querySelectorAll('[data-news-days], [data-news-exact]')];
+  const formTitle = root.querySelector('[data-news-form-title]');
+  const picks = [...root.querySelectorAll('[data-news-days]')];
   let snapshot = null, busy = false;
   const account = state.account, control = new AbortController(), fmt = newsFmt();
   const current = ()=> !control.signal.aborted && root.isConnected && state.account === account && state.view === 'admin' && state.adminPage === 'countdown';
@@ -666,29 +705,25 @@ function attachCountdownAdmin(slot){
     set.textContent = nw(running ? 'replace' : 'start');
     reset.disabled = remove.disabled = input.disabled = busy;
     picks.forEach(b=>{ b.disabled = busy; });
-    if(snapshot){
-      const now = Date.now() + snapshot.offset;
-      input.min = newsBaghdadField(Math.floor(now / 60000) * 60000 + 60000);
-      input.max = newsBaghdadField(now + NEWS_COUNTDOWN_MAX_MS);
-    }
     showPreview();
   };
   const choose = button=>{
     picks.forEach(b=>b.setAttribute('aria-pressed', String(b === button)));
-    const exact = button?.hasAttribute('data-news-exact');
-    exactBox.hidden = !exact;
-    if(button && !exact){
+    if(button){
       // On the hour, Baghdad time.
       const now = Date.now() + (snapshot?.offset || 0);
       input.value = newsBaghdadField(Math.ceil((now + Number(button.dataset.newsDays) * 86400000) / 3600000) * 3600000);
     }
-    if(exact) input.focus();
     countdownAdminDraft = input.value;
     showPreview();
   };
   picks.forEach(b=>b.onclick = ()=>choose(b));
-  if(countdownAdminDraft){ input.value = countdownAdminDraft; exactBox.hidden = false; root.querySelector('[data-news-exact]').setAttribute('aria-pressed', 'true'); }
-  input.oninput = ()=>{ countdownAdminDraft = input.value; showPreview(); };
+  if(countdownAdminDraft) input.value = countdownAdminDraft;
+  root.querySelector('[data-news-rico]')?.addEventListener('click', ()=>{
+    goView('assistant');
+    if(rico.messages.length || rico.viewing) ricoNewChat();
+    requestAnimationFrame(()=>{ const box = document.getElementById('ricoInput'); if(!box) return; box.value = nw('ricoStart') + ' '; box.dispatchEvent(new Event('input', {bubbles:true})); box.focus(); box.setSelectionRange(box.value.length, box.value.length); });
+  });
   async function read(message=''){
     if(busy || !current()) return;
     busy = true;

@@ -509,7 +509,8 @@ const server=http.createServer((req,res)=>{
     await page.locator('[data-rico-scope-check][value="s1"]').check();
     await page.locator('[data-rico-scope-selected]').click();
     await page.waitForFunction(()=>!rico.streaming);
-    assert.ok((await page.locator('.rico-msg.bot').last().textContent()).includes('Fixture Rico reply'),'selected suppliers reach Rico');
+    // The words come in softly after the answer has arrived.
+    await page.locator('.rico-msg.bot').last().getByText('Fixture Rico reply').waitFor();
     await openView(page,'order');await openView(page,'assistant');
     assert.ok((await page.locator('.rico-msg.bot').count())>=2,'chat stays when switching app tabs');
     await page.reload();await page.waitForSelector('#splash',{state:'detached'});

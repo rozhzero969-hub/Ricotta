@@ -276,7 +276,7 @@ groqSecondTurnDown = false; groqTool = 'open_screen';
 secrets.set('anthropic_api_key', anthropicKey);
 const beforeHaiku = requests.length;
 const haikuEvents = await chat();
-assert.deepEqual(haikuEvents.map(e => e.type), ['status', 'proposal', 'text', 'text', 'text', 'done']);
+assert.deepEqual(haikuEvents.map(e => e.type), ['think', 'status', 'proposal', 'text', 'text', 'text', 'done']);
 assert.equal(haikuEvents.filter(e => e.type === 'text').map(e => e.text).join(''), '\n\nHaiku is here.');
 const haikuCalls = requests.slice(beforeHaiku);
 assert.equal(haikuCalls.length, 2, 'Haiku did the tool round itself; no other AI was asked');

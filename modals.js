@@ -128,10 +128,17 @@ function releaseModalDialog(dialog, restore = true) {
 
 /* Close the specific overlay, never a newer dialog sharing the same root.
    Awaiting callers continue after focus has returned and the exit has finished. */
-function closeModal(target) {
+function closeModal(target, early = false) {
   const overlay = target && (target.matches('.modal-overlay') ? target : target.querySelector('.modal-overlay:last-child'));
   if (!overlay) return Promise.resolve();
   if (overlay._closePromise) return overlay._closePromise;
+  /* early: the popup lets go of the app at once and only its picture fades out, so what was confirmed
+     happens on the tap and not after the fade. */
+  if (early && !reducedMotion()) {
+    const dialog = modalDialogs.find(d => d.overlay === overlay);
+    if (dialog) releaseModalDialog(dialog);
+    overlay.inert = true; overlay.style.pointerEvents = 'none';
+  }
   overlay._closePromise = new Promise(resolve => {
     const finish = () => {
       clearTimeout(timer);
@@ -160,6 +167,7 @@ function dismissAllModals() {
     dialog.overlay.remove();
     releaseModalDialog(dialog, false);
   });
+  document.querySelectorAll('.modal-overlay.closing').forEach(overlay => overlay.remove());
 }
 
 function createModal(root, html, {role = 'dialog', cancelValue, onCancel} = {}) {
@@ -193,7 +201,7 @@ function createModal(root, html, {role = 'dialog', cancelValue, onCancel} = {}) 
   dialog.finish = async (value, keepVisible = false) => {
     if (settled) return;
     settled = true;
-    if (!keepVisible) await closeModal(overlay);
+    if (!keepVisible) closeModal(overlay, true);
     resolve(value);
   };
   if(root.id === 'modalRoot' && document.querySelector('.sel-sheet:not(.out)')){
@@ -201,6 +209,8 @@ function createModal(root, html, {role = 'dialog', cancelValue, onCancel} = {}) 
     overlay.classList.add('over-sheet');
   }
   dialog.promise = promise;
+  // A popup that is still fading makes way for the new one.
+  root.querySelectorAll('.modal-overlay.closing[inert]').forEach(old => old.remove());
   root.appendChild(overlay);
   modalDialogs.push(dialog);
   syncModalLayers();
@@ -344,6 +354,7 @@ function showChallenge(title, hint) {
    "Saving" with a spinner, then "Saved" with a check that draws itself; the old text fades out fast, the new
    one rises in, and the button's width follows on a spring so nothing jumps. */
 const AM_CHECK = `<svg class="am-check" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6" pathLength="1"/></svg>`;
+const AM_ARROW = `<svg class="am-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 function amSwap(btn, label, icon = '') {
   const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const from = btn.getBoundingClientRect().width;
@@ -356,8 +367,12 @@ function amSwap(btn, label, icon = '') {
   const stretched = !btn.classList.contains('am-on') && from > own + 2 || btn.dataset.amStretched === '1';
   btn.dataset.amStretched = stretched ? '1' : '';
   btn.classList.add('am-on');
+  const gone = document.createElement('span');
+  gone.className = 'am-gone'; gone.setAttribute('aria-hidden', 'true'); gone.innerHTML = btn.innerHTML;
   btn.innerHTML = `<span class="am-t">${esc(label)}</span>${icon ? `<span class="am-i">${icon}</span>` : ''}`;
-  if (still || !from || stretched) return;
+  if (still || !from) return;
+  btn.appendChild(gone); setTimeout(() => gone.remove(), 200);
+  if (stretched) return;
   btn.style.width = '';
   const to = btn.getBoundingClientRect().width;
   btn.style.width = from + 'px';
@@ -376,7 +391,7 @@ function showFormModal(opts) {
       <div class="modal-actions modal-actions-wrap">
         <button type="button" class="btn btn-ghost" id="modalFormCancel">${esc(opts.cancelLabel || t('cancel'))}</button>
         ${opts.againLabel ? `<button type="button" class="btn btn-ghost" id="modalFormAgain">${esc(opts.againLabel)}</button>` : ''}
-        <button type="button" class="btn ${opts.okClass === 'btn-danger' ? 'btn-danger' : 'btn-primary'}" id="modalFormOk">${esc(opts.okLabel || t('save'))}</button>
+        <button type="button" class="btn ${opts.okClass === 'btn-danger' ? 'btn-danger' : 'btn-primary bx'}" id="modalFormOk">${opts.okClass === 'btn-danger' ? esc(opts.okLabel || t('save')) : `<span class="am-t">${esc(opts.okLabel || t('save'))}</span><span class="am-i">${AM_ARROW}</span>`}</button>
       </div>
     </div></div>`);
   const box = dialog.box;
@@ -440,11 +455,11 @@ function showFormModal(opts) {
       busy = true;
       if (saveLike) {
         amSwap(action, (opts.okLabel || t('save')) === t('save') ? t('amSaved') : t('done'), AM_CHECK);
-        await new Promise(done => setTimeout(done, 700));
+        await new Promise(done => setTimeout(done, 320));
       } else {
         action.classList.add('is-done');
         action.innerHTML = `${ICON_CHECK}<span class="sr-only">${esc(t('done'))}</span>`;
-        await new Promise(done => setTimeout(done, 420));
+        await new Promise(done => setTimeout(done, 160));
       }
       busy = false;
     }
@@ -491,6 +506,12 @@ function sheetLeave(wrap, velocity = 0){
     // Back into the button it came from.
     scrim.animate([{opacity:fromOpacity}, {opacity:0}], {duration:240, easing:'ease', fill:'forwards'});
     return panel.animate([{transform:'none', opacity:1, offset:0}, {opacity:1, offset:.4}, {transform:'scale(.18)', opacity:0}], {duration:260, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'})
+      .finished.catch(()=>{}).then(()=>wrap.remove());
+  }
+  if(wrap.classList.contains('ck2')){
+    // The Check window goes back into the button it grew out of.
+    scrim.animate([{opacity:fromOpacity}, {opacity:0}], {duration:220, easing:'ease', fill:'forwards'});
+    return panel.animate([{translate:'0 0', scale:'1', opacity:1}, {opacity:1, offset:.45}, {...(wrap._from || {translate:'0 0', scale:'.9'}), opacity:0}], {duration:230, easing:'cubic-bezier(.4,0,.7,.2)', fill:'forwards'})
       .finished.catch(()=>{}).then(()=>wrap.remove());
   }
   if(wrap.classList.contains('acct-pop')){
@@ -544,18 +565,18 @@ function attachSheetDrag(wrap, close){
 }
 
 /* ---------- Split button (Rozh's Notion idea "Split Button", 2026-12-21) ----------
-   The main action, a thin divider, and an arrow that opens a short menu of the other things you can do
-   there. The menu's rows slide in one after another; a red row (discard, delete) always comes last. When
-   the main label changes, the letters both words share stay put and only the new ones rise in. */
+   Exactly her video (2026-12-22): one white button with dark words, a thin line, and an arrow part that
+   opens a short menu right under it. The part under the cursor turns grey. A red row (discard, delete)
+   always comes last. */
 const SB_CHEVRON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 function splitBtnHtml({id, mainId, label, icon = '', disabled = false, attrs = '', moreLabel}){
-  return `<div class="sb" id="${id}"><button type="button" class="btn btn-primary sb-main" id="${mainId}" ${disabled ? 'disabled' : ''} ${attrs}>${icon}<span class="sb-label">${esc(label)}</span></button><button type="button" class="btn btn-primary sb-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(moreLabel || t('sbMore'))}">${SB_CHEVRON}</button></div>`;
+  return `<div class="sb" id="${id}"><button type="button" class="sb-main" id="${mainId}" ${disabled ? 'disabled' : ''} ${attrs}><span class="sb-ico" aria-hidden="true">${icon}</span><span class="sb-label">${esc(label)}</span></button><button type="button" class="sb-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(moreLabel || t('sbMore'))}">${SB_CHEVRON}</button></div>`;
 }
-/* items: [{label, icon, run, danger, hidden}] */
+/* items: [{label, icon, run, danger, hidden, off}] (off: shown but not ready yet), or a function that gives them when the menu opens. */
 function attachSplitBtn(id, items){
   const box = document.getElementById(id), more = box?.querySelector('.sb-more');
   if(!more) return;
-  more.onclick = e=>{ e.stopPropagation(); sbOpen(box, more, items.filter(x=>x && !x.hidden)); };
+  more.onclick = e=>{ e.stopPropagation(); sbOpen(box, more, (typeof items === 'function' ? items() : items).filter(x=>x && !x.hidden)); };
   more.onkeydown = e=>{ if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); more.click(); } };
 }
 function sbOpen(box, more, items){
@@ -565,15 +586,15 @@ function sbOpen(box, more, items){
   const rows = [...items.filter(x=>!x.danger), ...items.filter(x=>x.danger)];
   const menu = document.createElement('div');
   menu.className = 'sb-menu'; menu.setAttribute('role', 'menu'); menu._for = more;
-  menu.innerHTML = rows.map((x, i)=>`${x.danger && i && !rows[i - 1].danger ? '<hr aria-hidden="true">' : ''}<button type="button" role="menuitem" class="sb-row${x.danger ? ' danger' : ''}" style="--i:${i}" data-i="${i}">${x.icon || ''}<span>${esc(x.label)}</span></button>`).join('');
+  menu.innerHTML = rows.map((x, i)=>`${x.danger && i && !rows[i - 1].danger ? '<hr aria-hidden="true">' : ''}<button type="button" role="menuitem" class="sb-row${x.danger ? ' danger' : ''}" style="--i:${i}" data-i="${i}"${x.off ? ' disabled' : ''}>${x.icon || ''}<span>${esc(x.label)}</span></button>`).join('');
   document.body.appendChild(menu);
   const r = box.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
   const rtl = document.documentElement.dir === 'rtl';
   let left = rtl ? r.left : r.right - mw;
   left = Math.max(8, Math.min(left, innerWidth - mw - 8));
-  const below = r.bottom + 8 + mh < innerHeight - 8;
+  const below = r.bottom + 5 + mh < innerHeight - 8;
   menu.style.left = left + 'px';
-  menu.style.top = (below ? r.bottom + 8 : r.top - 8 - mh) + 'px';
+  menu.style.top = (below ? r.bottom + 5 : r.top - 5 - mh) + 'px';
   menu.style.transformOrigin = `${rtl ? 'left' : 'right'} ${below ? 'top' : 'bottom'}`;
   more.setAttribute('aria-expanded', 'true'); box.classList.add('open');
   const close = (focus = true)=>{
@@ -588,7 +609,7 @@ function sbOpen(box, more, items){
   const outside = e=>{ if(!menu.contains(e.target) && !more.contains(e.target)) close(false); };
   menu._close = close;
   document.addEventListener('pointerdown', outside, true); addEventListener('resize', closeNow); scrollBox?.()?.addEventListener?.('scroll', closeNow, {passive:true});
-  const btns = [...menu.querySelectorAll('.sb-row')];
+  const btns = [...menu.querySelectorAll('.sb-row:not(:disabled)')];
   btns.forEach(b=>b.onclick = ()=>{ const x = rows[Number(b.dataset.i)]; close(false); x.run?.(more); });
   menu.onkeydown = e=>{
     const k = btns.indexOf(document.activeElement);
@@ -601,21 +622,24 @@ function sbOpen(box, more, items){
   };
   btns[0].focus({preventScroll:true});
 }
-/* "Send" becomes "Sending": the shared letters stay, the new ones rise in from a soft blur one by one, and
-   the button's width follows on a spring. */
-function splitMorph(btn, text){
-  const label = btn?.querySelector('.sb-label');
-  if(!label || label.textContent === text) return;
-  const from = btn.getBoundingClientRect().width, old = [...label.textContent], next = [...text];
-  let same = 0; while(same < old.length && same < next.length && old[same] === next[same]) same++;
-  label.innerHTML = next.map((ch, i)=>i < same ? esc(ch) : `<span class="sb-ch" style="--d:${(i - same) * 28}ms">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
-  label.setAttribute('aria-label', text);
-  if(reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  btn.style.width = '';
+/* "Send" becomes "Sending": the letters both words share stay, the new ones come out of a soft blur, the icon
+   changes the same way, and the button's width follows. Returns a function that puts the old words back. */
+function splitMorph(btn, text, icon = '<span class="am-spin"></span>'){
+  const label = btn?.querySelector('.sb-label'), ico = btn?.querySelector('.sb-ico');
+  if(!label || label.textContent === text) return ()=>{};
+  const from = btn.getBoundingClientRect().width, was = label.textContent, wasIcon = ico?.innerHTML || '', old = [...was], next = [...text];
+  // Kurdish and Arabic letters join up, so there the whole word changes together.
+  const joined = /[\u0600-\u06FF]/.test(text);
+  let same = 0; while(!joined && same < old.length && same < next.length && old[same] === next[same]) same++;
+  label.innerHTML = `${esc(next.slice(0, same).join(''))}<span class="sb-new">${esc(next.slice(same).join(''))}</span>`;
+  if(ico){ ico.innerHTML = icon; ico.classList.remove('sb-swap'); void ico.offsetWidth; ico.classList.add('sb-swap'); }
+  const back = ()=>{ if(btn.isConnected && label.textContent === text) splitMorph(btn, was, wasIcon); };
+  if(reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return back;
+  const free = btn.style.width; btn.style.width = '';
   const to = btn.getBoundingClientRect().width;
-  btn.style.width = from + 'px'; void btn.offsetWidth;
-  btn.classList.add('sb-grow'); btn.style.width = to + 'px';
-  setTimeout(()=>{ btn.style.width = ''; btn.classList.remove('sb-grow'); }, 520);
+  btn.animate([{width:from + 'px'}, {width:to + 'px'}], {duration:380, easing:'cubic-bezier(.22,1,.36,1)'});
+  btn.style.width = free;
+  return back;
 }
 
 /* Live number ticker (Rozh's video, 2026-12-21): when a number changes, only the digits that changed roll,

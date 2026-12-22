@@ -15,7 +15,7 @@ function fixture() {
     lget:key=>saved.get(key), lset:(key,v)=>v == null?saved.delete(key):saved.set(key,v),
     t:key=>key, toast:msg=>notices.push(msg), render(){}, ricoScroll(){}, ricoSave(){},
     clearTimeout, AbortController, Blob, console, navigator:{mediaDevices:{}}, window:{},
-    ricoRefreshComposer(){}, ricoShowNewTurns(){}, aiConsent:async()=>true,
+    ricoCalm:()=>true, ricoRefreshComposer(){}, ricoShowNewTurns(){}, aiConsent:async()=>true,
     ricoAsk:text=>asked.push(text),
     ricoStop(){ c.rico.abort?.abort(); },
     ricoOrderIntent:()=>false, ricoHistoryForServer:()=>[], ricoAutoOrder:()=>false,
@@ -74,7 +74,7 @@ function fixture() {
   assert.equal(consent.saved.has('aiConsent2:yunis'),false);
 
   const stream=fixture(), done=deferred(); let event;
-  vm.runInContext(part('async function ricoAsk(', '/* Repaints one message in place'),stream.c);
+  vm.runInContext(part('async function ricoAsk(', '/* Brings one message up to date'),stream.c);
   stream.c.apiStream=(_path,_body,onEvent)=>{event=onEvent; return done.promise;};
   const replying=stream.c.ricoAsk('Hello'); await turn();
   stream.c.ricoNewChat(); stream.c.rico.streaming=true;

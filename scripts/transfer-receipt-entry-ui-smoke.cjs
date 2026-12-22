@@ -386,7 +386,7 @@ async function run(){
     assert.equal(transfers[1].status,'draft');
     // Review two remaining drafts again. A whole batch with mixed days completes from one dialog.
     flagNewWarning = false;
-    await page.locator('#tfKeepDraft').click();
+    await page.locator('#tfSendSplit .sb-more').click();await page.locator('.sb-menu').getByRole('menuitem',{name:'Keep as draft'}).click();
     await page.locator('[data-tf-senddrafts]').click();
     await modal.locator('[data-tf-all-day=yesterday]').click();
     await modal.locator('[data-tf-batch-day="0"]').selectOption('today');
@@ -407,12 +407,12 @@ async function run(){
     assert.match(await page.locator('#tfSmartDate').innerText(),/For yesterday, .*21/);
     await entry.fill('/yesterday');
     await entry.press('Enter');
-    assert.equal(await page.locator('.modal-overlay').count(),0,'the explicit switch needs no confirmation');
+    assert.equal(await page.locator('.modal-overlay:not(.closing)').count(),0,'the explicit switch needs no confirmation');
     assert.equal(await page.locator('#tfYest').count(),0);
     assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
     await entry.fill('apple 2 kilos');
     await entry.press('Enter');
-    await page.locator('#tfKeepDraft').click();
+    await page.locator('#tfSendSplit .sb-more').click();await page.locator('.sb-menu').getByRole('menuitem',{name:'Keep as draft'}).click();
     assert.deepEqual(await page.evaluate(()=>[tfFind(tf.id).from,tfFind(tf.id).to]),['Main Storage','Minibar'],'the session moves on to the next zone');
     assert.equal(await entry.evaluate(el=>el === document.activeElement),true);
     assert.match(await page.locator('#tfSmartDate').innerText(),/yesterday/);
@@ -629,8 +629,17 @@ async function run(){
     await page.locator('[data-stable=off]').click();
     assert.equal(await page.locator('#rrCost0').inputValue(),'');
     await page.locator('[data-stable=on]').click();
-    await page.locator('#rrCost0').fill('420');
+    // A stable price is locked, and Enter in the amount goes past it to the next item (Rozh, 2026-12-22).
+    assert.equal(await page.locator('#rrCost0').getAttribute('readonly'),'');
     await page.locator('#rrQty0').fill('7');
+    assert.equal(await page.locator('#rrCost0').inputValue(),'400');
+    await page.locator('#rrQty0').press('Enter');
+    await page.waitForFunction(()=>document.activeElement?.id==='rrItem1');
+    // With the switch off the price is typed as usual.
+    await page.locator('[data-stable=off]').click();
+    assert.equal(await page.locator('#rrCost0').getAttribute('readonly'),null);
+    await page.locator('#rrCost0').fill('420');
+    await page.locator('#rrQty0').fill('6');
     assert.equal(await page.locator('#rrCost0').inputValue(),'420');
     await page.locator('#rrCost0').fill('');
     await choose('#rrSupplier','Produce');

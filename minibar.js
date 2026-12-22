@@ -115,8 +115,9 @@ async function minibarToggle(id){
   if(!minibar.data || minibar.account !== state.account){ await minibarLoad(); if(!minibar.data){ toast(t('loadFailed'), 'error'); return; } }
   const before = minibarPicked(), next = new Set(before), had = next.has(id);
   if(had) next.delete(id); else next.add(id);
-  if(!(await minibarSave(next))) return;
+  if(offlineBlocked()) return;
   haptic('light');
+  minibarSave(next);   // the message comes at once; a save that fails says so itself
   toast(had ? t('mb_removed') : t('mb_added'), 'ok', {undo:async ()=>{ await minibarSave(before); }});
 }
 const minibarHas = id=>!!minibar.data && minibar.account === state.account && minibarPicked().has(id);

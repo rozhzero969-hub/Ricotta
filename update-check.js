@@ -62,7 +62,7 @@ function cartIsEmpty(){
 }
 
 function modalIsOpen(){
-  return !!document.querySelector('#modalRoot .modal-overlay, #forceRoot .modal-overlay, .sel-sheet:not(.out)');
+  return !!document.querySelector('#modalRoot .modal-overlay:not(.closing), #forceRoot .modal-overlay:not(.closing), .sel-sheet:not(.out)');
 }
 
 function escUpdateText(s){

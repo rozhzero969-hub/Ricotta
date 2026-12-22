@@ -89,12 +89,11 @@ async function run(){
     await admin.locator('[data-news-days="3"]').click();
     assert.match(await admin.locator('[data-news-preview]').textContent(), /^Ends /);
     assert.equal(await admin.locator('[data-news-set]').isDisabled(), false);
-    // An exact date: the field shows only when asked for.
-    await admin.locator('[data-news-exact]').click();
-    const field = admin.locator('#newsEnd');
-    await field.waitFor();
-    // The field is Baghdad time, three hours ahead of the fixture's UTC clock.
-    await field.fill('2026-12-04T15:03');
+    // No date box: an exact day and hour is told to Rico, whose card sets it.
+    assert.equal(await admin.locator('input[type=datetime-local],[data-news-exact]').count(), 0, 'no manual date');
+    assert.equal(await admin.locator('.news-admin-quick .chip').count(), 4, 'the quick picks stay');
+    // The hidden end is Baghdad time, three hours ahead of the fixture's UTC clock.
+    await admin.locator('#newsEnd').evaluate(el=>{ el.value = '2026-12-04T15:03'; });
     await admin.locator('[data-news-set]').click();
     await admin.locator('#newsAdminStatus').getByText('Countdown updated.').waitFor();
     assert.equal(row.endsAt,'2026-12-04T12:03:00.000Z');
@@ -127,9 +126,18 @@ async function run(){
     await confirm.click();
     await admin.locator('#newsAdminStatus').getByText('Countdown updated.').waitFor();
     assert.equal(row,null);
+    // Rico's card: nothing changes until it is tapped; then it is set, and a second card stops it.
+    const ricoSet = '2026-12-05T17:00:00.000Z';
+    await admin.evaluate(async endsAt=>{ window.__card = {kind:'countdown', endsAt}; window.__html = ricoPeopleCard(window.__card, 0, label=>label); }, ricoSet);
+    assert.match(await admin.evaluate(()=>window.__html), /Set countdown/);
+    assert.equal(row,null,'a card alone sets nothing');
+    assert.equal(await admin.evaluate(()=>ricoPeopleApply(window.__card)), true);
+    assert.equal(row.endsAt, ricoSet);
+    assert.equal(await admin.evaluate(()=>ricoPeopleApply({kind:'countdown', stop:true})), true);
+    assert.equal(row,null);
     await staff.clock.fastForward(31_000);
     await hero.waitFor({state:'hidden'});
-    assert.deepEqual(writes,['set','reset','reset','remove']);
+    assert.deepEqual(writes,['set','reset','reset','remove','set','remove']);
     assert.deepEqual(errors,[]);
     console.log('What’s New full-page layout, staff read-only live timer, and Admin create/reset/conflict/remove verified');
   } finally {

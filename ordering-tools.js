@@ -187,7 +187,6 @@ function attachCatalogSearch() {
     search.oninput=apply;apply();
     document.getElementById('catalogSearchClear').onclick=()=>{search.value='';if(state.view==='record'){state.catalogQuery='';state.recordLimit=RECORD_PAGE_SIZE;refreshRecordResults();search.focus();}else{apply();search.focus();}};
   }
-  const button=document.getElementById('itemImportBtn');if(button)button.onclick=openItemImport;
 }
 let spreadsheetLoad;
 function loadSpreadsheetReader() {

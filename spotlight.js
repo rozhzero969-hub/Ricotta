@@ -438,7 +438,7 @@ const SHORTCUTS = [
   ['Enter', 'shortRrSend', true], ['Enter', 'shortRrApprove'], ['Esc', 'shortRrBack'],
 ];
 /* The Receipts and Transfers line shortcuts, which can be changed (RR_KEYS in receipts.js). */
-const APP_KEY_LABELS = {sidebar:'shortSidebar'};
+const APP_KEY_LABELS = {sidebar:'shortSidebar', check:'shortCheck'};
 const RR_KEY_LABELS = {unit_menu:'shortRrUnitMenu', next:'shortRrNext', add:'shortRrAdd', dup:'shortRrDup', del:'shortRrDel', unit:'shortRrUnit', up:'shortRrUp', down:'shortRrDown'};
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
 /* One key as this computer names it. */
@@ -508,13 +508,13 @@ document.addEventListener('keydown', e=>{
     e.preventDefault();
     if(document.getElementById('ricoMini')) return ricoMiniClose();
     if(state.view === 'assistant'){ if(typeof ricoCanMinimize === 'function' && ricoCanMinimize()) ricoMinimize(); return; }
-    if(document.querySelector('#modalRoot .modal-overlay, .sel-sheet, .spot-layer, .ctx-layer, #langLayer, .pad-sheet')) return;
+    if(document.querySelector('#modalRoot .modal-overlay:not(.closing), .sel-sheet, .spot-layer, .ctx-layer, #langLayer, .pad-sheet')) return;
     return ricoMiniOpen();
   }
   // ⌘, (Ctrl+, on Windows): Settings, as in every Mac app.
   if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === ','){ e.preventDefault(); if(canOpen('settings')) goView('settings'); return; }
   if(typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  if(document.querySelector('#modalRoot .modal-overlay, .sel-sheet, .spot-layer, .ctx-layer, #langLayer, .pad-sheet')) return;
+  if(document.querySelector('#modalRoot .modal-overlay:not(.closing), .sel-sheet, .spot-layer, .ctx-layer, #langLayer, .pad-sheet')) return;
   const k = e.key;
   const act = fn=>{ e.preventDefault(); fn(); };
   if(k === '/') return act(()=>openSpotlight());

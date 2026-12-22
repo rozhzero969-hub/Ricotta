@@ -160,6 +160,13 @@ const toRequest = (r: any) => ({ id: r.id, from: r.from_account, to: r.to_accoun
    It works for 24 hours. */
 const toLink = (r: any) => ({ id: r.id, from: r.from_account, lines: r.lines, note: r.note ?? "", createdAt: r.created_at, expiresAt: r.expires_at });
 
+/* An order code's ID: 60 random bits, then zeros, so the link people share stays short (10 characters). It only
+   opens for someone signed in, for 24 hours, and each account may try 60 a minute. */
+export const shortLinkId = () => {
+  const h = crypto.randomUUID().replaceAll("-", ""), r = h.slice(0, 12) + h.slice(20, 23);
+  return `${r.slice(0, 8)}-${r.slice(8, 12)}-${r.slice(12)}0-0000-000000000000`;
+};
+
 export async function peopleRoute(c: Ctx, M: string, path: string, b: any): Promise<Response | null> {
   const { db, json, fail, account } = c;
   if (M === "POST" && path === "order-links") {
@@ -168,7 +175,7 @@ export async function peopleRoute(c: Ctx, M: string, path: string, b: any): Prom
     if (checked.error === "not_orderable") return json({ error: "not_orderable", missing: checked.missing }, 409);
     if (checked.error) return fail(checked.error, checked.error === "load_failed" ? 503 : 400);
     const note = clean(b?.note, 300) || null;
-    const { data, error } = await db.from("app_order_links").insert({ from_account: account, lines: checked.lines, note }).select("*").single();
+    const { data, error } = await db.from("app_order_links").insert({ id: shortLinkId(), from_account: account, lines: checked.lines, note }).select("*").single();
     if (error) return fail("save_failed", 503);
     const candidates = PEOPLE.filter(id => id !== account && checked.lines!.length <= 40);
     const roles = await Promise.all(candidates.map(id => personRoles(db, id)));

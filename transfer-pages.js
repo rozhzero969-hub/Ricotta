@@ -22,7 +22,7 @@ async function tpLoadPages(){
 function tpSetPages(list, account = state.account){
   if(account !== state.account) return;
   const old = new Map(tp.pages.map(p=>[p.id, p]));
-  tp.pages = list.map(p=>{ const o = old.get(p.id); return {...p, account, at:Date.parse(p.at) || Date.now(), url:o && o.v === p.v && o.url ? o.url : p.url}; });
+  tp.pages = list.filter(p=>!tp.removing.has(p.id)).map(p=>{ const o = old.get(p.id); return {...p, account, at:Date.parse(p.at) || Date.now(), url:o && o.v === p.v && o.url ? o.url : p.url}; });
   for(const id of tp.view.keys()) if(!tp.pages.some(p=>p.id === id)) tp.view.delete(id);
   tp.ready = true; tp.account = account;
   tfPaperSync(true);
@@ -352,14 +352,24 @@ async function tpAdd(zone, files, account = state.account){
 async function tpRemove(p){
   if(tp.removing.has(p.id) || !tpMine().includes(p)) return;
   tp.removing.add(p.id); tp.reading.get(p.id)?.abort();
+  // It leaves the screen on the tap; the list keeps the page that was showing in front.
+  const account = state.account, at = tp.pages.indexOf(p);
+  const swap = pages=>{
+    const current = tpFor(tp.zone)[tp.index]?.id;
+    pages();
+    const list = tpFor(tp.zone), i = list.findIndex(x=>x.id === current);
+    tp.index = Math.max(0, i >= 0 ? i : Math.min(tp.index, list.length - 1));
+    tfPaperSync(true); tp.repaintSheet?.(true);
+  };
+  swap(()=>{ tp.pages = tp.pages.filter(x=>x.id !== p.id); });
   const res = await api('transfers/pages/' + p.id, {method:'DELETE', quiet:true});
   tp.removing.delete(p.id);
-  if(!res.ok || !Array.isArray(res.data?.pages)) return toast(t('tpSaveFailed'), 'error');
-  const current = tpFor(tp.zone)[tp.index];
-  tpSetPages(res.data.pages);
-  const list = tpFor(tp.zone);
-  tp.index = Math.max(0, list.includes(current) ? list.indexOf(current) : Math.min(tp.index, list.length - 1));
-  tfPaperSync(true);
+  if(account !== state.account) return;
+  if(!res.ok || !Array.isArray(res.data?.pages)){
+    swap(()=>{ if(!tp.pages.some(x=>x.id === p.id)) tp.pages.splice(Math.min(at, tp.pages.length), 0, p); });
+    return toast(t('tpSaveFailed'), 'error');
+  }
+  swap(()=>tpSetPages(res.data.pages));
 }
 async function tpMove(p, zone){
   const res = await api('transfers/pages/' + p.id, {method:'PATCH', quiet:true, body:{zone}});

@@ -7,7 +7,7 @@ import { pushToPeople } from "./people-push.ts";
 const PEOPLE = ["rozha", "yunis", "ahmad"];
 const NAME: Record<string, string> = { rozha: "Rozh", yunis: "Yunis", ahmad: "Ahmad" };
 const clean = (v: unknown) => typeof v === "string" ? v.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim() : "";
-const row = (m: any) => ({ id: m.id, from: m.from_account, to: m.to_account, text: m.body, at: m.created_at, read: !!m.read_at });
+const row = (m: any) => ({ id: m.id, from: m.from_account, to: m.to_account, text: m.body, at: m.created_at, read: !!m.read_at, readAt: m.read_at ?? null });
 
 type Ctx = { q?: URLSearchParams; db: any; json: (v: unknown, s?: number) => Response; fail: (code: string, s?: number) => Response; account: string; limit: (keys: string[], max: number[]) => Promise<Response | null> };
 

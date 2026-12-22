@@ -203,7 +203,7 @@ async function tfLoad(quiet = false){
   // sent (rrAsk, rrFill in receipts.js).
   if(tf.loading){ tf.loadAgain = true; return; }
   tf.loading = true; tf.stale = false;
-  const gen = tf.gen, base = tf.base, r = await api(rrAsk('transfers', base), {quiet});
+  const asked = Date.now(), gen = tf.gen, base = tf.base, r = await api(rrAsk('transfers', base), {quiet});
   if(gen !== tf.gen) return;
   tf.loading = false;
   if(tf.loadAgain){
@@ -220,6 +220,7 @@ async function tfLoad(quiet = false){
     const mine = tf.data?.transfers || [];
     tf.data = rrClone(full);
     tf.data.transfers = rrNewest(mine, tf.data.transfers);
+    instantOverlay('transfers', asked);
     if(editing && !tfFind(editing.id)) tf.data.transfers.unshift(editing);
     // Sent or cancelled elsewhere: the server's copy shows (saving over it would only fail).
     else if(editing) tf.data.transfers = tf.data.transfers.map(x=>x.id === editing.id && x.status === 'draft' ? editing : x);
@@ -339,7 +340,7 @@ function tfSessionBegin(yesterday){
   if(r && r.status === 'draft' && !r.pendingSend && !r.smartText && !r.lines.some(l=>l.item || l.qty)){
     // The empty form on screen becomes the first zone's.
     Object.assign(r, {from:'Main Storage', to:first, yesterday:!!yesterday, dayPickedOn:yesterday ? tfToday() : null,
-      modeDateDefault:true, nextDefaults:true, smartRouteLocked:true});
+      modeDateDefault:true, nextDefaults:true});
     render(); scrollBox().scrollTo({top:0}); document.getElementById('tfSmartEntry')?.focus({preventScroll:true});
     return;
   }
@@ -351,7 +352,7 @@ function tfGoZone(from, to){
   const existing = to && tf.smartMode && tf.data.transfers.find(x=>x.by === state.account &&
     x.status === 'draft' && !x.pendingSend && x.from === from && x.to === to && x.yesterday === yesterday &&
     tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
-  if(existing){ existing.smartRouteLocked = true; tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
+  if(existing){ tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
   tfNewDraft({from}, true, tf.smartMode ? {to} : null);
 }
 /* Typing a zone's name opens that zone (Rozh, 2026-12-17). Its draft for the day opens if there is one;
@@ -364,7 +365,7 @@ function tfZoneByName(text, r, choices){
   const yesterday = tfSmartYesterday(), targetDay = yesterday ? tfYesterday() : tfToday();
   const drafts = tf.data.transfers.filter(x=>x.by === state.account && x.status === 'draft' && !x.pendingSend &&
     x.to === zone && x.yesterday === yesterday && tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
-  const open = d=>{ tf.session.zone = zone; tfSessionPush(); d.smartRouteLocked = true; tfOpen(d.id); document.getElementById('tfSmartEntry')?.focus(); };
+  const open = d=>{ tf.session.zone = zone; tfSessionPush(); tfOpen(d.id); document.getElementById('tfSmartEntry')?.focus(); };
   if(drafts.length === 1){ open(drafts[0]); return true; }
   if(!drafts.length){ tfGoZone(r.from || 'Main Storage', zone); return true; }
   if(!choices) return false;
@@ -384,7 +385,7 @@ function tfNextDraft(r){
   const existing = to && tf.smartMode && tf.data.transfers.find(x=>x.id !== r.id && x.by === state.account &&
     x.status === 'draft' && !x.pendingSend && x.from === r.from && x.to === to && x.yesterday === yesterday &&
     tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
-  if(existing){ existing.smartRouteLocked = true; tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
+  if(existing){ tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
   tfNewDraft(null, true, tf.smartMode ? {to} : null);
 }
 function tfDraftRecord(from, to, yesterday, lines, dayPickedOn){
@@ -402,7 +403,7 @@ function tfNewDraft(copyOf, draw = true, next = null){
   const r = tfDraftRecord(from, src.to || next?.to || '', yesterday, lines, yesterday ? tfToday() : null);
   r.modeDateDefault = true;
   r.nextDefaults = !!next;
-  r.smartRouteLocked = !!next?.to && tf.smartMode;
+  
   tf.data.transfers.unshift(r);
   tf.id = tf.formId = r.id; tf.page = 'edit'; tf.fresh = true;
   if(draw){ render(); scrollBox().scrollTo({top:0}); if(next?.to) document.getElementById('tfSmartEntry')?.focus({preventScroll:true}); }
@@ -544,6 +545,11 @@ function tfSmartPanel(r, ready){
           <bdi>${esc(line.item)}</bdi><bdi>${line.qty > 0 && line.unit ? esc(tfQty(line.qty) + ' ' + line.unit) : ''}</bdi></button>${routeNote}</li>`;
       }).join('')}</ul>` : ''}
     </aside></div></section>`;
+}
+/* Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free. */
+function tfKeepAsDraft(r){
+  if(tfIsEmpty(r) || tfUnfinishedSmart(r)) return;
+  r.modeDateDefault = false; r.dirty = true; tfKeep(); tfSaveDraft(r); toast(t('rrDraftKept')); tfNextDraft(r);
 }
 function tfUnfinishedSmart(r){
   if(!r.smartText?.trim()) return false;
@@ -775,7 +781,7 @@ function tfBindSmart(r, changed, go){
       tfSmartSupplier(r, item=>refill(item + ' '), entry, query);
     } else if(name === 'ok' || name === 'draft'){
       clear();
-      document.getElementById(name === 'ok' ? 'tfSend' : 'tfKeepDraft')?.click();
+      if(name === 'ok') document.getElementById('tfSend')?.click(); else tfKeepAsDraft(r);
     } else if(name === 'undo'){
       if(!r.smartUndo || r.smartUndo.after !== JSON.stringify(r.lines)){ clear(); status.textContent = t('tfCommandNothingUndo'); return; }
       r.lines = r.smartUndo.before; delete r.smartUndo;
@@ -954,7 +960,7 @@ function tfBindSmart(r, changed, go){
     if(split){
       const second = tfDraftRecord(r.from, split.other, r.yesterday, [{...line}], r.dayPickedOn);
       r.dirty = second.dirty = true;
-      second.smartRouteLocked = true;
+      
       tf.data.transfers.unshift(second);
       delete r.smartUndo;
       finish(`${line.item} · ${tfQty(line.qty)} ${line.unit} → ${r.to} & ${split.other}`);
@@ -1122,8 +1128,7 @@ function renderTransferEdit(){
       <button type="button" id="tfYest" role="switch" aria-checked="${r.yesterday}" aria-labelledby="tfYestLabel" aria-describedby="tfYestHint"><i aria-hidden="true"></i></button></div>`}
     <div class="rr-sum">
       <button type="button" class="rr-sum-total" id="tfCheck" title="${esc(t('tfCkTitle'))}" ${r.lines.some(l=>l.item) ? '' : 'disabled'}><b>${esc(t('rrItemCount')(r.lines.filter(l=>l.item).length))}</b><small>${esc(ready ? `${r.from} → ${r.to}` : '')}</small><i class="rr-sum-go" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></i></button>
-      <div class="rr-sum-acts"><button type="button" class="rr-cancel" id="tfDiscard" hidden>${esc(t('cancel'))}</button><button type="button" class="rr-keep" id="tfKeepDraft" title="${esc(t('rrKeepDraftHint'))}">${esc(t('rrKeepDraft'))}</button>
-        ${splitBtnHtml({id:'tfSendSplit', mainId:'tfSend', label:featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'), icon:ICON_CHECK, disabled:!(ready && !asking)})}</div>
+      <div class="rr-sum-acts">${splitBtnHtml({id:'tfSendSplit', mainId:'tfSend', label:featureOn('tfAuto') ? t('tfSendMove') : t('tfSend'), icon:ICON_CHECK, disabled:!(ready && !asking)})}</div>
     </div>
     `}
     ${tfBelow()}
@@ -1248,7 +1253,7 @@ function attachTransferEdit(){
     // Back to Smart Transfer during a session: an empty form goes back to the session's zone.
     const sess = tf.smartMode && tfSession(), zones = sess ? tfSessionZones() : [];
     if(sess && !r.pendingSend && !r.smartText && !r.lines.some(l=>l.item || l.qty) && (r.from !== 'Main Storage' || !zones.includes(r.to)))
-      Object.assign(r, {from:'Main Storage', to:zones.includes(sess.zone) ? sess.zone : zones[0], smartRouteLocked:true, nextDefaults:true});
+      Object.assign(r, {from:'Main Storage', to:zones.includes(sess.zone) ? sess.zone : zones[0], nextDefaults:true});
     if(!tf.smartMode && !r.pendingSend && r.nextDefaults && tfIsEmpty(r)){ r.to = ''; r.nextDefaults = false; }
     if(dateChanged && !tfIsEmpty(r)) tfSaveSoon(r);
     repaint();
@@ -1275,9 +1280,6 @@ function attachTransferEdit(){
   if(!tf.smartMode) rrComboBind(document.getElementById('tfFrom'), zones, (v, again)=>{
     if(!again && v !== r.from){ r.from = v; if(r.to === v) r.to = ''; changed(true); }
     go(r.to ? firstBox() : 'tfTo');
-  });
-  document.getElementById('tfChangeTo')?.addEventListener('click', ()=>{
-    r.smartRouteLocked = false; tfKeep(); repaint(); go('tfTo');
   });
   const toInput = document.querySelector('input#tfTo');
   if(toInput) rrComboBind(toInput, zones.filter(z=>z !== r.from), (v, again)=>{
@@ -1340,24 +1342,25 @@ function attachTransferEdit(){
     changed(true);
     document.getElementById('tfYest')?.focus({preventScroll:true});
   };
-  document.getElementById('tfDiscard').onclick = async ()=>{
-    if(!tfIsEmpty(r) && !await showConfirm(esc(t('tfDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.querySelector('#tfSendSplit .sb-more') || document.getElementById('tfDiscard')})) return;
+  const discard = async ()=>{
+    if(!tfIsEmpty(r) && !await showConfirm(esc(t('tfDiscardAsk')), {okLabel:t('rrDiscard'), anchor:document.querySelector('#tfSendSplit .sb-more')})) return;
     clearTimeout(tf.saveTimer);
-    if(r.version) await api('transfers/' + r.id, {method:'DELETE'});
-    tf.data.transfers = tf.data.transfers.filter(x=>x.id !== r.id); tfKeep();
+    const row = instantRemove(()=>tf.data?.transfers, r.id);
+    // After a save that is still on its way, so that save never brings it back.
+    instantly('transfers', {change:()=>{ row.out(); tfKeep(); }, back:()=>{ row.back(); tfKeep(); }, draw:()=>{ if(state.view === 'transfers' && tf.page !== 'edit') render(); },
+      send:()=>rrOneAtATime(r.id, async()=>r.version ? api('transfers/' + r.id, {method:'DELETE'}) : {ok:true})});
     tfNewDraft(null, true, tf.smartMode ? {to:r.to} : null);
   };
-  document.getElementById('tfSend').onclick = e=>{ if(!featureOn('tfAuto')) splitMorph(e.currentTarget, t('sbSending')); tfSend(r); };
-  // The arrow beside Send: check the list, and Discard in red at the end (Rozh's Split Button, 2026-12-21).
-  attachSplitBtn('tfSendSplit', [
+  document.getElementById('tfSend').onclick = async e=>{ const back = featureOn('tfAuto') ? null : splitMorph(e.currentTarget, t('sbSending')); try{ await tfSend(r); } finally { back?.(); } };
+  // The arrow in Send: check the list, keep it as a draft, and Discard in red at the end.
+  attachSplitBtn('tfSendSplit', ()=>[
     {label:t('sbCheck'), icon:ICON_SHEET, hidden:!r.lines.some(l=>l.item), run:()=>tfCheckOpen(r)},
-    {label:t('rrDiscard'), icon:ICON_DELETE, danger:true, run:()=>document.getElementById('tfDiscard')?.click()},
+    {label:t('rrKeepDraft'), icon:ICON_NOTE, off:tfIsEmpty(r), run:()=>tfKeepAsDraft(r)},
+    {label:t('rrDiscard'), icon:ICON_DELETE, danger:true, run:discard},
   ]);
   if(rrQa()) qaBind(document.querySelector('.tf-edit'), box=>box.classList.contains('tf-route') ? !!(r.from && r.to && r.from !== r.to) : tfQaDone(r.lines[+box.dataset.line] || {}),
     box=>box.classList.contains('tf-route') ? tfQaRouteSum(r) : tfQaSum(r.lines[+box.dataset.line] || {}));
-  // Keep as draft: this one stays in Drafts (on the server, or on this device with no connection) and the form is free.
   document.getElementById('tfCheck')?.addEventListener('click', ()=>tfCheckOpen(r));
-  document.getElementById('tfKeepDraft').onclick = ()=>{ if(tfIsEmpty(r) || tfUnfinishedSmart(r)) return; r.modeDateDefault = false; r.dirty = true; tfKeep(); tfSaveDraft(r); toast(t('rrDraftKept')); tfNextDraft(r); };
   document.onkeydown = e=>{
     if(state.view !== 'transfers' || tf.page !== 'edit'){ document.onkeydown = null; return; }
     if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); document.activeElement?.blur?.(); tfSend(r); return; }
@@ -1693,7 +1696,7 @@ function attachTransferView(){
   // Enter on the page approves too (when nothing is being typed and no box is open).
   document.onkeydown = e=>{
     if(state.view !== 'transfers' || tf.page !== 'view'){ document.onkeydown = null; return; }
-    if(document.querySelector('.modal-overlay') || e.target.closest?.('input,textarea,select')) return;
+    if(document.querySelector('.modal-overlay:not(.closing)') || e.target.closest?.('input,textarea,select')) return;
     if(e.key === 'Enter' && ap && !e.target.closest?.('button')){ e.preventDefault(); ap.click(); }
     else if(e.key === 'Escape'){ e.preventDefault(); tfBack(); }
   };

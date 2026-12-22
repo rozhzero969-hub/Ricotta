@@ -15,9 +15,9 @@ const SETTINGS = [
   {id:'ricoSheet', group:'ricoTab', on:true, role:'assistant'},             // in Rico's own settings
   {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Rico the helper
   {id:'tfAuto', group:'none', on:false},
+  {id:'ckOne', group:'none', on:false},                                    // the switch in the Check window: one item at a time
   {id:'recipeAlerts', group:'none', on:true},                              // Ahmad's Settings, Recipes
   {id:'recipeCompact', group:'none', on:false},                            // older switch, now Settings, Recipes: Recipe photos, Small rows
-  {id:'recipeStack', group:'none', on:false},                              // Ahmad's Settings, Recipes: one big card at a time
   {id:'simpleView', group:'look', on:false},
   {id:'tables', group:'look', on:false},
   {id:'kitchenMode', group:'look', on:false},
@@ -46,6 +46,7 @@ const SETTING_ICONS = {
   ricoWatch:['#386DD8', SF('<rect x="3.5" y="4.75" width="17" height="11.5" rx="2"/><path d="M8 19.25h8M12 16.25v3M12 13V7.5m-2.5 2.5L12 7.5l2.5 2.5"/>')],
   ricoReceipts:['#FF9500', SF('<path d="M6.4 3.4h11.2v17.2l-2.8-1.8-2.8 1.8-2.8-1.8-2.8 1.8Z"/><path d="M9.2 8.4h5.6M9.2 12h5.6" stroke="#FF9500" stroke-width="1.9"/>', true)],
   tfAuto:['#30B0C7', SF('<path d="M4.4 8.6h13.2l-3.2-3.2M19.6 15.4H6.4l3.2 3.2"/>')],
+  stable:['#235347', SF('<rect x="5.4" y="10.6" width="13.2" height="9.4" rx="2.4" fill="#fff"/><path d="M8.4 10.6V7.9a3.6 3.6 0 0 1 7.2 0v2.7"/>')],
   ricoStop:['#FF3B30', SF('<rect x="6.4" y="6.4" width="11.2" height="11.2" rx="2.2"/>', true)],
   limBig:['#34C759', SF('<rect x="3" y="6.4" width="18" height="11.2" rx="2"/><circle cx="12" cy="12" r="2.4"/><path d="M6.2 9.6v4.8M17.8 9.6v4.8"/>')],
   limJump:['#FF9500', SF('<path d="M3.8 16.6 9.4 11l3.4 3.4 7.4-7.4"/><path d="M15 7h5.2v5.2"/>')],
@@ -63,7 +64,6 @@ const SETTING_ICONS = {
   report:['#FF3B30', SF('<path d="M5.4 21V4.4"/><path d="M5.4 4.6h11.4l-2.4 4 2.4 4H5.4" fill="#fff"/>')],
   recipeAlerts:['#FF9500', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
   recipeInfo:['#FF9500', SF('<path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4L20.5 11.6a1.5 1.5 0 0 1 0 2.1l-6.8 6.8a1.5 1.5 0 0 1-2.1 0Z"/><circle cx="8" cy="8" r="1.6"/>')],
-  recipeStack:['#AF52DE', SF('<rect x="5" y="7.5" width="14" height="12.5" rx="2.6"/><path d="M7 4.8h10M9 2.6h6"/>')],
   recipeCompact:['#34C759', SF('<rect x="4" y="4.6" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="10.8" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="17" width="4.4" height="2.6" rx="1"/><path d="M11.4 6.8h8.6M11.4 13h8.6M11.4 18.4h6"/>')],
   rcTour:['#FF9500', SF('<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17Z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>')],
   xtTour:['#5856D6', SF('<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>')],
@@ -76,7 +76,7 @@ const SETTING_ICONS = {
 const setIcon = id=>{ const i = SETTING_ICONS[id]; return i ? `<i class="set-ico" style="background:${i[0]}">${i[1]}</i>` : ''; };
 
 /* Kept on this phone only (the server's list of settings doesn't have them yet). */
-const DEVICE_SETTINGS = new Set(['recipeCompact', 'recipeStack']);
+const DEVICE_SETTINGS = new Set(['recipeCompact']);
 const deviceSettingKey = id=>'dev:' + (state.account || '') + ':' + id;
 function featureOn(id){
   const saved = DEVICE_SETTINGS.has(id) ? lget(deviceSettingKey(id)) : state.settings?.[id];
@@ -406,6 +406,6 @@ function openExpensesTour(){
 function maybeShowExpensesTour(tries = 0){
   if(!state.account || !state.expensesReady || !canOpen('order')) return;
   if(state.settings?.tourExpenses === true || lget('xtSeen:' + state.account)) return;
-  if(document.querySelector('.sel-sheet, .modal-overlay') || state.view === 'login'){ if(tries < 20) setTimeout(()=>maybeShowExpensesTour(tries + 1), 1500); return; }
+  if(document.querySelector('.sel-sheet, .modal-overlay:not(.closing)') || state.view === 'login'){ if(tries < 20) setTimeout(()=>maybeShowExpensesTour(tries + 1), 1500); return; }
   openExpensesTour();
 }

@@ -77,11 +77,17 @@ const server=http.createServer((req,res)=>{
   // Sharing is a QR code (2026-12-22): what is sent opens the code's own page, and the code itself holds the order.
   await page.evaluate(()=>openQrSwap(document.createElement('button')));
   await page.locator('[data-qs-share]:not([disabled])').click();
-  const shared=decodeURIComponent(await page.locator('.qs-menu .ol-wa').getAttribute('href')).match(/https?:\/\/\S+code\.html#\S+/)[0];
-  const [short,ends,codeLang]=new URL(shared).hash.slice(1).split('.');
+  const message=decodeURIComponent(await page.locator('.qs-menu .ol-wa').getAttribute('href')).split('text=')[1].split('\n');
+  assert.equal(message.length,2,'one short sentence and the link');
+  assert.equal(message[0],await page.evaluate(()=>t('olShareText')));
+  assert.match(message[1],/\/qr#[A-Za-z0-9_-]{25}$/);
+  const short=message[1].split('#')[1].slice(0,22);
   assert.equal(await page.evaluate(code=>orderId(code),short),'12121212-3456-4890-aabb-ffeeddccbbaa');
-  assert.ok(parseInt(ends,36)*60000>0);
-  assert.equal(codeLang,lang);
+  // A new ID (60 random bits, then zeros) is 10 characters and comes back whole.
+  assert.deepEqual(await page.evaluate(()=>{const id='0f3c9a71-bd24-e580-0000-000000000000',code=orderCode(id);return [code.length,orderId(code)===id];}),[10,true]);
+  // The picture people send reads back as the same order.
+  const picture=await page.evaluate(async()=>qsReadPhoto(await qsPicture('0f3c9a71-bd24-e580-0000-000000000000',t('olShareText'),'3')));
+  assert.equal(await page.evaluate(u=>orderId(new URL(u).searchParams.get('order')),picture),'0f3c9a71-bd24-e580-0000-000000000000');
   assert.equal(await page.locator('[data-direct]').count(),1);
   await page.locator('[data-direct=yunis]').click();
   await page.locator('[data-direct][data-sent]').waitFor();
