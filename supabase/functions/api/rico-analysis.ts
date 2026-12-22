@@ -388,8 +388,9 @@ export async function kitchenCheck(db: any, w: any, emit: Emit, read = readMonth
       for (const it of s.titems) {
         const l = SL.level(it, s.used), n = s.used.get(it.name)?.n ?? 0;
         if (n < 2 || (l.level !== "low" && l.level !== "empty")) continue;
-        if (goesStraight(s, it)) continue;
         const link = w.items.find((i: any) => SL.linksOf(i).includes(it.name)), bought = s.lastBought.get(it.name);
+        // Straight to a kitchen, or fresh every day and here today (bread): nothing to do about it.
+        if (goesStraight(s, it) || (s.used.get(it.name)?.bought && bought === today)) continue;
         found.push({ type: "runs_out", level: l.level === "empty" ? "now" : "soon", item: it.name, days: r2(l.days ?? 0), times_used: n, ...(bought ? { last_bought: bought } : {}),
           ...(link ? { order_item_id: link.id, supplier: w.suppliers.find((x: any) => x.id === link.supplier_id)?.name ?? null } : {}) });
       }

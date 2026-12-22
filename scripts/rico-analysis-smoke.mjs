@@ -120,8 +120,8 @@ await lk.keepLookups(store, { ...chat, id: undefined }, [{ tool: 'analyze_data',
 // An item that goes straight to a kitchen is at 0 in Main Storage and is not "empty"; one that is nowhere is.
 {
   const one = (name, main, kitchen) => ({ name, base: 'kg', units: [], stock: { 'Main Storage': main, Kitchen: kitchen } });
-  const cat = { zones: ['Main Storage', 'Kitchen'], items: [], titems: [one('Chicken', 0, 900), one('Celery', 0, 0), one('Rice', 60, 5)] };
-  const buys = [2, 9, 16].map((n) => inv('s' + n, n, 'Shop', ['Chicken', 'Celery', 'Rice'].map((x) => L(x, 56, 1000))));
+  const cat = { zones: ['Main Storage', 'Kitchen'], items: [], titems: [one('Chicken', 0, 900), one('Celery', 0, 0), one('Rice', 60, 5), one('Bread', 1, 0)] };
+  const buys = [2, 9, 16].map((n) => inv('s' + n, n, 'Shop', ['Chicken', 'Celery', 'Rice'].map((x) => L(x, 56, 1000)))).concat([0, 1, 2, 3].map((n) => inv('b' + n, n, 'Bakery', [L('Bread', 30, 100)])));
   const rows = { app_rr_catalog: { data: cat, updated_at: '2026-12-22T10:00:00Z' }, app_rr_versions: { n: 1 } };
   const inner = table(buys);
   const db = { rpc: async () => ({ data: null, error: null }), from: (t) => rows[t] ? { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: rows[t], error: null }) } : t === 'app_rr_invoices' ? inner.from() : table([]).from() };
