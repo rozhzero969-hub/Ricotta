@@ -8862,7 +8862,7 @@ html.dark .rx-delta.down{color:#FF9A90;background:rgba(255,105,97,.18)}
 .ch-axis span{unicode-bidi:isolate;direction:ltr}html[dir=rtl] .ch-axis span{direction:rtl}
 .rico-rank .ch-head{margin-bottom:10px}
 html .ch.rico-rank .ch-head h3{font-size:1rem;font-weight:600;color:var(--ink)}
-.rico-rank ol{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.rico-rank ol{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0;padding:0;list-style:none}
 .rico-rank li{position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;min-height:40px;padding:0 10px}
 .rico-rank li::before{content:"";position:absolute;z-index:-1;inset-block:2px;inset-inline-start:0;width:var(--w);border-radius:9px;background:var(--ch-track)}
 .rico-rank li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

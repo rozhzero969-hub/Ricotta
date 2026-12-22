@@ -1444,8 +1444,9 @@ function renderRicoData(p){
     // Two other kinds: what is low (amber, days left, a Prepare a transfer button) and a search ("all cheese":
     // green when there is some, red when empty, other storages under the name).
     const search = p.mode === 'search';
-    const sub = r=> r.empty ? t('ricoEmptyNow') : search ? (r.other ? t('ricoAlsoIn')(r.other) : '') : r.days != null ? t('ricoDaysLeft')(r.days) : '';
-    const body = rows.map(r=>`<div class="rico-data-row"><i class="rico-dot ${r.empty ? 'red' : search ? '' : 'amber'}"></i><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(sub(r))}</small></span><b dir="ltr">${esc(ricoNum(r.qty))} <bdi>${esc(r.unit)}</bdi></b></div>`).join('');
+    // None in this storage but some in another: where it is, never "Empty" (2026-12-22, Bawadi chicken).
+    const sub = r=> r.empty && r.other ? t('ricoAlsoIn')(r.other) : r.empty ? t('ricoEmptyNow') : search ? (r.other ? t('ricoAlsoIn')(r.other) : '') : r.days != null ? t('ricoDaysLeft')(r.days) : '';
+    const body = rows.map(r=>`<div class="rico-data-row"><i class="rico-dot ${r.empty && !r.other ? 'red' : search && !r.empty ? '' : 'amber'}"></i><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(sub(r))}</small></span><b dir="ltr">${esc(ricoNum(r.qty))} <bdi>${esc(r.unit)}</bdi></b></div>`).join('');
     const foot = `${canOpen('stock') ? `<button type="button" class="btn btn-ghost" data-rico-open="stock">${esc(t('ricoOpenScreen')(viewLabel('stock')))}</button>` : ''}${!search && canOpen('transfers') ? `<button type="button" class="btn btn-primary" data-rico-ask="${esc(t('ricoMoveLowAsk')(p.storage || ''))}">${esc(t('ricoMoveLow'))}</button>` : ''}`;
     return card(RICO_TILE_ICONS.stock, search ? t('ricoCardStockOf')(p.query || '', p.storage || '') : t('ricoCardLow')(p.storage || ''), p.at ? timeAgo(p.at) : '', body, foot);
   }

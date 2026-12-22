@@ -52,14 +52,18 @@ const ANTHROPIC_VERSION = "2026-10-21";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1";
 // Medium (Haiku 5.5's own default) for everyday questions, high for the ones that need working out: why
 // something changed, a plan, a comparison, a check (Rozh, 2026-12-22: "make Rico as capable as his model").
-const DEEP_QUESTION = /\b(why|how come|reason|compar\w*|trend\w*|analy[sz]\w*|forecast\w*|predict\w*|plan\w*|sav(e|ing) money|cheap\w*|expensive|problem\w*|wrong|check everything|which .*(most|least|best|worst)|investigat\w*|explain|chart|graph|report|last until|run(s|ning)? out|next week|weekend|improve|advice|should (i|we))\b|بۆچی|هۆکار|بەراورد|شیکاری|پێشبینی|پلان|گرانتر|هەرزانتر|هەرزان|کێشە|هەموو شتێک|چارت|هێڵکاری|بەشی .*دەکات|تەواو دەبێت|لماذا|ليش|سبب|قارن|مقارنة|حلل|تحليل|توقع|خط[ةط]|أرخص|أغلى|مشكل|كل شي|رسم بياني|ينفد|يكفي/iu;
+const DEEP_QUESTION = /\b(why|how come|reason|compar\w*|trend\w*|analy[sz]\w*|plan\w*|sav(e|ing) money|cheap\w*|expensive|problem\w*|wrong|check everything|which .*(most|least|best|worst)|investigat\w*|explain|chart|graph|report|improve|advice|should (i|we))\b|بۆچی|هۆکار|بەراورد|شیکاری|پلان|گرانتر|هەرزانتر|هەرزان|کێشە|هەموو شتێک|چارت|هێڵکاری|لماذا|ليش|سبب|قارن|مقارنة|حلل|تحليل|خط[ةط]|أرخص|أغلى|مشكل|كل شي|رسم بياني/iu;
 export const effortFor = (question: unknown) => DEEP_QUESTION.test(String(question ?? "")) ? "high" : "medium";
 let effortRefused = false;
 const HAIKU_WAIT_MS = 12_000;      // if Haiku hasn't started answering by then, Gemini answers instead
 const MAX_TURNS = 14;              // tool round-trips per reply: room to find out why, not only what
 const ANTHROPIC_MAX_TOKENS = 16_000; // his thinking counts too
 const MAX_OUTPUT_TOKENS = 8192; // enough space for a reviewed catalog-wide alias proposal
-const REPLY_TIMEOUT_MS = 110_000;  // the app waits as long as something keeps arriving (storage.js apiStream)
+// He must start his answer in time (2026-12-22: he kept checking himself until the reply was cut off). After
+// the first mark, a round that has written nothing yet is asked again with less thinking and told to answer;
+// after the second, without any more tools.
+const ANSWER_BY_MS = [50_000, 80_000];
+const REPLY_TIMEOUT_MS = 125_000;  // the app waits as long as something keeps arriving (storage.js apiStream)
 const DB_TIMEOUT_MS = 12_000;      // a single stuck database call can no longer hang the whole reply
 const REPLIES_PER_HOUR = 60;       // per device (or per session, if the device has no id -- never skipped)
 const REPLIES_PER_HOUR_TOTAL = 400; // whole restaurant, all devices combined
@@ -1091,9 +1095,11 @@ HOW YOU WORK
 - Say what it means: "Dairy cost 18% more this month because Mozzarella went from 9,000 to 11,000 a kilo; you bought the same amount" is an answer. A list of totals is not. Give the size of it in IQD or days, how sure you are when the data is thin, and what you would do.
 - Notice what they didn't ask but would want to know, when a result shows it (it runs out before the next delivery day, another supplier is cheaper, a day is missing). One line, only when it matters.
 - Do the whole job: if they ask for an order for the weekend, look at the forecast, what is already in the draft and the usual amounts, then offer one finished card. Never answer with instructions for something you can prepare yourself.
-- CONTEXT may show EARLIER LOOKUPS: real results from this chat. Use them for follow-ups instead of asking again; look again when they want something newer or different.
+- CONTEXT may show EARLIER LOOKUPS: real results from this chat. Use them for follow-ups instead of asking again; look again when they want something newer or different. Answer the new question: don't go back over earlier answers.
+- A kind of food (meat, dairy, vegetables) is bought from more suppliers than its usual ones: add it up by items, not by supplier names, or say which suppliers you counted.
 - Several steps in one message: do them in order, then answer once. Follow-ups ("and last week?", "make it 5", "what about the bakery?") refer to what you just discussed: reuse the same tool with the change.
 - Lists the app can show as a card (stock, low stock, prices, spending, comparisons, what needs a person): let the card show the rows and say the point in one or two lines. Never repeat every row.
+- The tools' figures are already worked out: trust them. Don't recalculate or recheck what a tool gave you, and don't plan the wording while you think. As soon as you can answer, answer.
 - Sums: for any number you work out yourself, use calculate first.
 - Next questions: after an answer with kitchen data, end the message with <<NEXT>>first question|second question<</NEXT>>: two or three short things this person would sensibly ask or tell you next, in their words and language, each something you can really do now and different from what you offered in the text. They show as buttons. Leave it out after small talk, after you asked them a question, and when a card waits for their tap.
 - Memory: when they ask you to remember a rule, save_rule. When you notice a lasting preference (how they like answers, a habit), remember it quietly. Never keep PINs, passwords, codes or keys.
@@ -1474,7 +1480,8 @@ let webRefused = false;
 const WEB_ERROR = /web_search|web_fetch|server tool|tool.*type|tools\.\d+/i;
 async function streamAnthropic(db: any, w: World, key: string,
   messages: any[], system: { text: string }[], emit: Emit, auto: boolean, signal: AbortSignal,
-  usage: { input: number; output: number }, firstWaitMs = 0, photo: string | null = null): Promise<true | string> {
+  usage: { input: number; output: number }, firstWaitMs = 0, photo: string | null = null, answerBy = ANSWER_BY_MS): Promise<true | string> {
+  const started = Date.now();
   const conversation: any[] = messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
   // A photo goes with the person's latest message only, before its words (as Anthropic suggests).
   if (photo) { const last = conversation[conversation.length - 1]; last.content = [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo } }, { type: "text", text: last.content }]; }
@@ -1505,18 +1512,28 @@ async function streamAnthropic(db: any, w: World, key: string,
   // person's message still asks for the tools.
   let force = ((w as any).mustUse ?? []).length > 0;
   let effort = effortRefused ? "medium" : effortFor((w as any).question);
+  let hurry = 0;   // how many of the marks in answerBy have passed
+  const answerNow = () => {
+    if (toldToAnswer) return;
+    toldToAnswer = true;
+    const last = conversation[conversation.length - 1], text = "You have used many lookups: answer now with what you have.";
+    if (last?.role !== "user") return;
+    if (Array.isArray(last.content)) last.content.push({ type: "text", text });
+    else last.content = [{ type: "text", text: last.content }, { type: "text", text }];
+  };
   for (let turn = 0; turn < MAX_TURNS; turn++) {
+    while (hurry < answerBy.length && Date.now() - started >= answerBy[hurry]) hurry++;
+    if (hurry) { effort = "low"; answerNow(); }
     // The last round is told to answer now. It is added to the end of the conversation, never to the
     // system prompt: changing anything before the newest message makes Anthropic refuse the thinking
     // blocks it wrote earlier in this reply ("bound to a different conversation", seen in the logs).
-    if (turn === MAX_TURNS - 1 && turn > 0 && !toldToAnswer) {
-      toldToAnswer = true;
-      const last = conversation[conversation.length - 1];
-      if (last?.role === "user" && Array.isArray(last.content)) last.content.push({ type: "text", text: "You have used many lookups: answer now with what you have." });
-    }
+    if (turn === MAX_TURNS - 1 && turn > 0) answerNow();
+    let sawText = false, late = false;
+    const round = new AbortController();
+    const mark = hurry < answerBy.length ? setTimeout(() => { if (!sawText) { late = true; round.abort(); } }, answerBy[hurry] - (Date.now() - started)) : 0;
     const slow = turn === 0 && firstWaitMs ? setTimeout(() => call.abort(), firstWaitMs) : 0;
     const res = await fetch(`${ANTHROPIC_URL}/messages`, {
-      method: "POST", signal: call.signal,
+      method: "POST", signal: AbortSignal.any([call.signal, round.signal]),
       headers: { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json" },
       body: JSON.stringify({
         model: ANTHROPIC_MODEL, max_tokens: ANTHROPIC_MAX_TOKENS, stream: true,
@@ -1524,15 +1541,19 @@ async function streamAnthropic(db: any, w: World, key: string,
         // His thoughts come back as a short summary, shown while he works (Rozh, 2026-12-22). Same price.
         thinking: { type: "adaptive", display: "summarized" },
         ...(turn === 0 && force ? { tool_choice: (w as any).mustUse.includes("use_app")
-          ? { type: "tool", name: "use_app", disable_parallel_tool_use: true } : { type: "any" } } : {}),
+          ? { type: "tool", name: "use_app", disable_parallel_tool_use: true } : { type: "any" } }
+          : hurry >= answerBy.length ? { tool_choice: { type: "none" } } : {}),
       }),
     }).catch((e) => {
+      if (late && !call.signal.aborted) return "late" as const;
       if (turn === 0 && call.signal.aborted && !signal.aborted) return null;
       if (call.signal.aborted) throw e;
       return "network" as const;   // a dropped connection: tried once more below
     }).finally(() => clearTimeout(slow));
-    if (!res) { console.error("anthropic slow"); return "busy"; }
+    if (!res) { clearTimeout(mark); console.error("anthropic slow"); return "busy"; }
+    if (res === "late") { turn--; continue; }
     if (res === "network") {
+      clearTimeout(mark);
       console.error("anthropic network");
       if (retries-- > 0) { await pause(700, signal); turn--; continue; }
       if (!shown && !w.acted) return "busy";
@@ -1540,6 +1561,7 @@ async function streamAnthropic(db: any, w: World, key: string,
       return true;
     }
     if (!res.ok) {
+      clearTimeout(mark);
       const err = await res.json().catch(() => null);
       // Anthropic's own words say what was wrong with the request; keys and long numbers are taken out first.
       console.error("anthropic", res.status, err?.error?.type ?? "", String(err?.error?.message ?? "").replace(/sk-ant-[\w-]+/g, "[key]").replace(/\d{7,}/g, "[number]").slice(0, 300));
@@ -1569,7 +1591,6 @@ async function streamAnthropic(db: any, w: World, key: string,
     const content: any[] = [];
     const json: string[] = [];
     let stop = "";
-    let sawText = false;
     let broke = false;
     try {
       for await (const event of readSSE(res)) {
@@ -1613,9 +1634,11 @@ async function streamAnthropic(db: any, w: World, key: string,
       }
     } catch (e) {
       if (signal.aborted) throw e;
-      console.error("anthropic stream dropped");
+      if (!late) console.error("anthropic stream dropped");
       broke = true;
-    }
+    } finally { clearTimeout(mark); }
+    // Too long without a word: this round again, shorter (its unfinished thoughts are dropped).
+    if (late && !sawText) { console.error("anthropic late", hurry); turn--; continue; }
     // Overloaded or cut off part-way: nothing of this round was shown yet, so it is asked again (or the
     // backups answer); once words were shown, the person sees a short error with Retry.
     if (broke) {
@@ -2052,7 +2075,7 @@ export async function handleChat(db: any, s: Session, body: any, cors: Record<st
         emit({ type: "done" });
       } catch (e) {
         moods.flush();
-        if (timedOut) emit({ type: "error", code: "busy" });
+        if (timedOut) emit({ type: "error", code: "slow" });
         else if (!upstream.signal.aborted) { console.error("assistant", e); emit({ type: "error", code: "failed" }); }
       } finally {
         clearInterval(beat);
