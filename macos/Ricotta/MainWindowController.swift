@@ -569,12 +569,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         panel.canChooseFiles = true
         panel.beginSheetModal(for: window) { response in completionHandler(response == .OK ? panel.urls : nil) }
     }
+    // The system asks once for the camera; the page itself never asks again on top of that (Rozh, 2026-12-22).
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
         let own = RicottaNavigation.isAppOrigin(protocol: origin.protocol, host: origin.host, port: origin.port) &&
             frame.isMainFrame && frame.request.url.map(RicottaNavigation.isAppPage) == true
-        decisionHandler(own ? .prompt : .deny)
+        decisionHandler(own ? .grant : .deny)
     }
     /// The page never opens extra windows; a link meant for one is handled in decidePolicyFor above.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,

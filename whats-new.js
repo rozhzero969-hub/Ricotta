@@ -1,6 +1,28 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-22-rico', date:'2026-12-22', notes:{
+    en:['Rico works out answers from your real orders, invoices and transfers, draws the chart in the chat, and looks for the reason behind a change.',
+      'Rico says how many days your stock will last, and his kitchen check lists price rises, cheaper suppliers, repeated invoices and late orders, with the money each one costs.',
+      'Rico thinks longer on hard questions, remembers what he already looked up in a chat, and offers the next questions as buttons.',
+      'The monthly report, past months and History are redesigned. Point at or tap any part of a chart and its number shows at the top.',
+      'The receipt and QR scanners zoom the camera, not the page, and the camera is asked for less often. The receipt scanner finds the paper, cuts away the background and takes photos or files too.',
+      'QR codes scan reliably, from the screen and from a shared link, and the link is hidden.',
+      'The Order page is simpler and stays on Food or Expenses, wherever you left it. The sign-in has a new look.'],
+    ku:['ڕیکۆ وەڵامەکان لە داواکاری و وەسڵ و گواستنەوە ڕاستەقینەکانتەوە حیساب دەکات، هێڵکارییەکە لە گفتوگۆکەدا دەکێشێت، و بەدوای هۆکاری گۆڕانەکەدا دەگەڕێت.',
+      'ڕیکۆ دەڵێت کۆگاکەت بەشی چەند ڕۆژ دەکات، و پشکنینی چێشتخانە گرانبوونی نرخ، دابینکەری هەرزانتر، وەسڵی دووبارە و داواکاریی دواکەوتوو نیشان دەدات، لەگەڵ بڕی پارەکەی.',
+      'ڕیکۆ لە پرسیاری قورسدا زیاتر بیر دەکاتەوە، ئەوەی پێشتر سەیری کردووە لە گفتوگۆکەدا لەبیری دەمێنێت، و پرسیاری دواتر وەک دوگمە پێشنیار دەکات.',
+      'ڕاپۆرتی مانگانە، مانگەکانی پێشوو و مێژوو دیزاینی نوێیان هەیە. دەست لە هەر بەشێکی هێڵکارییەکە بدە، ژمارەکەی لە سەرەوە دەردەکەوێت.',
+      'سکانەری وەسڵ و QR کامێراکە نزیک دەکەنەوە نەک پەڕەکە، و کەمتر داوای مۆڵەتی کامێرا دەکرێت. سکانەری وەسڵ کاغەزەکە دەدۆزێتەوە، پاشبنەماکە دەبڕێت، و وێنە و فایلیش وەردەگرێت.',
+      'کۆدی QR بە متمانەوە دەخوێندرێتەوە، لە شاشەکەوە و لە لینکی هاوبەشکراویشەوە، و لینکەکە شاراوەیە.',
+      'پەڕەی داواکاری سادەترە و لەسەر خواردن یان خەرجییەکان دەمێنێتەوە، لەو شوێنەی جێت هێشتووە. چوونەژوورەوە شێوەی نوێی هەیە.'],
+    ar:['يحسب ريكو الإجابات من طلباتك وفواتيرك وتحويلاتك الحقيقية، ويرسم المخطط داخل المحادثة، ويبحث عن سبب التغيّر.',
+      'يخبرك ريكو كم يومًا يكفي مخزونك، ويعرض فحص المطبخ ارتفاع الأسعار والمورّدين الأرخص والفواتير المكررة والطلبات المتأخرة، مع المبلغ الذي يكلّفه كل منها.',
+      'يفكر ريكو أطول في الأسئلة الصعبة، ويتذكر ما بحث عنه في المحادثة، ويقترح الأسئلة التالية كأزرار.',
+      'التقرير الشهري والأشهر السابقة والسجل بتصميم جديد. المس أي جزء من المخطط ليظهر رقمه في الأعلى.',
+      'ماسح الإيصالات وماسح QR يقرّبان الكاميرا لا الصفحة، ويقل طلب إذن الكاميرا. يجد ماسح الإيصالات الورقة ويقص الخلفية ويقبل الصور والملفات أيضًا.',
+      'تُقرأ رموز QR بثبات، من الشاشة ومن الرابط المُشارَك، والرابط مخفي.',
+      'صفحة الطلب أبسط وتبقى على الطعام أو المصاريف حيث تركتها. ولتسجيل الدخول شكل جديد.']}},
   {id:'2026-12-22-check', date:'2026-12-22', notes:{
     en:['The Check window shows the paper beside the list. Turn on One item at a time to go through it slowly, type the paper\'s total to see if it matches, and a green line fills as you check. Click its button again to close it.',
       'Rico shows what he is thinking and what he looked up while he answers, and the screen no longer jumps. The + button opens his tools as drops.',

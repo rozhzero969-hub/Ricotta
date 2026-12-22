@@ -12,7 +12,6 @@ const SETTINGS = [
   {id:'soundError', group:'sound', on:true},
   {id:'soundMilestone', group:'sound', on:true},
   {id:'soundUndo', group:'sound', on:true},
-  {id:'ricoSheet', group:'ricoTab', on:true, role:'assistant'},             // in Rico's own settings
   {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Rico the helper
   {id:'tfAuto', group:'none', on:false},
   {id:'ckOne', group:'none', on:false},                                    // the switch in the Check window: one item at a time
@@ -40,7 +39,7 @@ const SETTING_ICONS = {
   soundError:['#FF2D55', SF('<path d="M10.3 4.2 2.9 17.4A2 2 0 0 0 4.6 20.4h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.6" stroke="#FF2D55" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.25" fill="#FF2D55"/>', true)],
   soundMilestone:['#FF2D55', SF('<path d="m12 3.3 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.6l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/>', true)],
   soundUndo:['#FF2D55', SF('<path d="M8.6 5.4 4.4 9.6l4.2 4.2"/><path d="M4.6 9.6H15a4.6 4.6 0 0 1 0 9.2h-3"/>')],
-  ricoSheet:['#235347', SF('<path d="M12 3.4c.7 4.9 3.7 7.9 8.6 8.6-4.9.7-7.9 3.7-8.6 8.6-.7-4.9-3.7-7.9-8.6-8.6 4.9-.7 7.9-3.7 8.6-8.6Z"/>', true)],
+  ricoAutoOrder:['#235347', SF('<path d="M12 3.4c.7 4.9 3.7 7.9 8.6 8.6-4.9.7-7.9 3.7-8.6 8.6-.7-4.9-3.7-7.9-8.6-8.6 4.9-.7 7.9-3.7 8.6-8.6Z"/>', true)],
   ricoAutoStart:['#34C759', SF('<path d="M12 3.4v7.4"/><path d="M7.1 6.6a7.2 7.2 0 1 0 9.8 0"/>')],
   ricoMac:['#235347', SF('<rect x="4" y="5" width="16" height="10.6" rx="1.8"/><path d="M2.6 18.6h18.8"/>')],
   ricoWatch:['#386DD8', SF('<rect x="3.5" y="4.75" width="17" height="11.5" rx="2"/><path d="M8 19.25h8M12 16.25v3M12 13V7.5m-2.5 2.5L12 7.5l2.5 2.5"/>')],
@@ -182,7 +181,7 @@ function wipeBanner(){
 const SETTING_PREVIEW_IDS = new Set([
   'notif', 'recipeAlerts', 'swipe', 'showLastQty', 'compactRows', 'soundQty', 'soundSent',
   'soundRico', 'soundError', 'soundMilestone', 'soundUndo', 'darkMode', 'simpleView', 'tables',
-  'kitchenMode', 'ricoAutoStart', 'tfAuto', 'rrStop', 'ricoAutoOrder', 'ricoSheet', 'ai'
+  'kitchenMode', 'ricoAutoStart', 'tfAuto', 'rrStop', 'ricoAutoOrder', 'ai'
 ]);
 function settingPreview(id){
   const words = t('settingPreview');
@@ -240,9 +239,6 @@ function settingPreview(id){
         <b dir="auto">${esc(words.transfer)}</b><small>${esc(items[0].name)} · 3 ${esc(words.kg)}</small></div>`);
     case 'ricoAutoOrder':
       return frame(viewLabel('order'), orders(row(0, 3), row(1, 2)) + toastDemo(t('reorderReady')(2)));
-    case 'ricoSheet':
-      return frame(viewLabel('order'), `<div class="order-quick-actions">${ricoOrderButtonHtml()}</div>
-        <div class="sel-panel demo-order-sheet">${ricoOrderSheetHtml(t('sheetAskAbout'))}</div>`);
     case 'ai':
       return frame(t('ricoName'), `<div class="modal-box modal-alert demo-ai"><div class="modal-alert-title">${esc(t('aiTitle'))}</div>
         <p class="modal-msg">${esc(words.ai)}</p><div class="modal-actions">
@@ -262,7 +258,7 @@ function helpIdOf(row){
   const box = row.querySelector('input[type=checkbox]');
   if(!box) return null;
   const id = box.dataset.feature || ({pushSwitch:'notif', tfAutoSet:'tfAuto', rrStop:'rrStop'})[box.id]
-    || (box.hasAttribute('data-set-auto') ? 'ricoAutoOrder' : box.hasAttribute('data-set-sheet') ? 'ricoSheet' : box.hasAttribute('data-set-ai') ? 'ai' : null);
+    || (box.hasAttribute('data-set-auto') ? 'ricoAutoOrder' : box.hasAttribute('data-set-ai') ? 'ai' : null);
   return id && SETTING_PREVIEW_IDS.has(id) && (t('settingHelp') || {})[id] ? id : null;
 }
 // The setting's name (on phones it sits in .set-title with the "i" button, whose text is left out).
@@ -271,7 +267,7 @@ const helpTitleOf = row=>{
   if(head) return [...head.childNodes].map(n=>n.nodeType === 3 ? n.textContent : n.classList?.contains('set-tail') ? n.firstChild?.textContent || '' : '').join('').trim();
   return row.querySelector('span')?.childNodes[0]?.textContent?.trim() || '';
 };
-const HELP_ICON = {rrStop:'ricoStop', ricoAutoOrder:'ricoSheet', darkMode:'darkMode'};
+const HELP_ICON = {rrStop:'ricoStop', darkMode:'darkMode'};
 function helpBody(id, title){
   // Preview copies must not be matched by app event handlers or duplicate live IDs.
   const demo = document.createElement('template');

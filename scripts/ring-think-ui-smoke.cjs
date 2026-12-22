@@ -1,4 +1,4 @@
-/* The ring chart, the white split button, Rico's + pills and what Rico is thinking (2026-12-22). */
+/* The charts, the white split button, Rico's + pills and what Rico is thinking (2026-12-22). */
 const assert = require('node:assert/strict'), http = require('node:http'), fs = require('node:fs/promises'), path = require('node:path');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..', process.env.UI_SITE_DIR || '.');
@@ -21,20 +21,24 @@ const server = http.createServer(async (req, res)=>{
     await page.waitForFunction(()=>typeof state !== 'undefined' && !document.getElementById('splash'));
 
     // Percentages always add up to 100, and small parts are added together.
-    assert.deepEqual(await page.evaluate(()=>[ringPercents([1, 1, 1]), ringPercents([5]), ringPercents([22, 14, 9, 7, 4])].map(x=>x.reduce((a, b)=>a + b, 0))), [100, 100, 100]);
+    assert.deepEqual(await page.evaluate(()=>[sharePercents([1, 1, 1]), sharePercents([5]), sharePercents([22, 14, 9, 7, 4])].map(x=>x.reduce((a, b)=>a + b, 0))), [100, 100, 100]);
     await page.evaluate(()=>{ const box = document.createElement('div'); box.id = 'probe'; box.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#fff'; document.body.append(box);
-      box.innerHTML = ringHtml('Test', [['<b>One</b>', 30], ['Two', 50], ['Three', 5], ['Four', 5], ['Five', 4], ['Six', 3], ['Seven', 2], ['Eight', 1]]); attachRings(box); });
-    const ring = page.locator('#probe .ring');
-    assert.equal(await ring.locator('.ring-names button').count(), 7, 'seven parts at most');
-    assert.equal(await ring.locator('.ring-names b b').count(), 0, 'a name is only ever text');
-    assert.equal(await ring.locator('.ring-num').innerText(), '50', 'the biggest part is chosen first');
-    await ring.locator('.ring-names button').nth(1).click();
-    await page.waitForFunction(()=>document.querySelector('#probe .ring-num').textContent.trim() === '30');
-    assert.equal(await ring.locator('.ring-names [aria-pressed=true]').count(), 1);
-    assert.ok(await ring.locator('.ring-side').first().getAttribute('d'), 'it stands up in 3D');
-    await ring.locator('[data-ring-look=flat]').click();
-    await page.waitForFunction(()=>[...document.querySelectorAll('#probe .ring-side')].every(p=>!p.getAttribute('d')));
-    assert.equal(await page.evaluate(()=>lget('ringFlat')), true, 'the look is remembered');
+      box.innerHTML = chartShare('Test', [['<b>One</b>', 30], ['Two', 50], ['Three', 5], ['Four', 5], ['Five', 4], ['Six', 3], ['Seven', 2], ['Eight', 1]]) + chartBars('Days', [['Monday', 4], ['Tuesday', 0], ['Wednesday', 8]]) + chartLine('Price', ['Jan', 'Feb', 'Mar'], [['Milk', [1000, null, 1250]]]); attachCharts(box); });
+    const share = page.locator('#probe .ch-share'), num = c=>page.waitForFunction(([sel, to])=>document.querySelector('#probe ' + sel + ' .ch-num').textContent.trim() === to, c);
+    assert.equal(await share.locator('.ch-list button').count(), 6, 'six parts at most');
+    assert.equal(await share.locator('path').count(), 6);
+    assert.equal(await share.locator('.ch-list b b').count(), 0, 'a name is only ever text');
+    assert.equal(await share.locator('.ch-num').innerText(), '100', 'the whole at first');
+    await share.locator('.ch-list button').nth(1).click(); await num(['.ch-share', '30']);
+    assert.equal(await share.locator('[aria-pressed=true]').count(), 1);
+    await page.mouse.move(2, 790); await num(['.ch-share', '30']);
+    await share.locator('.ch-list button').nth(1).click(); await page.mouse.move(2, 790); await num(['.ch-share', '100']);
+    // Bars and lines answer to the pointer and to the arrow keys.
+    const box = await page.locator('#probe .ch-bars .ch-plot').boundingBox();
+    await page.mouse.move(box.x + box.width * .9, box.y + 40); await num(['.ch-bars', '8']);
+    await page.mouse.move(2, 790); await num(['.ch-bars', '12']);
+    await page.locator('#probe .ch-line input').focus(); await page.keyboard.press('Home'); await num(['.ch-line', '1,000']);
+    assert.equal(await page.locator('#probe .ch-line .ch-dot').first().isVisible(), true);
 
     // Send becomes Sending and goes back when the sending stops.
     await page.evaluate(()=>{ probe.innerHTML = splitBtnHtml({id:'pSplit', mainId:'pMain', label:'Send', icon:ICON_CHECK}); window.back = splitMorph(document.getElementById('pMain'), 'Sending'); });
@@ -53,6 +57,6 @@ const server = http.createServer(async (req, res)=>{
     assert.equal(think.live.length, 2); assert.equal(think.img, 0);
     assert.match(think.folded, /7/); assert.equal(think.open, false);
     assert.deepEqual(errors, []);
-    console.log('Ring chart, split button and thinking PASS');
+    console.log('Charts, split button and thinking PASS');
   } finally { await browser.close(); server.close(); }
 })().catch(e=>{ console.error(e); process.exit(1); });

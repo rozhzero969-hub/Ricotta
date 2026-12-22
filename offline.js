@@ -131,7 +131,7 @@ const OFFLINE_BLOCKED = [
   // Admin: every action (its pages can still be read).
   ['[data-adh-unlock], [data-devlogout], [data-devrefresh], [data-pin-change], [data-problem-fix], #problemsClear, #secUnlock, #accessStandard, #devLogoutAllBtn, #devRefreshAllBtn, #namesCheck, #cloudRun, [data-restore-day], #healthCheck, [data-health-retry], [data-check-item], .admin-page input[type=checkbox], .admin-page input[type=radio]', 'offlineNeedsNet'],
   // Settings that live on the server's other lists, and notifications.
-  ['#pushSwitch, #pushEnableBtn, #memAdd button, [data-mem-del], [data-routine-del], [data-routine-on], [data-sched-del], [data-sched-on], #schedForm button[type=submit], #sheetAsk button', 'offlineNeedsNet'],
+  ['#pushSwitch, #pushEnableBtn, #memAdd button, [data-mem-del], [data-routine-del], [data-routine-on], [data-sched-del], [data-sched-on], #schedForm button[type=submit]', 'offlineNeedsNet'],
 ];
 const OFFLINE_BLOCKED_ALL = OFFLINE_BLOCKED.map(x=>x[0]).join(', ');
 (function offlineStyle(){

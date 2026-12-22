@@ -32,7 +32,7 @@ const T = {
     ricoCardStockOf:(q,z)=>'Stock of \u201c'+q+'\u201d in '+z, ricoAlsoIn:s=>'Also in '+s,
     ricoRename:'Rename', ricoChatName:'Chat name', ricoHoldHint:'Hold a chat to rename or delete it.',
     rrCheckedNow:'Checked just now',
-    settingHelp:{"recipeAlerts": "When a price goes up, a recipe starts losing money, its margin gets low or an ingredient runs out, your phones get a notification. The note also waits at the top of Recipes.", "notif": "Lets this phone show Rico’s messages and supplier reminders even when the app is closed. Each phone has its own switch.", "swipe": "On the Order screen, swipe an item to the side to add the amount you usually order. Swipe again to add it once more.", "showLastQty": "Each item on the Order screen shows how much you ordered last time, so you can match it quickly.", "compactRows": "Item rows on the Order screen get shorter, so more items fit on the screen at once.", "soundQty": "A short, soft tap plays each time you press + or − on an amount.", "soundSent": "A short chime plays once every supplier’s order has been sent.", "soundRico": "Two soft notes play when Rico’s answer arrives.", "soundError": "Two low notes play when something fails, like a wrong PIN or a save that did not go through.", "soundMilestone": "A short fanfare plays when the kitchen reaches a streak goal or wins an award.", "soundUndo": "The order chime plays backwards when you undo, so you hear that it was taken back.", "darkMode": "Choose a light or a dark look. Automatic follows your phone or computer and changes at night.", "simpleView": "Hides small explanations, tips and extras you rarely need. Everything still works the same.", "tables": "Items and Suppliers in Manage become tables you can sort, filter and choose columns for. Off shows a plain list.", "kitchenMode": "Larger text and bigger buttons everywhere, easier to read and press on a shared kitchen tablet.", "ricoAutoStart": "When you open the app and Rico on the Mac is off, it starts by itself, as long as the Mac is on.", "tfAuto": "Sending a transfer to Rico counts as your approval, so it moves it without asking again. It still stops if anything looks wrong.", "rrStop": "Pauses Rico: it takes no new receipts until you turn this off again.", "ricoAutoOrder": "When Rico suggests an order, it goes straight into today’s order instead of a card you tap. Nothing is sent until you press Send.", "ricoSheet": "Adds an Ask Rico button to the Order screen, so you can ask about your order without leaving it.", "ai": "Rico needs an AI service to answer. When this is on, your messages go to Claude Haiku, Google Gemini or Groq. When it is off, Rico asks first."}, settingHelpBtn:n=>'About '+n,
+    settingHelp:{"recipeAlerts": "When a price goes up, a recipe starts losing money, its margin gets low or an ingredient runs out, your phones get a notification. The note also waits at the top of Recipes.", "notif": "Lets this phone show Rico’s messages and supplier reminders even when the app is closed. Each phone has its own switch.", "swipe": "On the Order screen, swipe an item to the side to add the amount you usually order. Swipe again to add it once more.", "showLastQty": "Each item on the Order screen shows how much you ordered last time, so you can match it quickly.", "compactRows": "Item rows on the Order screen get shorter, so more items fit on the screen at once.", "soundQty": "A short, soft tap plays each time you press + or − on an amount.", "soundSent": "A short chime plays once every supplier’s order has been sent.", "soundRico": "Two soft notes play when Rico’s answer arrives.", "soundError": "Two low notes play when something fails, like a wrong PIN or a save that did not go through.", "soundMilestone": "A short fanfare plays when the kitchen reaches a streak goal or wins an award.", "soundUndo": "The order chime plays backwards when you undo, so you hear that it was taken back.", "darkMode": "Choose a light or a dark look. Automatic follows your phone or computer and changes at night.", "simpleView": "Hides small explanations, tips and extras you rarely need. Everything still works the same.", "tables": "Items and Suppliers in Manage become tables you can sort, filter and choose columns for. Off shows a plain list.", "kitchenMode": "Larger text and bigger buttons everywhere, easier to read and press on a shared kitchen tablet.", "ricoAutoStart": "When you open the app and Rico on the Mac is off, it starts by itself, as long as the Mac is on.", "tfAuto": "Sending a transfer to Rico counts as your approval, so it moves it without asking again. It still stops if anything looks wrong.", "rrStop": "Pauses Rico: it takes no new receipts until you turn this off again.", "ricoAutoOrder": "When Rico suggests an order, it goes straight into today’s order instead of a card you tap. Nothing is sent until you press Send.", "ai": "Rico needs an AI service to answer. When this is on, your messages go to Claude Haiku, Google Gemini or Groq. When it is off, Rico asks first."}, settingHelpBtn:n=>'About '+n,
     cmCopyFailed:'Could not copy. Select the name and copy it instead.',
     // Recipes (2026-11-16): costs, ingredients linked to stock, alerts and the tour.
     recipesTitle:"Recipes", recipeAlways:"Always available for this account", role_order:"Order", role_orderHint:"Open the ordering screen",
@@ -128,7 +128,7 @@ const T = {
     mb_added:"Added to Ahmad’s stock", mb_removed:"Removed from Ahmad’s stock", mb_saved:"Ahmad’s stock list saved",
     feat_recipeCompact:"Small recipe list", feat_recipeCompact_hint:"The older look: small photos in rows, so most recipes fit on one screen.", feat_recipeAlerts:"Recipe alerts", feat_recipeAlerts_hint:"A notification when a price goes up, a margin gets low or an ingredient runs out.",
     notifSwitchHintRecipes:"Lets this phone show recipe alerts even when the app is closed. Each phone has its own switch.",
-    ricoChips:{ownSpend:'How much did we spend this month?', ownPrices:'Which prices went up?', ownInvoices:'Show this month’s invoices', ownLow:'What is low in stock?', ownNeeds:'What needs me?', ownProblems:'Is anything wrong in the app?', ordPrepare:'Prepare today’s order', ordLow:'Which items are running low?', ordCheck:'Check my order', ordLast:'What did we order last time?', ordAdd:'Add a new item', mbLow:'Which recipes keep the least, and what should they sell for?', mbUp:'Which prices went up this week, and which recipes do they change?', mbDaily:'Every morning at 9, tell me which recipe costs changed', mbSell:'What should my drinks and cakes sell for?', mbNoPrice:'Which items have no price yet?', mbStock:'What is in Main Storage for the minibar?'},
+    ricoChips:{ownSpend:'How much did we spend this month?', ownPrices:'Which prices went up?', ownInvoices:'Show this month’s invoices', ownLow:'What is low in stock?', ownNeeds:'What needs me?', ownCheck:'Check the whole kitchen for me', ordPrepare:'Prepare today’s order', ordLow:'Which items are running low?', ordCheck:'Check my order', ordLast:'What did we order last time?', ordAdd:'Add a new item', mbLow:'Which recipes keep the least, and what should they sell for?', mbUp:'Which prices went up this week, and which recipes do they change?', mbDaily:'Every morning at 9, tell me which recipe costs changed', mbSell:'What should my drinks and cakes sell for?', mbNoPrice:'Which items have no price yet?', mbStock:'What is in Main Storage for the minibar?'},
     ricoDeliveryStart:'Check a delivery against an order', ricoQuoteStart:'Compare two supplier quotes', ricoIntroSubOrders:'Ask about today’s order, your items or what is running low.', ricoPlaceKind_tab:'Tab', ricoPlaceKind_page:'Page', ricoPlaceKind_setting:'Setting', ricoPlaceKind_action:'Shortcut',
     adNeedProblems:n=>n===1?'A phone ran into a problem today':'Phones ran into '+n+' problems today', adNeedProblemsSub:'See what happened, and mark it fixed once it is.', adActSee:'See', adActOpen:'Open', adActFixNames:'Fix them', adActHow:'See how',
     adNeedLocked:'Sign-in is locked after too many wrong PINs', adNeedCheckOne:x=>'Not working: '+x, adNeedCheck:n=>n+' parts of the app are not working',
@@ -165,7 +165,6 @@ const T = {
     seeThrough:'Always see-through', seeThroughHint:'The window lets your desktop show through, blurred, behind the page and the sidebar. Off: only while the app opens.',
     ricoCopyReply:'Copy reply', ricoReplyCopied:'Reply copied', ricoReplyCopyFailed:'Could not copy the reply',
     recipe_askRicoCat:"Ask Rico", recipe_askCatQ:"Add a recipe category called ",
-    
     alertOnShort:'Alert on', alertOffShort:'No alert', filterWithAlert:'With alert', filterNoAlert:'No alert',
     tfAutoChanged:'Move without asking again was changed on another device. Check the button and send again.', rrChangedReload:'This changed in the meantime. Check the latest photo and try again.',
     schedPauseCard:"Pause scheduled task", schedResumeCard:"Resume scheduled task", schedGone:"This task was deleted.",
@@ -183,9 +182,7 @@ const T = {
     recipe_brand:'Ricotta’s recipes', recipe_brandSub:'Recipes',
     feat_recipeLook:'Recipe photos', feat_recipeLook_hint:'How the recipe list looks on this phone.', recipe_look_big:'Big', recipe_look_two:'Two a row', recipe_look_rows:'Small rows',
 
-    
     recipe_marginsTitle:'Profit by recipe', recipe_avgKept:n=>'average kept, '+n+(n === 1 ? ' recipe' : ' recipes'), recipe_bandLow:(n,p)=>n+' below '+p, recipe_bandMid:(n,a,b)=>n+' at '+a+' to '+b, recipe_bandHigh:(n,p)=>n+' above '+p, recipe_costOnly:c=>'Cost '+c, recipe_sellsOnly:p=>'Sells for '+p, recipe_sort_low:'Lowest first', recipe_sort_high:'Highest first', recipe_sort_cat:'By category',
-    
     recipe_boardPriceFor:(p,price)=>'To keep '+p+': sell for '+price, recipe_boardNoCost:'No cost yet', 
     recipe_costOverTime:'Cost over time', recipe_since:(a,d)=>a+' since '+d, recipe_noChange:d=>'No change since '+d, recipe_today:'Today',
     recipe_effect:e=>' ('+e+' on this recipe)',
@@ -461,7 +458,7 @@ const T = {
     ricoCardStockOf:(q,z)=>'بڕی «'+q+'» لە '+z, ricoAlsoIn:s=>'هەروەها لە '+s,
     ricoRename:'ناوگۆڕین', ricoChatName:'ناوی گفتوگۆ', ricoHoldHint:'گفتوگۆیەک دابگرە بۆ ناوگۆڕین یان سڕینەوە.',
     rrCheckedNow:'ئێستا پشکنرا',
-    settingHelp:{"recipeAlerts": "کاتێک نرخێک بەرز دەبێتەوە، ڕێسیپییەک زیان دەکات، قازانجەکەی کەم دەبێتەوە یان کاڵایەک نامێنێت، مۆبایلەکانت ئاگادار دەکرێنەوە. تێبینییەکەش لە سەرەوەی ڕێسیپییەکان دەمێنێتەوە.", "notif": "ڕێگە دەدات ئەم مۆبایلە نامەکانی ریکۆ و بیرخەرەوەی دابینکەران پیشان بدات، تەنانەت کاتێک ئەپەکە داخراوە. هەر مۆبایلێک دوگمەی خۆی هەیە.", "swipe": "لە شاشەی داواکاری، کاڵایەک بەلادا ڕابکێشە بۆ زیادکردنی ئەو بڕەی بەزۆری داوای دەکەیت. دووبارە ڕایبکێشە بۆ زیادکردنی جارێکی تر.", "showLastQty": "هەر کاڵایەک لە شاشەی داواکاری پیشان دەدات جاری پێشوو چەندت داوا کردووە، بۆ ئەوەی بە خێرایی وەک ئەو داوای بکەیتەوە.", "compactRows": "دێڕەکانی کاڵا لە شاشەی داواکاری کورتتر دەبن، بۆ ئەوەی کاڵای زیاتر بە یەکجار جێی ببێتەوە.", "soundQty": "هەر جارێک + یان − دادەگریت دەنگێکی نەرم و کورت لێدەدرێت.", "soundSent": "کاتێک داواکاریی هەموو دابینکەران نێردرا، زەنگێکی کورت لێدەدرێت.", "soundRico": "کاتێک وەڵامی ریکۆ دێت، دوو نۆتی نەرم لێدەدرێن.", "soundError": "کاتێک شتێک سەرنەکەوت، وەک PIN ی هەڵە یان پاشەکەوتێک کە نەچوو، دوو نۆتی نزم لێدەدرێن.", "soundMilestone": "کاتێک چێشتخانە دەگاتە ئامانجێکی زنجیرە یان خەڵاتێک دەباتەوە، مۆسیقایەکی کورت لێدەدرێت.", "soundUndo": "کاتێک گەڕاندنەوە دەکەیت زەنگی داواکاری بە پێچەوانە لێدەدرێت، بۆ ئەوەی بزانیت گەڕێندرایەوە.", "darkMode": "شێوەی ڕووناک یان تاریک هەڵبژێرە. خۆکار وەک مۆبایل یان کۆمپیوتەرەکەت دەبێت و شەوان دەگۆڕێت.", "simpleView": "ڕوونکردنەوە بچووکەکان، ئامۆژگاری و ئەو شتانەی کەم پێویستت پێیانە دەشارێتەوە. هەموو شتێک وەک خۆی کار دەکات.", "tables": "کاڵاکان و دابینکەران لە بەڕێوەبردن دەبنە خشتە کە دەتوانیت ڕیزیان بکەیت، پاڵاوتنیان بکەیت و ستوونەکانیان هەڵبژێریت. کوژاوە لیستێکی سادە پیشان دەدات.", "kitchenMode": "نووسینی گەورەتر و دوگمەی گەورەتر لە هەموو شوێنێک، ئاسانتر بۆ خوێندنەوە و داگرتن لەسەر تابلێتی هاوبەشی چێشتخانە.", "ricoAutoStart": "کاتێک ئەپەکە دەکەیتەوە و ریکۆ لەسەر ماک کوژاوەیە، خۆی دەست پێدەکات، بە مەرجێک ماکەکە هەڵکرابێت.", "tfAuto": "ناردنی گواستنەوەیەک بۆ ریکۆ وەک ڕەزامەندیی تۆ هەژمار دەکرێت، بۆیە بێ پرسیارکردنەوە دەیگوازێتەوە. ئەگەر شتێک هەڵە دیار بێت هێشتا دەوەستێت.", "rrStop": "ریکۆ ڕادەگرێت: هیچ پسوولەیەکی نوێ وەرناگرێت تا ئەمە دەکوژێنیتەوە.", "ricoAutoOrder": "کاتێک ریکۆ داواکارییەک پێشنیار دەکات، ڕاستەوخۆ دەچێتە داواکاریی ئەمڕۆ لە جیاتی کارتێک کە دایبگریت. هیچ شتێک نانێردرێت تا ناردن دانەگریت.", "ricoSheet": "دوگمەی پرسیار لە ریکۆ بۆ شاشەی داواکاری زیاد دەکات، بۆ ئەوەی بێ جێهێشتنی دەربارەی داواکارییەکەت بپرسیت.", "ai": "ریکۆ پێویستی بە خزمەتگوزارییەکی زیرەکی دەستکرد هەیە بۆ وەڵامدانەوە. کاتێک هەڵکراوە، نامەکانت دەچن بۆ Claude Haiku، Google Gemini یان Groq. کاتێک کوژاوەیە، ریکۆ سەرەتا دەپرسێت."}, settingHelpBtn:n=>'دەربارەی '+n,
+    settingHelp:{"recipeAlerts": "کاتێک نرخێک بەرز دەبێتەوە، ڕێسیپییەک زیان دەکات، قازانجەکەی کەم دەبێتەوە یان کاڵایەک نامێنێت، مۆبایلەکانت ئاگادار دەکرێنەوە. تێبینییەکەش لە سەرەوەی ڕێسیپییەکان دەمێنێتەوە.", "notif": "ڕێگە دەدات ئەم مۆبایلە نامەکانی ریکۆ و بیرخەرەوەی دابینکەران پیشان بدات، تەنانەت کاتێک ئەپەکە داخراوە. هەر مۆبایلێک دوگمەی خۆی هەیە.", "swipe": "لە شاشەی داواکاری، کاڵایەک بەلادا ڕابکێشە بۆ زیادکردنی ئەو بڕەی بەزۆری داوای دەکەیت. دووبارە ڕایبکێشە بۆ زیادکردنی جارێکی تر.", "showLastQty": "هەر کاڵایەک لە شاشەی داواکاری پیشان دەدات جاری پێشوو چەندت داوا کردووە، بۆ ئەوەی بە خێرایی وەک ئەو داوای بکەیتەوە.", "compactRows": "دێڕەکانی کاڵا لە شاشەی داواکاری کورتتر دەبن، بۆ ئەوەی کاڵای زیاتر بە یەکجار جێی ببێتەوە.", "soundQty": "هەر جارێک + یان − دادەگریت دەنگێکی نەرم و کورت لێدەدرێت.", "soundSent": "کاتێک داواکاریی هەموو دابینکەران نێردرا، زەنگێکی کورت لێدەدرێت.", "soundRico": "کاتێک وەڵامی ریکۆ دێت، دوو نۆتی نەرم لێدەدرێن.", "soundError": "کاتێک شتێک سەرنەکەوت، وەک PIN ی هەڵە یان پاشەکەوتێک کە نەچوو، دوو نۆتی نزم لێدەدرێن.", "soundMilestone": "کاتێک چێشتخانە دەگاتە ئامانجێکی زنجیرە یان خەڵاتێک دەباتەوە، مۆسیقایەکی کورت لێدەدرێت.", "soundUndo": "کاتێک گەڕاندنەوە دەکەیت زەنگی داواکاری بە پێچەوانە لێدەدرێت، بۆ ئەوەی بزانیت گەڕێندرایەوە.", "darkMode": "شێوەی ڕووناک یان تاریک هەڵبژێرە. خۆکار وەک مۆبایل یان کۆمپیوتەرەکەت دەبێت و شەوان دەگۆڕێت.", "simpleView": "ڕوونکردنەوە بچووکەکان، ئامۆژگاری و ئەو شتانەی کەم پێویستت پێیانە دەشارێتەوە. هەموو شتێک وەک خۆی کار دەکات.", "tables": "کاڵاکان و دابینکەران لە بەڕێوەبردن دەبنە خشتە کە دەتوانیت ڕیزیان بکەیت، پاڵاوتنیان بکەیت و ستوونەکانیان هەڵبژێریت. کوژاوە لیستێکی سادە پیشان دەدات.", "kitchenMode": "نووسینی گەورەتر و دوگمەی گەورەتر لە هەموو شوێنێک، ئاسانتر بۆ خوێندنەوە و داگرتن لەسەر تابلێتی هاوبەشی چێشتخانە.", "ricoAutoStart": "کاتێک ئەپەکە دەکەیتەوە و ریکۆ لەسەر ماک کوژاوەیە، خۆی دەست پێدەکات، بە مەرجێک ماکەکە هەڵکرابێت.", "tfAuto": "ناردنی گواستنەوەیەک بۆ ریکۆ وەک ڕەزامەندیی تۆ هەژمار دەکرێت، بۆیە بێ پرسیارکردنەوە دەیگوازێتەوە. ئەگەر شتێک هەڵە دیار بێت هێشتا دەوەستێت.", "rrStop": "ریکۆ ڕادەگرێت: هیچ پسوولەیەکی نوێ وەرناگرێت تا ئەمە دەکوژێنیتەوە.", "ricoAutoOrder": "کاتێک ریکۆ داواکارییەک پێشنیار دەکات، ڕاستەوخۆ دەچێتە داواکاریی ئەمڕۆ لە جیاتی کارتێک کە دایبگریت. هیچ شتێک نانێردرێت تا ناردن دانەگریت.", "ai": "ریکۆ پێویستی بە خزمەتگوزارییەکی زیرەکی دەستکرد هەیە بۆ وەڵامدانەوە. کاتێک هەڵکراوە، نامەکانت دەچن بۆ Claude Haiku، Google Gemini یان Groq. کاتێک کوژاوەیە، ریکۆ سەرەتا دەپرسێت."}, settingHelpBtn:n=>'دەربارەی '+n,
     cmCopyFailed:'نەتوانرا کۆپی بکرێت. ناوەکە هەڵبژێرە و کۆپی بکە.',
     // Recipes (2026-11-16): costs, ingredients linked to stock, alerts and the tour.
     recipesTitle:"ڕێسیپییەکان",
@@ -493,7 +490,6 @@ const T = {
     recipe_noCatsRozh:"هێشتا هیچ جۆرێک نییە. ڕۆژ زیادیان دەکات.",
     recipe_askRicoCat:"بە ریکۆ بڵێ",
     recipe_askCatQ:"جۆرێکی نوێ بۆ ڕێسیپییەکان زیاد بکە بە ناوی ",
-    
     recipe_emptyRecipesT:"هێشتا هیچ ڕێسیپییەک نییە",
     recipe_emptyRecipes:"کێکێک، سموودییەک یان ئایس کۆفییەک زیاد بکە. تێچووەکەی لە نرخی کاڵاکانتەوە حیساب دەکرێت.",
     recipe_emptyRecipesNoItems:"سەرەتا لە کاڵاکان ئەو شتانە زیاد بکە کە بەکاریان دەهێنیت، وەک شیر یان مۆز. پاشان لێرە ڕێسیپییەکانت زیاد بکە.",
@@ -624,7 +620,6 @@ const T = {
     offlineShowing:x=>'ئۆفلاینیت، ئەو زانیارییانە پیشان دەدرێن کە لە '+x+' پاشەکەوت کران.', offlineNoCopy:'ئۆفلاینیت. ئەم مۆبایلە هێشتا ئەم پەڕەیەی پاشەکەوت نەکردووە.', offlineWaiting:n=>n+' گۆڕانکاری کە هێڵ هاتەوە دەنێردرێت.', offlineWillSend:'کە هێڵ هاتەوە دەنێردرێت', offlineSent:'ئەو گۆڕانکارییانەی بە ئۆفلاین کردبووت نێردران.', offlineNeedsNet:'ئەمە ئینتەرنێتی پێویستە. کە هێڵ هاتەوە دووبارە هەوڵ بدەرەوە.', offlineRicoNet:'ریکۆ ئینتەرنێتی پێویستە. گفتوگۆکانت وەک ئەوەی ئەم مۆبایلە پاشەکەوتی کردوون پیشان دەدرێن.', offlineRicoShort:'ریکۆ ئینتەرنێتی پێویستە', offlineSignIn:'چوونەژوورەوە ئینتەرنێتی پێویستە.', chgFailedTitle:'نەنێردرا', chgConflict:'لە کاتی ئۆفلاینبوونتدا لە مۆبایلێکی ترەوە گۆڕدرا. کۆپییەکەی تۆ لەسەر ئەم مۆبایلە ماوەتەوە.', chgError:'سێرڤەرەکە وەریینەگرت. کۆپییەکەی تۆ لەسەر ئەم مۆبایلە ماوەتەوە.', chgSendMine:'هەر هی من بنێرە', chgTryAgain:'دووبارە هەوڵ بدەرەوە', chgDiscard:'هی من لابدە', chgFailedToast:n=>n+' گۆڕانکاری نەنێردرا. لەسەر ئەم مۆبایلە ماوەتەوە.',
     seeThrough:'هەمیشە شەفاف', seeThroughHint:'پەنجەرەکە باکگراوندی ماکەکەت بە لێڵی لە پشت پەڕە و لیستی لاتەنیشت پیشان دەدات. کوژاوە: تەنها کاتێک ئەپەکە دەکرێتەوە.',
     ricoCopyReply:'لەبەرگرتنەوەی وەڵام', ricoReplyCopied:'وەڵام لەبەرگیرایەوە', ricoReplyCopyFailed:'وەڵام لەبەرنەگیرایەوە',
-    
     alertOnShort:'ئاگادارکردنەوە هەیە', alertOffShort:'ئاگادارکردنەوە نییە', filterWithAlert:'ئاگادارکردنەوەی هەیە', filterNoAlert:'ئاگادارکردنەوەی نییە',
     tfAutoChanged:'«بێ پرسیارکردنەوە بیگوازەوە» لە ئامێرێکی تر گۆڕدرا. دوگمەکە بپشکنە و دووبارە بینێرە.', rrChangedReload:'لەم ماوەیەدا گۆڕدرا. دوایین وێنە بپشکنە و دووبارە هەوڵ بدەوە.',
     schedPauseCard:"ڕاگرتنی کاری خشتەکراو", schedResumeCard:"دەستپێکردنەوەی کاری خشتەکراو", schedGone:"ئەم کارە سڕاوەتەوە.",
@@ -642,9 +637,7 @@ const T = {
     recipe_brand:'ڕێسیپییەکانی ریکۆتا', recipe_brandSub:'ڕێسیپی',
     feat_recipeLook:'وێنەی ڕێسیپییەکان', feat_recipeLook_hint:'لیستی ڕێسیپییەکان لەم مۆبایلەدا چۆن دەربکەوێت.', recipe_look_big:'گەورە', recipe_look_two:'دوو لە ڕیزێک', recipe_look_rows:'ڕیزی بچووک',
 
-    
     recipe_marginsTitle:'قازانجی هەر ڕێسیپییەک', recipe_avgKept:n=>'تێکڕای قازانج، '+n+' ڕێسیپی', recipe_bandLow:(n,p)=>n+' کەمتر لە '+p, recipe_bandMid:(n,a,b)=>n+' لە نێوان '+a+' و '+b, recipe_bandHigh:(n,p)=>n+' زیاتر لە '+p, recipe_costOnly:c=>'تێچوو '+c, recipe_sellsOnly:p=>'دەفرۆشرێت بە '+p, recipe_sort_low:'کەمترین سەرەتا', recipe_sort_high:'زۆرترین سەرەتا', recipe_sort_cat:'بەپێی پۆل',
-    
     recipe_boardPriceFor:(p,price)=>'بۆ ئەوەی '+p+' بمێنێتەوە: بە '+price+' بیفرۆشە', recipe_boardNoCost:'هێشتا تێچووی نییە', 
     recipe_costOverTime:'تێچوو بە درێژایی کات', recipe_since:(a,d)=>a+' لە '+d+'ەوە', recipe_noChange:d=>'لە '+d+'ەوە نەگۆڕاوە', recipe_today:'ئەمڕۆ',
     recipe_effect:e=>' ('+e+' لەسەر ئەم ڕێسیپییە)',
@@ -660,7 +653,7 @@ const T = {
     ricoSearchChats:'گەڕان لە گفتوگۆکان',
     ricoIntroSub:'پرسیار بکە دەربارەی کۆگا، نرخ، داواکاری یان گواستنەوە.',
     ricoIntroSubRecipes:'پرسیار بکە دەربارەی ڕێسیپییەکانت، تێچوویان و بە چەند بیانفرۆشیت.',
-    ricoChips:{ownSpend:'ئەم مانگە چەندمان خەرج کرد؟', ownPrices:'نرخی چی بەرز بووەتەوە؟', ownInvoices:'پسوولەکانی ئەم مانگە پیشان بدە', ownLow:'چی لە کۆگا کەمە؟', ownNeeds:'چی پێویستی بە منە؟', ownProblems:'لە ئەپەکەدا هیچ کێشەیەک هەیە؟', ordPrepare:'داواکاریی ئەمڕۆ ئامادە بکە', ordLow:'کام کاڵا خەریکە تەواو دەبێت؟', ordCheck:'داواکارییەکەم بپشکنە', ordLast:'جاری پێشوو چیمان داوا کرد؟', ordAdd:'کاڵایەکی نوێ زیاد بکە', mbLow:'کام ڕێسیپی کەمترین قازانجی هەیە، و بە چەند بیفرۆشم؟', mbUp:'ئەم هەفتەیە نرخی چی بەرز بووەتەوە، و کام ڕێسیپی دەگۆڕێت؟', mbDaily:'هەموو بەیانییەک کاتژمێر 9 پێم بڵێ تێچووی کام ڕێسیپی گۆڕاوە', mbSell:'خواردنەوە و کێکەکانم بە چەند بفرۆشم؟', mbNoPrice:'کام کاڵا هێشتا نرخی نییە؟', mbStock:'چی لە کۆگای سەرەکی هەیە بۆ مینیبار؟'},
+    ricoChips:{ownSpend:'ئەم مانگە چەندمان خەرج کرد؟', ownPrices:'نرخی چی بەرز بووەتەوە؟', ownInvoices:'پسوولەکانی ئەم مانگە پیشان بدە', ownLow:'چی لە کۆگا کەمە؟', ownNeeds:'چی پێویستی بە منە؟', ownCheck:'هەموو چێشتخانەکەم بۆ بپشکنە', ordPrepare:'داواکاریی ئەمڕۆ ئامادە بکە', ordLow:'کام کاڵا خەریکە تەواو دەبێت؟', ordCheck:'داواکارییەکەم بپشکنە', ordLast:'جاری پێشوو چیمان داوا کرد؟', ordAdd:'کاڵایەکی نوێ زیاد بکە', mbLow:'کام ڕێسیپی کەمترین قازانجی هەیە، و بە چەند بیفرۆشم؟', mbUp:'ئەم هەفتەیە نرخی چی بەرز بووەتەوە، و کام ڕێسیپی دەگۆڕێت؟', mbDaily:'هەموو بەیانییەک کاتژمێر 9 پێم بڵێ تێچووی کام ڕێسیپی گۆڕاوە', mbSell:'خواردنەوە و کێکەکانم بە چەند بفرۆشم؟', mbNoPrice:'کام کاڵا هێشتا نرخی نییە؟', mbStock:'چی لە کۆگای سەرەکی هەیە بۆ مینیبار؟'},
     ricoDeliveryStart:'گەیاندنەکە لەگەڵ داواکارییەکە بەراورد بکە', ricoQuoteStart:'دوو پێشنیاری نرخ بەراورد بکە', ricoIntroSubOrders:'پرسیار بکە دەربارەی داواکاریی ئەمڕۆ، کاڵاکان یان ئەوەی خەریکە تەواو دەبێت.',
     ricoPlaceKind_tab:'بەش',
     ricoPlaceKind_page:'پەڕە',
@@ -1417,7 +1410,7 @@ const T = {
     ricoCardStockOf:(q,z)=>'مخزون «'+q+'» في '+z, ricoAlsoIn:s=>'وأيضًا في '+s,
     ricoRename:'إعادة التسمية', ricoChatName:'اسم المحادثة', ricoHoldHint:'اضغط مطولًا على محادثة لإعادة تسميتها أو حذفها.',
     rrCheckedNow:'فُحص الآن',
-    settingHelp:{"recipeAlerts": "عندما يرتفع سعر، أو تبدأ وصفة بالخسارة، أو ينخفض هامش ربحها، أو ينفد مكوّن، يصل إشعار إلى هواتفك. وتبقى الملاحظة أيضًا في أعلى الوصفات.", "notif": "يسمح لهذا الهاتف بعرض رسائل ريكو وتذكيرات الموردين حتى عندما يكون التطبيق مغلقًا. لكل هاتف مفتاحه الخاص.", "swipe": "في شاشة الطلب، اسحب صنفًا إلى الجانب لإضافة الكمية التي تطلبها عادة. اسحب مرة أخرى لإضافتها مرة ثانية.", "showLastQty": "يعرض كل صنف في شاشة الطلب الكمية التي طلبتها آخر مرة، لتطابقها بسرعة.", "compactRows": "تصبح صفوف الأصناف في شاشة الطلب أقصر، فتتسع الشاشة لأصناف أكثر في وقت واحد.", "soundQty": "تُسمع نقرة قصيرة وهادئة في كل مرة تضغط فيها + أو −.", "soundSent": "يُسمع رنين قصير بعد إرسال طلبات جميع الموردين.", "soundRico": "تُسمع نغمتان هادئتان عندما يصل رد ريكو.", "soundError": "تُسمع نغمتان منخفضتان عندما يفشل شيء، مثل رمز PIN خاطئ أو حفظ لم يتم.", "soundMilestone": "تُسمع موسيقى قصيرة عندما يبلغ المطبخ هدف سلسلة أو يفوز بجائزة.", "soundUndo": "يُسمع رنين الطلب معكوسًا عند التراجع، لتعرف أنه أُلغي.", "darkMode": "اختر مظهرًا فاتحًا أو داكنًا. التلقائي يتبع هاتفك أو حاسوبك ويتغير ليلًا.", "simpleView": "يخفي الشروحات الصغيرة والنصائح والإضافات التي نادرًا ما تحتاجها. كل شيء يعمل كما هو.", "tables": "تصبح المواد والموردون في الإدارة جداول يمكنك ترتيبها وتصفيتها واختيار أعمدتها. عند الإيقاف تظهر قائمة بسيطة.", "kitchenMode": "نص أكبر وأزرار أكبر في كل مكان، أسهل للقراءة والضغط على جهاز لوحي مشترك في المطبخ.", "ricoAutoStart": "عندما تفتح التطبيق وريكو على الماك متوقف، يبدأ من تلقاء نفسه، ما دام الماك يعمل.", "tfAuto": "إرسال تحويل إلى ريكو يُعد موافقتك، فينقله دون أن يسأل مرة أخرى. ويتوقف إذا بدا شيء خاطئًا.", "rrStop": "يوقف ريكو مؤقتًا: لا يأخذ إيصالات جديدة حتى توقف هذا الخيار.", "ricoAutoOrder": "عندما يقترح ريكو طلبًا، يذهب مباشرة إلى طلب اليوم بدل بطاقة تضغطها. لا يُرسل شيء حتى تضغط إرسال.", "ricoSheet": "يضيف زر اسأل ريكو إلى شاشة الطلب، لتسأل عن طلبك دون مغادرتها.", "ai": "يحتاج ريكو إلى خدمة ذكاء اصطناعي ليرد. عند التشغيل تذهب رسائلك إلى Claude Haiku أو Google Gemini أو Groq. عند الإيقاف يسأل ريكو أولًا."}, settingHelpBtn:n=>'حول '+n,
+    settingHelp:{"recipeAlerts": "عندما يرتفع سعر، أو تبدأ وصفة بالخسارة، أو ينخفض هامش ربحها، أو ينفد مكوّن، يصل إشعار إلى هواتفك. وتبقى الملاحظة أيضًا في أعلى الوصفات.", "notif": "يسمح لهذا الهاتف بعرض رسائل ريكو وتذكيرات الموردين حتى عندما يكون التطبيق مغلقًا. لكل هاتف مفتاحه الخاص.", "swipe": "في شاشة الطلب، اسحب صنفًا إلى الجانب لإضافة الكمية التي تطلبها عادة. اسحب مرة أخرى لإضافتها مرة ثانية.", "showLastQty": "يعرض كل صنف في شاشة الطلب الكمية التي طلبتها آخر مرة، لتطابقها بسرعة.", "compactRows": "تصبح صفوف الأصناف في شاشة الطلب أقصر، فتتسع الشاشة لأصناف أكثر في وقت واحد.", "soundQty": "تُسمع نقرة قصيرة وهادئة في كل مرة تضغط فيها + أو −.", "soundSent": "يُسمع رنين قصير بعد إرسال طلبات جميع الموردين.", "soundRico": "تُسمع نغمتان هادئتان عندما يصل رد ريكو.", "soundError": "تُسمع نغمتان منخفضتان عندما يفشل شيء، مثل رمز PIN خاطئ أو حفظ لم يتم.", "soundMilestone": "تُسمع موسيقى قصيرة عندما يبلغ المطبخ هدف سلسلة أو يفوز بجائزة.", "soundUndo": "يُسمع رنين الطلب معكوسًا عند التراجع، لتعرف أنه أُلغي.", "darkMode": "اختر مظهرًا فاتحًا أو داكنًا. التلقائي يتبع هاتفك أو حاسوبك ويتغير ليلًا.", "simpleView": "يخفي الشروحات الصغيرة والنصائح والإضافات التي نادرًا ما تحتاجها. كل شيء يعمل كما هو.", "tables": "تصبح المواد والموردون في الإدارة جداول يمكنك ترتيبها وتصفيتها واختيار أعمدتها. عند الإيقاف تظهر قائمة بسيطة.", "kitchenMode": "نص أكبر وأزرار أكبر في كل مكان، أسهل للقراءة والضغط على جهاز لوحي مشترك في المطبخ.", "ricoAutoStart": "عندما تفتح التطبيق وريكو على الماك متوقف، يبدأ من تلقاء نفسه، ما دام الماك يعمل.", "tfAuto": "إرسال تحويل إلى ريكو يُعد موافقتك، فينقله دون أن يسأل مرة أخرى. ويتوقف إذا بدا شيء خاطئًا.", "rrStop": "يوقف ريكو مؤقتًا: لا يأخذ إيصالات جديدة حتى توقف هذا الخيار.", "ricoAutoOrder": "عندما يقترح ريكو طلبًا، يذهب مباشرة إلى طلب اليوم بدل بطاقة تضغطها. لا يُرسل شيء حتى تضغط إرسال.", "ai": "يحتاج ريكو إلى خدمة ذكاء اصطناعي ليرد. عند التشغيل تذهب رسائلك إلى Claude Haiku أو Google Gemini أو Groq. عند الإيقاف يسأل ريكو أولًا."}, settingHelpBtn:n=>'حول '+n,
     cmCopyFailed:'تعذّر النسخ. حدّد الاسم وانسخه.',
     // Recipes (2026-11-16): costs, ingredients linked to stock, alerts and the tour.
     recipesTitle:"الوصفات", recipeAlways:"متاح دائمًا لهذا الحساب", role_order:"الطلبات", role_orderHint:"فتح شاشة الطلبات", role_recipes:"الوصفات",
@@ -1445,7 +1438,6 @@ const T = {
     recipe_noCatsRozh:"لا توجد فئات بعد. روژ يضيفها.",
     recipe_askRicoCat:"اطلب من ريكو",
     recipe_askCatQ:"أضف فئة وصفات جديدة اسمها ",
-    
     recipe_emptyRecipesT:"لا توجد وصفات بعد",
     recipe_emptyRecipes:"أضف كيكة أو سموذي أو قهوة مثلجة. تُحسب تكلفتها من أسعار موادك.",
     recipe_emptyRecipesNoItems:"أضف أولًا المواد التي تستخدمها في وصفاتك، مثل الحليب أو الموز، في المواد. ثم أضف وصفاتك هنا.",
@@ -1543,7 +1535,7 @@ const T = {
     mb_added:"أُضيفت إلى مخزن أحمد", mb_removed:"أُزيلت من مخزن أحمد", mb_saved:"حُفظت قائمة مخزن أحمد",
     feat_recipeCompact:"قائمة وصفات صغيرة", feat_recipeCompact_hint:"الشكل القديم: صور صغيرة في صفوف، لتظهر أغلب الوصفات في شاشة واحدة.", feat_recipeAlerts:"تنبيهات الوصفات", feat_recipeAlerts_hint:"إشعار عندما يرتفع سعر، أو ينخفض هامش الربح، أو ينفد مكوّن.",
     notifSwitchHintRecipes:"يسمح لهذا الهاتف بعرض تنبيهات الوصفات حتى عندما يكون التطبيق مغلقًا. لكل هاتف مفتاحه الخاص.",
-    ricoChips:{ownSpend:'كم صرفنا هذا الشهر؟', ownPrices:'أي الأسعار ارتفعت؟', ownInvoices:'اعرض فواتير هذا الشهر', ownLow:'ما الذي ينقص في المخزون؟', ownNeeds:'ما الذي يحتاجني؟', ownProblems:'هل هناك أي مشكلة في التطبيق؟', ordPrepare:'جهّز طلب اليوم', ordLow:'أي المواد قاربت على النفاد؟', ordCheck:'راجع طلبي', ordLast:'ماذا طلبنا آخر مرة؟', ordAdd:'أضف مادة جديدة', mbLow:'أي الوصفات ربحها أقل، وبكم أبيعها؟', mbUp:'ما الأسعار التي ارتفعت هذا الأسبوع، وأي الوصفات تتغير؟', mbDaily:'كل صباح الساعة 9، أخبرني أي تكاليف الوصفات تغيّرت', mbSell:'بكم أبيع مشروباتي وكيكاتي؟', mbNoPrice:'أي المواد ليس لها سعر بعد؟', mbStock:'ماذا يوجد في المخزن الرئيسي للميني بار؟'},
+    ricoChips:{ownSpend:'كم صرفنا هذا الشهر؟', ownPrices:'أي الأسعار ارتفعت؟', ownInvoices:'اعرض فواتير هذا الشهر', ownLow:'ما الذي ينقص في المخزون؟', ownNeeds:'ما الذي يحتاجني؟', ownCheck:'افحص المطبخ كله', ordPrepare:'جهّز طلب اليوم', ordLow:'أي المواد قاربت على النفاد؟', ordCheck:'راجع طلبي', ordLast:'ماذا طلبنا آخر مرة؟', ordAdd:'أضف مادة جديدة', mbLow:'أي الوصفات ربحها أقل، وبكم أبيعها؟', mbUp:'ما الأسعار التي ارتفعت هذا الأسبوع، وأي الوصفات تتغير؟', mbDaily:'كل صباح الساعة 9، أخبرني أي تكاليف الوصفات تغيّرت', mbSell:'بكم أبيع مشروباتي وكيكاتي؟', mbNoPrice:'أي المواد ليس لها سعر بعد؟', mbStock:'ماذا يوجد في المخزن الرئيسي للميني بار؟'},
     ricoDeliveryStart:'طابق التوصيل مع الطلب', ricoQuoteStart:'قارن عرضَي سعر من الموردين', ricoIntroSubOrders:'اسأل عن طلب اليوم أو موادك أو ما قارب على النفاد.', ricoPlaceKind_tab:'قسم', ricoPlaceKind_page:'صفحة', ricoPlaceKind_setting:'إعداد', ricoPlaceKind_action:'اختصار',
     adNeedProblems:n=>n===1?'واجه هاتف مشكلة اليوم':'واجهت الهواتف '+n+' مشاكل اليوم', adNeedProblemsSub:'انظر ما حدث، وعلّمه كمُصلح بعد إصلاحه.', adActSee:'عرض', adActOpen:'فتح', adActFixNames:'أصلحها', adActHow:'اعرف كيف',
     adNeedLocked:'تسجيل الدخول مقفل بعد رموز خاطئة كثيرة', adNeedCheckOne:x=>'لا يعمل: '+x, adNeedCheck:n=>n+' أجزاء من التطبيق لا تعمل',
@@ -1579,7 +1571,6 @@ const T = {
     offlineShowing:x=>'غير متصل، تُعرض البيانات المحفوظة في '+x+'.', offlineNoCopy:'غير متصل. لم يحفظ هذا الهاتف هذه الصفحة بعد.', offlineWaiting:n=>n===1?'تغيير واحد سيُرسل عند عودة الاتصال.':n+' تغييرات ستُرسل عند عودة الاتصال.', offlineWillSend:'سيُرسل عند عودة الاتصال', offlineSent:'أُرسلت التغييرات التي أجريتها دون اتصال.', offlineNeedsNet:'هذا يحتاج إلى الإنترنت. حاول مرة أخرى عند عودة الاتصال.', offlineRicoNet:'ريكو يحتاج إلى الإنترنت. تظهر محادثاتك كما حفظها هذا الهاتف.', offlineRicoShort:'ريكو يحتاج إلى الإنترنت', offlineSignIn:'تسجيل الدخول يحتاج إلى الإنترنت.', chgFailedTitle:'لم يُرسل', chgConflict:'تغيّر من هاتف آخر أثناء انقطاع الاتصال. نسختك محفوظة على هذا الهاتف.', chgError:'لم يقبله الخادم. نسختك محفوظة على هذا الهاتف.', chgSendMine:'أرسل نسختي على أي حال', chgTryAgain:'حاول مرة أخرى', chgDiscard:'تجاهل نسختي', chgFailedToast:n=>n===1?'لم يُرسل تغيير واحد. هو محفوظ على هذا الهاتف.':n+' تغييرات لم تُرسل. هي محفوظة على هذا الهاتف.',
     seeThrough:'شفاف دائمًا', seeThroughHint:'تُظهر النافذة خلفية سطح المكتب ضبابية خلف الصفحة والشريط الجانبي. عند الإيقاف: فقط أثناء فتح التطبيق.',
     ricoCopyReply:'نسخ الرد', ricoReplyCopied:'تم نسخ الرد', ricoReplyCopyFailed:'تعذر نسخ الرد',
-    
     alertOnShort:'التنبيه مفعّل', alertOffShort:'بلا تنبيه', filterWithAlert:'مع تنبيه', filterNoAlert:'بلا تنبيه',
     tfAutoChanged:'تم تغيير «النقل دون السؤال مجددا» من جهاز آخر. تحقق من الزر وأرسل مرة أخرى.', rrChangedReload:'تغيّر هذا في هذه الأثناء. تحقق من آخر صورة وحاول مرة أخرى.',
     schedPauseCard:"إيقاف المهمة المجدولة مؤقتًا", schedResumeCard:"استئناف المهمة المجدولة", schedGone:"حُذفت هذه المهمة.",
@@ -1597,9 +1588,7 @@ const T = {
     recipe_brand:'وصفات ريكوتا', recipe_brandSub:'وصفات',
     feat_recipeLook:'صور الوصفات', feat_recipeLook_hint:'شكل قائمة الوصفات على هذا الهاتف.', recipe_look_big:'كبيرة', recipe_look_two:'اثنتان في الصف', recipe_look_rows:'صفوف صغيرة',
 
-    
     recipe_marginsTitle:'الربح لكل وصفة', recipe_avgKept:n=>'متوسط الربح، '+n+' وصفة', recipe_bandLow:(n,p)=>n+' أقل من '+p, recipe_bandMid:(n,a,b)=>n+' بين '+a+' و'+b, recipe_bandHigh:(n,p)=>n+' أكثر من '+p, recipe_costOnly:c=>'التكلفة '+c, recipe_sellsOnly:p=>'يباع بـ '+p, recipe_sort_low:'الأقل أولًا', recipe_sort_high:'الأعلى أولًا', recipe_sort_cat:'حسب الفئة',
-    
     recipe_boardPriceFor:(p,price)=>'لربح '+p+': بِعها بـ '+price, recipe_boardNoCost:'لا تكلفة بعد', 
     recipe_costOverTime:'التكلفة عبر الوقت', recipe_since:(a,d)=>a+' منذ '+d, recipe_noChange:d=>'لا تغيير منذ '+d, recipe_today:'اليوم',
     recipe_effect:e=>' ('+e+' على هذه الوصفة)',
@@ -1868,9 +1857,9 @@ Object.assign(T.en, {
   factLeast:item=>item+' was ordered only once this month. Still needed?', factBusiest:day=>day+' is the busiest day for orders this month.',
   factQty:(qty,unit,item)=>qty+' '+unit+' of '+item+' went out this month.', factOrders:n=>n+' orders sent so far this month.',
   reportThisMonth:'This month', reportAllTime:'All time', reportAllHint:(d,m)=>d+' days with orders over '+m+(m===1?' month':' months'),
-  reportPeriodLabel:'Reporting period', reportActivity:'Order activity', reportEachDay:'Orders each day', reportByWeekday:'Orders by day of the week', reportSameDay:m=>'Compared with '+m+' through the same day', reportClose:'Close monthly report', reportDailyOrders:(d,n)=>'Day '+d+': '+n, reportEmpty:'No orders in this period yet.', reportExportTitle:'Export report',
-  reportOpen:'Monthly report', reportUsual:'Usually sent',reportVsValue:n=>n>0?n+(n===1?' more order':' more orders'):n<0?(-n)+(n===-1?' fewer order':' fewer orders'):'The same',reportNewItems:x=>'New this month: '+x,reportQuietItems:x=>'Regular last month, not ordered yet: '+x,reportWorth:'Worth knowing',reportOrders:'Orders', reportDays:'Days with orders', reportStreak:'Streak',
-  reportLines:'Items sent', reportTop:'Most ordered', reportSuppliers:'Top suppliers', reportBusiest:'Busiest day', reportWho:'Who sent',
+  reportSameDay:m=>'Compared with '+m+' through the same day', reportClose:'Close monthly report', reportEmpty:'No orders in this period yet.', reportExportTitle:'Export report',
+  reportOpen:'Monthly report', reportUsual:'Usually sent',reportNewItems:x=>'New this month: '+x,reportQuietItems:x=>'Regular last month, not ordered yet: '+x,reportWorth:'Worth knowing',reportOrders:'Orders', reportDays:'Days with orders', reportStreak:'Streak',
+  reportLines:'Items sent', reportTop:'Most ordered', reportBusiest:'Busiest day', reportWho:'Who sent',
   reportGrade:'Grade', reportGradeHint:(d,n)=>d+' of '+n+' days had orders', reportTimes:n=>n+'×',
   reportExcel:'Excel file', reportPrint:'Print or PDF',
   orderUndone:'Order taken back. It is in your draft again.', undoFailed:'It’s too late to undo this order.',
@@ -1893,9 +1882,9 @@ Object.assign(T.ku, {
   factLeast:item=>item+' ئەم مانگە تەنها یەک جار داواکراوە. هێشتا پێویستە؟', factBusiest:day=>day+' ئەم مانگە قەرەباڵغترین ڕۆژی داواکارییە.',
   factQty:(qty,unit,item)=>qty+' '+unit+' '+item+' ئەم مانگە نێردرا.', factOrders:n=>'تا ئێستا ئەم مانگە '+n+' داواکاری نێردراوە.',
   reportThisMonth:'ئەم مانگە', reportAllTime:'هەموو کات', reportAllHint:(d,m)=>d+' ڕۆژ داواکاری لە '+m+' مانگدا',
-  reportPeriodLabel:'ماوەی ڕاپۆرت', reportActivity:'چالاکیی داواکاری', reportEachDay:'داواکارییەکانی هەر ڕۆژێک', reportByWeekday:'داواکاری بەپێی ڕۆژانی هەفتە', reportSameDay:m=>'بەراورد بە '+m+' تا هەمان ڕۆژ', reportClose:'داخستنی ڕاپۆرتی مانگانە', reportDailyOrders:(d,n)=>'ڕۆژی '+d+': '+n, reportEmpty:'هێشتا لەم ماوەیەدا هیچ داواکارییەک نییە.', reportExportTitle:'هەناردەکردنی ڕاپۆرت',
-  reportOpen:'ڕاپۆرتی مانگانە', reportUsual:'کاتی ئاسایی ناردن',reportVsValue:n=>n>0?n+' داواکاری زیاتر':n<0?(-n)+' داواکاری کەمتر':'وەک یەک',reportNewItems:x=>'نوێی ئەم مانگە: '+x,reportQuietItems:x=>'مانگی پێشوو بەردەوام بوو، هێشتا داوا نەکراوە: '+x,reportWorth:'شایەنی زانین',reportOrders:'داواکاری', reportDays:"ڕۆژانی داواکاری", reportStreak:'زنجیرە',
-  reportLines:'کاڵای نێردراو', reportTop:'زۆرترین داواکراو', reportSuppliers:'دابینکەرە سەرەکییەکان', reportBusiest:'قەرەباڵغترین ڕۆژ', reportWho:'کێ ناردی',
+  reportSameDay:m=>'بەراورد بە '+m+' تا هەمان ڕۆژ', reportClose:'داخستنی ڕاپۆرتی مانگانە', reportEmpty:'هێشتا لەم ماوەیەدا هیچ داواکارییەک نییە.', reportExportTitle:'هەناردەکردنی ڕاپۆرت',
+  reportOpen:'ڕاپۆرتی مانگانە', reportUsual:'کاتی ئاسایی ناردن',reportNewItems:x=>'نوێی ئەم مانگە: '+x,reportQuietItems:x=>'مانگی پێشوو بەردەوام بوو، هێشتا داوا نەکراوە: '+x,reportWorth:'شایەنی زانین',reportOrders:'داواکاری', reportDays:"ڕۆژانی داواکاری", reportStreak:'زنجیرە',
+  reportLines:'کاڵای نێردراو', reportTop:'زۆرترین داواکراو', reportBusiest:'قەرەباڵغترین ڕۆژ', reportWho:'کێ ناردی',
   reportGrade:'نمرە', reportGradeHint:(d,n)=>d+' لە '+n+' ڕۆژ داواکارییان تێدا بوو', reportTimes:n=>n+'×',
   reportExcel:'فایلی ئێکسڵ', reportPrint:'چاپ یان PDF',
   orderUndone:'داواکارییەکە گەڕێندرایەوە. دیسان لە ڕەشنووسەکەتدایە.', undoFailed:'زۆر درەنگە بۆ گەڕاندنەوەی ئەم داواکارییە.',
@@ -1918,9 +1907,9 @@ Object.assign(T.ar, {
   factLeast:item=>'طُلب '+item+' مرة واحدة فقط هذا الشهر. هل ما زال مطلوبًا؟', factBusiest:day=>day+' هو أكثر الأيام طلبًا هذا الشهر.',
   factQty:(qty,unit,item)=>'خرج '+qty+' '+unit+' من '+item+' هذا الشهر.', factOrders:n=>'أُرسل حتى الآن هذا الشهر '+AR_N(n,'طلب واحد','طلبان','طلبات','طلبًا')+'.',
   reportThisMonth:'هذا الشهر', reportAllTime:'كل الوقت', reportAllHint:(d,m)=>d+' يوم فيها طلبات خلال '+m+' شهر',
-  reportPeriodLabel:'فترة التقرير', reportActivity:'نشاط الطلبات', reportEachDay:'الطلبات في كل يوم', reportByWeekday:'الطلبات حسب يوم الأسبوع', reportSameDay:m=>'مقارنةً بـ '+m+' حتى اليوم نفسه', reportClose:'إغلاق التقرير الشهري', reportDailyOrders:(d,n)=>'اليوم '+d+': '+n, reportEmpty:'لا توجد طلبات في هذه الفترة حتى الآن.', reportExportTitle:'تصدير التقرير',
-  reportOpen:'التقرير الشهري', reportUsual:'وقت الإرسال المعتاد',reportVsValue:n=>n>0?'أكثر بـ'+AR_N(n,'طلب واحد','طلبين','طلبات','طلبًا'):n<0?'أقل بـ'+AR_N(-n,'طلب واحد','طلبين','طلبات','طلبًا'):'العدد نفسه',reportNewItems:x=>'جديد هذا الشهر: '+x,reportQuietItems:x=>'كان معتادًا الشهر الماضي ولم يُطلب بعد: '+x,reportWorth:'يستحق المعرفة',reportOrders:'الطلبات', reportDays:'أيام فيها طلبات', reportStreak:'السلسلة',
-  reportLines:'المواد المرسلة', reportTop:'الأكثر طلبًا', reportSuppliers:'أبرز المورّدين', reportBusiest:'أكثر الأيام ازدحامًا', reportWho:'من أرسل',
+  reportSameDay:m=>'مقارنةً بـ '+m+' حتى اليوم نفسه', reportClose:'إغلاق التقرير الشهري', reportEmpty:'لا توجد طلبات في هذه الفترة حتى الآن.', reportExportTitle:'تصدير التقرير',
+  reportOpen:'التقرير الشهري', reportUsual:'وقت الإرسال المعتاد',reportNewItems:x=>'جديد هذا الشهر: '+x,reportQuietItems:x=>'كان معتادًا الشهر الماضي ولم يُطلب بعد: '+x,reportWorth:'يستحق المعرفة',reportOrders:'الطلبات', reportDays:'أيام فيها طلبات', reportStreak:'السلسلة',
+  reportLines:'المواد المرسلة', reportTop:'الأكثر طلبًا', reportBusiest:'أكثر الأيام ازدحامًا', reportWho:'من أرسل',
   reportGrade:'التقدير', reportGradeHint:(d,n)=>'أيام فيها طلبات: '+d+' من '+n, reportTimes:n=>n+'×',
   reportExcel:'ملف إكسل', reportPrint:'طباعة أو PDF',
   orderUndone:'استُرجع الطلب. عاد إلى مسودتك.', undoFailed:'فات الأوان للتراجع عن هذا الطلب.',
@@ -1933,17 +1922,17 @@ Object.assign(T.ar, {
 Object.assign(T.en, {
   ricoOrdersTitle:"Rico's orders", ricoOrdersHint:"Orders Rico sent by itself. Test: they go only to your own WhatsApp, not to suppliers, and are not in History, the report or the streak.", ricoOrdersNone:'Rico has not sent any orders yet. Ask it: "Rico, order from the bakery".', ricoOrdersNotReady:'WhatsApp is not set up on the server yet.', ricoOrderSent:'Sent', ricoOrderFailed:e=>'Not sent'+({window_closed:': send "hi" to the test number first', recipient_not_allowed:': your number is not on the test list', token_rejected:': the WhatsApp token needs renewing', busy:': WhatsApp was busy'}[e]||''), ricoOrderWhy:'Why', monthsTitle:'Past months', monthsHint:'History keeps the last 60 days; a summary of each finished month stays here.',
   monthsNone:'Nothing here yet. The first summary is saved when this month ends.',
-  monthsTimes:n=>n+'×', monthsOrders:n=>n+(n===1?' order':' orders'),
+  monthsOrders:n=>n+(n===1?' order':' orders'),
   });
 Object.assign(T.ku, {
   ricoOrdersTitle:'داواکارییەکانی ریکۆ', ricoOrdersHint:'ئەو داواکارییانەی ریکۆ خۆی ناردوونی. تاقیکردنەوە: تەنها بۆ واتسئاپی خۆت دەچن، نەک بۆ دابینکەران، و لە مێژوو و ڕاپۆرت و زنجیرەدا نین.', ricoOrdersNone:'ریکۆ هێشتا هیچ داواکارییەکی نەناردووە. پێی بڵێ: «ریکۆ، لە نانەواخانە داوا بکە».', ricoOrdersNotReady:'واتسئاپ هێشتا لە سێرڤەر ڕێک نەخراوە.', ricoOrderSent:'نێردرا', ricoOrderFailed:e=>'نەنێردرا'+({window_closed:': سەرەتا «hi» بۆ ژمارەی تاقیکردنەوە بنێرە', recipient_not_allowed:': ژمارەکەت لە لیستی تاقیکردنەوەدا نییە', token_rejected:': تۆکنی واتسئاپ پێویستی بە نوێکردنەوەیە', busy:': واتسئاپ سەرقاڵ بوو'}[e]||''), ricoOrderWhy:'بۆچی', monthsTitle:'مانگەکانی پێشوو', monthsHint:'مێژوو 60 ڕۆژی کۆتایی هەڵدەگرێت؛ کورتەی هەر مانگێکی تەواوبوو لێرە دەمێنێتەوە.',
   monthsNone:'هێشتا هیچ شتێک لێرە نییە. یەکەم کورتە کاتێک ئەم مانگە تەواو دەبێت پاشەکەوت دەکرێت.',
-  monthsTimes:n=>n+'×', monthsOrders:n=>n+' داواکاری',
+  monthsOrders:n=>n+' داواکاری',
   });
 Object.assign(T.ar, {
   ricoOrdersTitle:'طلبات ريكو', ricoOrdersHint:'الطلبات التي أرسلها ريكو بنفسه. تجربة: تصل إلى واتساب الخاص بك فقط، لا إلى المورّدين، ولا تظهر في السجل أو التقرير أو السلسلة.', ricoOrdersNone:'لم يرسل ريكو أي طلب بعد. اطلب منه: «ريكو، اطلب من المخبز».', ricoOrdersNotReady:'واتساب غير مُعدّ على الخادم بعد.', ricoOrderSent:'أُرسل', ricoOrderFailed:e=>'لم يُرسل'+({window_closed:': أرسل «hi» إلى رقم التجربة أولًا', recipient_not_allowed:': رقمك ليس في قائمة التجربة', token_rejected:': رمز واتساب يحتاج إلى تجديد', busy:': واتساب كان مشغولًا'}[e]||''), ricoOrderWhy:'السبب', monthsTitle:'الأشهر السابقة', monthsHint:'يحتفظ السجل بآخر 60 يومًا، ويبقى هنا ملخص كل شهر منتهٍ.',
   monthsNone:'لا شيء هنا بعد. يُحفظ أول ملخص عند انتهاء هذا الشهر.',
-  monthsTimes:n=>n+'×', monthsOrders:n=>AR_N(n,'طلب واحد','طلبان','طلبات','طلبًا'),
+  monthsOrders:n=>AR_N(n,'طلب واحد','طلبان','طلبات','طلبًا'),
   });
 
 /* The Apple-quality pass: the account button, the privacy policy and Rico's AI permission
@@ -2218,12 +2207,8 @@ Object.assign(T.en, {
   adTimeAvg_day:'A day on average, last 30 days', adTimeAvg_week:'A day on average, last 7 days', adTimeAvg_month:'A day on average, this month',
   adChart_day:'Last 14 days', adChart_week:'Last 8 weeks', adChart_month:'Last 6 months',
   loginTitle:'Sign in', loginPinSub:'Enter your 6-digit PIN.', loginKeysHint:'Just start typing. Esc clears it.',
-  loginTagline:'Daily ordering for the Ricotta kitchen.',
   directions:'Directions',
   waitingCount:n=>n+' waiting for you',
-  welcomeF1:'Order every day',
-  welcomeF2:'Receipts and transfers',
-  welcomeF3:'Rico',
   greetMorning:n=>'Good morning, '+n, greetAfternoon:n=>'Good afternoon, '+n, greetEvening:n=>'Good evening, '+n,
   welcomeBackLine:'Welcome back,', welcomeOpening:'Opening Ricotta',
 });
@@ -2233,12 +2218,8 @@ Object.assign(T.ku, {
   adTimeAvg_day:'تێکڕای ڕۆژێک، 30 ڕۆژی ڕابردوو', adTimeAvg_week:'تێکڕای ڕۆژێک، 7 ڕۆژی ڕابردوو', adTimeAvg_month:'تێکڕای ڕۆژێک، ئەم مانگە',
   adChart_day:'14 ڕۆژی ڕابردوو', adChart_week:'8 هەفتەی ڕابردوو', adChart_month:'6 مانگی ڕابردوو',
   loginTitle:'چوونەژوورەوە', loginPinSub:'کۆدە 6 ژمارەییەکەت بنووسە.', loginKeysHint:'تەنها دەست بە نووسین بکە. Esc دەیسڕێتەوە.',
-  loginTagline:"داواکاری ڕۆژانە بۆ چێشتخانەی ریکۆتا.",
   directions:'ڕێنوێنی',
   waitingCount:n=>n+' چاوەڕێی تۆن',
-  welcomeF1:'داواکاری هەموو ڕۆژێک',
-  welcomeF2:'پسوڵە و گواستنەوە',
-  welcomeF3:'Rico',
   greetMorning:n=>'بەیانیت باش، '+n, greetAfternoon:n=>'ڕۆژت باش، '+n, greetEvening:n=>'ئێوارەت باش، '+n,
   welcomeBackLine:'بەخێربێیتەوە،', welcomeOpening:'ریکۆتا دەکرێتەوە',
 });
@@ -2248,12 +2229,8 @@ Object.assign(T.ar, {
   adTimeAvg_day:'معدل اليوم، آخر 30 يومًا', adTimeAvg_week:'معدل اليوم، آخر 7 أيام', adTimeAvg_month:'معدل اليوم، هذا الشهر',
   adChart_day:'آخر 14 يومًا', adChart_week:'آخر 8 أسابيع', adChart_month:'آخر 6 أشهر',
   loginTitle:'تسجيل الدخول', loginPinSub:'أدخل رمزك المكوّن من 6 أرقام.', loginKeysHint:'ابدأ الكتابة فقط. Esc يمسحه.',
-  loginTagline:'الطلبات اليومية لمطبخ ريكوتا.',
   directions:'الاتجاهات',
   waitingCount:n=>n+' بانتظارك',
-  welcomeF1:'طلبات كل يوم',
-  welcomeF2:'الإيصالات والتحويلات',
-  welcomeF3:'Rico',
   greetMorning:n=>'صباح الخير، '+n, greetAfternoon:n=>'مساء الخير، '+n, greetEvening:n=>'مساء الخير، '+n,
   welcomeBackLine:'أهلًا بعودتك،', welcomeOpening:'نفتح ريكوتا',
 });
@@ -2318,7 +2295,6 @@ Object.assign(T.en, {
 
   feat_kitchenMode:'Kitchen mode', feat_kitchenMode_hint:'Larger text and buttons, for a shared tablet.',
 
-  feat_ricoSheet:'Rico on the Order screen', feat_ricoSheet_hint:'A button on the Order screen that opens Rico over your order.',
 });
 Object.assign(T.ku, {
   wipeWarnToday:'مێژووی کۆنتر لە 60 ڕۆژ ئەمشەو دەسڕدرێتەوە: داواکارییەکان، تۆمارەکان و گفتوگۆکانی ریکۆ. پێشتر ئەوەی پێویستتە پاشەکەوتی بکە.',
@@ -2329,7 +2305,6 @@ Object.assign(T.ku, {
 
   feat_kitchenMode:'شێوازی چێشتخانە', feat_kitchenMode_hint:'نووسین و دوگمەی گەورەتر، بۆ تابلێتی هاوبەش.',
 
-  feat_ricoSheet:'ریکۆ لە شاشەی داواکاری', feat_ricoSheet_hint:'دوگمەیەک لە شاشەی داواکاری کە ریکۆ لەسەر داواکارییەکەت دەکاتەوە.',
 });
 Object.assign(T.ar, {
   wipeWarnToday:'سيُحذف السجل الأقدم من 60 يومًا الليلة: الطلبات والسجلات ومحادثات ريكو. احفظ ما تحتاجه أولًا.',
@@ -2340,17 +2315,15 @@ Object.assign(T.ar, {
 
   feat_kitchenMode:'وضع المطبخ', feat_kitchenMode_hint:'نص وأزرار أكبر لجهاز لوحي مشترك.',
 
-  feat_ricoSheet:'ريكو في شاشة الطلب', feat_ricoSheet_hint:'زر في شاشة الطلب يفتح ريكو فوق طلبك.',
 });
 
 Object.assign(T.en, {
-  dayOrderBtn:'Usual', usualTitle:d=>d+'’s usual', usualAll:'All suppliers', usualHint:'Only repeated orders count. Fresh stock in the same unit is deducted. Larger draft amounts stay as they are.', usualStock:(n,u)=>n+' '+u+' in stock', usualEmpty:'No repeated orders for this weekday yet.', usualUpdate:'Update order', usualInvalid:'Enter a quantity from 0 to 99,999 with up to three decimal places.', dayOrderLoaded:n=>n+' usual items added',
 
   swipeNoUsual:'No usual amount yet for this item', swipeAdded:(q,u)=>'Added '+q+' '+u,
 
   trendsTitle:'Changing the most', trendUp:p=>'Up '+p+'%', trendDown:p=>'Down '+p+'%', trendSteady:'About the same',
-  compareBtn:'Compare two months', compareTitle:'Compare two months', compareFirst:'First month', compareSecond:'Second month', compareChange:'Change', monthPdf:'Save as PDF',
-  yearBtn:'Your year', yearTitle:y=>'Your '+y+' in the kitchen', yearStreak:'Longest streak', yearHint:'From each finished month\'s summary and this month so far.',
+  compareTitle:'Compare two months', compareFirst:'First month', compareSecond:'Second month', monthPdf:'Save as PDF',
+  yearBtn:'Your year', yearStreak:'Longest streak', 
 
   receiptIntro:'Here is your last order.', receiptNone:'There are no orders in History yet.', receiptSame:'Order the same',
   whyLabel:'Why these amounts?',
@@ -2368,20 +2341,18 @@ Object.assign(T.en, {
   schedNeedDay:'Choose at least one day.', schedNeedText:'Write what Rico should do.', schedBadWhen:'Choose a time in the next 60 days.', schedCancel:'Cancel',
   ricoPinned:'Pinned', ricoPin:'Pin', ricoUnpin:'Unpin', ricoPinnedDone:'Chat pinned', ricoUnpinnedDone:'Chat unpinned',
   inboxOpenOrder:'Open order', routineFilled:(n,name)=>n+(n===1?' item':' items')+' from '+name+' are in your order. Check them and send.', routineAutoFilled:name=>'Rico put today’s order for '+name+' on the Order screen.',
-  sheetOpen:'Ask Rico', sheetEmpty:'Your order is empty. Ask me anything.', sheetAsk:'Ask Rico about this order',
   inboxSeeAll:n=>'See all '+n,
 
   tourBtn:'Show the tour', tourNext:'Next', tourDone:'Start', tour1T:'Make an order', tour1:'Choose amounts on the Order screen. Swipe an item to add its usual amount.', tour2T:'Send it', tour2:'Send opens WhatsApp with each supplier\'s order, ready to go.', tour3T:'Meet Rico', tour3:'Tap the spark at the top. It prepares orders, checks them and answers questions.', tour4T:'You\'re ready', tour4:'Everything you send is saved in History.',
   adminPage_restore:'Restore', restoreBtn:'Restore', restoreNone:'The first copy is made tonight.', restoreCounts:(o,i,s,r)=>o+' orders, '+i+' items, '+s+' suppliers, '+(r||0)+' recipes', restoreConfirm:'This brings back anything deleted since this day. Enter your PIN to continue.', restorePin:'Your PIN', restoreDone:(o,i,s,r)=>'Brought back '+o+' orders, '+i+' items, '+s+' suppliers and '+(r||0)+' recipes',
 });
 Object.assign(T.ku, {
-  dayOrderBtn:'ئاسایی', usualTitle:d=>'ئاسایی '+d, usualAll:'هەموو دابینکەرەکان', usualHint:'تەنها داواکاریی دووبارە. کۆگای تازە بە هەمان یەکە کەم دەکرێتەوە. بڕی گەورەتر ناگۆڕێت.', usualStock:(n,u)=>n+' '+u+' لە کۆگا', usualEmpty:'بۆ ئەم ڕۆژە داواکاریی دووبارە نییە.', usualUpdate:'نوێکردنەوەی داواکاری', usualInvalid:'بڕێکی دروست بنووسە.', dayOrderLoaded:n=>n+' کاڵای ئاسایی زیاد کرا',
 
   swipeNoUsual:'هێشتا بڕی ئاسایی بۆ ئەم کاڵایە نییە', swipeAdded:(q,u)=>q+' '+u+' زیاد کرا',
 
   trendsTitle:'زۆرترین گۆڕانکاری', trendUp:p=>p+'% زیادی کردووە', trendDown:p=>p+'% کەمی کردووە', trendSteady:'نزیکەی وەک خۆی',
-  compareBtn:'بەراوردی دوو مانگ', compareTitle:'بەراوردی دوو مانگ', compareFirst:'مانگی یەکەم', compareSecond:'مانگی دووەم', compareChange:'گۆڕان', monthPdf:'وەک PDF پاشەکەوت بکە',
-  yearBtn:'ساڵەکەت', yearTitle:y=>'ساڵی '+y+' لە چێشتخانە', yearStreak:'درێژترین زنجیرە', yearHint:'لە پوختەی هەر مانگێکی تەواوبوو و ئەم مانگە تا ئێستا.',
+  compareTitle:'بەراوردی دوو مانگ', compareFirst:'مانگی یەکەم', compareSecond:'مانگی دووەم', monthPdf:'وەک PDF پاشەکەوت بکە',
+  yearBtn:'ساڵەکەت', yearStreak:'درێژترین زنجیرە', 
 
   receiptIntro:'ئەمە دوایین داواکاریتە.', receiptNone:'هێشتا داواکاری لە مێژوودا نییە.', receiptSame:'هەمان داواکاری',
   whyLabel:'بۆچی ئەم بڕانە؟',
@@ -2399,20 +2370,18 @@ Object.assign(T.ku, {
   schedNeedDay:'لانیکەم یەک ڕۆژ هەڵبژێرە.', schedNeedText:'بنووسە ریکۆ چی بکات.', schedBadWhen:'کاتێک لە 60 ڕۆژی داهاتوودا هەڵبژێرە.', schedCancel:'هەڵوەشاندنەوە',
   ricoPinned:'هەڵواسراوەکان', ricoPin:'هەڵواسین', ricoUnpin:'لابردنی هەڵواسین', ricoPinnedDone:'گفتوگۆکە هەڵواسرا', ricoUnpinnedDone:'هەڵواسینەکە لابرا',
   inboxOpenOrder:'کردنەوەی داواکاری', routineFilled:(n,name)=>n+' کاڵا لە '+name+' خرانە ناو داواکارییەکەت. بیانپشکنە و بینێرە.', routineAutoFilled:name=>'ریکۆ داواکاریی ئەمڕۆی '+name+' خستە سەر شاشەی داواکاری.',
-  sheetOpen:'لە ریکۆ بپرسە', sheetEmpty:'داواکارییەکەت بەتاڵە. هەر شتێکم لێ بپرسە.', sheetAsk:'دەربارەی ئەم داواکارییە لە ریکۆ بپرسە',
   inboxSeeAll:n=>'هەر '+n+' نامە ببینە',
 
   tourBtn:'گەشتەکە پیشان بدە', tourNext:'دواتر', tourDone:'دەستپێک', tour1T:'داواکارییەک دروست بکە', tour1:'بڕەکان لە شاشەی داواکاری هەڵبژێرە. کاڵایەک ڕابکێشە بۆ زیادکردنی بڕی ئاسایی.', tour2T:'بینێرە', tour2:'ناردن واتسئاپ دەکاتەوە بە داواکاری هەر دابینکەرێک، ئامادە.', tour3T:'ریکۆ بناسە', tour3:'لەسەرەوە دەست لە ئەستێرەکە بدە. داواکاری ئامادە دەکات، دەیپشکنێت و وەڵام دەداتەوە.', tour4T:'ئامادەیت', tour4:'هەرچی دەینێریت لە مێژوودا پاشەکەوت دەکرێت.',
   adminPage_restore:'گەڕاندنەوە', restoreBtn:'گەڕاندنەوە', restoreNone:'یەکەم کۆپی ئەمشەو دروست دەکرێت.', restoreCounts:(o,i,s,r)=>o+' داواکاری، '+i+' کاڵا، '+s+' دابینکەر، '+(r||0)+' ڕێسیپی', restoreConfirm:"ئەمە هەرچی لەم ڕۆژەوە سڕاوەتەوە دەیهێنێتەوە. کۆدی نهێنییەکەت بنووسە بۆ بەردەوامبوون.", restorePin:"کۆدی نهێنییەکەت", restoreDone:(o,i,s,r)=>o+' داواکاری، '+i+' کاڵا، '+s+' دابینکەر و '+(r||0)+' ڕێسیپی گەڕێندرانەوە',
 });
 Object.assign(T.ar, {
-  dayOrderBtn:'المعتاد', usualTitle:d=>'المعتاد ليوم '+d, usualAll:'كل الموردين', usualHint:'الطلبات المتكررة فقط. نخصم المخزون الحديث بنفس الوحدة ونحتفظ بالكميات الأكبر في المسودة.', usualStock:(n,u)=>n+' '+u+' في المخزون', usualEmpty:'لا توجد طلبات متكررة لهذا اليوم بعد.', usualUpdate:'تحديث الطلب', usualInvalid:'أدخل كمية صحيحة.', dayOrderLoaded:n=>'أُضيفت '+AR_N(n,'مادة معتادة واحدة','مادتان معتادتان','مواد معتادة','مادة معتادة'),
 
   swipeNoUsual:'لا توجد كمية معتادة لهذا الصنف بعد', swipeAdded:(q,u)=>'أُضيف '+q+' '+u,
 
   trendsTitle:'الأكثر تغيرًا', trendUp:p=>'زاد '+p+'%', trendDown:p=>'نقص '+p+'%', trendSteady:'كما هو تقريبًا',
-  compareBtn:'قارن شهرين', compareTitle:'قارن شهرين', compareFirst:'الشهر الأول', compareSecond:'الشهر الثاني', compareChange:'التغير', monthPdf:'احفظ بصيغة PDF',
-  yearBtn:'سنتك', yearTitle:y=>'سنة '+y+' في المطبخ', yearStreak:'أطول سلسلة', yearHint:'من ملخص كل شهر منتهٍ وهذا الشهر حتى الآن.',
+  compareTitle:'قارن شهرين', compareFirst:'الشهر الأول', compareSecond:'الشهر الثاني', monthPdf:'احفظ بصيغة PDF',
+  yearBtn:'سنتك', yearStreak:'أطول سلسلة', 
 
   receiptIntro:'هذا طلبك الأخير.', receiptNone:'لا توجد طلبات في السجل بعد.', receiptSame:'اطلب نفسه',
   whyLabel:'لماذا هذه الكميات؟',
@@ -2430,7 +2399,6 @@ Object.assign(T.ar, {
   schedNeedDay:'اختر يومًا واحدًا على الأقل.', schedNeedText:'اكتب ما يجب أن يفعله ريكو.', schedBadWhen:'اختر وقتًا خلال الأيام الستين القادمة.', schedCancel:'إلغاء',
   ricoPinned:'المثبّتة', ricoPin:'تثبيت', ricoUnpin:'إلغاء التثبيت', ricoPinnedDone:'تم تثبيت المحادثة', ricoUnpinnedDone:'تم إلغاء تثبيت المحادثة',
   inboxOpenOrder:'فتح الطلب', routineFilled:(n,name)=>n+' مواد من '+name+' في طلبك. راجعها وأرسلها.', routineAutoFilled:name=>'وضع ريكو طلب اليوم من '+name+' في شاشة الطلب.',
-  sheetOpen:'اسأل ريكو', sheetEmpty:'طلبك فارغ. اسألني أي شيء.', sheetAsk:'اسأل ريكو عن هذا الطلب',
   inboxSeeAll:n=>'عرض الكل ('+n+')',
 
   tourBtn:'اعرض الجولة', tourNext:'التالي', tourDone:'ابدأ', tour1T:'أنشئ طلبًا', tour1:'اختر الكميات في شاشة الطلب. اسحب صنفًا لإضافة كميته المعتادة.', tour2T:'أرسله', tour2:'يفتح الإرسال واتساب بطلب كل مورد جاهزًا.', tour3T:'تعرّف على ريكو', tour3:'اضغط النجمة في الأعلى. يجهّز الطلبات ويفحصها ويجيب عن الأسئلة.', tour4T:'أنت جاهز', tour4:'كل ما ترسله يُحفظ في السجل.',
@@ -2453,7 +2421,7 @@ Object.assign(T.en, {
   feat_soundQty:'Sound when you change an amount', feat_soundQty_hint:'A soft tap each time you press\u00a0+ or\u00a0−.',
   feat_soundSent:'Sound when orders are sent', feat_soundSent_hint:'A short chime once every supplier\'s order has gone.',
   aiUse:n=>'Use '+n, aiSwitchedOff:'Switched off', aiTurnedOn:'Switched on. Rico can use it again.', aiTurnedOff:'Switched off. Rico skips it from now on.',
-  pinSupplier:'Pin supplier', unpinSupplier:'Unpin supplier', sheetAskAbout:'Ask me anything about this order.',
+  pinSupplier:'Pin supplier', unpinSupplier:'Unpin supplier', 
 });
 Object.assign(T.ku, {
   chooseUnit:"یەکە هەڵبژێرە",
@@ -2470,7 +2438,7 @@ Object.assign(T.ku, {
   feat_soundQty:'دەنگ کاتێک بڕێک دەگۆڕیت', feat_soundQty_hint:'لێدانێکی نەرم هەر جارێک + یان − دادەگریت.',
   feat_soundSent:'دەنگ کاتێک داواکارییەکان دەنێردرێن', feat_soundSent_hint:'زەنگێکی کورت کاتێک داواکاری هەموو دابینکەرێک نێردرا.',
   aiUse:n=>n+' بەکاربهێنە', aiSwitchedOff:'کوژاوەتەوە', aiTurnedOn:'هەڵکرا. ریکۆ دەتوانێت دووبارە بەکاری بهێنێت.', aiTurnedOff:'کوژایەوە. ریکۆ لەمەودوا بەکاری ناهێنێت.',
-  pinSupplier:'دابینکەر بچەسپێنە', unpinSupplier:'لابردنی چەسپاندن', sheetAskAbout:'هەر شتێک دەربارەی ئەم داواکارییە لێم بپرسە.',
+  pinSupplier:'دابینکەر بچەسپێنە', unpinSupplier:'لابردنی چەسپاندن', 
 });
 Object.assign(T.ar, {
   chooseUnit:"اختر وحدة",
@@ -2487,7 +2455,7 @@ Object.assign(T.ar, {
   feat_soundQty:'صوت عند تغيير الكمية', feat_soundQty_hint:'نقرة خفيفة كلما ضغطت + أو −.',
   feat_soundSent:'صوت عند إرسال الطلبات', feat_soundSent_hint:'رنة قصيرة بعد إرسال طلب كل مورد.',
   aiUse:n=>'استخدم '+n, aiSwitchedOff:'متوقف', aiTurnedOn:'تم التشغيل. يمكن لريكو استخدامه مجددًا.', aiTurnedOff:'تم الإيقاف. سيتخطاه ريكو من الآن.',
-  pinSupplier:'تثبيت المورد', unpinSupplier:'إلغاء تثبيت المورد', sheetAskAbout:'اسألني أي شيء عن هذا الطلب.',
+  pinSupplier:'تثبيت المورد', unpinSupplier:'إلغاء تثبيت المورد', 
 });
 
 /* Admin's dashboard: the headline, today's counts, the status rows and the real orders charts. */
@@ -2549,7 +2517,6 @@ Object.assign(T.ar, {
 Object.assign(T.en, {
   kindFood:'Food', kindExpenses:'Expenses', kindExpense:'Expense', orderKindSwitch:'Food or expenses',
   heroEyebrowExpenses:"Today's expenses", pullToFood:'Release for Food', pullToExpenses:'Release for Expenses',
-  pullHintToExpenses:'Pull down for Expenses', pullHintToFood:'Pull down for Food',
   noExpenseItemsYet:'No expense items yet. Add things like tea, paper cups, towels or tissues.', addExpenseItem:'Add expense',
   supplierBuysLabel:'What we buy here', buys_food:'Food', buys_expenses:'Expenses', buys_both:'Both',
   buysHint:'This supplier shows only in the tabs you pick.', itemKindLabel:'Type',
@@ -2560,7 +2527,6 @@ Object.assign(T.en, {
 Object.assign(T.ku, {
   kindFood:'خواردن', kindExpenses:'خەرجییەکان', kindExpense:'خەرجی', orderKindSwitch:'خواردن یان خەرجی',
   heroEyebrowExpenses:'خەرجییەکانی ئەمڕۆ', pullToFood:'بەریبدە بۆ خواردن', pullToExpenses:'بەریبدە بۆ خەرجییەکان',
-  pullHintToExpenses:'بۆ خەرجییەکان ڕایبکێشە خوارەوە', pullHintToFood:'بۆ خواردن ڕایبکێشە خوارەوە',
   noExpenseItemsYet:'هێشتا هیچ کاڵایەکی خەرجی نییە. شتی وەک چا، کوپی کاغەز، خاولی یان کلینێکس زیاد بکە.', addExpenseItem:'خەرجی زیاد بکە',
   supplierBuysLabel:'چی لێرە دەکڕین', buys_food:'خواردن', buys_expenses:'خەرجی', buys_both:'هەردووکیان',
   buysHint:'ئەم دابینکەرە تەنها لەو بەشانەدا دەردەکەوێت کە هەڵیدەبژێریت.', itemKindLabel:'جۆر',
@@ -2571,7 +2537,6 @@ Object.assign(T.ku, {
 Object.assign(T.ar, {
   kindFood:'طعام', kindExpenses:'مصاريف', kindExpense:'مصروف', orderKindSwitch:'طعام أو مصاريف',
   heroEyebrowExpenses:'مصاريف اليوم', pullToFood:'اترك للانتقال إلى الطعام', pullToExpenses:'اترك للانتقال إلى المصاريف',
-  pullHintToExpenses:'اسحب للأسفل للمصاريف', pullHintToFood:'اسحب للأسفل للطعام',
   noExpenseItemsYet:'لا توجد مواد مصاريف بعد. أضف أشياء مثل الشاي والأكواب الورقية والمناشف والمناديل.', addExpenseItem:'أضف مصروفًا',
   supplierBuysLabel:'ماذا نشتري من هنا', buys_food:'طعام', buys_expenses:'مصاريف', buys_both:'كلاهما',
   buysHint:'يظهر هذا المورّد في الأقسام التي تختارها فقط.', itemKindLabel:'النوع',
@@ -2776,7 +2741,7 @@ Object.assign(T.en, {
   snLove:'Love', snThanks:'Thanks', snReply:'Reply', snMore:n=>'+'+n+' more', snAckLove:name=>name+' loved your note', snAckThanks:name=>name+' said thanks',
   snTooMany:'They already got 3 notes from you today. Send it tomorrow.', snSetGroup:'Notes', snSetTitle:'Screen notes', snSetHint:'Notes your team sends you through Rico',
   snSetShow:'Show', snSetQuiet:'Quiet', snSetOff:'Off today',
-  qsTitle:'Swap orders', qsMine:'My code', qsScan:'Scan', qsNew:'New code', qsEmpty:'Add items to your basket, then show this code to a teammate.', qsScanHint:'Point the camera at a teammate’s order code.', qsNoCamera:'The camera can’t open. Allow camera access in Settings.', qsNoLib:'The code reader couldn’t load. Check the connection.', qsNotOurs:'That isn’t a Ricotta order code.', qsOther:'Another app', qsPhoto:'From a photo', qsNoCode:'No order code found in this photo.', qsSentTo:name=>'Sent to '+name,
+  qsTitle:'Swap orders', qsMine:'My code', qsScan:'Scan', qsNew:'New code', qsEmpty:'Add items to your basket, then show this code to a teammate.', qsScanHint:'Point the camera at a teammate’s order code.', qsNoCamera:'The camera can’t open. Allow camera access in Settings.', qsNoLib:'The code reader couldn’t load. Check the connection.', qsNotOurs:'That isn’t a Ricotta order code.', qsPhoto:'From a photo', qsNoCode:'No order code found in this photo.', qsSentTo:name=>'Sent to '+name,
   olShare:'Share as a QR code', olShareBtn:'Share', olItems:n=>n === 1 ? '1 item' : n+' items', olWorksUntil:when=>'Works for 24 hours, until '+when,
   olTo:n=>'Send to '+n,
   olCopy:'Copy link', olCopiedShort:'Copied',
@@ -2832,7 +2797,7 @@ Object.assign(T.ku, {
   snLove:'خۆشەویستی', snThanks:'سوپاس', snReply:'وەڵام', snMore:n=>'+'+n+' تر', snAckLove:name=>name+' دڵێکی بۆ ناردیت', snAckThanks:name=>name+' سوپاسی کردیت',
   snTooMany:'ئەمڕۆ 3 تێبینیی لە تۆوە پێگەیشتووە. سبەی بینێرە.', snSetGroup:'تێبینییەکان', snSetTitle:'تێبینیی سەر شاشە', snSetHint:'ئەو تێبینیانەی تیمەکەت لە ڕێگەی ریکۆوە بۆت دەنێرن',
   snSetShow:'پیشاندان', snSetQuiet:'بێدەنگ', snSetOff:'ئەمڕۆ کوژاوە',
-  qsTitle:'گۆڕینەوەی داواکاری', qsMine:'کۆدەکەم', qsScan:'سکان', qsNew:'کۆدی نوێ', qsEmpty:'کاڵا بخەرە سەبەتەکەت، پاشان ئەم کۆدە نیشانی هاوکارێک بدە.', qsScanHint:'کامێراکە ڕووبکە کۆدی داواکاری هاوکارەکەت.', qsNoCamera:'کامێرا ناکرێتەوە. لە ڕێکخستنەکان ڕێگە بە کامێرا بدە.', qsNoLib:'خوێنەری کۆد بار نەبوو. پەیوەندییەکە بپشکنە.', qsNotOurs:'ئەمە کۆدی داواکاری ریکۆتا نییە.', qsOther:'ئەپێکی تر', qsPhoto:'لە وێنەیەکەوە', qsNoCode:'هیچ کۆدێکی داواکاری لەم وێنەیەدا نەدۆزرایەوە.', qsSentTo:name=>'نێردرا بۆ '+name,
+  qsTitle:'گۆڕینەوەی داواکاری', qsMine:'کۆدەکەم', qsScan:'سکان', qsNew:'کۆدی نوێ', qsEmpty:'کاڵا بخەرە سەبەتەکەت، پاشان ئەم کۆدە نیشانی هاوکارێک بدە.', qsScanHint:'کامێراکە ڕووبکە کۆدی داواکاری هاوکارەکەت.', qsNoCamera:'کامێرا ناکرێتەوە. لە ڕێکخستنەکان ڕێگە بە کامێرا بدە.', qsNoLib:'خوێنەری کۆد بار نەبوو. پەیوەندییەکە بپشکنە.', qsNotOurs:'ئەمە کۆدی داواکاری ریکۆتا نییە.', qsPhoto:'لە وێنەیەکەوە', qsNoCode:'هیچ کۆدێکی داواکاری لەم وێنەیەدا نەدۆزرایەوە.', qsSentTo:name=>'نێردرا بۆ '+name,
   olShare:'وەک کۆدی QR هاوبەشی بکە', olShareBtn:'هاوبەشکردن', olItems:n=>n+' کاڵا', olWorksUntil:when=>'بۆ 24 کاتژمێر کار دەکات، تا '+when,
   olTo:n=>'ناردن بۆ '+n,
   olCopy:'کۆپیکردنی بەستەر', olCopiedShort:'کۆپی کرا',
@@ -2888,7 +2853,7 @@ Object.assign(T.ar, {
   snLove:'حب', snThanks:'شكرًا', snReply:'رد', snMore:n=>'+'+n+' أخرى', snAckLove:name=>name+' أرسل لك قلبًا', snAckThanks:name=>name+' شكرك',
   snTooMany:'وصلته 3 ملاحظات منك اليوم. أرسلها غدًا.', snSetGroup:'الملاحظات', snSetTitle:'ملاحظات الشاشة', snSetHint:'الملاحظات التي يرسلها فريقك إليك عبر ريكو',
   snSetShow:'إظهار', snSetQuiet:'هادئ', snSetOff:'إيقاف اليوم',
-  qsTitle:'تبادل الطلبات', qsMine:'رمزي', qsScan:'مسح', qsNew:'رمز جديد', qsEmpty:'أضف أصنافاً إلى سلتك، ثم اعرض هذا الرمز على زميلك.', qsScanHint:'وجّه الكاميرا نحو رمز طلب زميلك.', qsNoCamera:'تعذّر فتح الكاميرا. اسمح بالوصول إلى الكاميرا من الإعدادات.', qsNoLib:'تعذّر تحميل قارئ الرموز. تحقّق من الاتصال.', qsNotOurs:'هذا ليس رمز طلب من ريكوتا.', qsOther:'تطبيق آخر', qsPhoto:'من صورة', qsNoCode:'لم يُعثر على رمز طلب في هذه الصورة.', qsSentTo:name=>'أُرسل إلى '+name,
+  qsTitle:'تبادل الطلبات', qsMine:'رمزي', qsScan:'مسح', qsNew:'رمز جديد', qsEmpty:'أضف أصنافاً إلى سلتك، ثم اعرض هذا الرمز على زميلك.', qsScanHint:'وجّه الكاميرا نحو رمز طلب زميلك.', qsNoCamera:'تعذّر فتح الكاميرا. اسمح بالوصول إلى الكاميرا من الإعدادات.', qsNoLib:'تعذّر تحميل قارئ الرموز. تحقّق من الاتصال.', qsNotOurs:'هذا ليس رمز طلب من ريكوتا.', qsPhoto:'من صورة', qsNoCode:'لم يُعثر على رمز طلب في هذه الصورة.', qsSentTo:name=>'أُرسل إلى '+name,
   olShare:'مشاركة كرمز QR', olShareBtn:'مشاركة', olItems:n=>n === 1 ? 'صنف واحد' : n+' أصناف', olWorksUntil:when=>'يعمل لمدة 24 ساعة، حتى '+when,
   olTo:n=>'إرسال إلى '+n,
   olCopy:'نسخ الرابط', olCopiedShort:'تم النسخ',
@@ -2993,9 +2958,9 @@ Object.assign(T.ar, {
   ckOver:n=>n+' زيادة.', ckShort:n=>n+' ناقص.', ckZeroExtra:x=>'قد يكون في '+x+' صفر زائد.', ckZeroShort:x=>'قد ينقص '+x+' صفر.', ckWhole:x=>x+' يساوي هذا المبلغ تمامًا. هل هو على الورقة؟', ckLook:'راجع الأسطر التي لم تُحدَّد بعد.',
 });
 /* Past months page and Your year (2026-12-15) */
-Object.assign(T.en, { yearMonthsCount:'Months recorded', yearBestTile:n=>'Busiest month, '+n+' orders', yearByMonth:'Orders by month' });
-Object.assign(T.ku, { yearMonthsCount:'مانگە تۆمارکراوەکان', yearBestTile:n=>'قەرەباڵغترین مانگ، '+n+' داواکاری', yearByMonth:'داواکارییەکان بە پێی مانگ' });
-Object.assign(T.ar, { yearMonthsCount:'الأشهر المسجلة', yearBestTile:n=>'أكثر شهر ازدحامًا، '+n+' طلبات', yearByMonth:'الطلبات حسب الشهر' });
+Object.assign(T.en, { yearMonthsCount:'Months recorded', yearByMonth:'Orders by month' });
+Object.assign(T.ku, { yearMonthsCount:'مانگە تۆمارکراوەکان', yearByMonth:'داواکارییەکان بە پێی مانگ' });
+Object.assign(T.ar, { yearMonthsCount:'الأشهر المسجلة', yearByMonth:'الطلبات حسب الشهر' });
 Object.assign(T.en, { rrNewReceipt:'New receipt' });
 Object.assign(T.ku, { rrNewReceipt:'پسوولەی نوێ' });
 Object.assign(T.ar, { rrNewReceipt:'إيصال جديد' });
@@ -3089,7 +3054,7 @@ Object.assign(T.en, {
   rrSegNeeds:'Needs you', rrSegWay:'On the way', rrSegDone:'Done', rrSegLabel:'Receipts by status',
   rrNoNeeds:'Nothing needs you right now.', rrNoWay:'Nothing is on its way to Rico.', rrNewHint:'Press N to start a new receipt.',
   rrFormNew:'New receipt',
-  rcTitle:'Receipt camera', rcClose:'Close the camera', rcShutter:'Take the photo', rcLibrary:'Choose from Photos', rcTorch:'Light',
+  rcTitle:'Receipt camera', rcClose:'Close the camera', rcShutter:'Take the photo', rcUpload:'Upload', rcWhole:'Use the whole photo', camZoom:'Zoom', rcTorch:'Light',
   rcModes:'Drafts', rcNoDrafts:'No drafts yet', rcNoDraftsHint:'Start a receipt and pick its supplier. It shows up here.', rcNoDraftsMode:'NO DRAFTS',
   rcNoCamera:'The camera could not open here. Choose the photo from your Photos instead.', rcAddedTo:n=>'Added to ' + n, rcReplace:n=>n + ' already has a photo. Replace it?',
   rcLoading:'Loading drafts', rcReplaceBtn:'Replace'
@@ -3098,7 +3063,7 @@ Object.assign(T.ku, {
   rrSegNeeds:'چاوەڕێی تۆیە', rrSegWay:'لە ڕێگادایە', rrSegDone:'تەواو', rrSegLabel:'وەسڵەکان بەپێی دۆخ',
   rrNoNeeds:'ئێستا هیچ شتێک چاوەڕێی تۆ نییە.', rrNoWay:'هیچ وەسڵێک لە ڕێگای ریکۆدا نییە.', rrNewHint:'N دابگرە بۆ دەستپێکردنی پسوولەیەکی نوێ.',
   rrFormNew:'پسوولەی نوێ',
-  rcTitle:'کامێرای پسوولە', rcClose:'داخستنی کامێرا', rcShutter:'وێنە بگرە', rcLibrary:'هەڵبژاردن لە وێنەکان', rcTorch:'ڕووناکی',
+  rcTitle:'کامێرای پسوولە', rcClose:'داخستنی کامێرا', rcShutter:'وێنە بگرە', rcUpload:'بارکردن', rcWhole:'هەموو وێنەکە بەکاربهێنە', camZoom:'نزیککردنەوە', rcTorch:'ڕووناکی',
   rcModes:'ڕەشنووسەکان', rcNoDrafts:'هێشتا ڕەشنووس نییە', rcNoDraftsHint:'پسوولەیەک دەست پێبکە و دابینکەرەکەی هەڵبژێرە. لێرە دەردەکەوێت.', rcNoDraftsMode:'ڕەشنووس نییە',
   rcNoCamera:'کامێرا لێرە نەکرایەوە. وێنەکە لە وێنەکانت هەڵبژێرە.', rcAddedTo:n=>'زیاد کرا بۆ ' + n, rcReplace:n=>n + ' پێشتر وێنەی هەیە. بیگۆڕیت؟',
   rcLoading:'ڕەشنووسەکان بار دەکرێن', rcReplaceBtn:'گۆڕین'
@@ -3107,7 +3072,7 @@ Object.assign(T.ar, {
   rrSegNeeds:'بانتظارك', rrSegWay:'في الطريق', rrSegDone:'تم', rrSegLabel:'الإيصالات حسب الحالة',
   rrNoNeeds:'لا شيء بانتظارك الآن.', rrNoWay:'لا يوجد إيصال في الطريق إلى ريكو.', rrNewHint:'اضغط N لبدء إيصال جديد.',
   rrFormNew:'إيصال جديد',
-  rcTitle:'كاميرا الإيصالات', rcClose:'إغلاق الكاميرا', rcShutter:'التقط الصورة', rcLibrary:'اختر من الصور', rcTorch:'الإضاءة',
+  rcTitle:'كاميرا الإيصالات', rcClose:'إغلاق الكاميرا', rcShutter:'التقط الصورة', rcUpload:'رفع', rcWhole:'استخدم الصورة كاملة', camZoom:'تقريب', rcTorch:'الإضاءة',
   rcModes:'المسودات', rcNoDrafts:'لا توجد مسودات بعد', rcNoDraftsHint:'ابدأ إيصالاً واختر المورّد. سيظهر هنا.', rcNoDraftsMode:'لا مسودات',
   rcNoCamera:'تعذّر فتح الكاميرا هنا. اختر الصورة من الصور بدلاً من ذلك.', rcAddedTo:n=>'أضيفت إلى ' + n, rcReplace:n=>'لدى ' + n + ' صورة بالفعل. هل تستبدلها؟',
   rcLoading:'جارٍ تحميل المسودات', rcReplaceBtn:'استبدال'
@@ -3207,6 +3172,52 @@ Object.assign(T.ar, {tpIntro:'أضف صورة للصفحة المكتوبة لك
 Object.assign(T.en, {tpZonesShort:(a,b)=>a+' of '+b+' zones'});
 Object.assign(T.ku, {tpZonesShort:(a,b)=>a+' لە '+b+' بەش'});
 Object.assign(T.ar, {tpZonesShort:(a,b)=>a+' من '+b+' أقسام'});
-Object.assign(T.en, { ringOthers:'Others', ringLook:'Chart look', ringFlat:'Flat', ringSuppliers:'Orders by supplier' });
-Object.assign(T.ku, { ringOthers:'ئەوانی تر', ringLook:'شێوەی هێڵکاری', ringFlat:'تەخت', ringSuppliers:'داواکارییەکان بەپێی دابینکەر' });
-Object.assign(T.ar, { ringOthers:'أخرى', ringLook:'شكل الرسم', ringFlat:'مسطّح', ringSuppliers:'الطلبات حسب المورّد' });
+Object.assign(T.en, { chartOthers:'Others', chartAll:'All suppliers', chartSuppliers:'Orders by supplier' });
+Object.assign(T.ku, { chartOthers:'ئەوانی تر', chartAll:'هەموو دابینکەرەکان', chartSuppliers:'داواکارییەکان بەپێی دابینکەر' });
+Object.assign(T.ar, { chartOthers:'أخرى', chartAll:'كل الموردين', chartSuppliers:'الطلبات حسب المورّد' });
+
+/* Monthly report and Past months (month-report.js, 2026-12-22) */
+Object.assign(T.en, {
+  rxReport:'Report', rxCompare:'Compare', rxOlder:'Month before', rxNewer:'Month after', rxCalendar:'Order calendar', rxCalHint:'Orders this month. Choose a day to see it.', rxByWeekday:'By day of the week', rxTotals:'Totals',
+  rxThan:m=>'Change from '+m, rxOfDays:n=>'of '+n+' days', rxPerOrder:n=>n+' items per order', rxAvgDay:n=>n+' per order day', rxSuppliers:'Suppliers', rxYear:y=>'Orders in '+y, rxBestMonth:'Busiest month', rxNoneYet:'No finished month yet', 
+  rxDays:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+});
+Object.assign(T.ku, {
+  rxReport:'ڕاپۆرت', rxCompare:'بەراورد', rxOlder:'مانگی پێشوو', rxNewer:'مانگی دواتر', rxCalendar:'ڕۆژژمێری داواکاری', rxCalHint:'داواکارییەکانی ئەم مانگە. ڕۆژێک هەڵبژێرە بۆ بینینی.', rxByWeekday:'بەپێی ڕۆژی هەفتە', rxTotals:'کۆی گشتی',
+  rxThan:m=>'گۆڕان لە '+m, rxOfDays:n=>'لە '+n+' ڕۆژ', rxPerOrder:n=>n+' کاڵا بۆ هەر داواکارییەک', rxAvgDay:n=>n+' بۆ هەر ڕۆژێکی داواکاری', rxSuppliers:'دابینکەرەکان', rxYear:y=>'داواکارییەکانی '+y, rxBestMonth:'قەرەباڵغترین مانگ', rxNoneYet:'هێشتا هیچ مانگێک تەواو نەبووە', 
+  rxDays:['یەک','دوو','سێ','چوار','پێنج','هەینی','شەم'],
+});
+Object.assign(T.ar, {
+  rxReport:'التقرير', rxCompare:'مقارنة', rxOlder:'الشهر السابق', rxNewer:'الشهر التالي', rxCalendar:'تقويم الطلبات', rxCalHint:'طلبات هذا الشهر. اختر يومًا لتراه.', rxByWeekday:'حسب يوم الأسبوع', rxTotals:'الإجمالي',
+  rxThan:m=>'التغيّر عن '+m, rxOfDays:n=>'من '+n+' يومًا', rxPerOrder:n=>n+' مادة لكل طلب', rxAvgDay:n=>n+' لكل يوم فيه طلب', rxSuppliers:'الموردون', rxYear:y=>'الطلبات في '+y, rxBestMonth:'أكثر الشهور طلبًا', rxNoneYet:'لا يوجد شهر مكتمل بعد', 
+  rxDays:['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'],
+});
+
+/* Rico's analysis, kitchen check and next questions (rico-analysis.ts, 2026-12-22) */
+Object.assign(T.en.ricoStatus, {analyze_data:'Working through the numbers…', stock_forecast:'Working out how long it lasts…', kitchen_check:'Checking the whole kitchen…'});
+Object.assign(T.ku.ricoStatus, {analyze_data:'ژمارەکان شی دەکاتەوە…', stock_forecast:'حیساب دەکات چەند بەش دەکات…', kitchen_check:'هەموو چێشتخانەکە دەپشکنێت…'});
+Object.assign(T.ar.ricoStatus, {analyze_data:'يحلل الأرقام…', stock_forecast:'يحسب كم يكفي…', kitchen_check:'يفحص المطبخ كله…'});
+Object.assign(T.en, {
+  ricoNextLabel:'Next questions', ricoToolAnalysis:'Analysis', ricoToolAnalysisSub:'Finds what changed and why, with a chart', ricoToolForecast:'Stock forecast', ricoToolForecastSub:'When each item runs out', ricoToolCheck:'Kitchen check', ricoToolCheckSub:'Late orders, prices, stock and where to save',
+  rkTitle:'Kitchen check', rkTo:'to', rkNow:'This period', rkBefore:'Period before', rkValue:'Amount', rkWeekOf:d=>'Week of '+d, rkMonth:n=>n+' IQD a month',
+  rkMeasure:{orders:'Orders', lines:'Items', quantity:'Amount', spending:'Spending', invoices:'Invoices', average_price:'Average price', average_invoice:'Average invoice', transfers:'Transfers'},
+  rkFind:{late:(h, m)=>'Order not sent, '+(h ? h+' h ' : '')+m+' min late', empty:'Main Storage is empty', days:n=>'About '+n+(n === '1' ? ' day' : ' days')+' left in Main Storage', up:(a, b, u, s)=>a+' to '+b+' IQD per '+u+', '+s, cheaper:(a, b, c, s)=>a+' at '+c+', '+b+' at '+s,
+    twice:(a, b)=>a === b ? 'The same invoice twice on '+b : 'The same invoice on '+a+' and '+b, spend:p=>p+'% more than the 30 days before', recipe:m=>'Keeps '+m+'% of the menu price', waiting:n=>n+(n === 1 ? ' thing is' : ' things are')+' waiting for a person',
+    askLate:s=>'Prepare the '+s+' order for today.', askStock:i=>'How long will '+i+' last, and how much should we order?', askPrice:i=>'Why did the price of '+i+' change, and who is cheapest?', askTwice:s=>'Show me the two invoices from '+s+' that look the same.', askSpend:s=>'Why are we spending more at '+s+'?', askRecipe:r=>'How can '+r+' keep more profit?', askWaiting:'What is waiting for me?'},
+});
+Object.assign(T.ku, {
+  ricoNextLabel:'پرسیارەکانی دواتر', ricoToolAnalysis:'شیکاری', ricoToolAnalysisSub:'دەیدۆزێتەوە چی گۆڕاوە و بۆچی، لەگەڵ هێڵکاری', ricoToolForecast:'پێشبینی کۆگا', ricoToolForecastSub:'هەر کاڵایەک کەی تەواو دەبێت', ricoToolCheck:'پشکنینی چێشتخانە', ricoToolCheckSub:'داواکاری دواکەوتوو، نرخ، کۆگا و شوێنی پاشەکەوت',
+  rkTitle:'پشکنینی چێشتخانە', rkTo:'تا', rkNow:'ئەم ماوەیە', rkBefore:'ماوەی پێشوو', rkValue:'بڕ', rkWeekOf:d=>'هەفتەی '+d, rkMonth:n=>n+' IQD لە مانگێکدا',
+  rkMeasure:{orders:'داواکاری', lines:'کاڵا', quantity:'بڕ', spending:'خەرجی', invoices:'پسوولە', average_price:'تێکڕای نرخ', average_invoice:'تێکڕای پسوولە', transfers:'گواستنەوە'},
+  rkFind:{late:(h, m)=>'داواکاری نەنێردراوە، '+(h ? h+' کاتژمێر و ' : '')+m+' خولەک دواکەوتووە', empty:'کۆگای سەرەکی بەتاڵە', days:n=>'نزیکەی '+n+' ڕۆژ لە کۆگای سەرەکی ماوە', up:(a, b, u, s)=>'لە '+a+' بۆ '+b+' IQD بۆ هەر '+u+'، '+s, cheaper:(a, b, c, s)=>a+' لە '+c+'، '+b+' لە '+s,
+    twice:(a, b)=>a === b ? 'هەمان پسوولە دوو جار لە '+b : 'هەمان پسوولە لە '+a+' و '+b, spend:p=>p+'% زیاتر لە 30 ڕۆژی پێشوو', recipe:m=>m+'%ی نرخی مینیو دەمێنێتەوە', waiting:n=>n+' شت چاوەڕێی کەسێکن',
+    askLate:s=>'داواکاری ئەمڕۆی '+s+' ئامادە بکە.', askStock:i=>i+' چەند ڕۆژ بەش دەکات و چەند داوا بکەین؟', askPrice:i=>'بۆچی نرخی '+i+' گۆڕا و کێ لە هەمووان هەرزانترە؟', askTwice:s=>'ئەو دوو پسوولەیەی '+s+' پیشان بدە کە لە یەک دەچن.', askSpend:s=>'بۆچی لای '+s+' زیاتر خەرج دەکەین؟', askRecipe:r=>'چۆن '+r+' قازانجی زیاتر بکات؟', askWaiting:'چی چاوەڕێی منە؟'},
+});
+Object.assign(T.ar, {
+  ricoNextLabel:'أسئلة تالية', ricoToolAnalysis:'التحليل', ricoToolAnalysisSub:'يجد ما تغيّر ولماذا، مع رسم بياني', ricoToolForecast:'توقّع المخزون', ricoToolForecastSub:'متى تنفد كل مادة', ricoToolCheck:'فحص المطبخ', ricoToolCheckSub:'الطلبات المتأخرة والأسعار والمخزون وأين توفّر',
+  rkTitle:'فحص المطبخ', rkTo:'إلى', rkNow:'هذه الفترة', rkBefore:'الفترة السابقة', rkValue:'المقدار', rkWeekOf:d=>'أسبوع '+d, rkMonth:n=>n+' IQD في الشهر',
+  rkMeasure:{orders:'الطلبات', lines:'المواد', quantity:'الكمية', spending:'الإنفاق', invoices:'الفواتير', average_price:'متوسط السعر', average_invoice:'متوسط الفاتورة', transfers:'التحويلات'},
+  rkFind:{late:(h, m)=>'لم يُرسل الطلب، متأخر '+(h ? h+' ساعة و ' : '')+m+' دقيقة', empty:'المخزن الرئيسي فارغ', days:n=>'يكفي نحو '+n+' يوم في المخزن الرئيسي', up:(a, b, u, s)=>'من '+a+' إلى '+b+' IQD لكل '+u+'، '+s, cheaper:(a, b, c, s)=>a+' عند '+c+'، '+b+' عند '+s,
+    twice:(a, b)=>a === b ? 'الفاتورة نفسها مرتين في '+b : 'الفاتورة نفسها في '+a+' و '+b, spend:p=>'أكثر بنسبة '+p+'% من الـ 30 يومًا السابقة', recipe:m=>'يبقى '+m+'% من سعر القائمة', waiting:n=>n+' أشياء بانتظار شخص',
+    askLate:s=>'جهّز طلب '+s+' لليوم.', askStock:i=>'كم يومًا يكفي '+i+' وكم نطلب؟', askPrice:i=>'لماذا تغيّر سعر '+i+' ومن الأرخص؟', askTwice:s=>'أرني فاتورتي '+s+' المتشابهتين.', askSpend:s=>'لماذا ننفق أكثر عند '+s+'؟', askRecipe:r=>'كيف يحقق '+r+' ربحًا أكبر؟', askWaiting:'ما الذي ينتظرني؟'},
+});

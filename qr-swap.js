@@ -22,7 +22,6 @@ function qsLib(){
 }
 
 const ICON_QR = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="2"/><path d="M14 14h.01M17.2 14h.01M20.4 14h.01M14 17.2h.01M17.2 17.2h.01M14 20.4h.01M17.2 20.4h.01M20.4 20.4h.01M20.4 17.2h.01" stroke-width="2.4"/></svg>`;
-const QS_SHARE_IC = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M6 11.5H5a1 1 0 0 0-1 1V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-6.5a1 1 0 0 0-1-1h-1"/></svg>`;
 
 function qrSwapButtonHtml(){
   return `<button type="button" class="qs-top" id="qrSwapBtn" aria-label="${esc(t('qsTitle'))}" title="${esc(t('qsTitle'))}" aria-haspopup="dialog">${ICON_QR}</button>`;
@@ -70,32 +69,13 @@ async function qsCopyPicture(picture){
   }
   await navigator.clipboard.write([new window.ClipboardItem({'image/png':picture})]);
 }
-/* An order code in a picture (a canvas): its text, or null. The code is light on dark, so the inverted
-   picture is tried as well. */
-function qsRead(Z, cv){
-  const px = cv.getContext('2d', {willReadFrequently:true}).getImageData(0, 0, cv.width, cv.height).data, gray = new Uint8ClampedArray(cv.width * cv.height);
-  for(let i = 0; i < gray.length; i++){ const p = i * 4; gray[i] = (px[p] + 2 * px[p + 1] + px[p + 2]) >>> 2; }
-  const reader = new Z.QRCodeReader(), hints = new Map([[Z.DecodeHintType.TRY_HARDER, true]]);
-  for(let turn = 0; turn < 2; turn++){
-    try{ return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(gray, cv.width, cv.height))), hints).getText(); }
-    catch{ for(let i = 0; i < gray.length; i++) gray[i] = 255 - gray[i]; }
-  }
-  return null;
-}
+/* An order code in a photo from the phone: its text, or null (the reader is in camera.js). */
 async function qsReadPhoto(file){
-  const Z = await qsLib(), url = URL.createObjectURL(file);
+  const Z = await qsLib(), bmp = await tpBitmap(file), cv = document.createElement('canvas'), all = {x:0, y:0, w:bmp.width, h:bmp.height};
   try{
-    const img = new Image(); img.src = url; await img.decode();
-    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
-    for(const most of [900, 1500, 520]){
-      const k = Math.min(1, most / Math.max(img.naturalWidth, img.naturalHeight));
-      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
-      cx.drawImage(img, 0, 0, cv.width, cv.height);
-      const text = qsRead(Z, cv);
-      if(text) return text;
-    }
+    for(const shot of [...QR_TRIES, [1700, 1], [1700, 3]]){ const text = qrTry(Z, bmp.img || bmp, all, cv, shot); if(text) return text; await tpYield(); }
     return null;
-  }finally{ URL.revokeObjectURL(url); }
+  }finally{ bmp.close?.(); }
 }
 
 async function openQrSwap(opener, {fromQueue = false} = {}){
@@ -108,7 +88,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
       <button type="button" role="tab" data-qs-tab="show" aria-selected="true">${esc(t('qsMine'))}</button>
       <button type="button" role="tab" data-qs-tab="scan" aria-selected="false">${esc(t('qsScan'))}</button></div>
       <button type="button" class="qs-x" data-qs-close aria-label="${esc(t('olClose'))}">${ICON_CLOSE_SM}</button></header>
-    <div class="qs-spot"><span class="qs-logo" aria-hidden="true">${ICON_FOOD}</span><span class="qs-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+    <div class="qs-spot"><span class="qs-logo" aria-hidden="true">${ICON_FOOD}</span><span class="qs-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span><button type="button" class="cam-zoom" aria-label="${esc(t('camZoom'))}">1×</button></div>
     <footer class="qs-foot"><p class="qs-meta" role="status" aria-live="polite"></p>
       <div class="qs-actions" data-qs-for="show"><button type="button" class="qs-btn" data-qs-new>${esc(t('qsNew'))}</button><button type="button" class="qs-btn go" data-qs-share aria-haspopup="menu" aria-expanded="false">${esc(t('olShareBtn'))}</button></div>
       <div class="qs-actions" data-qs-for="scan" hidden><button type="button" class="qs-btn" data-qs-photo>${esc(t('qsPhoto'))}</button><input type="file" accept="image/*" hidden></div>
@@ -156,7 +136,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     say(t('olItems')(link.count) + ' · ' + t('olWorksUntil')(olUntil(link.expiresAt)));
   };
 
-  /* Share: the code as a picture, as a link (WhatsApp, another app, copy), and straight to a teammate's Ricotta. */
+  /* Share: the code as a picture (a phone's share sheet: WhatsApp and the rest, no link in the message), as a link, and straight to a teammate's Ricotta. */
   const closeShare = ()=>{ const m = q('.qs-menu'); if(!m) return; m.classList.add('out'); setTimeout(()=>m.remove(), 150); shareBtn.setAttribute('aria-expanded', 'false'); };
   const openShare = ()=>{
     if(q('.qs-menu:not(.out)')) return closeShare();
@@ -167,8 +147,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     const menu = document.createElement('div');
     menu.className = 'qs-menu'; menu.setAttribute('role', 'menu');
     menu.innerHTML = `<button type="button" role="menuitem" data-qs-picture>${ICON_QR}<span>${esc(t(sheet ? 'qsSendPicture' : 'qsCopyPicture'))}</span></button>
-      <a role="menuitem" class="ol-wa" href="${esc((waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message))}" target="_blank" rel="noopener noreferrer">${ICON_WHATSAPP}<span>${esc(t('qsWhatsapp'))}</span></a>
-      ${navigator.share ? `<button type="button" role="menuitem" data-qs-other>${QS_SHARE_IC}<span>${esc(t('qsOther'))}</span></button>` : ''}
+      ${sheet ? '' : `<a role="menuitem" class="ol-wa" href="${esc((waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message))}" target="_blank" rel="noopener noreferrer">${ICON_WHATSAPP}<span>${esc(t('qsWhatsapp'))}</span></a>`}
       <button type="button" role="menuitem" data-qs-copy>${ICON_LINK}<span>${esc(t('olCopy'))}</span></button>
       ${people.map(id=>`<button type="button" role="menuitem" data-direct="${id}">${snAvatar(id)}<span dir="auto">${esc(t('olTo')(accountLabel(id)))}</span></button>`).join('')}`;
     [...menu.children].forEach((row, i, all)=>row.style.setProperty('--i', all.length - 1 - i));
@@ -181,10 +160,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
         closeShare();
       }catch(err){ if(err?.name !== 'AbortError') toast(t('saveFailed'), 'warn'); }
     };
-    menu.querySelector('.ol-wa').addEventListener('click', ()=>setTimeout(closeShare, 0));
-    menu.querySelector('[data-qs-other]')?.addEventListener('click', async ()=>{
-      try{ await navigator.share({text, url}); closeShare(); }catch(err){ if(err?.name !== 'AbortError') toast(t('saveFailed'), 'warn'); }
-    });
+    menu.querySelector('.ol-wa')?.addEventListener('click', ()=>setTimeout(closeShare, 0));
     menu.querySelector('[data-qs-copy]').onclick = async e=>{
       const label = e.currentTarget.querySelector('span');
       if(await olCopy(url)) label.textContent = t('olCopiedShort'); else toast(t('saveFailed'), 'warn');
@@ -202,31 +178,38 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     });
   };
 
-  const stopCam = ()=>{ if(!cam) return; cam.alive = false; clearTimeout(cam.timer); cam.stream?.getTracks().forEach(tr=>tr.stop()); cam = null; };
+  const stopCam = ()=>{ if(!cam) return; cam.alive = false; clearTimeout(cam.timer); cam.zoom?.stop(); if(cam.stream) camClose(); cam = null; };
   const tell = text=>{ if(which === 'scan') meta.textContent = text; };
   const startCam = async ()=>{
     stopCam();
     const me = cam = {alive:true};
     let Z;
     try{ Z = await qsLib(); }catch{ tell(t('qsNoLib')); return; }
-    try{ me.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}, audio:false}); }
+    let stream;
+    try{ stream = await camOpen(); }
     catch{ if(me.alive) tell(t('qsNoCamera')); return; }
-    if(!me.alive || !live()){ me.stream.getTracks().forEach(tr=>tr.stop()); return; }
+    if(!me.alive || !live()){ camClose(); return; }
+    me.stream = stream;
     const video = q('.qs-cam video');
-    video.srcObject = me.stream;
-    try{ await video.play(); }catch{}
-    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently:true});
+    me.zoom = camZoom(panel, q('.qs-cam'), video, q('.cam-zoom'));
+    await camShow(video, stream);
+    const cv = document.createElement('canvas');
+    let turn = 0;
+    // Each look tries two sizes, so any distance is covered within half a second. The middle of the picture,
+    // where the frame is, is read from close; every third look takes in all of it.
     const tick = ()=>{
       if(!me.alive || !live()) return;
-      const w = video.videoWidth, h = video.videoHeight;
-      if(w && h){
-        const s = Math.min(1, 900 / Math.max(w, h));
-        cv.width = Math.round(w * s); cv.height = Math.round(h * s);
-        cx.drawImage(video, 0, 0, cv.width, cv.height);
-        const text = qsRead(Z, cv);
-        if(text && found(text)) return;
+      const t0 = performance.now();
+      if(video.videoWidth && !document.hidden){
+        let a = me.zoom.area();
+        if(turn % 3 !== 2){ const side = Math.min(a.w, a.h); a = {x:a.x + (a.w - side) / 2, y:a.y + (a.h - side) / 2, w:side, h:side}; }
+        for(let i = 0; i < 2; i++){
+          const text = qrTry(Z, video, a, cv, QR_TRIES[(turn * 2 + i) % QR_TRIES.length]);
+          if(text && found(text)) return;
+        }
+        turn++;
       }
-      me.timer = setTimeout(tick, 220);
+      me.timer = setTimeout(tick, Math.max(60, performance.now() - t0));
     };
     tick();
   };

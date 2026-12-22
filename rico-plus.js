@@ -311,29 +311,6 @@ function ricoAutoFillRoutines(){
   });
 }
 
-/* ---------- Rico on the Order screen ---------- */
-function renderRicoOrderButton(){
-  if(!featureOn('ricoSheet') || !canOpen('assistant')) return '';
-  return ricoOrderButtonHtml();
-}
-function ricoOrderButtonHtml(){
-  return `<button class="quick-btn" id="ricoFloat">${ricoFace('')}<span>${esc(t('sheetOpen'))}</span></button>`;
-}
-function ricoOrderSheetHtml(subtitle){
-  return `<div class="check-head">${ricoFace('', 'rico-md')}<div><div class="sel-title">${esc(t('ricoName'))}</div><div class="notif-sub" dir="auto">${esc(subtitle)}</div></div></div>
-    <form id="sheetAsk" class="mem-add"><label class="sr-only" for="sheetInput">${esc(t('sheetAsk'))}</label><input id="sheetInput" maxlength="2000" dir="auto" placeholder="${esc(t('sheetAsk'))}"><button type="submit" class="btn btn-primary">${esc(t('ricoSend'))}</button></form>`;
-}
-function openRicoOrderSheet(){
-  const subtitle = !cartCount() ? t('sheetEmpty') : t('sheetAskAbout');
-  const {el, close} = openKitchenSheet('rico-order-sheet', ricoOrderSheetHtml(subtitle), t('ricoName'));
-  el.querySelector('#sheetAsk').onsubmit = e=>{
-    e.preventDefault();
-    const text = el.querySelector('#sheetInput').value.trim();
-    if(!text) return;
-    close(); goView('assistant'); ricoAsk(text);
-  };
-}
-
 /* A popup that grows out of the button that opened it, with a small spring (Rozh's pick A, 2026-12-15).
    On a computer it sits beside the button; on a phone, just under where the button was. `from` is the
    button or its place on screen (a drawer that closed first passes the place it had). */

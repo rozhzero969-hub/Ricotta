@@ -2414,7 +2414,7 @@ async function rrPaperUrl(id,force=false){
 }
 async function rrPaperBase64(file){
   try{
-    const blob = await tpJpeg(file, 2000, .82);
+    const {blob} = await paperCut(file);
     return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
   }catch(_){ toast(t('rpFailed'), 'error'); return null; }
 }
@@ -2429,7 +2429,7 @@ async function rrPaperFile(camera=false){
   });
   if(!file) return null;
   try{
-    const blob = await tpJpeg(file, 2000, .82);
+    const {blob} = await paperCut(file);
     return await new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
   }catch(_){ toast(t('rpFailed'), 'error'); return null; }
 }
@@ -2849,22 +2849,6 @@ function rcButtonHtml(){
   return `<button type="button" id="rpCamera" class="${waiting ? 'waiting' : ''}" aria-label="${esc(t('rcTitle'))}" aria-haspopup="dialog">${ICON_SCAN}<span class="rc-sweep" aria-hidden="true"></span></button>`;
 }
 async function rrCameraMenu(event){ rcOpen(event?.currentTarget); }
-/* The camera stays on for a little while after it is closed (Rozh, 2026-12-16): on an iPhone a web page
-   is asked "Allow the camera?" every time it turns the camera on again, so several receipts in a row
-   ask only once. It goes off by itself after 60 seconds, or when the app goes to the background. */
-let rcWarm = null, rcWarmTimer = 0;
-function rcKeepWarm(stream){
-  if(!stream) return;
-  if(rcWarm && rcWarm !== stream) rcWarm.getTracks().forEach(tr=>tr.stop());
-  rcWarm = stream; clearTimeout(rcWarmTimer);
-  rcWarmTimer = setTimeout(rcStopWarm, 60000);
-}
-function rcStopWarm(){ clearTimeout(rcWarmTimer); rcWarm?.getTracks().forEach(tr=>tr.stop()); rcWarm = null; }
-function rcTakeWarm(){
-  const s = rcWarm; clearTimeout(rcWarmTimer); rcWarm = null;
-  return s && s.getVideoTracks().some(tr=>tr.readyState === 'live') ? s : (s?.getTracks().forEach(tr=>tr.stop()), null);
-}
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden) rcStopWarm(); });
 let rcLiveRefresh = null;
 async function rcOpen(btn){
   if(document.querySelector('.rc-cam')) return;
@@ -2876,25 +2860,26 @@ async function rcOpen(btn){
       <span class="rc-tag" aria-live="polite"></span>
       <button type="button" class="rc-ic" data-rc-torch aria-label="${esc(t('rcTorch'))}" aria-pressed="false" hidden>${RC_BOLT}</button><span class="rc-ic-space" aria-hidden="true"></span></div>
     <div class="rc-view"><video playsinline muted autoplay aria-hidden="true"></video>
-      <svg class="rc-quad" aria-hidden="true"><rect rx="6" ry="6"></rect></svg>
+      <svg class="rc-quad" aria-hidden="true"><polygon points=""></polygon></svg>
+      <button type="button" class="cam-zoom" aria-label="${esc(t('camZoom'))}">1×</button>
       <div class="rc-msg" hidden></div><div class="rc-blink" aria-hidden="true"></div></div>
     <div class="rc-bottom"><div class="rc-modes" role="listbox" aria-label="${esc(t('rcModes'))}"><span class="rc-mode-wait">${esc(t('rcLoading'))}</span></div>
       <div class="rc-row"><button type="button" class="rc-thumb" data-rc-thumb aria-label="${esc(t('rpOpen'))}" disabled></button>
         <button type="button" class="rc-shutter" data-rc-shoot aria-label="${esc(t('rcShutter'))}" disabled><i></i></button>
-        <button type="button" class="rc-ic rc-lib" data-rc-lib aria-label="${esc(t('rcLibrary'))}" disabled>${RC_PHOTOS}</button></div></div>
+        <button type="button" class="rc-lib" data-rc-lib disabled>${RC_PHOTOS}<span>${esc(t('rcUpload'))}</span></button></div></div>
     <div class="rc-pill" role="status" hidden></div>`;
   document.body.appendChild(layer);
   document.documentElement.classList.add('rc-open');
   requestAnimationFrame(()=>layer.classList.add('in'));
   const $ = s=>layer.querySelector(s);
   const video = $('video'), tag = $('.rc-tag'), modes = $('.rc-modes'), shoot = $('[data-rc-shoot]'), lib = $('[data-rc-lib]'), thumb = $('[data-rc-thumb]'), msg = $('.rc-msg'), pill = $('.rc-pill'), torch = $('[data-rc-torch]'), quad = $('.rc-quad');
-  let stream = null, drafts = [], at = 0, busy = false, closed = false, scanTimer = 0, pillTimer = 0, lastUrl = '', asking = null;
+  let stream = null, zoom = null, seen = null, seenAt = 0, whole = null, lastDraft = null, drafts = [], at = 0, busy = false, closed = false, scanTimer = 0, pillTimer = 0, lastUrl = '', asking = null;
   const opener = btn || document.getElementById('rpCamera');
   function close(){
     if(closed) return; closed = true;
     rcLiveRefresh = null;
-    clearInterval(scanTimer); clearTimeout(pillTimer);
-    rcKeepWarm(stream); stream = null;
+    clearTimeout(scanTimer); clearTimeout(pillTimer);
+    zoom?.stop(); zoom = null; if(stream) camClose(); stream = null;
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('visibilitychange', onVis);
     layer.classList.remove('in'); layer.classList.add('out');
@@ -2974,17 +2959,16 @@ async function rcOpen(btn){
     try{
       if(!navigator.mediaDevices?.getUserMedia) throw new Error('none');
       layer.classList.add('starting');
-      stream = rcTakeWarm() || await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1440}}});
-      if(closed){ rcKeepWarm(stream); return; }
-      video.srcObject = stream;
-      // iPhone sometimes shows a black picture until it is told to play again once the size is known.
-      video.onloadedmetadata = ()=>video.play().catch(()=>{});
-      await video.play().catch(()=>{});
+      const opened = await camOpen();
+      if(closed){ camClose(); return; }
+      stream = opened;
+      zoom ||= camZoom(layer, layer.querySelector('.rc-view'), video, layer.querySelector('.cam-zoom'));
       video.addEventListener('playing', ()=>layer.classList.remove('starting'), {once:true});
-      setTimeout(()=>{ if(!closed && stream && !video.videoWidth){ video.srcObject = null; video.srcObject = stream; video.play().catch(()=>{}); } }, 1500);
+      await camShow(video, stream);
+      setTimeout(()=>{ if(!closed && stream && !video.videoWidth){ video.srcObject = null; camShow(video, stream); } }, 1500);
       const track = stream.getVideoTracks()[0];
       if(track?.getCapabilities?.().torch){ torch.hidden = false; layer.querySelector('.rc-ic-space').hidden = true; }
-      clearInterval(scanTimer); scanTimer = setInterval(findPaper, 280);
+      clearTimeout(scanTimer); findPaper();
       if(drafts.length) msg.hidden = true;
     }catch(_){
       stream = null; layer.classList.remove('starting'); layer.classList.add('no-live');
@@ -2997,44 +2981,42 @@ async function rcOpen(btn){
     const on = torch.getAttribute('aria-pressed') !== 'true';
     try{ await track.applyConstraints({advanced:[{torch:on}]}); torch.setAttribute('aria-pressed', String(on)); }catch(_){}
   };
-  function onVis(){ if(document.hidden){ stream?.getTracks().forEach(tr=>tr.stop()); stream = null; clearInterval(scanTimer); } else if(!closed){ loadDrafts(true); if(!layer.classList.contains('no-live')) startCamera(); } }
+  function onVis(){ if(document.hidden) clearTimeout(scanTimer); else if(!closed){ loadDrafts(true); if(layer.classList.contains('no-live')) return; if(stream && camLive(stream)){ video.play().catch(()=>{}); findPaper(); } else { stream = null; camEnd(); startCamera(); } } }
   document.addEventListener('visibilitychange', onVis);
-  // Finding the paper: a small grey copy of the picture; the light part that is big, fairly full and
-  // not the whole picture is the paper. It only draws the yellow outline; the photo is never cut.
-  const tiny = document.createElement('canvas'), tctx = tiny.getContext('2d', {willReadFrequently:true});
+  // Finding the paper (camera.js): its outline follows the receipt while you aim, and the photo is cut to it.
+  const shape = quad.querySelector('polygon');
   function findPaper(){
-    if(closed || !video.videoWidth || document.hidden) return;
-    const W = 72, H = Math.round(W * video.videoHeight / video.videoWidth);
-    tiny.width = W; tiny.height = H; tctx.drawImage(video, 0, 0, W, H);
-    const px = tctx.getImageData(0, 0, W, H).data, lum = new Float32Array(W * H);
-    let sum = 0, max = 0;
-    for(let i = 0; i < W * H; i++){ const v = px[i*4] * .299 + px[i*4+1] * .587 + px[i*4+2] * .114; lum[i] = v; sum += v; if(v > max) max = v; }
-    const mean = sum / (W * H), thr = Math.max(mean + (max - mean) * .4, 120);
-    const rows = new Array(H).fill(0), cols = new Array(W).fill(0);
-    let bright = 0;
-    for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) if(lum[y * W + x] > thr){ rows[y]++; cols[x]++; bright++; }
-    const edge = (arr, n, from, step)=>{ for(let i = from; i >= 0 && i < arr.length; i += step) if(arr[i] > n * .25) return i; return -1; };
-    const top = edge(rows, W, 0, 1), bottom = edge(rows, W, H - 1, -1), left = edge(cols, H, 0, 1), right = edge(cols, H, W - 1, -1);
-    let found = top >= 0 && left >= 0 && bottom > top && right > left;
-    if(found){
-      const area = (bottom - top + 1) * (right - left + 1), share = area / (W * H), fill = bright / area;
-      found = share > .12 && share < .93 && fill > .55;
-      if(found){
-        // From the small picture to the screen (the video fills the screen and is cut at the sides).
-        const vr = video.getBoundingClientRect(), k = Math.max(vr.width / W, vr.height / H), ox = (vr.width - W * k) / 2, oy = (vr.height - H * k) / 2;
-        const r = quad.querySelector('rect');
-        r.setAttribute('x', ox + left * k - 4); r.setAttribute('y', oy + top * k - 4);
-        r.setAttribute('width', (right - left + 1) * k + 8); r.setAttribute('height', (bottom - top + 1) * k + 8);
-      }
+    clearTimeout(scanTimer);
+    if(closed || document.hidden || !stream) return;
+    const t0 = performance.now();
+    if(video.videoWidth && zoom && !busy){
+      const area = zoom.area(), c = findPaper.cv ||= document.createElement('canvas'), k = 420 / Math.max(area.w, area.h);
+      c.width = Math.round(area.w * k); c.height = Math.round(area.h * k);
+      c.getContext('2d', {willReadFrequently:true}).drawImage(video, area.x, area.y, area.w, area.h, 0, 0, c.width, c.height);
+      const got = paperCorners(c, c.width, c.height, 210);
+      if(got){
+        const now = got.map(([x, y])=>[x / c.width, y / c.height]);
+        // Small shakes are smoothed out; a real move is followed at once.
+        const near = seen && now.every((p, i)=>Math.hypot(p[0] - seen[i][0], p[1] - seen[i][1]) < .05);
+        seen = near ? now.map((p, i)=>[seen[i][0] * .45 + p[0] * .55, seen[i][1] * .45 + p[1] * .55]) : now; seenAt = Date.now();
+        const vr = {w:video.offsetWidth, h:video.offsetHeight}, s = Math.max(vr.w / video.videoWidth, vr.h / video.videoHeight), W = video.videoWidth * s, H = video.videoHeight * s;
+        shape.setAttribute('points', seen.map(([x, y])=>`${((vr.w - W) / 2 + x * W).toFixed(1)},${((vr.h - H) / 2 + y * H).toFixed(1)}`).join(' '));
+      }else if(Date.now() - seenAt > 700) seen = null;
+      if(quad.classList.contains('on') !== !!seen){ quad.classList.toggle('on', !!seen); if(seen) haptic?.('light'); }
     }
-    if(quad.classList.contains('on') !== found){ quad.classList.toggle('on', found); if(found) haptic?.('light'); }
+    scanTimer = setTimeout(findPaper, Math.max(140, (performance.now() - t0) * 3));
   }
-  // The photo: as big as the camera gives, sent like any receipt photo.
+  // The photo: what the camera shows (zoomed in too), as big as it gives.
   async function frameJpeg(){
-    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
-    const blob = await new Promise(done=>c.toBlob(done, 'image/jpeg', .92));
-    return blob ? tpJpeg(blob, 2000, .82) : null;
+    const c = document.createElement('canvas'), a = zoom ? zoom.area() : {x:0, y:0, w:video.videoWidth, h:video.videoHeight};
+    c.width = Math.round(a.w); c.height = Math.round(a.h);
+    c.getContext('2d').drawImage(video, a.x, a.y, a.w, a.h, 0, 0, c.width, c.height);
+    return new Promise(done=>c.toBlob(done, 'image/jpeg', .94));
+  }
+  // Only the receipt goes up; the table around it is cut away. The photo as taken stays here for "Use the whole photo".
+  async function onlyReceipt(photo, hint = null){
+    try{ const r = await paperCut(photo, {hint}); whole = r.cut ? photo : null; return r.blob; }
+    catch(e){ console.warn('receipt cut failed', e); whole = null; return tpJpeg(photo, 2000, .84).catch(()=>null); }
   }
   const toB64 = blob=>new Promise(done=>{ const fr = new FileReader(); fr.onload = ()=>done(String(fr.result).split(',')[1] || null); fr.onerror = ()=>done(null); fr.readAsDataURL(blob); });
   function say(html, warn){
@@ -3053,8 +3035,8 @@ async function rcOpen(btn){
       pill.querySelector('[data-rc-yes]').focus({preventScroll:true});
     });
   }
-  async function send(d, blob){
-    if(d.paperAt && !await askReplace(d)) return;
+  async function send(d, blob, sure = false){
+    if(!sure && d.paperAt && !await askReplace(d)) return;
     if(closed || gen !== rr.gen) return;
     const photo = await toB64(blob); if(!photo){ toast(t('rpFailed'), 'error'); return; }
     const post = ()=>api('receipts/' + d.id + '/paper', {method:'POST', body:{photo, target:{supplier:d.supplier, invoice:d.invoice, paperAt:d.paperAt}}});
@@ -3063,6 +3045,7 @@ async function rcOpen(btn){
     if(res.data?.error === 'changed_elsewhere') res = await post();
     if(gen !== rr.gen) return;
     if(!res.ok){ toast(t([404,409].includes(res.status) ? 'rpChanged' : 'rpFailed'), 'error'); return; }
+    lastDraft = d;
     d.paperAt = res.data?.paperAt || new Date().toISOString();
     const r = rrFind(d.id);
     if(r?.status === 'draft' && rrSyncPaper(r, res.data)){ rrKeep(); if(rr.id === d.id && !closed) rrPaperRepaint(); }
@@ -3093,7 +3076,8 @@ async function rcOpen(btn){
     try{
       const blink = layer.querySelector('.rc-blink'); blink.classList.remove('go'); void blink.offsetWidth; blink.classList.add('go');
       haptic('medium');
-      const blob = await frameJpeg(); if(!blob || closed){ if(!blob) toast(t('rpFailed'), 'error'); return; }
+      const hint = seen && Date.now() - seenAt < 500 ? seen : null, photo = await frameJpeg();
+      const blob = photo && await onlyReceipt(photo, hint); if(!blob || closed){ if(!blob) toast(t('rpFailed'), 'error'); return; }
       fly(URL.createObjectURL(blob));
       await send(d, blob);
     } finally { busy = false; if(!closed) paint(); }
@@ -3107,7 +3091,7 @@ async function rcOpen(btn){
       if(camera) input.setAttribute('capture', 'environment');
       const file = await new Promise(done=>{ input.onchange = ()=>done(input.files?.[0] || null); input.oncancel = ()=>done(null); input.click(); });
       if(!file || closed) return;
-      const blob = await tpJpeg(file, 2000, .82).catch(()=>null);
+      const blob = await onlyReceipt(file);
       if(!blob){ toast(t('rpFailed'), 'error'); return; }
       fly(URL.createObjectURL(blob));
       await send(d, blob);
@@ -3117,10 +3101,18 @@ async function rcOpen(btn){
   // The last photo, big, on top of the camera; a tap (or Esc) puts it away.
   thumb.onclick = ()=>{
     if(!lastUrl || layer.querySelector('.rc-peek')) return;
-    const v = document.createElement('button'); v.type = 'button'; v.className = 'rc-peek'; v.setAttribute('aria-label', t('done'));
-    v.innerHTML = `<img src="${lastUrl}" alt="${esc(t('rpTitle'))}">`;
-    v.onclick = ()=>{ v.remove(); thumb.focus({preventScroll:true}); };
-    layer.appendChild(v); v.focus({preventScroll:true});
+    const v = document.createElement('div'); v.className = 'rc-peek';
+    v.innerHTML = `<button type="button" class="rc-peek-img" aria-label="${esc(t('done'))}"><img src="${lastUrl}" alt="${esc(t('rpTitle'))}"></button>${whole && lastDraft ? `<button type="button" class="rc-peek-whole">${esc(t('rcWhole'))}</button>` : ''}`;
+    const away = ()=>{ v.remove(); thumb.focus({preventScroll:true}); };
+    v.onclick = away;
+    const back = v.querySelector('.rc-peek-whole');
+    if(back) back.onclick = async e=>{
+      e.stopPropagation(); if(busy) return;
+      const photo = whole, d = lastDraft; busy = true; paint(); away();
+      try{ const blob = await tpJpeg(photo, 2000, .84); whole = null; fly(URL.createObjectURL(blob)); await send(d, blob, true); }
+      catch{ toast(t('rpFailed'), 'error'); } finally{ busy = false; if(!closed) paint(); }
+    };
+    layer.appendChild(v); v.querySelector('button').focus({preventScroll:true});
   };
   $('[data-rc-close]').focus({preventScroll:true});
   await Promise.all([loadDrafts(), startCamera()]);

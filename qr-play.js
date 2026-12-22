@@ -197,7 +197,7 @@
         }
         if(!still) y += Math.sin(t * 1.15 + d.gx * .22 + d.gy * .16) * c * .07;
         d.v += (clamp(g + extra, 0, 1) - d.v) * (1 - Math.exp(-dt * 13));
-        const r = c * .4 * k * (1 + d.v * .1);
+        const r = c * .47 * k * (1 + d.v * .06);
         if(r > .05) paint[Math.round(clamp(d.v, 0, 1) * LEVELS)].push(x + d.ox, y + d.oy, r);
       }
       paint.forEach((list, i)=>{
@@ -215,7 +215,7 @@
         const x = e.gx * c, y = e.gy * c;
         let g = 0;
         for(const r of ripples){ const q = (Math.hypot(x - r.x, y - r.y) - r.front) / (wide * 1.4); g += Math.exp(-q * q) * r.fade * r.power; }
-        let wx = look.x * .3, wy = look.y * .3;
+        let wx = look.x * .12, wy = look.y * .12;   // small enough that a camera still measures the eye right
         if(ptr && ptr.on > .1){ const dx = ptr.x - x, dy = ptr.y - y, d = Math.hypot(dx, dy) || 1, q = Math.min(1, d / (c * 5)); wx = dx / d * .5 * q; wy = dy / d * .5 * q; g += smooth(1 - d / (S * .3)) * ptr.on; }
         if(enter < 1.6) g = Math.max(g, 1 - smooth((enter - .7) / .7));
         if(move) g = Math.max(g, Math.sin(Math.PI * tp) * .7);

@@ -45,7 +45,6 @@
     { id: 'ricoMemory', kind: 'page', n: ['What Rico remembers', 'ریکۆ چی لەبیرە', 'ما يتذكره ريكو'], w: 'memory remembers rules forget بیر لەبیرکردن ذاكرة يتذكر', in: 'rico', need: { v: 'assistant' }, go: { view: 'assistant', run: 'ricoMemory' } },
     { id: 'ricoStyle', kind: 'setting', n: ['How Rico talks', 'ریکۆ چۆن قسە دەکات', 'كيف يتحدث ريكو'], w: 'rico style short warm normal answers length کورت گەرم قصير ودود', in: 'rico', need: { v: 'assistant' }, go: { view: 'assistant', rico: '.rico-style' } },
     { id: 'ricoAutoOrder', kind: 'setting', n: ['Let Rico fill my order', 'با ریکۆ داواکارییەکەم پڕ بکاتەوە', 'دع ريكو يملأ طلبي'], w: 'rico automatic order fill by himself خۆکار تلقائي', in: 'rico', need: { v: ['assistant', 'order'] }, go: { view: 'assistant', rico: '[data-set-auto]' } },
-    { id: 'ricoSheet', kind: 'setting', n: ['Rico on the Order screen', 'ریکۆ لە شاشەی داواکاری', 'ريكو في شاشة الطلب'], w: 'rico button order screen ask دوگمەی ریکۆ زر ریکۆ', in: 'rico', need: { v: ['assistant', 'order'] }, go: { view: 'assistant', rico: '[data-set-sheet]' } },
     { id: 'ricoAi', kind: 'setting', n: ['Rico’s AI permission', 'ڕێپێدانی زیرەکی دەستکردی ریکۆ', 'إذن ذكاء ريكو الاصطناعي'], w: 'ai consent permission privacy data sent ڕێپێدان تایبەتمەندی إذن خصوصية', in: 'rico', need: { v: 'assistant' }, go: { view: 'assistant', rico: '[data-set-ai]' } },
 
     // ---- Settings ----

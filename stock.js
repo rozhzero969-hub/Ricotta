@@ -98,7 +98,7 @@ function renderStock(){
       <div class="pill-seg stk-sort" role="radiogroup" aria-label="${esc(t('stockSort'))}">
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'name'}" data-stk-sort="name">${esc(t('stockSortName'))}</button>
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'low'}" data-stk-sort="low">${esc(t('stockSortLow'))}</button></div>
-      ${canDo('exports') ? `<button type="button" class="btn btn-ghost stk-export" data-stk-exports aria-haspopup="dialog">${ICON_DOWNLOAD}<span>${esc(t('exportBtn'))}</span></button>` : ''}</div>
+      ${canDo('exports') ? `<button type="button" class="btn btn-ghost stk-export" data-stk-exports aria-haspopup="dialog" aria-label="${esc(t('exportBtn'))}">${ICON_DOWNLOAD}<span>${esc(t('exportBtn'))}</span></button>` : ''}</div>
     ${rows ? `<div class="stk-list">${rows}</div>` : emptyState(t('rrNoMatch'))}
     <p class="stk-note">${esc(t('stockReadOnly'))}</p>`;
 }

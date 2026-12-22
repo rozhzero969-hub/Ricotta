@@ -30,7 +30,6 @@ const variants=[['en','light'],['en','dark'],['ku','light'],['ar','dark']];
 const PILL_B=`.tb-glass{height:44px!important;padding:4px!important}.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{height:36px!important}.tb-stack{flex-direction:row!important;align-items:center!important;gap:6px!important}.tb-stack>small{font-size:.75rem!important}`;
 const PILL_C=`.tb-glass{background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;gap:8px!important}.tb-glass>.chip+.chip::before{display:none!important}.tb-glass .chip.fx-chip,.tb-glass .chip.streak-chip{height:46px!important;background:var(--lg)!important;box-shadow:var(--lg-hi),var(--lg-shadow)!important;-webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur)}`;
 const COUNT_B=`html .supplier-item-count{min-width:22px!important;height:22px!important;padding:0 7px!important;border-radius:999px!important;box-shadow:inset 0 0 0 1px var(--line-strong)!important;font-size:.75rem!important;font-weight:600!important;color:var(--ink-soft)!important}`;
-const NO_HINT=`.kind-hint{display:none!important}`;
 const center=r=>r.top+r.height/2;
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const report=[];
@@ -61,13 +60,10 @@ const center=r=>r.top+r.height/2;
    const tag=lang+'-'+scheme,{ctx,page,errors}=await open({lang,scheme,phone:true});
    // Order: the pill, Ask Rico with the new mark, no Food / Expenses switch (the pull does it), the count.
    assert.equal(await page.locator('.kind-switch').isVisible(),false,'no Food / Expenses switch in the phone app');
-   assert.equal(await page.locator('.kind-hint').isVisible(),true,'the pull hint stays');
-   assert.equal(await page.locator('#ricoFloat svg.rico-mark').count(),1,'Ask Rico shows the new mark');
-   assert.equal(await page.locator('#ricoFloat .rico-bot').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)','no pale circle behind the mark');
+   assert.equal(await page.locator('.kind-hint,#ricoFloat,#dayOrderBtn').count(),0,'no pull message, Ask Rico or Usual on Order');
    assert.equal(await page.locator('.supplier-item-count').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)','no box behind the count');
    await shot(page,'order-'+tag);
    if(tag==='en-light'){
-    await withCss(page,NO_HINT,()=>shot(page,'order-no-hint-'+tag));
     await withCss(page,PILL_B,()=>shot(page,'pill-option-B-'+tag,{clip:{x:0,y:0,width:390,height:130}}));
     await withCss(page,PILL_C,()=>shot(page,'pill-option-C-'+tag,{clip:{x:0,y:0,width:390,height:130}}));
     await shot(page,'pill-option-A-'+tag,{clip:{x:0,y:0,width:390,height:130}});
@@ -118,12 +114,13 @@ const center=r=>r.top+r.height/2;
    assert.deepEqual(errors,[]);await ctx.close();
   }
 
-  // Order opens on Food when the app comes back after a while (a phone keeps the app in memory).
+  // Order stays on Expenses until the person switches it back, also after the app was closed.
   {const {ctx,page,errors}=await open({lang:'en',scheme:'light',phone:true});
-   await page.evaluate(()=>{state.orderKind='expense';render();hiddenAt=Date.now()-60000;backToFoodAfterAway();});
-   assert.equal(await page.evaluate(()=>orderKind()),'food','back on Food after a minute away');
-   await page.evaluate(()=>{state.orderKind='expense';render();hiddenAt=Date.now()-5000;backToFoodAfterAway();});
-   assert.equal(await page.evaluate(()=>orderKind()),'expense','a quick trip away keeps Expenses');
+   await page.evaluate(()=>switchOrderKind('expense'));await page.waitForTimeout(150);
+   await page.reload();await page.locator('#splash').waitFor({state:'detached'});await page.locator('#orderResults').waitFor();
+   assert.equal(await page.evaluate(()=>orderKind()),'expense','still on Expenses after opening the app again');
+   await page.evaluate(()=>switchOrderKind('food'));await page.reload();await page.locator('#splash').waitFor({state:'detached'});
+   assert.equal(await page.evaluate(()=>orderKind()),'food','and on Food once it was switched back');
    assert.deepEqual(errors,[]);await ctx.close();}
 
   // A computer keeps the Food / Expenses switch.

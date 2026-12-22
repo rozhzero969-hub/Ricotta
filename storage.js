@@ -167,7 +167,11 @@ async function apiStream(path, body, onEvent, signal){
   if(signal?.aborted) stop();
   else signal?.addEventListener('abort', stop, {once:true});
   let timedOut = false;
-  const timer = setTimeout(()=>{ timedOut = true; stop(); }, 55000);
+  // A long answer is fine while something keeps arriving (the server sends a line at least every 10 seconds);
+  // 40 quiet seconds, or two and a half minutes in all, is too long.
+  let timer = 0; const began = Date.now();
+  const wait = ()=>{ clearTimeout(timer); timer = setTimeout(()=>{ timedOut = true; stop(); }, Math.max(0, Math.min(40000, began + 150000 - Date.now()))); };
+  wait();
   try{
     const res = await fetch(apiUrl(path), {method:'POST', headers, body:JSON.stringify(body), signal:streamController.signal});
     if(!sessionCurrent()){ stop(); return; }
@@ -197,6 +201,7 @@ async function apiStream(path, body, onEvent, signal){
       const {value, done} = await reader.read();
       if(!sessionCurrent()){ stop(); return; }
       if(done) break;
+      wait();
       buf += dec.decode(value, {stream:true});
       let i;
       while((i = buf.indexOf('\n')) >= 0){

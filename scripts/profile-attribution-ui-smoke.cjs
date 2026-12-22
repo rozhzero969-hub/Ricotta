@@ -112,8 +112,8 @@ const server=http.createServer((req,res)=>{
     state.history=[{by:'yunis',date:new Date().toISOString(),entries:[]}];
     openReportSheet();
   });
-  await page.locator('.rp-chart input').press('Home');
-  assert.equal(await page.locator('.rp-readout').textContent(),await page.locator('.rp-cols li').first().getAttribute('title'));
+  await page.locator('.rx-cal .today').click();
+  await page.waitForFunction(()=>document.querySelector('.rx-cal .ch-num').textContent==='1' && document.querySelector('.rx-cal .today').classList.contains('on'));
   assert.ok(await page.locator('#reportFull').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.equal(await page.locator('#toast.show .toast-undo').count(),1,'Undo is still active while the report is open');
   assert.ok(await page.evaluate(()=>document.querySelector('#toast').getBoundingClientRect().top >=
@@ -158,21 +158,8 @@ const server=http.createServer((req,res)=>{
     const order=(id,qty)=>({date:new Date().toISOString(),entries:[{supplierId:id,items:[{itemId:id,qty,unit:'kg'}]}]});
     state.history=[order('A',5),order('A',5),order('B',3),order('B',3),order('B',3)];
     state.cart={B:8};
-    loadWeekdayOrder();
   });
-  const sheet=page.locator('.usual-sheet:not(.out)');
-  assert.deepEqual(await sheet.locator('input').evaluateAll(els=>els.map(el=>el.value)),['4','8']);
-  await sheet.locator('input').first().fill('2.5');
-  await sheet.locator('[data-update]').click();
-  assert.deepEqual(await page.evaluate(()=>state.cart),{A:2.5,B:8});
-  await page.evaluate(()=>{state.orderTab='C';loadWeekdayOrder();});
-  assert.equal(await sheet.locator('input').count(),0);
-  await sheet.locator('[data-dismiss]').click();
-  await page.evaluate(()=>{state.orderTab='A';loadWeekdayOrder();});
-  assert.equal(await sheet.locator('input').count(),1);
-  await sheet.locator('[data-update]').click();
-  assert.deepEqual(await page.evaluate(()=>state.cart),{A:4,B:8});
-  assert.deepEqual(await page.evaluate(()=>{state.items[0].supplierId='C';return weekdayOrder(erbilNow().weekday,'C');}),[]);
+  await page.evaluate(()=>{state.items[0].supplierId='C';});
   assert.equal(await page.evaluate(()=>usualAmount('A')),0);
   assert.deepEqual(await page.evaluate(()=>[[4,5],[4,4,5,5],[4,4,5]].map(repeatedAmount)),[0,0,4]);
   const deletedGets=gets.yunis;
