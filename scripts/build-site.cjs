@@ -45,11 +45,16 @@ html=html.replace('src="config.js"',`src="${config}"`);
 html=html.replace('href="style.css"',`href="${css}"`).replace('href="style.css"',`href="${css}"`).replace('src="boot.js"',`src="${boot}"`);
 html=html.replace(/<script defer src="([^\"]+)"><\/script>/g,(tag,file)=>scripts.includes(file)?(file==='app.js'?`<script defer src="${app}"></script>`:''):tag);
 write('index.html',html);
+// The order code's own page (code.html): its two scripts as one file, and the same barcode library.
+const codeJs=asset('code','js',minjs(read('qr-play.js')+'\n;\n'+read('code-page.js')));
+let codePage=read('code.html').toString();
+for(const [from,to] of [['src="vendor/zxing-0.23.0.min.js"',`src="${barcode}"`],['<script defer src="qr-play.js"></script>\n',''],['src="code-page.js"',`src="${codeJs}"`]]){assert.ok(codePage.includes(from),'code.html loads '+from);codePage=codePage.replace(from,to);}
+write('code.html',codePage);
 const version=createHash('sha256').update(emitted.join('|')).digest('hex').slice(0,12);
 let sw=read('sw.js').toString().replace("const STATIC_CACHE = 'ricotta-static-dev';",`const STATIC_CACHE = 'ricotta-static-${version}';`).replace('const STATIC_FILES = [];',`const STATIC_FILES = ${JSON.stringify(emitted)};`);
 write('sw.js',minjs(sw));
 // Validate every literal local reference, including CSS/JS and lazy loaders.
-for(const match of html.matchAll(/(?:src|href)="([^"#?]+)"/g)){
+for(const match of (html+codePage).matchAll(/(?:src|href)="([^"#?]+)"/g)){
  const file=match[1];if(!/^(https?:|data:)/.test(file))assert.ok(fs.existsSync(path.join(out,file)),'unpublished asset: '+file);
 }
 for(const file of [...copied,...emitted])assert.ok(!/(^|\/)(?:\.env|\.git|lab|scripts|node_modules|macos|ios)(?:\/|$)|\.(?:sql|ts|map)$/.test(file),'private/development file in site: '+file);

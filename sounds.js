@@ -2,7 +2,8 @@
      + and -           a soft tap (+ a touch higher than -)
      orders sent       a rising C-E-G-C chime
      Rico replies      two soft notes, up
-     something wrong   two low notes, down (wrong PIN, a failed save)
+     something wrong   two low notes, down (a failed save)
+     signing in        a soft tap for each digit, two light notes for the right PIN, two dull bells for a wrong one
      a milestone       a short fanfare (rare on purpose)
      undo              the order chime falling back down
    Each one can be turned on or off per device on the Settings. On
@@ -36,13 +37,14 @@ function soundContext(){
   if(soundCtx?.state !== 'running' && Object.keys(SOUND_KEYS).some(soundOn)) soundContext();
 }, {passive:true, capture:true}));
 
-function soundTone(f, dur, gain, at = 0, type = 'sine'){
+function soundTone(f, dur, gain, at = 0, type = 'sine', slideTo = 0){
   const c = soundContext();
   if(!c) return;
   const t = c.currentTime + at + .005;
   const o = c.createOscillator(), g = c.createGain();
   o.type = type;
   o.frequency.setValueAtTime(f, t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   g.gain.setValueAtTime(.0001, t);
   g.gain.linearRampToValueAtTime(gain, t + .005);
   g.gain.exponentialRampToValueAtTime(.0001, t + dur);
@@ -101,6 +103,18 @@ function playRicoReply(){
 function playError(){
   if(!soundOn('error')) return;
   soundTone(220, .12, .2, 0, 'triangle'); soundTone(196, .16, .2, .13, 'triangle');
+}
+/* Signing in (Rozh's picks from the "Sign-in sounds" page, 2026-12-22: typing A, correct A, wrong B). Nobody is
+   signed in yet, so these are on for everyone; an iPhone's silent switch still quiets them.
+   Each digit is a round tap, a touch higher than the one before; taking one away is lower. */
+function playPinDigit(i, wait = 0){
+  const f = i < 0 ? 620 : 900 + i * 22;
+  soundTone(f, .055, .5, wait, 'sine', i < 0 ? 480 : f - 140);
+}
+function playPinRight(){ soundTone(784, .3, .4); soundTone(1174.7, .5, .4, .11); }
+function playPinWrong(){
+  [[622.3, .28, 0, .4], [466.2, .31, .13, .6]].forEach(([f, g, at, dur])=>[[1, 1, 1], [2.01, .4, .7], [3.02, .18, .45], [4.2, .1, .25]]
+    .forEach(([m, k, l])=>soundTone(f * m, dur * l, g * k, at)));
 }
 /* A streak goal: C E G C E. */
 function playMilestone(){

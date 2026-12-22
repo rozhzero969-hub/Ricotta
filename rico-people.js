@@ -669,10 +669,11 @@ document.addEventListener('click', e=>{
   if(v !== 'off') snSchedule(800);
 });
 
-/* ---------- Order links (2026-12-11) ----------
-   Rozh prepares an order and, instead of sending it to the suppliers, shares it as a link. Whoever opens
-   it (signed in, with the Order screen) gets it in their own basket: they can add, remove and change
-   amounts, then send it the usual way. A link works for 24 hours. */
+/* ---------- Order codes (2026-12-11; only as QR codes since 2026-12-22, qr-swap.js) ----------
+   Rozh prepares an order and, instead of sending it to the suppliers, shows or shares its QR code. Whoever
+   scans it (signed in, with the Order screen) gets it in their own basket: they can add, remove and change
+   amounts, then send it the usual way. A code works for 24 hours. The code holds ?order=, so a phone's own
+   camera opens it too, and links shared before the change keep working. */
 const OL_KEY = 'openOrderLink';
 const OL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const olState = {banner:null, busy:false};
@@ -700,9 +701,9 @@ function orderId(code){
 })();
 const olUntil = iso=>formatIraqDateTime(iso, {weekday:'short', hour:'numeric', minute:'2-digit'});
 
-/* The round link button next to Send. */
+/* The round QR button next to Send. */
 function renderOrderLinkButton(){
-  return `<button type="button" class="send-link-btn" id="shareOrderLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}" ${cartCount() === 0 ? 'disabled' : ''}>${ICON_LINK}</button>`;
+  return `<button type="button" class="send-link-btn" id="shareOrderLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}" ${cartCount() === 0 ? 'disabled' : ''}>${ICON_QR}</button>`;
 }
 /* The order being shared: the basket, or (on Send to suppliers) every supplier's lines. */
 function orderLinkLines(fromQueue){
@@ -713,93 +714,14 @@ function orderLinkLines(fromQueue){
   }
   return Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty)}));
 }
-async function shareOrderLink(btn, fromQueue = false){
-  const sender = state.account;
-  const lines = orderLinkLines(fromQueue);
-  if(!lines.length || !btn || btn.disabled) return;
-  if(appOffline()){ toast(t('olOffline'), 'warn'); return; }
-  let link = null;
-  await withBusy(btn, async ()=>{
-    const r = await api('order-links', {method:'POST', body:{lines}});
-    if(r.ok && r.data?.id && OL_ID.test(r.data.id)){ link = r.data; return; }
-    await showAlert(esc(t(r.data?.error === 'not_orderable' ? 'olNotOrderable' : r.status === 429 ? 'pmTooMany' : 'olMakeFailed')));
-  });
-  if(!link || sender !== state.account) return;
-  const url = new URL(location.pathname, location.origin);
-  url.searchParams.set('order', orderCode(link.id));
-  const href = url.href, text = t('olShareText')(accountLabel(state.account));
-  const n = link.lines.length;
-  const recipients = PERSON_IDS.filter(id=>id!==sender && link.recipients?.includes(id));
-  const message = ['*Ricotta Orders · '+t('olItems')(n)+'*',text,href].join('\n');
-  const whatsapp = (waOpensApp() ? 'whatsapp://send?text=' : 'https://wa.me/?text=') + encodeURIComponent(message);
-  showFormModal({
-    title:esc(t('olReadyTitle')),
-    bodyHtml:`<div class="ol-ready"><span class="ol-ready-ico" aria-hidden="true">${ICON_LINK}</span><div><b>${esc(t('olItems')(n))}</b><small>${esc(t('olWorksUntil')(olUntil(link.expiresAt)))}</small></div></div>
-      <div class="ol-url"><input type="text" readonly value="${esc(href)}" aria-label="${esc(t('olShare'))}" dir="ltr"><button type="button" class="btn btn-ghost ol-copy" id="olCopyBtn">${esc(t('olCopy'))}</button></div>
-      <a class="btn ol-wa" href="${esc(whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-      <p class="field-hint">${esc(t('olHint'))}</p>
-      ${recipients.length ? `<div class="ol-direct"><b>${esc(t('olDirect'))}</b>
-        ${recipients.map(id=>`<button type="button" class="btn btn-ghost" data-direct="${id}">${esc(t('olTo')(accountLabel(id)))}</button>`).join('')}
-      </div>` : ''}`,
-    okLabel:t('olShareBtn'),
-    cancelLabel:t('done'),
-    onSubmit:async ()=>{
-      if(!navigator.share){ return await olCopy(href) ? {keepOpen:true, message:t('olCopied')} : {error:t('saveFailed')}; }
-      try{ await navigator.share({title:t('olReadyTitle'), text, url:href}); return {}; }
-      catch(err){ return err?.name === 'AbortError' ? {keepOpen:true, message:''} : (await olCopy(href) ? {keepOpen:true, message:t('olCopied')} : {error:t('saveFailed')}); }
-    },
-  });
-  document.querySelectorAll('[data-direct]').forEach(button=>{
-    button.onclick = async ()=>{
-      if(button.disabled || button.dataset.sent || state.account!==sender) return;
-      button.disabled = true;
-      try{
-        const r = await api('order-requests',{method:'POST',body:{to:button.dataset.direct, lines}});
-        if(!r.ok){
-          button.disabled = false;
-          toast(t(r.data?.error==='cannot_order' ? 'olNoOrder' : 'saveFailed'),'warn');
-          return;
-        }
-        button.dataset.sent = 'true';
-        button.textContent = '✓ '+accountLabel(button.dataset.direct);
-        void orderRequestsLoad();
-      }catch{ button.disabled = false; toast(t('saveFailed'),'warn'); }
-    };
-  });
-  const copy = document.getElementById('olCopyBtn');
-  if(copy) copy.onclick = async ()=>{ if(await olCopy(href)){ copy.textContent = t('olCopiedShort'); setTimeout(()=>{ if(copy.isConnected) copy.textContent = t('olCopy'); }, 1600); } else toast(t('saveFailed'),'warn'); };
-  document.querySelector('.ol-url input')?.addEventListener('focus', e=>e.target.select());
-}
 async function olCopy(text){
   try{ await navigator.clipboard.writeText(text); return true; }
   catch{
-    const input = document.querySelector('.ol-url input');
-    if(!input) return false;
-    input.select();
-    try{ return document.execCommand('copy'); }catch{ return false; }
+    const input = document.createElement('textarea');
+    input.value = text; input.style.cssText = 'position:fixed;opacity:0';
+    (document.querySelector('.qs-foot') || document.body).appendChild(input); input.select();
+    try{ return document.execCommand('copy'); }catch{ return false; }finally{ input.remove(); }
   }
-}
-
-async function pasteOrderLink(){
-  let id;
-  const account = state.account;
-  await showFormModal({
-    title:esc(t('olOpen')), okLabel:t('olOpen'),
-    bodyHtml:`<div class="field"><label for="olPaste">${esc(t('olPaste'))}</label><input type="url" dir="ltr" id="olPaste" autocomplete="off"></div>`,
-    onSubmit:()=>{
-      if(olState.busy || appOffline() || !state.items?.length) return {error:t('olOffline')};
-      try{
-        const url = new URL(document.getElementById('olPaste').value.trim());
-        const value = orderId(url.searchParams.get('order'));
-        if(url.origin === location.origin && OL_ID.test(value)){
-          id = value.toLowerCase();
-          return {};
-        }
-      }catch{}
-      return {error:t('olInvalid')};
-    }
-  });
-  if(id && state.account===account && !olState.busy){ lset(OL_KEY,id); await orderLinkOpen(); }
 }
 
 /* Opens a link that was followed (after sign-in, once the items are in). */
@@ -852,10 +774,6 @@ function renderOrderLinkBanner(){
 }
 document.addEventListener('click', e=>{
   if(e.target.closest?.('#olBannerClose')){ olState.banner = null; if(state.account) lset('olBanner:' + state.account, null); document.querySelector('.ol-banner')?.remove(); return; }
-  const share = e.target.closest?.('#shareOrderLinkBtn');
-  if(share) shareOrderLink(share);
-  const queueShare = e.target.closest?.('#shareQueueLinkBtn');
-  if(queueShare) shareOrderLink(queueShare, true);
 });
 
 /* ---------- Profiles (2026-12-11) ----------
