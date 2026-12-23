@@ -65,7 +65,7 @@ const {PGlite}=require('@electric-sql/pglite'),{pgcrypto}=require('@electric-sql
  // Rico's order cards apply completely or not at all.
  const source=fs.readFileSync('assistant.js','utf8');
  const code=source.slice(source.indexOf('function ricoOrderAfter('),source.indexOf('function ricoApplyOrder('));
- const c={state:{cart:{a:2},items:[{id:'a',unit:'kg'},{id:'b',unit:'kg',available:false}]},roundQuantity:v=>Math.round(v*1000)/1000,validOrderQuantity:v=>Number.isFinite(v)&&v>=0&&v<=99999};
+ const c={lineUnit:i=>i?.unit,cartUnits:()=>({}),setLineUnit(){},UNITS:Symbol('units'),lineFormats:i=>i?.formats||[],state:{cart:{a:2},items:[{id:'a',unit:'kg'},{id:'b',unit:'kg',available:false}]},roundQuantity:v=>Math.round(v*1000)/1000,validOrderQuantity:v=>Number.isFinite(v)&&v>=0&&v<=99999};
  vm.createContext(c);vm.runInContext(code,c);
  assert.deepEqual({...c.ricoOrderAfter({mode:'add',lines:[{itemId:'a',qty:1.5}]})},{a:3.5});
  assert.deepEqual({...c.ricoOrderAfter({mode:'set',lines:[{itemId:'a',qty:0}]})},{},'setting 0 takes an item out');

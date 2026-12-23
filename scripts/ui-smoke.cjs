@@ -38,7 +38,7 @@ for(const lang of ['ku','ar']){
   for(const file of loaded) assert.ok(listed.includes(file),file+' is in APP_FILES (update-check.js)');
   // The Lab runs the same app scripts, in the same order, as the real page.
   const deferred=page=>[...page.matchAll(/<script defer src="([^"]+\.js)"><\/script>/g)].map(m=>m[1]);
-  assert.deepEqual(deferred(fs.readFileSync(path.join(root,'lab','page.html'),'utf8')).filter(f=>!f.startsWith('lab-')),deferred(html),'lab/page.html loads the same app scripts as index.html');
+  assert.deepEqual(deferred(fs.readFileSync(path.join(root,'lab','page.html'),'utf8')).filter(f=>!f.startsWith('lab-') && f !== 'supabase/functions/_shared/order-levels.js'),deferred(html),'lab/page.html loads the same app scripts as index.html');
 }
 
 const ALL_VIEWS=['order','assistant','manage','history','suppliers','itemsAdmin','units','record','admin','settings'];
@@ -148,7 +148,7 @@ const server=http.createServer((req,res)=>{
     await page.goto(url);await page.waitForSelector(loggedIn?'#orderResults':'.pin-boxes');await page.waitForSelector('#splash',{state:'detached'});
     return {ctx,page,calls,over,bump};
   }
-  const settle=page=>page.waitForFunction(()=>!document.querySelector('.content.gliding'),null,{timeout:4000});
+  const settle=page=>page.waitForFunction(()=>!document.querySelector('.content.gliding, .fly-under, .rico-mini[inert]'),null,{timeout:4000});
   async function openView(page,view){
     const destination=view==='itemsAdmin'?'manage':view;
     if(['suppliers','units'].includes(destination)){
@@ -162,8 +162,8 @@ const server=http.createServer((req,res)=>{
       await page.locator('[data-account-go="settings"]').click();
       await page.waitForSelector('.account-sheet',{state:'detached'});
     }else{
-      // On a computer Rico hides the app's tabs: his back arrow brings them back first.
-      if(await page.evaluate(()=>document.documentElement.classList.contains('rico-mode') && innerWidth>=960)){
+      // On a computer his own tab hides the app's tabs: his back arrow brings them back first.
+      if(await page.evaluate(()=>document.documentElement.classList.contains('rico-own') && innerWidth>=960)){
         if(await page.locator('.side-show').isVisible()) await page.locator('.side-show').click();
         await page.locator('[data-rico-leave]').click(); await settle(page);
         if(await page.evaluate(()=>state.view)===destination) return;
@@ -316,7 +316,7 @@ const server=http.createServer((req,res)=>{
       if(view==='settings') assert.equal(await page.locator('.bottomnav [aria-current="page"]').count(),0,'Settings is not a tab');
       else if(view==='assistant'){
         assert.equal(await page.locator('#ricoTopBtn').getAttribute('aria-current'),'page','Rico is current in the top bar');
-        assert.equal(await page.locator('.bottomnav [aria-current="page"]').count(),0,'Rico is not a tab');
+        assert.equal(await page.locator('.bottomnav [aria-current="page"]').getAttribute('data-view'),'assistant','and his own tab is lit in the usual sidebar');
       }
       else assert.equal(await page.locator('.bottomnav [aria-current="page"]').getAttribute('data-view'),['manage','itemsAdmin','suppliers','units'].includes(view)?'manage':view);
     }
@@ -488,7 +488,7 @@ const server=http.createServer((req,res)=>{
     const chatsBefore=calls.filter(c=>c.endpoint==='assistant/chat').length;
     await page.locator('#ricoChips .rico-chip').first().click();
     await page.locator('.modal-alert-title').waitFor();
-    assert.match(await page.locator('.modal-alert').textContent(),/Google Gemini or Groq/,'the permission names the AI services');
+    assert.match(await page.locator('.modal-alert').textContent(),/Groq as a backup[\s\S]*Google Gemini, only to be written down/,'the permission names the AI services');
     await page.locator('#modalCancelBtn').click();
     await page.waitForFunction(()=>!document.querySelector('#modalRoot .modal-overlay'));
     assert.equal(calls.filter(c=>c.endpoint==='assistant/chat').length,chatsBefore,'Not Now sends nothing to the AI');
@@ -528,7 +528,7 @@ const server=http.createServer((req,res)=>{
     await page.setViewportSize({width:390,height:844});await openView(page,'order');
     assert.deepEqual(await page.locator('.bottomnav > .navbtn[data-view]').evaluateAll(els=>els.map(el=>el.dataset.view)),['order','history','manage','record']);
     assert.equal(await page.locator('#navMoreBtn').count(),1);
-    assert.deepEqual(await page.locator('#navMore [data-view]').evaluateAll(els=>els.map(el=>el.dataset.view)),['admin'],'More has Admin');
+    assert.deepEqual(await page.locator('#navMore [data-view]').evaluateAll(els=>els.map(el=>el.dataset.view)),['assistant','admin'],'More has Rico and Admin');
     assert.equal(await page.locator('#ricoTopBtn').count(),1,'Rico is always in the top bar');
     assert.equal(await page.locator('#navEditTabs').count(),0);
     await page.evaluate(()=>{state.cart={};persistCartDraft();refreshOrderView();});
@@ -672,13 +672,13 @@ const server=http.createServer((req,res)=>{
     assert.equal(await y.page.locator('.bottomnav [data-view="admin"]').count(),0,'no Admin for Yunis');
     // Four screens or fewer: all are tabs, no More.
     const yunisTabs=()=>y.page.locator('.bottomnav > .navbtn[data-view]').evaluateAll(els=>els.map(el=>el.dataset.view));
-    assert.deepEqual(await yunisTabs(),['order','history','manage','record'],'Yunis has four tabs');
-    assert.equal(await y.page.locator('#navMoreBtn').count(),0,'with four screens there is no More');
+    assert.deepEqual(await yunisTabs(),['order','history','manage','record','assistant'],'Yunis has four tabs and Rico');
+    assert.equal(await y.page.locator('#navMoreBtn').count(),0,'one screen left over is a tab, not a More');
     // Rozha takes Record away: the next refresh drops the tab without signing in again.
     Object.assign(y.over,{views:['order','assistant','history','manage','suppliers','itemsAdmin','units','settings'],roles:['history','manage','catalog','assistant','send','exports','notify']});
     await y.page.evaluate(async()=>{ lastLoadAt=0; await refreshData(true); });
     await y.page.waitForFunction(()=>!document.querySelector('.bottomnav > .navbtn[data-view="record"]'));
-    assert.deepEqual(await yunisTabs(),['order','history','manage'],'a role change shows up without signing in again');
+    assert.deepEqual(await yunisTabs(),['order','history','manage','assistant'],'a role change shows up without signing in again');
     // And takes Send away: the Order screen says who sends instead of offering the button.
     Object.assign(y.over,{views:YUNIS_VIEWS.concat('settings'),roles:['history','manage','catalog','record','assistant','exports','notify']});
     await y.page.evaluate(async()=>{ lastLoadAt=0; await refreshData(true); });
@@ -717,8 +717,8 @@ const server=http.createServer((req,res)=>{
     await y.page.evaluate(()=>goView('settings')); await settle(y.page);
     await featureBox('showLastQty').click();
     assert.deepEqual(await y.page.evaluate(()=>[...document.querySelectorAll('[data-feature]')].map(i=>i.dataset.feature+':'+i.checked)),
-      ['swipe:true','showLastQty:false','compactRows:false','soundQty:true','soundSent:true','soundError:true','soundMilestone:true','soundUndo:true','simpleView:false','tables:false','kitchenMode:false'],'the defaults, in their sections (the chat Rico settings are in his tab)');
-    assert.deepEqual(await y.page.locator('.content .section-title').evaluateAll(els=>els.map(e=>e.textContent)),['Notifications','Ordering','Sounds','Look','Help','Privacy'],'settings are in sections (the chat Rico settings are in his tab)');
+      ['swipe:true','showLastQty:false','compactRows:false','soundQty:true','soundSent:true','soundError:true','soundMilestone:true','soundUndo:true','soundNotify:true','simpleView:false','tables:false','kitchenMode:false','motionBg:true','topStreak:true','topFx:true','topRico:true'],'the defaults, in their sections (the chat Rico settings are in his tab)');
+    assert.deepEqual(await y.page.locator('.content .section-title').evaluateAll(els=>els.map(e=>e.textContent)),['Notifications','Ordering','Sounds','Look','Top bar','Help','Privacy'],'settings are in sections (the chat Rico settings are in his tab)');
     assert.equal(await y.page.locator('#reminderEnabled,#reminderTime').count(),0,'no daily reminder');
     assert.equal(await y.page.locator('#settingsSignOut').count(),1,'Sign Out is at the end of Settings');
     assert.match(await y.page.locator('a.settings-link').getAttribute('href'),/^privacy\.html#en$/,'Settings links to the privacy policy');
@@ -741,9 +741,9 @@ const server=http.createServer((req,res)=>{
     assert.equal(await tp.locator('.keypad').isVisible(),true,'phones get the number pad');
     assert.equal(await tp.locator('.login-hint').isVisible(),false,'phones are not told to type');
     assert.equal(await tp.locator('#pinInput').isVisible(),false,'phones never open the keyboard');
-    // The kitchen table (look C, 2026-12-22) at the top with the wordmark; Directions sits in the footer.
-    assert.equal(await tp.locator('.login-hero .login-word').isVisible(),true,'the table shows the wordmark');
-    assert.equal(await tp.locator('.login-hero .lt-tl').isVisible(),true,'the table is set');
+    // The ring of light (2026-12-23) at the top with the logo inside it, above the sheet; Directions sits in the footer.
+    const logo=await tp.evaluate(()=>{const w=document.querySelector('#signSky .ss-word').getBoundingClientRect(),p=document.querySelector('.login-panel').getBoundingClientRect();return {off:Math.abs(w.left+w.right-innerWidth)/2,top:w.top,gap:p.top-w.bottom};});
+    assert.ok(logo.off<=1 && logo.top>0 && logo.gap>0,'the logo is in the middle, above the sign-in sheet '+JSON.stringify(logo));
     assert.equal(await tp.locator('.login-foot .map-directions').getAttribute('href'),'https://maps.apple/p/RvAJw2GV9jAvf_','Directions opens Ricotta in Apple Maps');
     assert.equal(await tp.locator('.pin-sep').count(),1,'the dash stays between the two groups of three');
     assert.equal(await tp.evaluate(()=>document.querySelector('meta[name="theme-color"]').content),await tp.evaluate(()=>document.documentElement.classList.contains('dark') ? '#000000' : '#F2F2F7'),'the status bar follows light or dark, never the green');
@@ -773,19 +773,20 @@ const server=http.createServer((req,res)=>{
     }
     await snapshot(tp,'phone-login.png');
     await touchLogin.ctx.close();
-    // A computer: the sign-in is a card on the table, with only the boxes. The PIN is typed and Esc clears it.
+    // A computer: the sign-in is a card beside the ring, with only the boxes. The PIN is typed and Esc clears it.
     const login=await context({loggedIn:false});
     assert.equal(await login.page.locator('.login-hint').isVisible(),true,'computers are told they can type the PIN');
     assert.equal(await login.page.locator('.keypad').isVisible(),false,'computers have no number pad');
-    const middle=await login.page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),p=r('.login-panel'),f=r('.login-foot');return {off:Math.abs(p.left+p.right-innerWidth)/2,foot:f.top-p.bottom};});
-    assert.ok(middle.off<=1 && middle.foot>0,'the card is in the middle of the table and the footer is under it '+JSON.stringify(middle));
+    // The ring opens in the middle first, then moves beside the card.
+    await login.page.waitForFunction(()=>document.querySelector('.login-panel').getBoundingClientRect().left>document.querySelector('#signSky .ss-word').getBoundingClientRect().right,null,{timeout:6000});
+    const beside=await login.page.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),w=r('#signSky .ss-word'),p=r('.login-panel'),f=r('.login-foot');return {gap:p.left-w.right,right:innerWidth-p.right,level:Math.abs(p.top+p.bottom-innerHeight+32)/2,foot:f.top-p.bottom};});
+    assert.ok(beside.gap>0 && beside.right>0 && beside.level<=1 && beside.foot>0,'the card is beside the logo and the footer is under it '+JSON.stringify(beside));
     assert.equal(await login.page.evaluate(()=>document.activeElement?.id),'pinInput','typing goes straight into the PIN');
     await login.page.keyboard.press('1');
     assert.equal(await login.page.locator('.pin-box.filled').count(),1,'a typed digit fills the first box');
     assert.equal(await login.page.locator('#pinInput').inputValue(),'','the hidden field keeps no digits');
     await login.page.keyboard.press('Escape');
     assert.equal(await login.page.locator('.pin-box.filled').count(),0,'Escape clears the PIN');
-    assert.equal(await login.page.locator('.login-hero .lt').evaluateAll(l=>l.filter(e=>e.getBoundingClientRect().width>200).length),4,'the four corners of the table are set');
     for(const lang of LANGS){
       await login.page.evaluate(lang=>setLang(lang),lang);
       for(const width of viewportWidths){
@@ -805,6 +806,7 @@ const server=http.createServer((req,res)=>{
     // Yunis signs in: welcome back, by name.
     await login.page.keyboard.type('358214');
     await login.page.waitForSelector('#welcome');
+    assert.equal(await login.page.locator('#signSky').count(),1,'the light of the sign-in stays behind Welcome back');
     assert.match(await login.page.locator('#welcome .sr-only').textContent(),/Welcome back, Yunis/,'welcome back says the name');
     assert.equal(await login.page.locator('.welcome-name').textContent(),'Yunis','the name is large on the welcome');
     await login.page.waitForSelector('#orderResults');

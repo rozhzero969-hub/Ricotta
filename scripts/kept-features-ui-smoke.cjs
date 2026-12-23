@@ -91,7 +91,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  // Rico in the top bar: his spark (no face); his order cards show before and after.
  assert.equal(await page.locator('#ricoTopBtn.rico-top-g > svg').count(),1);assert.equal(await page.locator('#ricoTopBtn svg').count(),1);
  await page.evaluate(()=>{state.cart={};rico.messages=[{role:'assistant',text:'Review these quantities.',proposals:[{id:'proposal',kind:'order',mode:'add',status:'pending',draftBefore:{},lines:[{itemId:'tom',qty:3}]}]}];});
- await page.locator('#ricoTopBtn').click();if(await page.locator('#ricoMini [data-rm-full]').count())await page.locator('#ricoMini [data-rm-full]').click();await page.waitForFunction(()=>document.getElementById('app').dataset.screen==='assistant');
+ await page.locator('#ricoTopBtn').click();if(await page.locator('#ricoMini [data-rm-full]').count())await page.locator('#ricoMini [data-rm-full]').click();await page.waitForFunction(()=>document.getElementById('app').dataset.screen==='assistant' && !document.querySelector('.rico-mini, .fly-under'));
  assert.equal(await page.locator('#ricoTopBtn.active').count(),1,'Rico lights up while his screen is open');
  await page.evaluate(()=>{state.cart={tom:2};});await page.locator('[data-rico-apply]').click();
  assert.equal(await page.evaluate(()=>state.cart.tom),2,'a changed order needs a fresh look first');

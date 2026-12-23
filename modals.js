@@ -642,44 +642,79 @@ function splitMorph(btn, text, icon = '<span class="am-spin"></span>'){
   return back;
 }
 
-/* Live number ticker (Rozh's video, 2026-12-21): when a number changes, only the digits that changed roll,
-   up when it grew and down when it fell, the right-most first, and the number flashes green or red once.
+/* Numbers that change (Rozh's videos, 2026-12-21 and 2026-12-23): each digit that changed turns like a small
+   drum, a little blurred, and settles with a bounce, the left-most first; up when the number grew and down
+   when it fell. The new number is the real text from the first moment (the old digit is only drawn), so the
+   number can be read, copied or changed again at any time. Money also flashes green or red once.
    A number seen for the first time counts in from zeros. Plain text again once it settles. */
 const TK_DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9]/;
 const tkZero = c=>c >= '\u06F0' ? '\u06F0' : c >= '\u0660' ? '\u0660' : '0';
 const tkValue = s=>parseFloat(String(s).replace(/[\u0660-\u0669]/g, c=>c.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, c=>c.charCodeAt(0) - 0x6F0).replace(/[^\d.-]/g, '')) || 0;
-function tickNumber(el, from, to, dir){
+function tickNumber(el, from, to, dir, flash = true){
   if(!el) return;
   to = String(to);
   if(from == null || !TK_DIGIT.test(String(from))) from = to.replace(/./g, c=>TK_DIGIT.test(c) ? tkZero(c) : c);
   from = String(from);
+  const now = performance.now(), quick = now - (el._tkAt || -1e9) < 140;   // a held + button: just the number
+  el._tkAt = now;
+  clearTimeout(el._tk);
   const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(from === to || still || !el.animate || !TK_DIGIT.test(to)){ el.textContent = to; return; }
+  if(from === to || still || quick || !el.animate || !TK_DIGIT.test(to)){ el.classList.remove('tk-on'); el.textContent = to; return; }
   const up = dir ? dir !== 'down' : tkValue(to) >= tkValue(from);
   const f = from.length >= to.length ? from.slice(-to.length) : from.padStart(to.length, ' ');
   el.textContent = '';
   el.classList.add('tk-on');
   const cols = [];
   [...to].forEach((c, i)=>{
-    const o = f[i];
-    if(o === c || !TK_DIGIT.test(c)){ const s = document.createElement('span'); s.textContent = c; el.appendChild(s); return; }
-    const col = document.createElement('span'); col.className = 'tk-c'; col.setAttribute('aria-hidden', 'true');
-    const strip = document.createElement('span'); strip.className = 'tk-s';
-    const a = TK_DIGIT.test(o || '') ? o : '';
-    for(const d of up ? [a || '\u00A0', c] : [c, a || '\u00A0']){ const x = document.createElement('span'); x.textContent = d; strip.appendChild(x); }
-    col.appendChild(strip); el.appendChild(col); cols.push(strip);
+    const s = document.createElement('span'), fresh = document.createElement('span');
+    if(f[i] === c || !TK_DIGIT.test(c)){ s.textContent = c; el.appendChild(s); return; }
+    s.className = 'tk-c'; fresh.className = 'tk-new'; fresh.textContent = c; s.appendChild(fresh);
+    let old = null;
+    if(TK_DIGIT.test(f[i] || '')){ old = document.createElement('i'); old.className = 'tk-old'; old.dataset.d = f[i]; old.setAttribute('aria-hidden', 'true'); s.appendChild(old); }
+    el.appendChild(s); cols.push([fresh, old]);
   });
-  const n = cols.length;
-  let end = 0;
-  cols.forEach((s, k)=>{
-    const delay = (n - 1 - k) * 45, dur = 620;
-    end = Math.max(end, delay + dur);
-    s.animate(up ? [{transform:'translateY(0)'}, {transform:'translateY(-50%)'}] : [{transform:'translateY(-50%)'}, {transform:'translateY(0)'}],
-      {duration:dur, delay, easing:'cubic-bezier(.2,1.25,.35,1)', fill:'both'});
+  const n = cols.length, gap = Math.min(48, 260 / n), k = up ? 1 : -1, dur = 560;
+  cols.forEach(([fresh, old], i)=>{
+    const delay = i * gap;
+    fresh.animate([
+      {transform:`translateY(${62 * k}%) rotateX(${-80 * k}deg) scale(.86)`, opacity:0, filter:'blur(4px)', easing:'cubic-bezier(.2,.75,.3,1)'},
+      {transform:`translateY(${-9 * k}%) rotateX(${12 * k}deg) scale(1.03)`, opacity:1, filter:'blur(0)', offset:.52, easing:'cubic-bezier(.4,0,.4,1)'},
+      {transform:`translateY(${2.5 * k}%) rotateX(${-3 * k}deg)`, opacity:1, filter:'blur(0)', offset:.77, easing:'cubic-bezier(.4,0,.4,1)'},
+      {transform:'none', opacity:1, filter:'blur(0)'}], {duration:dur, delay, fill:'both'});
+    old?.animate([{transform:'none', opacity:1, filter:'blur(0)'}, {transform:`translateY(${-62 * k}%) rotateX(${80 * k}deg) scale(.86)`, opacity:0, filter:'blur(4px)'}],
+      {duration:240, delay, easing:'cubic-bezier(.4,0,.8,.5)', fill:'both'});
   });
-  el.animate([{color:up ? '#1FA35C' : '#E5484D'}, {color:up ? '#1FA35C' : '#E5484D', offset:.55}, {}], {duration:end + 500, easing:'ease-out'});
-  clearTimeout(el._tk);
+  const end = (n - 1) * gap + dur;
+  // On the green cards the number is white, and a green or red flash could not be read there.
+  if(flash && !el.closest('.hero-card')) el.animate([{color:up ? '#1FA35C' : '#E5484D'}, {color:up ? '#1FA35C' : '#E5484D', offset:.55}, {}], {duration:end + 500, easing:'ease-out'});
   el._tk = setTimeout(()=>{ el.textContent = to; el.classList.remove('tk-on'); }, end + 60);
+}
+/* The amount in a box (− amount +): a box can't hold moving digits, so they are drawn exactly over it
+   while its own text waits, unseen. Typing, or the next press, takes them away at once. */
+function tickInput(input, from, to){
+  input._tkOver?.remove(); input._tkOver = null; input.classList.remove('tk-wait');
+  const box = input.parentElement, now = performance.now(), quick = now - (input._tkAt || -1e9) < 140;
+  input._tkAt = now;
+  if(!box || quick || reducedMotion() || !input.animate || !input.offsetWidth) return;
+  const over = document.createElement('span'), cs = getComputedStyle(input);
+  over.className = 'tk-over'; over.setAttribute('aria-hidden', 'true');
+  over.style.cssText = `left:${input.offsetLeft}px;top:${input.offsetTop}px;width:${input.offsetWidth}px;height:${input.offsetHeight}px;font:${cs.font};color:${cs.color}`;
+  over.innerHTML = '<span dir="ltr"></span>';
+  box.appendChild(over); input._tkOver = over; input.classList.add('tk-wait');
+  tickNumber(over.firstChild, String(from), String(to), Number(to) >= Number(from) ? 'up' : 'down', false);
+  const gone = ()=>{ if(input._tkOver === over){ input._tkOver = null; input.classList.remove('tk-wait'); } over.remove(); input.removeEventListener('input', gone); };
+  input.addEventListener('input', gone);
+  setTimeout(gone, 900);
+}
+/* A red badge (Rozh's video, 2026-12-23): it slides in on the diagonal and pops when its number grows. */
+const badgeSeen = {};
+function badgePop(el, key, n){
+  const was = badgeSeen[key] || 0;
+  badgeSeen[key] = n;
+  if(!el || !el.animate || n <= was || reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const x = isRtl() ? 9 : -9;
+  el.animate([{translate:`${x}px 9px`, scale:'.2', opacity:0, easing:'cubic-bezier(.2,.8,.3,1)'}, {translate:'1.5px -1.5px', scale:'1.22', opacity:1, offset:.5, easing:'cubic-bezier(.4,0,.4,1)'},
+    {translate:'0 0', scale:'.94', opacity:1, offset:.76, easing:'cubic-bezier(.4,0,.4,1)'}, {translate:'0 0', scale:'1', opacity:1}], {duration:520, fill:'backwards'});
 }
 /* Admin and other lists mark a changed number with data-roll-from; this rolls every one on the page. */
 function rollPending(){

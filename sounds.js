@@ -6,11 +6,12 @@
      signing in        a soft tap for each digit, two light notes for the right PIN, two dull bells for a wrong one
      a milestone       a short fanfare (rare on purpose)
      undo              the order chime falling back down
+     a notification    three round notes, like a small glass bell
    Each one can be turned on or off per device on the Settings. On
    iPhone they follow the silent switch like any app. Browsers only allow
    sound once the person has touched the page, so the audio is (re)started
    on every touch until it is running. */
-const SOUND_KEYS = {qty:'soundQty', sent:'soundSent', rico:'soundRico', error:'soundError', milestone:'soundMilestone', undo:'soundUndo'};
+const SOUND_KEYS = {qty:'soundQty', sent:'soundSent', rico:'soundRico', error:'soundError', milestone:'soundMilestone', undo:'soundUndo', notify:'soundNotify'};
 let soundCtx = null, soundOut = null, lastTick = 0;
 
 // They are account settings (features.js) and start on.
@@ -115,6 +116,17 @@ function playPinRight(){ soundTone(784, .3, .4); soundTone(1174.7, .5, .4, .11);
 function playPinWrong(){
   [[622.3, .28, 0, .4], [466.2, .31, .13, .6]].forEach(([f, g, at, dur])=>[[1, 1, 1], [2.01, .4, .7], [3.02, .18, .45], [4.2, .1, .25]]
     .forEach(([m, k, l])=>soundTone(f * m, dur * l, g * k, at)));
+}
+/* Something new for you (Rico wrote, a message from someone, a note): D, A, D, round and short. Several that
+   arrive together ring once. */
+let lastNotify = -1e9;
+function playNotify(){
+  if(!soundOn('notify') || performance.now() - lastNotify < 6000) return;
+  lastNotify = performance.now();
+  [[587.33, 0, .2], [880, .1, .2], [1174.66, .2, .24]].forEach(([f, at, g], i)=>{
+    const long = i === 2 ? .85 : .4;
+    soundTone(f, long, g, at); soundTone(f * 2, long * .5, g * .22, at); soundTone(f * 4.02, .09, g * .16, at);
+  });
 }
 /* A streak goal: C E G C E. */
 function playMilestone(){

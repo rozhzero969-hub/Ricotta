@@ -31,7 +31,7 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders } from "../_shared/security.ts";
-import { clock12, type PastOrder, type RoutineKind, type ScheduledWhatsAppReview, runRoutines } from "../_shared/routines.ts";
+import { clock12, type RoutineKind, type ScheduledWhatsAppReview, runRoutines } from "../_shared/routines.ts";
 import { sendOrderReview, whatsAppReviewReady } from "../_shared/whatsapp-review.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -321,12 +321,12 @@ async function scheduledWhatsAppReview(review: ScheduledWhatsAppReview): Promise
   const items = must(await sb.from("app_items").select("id,name,unit_id,available,note")
     .eq("supplier_id", review.supplierId).in("id", review.lines.map(l => l.itemId)), "review items") as any[];
   if (items.length !== review.lines.length || items.some(item => item.available === false || !item.unit_id)) return { status: "skipped" };
-  const units = must(await sb.from("app_units").select("id,en,ku,ar").in("id", [...new Set(items.map(i => String(i.unit_id)))]), "review units") as any[];
+  const units = must(await sb.from("app_units").select("id,en,ku,ar").in("id", [...new Set([...items.map(i => String(i.unit_id)), ...review.lines.map((l: any) => String(l.unitId ?? "")).filter(Boolean)])]), "review units") as any[];
   const byItem = new Map(items.map(i => [String(i.id), i])), byUnit = new Map(units.map(u => [String(u.id), String(u.en || u.ku || u.ar || "")]));
   const lines = review.lines.map(l => {
     const item = byItem.get(l.itemId);
     const note = typeof item?.note === "string" ? item.note.trim() : "";
-    return { ...l, name: String(item?.name ?? ""), unit: byUnit.get(String(item?.unit_id)) ?? "", ...(note ? { note } : {}) };
+    return { ...l, name: String(item?.name ?? ""), unit: byUnit.get(String((l as any).unitId ?? item?.unit_id)) ?? "", ...(note ? { note } : {}) };
   });
   if (lines.some(l => !l.name || !l.unit)) return { status: "skipped" };
 
@@ -353,20 +353,16 @@ async function routineTick() {
   return await runRoutines(sb, {
     now: erbilNow(),
     ...(whatsAppReviewReady() ? { whatsappReview: scheduledWhatsAppReview } : {}),
-    canUse: (account: string, kind: RoutineKind) => ACCOUNTS.includes(account) && has(account, "assistant") && (kind !== "prepare_order" || has(account, "history")),
-    history: async () => {
-      const since = new Date(Date.now() - 60 * 86400_000).toISOString();
-      const orders = must(await sb.from("app_orders").select("id,sent_at").eq("status", "sent").gte("sent_at", since)
-        .order("sent_at", { ascending: false }).limit(600), "orders") as any[];
-      const lines = await linesFor((orders ?? []).map((o: any) => o.id), "order_id,item_id,supplier_id,qty");
-      const byOrder = new Map<string, any[]>();
-      for (const l of lines) (byOrder.get(l.order_id) ?? byOrder.set(l.order_id, []).get(l.order_id)!).push(l);
-      const weekdayOf = (iso: string) => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso))}T12:00:00Z`).getUTCDay();
-      const past: PastOrder[] = (orders ?? []).map((o: any) => ({ weekday: weekdayOf(o.sent_at), lines: byOrder.get(o.id) ?? [] }));
-      const items = await readAll(() => sb.from("app_items").select("id,available").order("id"));
-      const sups = await readAll(() => sb.from("app_suppliers").select("id,name").order("id"));
-      return { orders: past, available: new Set(items.filter((i: any) => i.available !== false).map((i: any) => String(i.id))),
-        suppliers: new Map(sups.map((x: any) => [String(x.id), String(x.name ?? "")])) };
+    canUse: (account: string, kind: RoutineKind) => ACCOUNTS.includes(account) && has(account, "assistant") && (kind !== "prepare_order" || account !== "ahmad" || has(account, "order")),
+    prepare: async (ids: string[]) => {
+      const url = Deno.env.get("SUPABASE_URL"), anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+      const [res, sups] = await Promise.all([fetch(`${url}/functions/v1/api/order-levels/prepare`, {
+        method: "POST", signal: AbortSignal.timeout(25_000),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${anon}`, apikey: anon, "x-cron-secret": CRON_SECRET },
+        body: JSON.stringify({ supplierIds: ids }),
+      }), readAll(() => sb.from("app_suppliers").select("id,name").order("id"))]);
+      if (!res.ok) throw new Error("prepare_unavailable");
+      return { suppliers: new Map(sups.map((x: any) => [String(x.id), String(x.name ?? "")])), orders: (await res.json()).suppliers };
     },
     notify: (account, words, tag) => sendReminder((lang) => ({
       title: RICO[lang], body: lang === "ku" ? words.ku : lang === "ar" ? words.ar : words.en,
@@ -694,6 +690,15 @@ Deno.serve(async (req) => {
         return json(await sendReminder((lang) => ({
           title: L(lang, "Low stock", "کاڵا کەمە", "مخزون منخفض"), body: w.pick(lang), kind: "low-stock", tag: `ricotta-low-stock-${Date.now()}`,
         }), new Set(["rozha", "yunis"])));
+      }
+      case "prices": {
+        // Prices that went up on new receipts (api price-watch.ts): Rozh and whoever does receipts.
+        const w = written(body);
+        const people = Array.isArray(body.accounts) ? body.accounts.filter((a: unknown) => typeof a === "string" && ACCOUNTS.includes(a)) : [];
+        if (!w.any || !people.length) return json({ error: "empty message" }, 400);
+        return json(await sendReminder((lang) => ({
+          title: L(lang, "Prices", "نرخەکان", "الأسعار"), body: w.pick(lang), kind: "prices", view: "stock", tag: `ricotta-prices-${Date.now()}`,
+        }), new Set(people)));
       }
       case "recipe": {
         // Recipe alerts (api recipe-alerts.ts): Ahmad's signed-in phones, opening Recipes.

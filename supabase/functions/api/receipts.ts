@@ -38,6 +38,7 @@ import "../_shared/receipts.js";
 import { claimTransfer, transferHelperRoute, tview } from "./transfers.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
 import { checkLowStock } from "./low-stock.ts";
+import { checkLevels } from "./order-levels.ts";
 import { pricesHelperRoute, takePrices } from "./rr-prices.ts";
 import { keep } from "./kept.ts";
 import { readyToApprove, sendPhotos, uploadPhoto } from "./photo-sets.ts";
@@ -209,12 +210,15 @@ export function catalogChanges(prev: any, next: any) {
   };
 }
 /* Only these draft fields, in these shapes, are kept. */
+/* When a line was added on the phone, so a draft filled several times a day shows it. */
+export const lineTime = (l: any) => (typeof l?.at === "string" && /^\d{4}-\d\d-\d\dT[\d:.]{5,12}Z$/.test(l.at) ? { at: l.at } : {});
 function cleanDraft(b: any) {
   const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, R.MAX_LINES).map((l: any) => ({
     item: t(l?.item, 200), unit: t(l?.unit, 80),
     qty: typeof l?.qty === "number" && Number.isFinite(l.qty) ? l.qty : null,
     cost: typeof l?.cost === "number" && Number.isFinite(l.cost) ? l.cost : null,
     ...(typeof l?.stableCost === "number" && l.stableCost === l.cost ? {stableCost:l.cost} : {}),
+    ...lineTime(l),
   }));
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   return {
@@ -440,7 +444,7 @@ export async function receiptsRoute(ctx: Ctx, M: string, path: string, b: any): 
       let cur = r;
       for (let attempt = 0; attempt < 3; attempt++) {
         if (cur && (cur.status !== "draft" || cur.created_by !== ctx.account)) return fail("not_a_draft", 409);
-        const q = cur ? rr(db, "receipts").update({ ...row, version: cur.version + 1 }).eq("id", id).eq("version", cur.version) : rr(db, "receipts").insert({ ...row, status: "draft" });
+        const q = cur ? rr(db, "receipts").update({ ...row, version: cur.version + 1 }).eq("id", id).eq("version", cur.version) : rr(db, "receipts").insert({ ...row, status: "draft", ...(b.phone === true ? { source: "phone" } : {}) });
         const { data: saved, error: e2 } = await q.select("*").maybeSingle();
         if (saved) return json(view(saved));
         if (e2 && e2.code !== "23505") return fail("save_failed", 503);
@@ -514,7 +518,7 @@ export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok
   // Done after the answer, so Rico never waits for it.
   // The recipes using that stock may change too (recipe-alerts.ts: Ahmad hears once per change).
   if (titems.length) {
-    const low = checkLowStock(db).then(() => checkRecipeAlerts(db));
+    const low = checkLowStock(db).then(() => checkLevels(db)).then(() => checkRecipeAlerts(db));
     if ((globalThis as any).EdgeRuntime?.waitUntil) (globalThis as any).EdgeRuntime.waitUntil(low); else low.catch(() => {});
   }
   // The read for Check now: what changed is kept for the button's answer.

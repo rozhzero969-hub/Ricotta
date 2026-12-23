@@ -202,7 +202,8 @@ function handlePushIntent(kind, supplierId, view){
     }
   }
   // Items at or below their low stock level: the Order screen, where they show yellow.
-  else if(kind === 'low-stock'){ if(state.view === 'order') render(); else goView('order'); }
+  else if(kind === 'prices'){ if(!canOpen('stock')) return; stk.tab = 'prices'; if(state.view === 'stock') render(); else goView('stock'); }
+  else if(kind === 'low-stock'){ if(canOpen('levels') && state.items.some(i=>i.level?.low)){ if(state.view === 'levels') render(); else goView('levels'); } else if(state.view === 'order') render(); else goView('order'); }
   else if(kind === 'minibar'){ if(!canOpen('minibar')) return; if(state.view === 'minibar') render(); else goView('minibar'); }
   else if(kind === 'recipe'){ if(!canOpen('recipes')) return; if(typeof recipeLoad === 'function') recipeLoad(); if(state.view !== 'recipes') goView('recipes'); }
   else if(kind === 'reminder' || kind === 'supplier'){
@@ -211,7 +212,7 @@ function handlePushIntent(kind, supplierId, view){
   }
 }
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.addEventListener('message', e => handlePushIntent(e.data && e.data.kind, e.data && e.data.supplierId, e.data && e.data.view));
+  navigator.serviceWorker.addEventListener('message', e => e.data?.kind === 'sound' ? playNotify() : handlePushIntent(e.data && e.data.kind, e.data && e.data.supplierId, e.data && e.data.view));
 }
 /* App launched by tapping a notification while it was closed: sw.js opens
    ./?n=<kind>&s=<supplierId>&v=<view>. */

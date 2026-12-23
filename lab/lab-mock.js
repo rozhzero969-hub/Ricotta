@@ -8,12 +8,12 @@
   const LS = 'ricottaOrders:';
   const DB_KEY = 'ricottaLab:db';
   /* The same roles and screens as the server (supabase/functions/api/index.ts). */
-  const ROLES = ['history','manage','catalog','record','assistant','send','exports','notify','receipts','transfers'];
-  const DEFAULT_ROLES = ROLES.filter(r=>r !== 'receipts' && r !== 'transfers');
+  const ROLES = ['history','manage','catalog','record','assistant','send','exports','notify','receipts','transfers','waste'];
+  const DEFAULT_ROLES = ROLES.filter(r=>!['receipts','transfers','waste'].includes(r));
   const rolesOf = account => account === 'rozha' ? [...ROLES] : account === 'ahmad' ? ROLES.filter(r=>(db.roles?.ahmad || []).includes(r)) : Array.isArray(db.roles?.yunis) ? ROLES.filter(r=>db.roles.yunis.includes(r)) : [...DEFAULT_ROLES];
   const can = (account, role) => account === 'rozha' || (rolesOf(account).includes(role) && (role !== 'catalog' || rolesOf(account).includes('manage')));
   const viewsFor = a => [...(a === 'ahmad' ? [] : ['order']), ...(a !== 'yunis' ? ['recipes'] : []), ...(can(a,'assistant') ? ['assistant'] : []), ...(can(a,'history') ? ['history'] : []),
-    ...(can(a,'manage') ? ['manage','suppliers','itemsAdmin','units'] : []), ...(can(a,'receipts') ? ['receipts'] : []), ...(can(a,'transfers') ? ['transfers'] : []), ...(can(a,'transfers') || can(a,'receipts') ? ['stock'] : []), ...(can(a,'record') ? ['record'] : []), ...(a === 'rozha' ? ['admin'] : []), 'settings'];
+    ...(can(a,'manage') ? ['manage','suppliers','itemsAdmin','units'] : []), ...(can(a,'manage') || a !== 'ahmad' ? ['levels'] : []), ...(can(a,'receipts') ? ['receipts'] : []), ...(can(a,'transfers') ? ['transfers'] : []), ...(can(a,'transfers') || can(a,'receipts') ? ['stock'] : []), ...(can(a,'waste') ? ['waste','meals'] : []), ...(can(a,'record') ? ['record'] : []), ...(a === 'rozha' ? ['admin'] : []), 'settings'];
   const NAMES = {rozha:{en:'Rozh',ku:'ڕۆژ',ar:'روژ'}, yunis:{en:'Yunis',ku:'یونس',ar:'يونس'}, ahmad:{en:'Ahmad',ku:'ئەحمەد',ar:'أحمد'}};
 
   const lsGet = k => { try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(_){ return null; } };
@@ -26,6 +26,8 @@
   };
   const atBaghdad = (y, m, d, h, mi) => new Date(Date.UTC(y, m-1, d, h-3, mi)).toISOString();
 
+  /* The formats of a sample item: bought in its own unit, except cream and eggs (bought in cartons, counted in pieces). */
+  const labFmt = i=>['it-cream','it-eggs'].includes(i?.id) ? {buy:'carton', count:i.unit === 'carton' ? 'piece' : i.unit, n:12} : {buy:i?.unit, count:i?.unit, n:1};
   /* ---- Sample data ---- */
   function seed(){
     const now = bag(new Date());
@@ -473,7 +475,8 @@
     const r = db.streak, today = todayKey(), last = r.last_day, gap = last ? diff(today, last) : 99;
     const alive = r.count > 0 && gap <= 1;
     const recoverable = !alive && r.count > 0 && gap <= 8 ? r.count : r.lost_count > 0 && r.lost_day && diff(today, r.lost_day) <= 7 ? r.lost_count : 0;
-    return {count:alive ? r.count : 0, best:r.best, lit:alive && gap === 0, alive, recoverable, lastDay:last};
+    return {count:alive ? r.count : 0, best:r.best, lit:alive && gap === 0, alive, recoverable, lastDay:last, lost:r.lost_count > 0 && r.lost_day ? {count:r.lost_count, day:r.lost_day} : null,
+      until:!recoverable ? null : !alive && r.count > 0 && gap <= 8 ? addDays(last, 8) : addDays(r.lost_day, 7)};
   }
   function streakHit(day){
     const r = db.streak;
@@ -534,7 +537,7 @@
       const me = account;
       return json({
         account:me, name:NAMES[me].en, views:viewsFor(me), roles:rolesOf(me),
-        suppliers:db.suppliers, items:db.items.map(i=>withLabStock({...i, createdAt:i.createdAt || '2026-08-01T09:00:00.000Z', lastOrderedAt:history().filter(o=>o.entries.some(e=>e.items.some(x=>x.itemId === i.id))).map(o=>o.date).sort().pop() || null})), units:db.units,
+        suppliers:db.suppliers, items:db.items.map(i=>withLabStock({...i, ...(labFmt(i).n > 1 ? {formats:[labFmt(i).buy, labFmt(i).count]} : {}), createdAt:i.createdAt || '2026-08-01T09:00:00.000Z', lastOrderedAt:history().filter(o=>o.entries.some(e=>e.items.some(x=>x.itemId === i.id))).map(o=>o.date).sort().pop() || null})), units:db.units,
         history:db.history, historyMonth:monthStartIso().slice(0,7), settings:(db.settings ||= {})[me] || {}, devices:devices(me),
         activity:can(me,'record') ? db.activity : [], inbox:can(me,'assistant') ? db.inbox.slice(-20) : [],
         pins:db.pins[me] || [], streak:streakView(), weather:db.weather,
@@ -701,6 +704,19 @@
       if(db.labCheckItem) items.push({name:'Lab Check Item - کاڵای تاقیکردنەوە', base:'دانە', count:null, buy:null, main:6, inMain:true, lastBought:null, lastMoved:null});
       return json({at:Date.now() - (LAB_STALE() ? 42 : 0) * 60000, zone:'Main Storage', items, helper:labHelper()});
     }
+    // Speaking to Rico: the Lab hears the same sentence every time.
+    if(path === 'assistant/voice' && method === 'POST'){ await new Promise(r=>setTimeout(r, 900)); return typeof body.audio === 'string' && body.audio.startsWith('UklGR') ? json({text:'How many lemons do we have in Main Storage?', heard:'en'}) : fail('invalid_audio'); }
+    // Waste and staff meals: kept in this browser only.
+    if(path === 'kitchen-log' || path.startsWith('kitchen-log/')){
+      if(!can(account, 'waste')) return fail('forbidden', 403);
+      const dayOf = d=>new Date(d).toLocaleDateString('en-CA', {timeZone:'Asia/Baghdad'});
+      const day = dayOf(Date.now());
+      db.kitchen ||= [{id:'11111111-1111-4111-8111-111111111111', kind:'waste', by:'rozha', at:new Date(Date.now() - 86400e3).toISOString(), day:dayOf(Date.now() - 86400e3), item:'Lemon - لیمۆ', qty:1.5, unit:'کیلۆ', zone:'Minibar', reason:'bad', cost:3000, photo:null, state:'waiting'}];
+      if(method === 'GET') return json({today:day, rows:db.kitchen, at:'lab', zones:['Main Storage','Breakfast','Appetizers','Minibar','Kentucky','Kebab','Pizza','Bakery','Teahouse'],
+        items:[{name:'Aleppo Pepper - پول بیبەر', base:'غرام', count:{name:'کیلۆ', factor:1000}, buy:{name:'فەردە', factor:25000}, zones:['Main Storage']}, {name:'White Toast - توست أبيض', base:'دانە', count:{name:'سیت', factor:25}, buy:{name:'کارتۆن', factor:250}, zones:['Main Storage','Appetizers']}, {name:'Lemon - لیمۆ', base:'غرام', count:{name:'کیلۆ', factor:1000}, buy:null, zones:['Main Storage','Minibar']}, {name:'Faheta Bread - صمونی فاهیتا', base:'دانە', count:{name:'دانە', factor:1}, buy:null, zones:['Main Storage']}]});
+      if(method === 'POST'){ const r = {id:body.id, kind:body.kind, by:account, at:body.at, day, item:body.item, qty:body.qty, unit:body.unit, zone:body.zone, reason:body.reason || null, cost:Math.round(body.qty * 900), photo:body.photo ? 'data:image/jpeg;base64,' + body.photo : null, state:'waiting'}; db.kitchen.unshift(r); save(); return json(r); }
+      if(method === 'DELETE'){ db.kitchen = db.kitchen.filter(r=>r.id !== path.slice(12)); save(); return ok(); }
+    }
     // Transfers: the stock Rico reads, and a Rico who fills a transfer in two seconds and moves it once approved.
     if(path === 'transfers' || path.startsWith('transfers/')){
       if(!can(account, 'transfers')) return fail('forbidden', 403);
@@ -717,7 +733,7 @@
       let r = list.find(x=>x.id === m[1]);
       if(method === 'PUT' && !m[2]){
         if(r && r.status !== 'draft') return fail('not_a_draft', 409);
-        if(!r){ r = {id:m[1], by:account, source:'app', status:'draft', warnings:[], log:[], photos:[], version:0, createdAt:now()}; list.unshift(r); }
+        if(!r){ r = {id:m[1], by:account, source:body.phone ? 'phone' : 'app', status:'draft', warnings:[], log:[], photos:[], version:0, createdAt:now()}; list.unshift(r); }
         Object.assign(r, {from:body.from, to:body.to, yesterday:!!body.yesterday, lines:body.lines || [], version:r.version + 1, updatedAt:now()});
         save(); return json(r);
       }
@@ -772,11 +788,13 @@
         {id:1, at:new Date(t0 - 130e3).toISOString(), kind:'command', status:'practice', by:'rozha'}]}); }
       if(method === 'POST' && path === 'receipts-settings/rico'){ const h = db.rr.helper; if(body.action === 'stop'){ h.online = false; h.mode = null; h.launcher.result = 'Rico is off.'; } else { h.online = true; h.mode = body.action; h.launcher.result = (body.action === 'practice' ? 'Rico (practice mode, nothing is saved)' : 'Rico') + ' is on: signed in to Ricotta Restaurant and read 7 items, 8 suppliers and 6 zones.'; } save(); return json(h); }
       if(method === 'PUT' && path === 'receipts-settings'){ if(account !== 'rozha') return fail('forbidden', 403); if(typeof body.stopped === 'boolean') db.rr.helper.stopped = body.stopped; if(body.limits) Object.assign(db.rr.helper.limits, body.limits); if(Array.isArray(body.stableSuppliers)) db.rr.helper.stableSuppliers = body.stableSuppliers; save(); return json(db.rr.helper); }
+      const pp = path.match(/^receipts\/([0-9a-f-]{36})\/paper$/), pr = pp && list.find(x=>x.id === pp[1]);
+      if(pr && method === 'POST'){ Object.assign(pr, {paper:body.photo ? 'data:image/jpeg;base64,' + body.photo : pr.paper, paperAt:now(), version:pr.version + 1}); save(); return json(pr); }
       const m = path.match(/^receipts\/([0-9a-f-]{36})(?:\/(send|approve|cancel|photos))?$/); if(!m) return fail('not_found', 404);
       let r = list.find(x=>x.id === m[1]);
       if(method === 'PUT' && !m[2]){
         if(r && r.status !== 'draft') return fail('not_a_draft', 409);
-        if(!r){ r = {id:m[1], by:account, source:'app', status:'draft', warnings:[], log:[], photos:[], finance:null, total:null, version:0, createdAt:now()}; list.unshift(r); }
+        if(!r){ r = {id:m[1], by:account, source:body.phone ? 'phone' : 'app', status:'draft', warnings:[], log:[], photos:[], finance:null, total:null, version:0, createdAt:now()}; list.unshift(r); }
         Object.assign(r, {supplier:body.supplier, invoice:body.invoice, zone:body.zone || 'Main Storage', currency:body.currency === 'USD' ? 'USD' : 'IQD', rate:body.rate ?? null, delivery:body.delivery ?? null, lines:body.lines || [], version:r.version + 1, updatedAt:now()});
         save(); return json(r);
       }
@@ -849,11 +867,14 @@
     if(path === 'orders/read-list' && method === 'POST') return json({rows:db.items.slice(0, 4).map((i, n)=>({said:i.name, qty:n + 2, itemId:i.id, sure:true})).concat({said:'Something unclear', qty:1, itemId:null, sure:false})});
     if(path === 'draft' && (method === 'GET' || method === 'PUT')){
       db.drafts ||= {};
-      const draft=db.drafts[account] ||= {cart:{},revision:0};
+      const draft=db.drafts[account] ||= {cart:{},units:{},revision:0};
+      draft.units ||= {};
       if(method === 'PUT'){
         const conflicts=(body.changes || []).filter(c=>(draft.cart[c.itemId]||0)!==c.before && (draft.cart[c.itemId]||0)!==c.after).map(c=>c.itemId);
         if(conflicts.length) return json({...draft,conflicts},409);
         for(const c of body.changes || []){if(c.after) draft.cart[c.itemId]=c.after; else delete draft.cart[c.itemId];}
+        for(const [id,u] of Object.entries(body.units || {})){if(u) draft.units[id]=u; else delete draft.units[id];}
+        for(const id of Object.keys(draft.units)) if(!draft.cart[id]) delete draft.units[id];
         draft.revision++; save();
       }
       return json({...draft,conflicts:[]});
@@ -1156,10 +1177,48 @@
       g.fill();
       return json({type:'image/jpeg', data:c.toDataURL('image/jpeg', .8).split(',')[1]});
     }
+    if(path === 'order-levels' || path.startsWith('order-levels/')){
+      if(!can(account, 'order') && !can(account, 'manage')) return fail('forbidden', 403);
+      const OL = globalThis.RicottaOrderLevels, today = new Date().toISOString().slice(0, 10);
+      db.levels ||= {rows:[['it-mozz',4,6],['it-ric',2,5],['it-cream',3,8],['it-eggs',2,4],['it-tom',10,20],['it-basil',4,10]].map(([item_id,warn,keep])=>({item_id,warn,keep,zone:item_id === 'it-cream' ? 'Minibar' : 'Main Storage',pack:null,unit_id:labFmt(db.items.find(i=>i.id === item_id)).buy,out_days:item_id === 'it-ric' ? [today, new Date(Date.now()-5*86400000).toISOString().slice(0,10)] : []})), busy:[], min:{}};
+      const D = db.levels, linked = db.items.filter(i=>i.kind !== 'expense' && !['it-dough'].includes(i.id));
+      const T = new Map(linked.map((i, k)=>{ const f = labFmt(i), u = id=>db.units.find(x=>x.id === id)?.en; return [i.name, {name:i.name, base:u(f.count), buy:{name:u(f.buy), factor:f.n}, count:{name:u(f.count), factor:1}, stock:{'Main Storage':(({'it-mozz':2,'it-ric':3,'it-tom':14,'it-basil':3,'it-eggs':1.5})[i.id] ?? k % 7) * f.n, Minibar:i.id === 'it-cream' ? 2 * f.n : 0}}]; }));
+      const board = ()=>{
+        const items = linked.map(i=>({id:i.id, name:i.name, unit_id:i.unit, supplier_id:i.supplierId, stock_items:[i.name]}));
+        const b = OL.board({items, units:db.units, titems:T, levels:D.rows, busy:D.busy.map(d=>({id:d.id, name:d.name, from_day:d.from, to_day:d.to, percent:d.percent})), way:new Map([['it-basil', {base:4 * labFmt(db.items.find(i=>i.id === 'it-basil')).n, since:today}]]), minimums:new Map(Object.entries({'sup-veg':{amount:60000, from:'deliveries'}, ...D.min})), price:n=>({}, 9000 / T.get(n).buy.factor), stockAt:new Date(Date.now() - (LAB_STALE() ? 90 : 4) * 60000).toISOString(), now:Date.now(), today, sentToday:new Set()});
+        const row = new Map(b.rows.map(r=>[r.itemId, r]));
+        return json({at:b.stockAt, stale:b.stale, busy:b.busy, days:D.busy, canEdit:can(account, 'catalog'), zones:['Main Storage','Appetizers','Minibar','Kentucky','Pizza','Bakery'], today, orders:b.orders,
+          minimums:{'sup-veg':{amount:60000, from:'deliveries'}, ...D.min}, unlinked:db.items.filter(i=>i.id === 'it-dough').map(i=>({itemId:i.id, name:i.name, supplierId:i.supplierId})),
+          rows:items.map(i=>{ const l = D.rows.find(x=>x.item_id === i.id), f = OL.orderFormat(i, T.get(i.name), db.units), s = T.get(i.name).stock; return {itemId:i.id, name:i.name, supplierId:i.supplier_id, unitId:f.unitId, unit:f.name, factor:f.factor, base:T.get(i.name).base, zones:Object.fromEntries(Object.entries(s).filter(([, q])=>q > 0).map(([z, q])=>[z, q / f.factor])), zone:l?.zone || OL.bestZone([T.get(i.name)]), way:0, state:null, ...(l ? {level:{warn:l.warn, keep:l.keep, pack:l.pack, hint:OL.raise(l, today)}} : {}), ...(row.get(i.id) || {})}; })});
+      };
+      if(method === 'GET') return board();
+      if(!can(account, 'catalog')) return fail('forbidden', 403);
+      let m = path.match(/^order-levels\/item\/([^/]+)(\/hint-off)?$/);
+      if(m){
+        const id = decodeURIComponent(m[1]), was = D.rows.find(l=>l.item_id === id);
+        if(m[2]){ was.out_days = []; save(); return board(); }
+        D.rows = D.rows.filter(l=>l.item_id !== id);
+        if(method === 'PUT'){ const l = OL.clean(body.warn, body.keep) || OL.clean(body); if(!l) return fail('invalid_level', 422); D.rows.push({item_id:id, ...l, zone:body.zone, pack:body.pack || null, unit_id:labFmt(db.items.find(i=>i.id === id)).buy, out_days:[]}); }
+        save(); return board();
+      }
+      if(path === 'order-levels/busy'){ D.busy.push({id:crypto.randomUUID(), ...body}); save(); return board(); }
+      if((m = path.match(/^order-levels\/busy\/(.+)$/))){ D.busy = D.busy.filter(d=>d.id !== m[1]); save(); return board(); }
+      if((m = path.match(/^order-levels\/minimum\/(.+)$/))){ const id = decodeURIComponent(m[1]); if(body.amount === null) delete D.min[id]; else D.min[id] = {amount:body.amount, from:'rozh'}; save(); return board(); }
+    }
+    if(method === 'GET' && path === 'price-watch'){
+      if(!can(account, 'receipts')) return fail('forbidden', 403);
+      const day = n=>new Date(Date.now() - n * 86400000).toISOString().slice(0, 10), pts = (...v)=>v.map((p, k)=>[day((v.length - k) * 9), p]);
+      return json({prices:[
+        {item:'Fresh Cream - کرێمی تازە', names:['Cooking cream'], unit:'کارتۆن', price:48000, was:41000, change:17.1, day:day(1), supplier:'Zakho Dairy', points:pts(40000, 41000, 41000, 48000), cheaper:{supplier:'Erbil Market', price:43000, day:day(9), less:10.4}},
+        {item:'Tomato - تەماتە', names:['Tomatoes'], unit:'کیلۆ', price:1500, was:1250, change:20, day:day(0), supplier:'Erbil Veg Market', points:pts(1000, 1250, 1100, 1250, 1500), cheaper:null},
+        {item:'White Toast - توست أبيض', names:[], unit:'سیت', price:3000, was:3250, change:-7.7, day:day(4), supplier:'Ankawa Bakery', points:pts(3250, 3250, 3000), cheaper:null},
+        {item:'Lemon - لیمۆ', names:['Lemons'], unit:'کیلۆ', price:2250, was:null, change:null, day:day(12), supplier:'Erbil Veg Market', points:pts(2250), cheaper:null}],
+        suppliers:[{supplierId:'sup-dairy', name:'Zakho Dairy', deliveries:18, spent:2450000, onTime:94, complete:97, steady:81, score:91},{supplierId:'sup-veg', name:'Erbil Veg Market', deliveries:31, spent:3120000, onTime:100, complete:88, steady:62, score:83},{supplierId:'sup-bakery', name:'Ankawa Bakery', deliveries:2, spent:180000, onTime:null, complete:null, steady:null, score:null}]});
+    }
     if(method === 'POST' && path === 'assistant/transcribe') return fail('transcribe_unavailable', 503);
     if(method === 'GET' && path === 'assistant/suggestion'){
       const pick = ids => ids.map(([id, qty])=>{ const it = db.items.find(x=>x.id===id); return it && {itemId:it.id, name:it.name, unitId:it.unit, qty}; }).filter(Boolean);
-      return json({suggestion:{supplierId:'sup-dairy', supplier:'Zakho Dairy', due:false, reminder:'10:00', basis:'recent', weekday:new Date().getDay(),
+      return json({suggestion:{supplierId:'sup-dairy', supplier:'Zakho Dairy', due:false, reminder:'10:00', from:'levels',
         lines:pick([['it-mozz',4],['it-ric',2],['it-cream',1],['it-eggs',3]]), others:['Erbil Veg Market','Ankawa Bakery']}});
     }
     // People, screen notes, order requests, phone and connections (2026-12-10).

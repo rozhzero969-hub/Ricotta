@@ -36,11 +36,11 @@ function attachSwipeUsual(root){
       if(dx < 70) return;
       const id = row.dataset.itemId, usual = usualAmount(id);
       if(!usual){ toast(t('swipeNoUsual')); return; }
-      if(state.cart[id] === usual) return;
-      const before = state.cart[id] || 0;
-      state.cart[id] = usual;
+      if(state.cart[id] === usual && !cartUnits()[id]) return;
+      const before = state.cart[id] || 0, unit = cartUnits()[id];
+      state.cart[id] = usual; setLineUnit(id, null);
       persistCartDraft(); refreshOrderView(id);
-      toast(t('swipeAdded')(usual, unitLabel(state.items.find(i=>i.id === id)?.unit)), 'ok', {undo:()=>{ if(before) state.cart[id] = before; else delete state.cart[id]; persistCartDraft(); refreshOrderView(id); }});
+      toast(t('swipeAdded')(usual, unitLabel(state.items.find(i=>i.id === id)?.unit)), 'ok', {undo:()=>{ if(before){ state.cart[id] = before; setLineUnit(id, unit); } else delete state.cart[id]; persistCartDraft(); refreshOrderView(id); }});
     };
     row.addEventListener('pointerup', end, {passive:true});
     row.addEventListener('pointercancel', ()=>{ start = null; row.style.transform = ''; }, {passive:true});

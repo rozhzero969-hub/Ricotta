@@ -213,8 +213,8 @@ assert.equal((await _internals.runTool({}, yunis, 'recipe_what_if', { ingredient
 // review_draft cross-checks Main Storage.
 {
   const items = [{ id: 'a', name: 'Milk', unit_id: 'l', supplier_id: 's', available: true }, { id: 'b', name: 'Cream', unit_id: 'l', supplier_id: 's', available: true }];
-  const w = { ...world(), items, suppliers: [{ id: 's', name: 'Dairy' }], stockOf: new Map([['b', { empty: true }], ['a', { qty: 40, unit: 'L' }]]) };
-  const r = _internals.toolReviewDraft(w, { a: 3 });
+  const w = { ...world(), cartUnits: {}, formats: new Map(), items, suppliers: [{ id: 's', name: 'Dairy' }], stockOf: new Map([['b', { empty: true }], ['a', { qty: 40, unit: 'L' }]]) };
+  const r = await _internals.toolReviewDraft({}, w, { a: 3 });
   assert.deepEqual(r.suppliers[0].empty_in_main_storage_not_in_draft, ['Cream'], 'an empty item not in the draft is pointed out');
 }
 console.log('Gemini web PASS: web search and fetch for Haiku only, cited sources never invented, photos only from this reply\'s pages through a signed, https-only, no-private-address, real-image, 3 MB proxy; refused web tools and paused turns handled; currency, recipe what-ifs, day summary and the stock check follow the roles');

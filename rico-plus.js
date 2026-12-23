@@ -22,7 +22,7 @@ function renderRicoReceipt(m, i){
 }
 function ricoReceiptToCart(m){
   const before = {...state.cart};
-  m.receipt.entries.forEach(e=>e.items.forEach(it=>{ if(state.items.some(x=>x.id === it.itemId && x.available !== false)) state.cart[it.itemId] = Number(it.qty); }));
+  m.receipt.entries.forEach(e=>e.items.forEach(it=>{ if(state.items.some(x=>x.id === it.itemId && x.available !== false)) { state.cart[it.itemId] = Number(it.qty); setLineUnit(it.itemId, it.unit); } }));
   persistCartDraft();
   goView('order');
   toast(t('reorderReady')(cartCount()), 'ok', {undo:()=>{ state.cart = before; persistCartDraft(); if(state.view === 'order') refreshOrderView(); }});
@@ -285,7 +285,7 @@ function ricoFillRoutineOrder(m, auto = false){
   if(!o || !Array.isArray(o.lines)) return false;
   const before = {...state.cart};
   let n = 0;
-  o.lines.forEach(l=>{ if(state.items.some(i=>i.id === l.itemId && i.available !== false) && validOrderQuantity(Number(l.qty))){ state.cart[l.itemId] = roundQuantity(Number(l.qty)); n++; } });
+  o.lines.forEach(l=>{ if(state.items.some(i=>i.id === l.itemId && i.available !== false) && validOrderQuantity(Number(l.qty))){ state.cart[l.itemId] = roundQuantity(Number(l.qty)); setLineUnit(l.itemId, l.unitId); n++; } });
   if(!n) return false;
   persistCartDraft();
   ricoRoutineFilled(m.id);

@@ -26,14 +26,9 @@ assert.equal(R.isDue({ ...base, enabled: false }, now(9 * 60 + 5)), false, 'swit
 assert.equal(R.isDue({ ...base, days: [0] }, now(9 * 60 + 5)), false, 'not one of its days');
 assert.equal(R.isDue({ ...base, updated_at: '2026-11-14T07:30:00Z' }, now(10 * 60 + 40)), false, 'made after today\'s time (10:30 Baghdad): starts next time');
 
-// Usual order: items in at least half of that supplier's same-weekday orders, at the median amount.
-const ord = (weekday, lines) => ({ weekday, lines: lines.map(([item_id, supplier_id, qty]) => ({ item_id, supplier_id, qty })) });
-const past = [ord(6, [['tom', 's1', 10], ['basil', 's1', 2], ['milk', 's2', 5]]), ord(6, [['tom', 's1', 12], ['onion', 's1', 1]]), ord(6, [['tom', 's1', 14], ['basil', 's1', 4]]), ord(3, [['lemon', 's1', 9]])];
-const avail = new Set(['tom', 'basil', 'onion', 'lemon']);
-assert.deepEqual(R.usualLines(past, 's1', 6, avail), [{ itemId: 'basil', qty: 3 }, { itemId: 'tom', qty: 12 }]);
-assert.deepEqual(R.usualLines(past, 's1', 6, new Set(['tom'])), [{ itemId: 'tom', qty: 12 }], 'unavailable items are left out');
-assert.deepEqual(R.usualLines(past, 's9', 6, avail), [], 'no past orders: nothing');
-assert.ok(R.usualLines(past, 's1', 3, avail).some((l) => l.itemId === 'tom'), 'too few same-weekday orders: the last 4 on any day');
+// What a prepared order holds: worked out by the order levels on the server, never from past orders.
+const READY = [{ itemId: 'basil', qty: 3, unitId: 'kg' }, { itemId: 'tom', qty: 12, unitId: 'crate' }];
+const prepared = (over = {}) => async () => ({ suppliers: new Map([['s1', 'Erbil Veg Market']]), orders: [{ supplierId: 's1', why: null, held: false, blocked: [], lines: READY, ...over }] });
 
 // Runner, with a small fake database
 function fakeDb(rows) {
@@ -60,7 +55,7 @@ function fakeDb(rows) {
 const pushes = [];
 const deps = (over = {}) => ({
   now: now(9 * 60 + 2), canUse: () => true,
-  history: async () => ({ orders: past, available: avail, suppliers: new Map([['s1', 'Erbil Veg Market']]) }),
+  prepare: prepared(),
   notify: async (account, words, tag) => { pushes.push({ account, words, tag }); },
   ...over,
 });
@@ -72,12 +67,24 @@ assert.equal(pushes.length, 2);
 assert.deepEqual(pushes.map((p) => p.account).sort(), ['rozha', 'yunis'], 'each push goes only to the routine\'s own person');
 const order = db.writes.find((w) => w.rows?.[0]?.kind === 'routine_order').rows[0];
 assert.equal(order.account, 'rozha');
-assert.deepEqual(order.payload.lines, [{ itemId: 'basil', qty: 3 }, { itemId: 'tom', qty: 12 }], 'the usual lines ride with the message');
+assert.deepEqual(order.payload.lines, READY, 'the lines ride with the message, each in its own unit');
 assert.ok(db.writes.every((w) => ['app_rico_routines', 'app_rico_inbox'].includes(w.table)), 'nothing but the routine and the inbox is written: no order, nothing to a supplier');
 assert.match(pushes.find((p) => p.account === 'rozha').words.en, /today's order is ready to check/);
 const again = await R.runRoutines(db, deps({ now: now(9 * 60 + 3) }));
 assert.deepEqual(again, { skipped: 'nothing due' }, 'a second tick the same day does nothing');
 assert.equal(pushes.length, 2);
+
+// Nothing to order, no levels, an old stock read or items he can't count: he says which, and prepares nothing.
+for (const [why, words] of [['fine', /nothing to order/], ['levels', /no order levels/], ['stale', /not been read recently/], ['blocked', /can't be counted/]]) {
+  const d = fakeDb([{ ...rows[1], id: 'why-' + why, last_run_day: null }]);
+  await R.runRoutines(d, deps({ prepare: prepared({ why, lines: [] }) }));
+  const said = d.writes.filter((w) => w.table === 'app_rico_inbox').flatMap((w) => w.rows);
+  assert.equal(said.some((r) => r.kind === 'routine_order'), false, why + ': no order is made up'); assert.match(said[0].body_en, words);
+}
+// The stock can't be read just now: nothing is said, and the routine is tried again on the next tick.
+{ const row = { ...rows[1], id: 'later', last_run_day: null }, d = fakeDb([row]);
+  await R.runRoutines(d, deps({ prepare: async () => { throw new Error('down'); } }));
+  assert.equal(row.last_run_day, null); assert.equal(d.writes.some((w) => w.table === 'app_rico_inbox'), false); }
 
 // Rico's own message (written when it was saved) is what comes, in each language; without it, the plain words.
 const msg = { en: 'Time to do the transfers, Yunis. The kitchen is waiting.', ku: 'کاتی گواستنەوەکانە، یونس.', ar: 'حان وقت التحويلات يا يونس.' };
@@ -142,7 +149,7 @@ await R.runRoutines(retryDB,deps({notify:async()=>({sent:1,failed:0})}));
 assert.ok(retryRow.last_run_day);
 const retryTags = retryDB.writes.filter(x=>x.table==='app_rico_inbox').map(x=>x.rows[0].dedupe_key);
 assert.equal(new Set(retryTags).size,1,'retry updates the same inbox delivery, never a second reminder');
-console.log('Rico routines PASS: ask kind writes routine_ask with its question, one-off reminders (in seconds, at a time, tomorrow) fire once and go, checked input, due within 3 hours once a day, roles, usual order from real orders, only the person\'s own inbox and push, never sent to a supplier');
+console.log('Rico routines PASS: ask kind writes routine_ask with its question, one-off reminders (in seconds, at a time, tomorrow) fire once and go, checked input, due within 3 hours once a day, roles, prepared orders from the order levels, only the person\'s own inbox and push, never sent to a supplier');
 
 const reviewAt = Date.parse('2026-11-14T06:02:00Z');
 const reviewRow = {...rows[1], last_run_day:null, updated_at:'2026-11-14T05:59:30Z', whatsapp_review:true};
@@ -158,7 +165,7 @@ const reviewDeps = deps({
 });
 await Promise.all([R.runRoutines(opted,reviewDeps),R.runRoutines(opted,reviewDeps)]);
 assert.equal(deliveries.length,1,'concurrent cron runs have a single winner');
-assert.deepEqual(deliveries[0].lines,[{itemId:'basil',qty:3},{itemId:'tom',qty:12}]);
+assert.deepEqual(deliveries[0].lines,READY);
 assert.equal(deliveries[0].day,'2026-11-14');
 assert.match(opted.writes.flatMap(w=>w.rows ?? []).find(w=>w.dedupe_key.endsWith('|whatsapp-status')).body_en, /test number/);
 assert.deepEqual(await R.runRoutines(opted,reviewDeps),{skipped:'nothing due'},'closed WhatsApp window cannot cause an automatic retry');

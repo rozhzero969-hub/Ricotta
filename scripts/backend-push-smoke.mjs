@@ -88,7 +88,13 @@ const weather = { current: { temperature_2m: 12.4, weather_code: 61, precipitati
   daily: { temperature_2m_max: [15], temperature_2m_min: [8], precipitation_probability_max: [80], weather_code: [61] } };
 // Cloud Rico: the minute tick wakes the api's reader of Ricotta Restaurant, with the cron secret.
 const readerCalls = [];
+let stockDown = false;
 const fetchStub = async (url, init = {}) => {
+  if (/\/functions\/v1\/api\/order-levels\/prepare$/.test(String(url))) {
+    assert.equal(new Headers(init.headers).get('x-cron-secret'), environment.CRON_SECRET, 'asked with the cron secret');
+    if (stockDown) return new Response('{}', { status: 503 });
+    return Response.json({ suppliers: JSON.parse(init.body).supplierIds.map(supplierId => ({ supplierId, why: null, held: false, blocked: [], lines: [{ itemId: 'tomato', qty: 12, unitId: 'kg' }] })) });
+  }
   if (/\/functions\/v1\/api\/rr-reader\/tick$/.test(String(url))) {
     readerCalls.push(new Headers(init.headers).get('x-cron-secret'));
     return new Response(JSON.stringify({ did: ['catalog'], problem: null }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -183,13 +189,17 @@ function reviewData(suffix, paused = false){
 reviewData('off');
 await routineTick();
 assert.ok(tables.app_rico_inbox.some(n=>n.kind==='routine_order'),'when globally off, ordinary drafts are still saved');
+reviewData('down'); stockDown = true; const inboxWas = tables.app_rico_inbox.length;
+await routineTick();
+assert.equal(tables.app_rico_inbox.length, inboxWas, 'when the levels cannot be read no order is made up');
+stockDown = false;
 whatsappReady = true;
 let reviewCount = 0;
 whatsappFixture = async args => {
   reviewCount++;
   assert.deepEqual(Object.keys(args).sort(), ['db','key','lines','supplierId','supplierName'],'do not pass supplier contacts to the transport');
   assert.equal(args.key,'schedule:ok:'+clock.date+':supplier');
-  assert.deepEqual(args.lines,[{itemId:'tomato',name:'Tomatoes',unit:'kg',qty:12,note:'firm only'}]);
+  assert.deepEqual(args.lines,[{itemId:'tomato',unitId:'kg',name:'Tomatoes',unit:'kg',qty:12,note:'firm only'}]);
   return {status:'sent'};
 };
 reviewData('ok');

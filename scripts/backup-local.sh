@@ -22,7 +22,7 @@ SQL="$(mktemp)"
 trap 'rm -f "$SQL" "$TMP"' EXIT
 {
   printf "select jsonb_build_object('at', now()"
-  for t in suppliers items units orders order_lines month_summaries order_drafts streak rico_orders rico_chats audit_events usage_time recipes recipe_ingredients recipe_categories recipe_photos; do
+  for t in suppliers items units orders order_lines month_summaries order_drafts streak rico_orders rico_chats audit_events usage_time recipes recipe_ingredients recipe_categories recipe_photos order_levels busy_days supplier_minimums kitchen_log; do
     printf ", '%s', (select coalesce(jsonb_agg(t), '[]') from public.app_%s t)" "$t" "$t"
   done
   printf ", 'accounts', (select coalesce(jsonb_agg(t), '[]') from (select id, name, roles, pins from public.app_accounts) t), 'minibar_items', (select coalesce(settings->'minibarItems', '[]') from public.app_accounts where id = 'ahmad')) as backup;\n"

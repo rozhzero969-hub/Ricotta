@@ -255,9 +255,30 @@ function keepSessionEnd(r){
 /* Shared drafts keep local edits durable while merging other devices' changes.
    The base quantities are persisted too: reconnecting never blindly replaces
    a newer server draft with an old offline copy. */
-let sharedDraft = {account:null, enabled:false, base:{}, revision:0, remote:null, conflicts:[], busy:false, pending:false, timer:null, epoch:0};
+let sharedDraft = {account:null, enabled:false, base:{}, baseUnits:{}, revision:0, remote:null, conflicts:[], busy:false, pending:false, timer:null, epoch:0};
 function cleanDraftCart(cart){
   return Object.fromEntries(Object.entries(cart || {}).filter(([,q])=>validOrderQuantity(q) && q>0));
+}
+/* The format of an order line (2026-12-23): an item is ordered in its own unit unless someone picks another
+   of its formats for this order (a carton instead of a set). Kept with the cart itself under a symbol, so
+   every copy of the cart ({...state.cart}: Undo, a card's before and after) carries the formats too, and
+   anything that lists or saves the cart sees amounts only. The object is replaced, never changed. */
+const UNITS = Symbol('units');
+const cartUnits = (cart = state.cart)=>cart?.[UNITS] || {};
+function setLineUnit(id, unitId, cart = state.cart){
+  const own = state.items.find(i=>i.id === id)?.unit, next = {...cartUnits(cart)};
+  if(!unitId || unitId === own || !state.units.some(u=>u.id === unitId)) delete next[id]; else next[id] = unitId;
+  cart[UNITS] = next;
+}
+function lineUnit(item, cart = state.cart){ return (item && cartUnits(cart)[item.id]) || item?.unit || null; }
+/* The other formats this item may be ordered in, its buying format first. Never a recipe unit (grams). */
+const lineFormats = item=>Array.isArray(item?.formats) ? item.formats.filter(id=>state.units.some(u=>u.id === id)) : [];
+const cleanUnits = (units, cart)=>Object.fromEntries(Object.entries(units && typeof units === 'object' && !Array.isArray(units) ? units : {}).filter(([id,u])=>typeof u === 'string' && cart[id] > 0));
+/* {id: unit or null} for the lines whose format differs from what the server last had. */
+function draftUnitChanges(base, cart){
+  const now = cleanUnits(cartUnits(cart), cart), out = {};
+  for(const id of new Set([...Object.keys(base || {}), ...Object.keys(now)])) if((base?.[id] || null) !== (now[id] || null) && cart[id] > 0) out[id] = now[id] || null;
+  return out;
 }
 function draftChanges(base, cart){
   return [...new Set([...Object.keys(base),...Object.keys(cart)])].filter(id=>(base[id]||0)!==(cart[id]||0))
@@ -273,11 +294,11 @@ function mergeDraftCarts(base, local, remote){
 }
 function resetSharedDraft(){
   clearTimeout(sharedDraft.timer);
-  sharedDraft={account:null,enabled:false,base:{},revision:0,remote:null,conflicts:[],busy:false, pending:false,timer:null,epoch:sharedDraft.epoch+1};
+  sharedDraft={account:null,enabled:false,base:{},baseUnits:{},revision:0,remote:null,conflicts:[],busy:false, pending:false,timer:null,epoch:sharedDraft.epoch+1};
 }
 function saveDraftMeta(){
   if(!sharedDraft.enabled || sharedDraft.account!==state.account) return;
-  lset('draftMeta:'+state.account,{base:sharedDraft.base,revision:sharedDraft.revision});
+  lset('draftMeta:'+state.account,{base:sharedDraft.base,units:sharedDraft.baseUnits,revision:sharedDraft.revision});
 }
 function draftStatusHtml(){
   if(!sharedDraft.enabled) return '';
@@ -289,7 +310,7 @@ function draftStatusHtml(){
 }
 function draftProgressLabel(){
   if(!sharedDraft.enabled) return t('draftLocal');
-  return draftChanges(sharedDraft.base,state.cart).length ? t('draftWaiting') : t('draftSynced');
+  return draftChanges(sharedDraft.base,state.cart).length || Object.keys(draftUnitChanges(sharedDraft.baseUnits,state.cart)).length ? t('draftWaiting') : t('draftSynced');
 }
 function paintDraftStatus(){
   const el=document.getElementById('sharedDraftStatus');
@@ -299,18 +320,22 @@ function paintDraftStatus(){
   if(caption) caption.textContent=cartCount()?draftProgressLabel():t('heroNothingYet');
   el.querySelectorAll('[data-draft-choice]').forEach(b=>b.onclick=()=>resolveDraftConflict(b.dataset.draftChoice));
 }
-function receiveSharedDraft(data, base=sharedDraft.base){
+function receiveSharedDraft(data, base=sharedDraft.base, baseUnits=sharedDraft.baseUnits){
   if(!data || !data.cart || Number(data.revision)<sharedDraft.revision) return;
   const available=new Set(state.items.map(i=>i.id));
   const remote=Object.fromEntries(Object.entries(cleanDraftCart(data.cart)).filter(([id])=>available.has(id)));
   const merged=mergeDraftCarts(base,state.cart,remote);
   for(const item of state.items.filter(i=>i.available===false)){delete merged.cart[item.id];merged.conflicts=merged.conflicts.filter(id=>id!==item.id);}
   sharedDraft.remote=remote; sharedDraft.revision=Number(data.revision)||0; sharedDraft.conflicts=merged.conflicts;
-  if(!merged.conflicts.length) sharedDraft.base=remote;
-  const changed=JSON.stringify(state.cart)!==JSON.stringify(merged.cart);
+  // Formats: what this phone changed since it last heard from the server wins, everything else is the server's.
+  const remoteUnits=cleanUnits(data.units,remote), units={...remoteUnits};
+  for(const [id,unit] of Object.entries(draftUnitChanges(baseUnits,state.cart))){ if(unit) units[id]=unit; else delete units[id]; }
+  merged.cart[UNITS]=cleanUnits(units,merged.cart);
+  if(!merged.conflicts.length){ sharedDraft.base=remote; sharedDraft.baseUnits=remoteUnits; }
+  const changed=JSON.stringify([state.cart,cartUnits()])!==JSON.stringify([merged.cart,merged.cart[UNITS]]);
   state.cart=merged.cart;
   lset('pendingCart:'+state.account,Object.keys(state.cart).length?state.cart:null);
-  saveDraftMeta(); paintDraftStatus();
+  saveDraftUnits(); saveDraftMeta(); paintDraftStatus();
   if(changed && state.view==='order') refreshOrderView();
 }
 function startSharedDraft(data){
@@ -318,7 +343,7 @@ function startSharedDraft(data){
   if(sharedDraft.account!==state.account){
     resetSharedDraft(); sharedDraft.account=state.account; sharedDraft.enabled=true;
     const meta=lget('draftMeta:'+state.account);
-    sharedDraft.base=cleanDraftCart(meta?.base); sharedDraft.revision=0;
+    sharedDraft.base=cleanDraftCart(meta?.base); sharedDraft.baseUnits=cleanUnits(meta?.units,sharedDraft.base); sharedDraft.revision=0;
   }
   receiveSharedDraft(data);
   scheduleDraftSync();
@@ -338,11 +363,11 @@ async function syncSharedDraft(){
   sharedDraft.busy=true; sharedDraft.pending=false;
   try{
     const changes=draftChanges(sharedDraft.base,state.cart);
-    const sent={...state.cart};
-    const writing=changes.length>0 && !sharedDraft.conflicts.length;
-    const r=await api('draft',writing?{method:'PUT',body:{changes}}:{});
+    const units=draftUnitChanges(sharedDraft.baseUnits,state.cart), sent={...state.cart};
+    const writing=(changes.length>0 || Object.keys(units).length>0) && !sharedDraft.conflicts.length;
+    const r=await api('draft',writing?{method:'PUT',body:{changes,...(Object.keys(units).length ? {units} : {})}}:{});
     if(epoch!==sharedDraft.epoch || state.account!==account || r.stale) return;
-    if(r.ok || r.status===409) receiveSharedDraft(r.data,writing && r.ok ? sent : sharedDraft.base);
+    if(r.ok || r.status===409) receiveSharedDraft(r.data,writing && r.ok ? sent : sharedDraft.base,writing && r.ok ? cleanUnits(cartUnits(sent),sent) : sharedDraft.baseUnits);
   }finally{
     if(epoch===sharedDraft.epoch){
       sharedDraft.busy=false;
@@ -365,12 +390,14 @@ async function resolveDraftConflict(choice){
 }
 // Live changes bring the other phone's draft at once; without them, every 8 seconds.
 setInterval(()=>{if(document.visibilityState==='visible' && !liveHealthy()) syncSharedDraft();},8000);
+const saveDraftUnits = ()=>{ const u = cleanUnits(cartUnits(),state.cart); lset('pendingUnits:'+state.account,Object.keys(u).length?u:null); };
 /* Keep the unfinished order on this device so closing or refreshing the app
    does not discard the quantities the user has selected. */
 function persistCartDraft(){
   if(!state.account) return;
   const draft=Object.fromEntries(Object.entries(state.cart).filter(([,qty])=>Number.isFinite(Number(qty)) && Number(qty)>0));
   lset('pendingCart:'+state.account,Object.keys(draft).length?draft:null);
+  saveDraftUnits();
   scheduleDraftSync();
 }
 function restoreCartDraft(){
@@ -385,6 +412,7 @@ function restoreCartDraft(){
   if(saved && typeof saved==='object' && !Array.isArray(saved)){
     const available=new Set(state.items.filter(item=>item.available!==false).map(item=>item.id));
     state.cart=Object.fromEntries(Object.entries(saved).filter(([id,qty])=>available.has(id) && Number.isFinite(Number(qty)) && Number(qty)>0).map(([id,qty])=>[id,Math.min(MAX_QTY, roundQuantity(Number(qty)))]));
+    state.cart[UNITS]=cleanUnits(lget('pendingUnits:'+state.account),state.cart);
   }
   startSharedDraft(state.sharedDraft);
   persistCartDraft();
@@ -522,6 +550,9 @@ function liveChanged(kinds, reset){
   if(moved('receipts') && typeof tp !== 'undefined' && tp.ready) tpLoad(true);
   // New lists from Ricotta Restaurant (Check now, or Rico's own read) or Rico's state changed: the Stock
   // list reloads at once too.
+  // New receipts or stock: the levels and the prices are worked out again.
+  if(moved('receipts') || moved('data')){ if(state.view === 'levels') levelsLoad(); else if(!lv.loading) lv.data = null; }
+  if(moved('receipts') && pw.data){ if(state.view === 'stock' && stockTab() !== 'stock') pricesLoad(); else pw.data = null; }
   if(moved('receipts') && stk.data && state.view === 'stock') stockLoad();   // opening Stock reloads it anyway
   // The stock items offered for linking (cached for the session where that exists) are read again too;
   // the items with their linked stock lines come back with 'data' (moved too when the lists change).
@@ -542,6 +573,12 @@ function setApiHealth(online){
   offlineChanged();   // the line at the top, the grayed buttons, and a refresh once back
 }
 window.addEventListener('online', ()=>{ api('health'); });
+/* A page that could not load asks once more when the connection is back. */
+window.addEventListener('online', ()=>setTimeout(()=>{
+  if(state.view === 'levels' && lv.failed) levelsLoad();
+  if(state.view === 'stock'){ if(stk.failed) stockLoad(); if(pw.failed) pricesLoad(); }
+  if((state.view === 'waste' || state.view === 'meals') && klog.failed) klLoad(true);
+}, 600));
 window.addEventListener('offline', ()=> setApiHealth(false));
 
 /* ============ Session ============ */
@@ -553,25 +590,25 @@ function whoLabel(a){ return accountLabel(a) || (a && a !== 'unknown' ? String(a
 /* Screens each account may open. The server sends the real list with every
    start (bootstrap.views) and checks every request; this copy only covers
    an offline start before that answer arrives. */
-const ALL_ROLES = ['order','recipes','history','manage','catalog','record','assistant','send','exports','notify','receipts','transfers'];
+const ALL_ROLES = ['order','recipes','history','manage','catalog','record','assistant','send','exports','notify','receipts','transfers','waste'];
 const ACCOUNT_VIEWS = {
   ahmad: ['recipes','settings'],
-  rozha: ['recipes','order','assistant','history','manage','suppliers','itemsAdmin','units','receipts','transfers','stock','record','admin','settings'],
-  yunis: ['order','assistant','history','manage','suppliers','itemsAdmin','units','record','settings']
+  rozha: ['recipes','order','assistant','history','manage','suppliers','itemsAdmin','units','levels','receipts','transfers','stock','waste','meals','record','admin','settings'],
+  yunis: ['order','assistant','history','manage','suppliers','itemsAdmin','units','levels','record','settings']
 };
-const ACCOUNT_ROLES = {rozha:ALL_ROLES, yunis:ALL_ROLES.filter(r=>r!=='recipes'), ahmad:[]};
+const ACCOUNT_ROLES = {rozha:ALL_ROLES, yunis:ALL_ROLES.filter(r=>r!=='recipes' && r!=='waste'), ahmad:[]};
 /* The screens of the tab bar, in order, for whoever is signed in. With four or fewer they are all
-   tabs; with more, the first four are and the rest are under More. Rico lives in the top bar and
-   Settings in the account sheet. */
+   tabs; with more, the first four are and the rest are under More. Rico's own tab (Rozh, 2026-12-23) comes
+   first after them; the top bar's Ask opens his small chat. Settings is in the account sheet. */
 // Recipes is Ahmad's screen: first for him, after the daily ones (Transfers) for everyone else.
 // Recipes and Items (the recipe book's ingredients) are two tabs side by side; Stock (minibar) is Ahmad's
 // own list of what is in Main Storage. The three come first for him.
-const NAV_SCREENS = ['order','history','receipts','transfers','recipes','recipeItems','stock','manage','record','admin','minibar'];
+const NAV_SCREENS = ['order','history','receipts','transfers','assistant','recipes','recipeItems','stock','waste','meals','manage','record','admin','minibar'];
 const AHMAD_FIRST = ['recipes','recipeItems','minibar'];
 const navScreens = ()=> (state.account === 'ahmad' ? [...AHMAD_FIRST,...NAV_SCREENS.filter(v=>!AHMAD_FIRST.includes(v))] : NAV_SCREENS).filter(v=>state.views.includes(v));
 // The recipe book's screens (one recipe book, two tabs).
 const recipeView = v=>v === 'recipes' || v === 'recipeItems';
-const tabsFor = ()=> navScreens().length ? navScreens().slice(0, 4) : ['order'];
+const tabsFor = ()=>{ const l = navScreens().filter(v=>v !== 'assistant'); return l.length ? l.slice(0, 4) : ['order']; };
 /* Who is signed in (from the sign-in answer, the saved session or bootstrap). */
 function applyAccount(a){
   const previousAccount=state.account;
@@ -649,7 +686,7 @@ function applyData(d){
   applyFeatures();
   carryOverLocalSettings();
   ricoAutoStart();
-  setTimeout(()=>{ maybeShowTour(); maybeShowExpensesTour(); maybeShowRecipesTour(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
+  setTimeout(()=>{ maybeShowFilms(); if(state.account === 'rozha' && typeof minibarLoad === 'function') minibarLoad(); }, 800);
   state.sharedDraft = d.draft || null;
   if(typeof peopleApply === 'function') peopleApply(d.people);
   ricoSetInbox(d.inbox || []);
@@ -941,29 +978,28 @@ const RICOTTA_DIRECTIONS = 'https://maps.apple/p/RvAJw2GV9jAvf_';
 const ICON_OUT = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>`;
 const mapDirections = cls=>`<a class="map-directions ${cls}" href="${RICOTTA_DIRECTIONS}" target="_blank" rel="noopener">${esc(t('directions'))}${ICON_OUT}</a>`;
 
-/* After a PIN sign-in: "Welcome back, Yunis" over Ricotta's street in green (it settles from a little
-   closer), with a bar that fills while the workspace loads; then it fades and the app rises into place.
+/* After a PIN sign-in the sign-in's ring grows into green northern lights (sign-in.js) and "Welcome back, Yunis"
+   stands on them, with a bar that fills while the workspace loads; then it fades and the app rises into place.
    The earlier Welcome, with Rico waving, is kept in git: tag snapshot-2026-10-26-rico-welcome. */
 let welcomeShownAt = 0;
 function showWelcome(name){
   document.getElementById('welcome')?.remove();
   const el = document.createElement('div');
   el.id = 'welcome'; el.className = 'welcome welcome-hero'; el.setAttribute('role','status');
-  el.innerHTML = `<i class="hero-ring hero-ring-a" aria-hidden="true"></i><i class="hero-ring hero-ring-b" aria-hidden="true"></i>
-    <div class="welcome-word" dir="ltr" aria-hidden="true">ricotta<i></i></div>
-    <span class="sr-only">${esc(t('welcomeName')(name))}</span>
+  el.innerHTML = `<span class="sr-only">${esc(t('welcomeName')(name))}</span>
     <div class="welcome-text" aria-hidden="true">
       <p class="welcome-line">${esc(t('welcomeBackLine'))}</p>
       <p class="welcome-name" dir="auto">${esc(name)}</p>
       <div class="welcome-bar"><i></i></div>
       <p class="welcome-sub">${esc(t('welcomeOpening'))}</p>
     </div>`;
+  signSky.welcome();
   document.body.appendChild(el);
   welcomeShownAt = performance.now();
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('filling')));
   syncAppearance();
 }
-async function hideWelcome(minShown = 1500){
+async function hideWelcome(minShown = 2200){
   const el = document.getElementById('welcome');
   if(!el || el.classList.contains('leaving')) return;
   const still = reducedMotion();
@@ -972,7 +1008,7 @@ async function hideWelcome(minShown = 1500){
   await new Promise(r=>setTimeout(r, wait));
   el.classList.add('done');   // the bar fills the last bit
   await new Promise(r=>setTimeout(r, still ? 0 : 240));
-  el.classList.add('leaving');
+  el.classList.add('leaving'); signSky.leave();
   if(!still) document.querySelector('.content')?.animate?.([{opacity:0, transform:'translateY(16px)'}, {opacity:1, transform:'none'}], {duration:600, easing:'cubic-bezier(.2,.8,.2,1)'});
   setTimeout(()=>{ el.remove(); syncAppearance(); }, still ? 0 : 640);
 }
@@ -1014,7 +1050,8 @@ const RENDERERS = {
   receipts:[()=>renderReceipts(),()=>attachReceiptsEvents()],
   transfers:[()=>renderTransfers(),()=>attachTransfersEvents()],
   recipes:[()=>renderRecipes(),()=>attachRecipeEvents()], recipeItems:[()=>renderRecipes(),()=>attachRecipeEvents()],
-  minibar:[()=>renderMinibar(),()=>attachMinibarEvents()],
+  waste:[()=>renderKitchenLog('waste'),()=>attachKitchenLog('waste')], meals:[()=>renderKitchenLog('meal'),()=>attachKitchenLog('meal')],
+  minibar:[()=>renderMinibar(),()=>attachMinibarEvents()], levels:[()=>renderLevels(),()=>attachLevels()],
   stock:[()=>renderStock(),()=>attachStockEvents()], news:[()=>renderWhatsNew(),()=>attachWhatsNew()]
 };
 const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.views.join(',')].join('|');
@@ -1034,21 +1071,21 @@ function peekHtml(view){
   finally{ state.view = was.view; state.catalogQuery = was.query; }
 }
 function render(){
+  qdSync();
   document.getElementById('stkTip')?.remove();
   if(!state.account || state.view !== 'news') stopNewsPage();
   if(!state.account || state.view !== 'admin' || state.adminPage !== 'countdown') leaveCountdownAdmin();
   applyLangClasses();
   applyPrefs();
   // On a computer Rico takes the whole window: his chats replace the app's tabs (see style.css).
-  const html = document.documentElement, ricoWas = html.classList.contains('rico-mode');
+  const html = document.documentElement;
   html.classList.toggle('rico-mode', !!state.account && state.view === 'assistant');
-  if(!html.classList.contains('rico-mode') && html.classList.contains('ask-session')){
-    document.getElementById('app')?.getAnimations().find(a=>a.id === 'rico-ask-reveal')?.cancel();
-    html.classList.remove('ask-session');
-    html.classList.toggle('side-hidden', !!lget('sideHidden'));
-  }
+  if(!html.classList.contains('rico-mode')) html.classList.remove('ask-session');
+  // Opened from the small chat (ask-session) the app's own sidebar stays; his sidebar comes only with his tab.
+  const ownWas = html.classList.contains('rico-own'), own = html.classList.contains('rico-mode') && !html.classList.contains('ask-session');
+  html.classList.toggle('rico-own', own);
   // His chats slide in once, when Rico opens; a redraw never plays it again.
-  if(!ricoWas && html.classList.contains('rico-mode')){ html.classList.add('rico-enter'); setTimeout(()=>html.classList.remove('rico-enter'), 400); }
+  if(!ownWas && own){ html.classList.add('rico-enter'); setTimeout(()=>html.classList.remove('rico-enter'), 400); }
   syncAppearance();
   const app = document.getElementById('app');
   if(!state.account){
@@ -1056,6 +1093,7 @@ function render(){
     app.dataset.shell = ''; app.dataset.screen = 'login';
     app.innerHTML = renderLogin(); attachLoginEvents(); syncInstallPrompt(); return;
   }
+  if(signSky.phase === 'open' || signSky.phase === 'pin') signSky.remove();   // signed in from another tab: no welcome
   if(!canOpen(state.view)) state.view = state.tabs[0] || 'order';
   const attach = (RENDERERS[state.view] || RENDERERS.order)[1];
   const content = pageHtml(state.view);
@@ -1102,6 +1140,7 @@ function render(){
     const box = scrollBox(); box.scrollTop = keepTop;
     requestAnimationFrame(()=>{ app.querySelector('.content')?.style.removeProperty('min-height'); box.scrollTop = keepTop; });
   }
+  pageSky.sync();
   updateTopbar();
   paintToTop();
   paintStreakChip(false);
@@ -1114,7 +1153,8 @@ function updateRicoBadge(){
   const btn = document.getElementById('ricoTopBtn');
   if(!btn) return;
   const unread = ricoUnread();
-  btn.querySelector('.rico-badge').hidden = !unread;
+  const dot = btn.querySelector('.rico-badge'); dot.hidden = !unread;
+  badgePop(dot, 'rico', unread);
   btn.setAttribute('aria-label', unread ? t('ricoNavUnread') : t('ricoName'));
 }
 setInterval(()=>{ if(state.account && isVisible()) updateRicoBadge(); }, 60000);
@@ -1126,7 +1166,7 @@ setInterval(()=>{ if(state.account && isVisible()) updateRicoBadge(); }, 60000);
    open); with more than four, the rest are under More. Computers: a sidebar with every screen. Rico
    opens from the top bar and Settings from the account sheet. A lens glides to the current tab, the
    page can be swiped between the tabs, and the bar shrinks to its icons while you scroll down. */
-const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle', news:'whatsNew'};
+const VIEW_LABEL_KEYS = {recipes:'recipesTitle', recipeItems:'recipe_tabItems', minibar:'mb_tab',receipts:'rrTitle', transfers:'tfTitle', stock:'stockTitle', waste:'waste', meals:'meals', manage:'manage',order:'order', assistant:'ricoName', history:'history', suppliers:'suppliers', itemsAdmin:'items', units:'units', levels:'levels', record:'record', admin:'adminTitle', settings:'settings', queue:'sendQueueTitle', news:'whatsNew'};
 function viewLabel(id){ return t(VIEW_LABEL_KEYS[id] || 'order'); }
 /* Read on every render and tap: window.innerWidth makes the browser finish laying out the page first
    (the new page, before it is drawn), so the width is kept and read again only when it changes. */
@@ -1136,11 +1176,13 @@ function isPhoneLayout(){ return viewportWidth < 960; }
 /* What scrolls: the screen's content inside the app frame (Home Screen app
    on a phone, see boot.js), otherwise the page itself. */
 function inAppFrame(){ return document.documentElement.classList.contains('app-shell') && isPhoneLayout(); }
-function scrollBox(){ return (inAppFrame() && document.querySelector('.content')) || document.scrollingElement; }
+function scrollBox(){ return (inAppFrame() && document.querySelector('.content')) || document.scrollingElement || document.documentElement; }
 /* Every screen in tab-bar order: the tabs first, then the rest. */
 function navOrder(){ return [...state.tabs, ...state.views.filter(v=>!state.tabs.includes(v))]; }
-const managedView=v=>['manage','itemsAdmin','suppliers','units'].includes(v);
-const moreViews=()=>navScreens().slice(4);
+const managedView=v=>['manage','itemsAdmin','suppliers','units','levels'].includes(v);
+const moreViews=()=>navScreens().filter(v=>!state.tabs.includes(v));
+/* Is this screen reached through More? (One screen left over is a tab itself.) */
+const underMore=v=>{const m=moreViews();return m.length>1&&m.includes(v);};
 const mainView=v=>managedView(v)?'manage':v;
 function viewIndex(v){ const i = navOrder().indexOf(v); return i >= 0 ? i : navOrder().length; }
 /* Rozh chose (2026-11-03) to keep every animation even when a phone has Reduce Motion on, so the app
@@ -1161,21 +1203,23 @@ function syncNavCounts(){
   document.querySelectorAll('.bottomnav .navbtn[data-view]').forEach(b=>{
     const n = navCount(b.dataset.view);
     let el = b.querySelector('.nav-count');
-    if(!n){ el?.remove(); return; }
+    if(!n){ el?.remove(); badgeSeen[b.dataset.view] = 0; return; }
     if(!el){ el = document.createElement('b'); el.className = 'nav-count'; b.appendChild(el); }
     el.textContent = n > 99 ? '99+' : String(n);
     el.setAttribute('aria-label', t('waitingCount')(n));
+    badgePop(el, b.dataset.view, n);
   });
 }
 function renderBottomNav(){
   const button=id=>`<button type="button" class="navbtn" data-view="${id}">${NAV_ICONS[id]||ICON_MORE}${NAV_FILL[id] || ''}<span>${esc(viewLabel(id))}</span></button>`;
-  const more = moreViews();
+  // One screen left over is a tab itself: a More with a single line in it would only be an extra tap.
+  const rest = moreViews(), more = rest.length > 1 ? rest : [], last = rest.length === 1 ? rest : [];
   // On a computer the tab bar is the sidebar, with the ricotta mark at its top. More exists only when
   // there are more than four screens.
-  return `<nav class="bottomnav" style="--n:${state.tabs.length + (more.length ? 1 : 0)}" aria-label="${esc(t('workspaceLabel'))}"><div class="brand nav-brand" aria-hidden="true"><span class="brand-mark">${'ricotta'}</span><span class="dot"></span></div><button type="button" class="side-toggle side-fold" data-side-toggle aria-label="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))}" title="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))} (${sideKeysText()})">${ICON_SIDE_CHEV}</button><span class="nav-indicator" aria-hidden="true"></span>${state.tabs.map(button).join('')}${more.length ? `<button type="button" class="navbtn nav-more-btn" id="navMoreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMore">${ICON_MORE}${NAV_FILL.more}<span>${esc(t('more'))}</span></button><div class="nav-more" id="navMore" role="group" aria-label="${esc(t('more'))}">${more.map(button).join('')}</div>` : ''}</nav>`;
+  return `<nav class="bottomnav" style="--n:${state.tabs.length + (rest.length ? 1 : 0)}" aria-label="${esc(t('workspaceLabel'))}"><div class="brand nav-brand" aria-hidden="true"><span class="brand-mark">${'ricotta'}</span><span class="dot"></span></div><button type="button" class="side-toggle side-fold" data-side-toggle aria-label="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))}" title="${esc(t(sideFolded() ? 'sideShow' : 'sideHide'))} (${sideKeysText()})">${ICON_SIDE_CHEV}</button><span class="nav-indicator" aria-hidden="true"></span>${[...state.tabs, ...last].map(button).join('')}${more.length ? `<button type="button" class="navbtn nav-more-btn" id="navMoreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMore">${ICON_MORE}${NAV_FILL.more}<span>${esc(t('more'))}</span></button><div class="nav-more" id="navMore" role="group" aria-label="${esc(t('more'))}">${more.map(button).join('')}</div>` : ''}</nav>`;
 }
 function renderManageNav(){
-  return `<div class="manage-nav"><nav class="manage-sections" aria-label="${esc(t('catalog'))}">${[['manage','items'],['suppliers','suppliers'],['units','units']].filter(([v])=>canOpen(v)).map(([v,k])=>`<button type="button" class="manage-section ${(state.view==='itemsAdmin'?'manage':state.view)===v?'active':''}" data-manage-view="${v}" aria-current="${(state.view==='itemsAdmin'?'manage':state.view)===v?'page':'false'}">${esc(t(k))}</button>`).join('')}</nav></div>`;
+  return `<div class="manage-nav"><nav class="manage-sections" aria-label="${esc(t('catalog'))}">${[['manage','items'],['suppliers','suppliers'],['units','units'],['levels','levelsTab']].filter(([v])=>canOpen(v)).map(([v,k])=>`<button type="button" class="manage-section ${(state.view==='itemsAdmin'?'manage':state.view)===v?'active':''}" data-manage-view="${v}" aria-current="${(state.view==='itemsAdmin'?'manage':state.view)===v?'page':'false'}">${esc(t(k))}</button>`).join('')}</nav></div>`;
 }
 /* Computers: the sidebar can be hidden (the page then uses the whole width) and shown again, with its
    button or with Cmd/Ctrl + \. The choice is remembered on this device. */
@@ -1187,12 +1231,13 @@ const ICON_SIDE_CHEV = `<svg width="16" height="16" viewBox="0 0 24 24" fill="no
 const sideFolded = ()=>document.documentElement.classList.contains('side-hidden');
 function setSidebarHidden(hide){
   document.documentElement.classList.toggle('side-hidden', hide);
-  if(!document.documentElement.classList.contains('ask-session')) lset('sideHidden', hide || null);
+  lset('sideHidden', hide || null);
   const fold = document.querySelector('.bottomnav .side-fold');
   if(fold){ const label = t(hide ? 'sideShow' : 'sideHide') + ' (' + sideKeysText() + ')'; fold.setAttribute('aria-label', t(hide ? 'sideShow' : 'sideHide')); fold.title = label; }
   // The notch follows the sidebar as it folds or opens, then settles on its tab.
   const ind = document.querySelector('.bottomnav .nav-indicator');
   // Light: only the notch's place is read each frame (not the whole bar's state), so folding stays smooth.
+  sideGlass.fold();
   if(ind && !reducedMotion()){ const end = performance.now() + 460; const step = ()=>{ notchFollow(); if(performance.now() < end) requestAnimationFrame(step); }; requestAnimationFrame(step); }
   setTimeout(()=>placeNavIndicator({still:true}), 460);
   macRailSync();
@@ -1204,7 +1249,7 @@ var macRailSent = '';   // var: syncAppearance can run before this line
 function macRailSync(){
   if(!macShell()) return;
   const html = document.documentElement;
-  const show = !!state.account && html.classList.contains('side-hidden') && !html.classList.contains('rico-mode') && !html.classList.contains('mac-full-screen') && !isPhoneLayout();
+  const show = !!state.account && html.classList.contains('side-hidden') && !html.classList.contains('rico-own') && !html.classList.contains('mac-full-screen') && !isPhoneLayout();
   const tabs = show ? [...document.querySelectorAll('.bottomnav .navbtn[data-view]')]
     .map(b=>({id:b.dataset.view, label:(b.querySelector('span')?.textContent || '').trim().slice(0, 40)}))
     .filter(x=>/^[A-Za-z]{1,20}$/.test(x.id) && x.label).slice(0, 16) : [];
@@ -1236,7 +1281,7 @@ function setMoreOpen(open){
 document.addEventListener('click',event=>{if(!event.target.closest('.bottomnav'))setMoreOpen(false);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')setMoreOpen(false);});
 function markActiveNav(){
-  document.getElementById('navMoreBtn')?.classList.toggle('active',moreViews().includes(mainView(state.view)));
+  document.getElementById('navMoreBtn')?.classList.toggle('active',underMore(mainView(state.view)));
   const rico = document.getElementById('ricoTopBtn');
   if(rico){ rico.classList.toggle('active', state.view === 'assistant'); if(state.view === 'assistant') rico.setAttribute('aria-current','page'); else rico.removeAttribute('aria-current'); }
   document.querySelectorAll('.bottomnav [data-view]').forEach(b=>{
@@ -1327,7 +1372,7 @@ function placeNavIndicator(opts = {}){
   const phone = isPhoneLayout();
   // On a computer the More button is hidden, so the lens goes to the screen's own row.
   const active = phone
-    ? (moreViews().includes(mainView(state.view))?nav.querySelector('#navMoreBtn'):nav.querySelector(`:scope > .navbtn[data-view="${mainView(state.view)}"]`))
+    ? (underMore(mainView(state.view))?nav.querySelector('#navMoreBtn'):nav.querySelector(`:scope > .navbtn[data-view="${mainView(state.view)}"]`))
     : nav.querySelector(`.navbtn[data-view="${mainView(state.view)}"]`);
   if(!active || !active.offsetWidth){ ind.style.opacity = '0'; return; }
   ind.style.opacity = '1';
@@ -1529,8 +1574,8 @@ void main(){
     });
     const cs = getComputedStyle(bar), ind = bar.querySelector('.nav-indicator');
     const plain = barButtons(bar).find(b=>!b.classList.contains('active') && !b.classList.contains('lens-over'));
-    const off = getComputedStyle(plain || bar).color, on = cs.getPropertyValue('--tint').trim() || off;
-    return {BW, BH, cells, on, off, rest:ind ? getComputedStyle(ind).backgroundColor : 'rgba(0,0,0,.06)'};
+    const off = cs.getPropertyValue('--nav-ic').trim() || getComputedStyle(plain || bar).color, on = cs.getPropertyValue('--nav-on').trim() || cs.getPropertyValue('--tint').trim() || off;
+    return {BW, BH, cells, on, off, word:cs.getPropertyValue('--nav-word').trim() || off, rest:ind ? getComputedStyle(ind).backgroundColor : 'rgba(0,0,0,.06)'};
   }
   const rgba = s=>{ const m = /rgba?\(([^)]+)\)/.exec(s || ''); if(!m) return [0, 0, 0, 0]; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1]; };
   function iconImage(svg, color, px){
@@ -1555,7 +1600,7 @@ void main(){
         ax.font = c.font; if('letterSpacing' in ax) ax.letterSpacing = c.spacing === 'normal' ? '0px' : c.spacing;
         let t = c.text;
         if(ax.measureText(t).width > c.label.w + .5){ while(t.length > 1 && ax.measureText(t + '…').width > c.label.w) t = t.slice(0, -1); t += '…'; }
-        ax.fillStyle = col; ax.fillText(t, MX + c.label.x + c.label.w / 2, MY + c.label.y + c.label.h / 2 + .5);
+        ax.fillStyle = i === active ? g.on : g.word; ax.fillText(t, MX + c.label.x + c.label.w / 2, MY + c.label.y + c.label.h / 2 + .5);
       }
       if(c.count){
         const b = c.count.box, rr = Math.min(b.h, b.w) / 2;
@@ -1566,7 +1611,7 @@ void main(){
     });
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
   }
-  let imgsNow = null;
+  let imgsNow = null, toned = '';
   /* Reads the bar and draws its picture again (a new language, theme, badge or size). */
   async function build(){
     const bar = document.querySelector('.bottomnav');
@@ -1713,6 +1758,8 @@ void main(){
   return {
     live:()=>live,
     holding:()=>live && (held || pid !== null),
+    /* A page with moving light came or went: the icons change to match the glass. */
+    tone(){ const k = document.documentElement.dataset.sky || ''; if(k !== toned){ toned = k; if(live) later(0); } },
     /* The tab bar was drawn (again) or the screen changed. */
     sync(){
       const bar = document.querySelector('.bottomnav');
@@ -1924,9 +1971,12 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(recipeView(state.view) && view!==state.view) recipeBook.page = recipeBook.editing ? recipeBook.page : 'list';
   closeLangMenu();setMoreOpen(false);
   if(fromAsk && view === 'assistant' && canOpen(view)){
-    document.documentElement.classList.add('ask-session','side-hidden');
+    document.documentElement.classList.add('ask-session');
   }
-  if(view === 'assistant' && typeof ricoMiniClose === 'function') ricoMiniClose(true);
+  // His own tab, pressed while his page from the small chat is open: his own sidebar comes in.
+  if(!fromAsk && view === 'assistant' && state.view === view && document.documentElement.classList.contains('ask-session')){
+    document.documentElement.classList.remove('ask-session'); rico.askFrom = null; render(); return;
+  }
   if(!view || view === state.view || !canOpen(view)){ peek?.layer.remove(); return; }
   if(view !== 'admin') state.adminPage = null;
   endGlide();
@@ -1943,13 +1993,16 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   const remembered = viewMemory.get(view);
   if(view === 'assistant') state.ricoBack = state.view;   // Rico's back button returns here
   state.catalogQuery = remembered?.query || ''; state.view = view;
+  if(view === 'assistant') ricoMiniClose(true);
   if(recipeView(view) && recipeBook.data && !recipeBook.editing)setTimeout(recipeLoad,0);
   if(view === 'minibar') minibarLoad();
   if(view === 'record'){ state.recordFilter = 'all'; state.recordLimit = RECORD_PAGE_SIZE; }
   // Receipts opens on its list (Rozh, 2026-12-16); Transfers on its form (what was being typed stays in it).
   if(view === 'receipts'){ rr.page = 'list'; rr.id = null; rr.seg = null; rrLoad(true); }
   if(view === 'transfers'){ tf.page = 'edit'; tf.id = null; tfLoad(true); }
-  if(view === 'stock') stockLoad();
+  if(view === 'waste' || view === 'meals') klLoad(true);
+  if(view === 'stock'){ pw.failed = false; stockLoad(); }
+  if(view === 'levels') lv.failed = false;
   render();
   scrollBox().scrollTo({top:remembered?.top || 0});
   // The swipe's preview of this page is replaced by the page itself, in the same place.
@@ -2469,23 +2522,12 @@ function placeTopbarTitle(bar, title){
   const centered = half * 2 >= Math.min(title.scrollWidth, 150);
   // Written only when it moved: writing it on every scroll made the browser lay the whole page out again
   // for each scroll event (the lag while scrolling a long form).
-  const left = (centered ? mid : (lo + hi) / 2) + 'px', max = Math.max(0, centered ? half * 2 : hi - lo) + 'px';
+  const left = (centered ? mid : (lo + hi) / 2) + 'px', max = (centered ? Math.max(0, half * 2) : hi - lo >= Math.min(title.scrollWidth, 90) ? hi - lo : 0) + 'px';   // no room for the name: none, not one letter
   if(title.style.left !== left) title.style.left = left;
   if(title.style.maxWidth !== max) title.style.maxWidth = max;
 }
 // Capturing: in the app frame it is the content, not the page, that scrolls.
 document.addEventListener('scroll', updateTopbarOnScroll, {passive:true, capture:true});
-/* A number rolls to its new value, up or down. */
-function rollNumber(el, to, up = true){
-  el.textContent = to;
-  if(reducedMotion()) return;
-  el.animate?.([{transform:`translateY(${up ? '45%' : '-45%'})`, opacity:.2}, {transform:'none', opacity:1}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
-}
-/* An amount rolls: the old number slides out and the new one comes in from below (up) or above (down). */
-function rollInput(input, up){
-  if(reducedMotion() || !input.animate) return;
-  input.animate([{transform:`translateY(${up ? 55 : -55}%)`, opacity:0}, {transform:'none', opacity:1}], {duration:260, easing:'cubic-bezier(.32,.72,0,1)'});
-}
 /* Restarts a CSS "bump" animation on an element (used for changing numbers). */
 function bump(el){
   if(!el) return;
@@ -2500,10 +2542,11 @@ function syncAppearance(){
   // Green behind the iPhone app's loading screen, Welcome back and a phone's sign-in (its map reaches the top).
   const splash = document.documentElement.classList.contains('booting') || !!document.getElementById('welcome')
     || (!state.account && matchMedia('(max-width:959px)').matches);
-  const color = dark ? '#000000' : '#F2F2F7';
+  const sky = ['rico', 'news'].includes(document.documentElement.dataset.sky);   // the dark moving light reaches the top
+  const color = sky ? '#07130F' : dark ? '#000000' : '#F2F2F7';
   if(meta && meta.content !== color) meta.content = color;
   // The iPhone app matches it behind the page and in the status bar.
-  tellApp(splash ? 'page-splash' : dark ? 'page-dark' : 'page-light');
+  tellApp(splash ? 'page-splash' : dark || sky ? 'page-dark' : 'page-light');
   if(typeof macRailSync === 'function') macRailSync();
 }
 /* ============ The Mac app (macos/) ============
@@ -2574,7 +2617,7 @@ function whoBadge(account, photo){
   const name = accountLabel(account);
   if(!name) return '';
   if(!photo) return `<bdi class="who-plain" dir="auto" data-person-name="${esc(account)}">${esc(name)}</bdi>`;
-  return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(name.trim().charAt(0).toUpperCase())}</s><bdi class="who-name" dir="auto" data-person-name="${esc(account)}">${esc(name)}</bdi></span>`;
+  return `<span class="who-badge"><s aria-hidden="true" data-pav="${esc(account)}">${typeof avatarInner === 'function' ? avatarInner(account) : esc(nameInitials(name))}</s><bdi class="who-name" dir="auto" data-person-name="${esc(account)}">${esc(name)}</bdi></span>`;
 }
 /* Metadata keeps the actor beside its text, while allowing the entire badge to wrap on phones. */
 function actionMeta(parts, account){
@@ -2602,11 +2645,11 @@ function lastQtyMap(){
   const last = state.history[state.history.length-1];
   const key = state.history.length + '|' + (last ? last.id : '');
   if(lastQtyCache.key !== key){
-    const map = {}, at = {};
+    const map = {}, at = {}, units = Object.fromEntries(state.items.map(i=>[i.id, i.unit]));
     state.history.forEach(h=>{
       const when = Date.parse(h.date) || 0;
       (h.entries||[]).forEach(e=>(e.items||[]).forEach(it=>{
-        if(!(it.itemId in at) || when >= at[it.itemId]){ at[it.itemId] = when; map[it.itemId] = it.qty; }
+        if(!(it.itemId in at) || when >= at[it.itemId]){ at[it.itemId] = when; map[it.itemId] = it.unit && units[it.itemId] && it.unit !== units[it.itemId] ? it.qty + ' ' + unitLabel(it.unit) : it.qty; }
       }));
     });
     lastQtyCache = {key, map};
@@ -2650,17 +2693,17 @@ function renderPushBanner(){
 function renderRecipeWordmark(){
   return `<div class="brand rc-wordmark" role="img" aria-label="${esc(t('recipe_brand'))}"><span class="brand-mark">ricotta</span><span class="dot"></span><span class="rc-wordmark-sub" dir="auto">${esc(t('recipe_brandSub'))}</span></div>`;
 }
-const accountInitial = ()=>accountLabel(state.account).trim().charAt(0).toUpperCase();
+const accountInitial = ()=>nameInitials(accountLabel(state.account));
 function renderTopbar(){
   return `
   <header class="topbar${state.account === 'ahmad' ? '' : ' tb-one'}">
     <div class="brand-slot"><button type="button" class="side-toggle side-show" data-side-toggle aria-label="${esc(t('sideShow'))}" title="${esc(t('sideShow'))} (${sideKeysText()})">${ICON_SIDEBAR}</button><div class="brand" aria-label="Ricotta Orders"><span class="brand-mark">ricotta</span><span class="dot"></span></div></div>
-    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}</div>` : ''}
+    ${state.account === 'ahmad' ? `<div class="topbar-lead rc-lead">${renderRecipeWordmark()}${canOpen('order') || canOpen('history') ? `<div class="tb-glass">${renderStreakChip()}</div>` : ''}</div>` : ''}
     <span class="topbar-title" aria-hidden="true"></span>
     <div class="topbar-actions">
       <div class="chip conn-chip" id="connectionStatus" role="status"${state.apiOnline?' hidden':''}><span></span><em>${esc(t('offline'))}</em></div>
       ${canOpen('assistant') && typeof ricoCornerHtml === 'function' ? ricoCornerHtml() : ''}
-      ${state.account === 'ahmad' ? '' : renderFxChip()}
+      ${state.account === 'ahmad' ? '' : renderFxChip() + renderStreakChip()}
       ${canOpen('receipts') && typeof rcButtonHtml === 'function' ? rcButtonHtml() : ''}
       ${canOpen('assistant') ? `<button type="button" class="rico-top rico-top-g" id="ricoTopBtn" aria-label="${esc(t('ricoName'))}">${gspark()}<span class="rico-top-word">${esc(t('ricoAsk'))}</span><i class="rico-badge" hidden></i></button>` : ''}
       ${canOpen('order') && typeof qrSwapButtonHtml === 'function' ? qrSwapButtonHtml() : ''}
@@ -2775,7 +2818,7 @@ function attachShellEvents(){
 function attachNavEvents(){
   const nav = document.querySelector('.bottomnav');
   // Tapping the screen you are on takes it back to the top, like an iPhone tab bar.
-  nav.querySelectorAll('[data-view]').forEach(b=>b.onclick = ()=>{ if(b.dataset.view === state.view) scrollToTop(); else goView(b.dataset.view); });
+  nav.querySelectorAll('[data-view]').forEach(b=>b.onclick = ()=>{ if(b.dataset.view === state.view && !document.documentElement.classList.contains('ask-session')) scrollToTop(); else goView(b.dataset.view); });
   const more = document.getElementById('navMoreBtn');
   if(more) more.onclick=()=>setMoreOpen(!nav.classList.contains('more-open'));
   const top = document.getElementById('toTopBtn');
@@ -2839,22 +2882,17 @@ function loginMessage(){
   return ({wrong:t('wrongPin'), locked:t('tooManyAttempts'), network:t('loadFailed'), verification:t('securityCheckFailed'), device:t('deviceInUse'), session:state.sessionMsg})[state.pinError] || '';
 }
 const LOGIN_ERRORS = ['wrong','locked','network','verification'];
-/* The sign-in: a kitchen table seen from above (login-art.js). A phone has the table at the top, then a white
-   (or black) sheet with "Sign in", six boxes and number keys that answer the moment a finger lands. On a
-   computer the table fills the screen and the sign-in is a card on it; the PIN is typed on the keyboard and
-   Esc clears it. A tablet keeps the keys. The message under "Sign in" says what to do, "Signing in...", or
+/* The sign-in: a ring of light with the logo in it (sign-in.js draws both on a layer under this). A phone has
+   them at the top, then a white (or black) sheet with "Sign in", six boxes and number keys that answer the
+   moment a finger lands. On a computer the sign-in is a card beside the ring; the PIN is typed on the keyboard
+   and Esc clears it. A tablet keeps the keys. The message under "Sign in" says what to do, "Signing in...", or
    what went wrong. */
 function renderLogin(){
-  const word = '<div class="login-word" dir="ltr" aria-label="Ricotta">ricotta<i aria-hidden="true"></i></div>';
   const key = k=>`<button type="button" class="key" data-key="${k}">${k}</button>`;
   return `
   <div class="login-wrap">
-    <section class="login-map login-hero" id="loginMap" aria-label="Ricotta">
-      ${LOGIN_TABLE}
-      ${word}
-    </section>
+    <div class="login-hero" role="img" aria-label="Ricotta"></div>
     <main class="login-panel">
-      ${word}
       <div class="login-card">
         <h1 class="login-title">${esc(t('loginTitle'))}</h1>
         <p class="login-sub" id="pinLabel" aria-live="polite"></p>
@@ -2935,11 +2973,11 @@ async function pressKey(k){
   if(!navigator.onLine){ updateLoginFeedback(); return; }   // signing in needs the internet
   if(state.pinError && state.pinError !== 'session') state.pinError = '';
   if((k==='clear' || k==='back') && state.pinBuffer) playPinDigit(-1);
-  if(k==='clear'){ state.pinBuffer=''; updateLoginFeedback(); return; }
-  if(k==='back'){ state.pinBuffer = state.pinBuffer.slice(0,-1); updateLoginFeedback(); return; }
+  if(k==='clear'){ state.pinBuffer=''; signSky.digit(0); updateLoginFeedback(); return; }
+  if(k==='back'){ state.pinBuffer = state.pinBuffer.slice(0,-1); signSky.digit(state.pinBuffer.length); updateLoginFeedback(); return; }
   if(state.pinBuffer.length >= MAX_PIN_LEN) return;
   playPinDigit(state.pinBuffer.length, (state.pinBuffer.length - (pinBatchFrom ?? state.pinBuffer.length)) * .045);
-  state.pinBuffer += k;
+  state.pinBuffer += k; signSky.digit(state.pinBuffer.length, true);
   if(state.pinBuffer.length < MAX_PIN_LEN){ updateLoginFeedback(); return; }
 
   state.pinBusy = true; state.pinError = ''; updateLoginFeedback();
@@ -2947,7 +2985,7 @@ async function pressKey(k){
   state.pinBusy = false;
   if(res.error){
     state.pinError = res.error==='cancelled'?'':res.error; updateLoginFeedback();
-    if(['wrong','locked'].includes(state.pinError)) playPinWrong(); else if(state.pinError) playError();
+    if(['wrong','locked'].includes(state.pinError)){ playPinWrong(); signSky.wrong(); } else if(state.pinError) playError();
     if(LOGIN_ERRORS.includes(state.pinError)) haptic('error');
     setTimeout(()=>{ state.pinBuffer=''; if(!state.account) updateLoginFeedback(); }, 650);
     return;
@@ -2968,7 +3006,7 @@ async function completeSignIn(res){
   applyAccount(res);
   const ok = await loadData();
   // A start that fails half-way also ends the sign-in on the server, so it never stays behind on this browser.
-  if(!ok){ hideWelcome(0); api('logout', {method:'POST'}); signOut(); state.pinError = 'network'; render(); return; }
+  if(!ok){ document.getElementById('welcome')?.remove(); signSky.remove(); api('logout', {method:'POST'}); signOut(); state.pinError = 'network'; render(); return; }
   restoreCartDraft(); restoreQueue();
   render();
   maybeFinishQueue();
@@ -2979,7 +3017,7 @@ async function completeSignIn(res){
 }
 function attachLoginEvents(){
   pinShown = 0; pinDotTimers.forEach(clearTimeout); pinDotTimers.clear();
-  updateLoginFeedback();
+  updateLoginFeedback(); signSky.shown();
   const boxes = document.querySelector('.pin-boxes');
   if(boxes && typeof ResizeObserver === 'function') new ResizeObserver(()=>pinPlaceRing(boxes, state.pinBuffer.length)).observe(boxes);
   const lang = document.getElementById('loginLangRow');
@@ -3218,15 +3256,42 @@ function renderOrderResults(){
     </div>` : '';
   return groupHtml || pinnedHtml ? pinnedHtml + groupHtml : groupHtml;
 }
+/* The unit under an item's name. With more than one format it is a small button: a tap changes this
+   line to the next one. */
+function lineUnitHtml(i){
+  const label = unitLabel(lineUnit(i));
+  return lineFormats(i).length < 2 ? `<span data-unit-of="${esc(i.id)}">${esc(label)}</span>`
+    : `<button type="button" class="line-unit" data-line-unit="${esc(i.id)}" data-unit-of="${esc(i.id)}" aria-label="${esc(t('lineUnitChange')(label))}" title="${esc(t('lineUnitChange')(label))}"><span>${esc(label)}</span>${ICON_SWAP_SM}</button>`;
+}
+const ICON_SWAP_SM = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/></svg>';
+function nextLineUnit(id, unitId){
+  const item = state.items.find(i=>i.id === id), all = lineFormats(item);
+  if(all.length < 2) return;
+  setLineUnit(id, unitId || all[(all.indexOf(lineUnit(item)) + 1) % all.length]);
+  haptic('selection');
+  paintLineUnit(id);
+  persistCartDraft();
+}
+function paintLineUnit(id){
+  const item = state.items.find(i=>i.id === id);
+  document.querySelectorAll(`#orderResults [data-unit-of="${CSS.escape(id)}"]`).forEach(el=>{
+    const label = unitLabel(lineUnit(item)), span = el.querySelector('span') || el;
+    if(span.textContent === label) return;
+    span.textContent = label;
+    if(el.matches('button')){ el.setAttribute('aria-label', t('lineUnitChange')(label)); el.title = t('lineUnitChange')(label); }
+  });
+}
+document.addEventListener('click', e=>{ const b = e.target.closest?.('[data-line-unit]'); if(b) nextLineUnit(b.dataset.lineUnit); });
 /* One item on the Order screen: name, unit, its note, and - / quantity / +. A pinned item shows once,
    under Pinned (not again in its supplier's group). */
-function itemRowHtml(i, lastQty, {qty = state.cart[i.id] || 0, unit = unitLabel(i.unit), pinned = state.pins.includes(i.id)} = {}){
+function itemRowHtml(i, lastQty, {qty = state.cart[i.id] || 0, unit = null, pinned = state.pins.includes(i.id)} = {}){
+  const unitHtml = unit === null ? lineUnitHtml(i) : esc(unit);
   return `
       <div class="item-row ${qty>0?'has-qty':''}${itemLowAlert(i) ? ' low-alert' : ''}${pinned ? ' pinned' : ''}" data-item-id="${esc(i.id)}">
         <div class="item-info">
           <div class="item-name">${pinned ? `<span class="item-pin" aria-hidden="true">${ICON_PIN}</span>` : ''}${esc(i.name)}</div>
 
-          <div class="item-unit">${esc(unit)}${lastQty && lastQty[i.id] ? ` · <span class="item-last">${esc(t('lastQty')(lastQty[i.id]))}</span>` : ''}${i.note ? ` · <span class="item-note" dir="auto">“${esc(i.note)}”</span>` : ''}</div>
+          <div class="item-unit">${unitHtml}${lastQty && lastQty[i.id] ? ` · <span class="item-last">${esc(t('lastQty')(lastQty[i.id]))}</span>` : ''}${i.note ? ` · <span class="item-note" dir="auto">“${esc(i.note)}”</span>` : ''}</div>
           ${itemStockLine(i)}
         </div>
         <div class="stepper">
@@ -3251,6 +3316,7 @@ function stockHtml(st){
    format (4 cartons, 4 pieces, 4 kilos). The server alerts Rozh and Yunis once; the Order screen shows
    the item yellow for as long as it stays that low. */
 function itemLowAlert(i){
+  if(i.level) return !!i.level.low;
   const st = i.stockItem && i.stock, n = i.lowAlert;
   return n !== null && n !== undefined && !!st && !st.missing && !!st.count && Number(st.count.qty) <= Number(n) + 1e-9;
 }
@@ -3294,8 +3360,9 @@ function refreshOrderView(pulseItemId=null){
   document.querySelectorAll(quantitySelector).forEach(input=>{
     const qty=state.cart[input.dataset.qty]||0, row=input.closest('.item-row'), was=Number(input.value)||0;
     input.value=qty;
-    if(pulseItemId && qty!==was) rollInput(input, qty>was);
     row.classList.toggle('has-qty',qty>0);
+    paintLineUnit(input.dataset.qty);
+    if(pulseItemId && qty!==was) tickInput(input, was, qty);
     row.querySelector('[data-dec]').disabled=qty===0;
   });
   refreshCartSummary();
@@ -3309,7 +3376,7 @@ function refreshCartSummary(){
     const stat = hero.querySelector('.hero-stat');
     const count = hero.querySelector('.hero-count');
     const sub = hero.querySelector('.hero-sub');
-    if(count && count.textContent !== String(c)){ rollNumber(count, c, c > Number(count.textContent)); }
+    if(count && count.textContent !== String(c)){ tickNumber(count, count.textContent, c); }
     hero.querySelector('.hero-word').textContent = t('heroStatWord')(c);
     if(stat) stat.setAttribute('aria-label', t('heroStat')(c));
     if(sub) sub.textContent = t('heroSub')(selectedCount, selectedSupplierCount);
@@ -3332,9 +3399,10 @@ function refreshCartSummary(){
   document.querySelectorAll('.kind-switch [data-kind]').forEach(pill=>{
     const n = pill.dataset.kind === orderKind() ? 0 : kindPicked(pill.dataset.kind);
     let badge = pill.querySelector('.kind-badge');
-    if(!n){ badge?.remove(); return; }
+    if(!n){ badge?.remove(); badgeSeen['kind-' + pill.dataset.kind] = 0; return; }
     if(!badge){ badge = document.createElement('span'); badge.className = 'kind-badge'; pill.appendChild(badge); }
     badge.textContent = String(n);
+    badgePop(badge, 'kind-' + pill.dataset.kind, n);
   });
   const draft=document.querySelector('.draft-state');
   if(draft) draft.textContent=c?draftProgressLabel():t('heroNothingYet');
@@ -3511,7 +3579,7 @@ async function startSendQueue(){
     const qty = state.cart[id]; if(!qty) return;
     const item = state.items.find(i=>i.id===id); if(!item || item.available===false) return;
     const sid = item.supplierId || '__none';
-    (bySupplier[sid] = bySupplier[sid]||[]).push({itemId:id, name:item.name, qty, unit:item.unit, sortOrder:item.sortOrder});
+    (bySupplier[sid] = bySupplier[sid]||[]).push({itemId:id, name:item.name, qty, unit:lineUnit(item), sortOrder:item.sortOrder});
   });
   // Not a hard block -- ordering twice in a day can be intentional -- just
   // make sure it's not an accident before it goes out again.
@@ -3535,7 +3603,7 @@ async function startSendQueue(){
   return true;
 }
 const sameQueueItems = (a, b)=>{
-  const key = list=>list.map(i=>i.itemId+'='+i.qty).sort().join();
+  const key = list=>list.map(i=>i.itemId+'='+i.qty+' '+(i.unit||'')).sort().join();
   return key(a) === key(b);
 };
 /* The send queue is kept on this phone (per account) until the order is saved. An iPhone can close the app
@@ -3692,6 +3760,7 @@ function openItemMenu(row){
   const actions = [[1,t('cmAdd')(1),ICON_PLUS],[5,t('cmAdd')(5),ICON_PLUS],[10,t('cmAdd')(10),ICON_PLUS],['type',t('cmType'),ICON_EDIT],
     ['pin', state.pins.includes(id) ? t('unpinItem') : t('pinItem'), ICON_PIN]];
   if(canDo('catalog')) actions.push(['note', t('itemNoteEdit'), ICON_NOTE], ['edit', t('editItem'), ICON_EDIT_ITEM], ['link', item.stockItem ? t('cmChangeStock') : t('cmLinkStock'), ICON_LINK]);
+  for(const u of lineFormats(item)) if(lineFormats(item).length > 1 && u !== lineUnit(item)) actions.push(['unit:'+u, t('cmOrderIn')(unitLabel(u)), ICON_SWAP_SM]);
   actions.push(['copy', t('cmCopyName'), ICON_COPY]);
   // Ahmad's Stock tab (minibar.js): only Rozh picks what he sees.
   if(state.account === 'rozha' && typeof minibarToggle === 'function') actions.push(['minibar', minibarHas(id) ? t('mb_takeOff') : t('mb_putOn'), NAV_ICONS.minibar], ['minibarList', t('mb_manageT'), ICON_SHEET]);
@@ -3718,6 +3787,7 @@ function openItemMenu(row){
     closeContextMenu();
     if(a === 'type'){ setTimeout(()=>document.querySelector(`#orderResults [data-qty="${CSS.escape(id)}"]`)?.focus(), 240); return; }
     if(a === 'pin'){ togglePin(id); return; }
+    if(a.startsWith('unit:')){ nextLineUnit(id, a.slice(5)); return; }
     if(a === 'note'){ editItemNote(id); return; }
     if(a === 'edit'){ openItemModal(id); return; }
     if(a === 'link'){ openStockLinkSheet(id); return; }
@@ -3796,8 +3866,8 @@ async function editItemNote(id){
   toast(t('savedMsg')(i.name));
 }
 
-/* "Rico suggests": today's most due supplier with its usual items, worked
-   out on the server from order history (no AI call). Loaded quietly after
+/* "Rico suggests": the supplier whose items are below their order level, with the amounts that bring them
+   back to what is always kept, worked out on the server (order-levels.js, no AI call). Loaded quietly after
    the Order screen appears and cached for a few minutes. */
 const ricoSuggestion = {data:null, at:0, busy:false};
 const RICO_SUGGEST_TTL = 4*60*1000;
@@ -3808,7 +3878,7 @@ function currentRicoSuggestion(){
   if(!sg || sg.due || !Array.isArray(sg.lines) || !sg.lines.length) return null;
   if(lget('ricoSuggestHidden') === ricoSuggestionKey(sg)) return null;
   const lines = sg.lines.filter(l=>state.items.some(i=>i.id===l.itemId));
-  if(!lines.length || lines.every(l=>(state.cart[l.itemId]||0) >= l.qty)) return null;
+  if(!lines.length || lines.every(l=>(state.cart[l.itemId]||0) > 0)) return null;
   if(sentToSupplierToday(sg.supplierId)) return null;
   return {...sg, lines};
 }
@@ -3816,10 +3886,9 @@ function renderRicoSuggestion(){
   const sg = currentRicoSuggestion();
   if(!sg) return '';
   const name = (state.suppliers.find(s=>s.id===sg.supplierId)||{}).name || sg.supplier;
-  const day = t('weekdays')[erbilNow().weekday];
   const iso = s=>'\u2068'+s+'\u2069';   // keeps a Kurdish name from flipping an English sentence (and the reverse)
-  const text = sg.due && sg.reminder ? t('ricoSuggestDue')(iso(name), formatStoredIraqTime(sg.reminder)) : t('ricoSuggestUsual')(iso(name), day);
-  const preview = sg.lines.slice(0,3).map(l=>esc(l.name)).join(' · ') + (sg.lines.length>3 ? ` +${sg.lines.length-3}` : '');
+  const text = sg.due && sg.reminder ? t('ricoSuggestDue')(iso(name), formatStoredIraqTime(sg.reminder)) : t('ricoSuggestLow')(iso(name), sg.lines.length);
+  const preview = sg.lines.slice(0,3).map(l=>`<bdi>${esc(l.name)} ${esc(String(l.qty))} ${esc(unitLabel(l.unitId))}</bdi>`).join(' · ') + (sg.lines.length>3 ? ` +${sg.lines.length-3}` : '');
   return `<div class="rico-suggest glass ${sg.due?'due':''}">
     ${ricoFace(sg.due ? 'worried' : 'happy', 'rico-xs')}
     <div class="rico-suggest-text"><b>${esc(t('ricoSuggestsLabel'))}</b><span>${esc(text)}</span><small dir="auto">${preview}</small></div>
@@ -3836,7 +3905,8 @@ function paintRicoSuggestion(){
   if(add) add.onclick = ()=>{
     const sg = currentRicoSuggestion(); if(!sg) return;
     const before = {...state.cart};
-    sg.lines.forEach(l=>{ state.cart[l.itemId] = Math.max(state.cart[l.itemId]||0, Math.max(1, roundQuantity(Number(l.qty)||1))); });
+    // Lines already in the order stay as the person left them.
+    sg.lines.forEach(l=>{ if(state.cart[l.itemId] > 0) return; state.cart[l.itemId] = Math.max(1, roundQuantity(Number(l.qty)||1)); setLineUnit(l.itemId, l.unitId); });
     persistCartDraft(); refreshOrderView();
     const name = (state.suppliers.find(s=>s.id===sg.supplierId)||{}).name || sg.supplier;
     toast(t('ricoSuggestAdded')(sg.lines.length, '\u2068'+name+'\u2069'), 'ok', {undo:()=>{ state.cart = before; persistCartDraft(); refreshOrderView(); }});
@@ -3965,7 +4035,8 @@ async function maybeFinishQueue(){
         items: e.items.map(i=>({itemId:i.itemId, name:i.name, qty:i.qty, unit:i.unit}))
       }))
     };
-    if(!queue.record){try{playOrdersSent();haptic('success');}catch(_){/* Audio and artwork must never interrupt saving. */}}
+    let sentMoment = null;
+    if(!queue.record){try{playOrdersSent();haptic('success');sentMoment = orderSentMoment.show(record);}catch(_){/* Audio and artwork must never interrupt saving. */}}
     queue.record = record;
     queue.saveState = 'saving';
     persistQueue();   // the same order id after a restart, so it is never saved twice
@@ -3973,6 +4044,7 @@ async function maybeFinishQueue(){
     const result = await sendOrQueue('orders', 'POST', record);
     if(!apiSessionMatches(session) || state.queue !== queue) return;
     if(result === 'failed'){
+      orderSentMoment.close();   // the page under it offers Retry
       queue.saveState = 'failed';
       persistQueue();
       if(state.view === 'queue') render();
@@ -3992,15 +4064,16 @@ async function maybeFinishQueue(){
     persistCartDraft();
     if(state.view === 'queue') render();
     // Let the "All orders sent" card land before returning to the Order screen.
-    await new Promise(r=>setTimeout(r, reducedMotion() ? 0 : 1300));
+    await (sentMoment || new Promise(r=>setTimeout(r, reducedMotion() ? 0 : 1300)));
     if(!apiSessionMatches(session) || state.queue !== queue) return;
     state.queue = null;
     if(state.view === 'queue') goView('order');
     if(result === 'saved'){
       // Rozh can undo for 15 minutes (also from History); the streak may light up.
-      toast(t('orderSavedToHistory'), 'ok', isRozha() ? {undo:()=>undoOrder(record.id)} : {});
-      try{ refreshStreak({celebrate:true, before:streakBefore}); }
-      catch(error){ console.error('After-order extras failed', error); }   // the order is already saved
+      const saved = ()=>{ if(apiSessionMatches(session)) toast(t('orderSavedToHistory'), 'ok', isRozha() ? {undo:()=>undoOrder(record.id)} : {}); };
+      const streak = refreshStreak({celebrate:true, before:streakBefore}).catch(error=>console.error('After-order extras failed', error));   // the order is already saved
+      // The streak may open for the day's first order; Undo is offered once it has closed.
+      if(motionOn()) streak.then(()=>streakPage.closed()).then(saved); else saved();
     } else toast(result === 'queued' ? t('orderSavedOffline') : result === 'export' ? t('orderExportToast')(1) : t('saveFailed'), 'warn');
   }catch(error){
     // Never leave the order stuck on "saving": offer Retry instead.
@@ -4134,7 +4207,7 @@ function attachHistoryEvents(){
     rec.entries.forEach(e=>e.items.forEach(it=>{
       // Skip items that were since deleted from the catalog -- they no
       // longer have anywhere to show up on the order screen.
-      if(state.items.some(i=>i.id===it.itemId && i.available!==false)) cart[it.itemId] = it.qty;
+      if(state.items.some(i=>i.id===it.itemId && i.available!==false)){ cart[it.itemId] = it.qty; setLineUnit(it.itemId, it.unit, cart); }
     }));
     // Replaces the order being made; Undo brings it back.
     const before = {...state.cart};
@@ -4210,7 +4283,7 @@ function unitEn(unitId){
   return u ? u.en : '';
 }
 function recordFieldLabel(k){
-  return ({recipeGroup:t('recipe_category'), lowAlert:t('lowAlertLabel'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
+  return ({recipeGroup:t('recipe_category'), lowAlert:t('lowAlertLabel'), orderLevel:t('levels'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
 }
 function recordValue(k, v){
   if(k==='aliases'){try{const aliases=JSON.parse(v);if(Array.isArray(aliases))return aliases.join(', ')||t('noValue');}catch(_){} }
@@ -5000,6 +5073,8 @@ function mountLowAlert(box, itemId, {auto = false} = {}){
   const item = ()=>state.items.find(x=>x.id === itemId);
   const paint = ()=>{
     const i = item(); if(!i || !box.isConnected){ return; }
+    // With an order level, that is the one warning this item has.
+    if(i.level){ box.innerHTML = `<label>${esc(t('levels'))}</label><div class="field-hint" dir="auto">${esc(t('levelsSays')(stockQty(i.level.warn), stockQty(i.level.keep), unitLabel(i.level.unitId)))}</div>`; return; }
     const st = i.stockItem && i.stock && !i.stock.missing ? i.stock : null, unit = st?.count?.unit || '';
     if(!i.stockItem){ box.innerHTML = `<label>${esc(t('lowAlertLabel'))}</label><div class="field-hint">${esc(t('lowAlertNeedsLink'))}</div>`; return; }
     const isOn = on ?? (i.lowAlert !== null && i.lowAlert !== undefined);
@@ -5323,9 +5398,7 @@ function renderSettings(){
 function renderHelpSettings(){
   return `<div class="section-title">${esc(t('settingsHelp'))}</div><div class="form-card settings-rows">
     <button type="button" class="settings-row" id="reportProblemBtn">${setIcon('report')}<span>${esc(t('reportProblem'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
-    ${canOpen('order') ? `<button type="button" class="settings-row" id="tourBtn">${setIcon('tour')}<span>${esc(t('tourBtn'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}
-    ${canOpen('recipes') ? `<button type="button" class="settings-row" id="rcTourBtn">${setIcon('rcTour')}<span>${esc(t('recipe_tourTitle'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}
-    ${state.expensesReady && canOpen('order') ? `<button type="button" class="settings-row" id="xtTourBtn">${setIcon('xtTour')}<span>${esc(t('xtTitle'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}
+    <button type="button" class="settings-row" id="tourBtn">${setIcon('tour')}<span>${esc((FILM_TEXT[state.lang] || FILM_TEXT.en).lib)}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
     <button type="button" class="settings-row" id="shortcutsBtn">${setIcon('shortcuts')}<span>${esc(t('keyboardShortcuts'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button></div>`;
 }
 function openReportProblem(){
@@ -5442,9 +5515,7 @@ function attachSettingsEvents(){
     if(!phoneState.data) phoneLoad().then(d=>{ const b = document.getElementById('phoneLinkBtn'); if(d?.linked && b){ b.outerHTML = renderPhoneRow(); document.getElementById('phoneLinkBtn').onclick = openPhoneLink; } });
   }
   if(phoneBtn){ phoneBtn.onclick = openPhoneLink; if(!phoneState.data) phoneLoad().then(d=>{ if(d?.linked && state.view === 'settings' && !document.querySelector('#phoneLinkBtn small')) phoneBtn.outerHTML && (phoneBtn.innerHTML = renderPhoneRow().replace(/^<button[^>]*>|<\/button>$/g, '')); }); }
-  document.getElementById('tourBtn')?.addEventListener('click', openTour);
-  document.getElementById('xtTourBtn')?.addEventListener('click', openExpensesTour);
-  document.getElementById('rcTourBtn')?.addEventListener('click', openRecipesTour);
+  document.getElementById('tourBtn')?.addEventListener('click', openFilmLibrary);
   attachNotifEvents();
 }
 

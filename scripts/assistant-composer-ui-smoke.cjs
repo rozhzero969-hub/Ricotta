@@ -199,8 +199,10 @@ async function run(){
       await page.locator('#ricoInput').fill('');
       await page.emulateMedia({reducedMotion:'reduce'});
       if(!phone){
+        // Maximised from the popup the usual sidebar stays; his own tab brings his own sidebar.
         assert.ok(!await page.locator('#ricoSide').isVisible());
-        await page.locator('.side-show').click({timeout:2500});
+        assert.ok(await page.locator('.bottomnav [data-view="order"]').isVisible(),'the usual sidebar stays');
+        await page.locator('.bottomnav [data-view="assistant"]').click();
         await page.locator('#ricoSide').waitFor({timeout:2500});
       }
       await page.evaluate(()=>{
@@ -249,7 +251,8 @@ async function run(){
       assert.equal(await page.evaluate(()=>sideFolded()),false);
       await rico.click();
       await page.locator('#ricoMini [data-rm-full]').click();
-      assert.equal(await page.evaluate(()=>sideFolded()),true);
+      assert.equal(await page.evaluate(()=>sideFolded()),false,'the usual sidebar stays');
+      await page.waitForFunction(()=>!document.querySelector('.fly-under, .rico-mini'));
       await checkRicoPromptLayout(page,phone);
       assert.deepEqual(await page.evaluate(()=>{
         const previous=rico.inbox;

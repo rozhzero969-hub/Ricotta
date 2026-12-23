@@ -1,6 +1,31 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-23', date:'2026-12-23', notes:{
+    en:['Order levels: set when an item is low and how much to always keep. Rico orders the difference in the buying format, rounds up, and does not send orders that are too small.',
+      'Receipts and Transfers on the phone are new: one question at a time, with an amount pad that calculates as you type. The phone saves drafts, one for each storage a day, and you send them all from the computer.',
+      'Waste and Staff meals have their own pages. Photos stay in this app. Other people can use them once Admin gives them access.',
+      'Stock shows price rises, the best supplier for an item, and a score for each supplier.',
+      'Speak to Rico in English or Arabic: tap the microphone, or hold it while you talk. Your words are written down and sent to him. When Rico is not sure, he says so and asks you to check.',
+      'Soft moving light behind Rico, the order code, the sign-in and empty pages, and a glass sidebar that follows it. You can turn it off in Settings.',
+      'The streak is back. Hold or right-click the streak, the dollar rate or Rico in the top bar to hide it, and bring it back in Settings.',
+      'Tutorials are now short films with sound. Watch them again in Settings, under Help.'],
+    ku:['ئاستی داواکاری: دیاری بکە کەی کاڵایەک کەمە و هەمیشە چەند بمێنێت. ڕیکۆ جیاوازییەکە بە یەکەی کڕین داوا دەکات، بۆ سەرەوە خڕی دەکاتەوە، و داواکاریی زۆر بچووک نانێرێت.',
+      'وەسڵ و گواستنەوە لەسەر مۆبایل نوێن: هەر جارەی یەک پرسیار، لەگەڵ ژمارەکان کە لە کاتی نووسیندا حیساب دەکات. مۆبایلەکە ڕەشنووس پاشەکەوت دەکات، ڕۆژانە یەک بۆ هەر کۆگایەک، و هەموویان لە کۆمپیوتەرەوە دەنێریت.',
+      'بەفیڕۆچوو و خواردنی ستاف پەڕەی خۆیان هەیە. وێنەکان تەنها لەم ئەپەدا دەمێننەوە. کەسانی تر دەتوانن بەکاریان بهێنن کاتێک بەڕێوەبەر دەسەڵاتیان پێ دەدات.',
+      'کۆگا گرانبوونی نرخ، باشترین دابینکەر بۆ هەر کاڵایەک، و نمرەی هەر دابینکەرێک نیشان دەدات.',
+      'بە ئینگلیزی یان عەرەبی لەگەڵ ڕیکۆ قسە بکە: دەست لە مایکرۆفۆنەکە بدە، یان لە کاتی قسەکردندا دایبگرە. قسەکانت دەنووسرێن و بۆی دەنێردرێن. ئەگەر ڕیکۆ دڵنیا نەبێت، پێت دەڵێت و داوات لێ دەکات بپرسیت.',
+      'ڕووناکییەکی نەرمی جووڵاو لە پشت ڕیکۆ، کۆدی داواکاری، چوونەژوورەوە و پەڕە بەتاڵەکان، و لایەنێکی شووشەیی کە لەگەڵیدا دەگۆڕێت. دەتوانیت لە ڕێکخستنەکان بیکوژێنیتەوە.',
+      'زنجیرەکە گەڕایەوە. زنجیرە، نرخی دۆلار یان ڕیکۆ لە شریتی سەرەوە دابگرە یان کلیکی ڕاستی لێ بکە بۆ شاردنەوەی، و لە ڕێکخستنەکان بیگەڕێنەوە.',
+      'فێرکارییەکان ئێستا فیلمی کورتن بە دەنگەوە. لە ڕێکخستنەکان، لە بەشی یارمەتی، دووبارە سەیریان بکە.'],
+    ar:['مستويات الطلب: حدّد متى تكون المادة قليلة وكم يجب أن يبقى منها دائمًا. يطلب ريكو الفرق بوحدة الشراء، ويقرّبه إلى الأعلى، ولا يرسل طلبات صغيرة جدًا.',
+      'الإيصالات والتحويلات على الهاتف جديدة: سؤال واحد في كل مرة، ولوحة كمية تحسب أثناء الكتابة. يحفظ الهاتف مسودات، واحدة لكل مخزن في اليوم، وترسلها كلها من الكمبيوتر.',
+      'للتالف ولوجبات الموظفين صفحتان خاصتان. تبقى الصور في هذا التطبيق. ويستطيع الآخرون استخدامهما بعد أن يمنحهم المشرف الصلاحية.',
+      'يعرض المخزون ارتفاع الأسعار وأفضل مورّد لكل مادة وتقييمًا لكل مورّد.',
+      'تحدث إلى ريكو بالإنجليزية أو العربية: المس الميكروفون، أو اضغط عليه مطولًا أثناء الكلام. يُكتب كلامك ويُرسل إليه. وإذا لم يكن ريكو متأكدًا فسيقول ذلك ويطلب منك التحقق.',
+      'ضوء هادئ متحرك خلف ريكو ورمز الطلب وتسجيل الدخول والصفحات الفارغة، وشريط جانبي زجاجي يتبعه. يمكنك إيقافه من الإعدادات.',
+      'عادت السلسلة. اضغط مطولًا أو بالزر الأيمن على السلسلة أو سعر الدولار أو ريكو في الشريط العلوي لإخفائه، وأعده من الإعدادات.',
+      'أصبحت الشروحات أفلامًا قصيرة بالصوت. شاهدها مجددًا من الإعدادات، في قسم المساعدة.']}},
   {id:'2026-12-22-rico', date:'2026-12-22', notes:{
     en:['Rico works out answers from your real orders, invoices and transfers, draws the chart in the chat, and looks for the reason behind a change.',
       'Rico says how many days your stock will last, and his kitchen check lists price rises, cheaper suppliers, repeated invoices and late orders, with the money each one costs.',

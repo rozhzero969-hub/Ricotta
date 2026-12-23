@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody } from '../supabase/functions/_shared/security.ts';
 import { handleChat, _internals } from '../supabase/functions/api/assistant.ts';
 
-globalThis.Deno = { env: { get: () => '' } };
+globalThis.Deno = { env: { get: (k) => k === 'GEMINI_CHAT' ? 'on' : '' } };
 const request = body => new Request('https://example.test', { method: 'POST', body });
 assert.deepEqual(await readJsonBody(request('{"name":"ڕۆژا"}')), { name: 'ڕۆژا' });
 for (const body of ['null', 'true', '1', '[]', '"text"', '{broken']) {
