@@ -6,6 +6,8 @@
 #                    python3 -m http.server 8765 --directory lab/dist
 set -e
 cd "$(dirname "$0")"
+# LAB_BUILT=1: tests that run side by side share one build instead of deleting it under each other.
+[ -n "${LAB_BUILT:-}" ] && [ -f dist/index.html ] && exit 0
 rm -rf dist
 mkdir -p dist
 # The app's own scripts exactly as page.html loads them (a new script is never left out), plus its files.

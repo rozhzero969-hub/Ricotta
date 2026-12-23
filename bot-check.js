@@ -20,6 +20,7 @@ function loadTurnstile(){
   });
   return turnstileLoader;
 }
+let passedCheck=null;   // a check that passed and is still showing its tick
 async function authBotProof(){
   const r=await authSecurityConfig();
   if(!r.ok || typeof r.data?.required!=='boolean')return {error:'network'};
@@ -28,6 +29,7 @@ async function authBotProof(){
   let client,widget,passed=false,give;
   const proof=new Promise(done=>{give=done;});
   try{client=await loadTurnstile();}catch{return {error:'verification'};}
+  passedCheck?.finish(true);   // a new check never opens on top of one that is done
   const dialog=showChallenge(t('securityCheck'),t('securityCheckHint'));
   const box=dialog.box,status=box.querySelector('.modal-status'),again=box.querySelector('.modal-actions');
   const failed=()=>{if(passed)return;box.classList.remove('checking');status.textContent=t('securityCheckFailed');again.hidden=false;dialog.focus(box.querySelector('#challengeRetry'));};
@@ -41,11 +43,11 @@ async function authBotProof(){
   };
   // Passed: the ring closes, the shield turns into a tick, and signing in goes on behind it meanwhile.
   const ok=()=>{
-    box.classList.add('ok');again.hidden=true;status.textContent='';box.querySelector('#authChallenge').inert=true;
+    box.classList.add('ok');again.hidden=true;status.textContent='';const host=box.querySelector('#authChallenge');host.inert=true;host.removeAttribute('id');passedCheck=dialog;
     box.querySelector('.modal-alert-title').textContent=t('secOk');box.querySelector('.modal-msg').textContent=t('secOkHint');
     playSmall('pass');setTimeout(()=>dialog.finish(true),850);
   };
-  dialog.promise.then(()=>{give(null);if(widget!==undefined){try{client.remove(widget);}catch(_){}}});
+  dialog.promise.then(()=>{give(null);if(passedCheck===dialog)passedCheck=null;if(widget!==undefined){try{client.remove(widget);}catch(_){}}});
   box.querySelector('#challengeRetry').onclick=start;
   start();
   const token=await proof;

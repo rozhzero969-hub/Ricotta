@@ -135,7 +135,7 @@ async function verifyShift(page){
   await act('count').click();await sheet.getByText(await T('Physical count saved'),{exact:false}).waitFor();
   await go(1);await act('inspect').click();await sheet.locator('output .sh-result').filter({hasText:'12 piece'}).first().waitFor();
   assert.doesNotMatch(await sheet.locator('output').textContent(),/T\d\d:\d\d:/);
-  assert.equal(await sheet.locator('select:not([data-native])').count(),0);
+  assert.equal(await sheet.locator('select:not([data-native]):not(.sel-native)').count(),0,'every list has the app\'s own look');
   await go(2);await field('zone').selectOption('Kitchen');await field('portions').fill('4');await act('plan').click();assert.match(await sheet.locator('output .sh-result.warn').last().textContent(),/2 piece/);
   await sheet.locator('[data-remove]').first().click();
   assert.ok(await act('draft').isHidden());

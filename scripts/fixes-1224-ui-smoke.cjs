@@ -34,8 +34,8 @@ const server = http.createServer((req, res)=>{
     const LOOKS = {order:1, manage:1, history:4, recipeItems:4, receipts:5, transfers:5, record:5, recipes:2, stock:3, waste:3, meals:3};
     const drawn = await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl'));
     if(drawn){
-      for(const [view, look] of Object.entries(LOOKS)){ await page.evaluate(v=>goView(v), view); await wait(120); assert.deepEqual(await sky(), ['page', look, 1], view + ' has its own movement, in the one light'); }
-      for(const view of ['settings', 'admin']){ await page.evaluate(v=>goView(v), view); await wait(800); assert.deepEqual(await sky(), ['', 0, 0], view + ' has no movement'); }
+      for(const [view, look] of Object.entries(LOOKS)){ await page.evaluate(v=>goView(v), view); await page.waitForFunction(n=>pageSky.look()?.Y === n, look, {timeout:8000}).catch(()=>{}); assert.deepEqual(await sky(), ['page', look, 1], view + ' has its own movement, in the one light'); }
+      for(const view of ['settings', 'admin']){ await page.evaluate(v=>goView(v), view); await page.waitForFunction(()=>!document.querySelector('body > .page-sky'), null, {timeout:8000}).catch(()=>{}); assert.deepEqual(await sky(), ['', 0, 0], view + ' has no movement'); }
       await page.evaluate(()=>{ setFeature('motionBg', false); goView('order'); }); await wait(800);
       assert.deepEqual(await sky(), ['', 0, 0], 'the switch stills the pages');
       assert.ok(await page.evaluate(()=>canMove() && !motionOn()), 'the streak, order code and sign-in still move');

@@ -148,6 +148,10 @@ void main(){
     dark:  [[.016,.034,.033], G1, G2, G3, [0,0,0], [0,0,0], 0],
     light: [[.016,.034,.033], G1, G2, G3, [.949,.949,.969], [.70,.84,.775], 1],
   };
+  /* No graphics chip (an old computer, some work machines): the light is drawn small, moves only from one
+     page to the next and then rests, so it never takes the time a press needs. */
+  let chip = null;
+  const noChip = ()=>{ if(chip === null){ const g = document.createElement('canvas').getContext('webgl', {failIfMajorPerformanceCaveat:true}); chip = !!g; g?.getExtension('WEBGL_lose_context')?.loseContext(); } return !chip; };
   /* box: the layer to fill, under the dots. listen: where fingers land. spot: the square the code sits in. */
   function light(FS, box, {listen = box, spot = null, still = false, wide = false, live = null, ink = null, first = 1, top = null, from = 4} = {}){
     const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'qg-canvas';
@@ -160,14 +164,15 @@ void main(){
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
     const U = {}; for(const n of ['R', 'M', 'V', 'C', 't', 'A', 'S', 'Q', 'K', 'G', 'F', 'L', 'W', 'E', 'X', 'Y', 'Z', 'c0', 'c1', 'c2', 'c3', 'B', 'T']) U[n] = gl.getUniformLocation(pr, n);
     box.prepend(cv);
-    let W = 1, H = 1, q = 1, t = from, s = still ? 60 : 0, a = 0, to = 0, p = [0, 0], m = [0, 0], v = [0, 0], tr = [0, 0], k = [0, 0, 9], c = [0, 0], half = .4, raf = 0, last = 0, slow = 0, alive = true, gain = 1, goal = 1, vo = 0, voTo = 0, pace = 1, hurry = 1, ct = 0, crawl = 0, skip = false, held = false, X = first, Y = first, Z = 1, next = 0;
+    const soft = !still && noChip(); let resting = false;
+    let W = 1, H = 1, q = soft ? .3 : 1, t = from, s = still ? 60 : 0, a = 0, to = 0, p = [0, 0], m = [0, 0], v = [0, 0], tr = [0, 0], k = [0, 0, 9], c = [0, 0], half = .4, raf = 0, last = 0, slow = 0, alive = true, gain = 1, goal = 1, vo = 0, voTo = 0, pace = 1, hurry = 1, ct = 0, crawl = 0, skip = false, held = false, X = first, Y = first, Z = 1, next = 0;
     const under = listen === document.documentElement ? listen : null;
     const flat = k=>INK[k].flat(), paint_ = ink ? flat(ink) : null; let want = paint_ && [...paint_];
     const size = r=>wide ? Math.max(Math.min(r.width, r.height), r.width * .62) : Math.min(r.width, r.height);
     const fit = ()=>{ const r = box.getBoundingClientRect(); if(!r.width) return; W = r.width; H = r.height; const n = size(r), e = spot?.getBoundingClientRect();
       if(e?.width){ c = [(e.left - r.left + e.width / 2 - W / 2) / n, -(e.top - r.top + e.height / 2 - H / 2) / n]; half = e.width / 2 / n; }
       // Soft light needs few pixels: drawn small and stretched, so phones stay cool.
-      const x = Math.min(1, 1000 / Math.max(W, H)) * q; cv.width = Math.max(2, W * x | 0); cv.height = Math.max(2, H * x | 0); if(still) draw(); };
+      const x = Math.min(1, 1000 / Math.max(W, H)) * q; cv.width = Math.max(2, W * x | 0); cv.height = Math.max(2, H * x | 0); if(still || resting) draw(); };
     const put = (x, y)=>{ const n = size({width:W, height:H}); return [(x - W / 2) / n, -(y - H / 2) / n]; };
     // live: the page says where the ring is each frame, in its own pixels
     const draw = (dt = 0)=>{ const L = live?.(dt); if(L){ c = put(L.x, L.y); half = L.r / size({width:W, height:H}); gain = goal = L.g; gl.uniform1f(U.F, L.f); }
@@ -179,17 +184,23 @@ void main(){
       if(document.hidden || held || (under && under.classList.contains('moment'))){ last = ct = now; return; }   // out of sight, or behind a full-screen moment
       // A slow phone gets fewer pixels, and if that is still not enough the light simply rests as a still picture.
       const beat = now - ct; ct = now;
-      if(beat < 200){ slow = slow * .95 + beat * .05; if(slow > 26){ if(q > .45){ q -= .12; slow = 16; fit(); }else if(++crawl > 90 && !live){ cancelAnimationFrame(raf); raf = 0; return; } }else crawl = 0; }
+      { slow = slow * .95 + Math.min(beat, 160) * .05; if(slow > 26){ if(q > .45){ q -= .12; slow = 16; fit(); }else if(++crawl > 90 && !live){ rest(); return; } }else crawl = 0; }
       // Nobody touching it: half the pictures a second look the same on a light this slow, and cost half.
       const calm = !live && Z >= 1 && vo < .004 && !voTo && a < .02 && !to && k[2] > 3 && s > 7 && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002);
       if(calm && (skip = !skip)) return;
-      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if(soft && !live){
+        if(now - last < 120) return;
+        if(s > 1 && Z >= 1 && vo < .004 && !voTo && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002)){ last = now; return; }   // arrived: a still picture
+      }
+      const dt = Math.min(soft ? .15 : .05, (now - last) / 1000); last = now;
       if(want) for(let i = 0; i < 19; i++) paint_[i] += (want[i] - paint_[i]) * (1 - Math.exp(-dt * 3.2));
       // From one page's movement to the next. Pressed again half way, it finishes quicker and goes on from there.
       if(Z < 1){ Z = Math.min(1, Z + dt * (next ? 2.6 : 1.05)); if(Z >= 1 && next){ if(next !== Y){ X = Y; Y = next; Z = 0; } next = 0; } }
       pace += (hurry - pace) * (1 - Math.exp(-dt * 1.6)); vo += (voTo - vo) * (1 - Math.exp(-dt * (voTo > vo ? 11 : 4))); gain += (goal - gain) * (1 - Math.exp(-dt * 2.4)); t += dt * pace; s += dt; k[2] += dt; a += (to - a) * (1 - Math.exp(-dt * (to ? 3.4 : 1.5)));
       for(const i of [0, 1]){ v[i] += ((p[i] - m[i]) * 52 - v[i] * 14.4) * dt; m[i] += v[i] * dt; tr[i] += (m[i] - tr[i]) * (1 - Math.exp(-dt * 2.1)); }
       draw(dt); };
+    // Too slow even so: it stays as a picture, and each page still gets its own.
+    const rest = ()=>{ cancelAnimationFrame(raf); raf = 0; resting = true; X = Y = next || Y; Z = 1; next = 0; want?.forEach((x, i)=>{ paint_[i] = x; }); gain = goal; draw(); };
     const at = e=>{ const r = box.getBoundingClientRect(), n = size(r); return [(e.clientX - r.left - r.width / 2) / n, -(e.clientY - r.top - r.height / 2) / n]; };
     const on = {pointermove:e=>{ const z = at(e); if(a < .03 && !to){ m = [...z]; tr = [...z]; v = [0, 0]; } p = z; to = 1; }, pointerdown:e=>{ on.pointermove(e); k = [...p, 0]; },
       pointerup:e=>{ if(e.pointerType !== 'mouse') to = 0; }, pointerleave:()=>{ to = 0; }, pointercancel:()=>{ to = 0; }};
@@ -199,8 +210,8 @@ void main(){
     return {look(){ const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); return {t, A:a, W:vo, G:gain, M:m, X, Y, Z:Z * Z * (3 - 2 * Z), E:top ? top() : 0, V:[lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3], ink:paint_}; }, voice(x){ voTo = x > .015 ? x : 0; }, stop(){ alive = false; cancelAnimationFrame(raf); ro.disconnect(); for(const n in on) listen.removeEventListener(n, on[n]);
       // Handing the memory back takes a moment, so it waits until whatever just closed has finished moving.
       setTimeout(()=>{ gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); }, 700); }, replay(){ if(!still) s = 0; }, seek(x){ s = x; }, live:true, canvas:cv, fit, hold(x){ held = x; },
-      go(n, now = false){ if(now){ X = Y = n; Z = 1; next = 0; }else if(Z < 1){ if(n === X && !next){ [X, Y, Z] = [Y, X, 1 - Z]; }else next = n; }else if(n !== Y){ X = Y; Y = n; Z = 0; } },
-      ink(name, now = false){ want = flat(name); if(now || still) want.forEach((x, i)=>{ paint_[i] = x; }); if(still) draw(); }, pulse(x, y){ if(!still) k = [...put(x, y), 0]; }, paint(){ if(still) draw(); }, mood(g, speed = 1){ goal = g; hurry = speed; if(still){ gain = g; draw(); } }};
+      go(n, now = false){ if(now || resting){ X = Y = n; Z = 1; next = 0; if(resting) draw(); }else if(Z < 1){ if(n === X && !next){ [X, Y, Z] = [Y, X, 1 - Z]; }else next = n; }else if(n !== Y){ X = Y; Y = n; Z = 0; } },
+      ink(name, now = false){ want = flat(name); if(now || still || resting) want.forEach((x, i)=>{ paint_[i] = x; }); if(still || resting) draw(); }, pulse(x, y){ if(!still) k = [...put(x, y), 0]; }, paint(){ if(still) draw(); }, mood(g, speed = 1){ goal = g; hurry = speed; if(still || resting){ gain = g; draw(); } }};
   }
   window.qrGlow = (box, o)=>light(FS, box, o);
   window.pageLight = (box, o)=>light(SKY, box, {ink:'rico', ...o, wide:true});

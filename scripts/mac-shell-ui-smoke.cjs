@@ -127,10 +127,12 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
   await macSay('notifications-off');
   await page.locator('#macNotifOn').waitFor();
   assert.deepEqual(errors,[]);await ctx.close();}
- // Desktop tooltip uses real Order controls, and all 22 scenes render without duplicate live IDs.
+ // Desktop tooltip uses real Order controls, and all 24 scenes render without duplicate live IDs.
  {const {ctx,page,errors}=await open({});
   await settingsRows(page);
   const swipe = page.locator('label.preference-row').filter({has:page.locator('[data-feature="swipe"]')});
+  // Scrolling closes a tooltip, so the row is in place before the pointer rests on it.
+  await swipe.scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
   await swipe.hover();
   const tip = page.locator('#settingHelp');
   await tip.waitFor();
@@ -144,7 +146,7 @@ const fixture={account:'rozha',name:'Rozha',views:['order','history','manage','a
    return {id, empty:!template.content.querySelector('.demo-screen')?.children.length,
     hasId:!!template.content.querySelector('.setting-demo [id]:not(linearGradient)'),text:template.content.textContent};
   }));
-  assert.equal(previews.length,22);
+  assert.equal(previews.length,24);
   previews.forEach(({id,empty,hasId,text})=>{
    assert.equal(empty,false,id);assert.equal(hasId,false,id);assert.doesNotMatch(text,/undefined|NaN/,id);
   });
