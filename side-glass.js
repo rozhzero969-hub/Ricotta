@@ -40,7 +40,7 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
   const html = document.documentElement, NAMES = 'R O M V N px ph X Y Z t A D W G cov emp see hs js P J H c0 c1 c2 c3 B T'.split(' ');
   const mk = x=>({x, v:0, to:x}), sp = (s, k, c, dt)=>{ for(let i = 0; i < 3; i++){ s.v += ((s.to - s.x) * k - s.v * c) * dt / 3; s.x += s.v * dt / 3; } };
   const box = ()=>({t:mk(0), b:mk(0), l:mk(0), r:mk(0)}), j = box(), h = box(), hs = mk(0), js = mk(0), D = mk(0), nx = mk(0), ny = mk(0), cov = mk(1), emp = mk(0), see = mk(.35);
-  let cv = null, gl = null, U = {}, dead = false, host = null, rect = null, raf = 0, last = 0, seen = 0, half = false, first = true, moving = 0, look = null, kind = '', early = null;
+  let cv = null, gl = null, U = {}, dead = false, host = null, rect = null, raf = 0, last = 0, seen = 0, half = false, first = true, moving = 0, look = null, kind = '', early = null, soft = false;
   const TABS = '.navbtn[data-view],.rico-side-item,.rico-side-chat';
   const find = ()=>[...document.querySelectorAll('#app .bottomnav,#app>.rico-side')].find(e=>e.offsetWidth > 40 && getComputedStyle(e).visibility !== 'hidden') || null;
   const can = ()=>!dead && !!state.account && !isPhoneLayout() && motionOn() && !/\btheme-|see-through|rail-outside/.test(html.className);
@@ -63,9 +63,12 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
     const r = host.getBoundingClientRect(), own = host.classList.contains('rico-side');
     rect = own ? {left:r.left, top:r.top, width:r.width, height:r.height} : {left:r.left + 12, top:12, width:Math.max(20, r.width - 24), height:innerHeight - 24};
     const s = cv.style; s.left = rect.left + 'px'; s.top = rect.top + 'px'; s.width = rect.width + 'px'; s.height = rect.height + 'px';
-    const X = Math.min(1.5, devicePixelRatio || 1), w = Math.round(rect.width * X), hh = Math.round(rect.height * X);
+    const X = soft ? .5 : Math.min(1.5, devicePixelRatio || 1), w = Math.round(rect.width * X), hh = Math.round(rect.height * X);
     if(cv.width !== w || cv.height !== hh){ cv.width = w; cv.height = hh; }
   }
+  /* No graphics chip, or one too slow for the page's light (glow.js decides): the glass is drawn small too, a few
+     times a second, and rests with the page, so it never takes the time a press needs. */
+  const follow = ()=>{ look = pageSky.look() || look; if(!soft && look?.rest){ soft = true; measure(); } };
   const tabNow = ()=>host.querySelector(host.classList.contains('rico-side') ? '.rico-side-item.on,.rico-side-chat.on' : '.navbtn.active[data-view]');
   /* A row scrolled half out of sight keeps its light inside the panel. */
   const put = (o, r, now)=>{ for(const [k, v] of [['t', r.top], ['b', r.bottom], ['l', r.left], ['r', r.right]]){ o[k].to = v; if(now){ o[k].x = v; o[k].v = 0; } } };
@@ -81,7 +84,7 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
     if(other) hs.to = hs.x = hs.v = 0;
     host = want; if(cv.parentNode !== host) host.prepend(cv);
     html.classList.add('side-glass'); measure();
-    kind = pageSky.kind; look = pageSky.look() || look;
+    kind = pageSky.kind; follow();
     const dark = html.classList.contains('dark'), still = !kind || (kind === 'page' && !dark);   // a light page: its breath of colour on the page's own white
     const at = early?.isConnected ? early : tabNow(), r = at?.getBoundingClientRect();
     js.to = r?.width ? 1 : 0; if(r?.width) put(j, r, js.x < .05 || first || other);
@@ -92,7 +95,7 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
     html.classList.toggle('side-ink', !dark && cov.x > .52);
     wake();
   }
-  const wake = ()=>{ seen = performance.now(); if(!raf && host && cv){ last = seen; raf = requestAnimationFrame(tick); } };
+  const wake = ()=>{ seen = performance.now(); if(!raf && host && cv){ last = soft ? seen - 120 : seen; raf = requestAnimationFrame(tick); } };
   function draw(){
     const f = (n, x)=>gl.uniform1f(U[n], x), c = x=>Math.min(1, Math.max(0, x)), L = look;
     gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, innerWidth, innerHeight); gl.uniform2f(U.O, rect.left, rect.top); f('px', cv.width / rect.width); f('ph', cv.height); f('X', L?.X || 1); f('Y', L?.Y || 1); f('Z', L?.Z ?? 1);
@@ -107,11 +110,12 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
   function tick(now){
     raf = 0; if(!host?.isConnected || !cv) return; if(document.hidden || html.classList.contains('moment')){ last = now; if(!document.hidden) raf = requestAnimationFrame(tick); return; }
     const lit = cov.to < .5 || emp.to > .5, idle = now - seen;
-    if(!lit && idle > 1500 && cov.x > .995 && !moving){ draw(); return; }   // a still page: the drawing stops completely
+    if(soft && now - last < 120){ raf = requestAnimationFrame(tick); return; }
+    if((soft ? idle > 5000 : !lit && idle > 1500 && cov.x > .995) && !moving){ draw(); return; }   // a still page: the drawing stops completely
     raf = requestAnimationFrame(tick);
     if(idle > 1500 && !(look?.W > .01) && (half = !half)) return;
-    const dt = Math.min(.04, (now - last) / 1000); last = now;
-    look = pageSky.look() || look;
+    const dt = Math.min(soft ? .12 : .04, (now - last) / 1000); last = now;
+    follow();
     if(moving){ measure(); const r = tabNow()?.getBoundingClientRect(); if(r?.width) put(j, r, true); if(now > moving) moving = 0; }
     // the edge in front runs ahead, the one behind follows: the glass stretches like a drop
     const dn = j.t.to > j.t.x; sp(j.t, dn ? 120 : 260, dn ? 21 : 28, dt); sp(j.b, dn ? 260 : 120, dn ? 28 : 21, dt); sp(j.l, 240, 28, dt); sp(j.r, 240, 28, dt);
