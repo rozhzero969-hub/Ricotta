@@ -11,7 +11,7 @@ assert.ok(start >= 0 && end > start, 'locate the browser draft sync implementati
 
 function fixture(){
   const requests = [], timers = new Map();
-  const state = {account:'one', cart:{item:1}, view:'order', items:[{id:'item'}]};
+  const state = {account:'one', cart:{item:1}, view:'order', items:[{id:'item', unit:'kg', formats:['kg','set']}], units:[{id:'kg'},{id:'set'}]};
   let id = 0;
   const cx = vm.createContext({
     state,
@@ -26,7 +26,7 @@ function fixture(){
       requests.push({opts:JSON.parse(JSON.stringify(opts)), resolve});
     }),
   });
-  vm.runInContext(source.slice(start, end), cx);
+  vm.runInContext(source.slice(start, end) + source.match(/^const saveDraftUnits = .*$/m)[0], cx);
   cx.startSharedDraft({cart:{}, revision:0});
   function advance(){
     assert.equal(timers.size, 1);

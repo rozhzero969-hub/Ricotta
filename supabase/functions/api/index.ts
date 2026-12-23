@@ -41,6 +41,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   PUT    rico-chats/:id/pin {pinned}                           pin a chat to the top (own; Rozh any)
 //   POST   assistant/title {question, answer, lang}              a short topic name for a new chat
 //   POST   assistant/image {url, exp, sig}                       a web photo Rico found, as {type, data} (signed links only)
+//   POST   assistant/voice {audio}                               what was said, as {text, heard}: 16 kHz WAV, English or Arabic (voice.ts)
 //   POST   assistant/icon {site}                                 a source website's small icon, as {type, data} (Google's icon service only)
 //   GET    rico-routines | POST rico-routines {kind,text,time,days,supplierIds,runAt}   Rico's routines (runAt: a one-off reminder)
 //   PUT    rico-routines/:id {enabled} or edited timing and text | DELETE rico-routines/:id                  switch one on or off, delete
@@ -77,6 +78,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   POST   assistant/inbox/read                                 mark them read
 //   GET    months                                               the archive: one summary per finished month
 //   GET    draft | PUT draft          {changes}                 this account's unsent order, shared between its devices
+//   order-levels[/...]: warn below, always keep, busy days, smallest orders (order-levels.ts); GET price-watch (receipts)
 //   PUT    items/aliases              {entries}                 Rico's search-name changes, applied together
 //   GET    auth/security              (public)                  whether sign-in needs the bot check, and its site key
 //   receipts, receipts/:id[/send|approve|cancel|photos], receipts-settings, and helper/* for Rico on
@@ -87,6 +89,7 @@ import { monthStart, monthKey } from "../_shared/month.ts";
 //   connections[/:id[/send|/test]], google/start, google/callback: Rozh's other apps and websites (connections.ts)
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminAi, chatTitle, handleChat, orderSuggestion, whatsappReady } from "./assistant.ts";
+import { speechToText } from "./voice.ts";
 import { imageProxy, siteIcon } from "./rico-web.ts";
 import { sameWords, saveMemory, saveRoutine, toRoutine } from "./rico-memory.ts";
 import { reminderWords } from "./routine-words.ts";
@@ -97,6 +100,9 @@ import { mainMoves, MINIBAR_MAX, minibarStock, saveMinibar } from "./minibar.ts"
 import { askSync, helperAllowed, helperRoute, receiptsRoute } from "./receipts.ts";
 import { catalogResult } from "./catalog.ts";
 import { stockView, transfersRoute } from "./transfers.ts";
+import { kitchenLogRoute } from "./kitchen-log.ts";
+import { orderItemExtras, orderLevelsRoute, preparedFor } from "./order-levels.ts";
+import { priceWatch } from "./price-watch.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
 import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
 import { rrReaderRoute } from "./rr-reader-route.ts";
@@ -126,14 +132,15 @@ const LANGS = ["en", "ku", "ar"];
 /* What Rozh can give Yunis in Admin -> Access. Screens: history, manage (Items, Suppliers, Units),
    record, assistant (Rico). Features: catalog (add, change and delete items, suppliers and
    units; needs manage), send (send orders to suppliers), exports (Excel and PDF files), notify (send a
-   notification to every phone through Rico), receipts (Receipts, entered in Ricotta Restaurant by Rico).
+   notification to every phone through Rico), receipts (Receipts, entered in Ricotta Restaurant by Rico),
+   waste (record waste and staff meals; nobody has it until Rozh gives it).
    Rozh always has all. */
-const ROLES = ["order", "recipes", "history", "manage", "catalog", "record", "assistant", "send", "exports", "notify", "receipts", "transfers"];
-const DEFAULT_ROLES = ROLES.filter((r) => r !== "receipts" && r !== "transfers" && r !== "recipes" && r !== "order");   // Receipts and Transfers only when Rozh gives them
+const ROLES = ["order", "recipes", "history", "manage", "catalog", "record", "assistant", "send", "exports", "notify", "receipts", "transfers", "waste"];
+const DEFAULT_ROLES = ROLES.filter((r) => r !== "waste" && r !== "receipts" && r !== "transfers" && r !== "recipes" && r !== "order");   // Receipts and Transfers only when Rozh gives them
 const rolesOf = (account: string, saved: unknown) => account === "rozha" ? [...ROLES]
   : Array.isArray(saved) ? ROLES.filter((r) => saved.includes(r)) : account === "ahmad" ? [] : [...DEFAULT_ROLES];
 // Account settings the app may save (Settings), and the ones with a list of choices.
-const SETTING_KEYS = new Set(["ckOne", "ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
+const SETTING_KEYS = new Set(["ckOne", "ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "soundNotify", "motionBg", "topStreak", "topFx", "topRico", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
 const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"], notesMode: ["show", "quiet", "off"] };
 // Rozh may undo an order she sent this long without typing her PIN.
 const UNDO_MS = 15 * 60_000;
@@ -163,6 +170,7 @@ const app = (table: string) => db.from(`app_${table}`);
 const text = (v: unknown, max = 160) => String(v ?? "").trim().slice(0, max);
 /* A Baghdad calendar day as YYYY-MM-DD, and whole days between two of them. */
 const baghdadDay = (d: Date | string = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d));
+const addDays = (a: string, n: number) => new Date(Date.parse(`${a}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400_000);
 /* What the device says it is ("iPhone 16/17 Pro Max|App"), for Admin's device list. */
 const deviceLabel = (req: Request) => text(req.headers.get("x-device-label"), 80).replace(/[^\x20-\x7E]/g, "") || null;
@@ -208,8 +216,8 @@ const can = (s: Session, role: string) => isRozha(s) || (role === "recipes" && s
 /* The screens an account may open, in the app's order. Settings is on every device. */
 function viewsFor(s: Session) {
   return [...(can(s, "order") ? ["order"] : []), ...(can(s, "recipes") ? ["recipes"] : []), ...(can(s, "assistant") ? ["assistant"] : []), ...(can(s, "history") ? ["history"] : []),
-    ...(can(s, "manage") ? ["manage", "suppliers", "itemsAdmin", "units"] : []),
-    ...(can(s, "receipts") ? ["receipts"] : []), ...(can(s, "transfers") ? ["transfers"] : []), ...(can(s, "transfers") || can(s, "receipts") ? ["stock"] : []), ...(can(s, "record") ? ["record"] : []), ...(isRozha(s) ? ["admin"] : []), "settings"];
+    ...(can(s, "manage") ? ["manage", "suppliers", "itemsAdmin", "units"] : []), ...(can(s, "manage") || can(s, "order") ? ["levels"] : []),
+    ...(can(s, "receipts") ? ["receipts"] : []), ...(can(s, "transfers") ? ["transfers"] : []), ...(can(s, "transfers") || can(s, "receipts") ? ["stock"] : []), ...(can(s, "waste") ? ["waste", "meals"] : []), ...(can(s, "record") ? ["record"] : []), ...(isRozha(s) ? ["admin"] : []), "settings"];
 }
 
 /* null: no valid session (401, the phone signs in again). "unavailable": the check itself could not run
@@ -269,7 +277,10 @@ function streakView(r: any) {
   const lostDay = r?.lost_day ? String(r.lost_day) : null;
   const recoverable = !alive && count > 0 && gap <= 8 ? count
     : Number(r?.lost_count ?? 0) > 0 && lostDay && dayDiff(today, lostDay) <= 7 ? Number(r.lost_count) : 0;
-  return { count: alive ? count : 0, best: Number(r?.best ?? 0), lit: alive && gap === 0, alive, recoverable, lastDay: last };
+  // The run before this one, for the last days on the streak's page, and until when it can come back.
+  const lost = lostDay && Number(r?.lost_count ?? 0) > 0 ? { count: Number(r.lost_count), day: lostDay } : null;
+  const until = !recoverable ? null : !alive && count > 0 && gap <= 8 ? addDays(last!, 8) : addDays(lostDay!, 7);
+  return { count: alive ? count : 0, best: Number(r?.best ?? 0), lit: alive && gap === 0, alive, recoverable, lastDay: last, lost, until };
 }
 async function readStreak() {
   const { data, error } = await app("streak").select("count,best,last_day,lost_count,lost_day").eq("id", true).maybeSingle();
@@ -445,7 +456,10 @@ async function withStock(items: any[]) {
   if (!cat) return items;
   const byName = new Map(cat.titems.map((t: any) => [t.name, t]));
   const used = await stockUsage(cat.titems, moves).catch(() => new Map());
-  return items.map((i) => ({ ...i, ...(i.stockItem ? { stock: stockFor(i.stockItems?.length ? i.stockItems : [i.stockItem], byName, used, cat.at) } : {}) }));
+  // Its order level, and the formats it may be ordered in when there is more than one.
+  const { data: unitRows } = await app("units").select("id,en,ku,ar").limit(2000);
+  const extra = await orderItemExtras(db, items, byName, unitRows ?? []).catch(() => () => ({}));
+  return items.map((i) => ({ ...i, ...(i.stockItem && i.kind !== "expense" ? extra(i) : {}), ...(i.stockItem ? { stock: stockFor(i.stockItems?.length ? i.stockItems : [i.stockItem], byName, used, cat.at) } : {}) }));
 }
 async function bootstrap(s: Session) {
   const catalogAccess=can(s,"order") || can(s,"manage");
@@ -488,9 +502,10 @@ async function bootstrap(s: Session) {
   };
 }
 async function readDraft(account: Account) {
-  const { data, error } = await app("order_drafts").select("cart,revision").eq("account", account).maybeSingle();
+  const { data, error } = await app("order_drafts").select("*").eq("account", account).maybeSingle();
   if (error) throw error;
-  return { cart: data?.cart ?? {}, revision: data?.revision ?? 0, conflicts: [] };
+  // units: the format of a line when it is not the item's own unit.
+  return { cart: data?.cart ?? {}, units: data?.units ?? {}, revision: data?.revision ?? 0, conflicts: [] };
 }
 // Only explicit owner commands in the first-party composer use this route. Never entered from
 // the model, an old chat, or an inbox question. Validate the exact synchronized cart before sending.
@@ -507,12 +522,13 @@ async function reviewDraftOrder(s: Session, b: any) {
       typeof cart[id] !== "number" || !validQuantity(cart[id] as number))) return fail("invalid_order", 422);
   const matches = (d: Awaited<ReturnType<typeof readDraft>>) => d.revision === b.revision &&
     Object.keys(d.cart).length === ids.length && ids.every((id) => Object.hasOwn(d.cart, id) && d.cart[id] === cart[id]);
-  if (!matches(await readDraft(s.account))) return fail("draft_changed", 409);
+  const draft = await readDraft(s.account);
+  if (!matches(draft)) return fail("draft_changed", 409);
   const { data: found, error: itemError } = await app("items").select("id,name,supplier_id,unit_id,available,kind,note").in("id", ids);
   if (itemError) return fail("catalog_unavailable", 503);
   if (!found || found.length !== ids.length) return fail("invalid_catalog", 422);
   // Expense items (kind "expense") are never sent to a supplier: left out of the review copy.
-  const items = found.filter((i: any) => i.kind !== "expense");
+  const items = found.filter((i: any) => i.kind !== "expense").map((i: any) => ({ ...i, unit_id: draft.units[i.id] ?? i.unit_id }));
   if (!items.length) return fail("nothing_to_review", 422);
   if (items.some((i: any) => !i.supplier_id || !i.unit_id || i.available === false)) return fail("invalid_catalog", 422);
   const suppliers = [...new Set(items.map((i: any) => i.supplier_id))];
@@ -1145,6 +1161,13 @@ Deno.serve(async (req) => {
     }
     // The server's own reader of Ricotta Restaurant, run by send-push's tick (cron secret).
     if (path === "rr-reader/tick") return (await rrReaderRoute({ db, json, fail }, req, M, path, null)) ?? fail("not_found", 404);
+    // The routines' prepared orders, asked by send-push (cron secret).
+    if (M === "POST" && path === "order-levels/prepare") {
+      if (!CRON_SECRET || (await hash(req.headers.get("x-cron-secret") ?? "")) !== (await hash(CRON_SECRET))) return fail("forbidden", 403);
+      const ids = (await readBody(req, MAX_BODY_BYTES)).supplierIds;
+      if (!Array.isArray(ids) || !ids.length || ids.length > 20 || ids.some((x: unknown) => typeof x !== "string")) return fail("invalid_input");
+      return json(await preparedFor(db, ids));
+    }
     // Rico on Rozh's Mac has his own door (receipts.ts), with its own secret instead of a session.
     if (path.startsWith("helper/")) {
       if (!(await helperAllowed(req))) return fail("unauthorized", 401);
@@ -1168,9 +1191,10 @@ Deno.serve(async (req) => {
     if(path.startsWith("rico-chats") && M!=="GET"){keys.push(`account:${s.account}:chats`);limits.push(40);}
     if(path==="assistant/title"){keys.push(`account:${s.account}:title`);limits.push(30);}
     if(path==="assistant/image"){keys.push(`account:${s.account}:image`);limits.push(40);}
+    if(path==="assistant/voice"){keys.push(`account:${s.account}:voice`);limits.push(15);}
     if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "transfers/read-page" || path === "transfers/pages" || /^transfers\/pages\/[0-9a-f-]{36}$/.test(path) || path === "receipt-papers" || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "assistant/voice" || path === "transfers/read-page" || path === "transfers/pages" || /^transfers\/pages\/[0-9a-f-]{36}$/.test(path) || path === "receipt-papers" || path === "kitchen-log" || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
@@ -1279,6 +1303,22 @@ Deno.serve(async (req) => {
       if (!can(s, "transfers") && !can(s, "receipts")) return fail("forbidden", 403);
       return json(await stockView(db));
     }
+    // Order levels: warn below, always keep, and the orders they lead to (order-levels.ts).
+    if (path === "order-levels" || path.startsWith("order-levels/")) {
+      if (!can(s, "order") && !can(s, "manage")) return fail("forbidden", 403);
+      return (await orderLevelsRoute({ db, json, fail, account: s.account, canEdit: can(s, "catalog"), later,
+        log: (type, name, fields) => app("audit_events").insert({ id: crypto.randomUUID(), actor: s.account, device_id: s.deviceId, action: "edit", entity_type: type, entity_name: name, payload: { by: accountName(s.account), fields, source: "server" } }) }, M, path, b)) ?? fail("not_found", 404);
+    }
+    // Price rises, a cheaper supplier, supplier scores (price-watch.ts).
+    if (M === "GET" && path === "price-watch") {
+      if (!can(s, "receipts")) return fail("forbidden", 403);
+      return json(await priceWatch(db));
+    }
+    // Waste and staff meals: recorded here now, written in Ricotta Restaurant later (kitchen-log.ts).
+    if (path === "kitchen-log" || path.startsWith("kitchen-log/")) {
+      if (!can(s, "waste")) return fail("forbidden", 403);
+      return (await kitchenLogRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
+    }
     if (path === "transfers" || path.startsWith("transfers/")) {
       if (!can(s, "transfers")) return fail("forbidden", 403);
       return (await transfersRoute({ db, json, fail, account: s.account, rozha, q: new URL(req.url).searchParams }, M, path, b)) ?? fail("not_found", 404);
@@ -1293,8 +1333,12 @@ Deno.serve(async (req) => {
       const changes = b.changes;
       if (!Array.isArray(changes) || changes.length > 2000 || new Set(changes.map((c: any) => c?.itemId)).size !== changes.length || changes.some((c: any) =>
         !c || typeof c.itemId !== "string" || !c.itemId.length || c.itemId.length > 200 || !validQuantity(c.before,true) || !validQuantity(c.after,true) || c.before < 0 || c.after < 0 || c.before > 99999 || c.after > 99999)) return fail("invalid_draft");
-      const { data, error } = await db.rpc("app_internal_patch_draft", { p_account: s.account, p_changes: changes });
-      return error ? fail("draft_save_failed", 503) : json(data, data?.conflicts?.length ? 409 : 200);
+      const units = b.units ?? null;
+      if (units !== null && (typeof units !== "object" || Array.isArray(units) || Object.keys(units).length > 2000 || Object.entries(units).some(([k, v]) => k.length > 200 || !(v === null || (typeof v === "string" && v.length <= 200))))) return fail("invalid_draft");
+      const { data, error } = units ? await db.rpc("app_internal_draft_units", { p_account: s.account, p_changes: changes, p_units: units })
+        : await db.rpc("app_internal_patch_draft", { p_account: s.account, p_changes: changes });
+      if (error) return fail("draft_save_failed", 503);
+      return json(units ? data : { ...data, units: (await readDraft(s.account)).units }, data?.conflicts?.length ? 409 : 200);
     }
     if (M === "POST" && path === "logout") {
       const { error } = await db.rpc("app_internal_logout", { p_session: s.id, p_device: s.deviceId });
@@ -1663,6 +1707,8 @@ Deno.serve(async (req) => {
       const ok_ = SETTING_KEYS.has(key) ? typeof value === "boolean"
         // The day "Off today" was chosen for screen notes (they show again the next day).
         : key === "notesOffDay" ? typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        : key === "filmsWatched" ? Array.isArray(value) && value.length <= 20 && value.every((x) => typeof x === "string" && /^[a-z]{1,20}$/.test(x))
+        : key === "sideGlass" ? typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100
         : key === "stableSuppliers" ? can(s,"receipts") && value && typeof value === "object" && !Array.isArray(value)
           && Object.keys(value).length <= 500 && Object.entries(value).every(([k,v]) => k.length>0 && k.length<=200 && (v==="on" || v==="off"))
         : key === "pinnedSuppliers" ? Array.isArray(value) && value.length <= 30 && value.every((v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 120)
@@ -1845,6 +1891,7 @@ Deno.serve(async (req) => {
     // A photo Rico found on the web, read here for the app (its page only allows its own pictures). Only
     // pictures this server signed in a chat, https, public addresses, real images, 3 MB (rico-web.ts).
     if (M === "POST" && path === "assistant/image") { const r = await imageProxy(b); return json(r.body, r.status); }
+    if (M === "POST" && path === "assistant/voice") { const r = await speechToText(db, s, b); return json(r.body, r.status); }
     if (M === "POST" && path === "assistant/icon") { const r = await siteIcon(b); return json(r.body, r.status); }
 
     // Rico, the assistant

@@ -1570,7 +1570,7 @@ function recipePricesDraw(){
 function recipePricesBar(){
   const p = recipeBook.prices, busy = recipeBook.pricesBusy || !!p?.state;
   const when = recipePricesWhen(recipeBook.data?.pricesDay) || (p ? rt('pricesNever') : '');
-  return `<div class="rc-prices" id="rcPricesBar"><span class="rc-prices-when">${ICON_CLOCK_SM}<span>${esc(busy ? rt('pricesReading') : when)}</span></span>
+  return `<div class="rc-prices" id="rcPricesBar"><span class="rc-prices-when">${ICON_CLOCK_SM}<span${busy ? ' class="rico-shimmer"' : ''}>${esc(busy ? rt('pricesReading') : when)}</span></span>
     <button type="button" class="rc-prices-btn" id="rcPrices" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? '<i class="rr-spin" aria-hidden="true"></i>' : ICON_REFRESH}<span>${esc(rt('pricesCheck'))}</span></button></div>`;
 }
 const ICON_CLOCK_SM = '<svg class="rc-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><circle cx="12" cy="12" r="11" fill="url(#rcClockShine)"/><defs><linearGradient id="rcClockShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M12 6.5V12l3.6 2.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1990,44 +1990,6 @@ function recipeBindShare(r){
     if(url) recipeCopyImageQuiet(url).then(ok=>{ if(ok) toast(rt('sharePhotoCopied')); });
     // the link opens WhatsApp with the text
   });
-}
-
-/* ---------- How Recipes work: a short one-time tour for Ahmad ----------
-   Shown once after this update on whichever device he opens first: Done, Skip or closing it saves
-   "seen" on his account (settings.tourRecipes2). Settings, Help shows it again. */
-const RC_TOUR = ['items', 'recipes', 'cost', 'stock'];
-function recipeTourPic(step){
-  if(step === 'items') return `<div class="xt-pic rc-tp" aria-hidden="true"><div class="rc-tp-rows"><span><b>${esc(rt('tourMilk'))}</b><em>${esc(recipeLtr('2,000') + ' / ' + rt('size')('l'))}</em></span><span><b>${esc(rt('tourBanana'))}</b><em>${esc(recipeLtr('4,000') + ' / ' + rt('size')('kg'))}</em></span></div></div>`;
-  if(step === 'recipes') return `<div class="xt-pic rc-tp" aria-hidden="true"><div class="rc-tp-rows"><span class="head"><b>${esc(rt('tourGroup'))}</b></span><span><b>${esc(rt('tourShake'))}</b><em>${esc(recipeMoney(3000))}</em></span></div></div>`;
-  if(step === 'cost') return `<div class="xt-pic rc-tp" aria-hidden="true"><div class="rc-tp-rows"><span><b>${esc(rt('costs'))}</b><em>${esc(recipeMoney(1000))}</em></span><span><b>${esc(rt('sellsFor'))}</b><em>${esc(recipeMoney(3000))}</em></span><span class="sum"><b>${esc(rt('weKeep'))}</b><em>${esc(recipeMoney(2000))}</em></span></div></div>`;
-  return `<div class="xt-pic rc-tp" aria-hidden="true"><div class="rc-tp-rows"><span><b>${esc(rt('tourMilk'))}</b><em>${esc(recipeLtr('12 ' + rt('size')('piece')))}</em></span><span><b>${esc(rt('tourBanana'))}</b><em>${esc(t('mb_none'))}</em></span></div></div>`;
-}
-function openRecipesTour(){
-  let i = 0;
-  const steps = RC_TOUR.filter(s=>s !== 'stock' || canOpen('minibar'));
-  const {el, close} = openKitchenSheet('xt-sheet', '<div id="rcTourStep"></div>', rt('tourTitle'));
-  const seen = ()=>{ if(state.settings?.tourRecipes2 !== true) setSetting('tourRecipes2', true); lset('rcSeen2:' + state.account, true); };
-  const paint = ()=>{
-    const s = steps[i], last = i === steps.length - 1;
-    el.querySelector('#rcTourStep').innerHTML = `<div class="xt-step">${recipeTourPic(s)}
-      <div class="xt-dots" aria-hidden="true">${steps.map((_, n)=>`<i class="${n === i ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="sel-title">${esc(rt('tour_' + s + 'T'))}</div>
-      <p class="xt-text">${esc(rt('tour_' + s))}</p>
-      <div class="xt-btns">${last ? '' : `<button type="button" class="btn btn-ghost" data-rc-tour-skip>${esc(t('xtSkip'))}</button>`}<button type="button" class="btn btn-primary" data-rc-tour-next>${esc(t(last ? 'xtDone' : 'xtNext'))}</button></div>
-      <span class="sr-only" aria-live="polite">${esc(t('xtStepOf')(i + 1, steps.length))}</span></div>`;
-    el.querySelector('[data-rc-tour-next]').onclick = ()=>{ if(last){ seen(); close(); } else { i++; paint(); } };
-    el.querySelector('[data-rc-tour-skip]')?.addEventListener('click', ()=>{ seen(); close(); });
-  };
-  paint();
-  // Closing it any other way also counts as seen: it never nags.
-  const gone = new MutationObserver(()=>{ if(!el.isConnected){ gone.disconnect(); seen(); } });
-  gone.observe(document.body, {childList:true});
-}
-function maybeShowRecipesTour(tries = 0){
-  if(state.account !== 'ahmad' || !canOpen('recipes')) return;
-  if(state.settings?.tourRecipes2 === true || lget('rcSeen2:' + state.account)) return;
-  if(document.querySelector('.sel-sheet, .modal-overlay:not(.closing)') || state.view === 'login'){ if(tries < 20) setTimeout(()=>maybeShowRecipesTour(tries + 1), 1500); return; }
-  openRecipesTour();
 }
 
 /* Ahmad's Settings: only what is his (notifications, recipe alerts, the look, help and privacy), then

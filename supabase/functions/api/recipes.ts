@@ -100,7 +100,7 @@ export async function loadCategories(db: any) {
    or Rico on the Mac saves or removes some (every 15 minutes at most), and every save sets read_at, so
    the newest read_at and the count (a few bytes) say whether the copy this server keeps is still the
    same (kept.ts). Same {data, error} answer as the database's. */
-function bookInvoices(db: any) {
+export function bookInvoices(db: any) {
   return keptRead(db, "book_invoices", async () => {
     const [last, n] = await Promise.all([
       db.from("app_rr_invoices").select("read_at").order("read_at", { ascending: false }).limit(1),

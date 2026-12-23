@@ -82,7 +82,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
   const account = state.account;
   if(!account || !canOpen('order') || document.querySelector('.qs-full')) return;
   const {el, close} = openKitchenSheet('qs-full', `
-    <div class="qs-stage"></div>
+    <div class="qs-glow" aria-hidden="true"></div><div class="qs-stage"></div>
     <div class="qs-cam" hidden><video playsinline muted></video></div>
     <header class="qs-bar"><div class="qs-seg" role="tablist"><i aria-hidden="true"></i>
       <button type="button" role="tab" data-qs-tab="show" aria-selected="true">${esc(t('qsMine'))}</button>
@@ -97,7 +97,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
   const live = ()=>el.isConnected && !el.classList.contains('out') && state.account === account;
   const stage = q('.qs-stage'), spot = q('.qs-spot'), logo = q('.qs-logo'), meta = q('.qs-meta');
   const newBtn = q('[data-qs-new]'), shareBtn = q('[data-qs-share]'), panel = q('.sel-panel');
-  let code = null, cam = null, link = null, picture = null, pictureFile = null, which = 'show', said = '';
+  let code = null, glow = null, cam = null, link = null, picture = null, pictureFile = null, which = 'show', said = '';
   const say = text=>{ said = text; if(which === 'show') meta.textContent = text; };
 
   // The screen opens as a circle from the button that was pressed.
@@ -106,9 +106,14 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     if(r.width) panel.animate([{clipPath:`circle(${r.width / 2}px at ${x}px ${y}px)`}, {clipPath:`circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`}], {duration:620, easing:'cubic-bezier(.32,.72,0,1)'});
   }
 
+  // The light behind the code (Rozh's pick, 2026-12-23): opens like a flower, then settles along the bottom.
+  // The dots stay on top of it, smaller in number and quieter. It rests while the camera is on.
+  const light = ()=>{ if(!glow && motionOn()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot}); if(!glow.live) glow = null; } };
+  const lightOff = ()=>{ glow?.stop(); glow = null; };
+  light();
   const drawCode = (text, dim = false)=>{
     code?.stop();
-    code = window.qrPlay(stage, text, {spot, logo, dim, still:!qsMotion(), onTouch:kind=>{ try{ haptic(kind === 'tap' ? 'light' : 'medium'); }catch{} }});
+    code = window.qrPlay(stage, text, {spot, logo, dim, still:!qsMotion(), field:glow ? .36 : 0, onTouch:kind=>{ try{ haptic(kind === 'tap' ? 'light' : 'medium'); }catch{} }});
   };
   const makeCode = async ()=>{
     const lines = orderLinkLines(fromQueue);
@@ -246,7 +251,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     el.querySelectorAll('[data-qs-for]').forEach(p=>{ p.hidden = p.dataset.qsFor !== next; });
     q('.qs-cam').hidden = next !== 'scan';
     meta.textContent = next === 'scan' ? t('qsScanHint') : said;
-    if(next === 'scan') startCam(); else stopCam();
+    if(next === 'scan'){ startCam(); lightOff(); }else{ stopCam(); light(); }
   };
   el.querySelectorAll('[data-qs-tab]').forEach(b=>b.onclick = ()=>{ if(b.dataset.qsTab !== which) show(b.dataset.qsTab); });
   q('[data-qs-close]').onclick = ()=>close();
@@ -254,7 +259,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
   shareBtn.onclick = openShare;
   panel.addEventListener('pointerdown', e=>{ if(!e.target.closest('.qs-menu, [data-qs-share]')) closeShare(); });
   // Stops the camera and the drawing when the screen goes, however it was closed.
-  const gone = ()=>{ stopCam(); code?.stop(); };
+  const gone = ()=>{ stopCam(); code?.stop(); lightOff(); };
   new MutationObserver((_, obs)=>{ if(!el.isConnected || el.classList.contains('out')){ obs.disconnect(); stopCam(); } if(!el.isConnected) gone(); }).observe(el, {attributes:true, attributeFilter:['class']});
   const leaveWatch = setInterval(()=>{ if(!el.isConnected){ gone(); clearInterval(leaveWatch); } }, 1000);
   el.dataset.on = 'show';

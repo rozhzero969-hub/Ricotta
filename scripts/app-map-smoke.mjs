@@ -63,9 +63,9 @@ const mine = who => M.find('', who).map(p => p.id);
 assert.deepEqual(M.PLACES.map(p => p.id).filter(id => !mine(rozha).includes(id)), ['minibar', 'setRecipeAlerts'], 'Rozh can use everything but Ahmad\'s own Stock tab and recipe alerts');
 assert.ok(!mine(yunis).some(id => id.startsWith('admin')), 'Yunis never finds Admin');
 assert.ok(!mine(yunis).includes('receipts') && !mine(yunis).includes('setRicoMac'), 'Yunis without Receipts never finds it');
-for (const id of ['order', 'send', 'history', 'manage', 'suppliers', 'addItem', 'admin', 'adminSecurity', 'setSwipe', 'setSoundQty', 'tour', 'receipts', 'transfers', 'stock'])
+for (const id of ['order', 'send', 'history', 'manage', 'suppliers', 'addItem', 'admin', 'adminSecurity', 'setSwipe', 'setSoundQty', 'waste', 'receipts', 'transfers', 'stock'])
   assert.ok(!mine(ahmad).includes(id), 'Ahmad never finds ' + id);
-for (const id of ['recipes', 'recipeItems', 'minibar', 'setRecipeAlerts', 'setDark', 'rico', 'recipesTour'])
+for (const id of ['recipes', 'recipeItems', 'minibar', 'setRecipeAlerts', 'setDark', 'rico', 'tour'])
   assert.ok(mine(ahmad).includes(id), 'Ahmad finds ' + id);
 assert.ok(!mine({ account: 'ahmad', roles: [] }).includes('rico'), 'Ahmad without Rico does not find Rico');
 assert.ok(mine({ account: 'yunis', roles: ['receipts'] }).includes('receipts'), 'Yunis finds Receipts once Rozh gives it');

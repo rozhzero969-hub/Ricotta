@@ -4,11 +4,12 @@
    are edited in Ricotta Restaurant. Excel, PDF and Numbers (a CSV that Numbers and Excel open) download
    the list (one Export button). Depends on: state, t, esc, api, render, toast, canDo, openKitchenSheet,
    formatIraqDateTime, timeAgo, brandedWorkbook, deliverExcel, deliverPdf, deliverFile, safeFileName, fileDay, fileStamp. */
-const stk = {data:null, loading:false, failed:false, sort:'name', generation:0};
+const stk = {data:null, loading:false, failed:false, sort:'name', tab:'stock', generation:0};
 function stockReset(){
   clearTimeout(stk.tipTimer);
   document.getElementById('stkTip')?.remove();
-  Object.assign(stk, {data:null, loading:false, failed:false, generation:stk.generation + 1});
+  levelsReset();
+  Object.assign(stk, {data:null, loading:false, failed:false, tab:'stock', generation:stk.generation + 1});
 }
 async function stockLoad(){
   if(stk.loading) return;
@@ -59,8 +60,9 @@ function stkItems(){
   const by = stk.sort === 'low' ? (a, b)=>a.main / (Number(a.count?.factor) || 1) - b.main / (Number(b.count?.factor) || 1) || a.name.localeCompare(b.name) : (a, b)=>a.name.localeCompare(b.name);
   return list.sort(by);
 }
-function renderStock(){
-  if(!stk.data && !stk.loading) stockLoad();
+function renderStock(){ return renderStockTabs() + (stockTab() === 'stock' ? renderStockList() : renderPrices()); }
+function renderStockList(){
+  if(!stk.data && !stk.loading && !stk.failed) stockLoad();   // after a failure: again when the page opens or the connection is back
   if(!stk.data) return stk.failed ? emptyState(t('loadFailed')) : loadingLines(6);
   const all = stk.data.items, empty = all.filter(i=>i.main <= 0).length, list = stkItems();
   let priced = 0, missing = 0, estimate = 0;
@@ -114,7 +116,19 @@ function stockExportSheet(trigger){
     <div class="stk-export-list">${kinds.map(([k, label, icon])=>`<button type="button" class="sheet-row" data-stk-export="${k}">${icon}<span>${label}</span></button>`).join('')}</div>`, t('exportBtn'), {returnFocus:trigger});
   sheet.el.querySelectorAll('[data-stk-export]').forEach(b=>b.onclick = ()=>{ sheet.close(); withBusy(trigger, ()=>stockExport(b.dataset.stkExport)); });
 }
+/* What everything on the shelves is worth together. When it changed since this device last showed it (a new
+   reading, a delivery, a new price), the number turns from the old one to the new one. */
+function stockWorthRoll(){
+  const el = document.querySelector('.stk-hero .hero-count bdi');
+  if(!el) return;
+  const key = 'stkWorth:' + state.account, was = lget(key), now = el.textContent;
+  if(was === now) return;
+  lset(key, now);
+  if(typeof was === 'string' && was) tickNumber(el, was, now);
+}
 function attachStockEvents(){
+  attachStockTabs();
+  stockWorthRoll();
   // Check now, as on Receipts and Transfers: Rico reads Ricotta Restaurant at once, and this list
   // reloads by itself the moment the new lists arrive (see liveChanged in app.js).
   document.querySelectorAll('.stk-hero [data-rr-check]').forEach(b=>b.onclick = ()=>withBusy(b, async ()=>{

@@ -12,17 +12,17 @@ const TRAY_DAYS = 7, TRAY_MAX = 12;
 export const PAPER_LINK_LIFE = 86400;
 
 /* A JPEG the app made (at most about 3 MB), or null. */
-function jpegOf(v: unknown): Uint8Array | null {
+export function jpegOf(v: unknown): Uint8Array | null {
   if (typeof v !== "string") return null;
   const b64 = v.replace(/^data:image\/jpeg;base64,/, "");
   if (b64.length < 200 || b64.length > 4_200_000 || !b64.startsWith("/9j/") || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
   try { return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return null; }
 }
-async function put(db: any, path: string, bytes: Uint8Array) {
+export async function put(db: any, path: string, bytes: Uint8Array) {
   const { error } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: false, cacheControl: PHOTO_CACHE });
   return !error;
 }
-async function link(db: any, path: string) {
+export async function link(db: any, path: string) {
   const { data } = await db.storage.from(BUCKET).createSignedUrl(path, PAPER_LINK_LIFE);
   return data?.signedUrl ?? null;
 }

@@ -46,8 +46,12 @@ export async function checkLowStock(db: any, opts: { ids?: string[] } = {}): Pro
       if (!opts.ids.length) return 0;
       q = q.in("id", opts.ids);
     }
-    const { data: rows, error } = await q.limit(5000);
-    if (error || !rows?.length) return 0;
+    const { data: found, error } = await q.limit(5000);
+    if (error || !found?.length) return 0;
+    // An item with an order level is watched there (order-levels.ts), never twice.
+    const levels = await db.from("app_order_levels").select("item_id").limit(5000);
+    const leveled = new Set((levels.data ?? []).map((l: any) => l.item_id)), rows = found.filter((r: any) => !leveled.has(r.id));
+    if (!rows.length) return 0;
     const { data: cat, error: catError } = await catalogResult(db);
     const titems = cat?.data?.titems;
     if (catError || !Array.isArray(titems) || !titems.length) return 0;

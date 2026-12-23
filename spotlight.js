@@ -242,7 +242,7 @@ function spotRowHtml(r, i, q){
   if(r.kind === 'item'){
     // Each part kept whole (an English supplier, a Kurdish unit), in the page's own direction, so a cut
     // line loses its end, not its middle.
-    const sub = [spotMark(r.item.supplierId ? supplierName(r.item.supplierId) : t('noSupplier'), q), esc(unitLabel(r.item.unit)), r.item.lastOrderedAt ? esc(t('spotLastOrdered')(spotWhen(r.item.lastOrderedAt))) : ''].filter(Boolean).map(x=>`<bdi>${x}</bdi>`).join(' · ');
+    const sub = [spotMark(r.item.supplierId ? supplierName(r.item.supplierId) : t('noSupplier'), q), esc(unitLabel(lineUnit(r.item))), r.item.lastOrderedAt ? esc(t('spotLastOrdered')(spotWhen(r.item.lastOrderedAt))) : ''].filter(Boolean).map(x=>`<bdi>${x}</bdi>`).join(' · ');
     return `<div class="spot-row-wrap" data-spot-item="${esc(r.item.id)}"><button type="button" class="spot-row" ${at}><span class="spot-ic">${NAV_ICONS.order}</span>${text(spotMark(r.item.name, q), sub)}</button>${canOpen('order') ? spotStepHtml(r.item) : ''}</div>`;
   }
   if(r.kind === 'supplier'){

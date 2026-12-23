@@ -72,6 +72,7 @@ async function aiConsent(){
 /* Signing out forgets the chat and the inbox on this phone. */
 function ricoReset(){
   rico.epoch++; rico.chatRequest++;
+  rvStop();
   ricoDropDelete();
   ricoStop(); clearTimeout(ricoSaveTimer); ricoSaveTimer = 0;
   rico.messages = []; rico.seen = []; rico.streaming = false; rico.inbox = []; rico.chatId = null; rico.chats = null; rico.chatsBusy = false; rico.chatsFailed = false; rico.viewing = null; rico.viewedId = null;
@@ -107,8 +108,11 @@ async function ricoRefreshInbox(){
   const session = apiSession()?.token;
   const r = await api('assistant/inbox');
   if(!session || apiSession()?.token !== session || !r.ok || !Array.isArray(r.data)) return;
-  const before = rico.inbox.map(m=>m.id+':'+m.read).join();
+  const before = rico.inbox.map(m=>m.id+':'+m.read).join(), known = new Set(rico.inbox.map(m=>m.id));
   ricoSetInbox(r.data);
+  // Something new from Rico: the notification sound (the Mac app's own reminders already have theirs).
+  const native = window.RICOTTA_MAC_SHELL === true ? ['routine','routine_ask','routine_order'] : [];
+  if(rico.inbox.some(m=>!m.read && !known.has(m.id) && !native.includes(m.kind))) playNotify();
   if(rico.inbox.map(m=>m.id+':'+m.read).join() === before) return;
   if(state.view === 'assistant'){ render(); ricoMarkInboxRead(); } else updateRicoBadge();
 }
@@ -393,7 +397,7 @@ function syncRicoSide(){
   const tmp = document.createElement('div'); tmp.innerHTML = renderRicoSide();
   const side = tmp.firstElementChild;
   if(old) old.replaceWith(side); else app.insertBefore(side, app.firstChild);   // first in reading and Tab order
-  side.querySelector('.rico-side-list').scrollTop = top;
+  side.querySelector('.rico-side-list').scrollTop = top; sideGlass.sync();
   if(typing){ const i = side.querySelector('[data-side-search]'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }
   attachRicoSideEvents(side);
 }
@@ -765,7 +769,8 @@ function renderRicoMessage(m, i){
   }
   // While the words are still coming in, only the part already shown is drawn (ricoPace below).
   const pacing = ricoPacing(m), live = m.streaming || pacing;
-  const body = m.text && !(pacing && !m._show) ? ricoFormat(pacing ? ricoPartial(m.text.slice(0, m._show)) : m.streaming ? ricoPartial(m.text) : m.text) : '';
+  const making = pacing && ricoMade.waiting(m);
+  const body = m.text && !(pacing && !m._show && !making) ? (pacing ? ricoShown(m) : ricoFormat(m.streaming ? ricoPartial(m.text) : m.text)) : '';
   const steps = m.steps || [];
   // While Rico works (Rozh's video, 2026-12-21): a small grid of dots, what it is doing now with a light
   // sweeping across the words, and the steps before it rising and fading out above. Once the answer starts
@@ -789,6 +794,8 @@ function renderRicoMessage(m, i){
     </div>
   </div>`;
 }
+/* A small sheet of paper for a file Rico offers: a folded corner and a few lines, squares for Excel. */
+const ricoPaper = f=>`<svg class="rico-paper" viewBox="0 0 40 50" aria-hidden="true"><path class="p" d="M5 1h21l13 13v31a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Z"/><path class="f" d="M26 1v9a4 4 0 0 0 4 4h9Z"/>${f === 'excel' ? '<path class="l" d="M9 23h22v17H9zM9 31.500h22M20 23v17"/>' : f === 'photos' ? '<path class="l" d="M9 24h22v16H9zm0 13 7-7 5 5 4-3 6 5"/>' : '<path class="l" d="M9 23h22M9 30h22M9 37h13"/>'}</svg>`;
 /* What Rico thought and looked up, in order, as short lines: his own words where the AI gives them, and the
    name of each lookup. An older chat has only the lookups. */
 function ricoNext(m, i, live){
@@ -923,6 +930,7 @@ function appPlaceIcon(p){
   return NAV_ICONS[g.view] || ICON_SEARCH;
 }
 const APP_PLACE_RUN = {
+  prices:()=>{ stk.tab = 'prices'; if(state.view === 'stock') render(); },
   send:()=>startSendQueue().then(ok=>{ if(!ok) goView('order'); }),
   monthReport:()=>openReportSheet(), addItem:()=>openItemModal(null), addSupplier:()=>openSupplierModal(null), addUnit:()=>openUnitModal(null),
   importItems:()=>openItemImport(), exportItems:()=>openExportSheet('items'), exportSuppliers:()=>openExportSheet('suppliers'),
@@ -976,11 +984,11 @@ function renderRicoProposalCard(p, mi){
   if(p.kind === 'order'){
     const before=p.appliedBefore||p.draftBefore||state.cart,after=p.appliedAfter||ricoOrderAfter(p,before);
     if(!after)return ricoCard(NAV_ICONS.order,t('ricoReviewChanges'),`<p class="rico-card-note">${esc(t('ricoQuantityLimit'))}</p>`,`<button class="btn btn-ghost" data-rico-dismiss="${mi}|${esc(p.id)}">${esc(t('ricoNotNow'))}</button>`,p);
-    const ids=[...new Set([...(p.lines||[]).map(l=>l.itemId),...Object.keys(before)])].filter(id=>(before[id]||0)!==(after?.[id]||0));
+    const ids=[...new Set([...(p.lines||[]).map(l=>l.itemId),...Object.keys(before)])].filter(id=>(before[id]||0)!==(after?.[id]||0) || (after?.[id] && ricoCardUnit(p,id,before,0)!==ricoCardUnit(p,id,after,1)));
     const groups=new Map();
     for(const id of ids){const item=state.items.find(i=>i.id===id);if(!item)continue;const supplier=supplierName(item.supplierId)||t('noSupplier');if(!groups.has(supplier))groups.set(supplier,[]);groups.get(supplier).push(item);}
     icon=NAV_ICONS.order;title=t('ricoReviewChanges');
-    body=[...groups].map(([supplier,items])=>`<div class="rico-card-group"><div class="rico-card-sup">${esc(supplier)}</div>${items.map(item=>`<div class="rico-card-line"><span dir="auto">${esc(item.name)}<small>${esc(unitLabel(item.unit))}</small></span><b class="rico-quantity-change"><span aria-label="${esc(t('currentQuantity'))}">${esc(before[item.id]||0)}</span><i aria-hidden="true">→</i><span aria-label="${esc(t('newQuantity'))}">${esc(after?.[item.id]||0)}</span></b></div>`).join('')}</div>`).join('')
+    body=[...groups].map(([supplier,items])=>`<div class="rico-card-group"><div class="rico-card-sup">${esc(supplier)}</div>${items.map(item=>`<div class="rico-card-line"><span dir="auto">${esc(item.name)}<small>${esc(unitLabel(ricoCardUnit(p,item.id,after,1)))}</small></span><b class="rico-quantity-change"><span aria-label="${esc(t('currentQuantity'))}">${esc(before[item.id]||0)}</span><i aria-hidden="true">→</i><span aria-label="${esc(t('newQuantity'))}">${esc(after?.[item.id]||0)}</span></b></div>`).join('')}</div>`).join('')
       +(p.note?`<div class="rico-card-note">${esc(p.note)}</div>`:'')
       +(p.why?`<details class="rico-why"><summary>${esc(t('whyLabel'))}</summary><span dir="auto">${esc(p.why)}</span></details>`:'')
       +`<div class="rico-card-note">${esc(t(p.mode==='add'?'ricoAddsToDraft':'ricoSetsDraft'))}</div>`;
@@ -1019,14 +1027,14 @@ function renderRicoProposalCard(p, mi){
     return ricoCard(icon, title, body, actions(t('notifSend')), p);
   }
   if(p.kind === 'streak'){
-    icon = renderStreakMark(); title = t('ricoCardStreak')(p.days);
+    icon = streakMark(p.days, true); title = t('ricoCardStreak')(p.days);
     body = `<div class="rico-card-note">${esc(t('streakHow'))}</div>`;
     return ricoCard(icon, title, body, actions(t('ricoStreakBtn')), p);
   }
   if(p.kind === 'file'){
     const what = {day:t('ricoFileDay'), transfers_day:t('ricoFileTransfers'), receipts_day:t('ricoFileReceipts'), receipt:t('ricoFileReceipt'), photos:t('ricoFilePhotos'), zip:t('ricoFileDay')}[p.what] || '';
     const when = p.day ? formatIraqDateTime(new Date(p.day + 'T12:00:00+03:00'), {weekday:'short', day:'numeric', month:'short'}) : '';
-    return `<button class="rico-open rico-file" data-rico-file="${esc(p.id)}" data-what="${esc(p.what)}" data-format="${esc(p.format)}" data-day="${esc(p.day || '')}" data-to="${esc(p.to || '')}" data-receipt="${esc(p.receiptId || '')}" data-transfer="${esc(p.transferId || '')}">${ICON_DOWNLOAD}<span>${esc(p.label || (({excel:'Excel', pdf:'PDF', photos:t('ricoFilePhotos'), zip:'ZIP'})[p.format] + ' · ' + what + (when ? ' · ' + when : '') + (p.to ? ' – ' + formatIraqDateTime(new Date(p.to + 'T12:00:00+03:00'), {day:'numeric', month:'short'}) : '')))}</span></button>`;
+    return `<button class="rico-open rico-file" data-card="${esc(p.id)}" data-rico-file="${esc(p.id)}" data-what="${esc(p.what)}" data-format="${esc(p.format)}" data-day="${esc(p.day || '')}" data-to="${esc(p.to || '')}" data-receipt="${esc(p.receiptId || '')}" data-transfer="${esc(p.transferId || '')}">${ricoPaper(p.format)}<span class="rico-file-t"><b dir="auto">${esc(p.label || what)}</b><small dir="auto">${esc([({excel:'Excel', pdf:'PDF', photos:t('ricoFilePhotos'), zip:'ZIP'})[p.format], when ? when + (p.to ? ' – ' + formatIraqDateTime(new Date(p.to + 'T12:00:00+03:00'), {day:'numeric', month:'short'}) : '') : ''].filter(Boolean).join(', '))}</small></span><i class="rico-file-go" aria-hidden="true">${ICON_DOWNLOAD}</i></button>`;
   }
   // A transfer draft Rico prepared (saved on the server as this person's draft): it only opens it in Transfers.
   if(p.kind === 'transfer_draft'){
@@ -1444,8 +1452,9 @@ function renderRicoData(p){
     // Two other kinds: what is low (amber, days left, a Prepare a transfer button) and a search ("all cheese":
     // green when there is some, red when empty, other storages under the name).
     const search = p.mode === 'search';
-    const sub = r=> r.empty ? t('ricoEmptyNow') : search ? (r.other ? t('ricoAlsoIn')(r.other) : '') : r.days != null ? t('ricoDaysLeft')(r.days) : '';
-    const body = rows.map(r=>`<div class="rico-data-row"><i class="rico-dot ${r.empty ? 'red' : search ? '' : 'amber'}"></i><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(sub(r))}</small></span><b dir="ltr">${esc(ricoNum(r.qty))} <bdi>${esc(r.unit)}</bdi></b></div>`).join('');
+    // None in this storage but some in another: where it is, never "Empty" (2026-12-22, Bawadi chicken).
+    const sub = r=> r.empty && r.other ? t('ricoAlsoIn')(r.other) : r.empty ? t('ricoEmptyNow') : search ? (r.other ? t('ricoAlsoIn')(r.other) : '') : r.days != null ? t('ricoDaysLeft')(r.days) : '';
+    const body = rows.map(r=>`<div class="rico-data-row"><i class="rico-dot ${r.empty && !r.other ? 'red' : search && !r.empty ? '' : 'amber'}"></i><span class="rico-data-name" dir="auto">${esc(r.item)}<small dir="auto">${esc(sub(r))}</small></span><b dir="ltr">${esc(ricoNum(r.qty))} <bdi>${esc(r.unit)}</bdi></b></div>`).join('');
     const foot = `${canOpen('stock') ? `<button type="button" class="btn btn-ghost" data-rico-open="stock">${esc(t('ricoOpenScreen')(viewLabel('stock')))}</button>` : ''}${!search && canOpen('transfers') ? `<button type="button" class="btn btn-primary" data-rico-ask="${esc(t('ricoMoveLowAsk')(p.storage || ''))}">${esc(t('ricoMoveLow'))}</button>` : ''}`;
     return card(RICO_TILE_ICONS.stock, search ? t('ricoCardStockOf')(p.query || '', p.storage || '') : t('ricoCardLow')(p.storage || ''), p.at ? timeAgo(p.at) : '', body, foot);
   }
@@ -1708,6 +1717,7 @@ function renderRicoComposer(){
     <label class="sr-only" for="ricoInput">${esc(t('ricoPlaceholder'))}</label>
     <textarea id="ricoInput" rows="1" maxlength="2000" enterkeyhint="send" placeholder="${esc(appOffline() ? t('offlineRicoShort') : t('ricoPlaceholder'))}" dir="auto"></textarea>
     <button type="button" class="rico-mine-btn" id="ricoMineBtn" aria-label="${esc(t('ricoMine'))}" title="${esc(t('ricoMine'))}" aria-expanded="false" ${rico.messages.filter(m=>m.role === 'user' && m.text).length > 1 ? '' : 'hidden'}>${RICO_MINE_IC}</button>
+    ${rvButton()}
     <button type="submit" class="rico-send ${rico.streaming?'stop':''}" id="ricoSendBtn" aria-label="${esc(rico.streaming?t('ricoStop'):t('ricoSend'))}">${rico.streaming?ICON_STOP:ICON_SEND_UP}</button>
   </form>`;
 }
@@ -1779,7 +1789,7 @@ async function ricoSendDraftForReview(context, photo){
   if(!items.length){ warn('ricoReviewSendEmpty'); return false; }
   const {account,enabled,busy,pending,base,conflicts,revision}=sharedDraft;
   if(account!==state.account || !enabled || busy || pending || conflicts.length || !Number.isSafeInteger(revision) || revision<0
-    || items.some(q=>!validOrderQuantity(q) || q<=0) || draftChanges(base,cart).length){
+    || items.some(q=>!validOrderQuantity(q) || q<=0) || draftChanges(base,cart).length || Object.keys(draftUnitChanges(sharedDraft.baseUnits,cart)).length){
     warn('ricoReviewSendSync'); return false;
   }
   ricoReviewSendBusy=context;
@@ -1832,6 +1842,7 @@ function attachAssistantEvents(){
   // Keep the composer in place between press and release while typing.
   document.getElementById('ricoToolsBtn')?.addEventListener('mousedown',e=>{ if(document.activeElement===input) e.preventDefault(); });
   document.getElementById('ricoToolsBtn')?.addEventListener('click', ()=>ricoTM?.mode === 'menu' ? ricoCloseTools() : ricoOpenTools('menu'));
+  rvBind(form);
   ricoTM = null;
   ricoRepaintPhoto(); ricoRepaintTools();
   ricoDockComposer();
@@ -1920,8 +1931,10 @@ function ricoPace(i, m){
     if(to < m.text.length){ const cut = m.text.slice(0, to + 1).search(/\s\S*$/); to = Math.max(m._show, cut < 0 ? 0 : cut + 1); }
     // The last word may still be growing: it waits for the space after it, or for the end of the answer.
     if(to >= m.text.length && m.streaming && !m.statusKey){ const cut = m.text.search(/\s\S*$/); to = Math.max(m._show, cut < 0 ? 0 : cut + 1); }
-    if(to !== m._show){ m._show = to; if(ricoPacing(m)) ricoPaintText(i, m); else ricoPaintMessage(i); }
-    if(ricoPacing(m) && !(m.streaming && !m.statusKey && pos >= m.text.length)) m._raf = requestAnimationFrame(step);
+    const stop = ricoMade.gate(i, m, to);
+    if(stop !== to) to = pos = stop;
+    if(to !== m._show || m._paint){ m._show = to; m._paint = false; if(ricoPacing(m)) ricoPaintText(i, m); else ricoPaintMessage(i); }
+    if(ricoMade.busy(m) || (ricoPacing(m) && !(m.streaming && !m.statusKey && pos >= m.text.length))) m._raf = requestAnimationFrame(step);
   };
   m._raf = requestAnimationFrame(step);
 }
@@ -1973,11 +1986,13 @@ function ricoMorph(a, b){
 /* Remembers how each part of a message was drawn, to tell later whether it changed. */
 function ricoStamp(msg){ for(const el of msg.querySelector('.rico-col')?.children || []) el._src = el.outerHTML; }
 const ricoPartKey = el=>el.dataset.card ? 'card:' + el.dataset.card : el.classList[0] || el.nodeName;
+/* The part of an answer that is on the page so far; while a table is being made, its dots card (rico-made.js). */
+const ricoShown = m=>ricoFormat(ricoPartial(m.text.slice(0, m._show))) + (ricoMade.waiting(m) ? ricoMade.card() : '');
 function ricoPaintText(i, m){
   const text = document.querySelector(`#rico-m-${i} .rico-text`);
   if(!text){ ricoPaintMessage(i); return; }
   const near = ricoNearBottom(), fresh = document.createElement('div');
-  fresh.innerHTML = ricoFormat(ricoPartial(m.text.slice(0, m._show)));
+  fresh.innerHTML = ricoShown(m);
   ricoWrapWords(fresh, m);
   ricoMorph(text, fresh);
   if(near) ricoFollow();
@@ -2022,7 +2037,11 @@ function attachRicoThreadEvents(root){
   root.querySelectorAll('[data-rico-dismiss]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoDismiss.split('|'); ricoSetStatus(+mi, id, 'dismissed'); });
   root.querySelectorAll('[data-rico-undo]').forEach(b=>b.onclick=()=>{ const [mi,id]=b.dataset.ricoUndo.split('|'); ricoUndo(+mi, id); });
   // A file Rico offered: made here and handed over (share sheet on a phone, a download on a computer).
-  root.querySelectorAll('[data-rico-file]').forEach(b=>b.onclick=()=>withBusy(b, ()=>ricoMakeFile({...b.dataset})));
+  root.querySelectorAll('[data-rico-file]').forEach(b=>b.onclick=()=>withBusy(b, async()=>{
+    // While the file is really being made, the dots are on its card; they become the card again when it is ready.
+    let made = false; ricoMade.start(b.closest('.rico-msg'), ()=>b.isConnected ? b : null, {min:500, ready:()=>made});
+    try{ return await ricoMakeFile({...b.dataset}); } finally{ made = true; }
+  }));
   root.querySelectorAll('[data-rico-open]').forEach(b=>b.onclick=()=>{
     const screen = b.dataset.ricoOpen, sup = b.dataset.ricoSup;
     if(screen === 'send'){ startSendQueue().then(ok=>{ if(!ok) goView('order'); }); return; }
@@ -2184,7 +2203,7 @@ async function ricoAsk(text, options = {}){
   const body = {
     chatId: rico.temp ? undefined : rico.chatId,
     messages: ricoHistoryForServer(), lang: state.lang, screen: previousView,
-    autoOrder: ricoAutoOrder(), cart: Object.fromEntries(Object.entries(state.cart).filter(([,q])=>q>0)),
+    autoOrder: ricoAutoOrder(), cart: Object.fromEntries(Object.entries(state.cart).filter(([,q])=>q>0)), cartUnits: cleanUnits(cartUnits(), state.cart),
     quickAction: options.quickAction || undefined, supplierIds: options.supplierIds || undefined, style: typeof ricoStyle === 'function' ? ricoStyle() : undefined,
     image: photo ? photo.data : undefined,
     tools: picked.length ? picked : undefined,
@@ -2266,13 +2285,13 @@ function ricoPaintMessage(i){
   ricoStamp(fresh);
   ricoRevealWords(fresh);
   el.classList.toggle('streaming', fresh.classList.contains('streaming'));
-  const old = new Map([...col.children].map(x=>[ricoPartKey(x), x])), added = [];
+  const old = new Map([...col.children].map(x=>[ricoPartKey(x), x])), added = [], made = [];
   let at = null;   // the part before the one being placed
   for(const part of [...next.children]){
     const key = ricoPartKey(part), was = old.get(key);
     old.delete(key);
     let now = was;
-    if(!was){ now = part; if(!ricoCalm()) part.classList.add('rico-in'); }
+    if(!was){ now = part; if(!ricoCalm()) part.classList.add('rico-in'); if(part.matches('.rico-data,.rico-chart,.rico-file')) made.push(part); }
     else if(was._src !== part._src){
       if(['rico-bubble','rico-think'].includes(key)){ ricoMorph(was, part); was._src = part._src; }
       else { now = part; was.replaceWith(part); }
@@ -2288,6 +2307,8 @@ function ricoPaintMessage(i){
     querySelectorAll:q=>added.flatMap(x=>[...(x.matches(q) ? [x] : []), ...x.querySelectorAll(q)]),
     querySelector:q=>added.map(x=>x.matches(q) ? x : x.querySelector(q)).find(Boolean) || null,
   });
+  // A new list, chart or file comes out of the quiet dots.
+  made.forEach(part=>ricoMade.start(el, ()=>part.isConnected ? part : null));
   // His thoughts slide up as a new line arrives, and the top fades only once there is more than fits.
   const log = el.querySelector('.rico-think-log'), grew = log ? log.firstElementChild.offsetHeight - logWas : 0;
   if(log){
@@ -2298,6 +2319,7 @@ function ricoPaintMessage(i){
 }
 function ricoRefreshComposer(){
   ricoMineSync();
+  document.querySelectorAll('[data-rv]').forEach(b=>{ b.disabled = rico.streaming; });
   const attach = document.getElementById('ricoAttachBtn');
   if(attach) attach.disabled = rico.streaming;
   const btn = document.getElementById('ricoSendBtn');
@@ -2351,6 +2373,8 @@ function ricoSetStatus(mi, id, status, extra = {}){
   if(status !== 'saving') ricoSaveSoon();
   if(state.view === 'assistant') ricoPaintMessage(mi);
 }
+/* An order card line's unit, before (0) or after (1): from the cart itself, or as noted when the card was applied. */
+function ricoCardUnit(p, id, cart, side){ return p.appliedUnits?.[id]?.[side] || lineUnit(state.items.find(i=>i.id===id), cart?.[UNITS] ? cart : {}); }
 /* The draft an order card would leave: null when it can't apply cleanly (an item is gone or no longer
    available, its unit changed, or an amount would go past the limit), so nothing is half-applied. */
 function ricoOrderAfter(p, cart = state.cart){
@@ -2358,20 +2382,22 @@ function ricoOrderAfter(p, cart = state.cart){
   const next = p.mode === 'add' || p.mode === 'set' ? {...cart} : {};
   for(const line of p.lines){
     const item = state.items.find(i=>i.id===line.itemId && i.available!==false);
-    if(!item || !validOrderQuantity(Number(line.qty)) || (line.unitId !== undefined && line.unitId !== item.unit)) return null;
-    const q = p.mode === 'add' ? (next[line.itemId] || 0) + Number(line.qty) : Number(line.qty);
+    if(!item || !validOrderQuantity(Number(line.qty)) || (line.unitId && line.unitId !== item.unit && !lineFormats(item).includes(line.unitId))) return null;
+    const unit = line.unitId || lineUnit(item, next), same = !(next[line.itemId] > 0) || lineUnit(item, next) === unit;
+    // Added to a line in another format, the card's amount replaces it (a carton and a piece can't be added up).
+    const q = p.mode === 'add' && same ? (next[line.itemId] || 0) + Number(line.qty) : Number(line.qty);
     if(!validOrderQuantity(q)) return null;
-    if(q > 0) next[line.itemId] = roundQuantity(q); else delete next[line.itemId];
+    if(q > 0){ next[line.itemId] = roundQuantity(q); setLineUnit(line.itemId, unit, next); } else delete next[line.itemId];
   }
   return next;
 }
 function ricoApplyOrder(p, auto){
   const before={...state.cart},next=ricoOrderAfter(p);
   if(!next)return false;
-  const n=draftChanges(before,next).length;
+  const itemOf=id=>state.items.find(i=>i.id===id), ids=[...new Set([...Object.keys(before),...Object.keys(next)])].filter(id=>(before[id]||0)!==(next[id]||0) || (next[id] && lineUnit(itemOf(id),before)!==lineUnit(itemOf(id),next)));
+  const n=ids.length;
   state.cart=next;persistCartDraft();
-  const ids=draftChanges(before,next).map(c=>c.itemId);
-  Object.assign(p,{status:'applied',undo:before,appliedBefore:Object.fromEntries(ids.map(id=>[id,before[id]||0])),appliedAfter:Object.fromEntries(ids.map(id=>[id,next[id]||0])),auto:!!auto,doneLabel:t('ricoOrderApplied')(n)});
+  Object.assign(p,{status:'applied',undo:before,appliedBefore:Object.fromEntries(ids.map(id=>[id,before[id]||0])),appliedAfter:Object.fromEntries(ids.map(id=>[id,next[id]||0])),appliedUnits:Object.fromEntries(ids.map(id=>[id,[lineUnit(itemOf(id),before),lineUnit(itemOf(id),next)]])),auto:!!auto,doneLabel:t('ricoOrderApplied')(n)});
   if(!auto)toast(t('ricoOrderApplied')(n));
   return true;
 }
@@ -2480,7 +2506,7 @@ function ricoUndo(mi, id){
   if(!p || !p.undo) return;
   if(p.appliedAfter){
     if(Object.entries(p.appliedAfter).some(([id,qty])=>(state.cart[id]||0)!==qty)){toast(t('ricoDraftChanged'));return;}
-    for(const [id,qty]of Object.entries(p.appliedBefore||{})){if(qty)state.cart[id]=qty;else delete state.cart[id];}
+    for(const [id,qty]of Object.entries(p.appliedBefore||{})){if(qty){state.cart[id]=qty;setLineUnit(id,p.appliedUnits?.[id]?.[0]);}else delete state.cart[id];}
   }else state.cart=p.undo;
   persistCartDraft();
   ricoSetStatus(mi, id, 'undone', {undo:null});
@@ -2535,47 +2561,23 @@ const ICON_G_NEW = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_MINIMIZE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 10l6.5-6.5M14 10V5.5M14 10h4.5M10 14l-6.5 6.5M10 14v4.5M10 14H5.5"/></svg>`;
 const ricoCanMinimize = ()=>!!rico.askFrom && rico.askFrom !== 'assistant' && document.documentElement.classList.contains('ask-session');
 function ricoMinimize(){
-  const back = rico.askFrom; rico.askFrom = null;
-  const from = document.querySelector('.rico-page');
-  if(!from || reducedMotion()){ goView(back); if(state.view === back && typeof ricoMiniOpen === 'function') ricoMiniOpen(); return; }
-  // A picture of Rico's page stays on top while the real page is drawn underneath (Rozh's pick B, 2026-12-16):
-  // nothing pops in at the end, the page is simply there when Rico moves out of the way.
-  // Smoother (Rozh, 2026-12-16: "this lags a bit"): only transform and opacity move now. The small chat itself
-  // flies from Rico's full size into its corner (one layer, its blur paused while it moves), the picture of
-  // Rico's page only fades, and nothing starts until the page behind has been drawn, so no frame is spent on
-  // layout. Before, a full copy of Rico's page was scaled with its corners, shadow, colour and every child
-  // animating, and the whole page behind was dimmed with a filter: all repainted on every frame.
-  const r = from.getBoundingClientRect();
-  const ghost = from.cloneNode(true);
-  ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id')); ghost.removeAttribute('id');
-  ghost.classList.add('rico-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
-  Object.assign(ghost.style, {position:'fixed', left:r.left + 'px', top:r.top + 'px', width:r.width + 'px', height:r.height + 'px', margin:'0', zIndex:'899', overflow:'hidden', background:'var(--bg)', contain:'strict', willChange:'opacity'});
-  document.body.appendChild(ghost);
-  goView(back);
-  if(state.view !== back || typeof ricoMiniOpen !== 'function'){ ghost.remove(); return; }
+  const back = rico.askFrom, content = document.querySelector('#app > .content'); rico.askFrom = null;
+  const quick = !content || !motionOn();
+  if(quick){ goView(back, {fromAsk:true}); if(state.view === back) ricoMiniOpen(); return; }
+  // The page she was on is drawn underneath, and the big page's window shrinks into the small chat (sky.js ricoFly).
+  ricoFly.finish();
+  const seen = ricoFly.parts.map(([, q])=>document.querySelector('.rico-page ' + q) || document.querySelector(q)).map(ricoFly.rect);
+  content.querySelectorAll('.q-mark,.q-hi,.q-sub,#ricoComposer').forEach(e=>{ e.style.visibility = 'hidden'; });
+  const ghost = pageGhost(content).layer;
+  ghost.classList.add('fly-over'); ghost.inert = true; document.body.append(ghost);
+  goView(back, {fromAsk:true});
+  if(state.view !== back){ ghost.remove(); return; }
   ricoMiniOpen();
   const mini = document.getElementById('ricoMini');
-  if(!mini){ ghost.remove(); return; }
-  mini.style.transition = 'none'; mini.classList.add('on', 'rm-flying');
-  const m = mini.getBoundingClientRect();
-  const E = 'cubic-bezier(.32,.72,0,1)', D = 380;
-  const from0 = `translate(${r.left - m.left}px,${r.top - m.top}px) scale(${r.width / m.width},${r.height / m.height})`;
-  Object.assign(mini.style, {transformOrigin:'0 0', transform:from0, willChange:'transform'});
-  const kids = [...mini.children];
-  kids.forEach(c=>{ c.style.opacity = '0'; });
-  // Two frames: the page behind and the small chat are laid out and painted before anything moves.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    const move = mini.animate([{transform:from0}, {transform:'none'}], {duration:D, easing:E});
-    mini.style.transform = '';
-    ghost.animate([{opacity:1}, {opacity:0}], {duration:D * .55, easing:'ease-out', fill:'forwards'});
-    kids.forEach(c=>{ c.style.opacity = ''; c.animate([{opacity:0}, {opacity:0, offset:.45}, {opacity:1}], {duration:D, easing:'ease-out'}); });
-    const done = ()=>{
-      ghost.remove();
-      Object.assign(mini.style, {transition:'', transformOrigin:'', willChange:''});
-      mini.classList.remove('rm-flying');
-    };
-    move.onfinish = move.oncancel = done;
-  }));
+  ghost.animate([{opacity:1}, {opacity:0}], {duration:200, easing:'ease-out', fill:'forwards'}).finished.finally(()=>ghost.remove());
+  if(!mini) return;
+  mini.classList.add('flying', 'on');
+  ricoFly.run(mini, ricoFly.rect(mini), false, ()=>{}, seen);
 }
 const ricoMinHtml = ()=>`<button type="button" class="g-corner-btn" id="ricoMinBtn" aria-label="${esc(t('ricoMinimize'))}" title="${esc(t('ricoMinimize'))}">${ICON_MINIMIZE}</button>`;
 /* The top bar is not drawn again on every screen change, so the button is added or taken away here. */
@@ -2685,7 +2687,7 @@ async function ricoLoadChats(){
 /* Whose chat it is: the person's initial in a small circle (green for Rozh, gray for Yunis). */
 function chatOwnerMark(c){
   const who = c.account || state.account;
-  return `<span class="chat-owner ${who === 'rozha' ? 'r' : 'y'}" title="${esc(accountLabel(who))}" aria-label="${esc(accountLabel(who))}">${esc(accountLabel(who).trim().charAt(0).toUpperCase())}</span>`;
+  return `<span class="chat-owner" data-pav="${esc(who)}" title="${esc(accountLabel(who))}" aria-label="${esc(accountLabel(who))}">${avatarInner(who)}</span>`;
 }
 /* A new chat: the current one stays in Chat history. */
 function ricoNewChat(){

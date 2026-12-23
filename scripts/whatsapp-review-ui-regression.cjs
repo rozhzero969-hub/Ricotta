@@ -29,7 +29,7 @@ function fixture(){
     offlineBlocked:()=>false,isRozha:()=>state.account==='rozha',canDo:()=>true,
     validOrderQuantity:q=>Number.isFinite(q)&&q>=0&&q<=99999,
     draftChanges:(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(k=>(a[k]||0)!==(b[k]||0)),
-    ricoContext:()=>({account:state.account,epoch:rico.epoch}),
+    draftUnitChanges:()=>({}), ricoContext:()=>({account:state.account,epoch:rico.epoch}),
     ricoContextCurrent:c=>c.account===state.account&&c.epoch===rico.epoch,
     ricoRepaintPhoto(){},ricoDraftKey(){return 'ricoDraft';},lset(){},
     aiConsent:async()=>true,ricoAsk:text=>chats.push(text),

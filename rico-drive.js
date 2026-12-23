@@ -97,7 +97,7 @@ function driveUi(){
     const c = ui.querySelector('.rdv-cursor');
     // Starts from Rico's own place (the top-bar Rico button or the middle of the screen).
     const from = document.getElementById('ricoTopBtn')?.getBoundingClientRect();
-    const x = from ? from.left + from.width / 2 : innerWidth / 2, y = from ? from.top + from.height / 2 : innerHeight / 2;
+    const x = from?.width ? from.left + from.width / 2 : innerWidth / 2, y = from?.width ? from.top + from.height / 2 : innerHeight / 2;
     c.style.transform = `translate(${x}px, ${y}px)`;
     requestAnimationFrame(()=>ui.classList.add('on'));
   } else requestAnimationFrame(()=>ui.classList.add('on'));
@@ -283,14 +283,16 @@ function ricoMiniOpen(){
   const box = document.createElement('section');
   box.id = 'ricoMini'; box.className = 'rico-mini' + (isPhoneLayout() ? ' phone' : '');
   box.setAttribute('role', 'complementary'); box.setAttribute('aria-label', t('ricoName'));
-  box.innerHTML = `<header class="rm-head">${gspark()}<strong>${esc(rico.chatTitle || t('ricoName'))}</strong>
+  box.innerHTML = `<header class="rm-head"><span class="rm-title">${gspark()}<strong>${esc(rico.chatTitle || t('ricoName'))}</strong></span>
       <button type="button" class="rm-ic" data-rm-full aria-label="${esc(t('rmOpenFull'))}" title="${esc(t('rmOpenFull'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
       <button type="button" class="rm-ic" data-rm-close aria-label="${esc(t('cancel'))}" title="${esc(t('cancel'))}">${ICON_CLOSE_SM}</button></header>
     <div class="rico-thread rm-thread" id="ricoThread"></div>
     <form class="rm-form" autocomplete="off"><textarea rows="1" maxlength="2000" placeholder="${esc(t('rmPlaceholder'))}" aria-label="${esc(t('rmPlaceholder'))}" dir="auto"></textarea>
       <button type="button" class="rico-mine-btn" id="ricoMineBtn" aria-label="${esc(t('ricoMine'))}" title="${esc(t('ricoMine'))}" aria-expanded="false" hidden>${RICO_MINE_IC}</button>
+      ${rvButton()}
       <button type="submit" class="rm-send" aria-label="${esc(t('ricoSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>`;
   document.body.appendChild(box);
+  if(pageSky.lend(box)) box.classList.add('sky-on');
   ricoMiniPaint();
   const input = box.querySelector('textarea'), send = box.querySelector('.rm-send');
   const grow = ()=>{ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; send.disabled = !input.value.trim() || rico.streaming; };
@@ -304,6 +306,7 @@ function ricoMiniOpen(){
     const left = Math.max(x+10, Math.min(x+w-width-10, (r.left+r.right-width)/2));
     const top = Math.max(y+6, Math.min(r.bottom+12, y+Math.max(6,h-260)));
     box.classList.toggle('phone', isPhoneLayout());
+    box.style.setProperty('--x',-left+'px'); box.style.setProperty('--y',-top+'px');
     Object.assign(box.style,{left:left+'px',right:'auto',bottom:'auto',top:top+'px',width:width+'px',
       height:Math.min(560,h+y-top-10)+'px', transformOrigin:((r.left+r.right)/2-left)+'px 0'});
   };
@@ -317,28 +320,49 @@ function ricoMiniOpen(){
   input.oninput = ()=>{ grow(); if(account === state.account) lset(ricoDraftKey(),input.value || null); };
   input.onkeydown = e=>{ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); box.querySelector('form').requestSubmit(); } if(e.key === 'Escape') ricoMiniClose(); };
   box.querySelector('form').onsubmit = e=>{ e.preventDefault(); const text = input.value.trim(); if(!text || rico.streaming) return; input.value = ''; input.oninput(); ricoAsk(text); };
+  rvBind(box.querySelector('form'));
   box.querySelector('[data-rm-close]').onclick = ()=>ricoMiniClose();
   box.querySelector('[data-rm-full]').onclick = ()=>ricoMiniExpand(box);
   requestAnimationFrame(()=>{ if(!box.id || !box.isConnected) return; box.classList.add('on'); input.focus({preventScroll:true}); });
   if(!rico.chats && typeof ricoLoadChats === 'function') ricoLoadChats();
 }
+/* To the whole page: Rico's page is drawn first, under a still copy of the page she was on, and the small chat
+   grows over both (sky.js ricoFly). The app's sidebar stays; Rico's own comes only with his tab. */
 function ricoMiniExpand(box){
   if(box.inert || !canOpen('assistant')) return;
-  const from = state.view;
-  const open = ()=>{ if(box.isConnected && box.id){ rico.askFrom = from; goView('assistant',{fromAsk:true}); if(typeof ricoMinSync === 'function') ricoMinSync(); } };
-  if(reducedMotion() || (recipeView(state.view) && recipeBook.dirty)) return open();
-  const r = box.getBoundingClientRect();
-  const start = `inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px round 24px)`;
-  // Commit navigation immediately so a second tap can safely interrupt the reveal.
+  const from = state.view, typed = box.querySelector('textarea').value;
+  const open = ()=>{ rico.askFrom = from; ricoHomeAt = Date.now(); goView('assistant',{fromAsk:true}); if(typeof ricoMinSync === 'function') ricoMinSync(); };
+  const plain = !motionOn() || (recipeView(state.view) && recipeBook.dirty);
+  if(plain) return open();
+  ricoFly.finish();
+  const small = ricoFly.rect(box), old = document.querySelector('#app > .content'), layer = document.createElement('div');
+  layer.className = 'fly-under'; layer.setAttribute('aria-hidden','true'); layer.inert = true;
+  for(const el of document.querySelectorAll('#app > .topbar, .bottom-stack > .bottom-bar')){
+    const r = el.getBoundingClientRect(); if(!r.width) continue;
+    const c = el.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+    Object.assign(c.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:0}); layer.append(c);
+  }
+  const ghost = pageGhost(old).layer;
+  layer.prepend(ghost); document.body.append(layer);
+  // The keyboard goes first, so the tab bar and his message box already stand where they will stay.
+  document.activeElement?.blur?.(); document.body.classList.remove('typing', 'rico-composing');
+  box.stopAnchor?.(); box.inert = true; box.id = '';
+  box.querySelector('#ricoThread')?.removeAttribute('id'); box.querySelector('#ricoMineBtn')?.removeAttribute('id');
   open();
-  if(state.view !== 'assistant') return;
-  const app = document.getElementById('app');
-  const reveal = app.animate([{clipPath:start},{clipPath:'inset(0px round 0px)'}],
-    {duration:440,easing:'cubic-bezier(.2,.82,.18,1)'});
-  reveal.id = 'rico-ask-reveal';
-  const composer = document.getElementById('ricoComposer');
-  composer?.animate([{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}],
-    {delay:90,duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+  if(state.view !== 'assistant'){ layer.remove(); box.remove(); return; }
+  const input = document.getElementById('ricoInput');
+  if(input && typed && input.value !== typed){ input.value = typed; input.dispatchEvent(new Event('input',{bubbles:true})); }
+  ricoFly.run(box, small, true, ()=>{
+    pageSky.back(); pageSky.sync(); layer.remove();
+    box.animate([{opacity:1},{opacity:0}],{duration:170,easing:'ease-out',fill:'forwards'}).finished.then(()=>box.remove(),()=>box.remove());
+    if(!isPhoneLayout()) document.getElementById('ricoInput')?.focus({preventScroll:true});
+  });
+}
+/* The small chat before a question: the same star and greeting as his page, and three quick questions. */
+function renderRicoMiniHome(){
+  const name = typeof ricoGreeting === 'function' ? ricoGreeting() : t('ricoName');
+  return `<div class="rm-home"><span class="rm-star" aria-hidden="true">${gspark()}</span><h2 class="rm-hi" dir="auto">${esc(name)}</h2><p class="rm-sub">${esc(ricoQuietSub())}</p>
+    <div class="rm-asks">${ricoStarterChips().slice(0, 3).map(([action, text])=>`<button type="button" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''} dir="auto">${esc(text)}</button>`).join('')}</div></div>`;
 }
 function ricoMiniPaint(){
   ricoMineSync();
@@ -347,7 +371,11 @@ function ricoMiniPaint(){
   const from = Math.max(0, rico.messages.length - 30);
   thread.innerHTML = rico.messages.length && !rico.viewing
     ? rico.messages.slice(from).map((m, k)=>renderRicoMessage(m, from + k)).join('')
-    : `<p class="rm-empty">${esc(t('rmEmpty'))}</p>`;
+    : renderRicoMiniHome();
+  thread.classList.toggle('home', !(rico.messages.length && !rico.viewing));
+  thread.closest('.rico-mini').classList.toggle('talking', !thread.classList.contains('home'));
+  pageSky.mood();
+  if(thread.classList.contains('home')) attachRicoThreadEvents(thread);
   thread.querySelectorAll('.rico-msg').forEach(m=>{ try{ attachRicoThreadEvents(m); }catch(_){ /* a card's buttons */ } });
   thread.scrollTop = thread.scrollHeight;
 }
@@ -356,9 +384,9 @@ function ricoMiniClose(instant){
   if(!box) return;
   box.stopAnchor?.();
   // Going to Rico's own page: gone at once, so his messages and buttons are never on the page twice.
-  if(instant === true){ box.remove(); return; }
+  if(instant === true){ if(state.view === 'assistant') pageSky.back(); else pageSky.gone(box); box.remove(); pageSky.sync(); return; }
   box.classList.remove('on');
   box.id = '';   // its thread stops taking new messages at once
   box.querySelector('#ricoThread')?.removeAttribute('id');
-  setTimeout(()=>box.remove(), 220);
+  setTimeout(()=>{ pageSky.gone(box); box.remove(); pageSky.sync(); }, 240);
 }

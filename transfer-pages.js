@@ -652,7 +652,7 @@ function tpPaintRead(dock, page, r){
   btn.disabled = busy && !tp.reading.get(page.id);
   dock.querySelector('[data-tp-rotate]').disabled = busy;
   btn.querySelector('span').textContent = busy ? t('cancel') : page.read ? t('tpReadAgain') : t('tpRead');
-  if(busy || !page.read?.rows?.length){ out.innerHTML = busy ? `<p class="tp-note">${esc(t('tpReadingHint'))}</p>` : `<p class="tp-note">${esc(t(page.read ? 'tpReadNone' : 'tpReadHint'))}</p>`; return; }
+  if(busy || !page.read?.rows?.length){ out.innerHTML = busy ? `<p class="tp-note" role="status"><span class="rico-shimmer">${esc(t('tpReadingHint'))}</span></p>` : `<p class="tp-note">${esc(t(page.read ? 'tpReadNone' : 'tpReadHint'))}</p>`; return; }
   const remaining = (r?.lines || []).filter(l=>l.item && Number(l.qty)>0);
   const rows = page.read.rows.map((row, i)=>{
     const index = remaining.findIndex(l=>l.item === row.item && Number(l.qty) === Number(row.qty) &&

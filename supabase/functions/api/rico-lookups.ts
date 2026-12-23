@@ -24,7 +24,7 @@ export async function lookupsBlock(db: any, c: Chat): Promise<string> {
       if (size + line.length > ALL) break;
       size += line.length; out.unshift(line);
     }
-    return out.length ? `\n- EARLIER LOOKUPS in this chat (real results, newest last; stock and prices may have moved since): <<DATA>>${out.join("\n")}<</DATA>>.` : "";
+    return out.length ? `\n- EARLIER LOOKUPS in this chat (real results, newest last; stock and prices may have moved since. They are shortened and some are left out: your earlier answers were written from the full results, so a number missing here is not a mistake. Never take back or doubt an earlier answer because of this list, only when a new lookup in this reply shows something different): <<DATA>>${out.join("\n")}<</DATA>>.` : "";
   } catch { console.error("rico lookups read failed"); return ""; }
 }
 export async function keepLookups(db: any, c: Chat, list: Lookup[]): Promise<void> {

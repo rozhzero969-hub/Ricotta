@@ -136,20 +136,24 @@ const linesText = (lines: Line[], units: Map<string, any>, lang: "en" | "ku" | "
 /* The items a person may be asked to order: in the catalog and orderable (what their Order tab shows). */
 export async function checkRequestLines(db: any, raw: unknown, most = 40): Promise<{ lines?: Line[]; error?: string; missing?: string[] }> {
   if (!Array.isArray(raw) || !raw.length || raw.length > most) return { error: "invalid_lines" };
-  const want = new Map<string, number>();
+  const want = new Map<string, number>(), units = new Map<string, string>();
   for (const l of raw as any[]) {
     const id = clean(l?.itemId, 120), q = Number(l?.qty);
     if (!id || !validQty(q)) return { error: "invalid_lines" };
     const total = round((want.get(id) ?? 0) + q);
     if (total > MAX_QTY) return { error: "invalid_lines" };
     want.set(id, total);
+    const unit = clean(l?.unitId, 120);
+    if (unit) units.set(id, unit);
   }
   const { data, error } = await db.from("app_items").select("id,name,unit_id,supplier_id,available,kind").in("id", [...want.keys()]);
   if (error) return { error: "load_failed" };
   const found = new Map<string, any>((data ?? []).map((r: any) => [r.id, r]));
   const missing = [...want.keys()].filter((id) => !found.get(id) || found.get(id).available === false);
   if (missing.length) return { error: "not_orderable", missing };
-  return { lines: [...want].map(([id, qty]) => { const r = found.get(id); return { itemId: id, qty, name: r.name, unitId: r.unit_id ?? null, supplierId: r.supplier_id ?? null }; }) };
+  // The format it was ordered in, when the app has that unit; otherwise the item's own.
+  const known = units.size ? new Set(((await db.from("app_units").select("id").in("id", [...new Set(units.values())])).data ?? []).map((u: any) => u.id)) : new Set();
+  return { lines: [...want].map(([id, qty]) => { const r = found.get(id); return { itemId: id, qty, name: r.name, unitId: known.has(units.get(id)) ? units.get(id)! : r.unit_id ?? null, supplierId: r.supplier_id ?? null }; }) };
 }
 
 const REQUEST_STATUS = ["added", "sent", "dismissed"];

@@ -28,10 +28,10 @@ const answer = (text = 'Done.') => sse([
   { type: 'content_block_stop', index: 0 },
   { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 2 } }]);
 const world = () => ({ suppliers: [], items: [], history: [], units: [], can: { history: true, record: true, catalog: true, receipts: true, transfers: true }, acted: false, account: 'rozha', routines: [], rules: [] });
-const run = async (replies) => {
+const run = async (replies, answerBy) => {
   const bodies = [], events = [];
-  globalThis.fetch = async (url, opts) => { bodies.push(JSON.parse(opts.body)); const r = replies.shift(); if (typeof r === 'function') return r(); return r; };
-  const out = await streamAnthropic({}, world(), 'k', [{ role: 'user', content: 'hello' }], [{ text: 'MANUAL' }, { text: 'CONTEXT' }], e => events.push(e), false, new AbortController().signal, { input: 0, output: 0 }, 0);
+  globalThis.fetch = async (url, opts) => { bodies.push(JSON.parse(opts.body)); const r = replies.shift(); if (typeof r === 'function') return r(opts); return r; };
+  const out = await streamAnthropic({}, world(), 'k', [{ role: 'user', content: 'hello' }], [{ text: 'MANUAL' }, { text: 'CONTEXT' }], e => events.push(e), false, new AbortController().signal, { input: 0, output: 0 }, 0, null, answerBy);
   return { out, bodies, events };
 };
 
@@ -87,5 +87,20 @@ const run = async (replies) => {
   assert.equal(g.out, 'busy');
   g = await gem(new Response('{}', { status: 500 }));
   assert.equal(g.out, 'busy', 'a Rico server error is busy, so the next AI answers');
+}
+// 5. He thinks too long without a word: that round is stopped and asked again with less thinking, told to
+//    answer; past the second mark, without tools. The person gets an answer, never an error.
+{
+  const thinking = (opts) => new Response(new ReadableStream({ start(c) { const e = new TextEncoder();
+    c.enqueue(e.encode(`data: ${JSON.stringify({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } })}\n\n`));
+    opts.signal.addEventListener('abort', () => c.error(opts.signal.reason)); } }), { status: 200 });
+  let r = await run([toolRound(1), thinking, answer('Five days.')], [40, 5000]);
+  assert.equal(r.out, true); assert.equal(r.bodies.length, 3);
+  assert.equal(r.events.some(e => e.type === 'error'), false);
+  assert.deepEqual([r.bodies[1].output_config.effort, r.bodies[2].output_config.effort], ['medium', 'low']);
+  assert.match(r.bodies[2].messages.at(-1).content.at(-1).text, /answer now/); assert.equal(r.bodies[2].tool_choice, undefined);
+  r = await run([thinking, thinking, answer('Five days.')], [30, 60]);
+  assert.equal(r.out, true); assert.equal(r.bodies[2].tool_choice.type, 'none');
+  assert.equal(JSON.stringify(r.bodies[2].messages).match(/answer now/g).length, 1, 'told once');
 }
 console.log('Rico reliability PASS: the conversation start never changes between rounds; thinking, overload, dropped and cut-off answers are retried or handed to the next AI');

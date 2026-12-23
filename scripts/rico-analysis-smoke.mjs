@@ -93,7 +93,7 @@ assert.deepEqual(nextQuestions(null), []);
 
 // 6. Harder questions get more thinking, in every language.
 for (const q of ['Why did we spend more?', 'compare dairy this month', 'بۆچی نرخەکە گۆڕا؟', 'لماذا زاد السعر؟']) assert.equal(effortFor(q), 'high', q);
-for (const q of ['hi', 'how much cheese is left', 'سڵاو']) assert.equal(effortFor(q), 'medium', q);
+for (const q of ['hi', 'how much cheese is left', 'stock forecast for tomatoes', 'سڵاو']) assert.equal(effortFor(q), 'medium', q);
 
 // 7. Lookups are kept for the same chat, person and access; private ones and temporary chats never.
 const kept = [];
@@ -116,5 +116,22 @@ await lk.keepLookups(store, { ...chat, id: undefined }, [{ tool: 'analyze_data',
   assert.equal(p.now.get('Tomato').base / 14, 2, '56 kg bought in 28 days is 2 kg a day');
   assert.equal(p.before.get('Tomato').base / 14, 1, 'and it was 1 kg a day before');
   assert.equal(p.now.has('Bulk'), false, 'one big purchase is not a pace');
+}
+// An item that goes straight to a kitchen is at 0 in Main Storage and is not "empty"; one that is nowhere is.
+{
+  const one = (name, main, kitchen) => ({ name, base: 'kg', units: [], stock: { 'Main Storage': main, Kitchen: kitchen } });
+  const cat = { zones: ['Main Storage', 'Kitchen'], items: [], titems: [one('Chicken', 0, 900), one('Celery', 0, 0), one('Rice', 60, 5), one('Bread', 1, 0)] };
+  const buys = [2, 9, 16].map((n) => inv('s' + n, n, 'Shop', ['Chicken', 'Celery', 'Rice'].map((x) => L(x, 56, 1000)))).concat([0, 1, 2, 3].map((n) => inv('b' + n, n, 'Bakery', [L('Bread', 30, 100)])));
+  const rows = { app_rr_catalog: { data: cat, updated_at: '2026-12-22T10:00:00Z' }, app_rr_versions: { n: 1 } };
+  const inner = table(buys);
+  const db = { rpc: async () => ({ data: null, error: null }), from: (t) => rows[t] ? { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: rows[t], error: null }) } : t === 'app_rr_invoices' ? inner.from() : table([]).from() };
+  const f = await an.stockForecast(db, world(), { cover_days: 60 }, read);
+  const of = (n) => f.items.find((x) => x.item === n);
+  assert.equal(of('Chicken'), undefined, 'not listed as running out');
+  assert.equal(of('Celery').runs_out, 'already empty'); assert.equal(of('Celery').last_bought, day(2)); assert.equal(of('Rice').days_left, 10);
+  const c = (await an.stockForecast(db, world(), { item: 'Chicken' }, read)).items[0];
+  assert.match(c.runs_out, /not empty/); assert.equal(c.days_left, null); assert.equal(c.short_for_period, null); assert.equal(c.in_other_storages, '900 kg');
+  const k = await an.kitchenCheck(db, world({ can: { transfers: true, receipts: true }, items: [] }), () => {}, read);
+  assert.deepEqual(k.findings.filter((x) => x.type === 'runs_out').map((x) => [x.item, x.last_bought]), [['Celery', day(2)]]);
 }
 console.log('Rico analysis PASS: orders, invoices and transfers by any group with the period before, gaps as 0, units never mixed, access by role; price rises, cheaper suppliers and repeated invoices; next questions never show as text; harder questions think longer; lookups kept per chat, person and access');

@@ -234,6 +234,7 @@ function renderReceipts(){
   if(rr.page === 'view') return renderReceiptView();
   if(!rr.data){ if(!rr.loading && !rr.failed) rrLoad(); return rr.failed ? emptyState(t('loadFailed')) : loadingLines(4); }
   if(!rr.data.catalog?.items?.length) return `<div class="rr-page">${rrRicoBar(rr.data.helper)}${emptyState(t('rrNoCatalog'))}${rrBelow()}</div>`;
+  if(qdPhone()){ rr.page = 'list'; rr.id = null; return qdReceiptsPage(); }
   // The tab opens on its list (Rozh's pick A, 2026-12-16); the form opens from New receipt or a draft.
   if(rr.page === 'edit'){
     const cur = rrFind(rr.id || rr.formId);
@@ -257,10 +258,12 @@ function rrListPage(){
   const today = erbilDate(new Date()), isToday = r=> erbilDate(new Date(r.sentAt || r.createdAt)) === today;
   const waiting = list.filter(r=>r.status === 'draft' && r.pendingSend);
   const needs = shown.filter(r=>r.status === 'review' || r.status === 'problem');
-  const drafts = shown.filter(r=>r.status === 'draft' && !r.pendingSend && !rrIsEmpty(r));
+  const allDrafts = shown.filter(r=>r.status === 'draft' && !r.pendingSend && !rrIsEmpty(r));
+  // Drafts made on the phone stand on their own, never mixed with the ones made here.
+  const drafts = allDrafts.filter(r=>r.source !== 'phone'), phone = qdFromPhone(allDrafts.filter(r=>r.source === 'phone'), rrRow, 'rr');
   const way = shown.filter(r=>rrSegOf(r) === 'way');
   const done = shown.filter(r=>rrSegOf(r) === 'done' && isToday(r));
-  const counts = {needs:needs.length + drafts.length + waiting.length, way:way.length, done:done.length};
+  const counts = {needs:needs.length + allDrafts.length + waiting.length, way:way.length, done:done.length};
   // Nothing picked yet: the first part that has something in it.
   const seg = rr.seg || (counts.needs ? 'needs' : counts.way ? 'way' : 'done');
   const saved = done.filter(r=>r.status === 'saved');
@@ -270,6 +273,7 @@ function rrListPage(){
   if(seg === 'needs'){
     body = rrWaitingHtml(waiting, rrRow, 'rr')
       + (needs.length ? `<div class="rr-list rr-needs">${needs.map(rrRow).join('')}</div>` : '')
+      + phone
       + (drafts.length ? `<div class="section-title">${esc(t('rrDrafts'))}</div><div class="rr-list">${drafts.map(rrRow).join('')}</div>` : '');
     if(!counts.needs) body = `<p class="rr-none">${esc(t('rrNoNeeds'))}</p>`;
   } else if(seg === 'way'){
@@ -284,7 +288,7 @@ function rrListPage(){
         <header class="rb-head"><i class="rb-dot" aria-hidden="true"></i><b>${esc(t({needs:'rrSegNeeds', way:'rrSegWay', done:'rrSegDone'}[k]))}</b><span class="rb-n">${n}</span>${extra}</header>
         <div class="rb-cards">${inner}</div></section>`;
     const cards = rows=>rows.map((r, i)=>`<div class="rb-card" style="--i:${i}">${rrRow(r)}</div>`).join('');
-    const needsHtml = rrWaitingHtml(waiting, rrRow, 'rr') + cards(needs) + (drafts.length ? `<div class="rb-sub">${esc(t('rrDrafts'))}</div>${cards(drafts)}` : '');
+    const needsHtml = rrWaitingHtml(waiting, rrRow, 'rr') + cards(needs) + phone + (drafts.length ? `<div class="rb-sub">${esc(t('rrDrafts'))}</div>${cards(drafts)}` : '');
     return `<div class="rr-page rr-listpage rr-boardpage">${rrRicoBar(rr.data.helper, rr.copyAt)}
     <div class="rr-list-head rb-top">
       ${splitBtnHtml({id:'rrNewSplit', mainId:'rrNew', label:t('rrNewReceipt'), icon:ICON_PLUS, attrs:`title="${esc(t('rrNewHint'))}"`})}
@@ -328,6 +332,7 @@ function rrToList(seg){
   if(!matchMedia('(pointer: coarse)').matches) requestAnimationFrame(()=>document.getElementById('rrNew')?.focus({preventScroll:true}));
 }
 function attachReceiptList(){
+  qdAttachMac();
   document.querySelectorAll('[data-rr-seg]').forEach(b=>b.onclick = ()=>{ rr.seg = b.dataset.rrSeg; rrRepaintKeep(); });
   const nb = document.getElementById('rrNew'); if(nb) nb.onclick = ()=>rrNewDraft(rr.lastZone ? {zone:rr.lastZone} : null);
   const draft = rr.data?.receipts?.filter(r=>r.status === 'draft' && !rrIsEmpty(r))
@@ -426,7 +431,7 @@ function rrCheckNote(h){
   const s = h.sync || {};
   if(h.online && !h.canSync) return `<p class="rr-ctl-note">${esc(t('rrCheckOld'))}</p>`;
   if(s.state === 'asked') return `<p class="rr-ctl-note">${esc(h.busyWith ? t('rrCheckAfterJob') : t('rrCheckAsked'))}</p>`;
-  if(s.state === 'running') return `<p class="rr-ctl-note">${esc(t('rrCheckRunning'))}</p>`;
+  if(s.state === 'running') return `<p class="rr-ctl-note"><span class="rico-shimmer">${esc(t('rrCheckRunning'))}</span></p>`;
   if(s.timedOut && s.askedAt && Date.now() - Date.parse(s.askedAt) < 30 * 60000) return `<p class="rr-ctl-note warn">${esc(t('rrCheckNoAnswer'))}</p>`;
   if(!s.doneAt || !s.result || Date.now() - Date.parse(s.doneAt) > 15 * 60000) return '';
   const when = formatIraqDateTime(new Date(s.doneAt), {hour:'numeric', minute:'2-digit'});
@@ -1040,7 +1045,7 @@ function rrHelperLine(h){
   return h.mode === 'practice' ? on + ' · ' + t('rrPracticeShort') : on;
 }
 const rrWhen = d=> d ? formatIraqDateTime(new Date(d), {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
-const rrSourceName = r=> t('rrSource_' + (['telegram','rico'].includes(r.source) ? r.source : 'app'));
+const rrSourceName = r=> t('rrSource_' + (['telegram','rico','phone'].includes(r.source) ? r.source : 'app'));
 /* These logs name the person who actually sent or retried the job; the draft author can differ. */
 const rrSender = r=> r.sentAt && (r.log || []).find(e=>Date.parse(e.at) === Date.parse(r.sentAt) && accountLabel(e.who))?.who;
 /* What Rico did, as a Mac Terminal window (Rozh's pick B, 2026-12-18): times in grey, people in blue, done
@@ -1092,6 +1097,7 @@ function rrStatusLine(r){
 function attachReceiptsEvents(){
   rcButtonSync();
   if(rr.page === 'view') return attachReceiptView();
+  if(qdPhone()) return qdAttach();
   document.querySelectorAll('[data-rr-open]').forEach(b=>b.onclick = ()=>rrOpen(b.dataset.rrOpen));
   attachRrFilters();
   attachRicoBar();
@@ -1585,7 +1591,7 @@ function rrSaveDraft(r){
     // Typing that goes on while this save is on its way keeps the draft unsaved on this device.
     const edits = r.edits || 0;
     const body = {supplier:r.supplier || null, invoice:r.invoice || null, zone:r.zone, currency:r.currency, rate:Number.isFinite(r.rate) ? r.rate : null,
-      delivery:Number.isFinite(r.delivery) ? r.delivery : null, lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, cost:Number.isFinite(l.cost) ? l.cost : null, stableCost:l.stableCost ?? undefined}))};
+      delivery:Number.isFinite(r.delivery) ? r.delivery : null, lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, cost:Number.isFinite(l.cost) ? l.cost : null, stableCost:l.stableCost ?? undefined, at:l.at})), ...(r.source === 'phone' ? {phone:true} : {})};
     const res = await api('receipts/' + r.id, {method:'PUT', body, quiet:true});
     if(gen !== rr.gen || res.stale) return false;
     if(res.ok && res.data?.id){

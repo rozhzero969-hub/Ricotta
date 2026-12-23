@@ -16,6 +16,7 @@
 //   POST rico-prices    read them now (Cloud Rico when set up, otherwise Rico on the Mac)
 import { planInvoiceMonth, finishInvoiceMonth, saveInvoices, baseOfFrom, readerConfig } from "./rr-reader.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
+import { checkPrices } from "./price-watch.ts";
 import { catalogResult } from "./catalog.ts";
 
 const helper = (db: any) => db.from("app_rr_helper");
@@ -108,7 +109,7 @@ export async function pricesHelperRoute(db: any, M: string, path: string, b: any
     if (b.auto !== true) await helper(db).update({ prices_state: null, prices_done_at: now(), prices_result: result }).eq("id", true);
     else if (ok) await helper(db).update({ prices_done_at: now(), prices_result: result }).eq("id", true);
     // New prices: Ahmad hears about recipes they change (never fails).
-    if (ok && result.read) await checkRecipeAlerts(db).catch(() => 0);
+    if (ok && result.read) await Promise.all([checkRecipeAlerts(db).catch(() => 0), checkPrices(db)]);
     return json({ ok: true });
   }
   return null;

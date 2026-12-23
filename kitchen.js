@@ -16,38 +16,9 @@
 
 /* ---------- The streak ---------- */
 const STREAK_GOALS = [7,14,30,60,100,150,200,300,365,500,1000];
-/* The fire's colour by length: ember, flame, blaze, violet, blue, gold. */
-function streakTier(n){ return n >= 200 ? 'gold' : n >= 100 ? 'blue' : n >= 60 ? 'violet' : n >= 30 ? 'blaze' : n >= 7 ? 'flame' : 'ember'; }
-let streakMarkSequence = 0;
-/* The fire: three tongues (outer, middle and a hot core) that sway on their own, slightly out of step, so
-   it reads as a real flame. Only transforms move (no layout, no paint), and the whole thing stops with
-   Reduce Motion, while the app is out of sight or the battery is low (html.still). */
-function renderStreakMark(){
-  const id = "rsf" + (++streakMarkSequence);
-  return `<svg class="flame" viewBox="0 0 24 30" aria-hidden="true"><defs>`
-    + `<linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--f1)"/><stop offset=".75" stop-color="var(--f2)"/><stop offset="1" stop-color="var(--f2)" stop-opacity=".7"/></linearGradient>`
-    + `<linearGradient id="${id}b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--f2)"/><stop offset="1" stop-color="var(--f3)"/></linearGradient>`
-    + `<radialGradient id="${id}c" cx=".5" cy=".75" r=".6"><stop offset="0" stop-color="#fffdf2"/><stop offset="1" stop-color="var(--f3)"/></radialGradient></defs>`
-    + `<path class="fl-out" d="M12 .6C13.2 6.4 18.9 9.6 20.6 16.2C22.4 23.6 17.7 29.2 12 29.2S1.6 24.2 3.3 17.4C4.3 13.4 7 11.8 7.5 8.1C9.7 9.8 10.5 11.8 10.3 14C12.7 11.4 13.5 6 12 .6Z" fill="url(#${id}a)"/>`
-    + `<path class="fl-mid" d="M12.3 7.2C13.3 11.6 17.6 14.2 18.1 19.2C18.6 24.6 15.7 28.4 12 28.4S5.4 25.4 5.9 20.7C6.3 17.7 8.3 16.4 8.9 13.6C10.2 15 10.7 16.4 10.6 17.8C12.5 15.6 13.1 11.2 12.3 7.2Z" fill="url(#${id}b)"/>`
-    + `<path class="fl-core" d="M12 15.6C12.8 18.4 15.2 20 15.2 23.1C15.2 25.8 13.8 27.6 12 27.6S8.8 26 8.8 23.7C8.8 21.6 10.4 20.6 10.9 18.7C11.4 19.5 11.7 20.3 11.7 21.1C12.6 19.7 12.6 17.5 12 15.6Z" fill="url(#${id}c)"/></svg>`;
-}
-/* How far the streak is to its next goal (0 to 1), for the ring around the fire. */
-function streakProgress(n){
-  const goal = nextGoal(n), prev = [0, ...STREAK_GOALS].filter(g=>g <= n).pop() || 0;
-  return Math.max(0, Math.min(1, (n - prev) / (goal - prev)));
-}
-/* The ring that fills toward the next goal, in the streak's colours. size and stroke in px. */
-function streakRing(n, size, stroke){
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, id = "rsr" + (++streakMarkSequence), p = streakProgress(n);
-  return `<svg class="streak-ring-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--f2)"/><stop offset="1" stop-color="var(--f1)"/></linearGradient></defs>`
-    + `<circle class="ring-track" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${stroke}"/>`
-    + `<circle class="ring-fill" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#${id})" stroke-width="${stroke}" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(p * 100, 0.01).toFixed(2)} 100" style="--p:${(p * 100).toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
-}
 function streakNow(){ return state.streak || {count:0, best:0, lit:false, alive:false, recoverable:0}; }
 function renderStreakChip(s = streakNow()){
-  const n = s.count;
-  return `<button type="button" class="chip streak-chip tier-${streakTier(n)}${s.lit ? ' lit' : ''}${!n && s.recoverable ? ' broken' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(n))}"><span class="tb-line"><span class="tb-flame">${renderStreakMark()}</span><b>${n}</b></span></button>`;
+  return `<button type="button" class="chip streak-chip${s.lit ? ' lit' : ''}" id="streakChip" aria-label="${esc(t('streakChip')(s.count))}">${streakMark(s.count, s.lit)}</button>`;
 }
 function paintStreakChip(pop){
   const old = document.getElementById('streakChip');
@@ -56,9 +27,8 @@ function paintStreakChip(pop){
   const chip = document.getElementById('streakChip');
   chip.onclick = openStreakSheet;
   if(pop && !reducedMotion()){
-    chip.classList.add('ignite'); setTimeout(()=>chip.classList.remove('ignite'), 1200);
-    // The flame flares up and the new count rolls in from below.
-    chip.querySelectorAll('.flame').forEach(flame=>flame.animate?.([{transform:'scale(1) rotate(0)'}, {transform:'scale(1.3) rotate(-6deg)'}, {transform:'scale(1.15) rotate(5deg)'}, {transform:'none'}], {duration:700, easing:'cubic-bezier(.32,.72,0,1)'}));
+    // The ring swells once and the new number rolls in from below.
+    chip.querySelector('.sk-mini')?.animate?.([{scale:1}, {scale:1.18}, {scale:1}], {duration:620, easing:'cubic-bezier(.32,.72,0,1)'});
     chip.querySelector('b')?.animate?.([{transform:'translateY(60%)', opacity:0}, {transform:'none', opacity:1}], {duration:360, delay:120, easing:'cubic-bezier(.32,.72,0,1)', fill:'backwards'});
   }
 }
@@ -223,23 +193,6 @@ function openKitchenSheet(cls, html, label, {returnFocus} = {}){
   attachSheetDrag(wrap, close);
   return {el:wrap, close};
 }
-function openStreakSheet(){
-  const s = streakNow(), n = s.count, goal = nextGoal(n);
-  const status = n ? (s.lit ? t('streakLit') : t('streakNotYet')) : s.recoverable ? t('streakBroken')(s.recoverable) : t('streakNone');
-  const fact = funFact();
-  const {el, close} = openKitchenSheet('streak-sheet', `
-    <div class="streak-hero tier-${streakTier(n)}${s.lit ? ' lit' : ''}">
-      <div class="streak-big">${streakRing(n, 156, 11)}${renderStreakMark()}</div>
-      <div class="streak-num">${n}</div><div class="streak-unit">${esc(t('streakDays')(n).replace(/^\d+\s*/, ''))}</div>
-      <div class="streak-status">${esc(status)}</div>
-    </div>
-    <div class="streak-goal"><div class="streak-goal-row"><span>${esc(t('streakNext')(goal))}</span><span>${esc(t('streakBest')(Math.max(s.best, n)))}</span></div></div>
-    ${!n && s.recoverable && canOpen('assistant') ? `<button type="button" class="btn btn-primary streak-rico" data-streak-rico>${ricoFace('worried', 'rico-xs')}<span>${esc(t('streakAskRico'))}</span></button>` : ''}
-    <p class="streak-how">${esc(t('streakHow'))}</p>
-    ${fact ? `<div class="fun-fact">${ricoFace('excited', 'rico-sm')}<div><b>${esc(t('funFactTitle'))}</b><span dir="auto">${esc(fact)}</span></div></div>` : ''}`, t('streakTitle'));
-  if(typeof popFromButton === 'function') popFromButton(el, document.getElementById('streakChip'), {below:true});
-  el.querySelector('[data-streak-rico]')?.addEventListener('click', ()=>{ close(); ricoAsk(t('streakAskPrompt')); });
-}
 /* After an order is saved (or undone): take the server's streak, and celebrate a new day or a milestone. */
 /* The streak belongs to the whole kitchen: whoever sends the day's first order, both phones light up.
    Each new count is celebrated once per phone, however it arrives (own order, background check, reload). */
@@ -256,28 +209,14 @@ async function refreshStreak({celebrate = false, before = null} = {}){
   const r = await api('streak');
   if(!r.ok || !r.data || typeof r.data.count !== 'number') return;
   // "before" is the streak when sending began (a background refresh may already have the new count).
-  streakArrived(r.data, celebrate ? before || state.streak : null);
-}
-function streakMilestoneCard(n){
-  return `<div class="streak-boom-card"><div class="streak-big">${renderStreakMark()}</div><div class="streak-boom-title">${esc(t('streakMilestone')(n))}</div><div class="streak-boom-sub">${ricoFace('excited', 'rico-sm')}<span>${esc(t('streakMilestoneSub'))}</span></div></div>`;
-}
-function streakMilestone(n){
-  document.getElementById('streakBoom')?.remove();
-  const el = document.createElement('div');
-  el.id = 'streakBoom'; el.className = 'streak-boom tier-' + streakTier(n); el.setAttribute('role', 'status');
-  el.innerHTML = streakMilestoneCard(n);
-  document.body.appendChild(el);
-  playMilestone();
-  // A ring of small green dots opens around the card once, then fades.
-  const card = el.querySelector('.streak-boom-card');
-  if(card && !reducedMotion()) for(let i = 0; i < 12; i++){
-    const dot = document.createElement('i'); dot.className = 'boom-dot'; card.appendChild(dot);
-    const a = i / 12 * Math.PI * 2;
-    dot.animate([{transform:'translate(-50%,-50%) scale(1)', opacity:1}, {transform:`translate(calc(-50% + ${Math.cos(a) * 150}px), calc(-50% + ${Math.sin(a) * 110}px)) scale(.4)`, opacity:0}], {duration:1000, delay:200, easing:'cubic-bezier(.23,1,.32,1)', fill:'both'});
+  const was = before || state.streak;
+  streakArrived(r.data, celebrate ? was : null);
+  // Your own first order of the day: the streak opens for a moment with the new day in it.
+  if(celebrate && motionOn() && r.data.lit && was && !was.lit){
+    const session = apiSession();
+    await new Promise(f=>setTimeout(f, 420));   // "All orders sent" fades out first
+    if(apiSessionMatches(session)) streakPage.open(was);
   }
-  const close = ()=>{ el.classList.add('out'); setTimeout(()=>el.remove(), 400); };
-  el.onclick = close;
-  setTimeout(close, 4200);
 }
 /* ---------- Rico's fun facts (this month's orders) ---------- */
 /* History holds 60 days; the report card, its files and the fun facts are about this month. */
@@ -322,21 +261,6 @@ function busiestWeekday(){
   const max = Math.max(...n);
   return max ? n.indexOf(max) : -1;
 }
-function funFact(){
-  const tally = itemTally();
-  if(!tally.length) return '';
-  const facts = [];
-  if(tally[0].times >= 2) facts.push(t('factTop')(tally[0].name, tally[0].times));
-  const once = tally.filter(x=>x.times === 1);
-  if(once.length) facts.push(t('factLeast')(once[Math.floor(Math.random()*once.length)].name));
-  const heavy = tally.filter(x=>x.qty >= 5);
-  if(heavy.length){ const x = heavy[Math.floor(Math.random()*heavy.length)]; facts.push(t('factQty')(Math.round(x.qty*10)/10, unitLabel(x.unit), x.name)); }
-  const day = busiestWeekday();
-  if(day >= 0 && thisMonthOrders().length >= 4) facts.push(t('factBusiest')(weekdayName(day)));
-  if(thisMonthOrders().length >= 3) facts.push(t('factOrders')(thisMonthOrders().length));
-  return facts[Math.floor(Math.random() * facts.length)] || '';
-}
-
 /* The streak comes quicker than the full refresh: checked every 45 seconds while the app is open and
    whenever it comes back to the screen, so an order from the other phone lights the fire here too. */
 let kitchenCheckedAt = 0;
@@ -461,7 +385,7 @@ async function undoOrder(id){
     message:r=>r.status === 403 ? t('undoFailed') : t('saveFailed'),
     done:r=>{ if(r.data?.streak) streakArrived(r.data.streak, null); },
     draw:()=>{ if(state.view === 'history' || state.view === 'order') render(); }});
-  (rec.entries||[]).forEach(e=>(e.items||[]).forEach(it=>{ if(state.items.some(i=>i.id === it.itemId && i.available!==false)) state.cart[it.itemId] = Math.max(state.cart[it.itemId] || 0, it.qty); }));
+  (rec.entries||[]).forEach(e=>(e.items||[]).forEach(it=>{ if(state.items.some(i=>i.id === it.itemId && i.available!==false)) { if(!(state.cart[it.itemId] > 0)) setLineUnit(it.itemId, it.unit); state.cart[it.itemId] = Math.max(state.cart[it.itemId] || 0, it.qty); } }));
   persistCartDraft();
   toast(t('orderUndone')); playUndo();
   if(state.view === 'history' || state.view === 'order') render();
