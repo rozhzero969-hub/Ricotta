@@ -528,8 +528,9 @@
     if(!account) return fail('unauthorized', 401);
     let m;
     // Profiles (2026-12-11)
-    const labPeople = ()=>Object.fromEntries(['rozha', 'yunis', 'ahmad'].map(a=>[a, {name:db.profiles?.[a]?.name || null, photoV:db.profiles?.[a]?.v || 0}]));
+    const labPeople = ()=>Object.fromEntries(['rozha', 'yunis', 'ahmad'].map(a=>[a, {name:db.profiles?.[a]?.name || null, photoV:db.profiles?.[a]?.v || 0, bio:db.profiles?.[a]?.bio || null, role:null}]));
     if(method === 'GET' && path === 'people') return json(labPeople());
+    if(method === 'GET' && /^people\/(rozha|yunis|ahmad)\/summary$/.test(path)) return json({role:null, access:rolesOf(path.split('/')[1]), seconds:7260, since:'2026-11-01', tasks:[{kind:'Order', at:new Date(Date.now() - 36e5).toISOString()}]});
     // Messages: kept in this tab; the other person sees yours after a moment.
     if(path === 'messages' || path.startsWith('messages/')){
       const all = window.__labDm ||= [['yunis','rozha','Is the mozzarella here yet?',9],['rozha','yunis','Yes, 12 kg. It is in Main Storage.',8],['yunis','rozha','Thanks. I will take 4 to Pizza.',7]].map(([from,to,text,m],i)=>({id:'m'+i,from,to,text,at:new Date(Date.now()-m*6e5).toISOString(),read:true}));
@@ -546,7 +547,7 @@
       return json({messages:all.filter(m=>(m.from === account && m.to === other) || (m.from === other && m.to === account)).map(m=>({...m})), more:false});
     }
     if(method === 'GET' && /^people\/(rozha|yunis|ahmad)\/photo$/.test(path)){ const p = db.profiles?.[path.split('/')[1]]; return json({photo:p?.photo || null, v:p?.v || 0}); }
-    if(method === 'PUT' && path === 'me/profile'){ db.profiles ||= {}; const p = db.profiles[account] ||= {v:0}; if('name' in body) p.name = body.name || null; if('photo' in body){ p.photo = body.photo; p.v = (p.v || 0) + 1; } save(); return json(labPeople()[account]); }
+    if(method === 'PUT' && path === 'me/profile'){ db.profiles ||= {}; const p = db.profiles[account] ||= {v:0}; if('name' in body) p.name = body.name || null; if('bio' in body) p.bio = body.bio || null; if('photo' in body){ p.photo = body.photo; p.v = (p.v || 0) + 1; } save(); return json(labPeople()[account]); }
     if(method === 'PUT' && path === 'me/pin'){ if(body.currentPin !== '111222') return json({error:'wrong_pin'}, 403); if(/^(\d)\1{5}$|^123456$/.test(body.newPin)) return json({error:'weak_pin'}, 400); return ok(); }
     if(method === 'GET' && path === 'bootstrap'){
       const me = account;

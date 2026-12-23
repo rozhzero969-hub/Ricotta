@@ -108,7 +108,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
 
   // The light behind the code (Rozh's pick, 2026-12-23): opens like a flower, then settles along the bottom.
   // The dots stay on top of it, smaller in number and quieter. It rests while the camera is on.
-  const light = ()=>{ if(!glow && motionOn()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot}); if(!glow.live) glow = null; } };
+  const light = ()=>{ if(!glow && canMove()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot}); if(!glow.live) glow = null; } };
   const lightOff = ()=>{ glow?.stop(); glow = null; };
   light();
   const drawCode = (text, dim = false)=>{

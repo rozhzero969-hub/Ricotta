@@ -81,7 +81,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
 
  // The Health Check runs by itself when Admin opens, and its page says in plain words what works.
  await page.waitForFunction(()=>!sharedDraft.enabled || (!sharedDraft.busy && !draftChanges(sharedDraft.base,state.cart).length));
- await view('admin');await page.waitForFunction(()=>!!adminValue('health') && !!document.querySelector('.adh-list [data-admin-open="health"]') && !document.querySelector('.adh-list [data-admin-open="health"] .adh-val'));
+ await view('admin');await page.waitForFunction(()=>!!adminValue('health') && !!document.querySelector('.adl-lists [data-admin-open=app]'));await page.locator('.adl-lists [data-admin-open=app]').click();await page.waitForFunction(()=>!!document.querySelector('.adh-list [data-admin-open="health"]') && !document.querySelector('.adh-list [data-admin-open="health"] .adh-val'));
  await page.locator('.adh-list [data-admin-open="health"]').click();await page.waitForFunction(()=>document.querySelectorAll('.ad-health').length>=10);
  assert.match(await page.locator('.ad-status').textContent(),/Everything is working/);
  assert.equal(await page.locator('.ad-health.bad, .ad-health.warn').count(),0,'every row is green');

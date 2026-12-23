@@ -72,7 +72,7 @@ const wait=async(fn,what,ms=8000)=>{const end=Date.now()+ms;for(;;){if(await fn(
    recipes:async()=>(await page.locator('[data-rc-open]').count())>0,
    recipeItems:async()=>(await page.locator('[data-rc-ingredient]').count())>0,
    stock:async()=>(await page.locator('.stk-row').count())>0,
-   admin:async()=>(await page.locator('#adminSlot .adh-row').count())>0,
+   admin:async()=>(await page.locator('#adminSlot .adl-text p').count())>0,
   };
   await setOffline(true);
   await checkAllOffline('rozha (in place)',rozhaExpect);

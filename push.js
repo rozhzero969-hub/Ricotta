@@ -140,6 +140,16 @@ async function resyncPush(){
     if(sub && typeof Notification !== 'undefined' && Notification.permission === 'granted') pushStatus.subscribed = await savePushSubscription(sub);
   }catch(e){ /* not fatal */ }
 }
+/* Before another account is used here: notifications stop for this one, and the other takes them over when it
+   opens (the server ties a notification address to one device, and a device to one account). */
+async function pushLeave(){
+  if(!pushStatus.subscribed) return true;
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    return !sub || (await api('push/subscription', {method:'DELETE', body:{endpoint:sub.endpoint}})).ok;
+  }catch(e){ return false; }
+}
 function snoozePushBanner(){ lset('pushBannerSnoozedAt', Date.now()); }
 
 /* Called right after state.lang changes (see app.js language toggles), so a

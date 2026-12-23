@@ -5,6 +5,33 @@
    font (SF Pro and SF Arabic on Apple devices); Noto Kufi Arabic covers Kurdish
    and Arabic elsewhere, and Manrope draws the ricotta logo. */
 window.__splashStart = performance.now();
+/* The loading screen's light (Rozh, 2026-12-24): the Order page's green silk, on the same clock, so when the loading
+   screen fades the light behind the page carries on where it was. Small and soft, and only while it shows. Without
+   WebGL, or with motion off, the plain dark green picture under it stays. */
+(function(){
+  if(window.RICOTTA_MAC_SHELL === true || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var start = window.__splashStart, clock = function(){ return 4 + (performance.now() - start) / 1000; };
+  requestAnimationFrame(function begin(){
+    var box = document.getElementById('splash');
+    if(!box){ if(document.readyState === 'loading') requestAnimationFrame(begin); return; }
+    var cv = document.createElement('canvas'), gl = cv.getContext('webgl', {antialias:false, alpha:false, powerPreference:'low-power'});
+    if(!gl) return;
+    var pr = gl.createProgram();
+    [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'], [gl.FRAGMENT_SHADER, 'precision highp float;uniform vec2 R;uniform float t,G;void main(){vec2 q=(gl_FragCoord.xy-.5*R)/max(min(R.x,R.y),R.x*.62);vec3 c0=vec3(.016,.034,.033),c1=vec3(.11,.478,.337),c2=vec3(.059,.29,.282),c3=vec3(.549,.941,.753);float s=(q.x*.86+q.y*.62)*2.7+.5*sin(q.y*1.7+t*.2)+.34*sin(q.x*2.3-t*.16),a=.5+.5*sin(s*1.9+t*.24),b=.5+.5*sin(s*1.15-t*.17+1.);vec3 c=mix(c0,c1,pow(a,1.7)*.86);c=mix(c,c2,pow(b,2.4)*.62);c+=c3*pow(a,16.)*.2+c3*pow(b,26.)*.1;c*=.62+.5*smoothstep(-.75,.7,q.x-q.y);c=c0+(c-c0)*G;c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/170.,1.);}']].forEach(function(x){ var o = gl.createShader(x[0]); gl.shaderSource(o, x[1]); gl.compileShader(o); gl.attachShader(pr, o); });
+    gl.linkProgram(pr); if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+    gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    var k = Math.min(1, 640 / Math.max(innerWidth, innerHeight)); cv.width = innerWidth * k; cv.height = innerHeight * k;
+    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(gl.getUniformLocation(pr, 'R'), cv.width, cv.height);
+    var T = gl.getUniformLocation(pr, 't'), G = gl.getUniformLocation(pr, 'G');
+    cv.className = 'splash-light'; cv.setAttribute('aria-hidden', 'true'); box.prepend(cv);
+    window.splashClock = clock;
+    (function draw(){
+      if(!cv.isConnected){ var x = gl.getExtension('WEBGL_lose_context'); if(x) x.loseContext(); window.splashClock = null; return; }
+      var t = clock(), g = Math.min(1, (t - 4) / .7); gl.uniform1f(T, t); gl.uniform1f(G, .3 + .7 * g * (2 - g)); gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(draw);
+    })();
+  });
+})();
 /* The Scan icon (Rozh, 2026-12-21): Ricotta opened as ./?scan=1 is its own Home Screen app with the
    scanner symbol, named Scan, that opens straight on the receipt camera. Safari reads these when
    "Add to Home Screen" is pressed on that address. */

@@ -1,4 +1,4 @@
-/* Living light, drawn by the graphics chip: behind the order code (qrGlow) and behind Rico (ricoSilk).
+/* Living light, drawn by the graphics chip: behind the order code (qrGlow) and behind the pages (pageLight).
 
    The light behind the order code (Rozh, 2026-12-23): green color opens from the middle like a flower (Bloom),
    then sinks and settles into a light rising from the bottom edge (Glow floor). It is one picture the whole
@@ -37,28 +37,44 @@ void main(){
  vec2 a=abs(p-C)/Q;float near=1.-ss(.85,1.55,length(max(a-.35,0.))/.65);c=c0+(c-c0)*(1.-.55*near);
  c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);
  gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/170.,1.);}`;
-  /* Rico's own light (Rozh, 2026-12-23: Silk, in green): long satin bands sliding slowly past. G is how much of it
-     shows: full on his empty page, calm behind a conversation so every word is easy to read, livelier while he thinks. */
-  const SILK = `precision highp float;
-uniform vec2 R,M,V,C;uniform float t,A,S,Q,G,L,W;uniform vec3 K,c0,c1,c2,c3,B,T;
-float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+  /* The light behind the pages (Rozh, 2026-12-24: her own choice for each page, all green). One picture holds all five
+     movements, so a page never cuts to the next: the new movement flows in over the old one like water from the same
+     side, both keep moving on the same clock, and the glass sidebar (side-glass.js) uses these very lines.
+     1 silk, 2 northern lights, 3 bloom, 4 floor, 5 tide. X is the page before, Y this page, Z how far between them. */
+  const LOOKS = `uniform float X,Y,Z;uniform vec3 c0,c1,c2,c3;
 float ss(float a,float b,float x){return smoothstep(a,b,x);}
+vec3 look(float k,vec2 q,float y,float g){
+ if(k<1.5){float s=(q.x*.86+q.y*.62)*2.7+.5*sin(q.y*1.7+t*.2)+.34*sin(q.x*2.3-t*.16)+W*(.42*sin(q.x*3.1+t*1.5)+.2*sin(q.x*5.3-t*2.1));
+  float a=.5+.5*sin(s*1.9+t*.24),b=.5+.5*sin(s*1.15-t*.17+1.);
+  vec3 c=mix(c0,c1,pow(a,1.7)*.86);c=mix(c,c2,pow(b,2.4)*.62);c+=c3*pow(a,16.)*.2+c3*pow(b,26.)*.1;return c*(.62+.5*ss(-.75,.7,q.x-q.y))-c0;}
+ if(k<2.5){float x=q.x*1.5+.24*sin(q.y*1.5+t*.23),a=.5+.5*sin(x*2.1+t*.21+sin(x*1.35-t*.17)*1.25),u=.5+.5*sin(x*3.4-t*.26+sin(x*.9+t*.14)*1.5),r=.9+.1*sin(x*17.+sin(x*4.+t*.4)*2.+t*.3),b=.4+.06*sin(x*2.1+t*.3)-g*.07;
+  return c1*pow(a,1.6)*ss(b-.2,b+.12,y)*exp(-max(y-b,0.)*2.1)*r*1.35+c2*pow(u,1.8)*ss(b-.05,b+.26,y)*exp(-max(y-b-.14,0.)*2.1)*r*1.4+c3*pow(a,5.)*exp(-pow((y-b)*8.,2.))*.3+c1*.1;}
+ if(k<3.5){vec2 b=q-vec2(0.,.34);float l=length(b),n=atan(b.y,b.x),w=l-(.7+.08*sin(t*.32)+.05*sin(n*3.+t*.5));vec2 z=q*.95;for(int i=1;i<4;i++){float f=float(i);z+=vec2(.62/f*sin(f*1.35*z.y+t*.34+f*1.7),.56/f*cos(f*1.25*z.x-t*.27+f*2.3));}
+  float m=.5+.5*sin(z.x+z.y);return mix(c1,c2,m)*ss(.35,-.7,w)*(.3+.7*m)+c3*pow(m,8.)*.12*ss(.2,-.4,w)+mix(c1,c3,.4)*exp(-abs(w)*(w>0.?5.:7.))*.2+c2*.1;}
+ if(k<4.5){float x=q.x,a=exp(-pow((x-.36*sin(t*.42))*2.6,2.)),b=exp(-pow((x+.42*sin(t*.31+1.6))*2.4,2.)),h=.2+.15*a+.11*b+.1*g+.03*sin(x*5.+t*.6);y=max(y,0.)/h;
+  return mix(c1,c2,clamp(1.-1.5*a+.35*b,0.,1.)*.85)*exp(-pow(y*.62,2.))*.8+mix(c1,c3,.2)*exp(-pow(y*1.08,2.))*.4+mix(c1,c3,.3)*exp(-pow(y*2.1,2.))*.36+c2*.07;}
+ vec3 c=c2*.08;for(int i=0;i<4;i++){float f=float(i),w=q.y-(.42-f*.36+.085*sin(q.x*(2.1+f*.5)+t*(.34-f*.05)+f*1.9)+.045*sin(q.x*4.3-t*.27+f)+g*.05);c+=mix(c1,c2,f*.3)*ss(.02,-.02,w)*exp(min(w,0.)*3.4)*(.62-f*.05)+c3*exp(-w*w*900.)*.09+c1*exp(-abs(w)*9.)*.1;}return c;}
+vec3 looks(vec2 q,vec2 uv,float g){
+ if(Z<=.001)return look(X,q,uv.y,g);if(Z>=.999)return look(Y,q,uv.y,g);
+ float n=uv.x*.3+uv.y*.34+.18*(1.+sin(q.x*2.1+q.y*1.6+t*.3)),f=ss(n,n+.8,Z*1.8);vec2 d=vec2(.2,.16);vec3 c=vec3(0.);
+ if(f<.999)c+=look(X,q-d*f,uv.y+.1*f,g)*(1.-f);if(f>.001)c+=look(Y,q+d*(1.-f),uv.y-.12*(1.-f),g)*f;return c;}
+`;
+  const SKY = `precision highp float;
+uniform vec2 R,M,V,C;uniform float t,A,S,Q,G,L,W,E;uniform vec3 K,B,T;
+${LOOKS}float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){
- float m=min(R.x,R.y);vec2 p=(gl_FragCoord.xy-.5*R)/max(m,R.x*.62);
+ float m=min(R.x,R.y);vec2 uv=gl_FragCoord.xy/R,p=(gl_FragCoord.xy-.5*R)/max(m,R.x*.62);
  vec2 d=p-M;float g=exp(-dot(d,d)*5.5)*A;
  vec2 q=p-V*g*.5+vec2(-d.y,d.x)*g*.24*clamp(length(V)*2.2,0.,1.)-d*g*.2;
- float kr=length(p-K.xy),ring=0.;if(K.z<3.){float w=kr-K.z*.95;ring=exp(-w*w*46.)*exp(-K.z*1.7);q+=(p-K.xy)/max(kr,.001)*ring*-.12;}
- float r=q.x*.86+q.y*.62,s=r*2.7+.5*sin(q.y*1.7+t*.2)+.34*sin(q.x*2.3-t*.16);
- // W: a voice. The bands bend with it and light comes up from below, where the words go in
- s+=W*(.42*sin(q.x*3.1+t*1.5)+.2*sin(q.x*5.3-t*2.1));
- float a=.5+.5*sin(s*1.9+t*.24),b=.5+.5*sin(s*1.15-t*.17+1.);
- vec3 c=mix(c0,c1,pow(a,1.7)*.86);c=mix(c,c2,pow(b,2.4)*.62);c+=c3*pow(a,16.)*.2;c+=c3*pow(b,26.)*.1;c*=.62+.5*ss(-.75,.7,q.x-q.y);
- c+=(c1*.5+c3*.1)*g*.14+c3*ring*.1;
- c=c0+(c-c0)*G;
- if(W>.002){float y=gl_FragCoord.y/R.y;c+=(c1*.95+c3*.3)*W*exp(-pow(y*(2.9-1.3*W),2.))*(.7+.3*sin(q.x*2.6+t*1.2));}
- // L: a light page keeps its own colour B and only takes a breath of T where the bands pass
+ float ring=0.;if(K.z<3.){float kr=length(p-K.xy),w=kr-K.z*.95;ring=exp(-w*w*46.)*exp(-K.z*1.7);q+=(p-K.xy)/max(kr,.001)*ring*-.12;}
+ vec3 c=c0+(looks(q,uv,g)+(c1*.5+c3*.1)*g*.14+c3*ring*.1)*G;
+ // W: a voice. Light comes up from below, where the words go in
+ if(W>.002)c+=(c1*.95+c3*.3)*W*exp(-pow(uv.y*(2.9-1.3*W),2.))*(.7+.3*sin(q.x*2.6+t*1.2));
+ // L: a light page keeps its own colour B and only takes a breath of T where the light passes
  float w=clamp(dot(c-c0,vec3(1.15)),0.,1.);
  c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);c=mix(c,mix(B,T,w),L);
+ // E: from the Home Screen the top melts into the strip behind the time
+ if(E>0.)c=mix(B,c,ss(0.,E,1.-uv.y));
  gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/170.,1.);}`;
   /* One ring for the moments that matter (Rozh, 2026-12-23: Bloom in green). C is its middle, Q its size: the page
      moves it (sign-in: the logo opens inside it). F: what is inside it, from the bloom's own petals (0) to the
@@ -124,27 +140,27 @@ void main(){
  c+=(c1*.5+c3*.12)*g*.1+c3*ring*.1;
  c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);
  gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/170.,1.);}`;
-  /* The silk's colours, as [c0, c1, c2, c3, page, breath, L]. Going from one page to the next only changes these numbers,
-     so the light flows from one colour into the other and never jumps. */
+  /* The colours, as [c0, c1, c2, c3, page, breath, L]. Light and dark, and Rico and a work page, only differ in these
+     numbers, so the light flows from one into the other and never jumps. */
+  const G1 = [.11,.478,.337], G2 = [.059,.29,.282], G3 = [.549,.941,.753];
   const INK = {
-    rico:  [[.02,.05,.04], [.11,.478,.337], [.059,.29,.282], [.549,.941,.753], [0,0,0], [0,0,0], 0],
-    news:  [[.031,.027,.059], [.42,.333,.839], [.659,.227,.525], [.725,.659,1], [0,0,0], [0,0,0], 0],
-    light: [[.02,.05,.04], [.11,.478,.337], [.059,.29,.282], [.549,.941,.753], [.949,.949,.969], [.80,.90,.855], 1],
-    dark:  [[.02,.05,.04], [.11,.478,.337], [.059,.29,.282], [.549,.941,.753], [0,0,0], [.055,.17,.125], 1],
+    rico:  [[.02,.05,.04], G1, G2, G3, [0,0,0], [0,0,0], 0],
+    dark:  [[.016,.034,.033], G1, G2, G3, [0,0,0], [0,0,0], 0],
+    light: [[.016,.034,.033], G1, G2, G3, [.949,.949,.969], [.70,.84,.775], 1],
   };
   /* box: the layer to fill, under the dots. listen: where fingers land. spot: the square the code sits in. */
-  function light(FS, box, {listen = box, spot = null, still = false, wide = false, live = null, ink = null} = {}){
+  function light(FS, box, {listen = box, spot = null, still = false, wide = false, live = null, ink = null, first = 1, top = null, from = 4} = {}){
     const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'qg-canvas';
-    const gl = cv.getContext('webgl', {antialias:false, alpha:false, powerPreference:'low-power'}), none = {look(){ return null; }, voice(){}, stop(){}, replay(){}, seek(){}, mood(){}, pulse(){}, paint(){}};
+    const gl = cv.getContext('webgl', {antialias:false, alpha:false, powerPreference:'low-power'}), none = {look(){ return null; }, voice(){}, ink(){}, go(){}, hold(){}, stop(){}, replay(){}, seek(){}, mood(){}, pulse(){}, paint(){}};
     if(!gl) return none;
     const sh = (k, s)=>{ const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) return none;
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
-    const U = {}; for(const n of ['R', 'M', 'V', 'C', 't', 'A', 'S', 'Q', 'K', 'G', 'F', 'L', 'W', 'c0', 'c1', 'c2', 'c3', 'B', 'T']) U[n] = gl.getUniformLocation(pr, n);
+    const U = {}; for(const n of ['R', 'M', 'V', 'C', 't', 'A', 'S', 'Q', 'K', 'G', 'F', 'L', 'W', 'E', 'X', 'Y', 'Z', 'c0', 'c1', 'c2', 'c3', 'B', 'T']) U[n] = gl.getUniformLocation(pr, n);
     box.prepend(cv);
-    let W = 1, H = 1, q = 1, t = 4, s = still ? 60 : 0, a = 0, to = 0, p = [0, 0], m = [0, 0], v = [0, 0], tr = [0, 0], k = [0, 0, 9], c = [0, 0], half = .4, raf = 0, last = 0, slow = 0, alive = true, gain = 1, goal = 1, vo = 0, voTo = 0, pace = 1, hurry = 1, ct = 0, crawl = 0, skip = false;
+    let W = 1, H = 1, q = 1, t = from, s = still ? 60 : 0, a = 0, to = 0, p = [0, 0], m = [0, 0], v = [0, 0], tr = [0, 0], k = [0, 0, 9], c = [0, 0], half = .4, raf = 0, last = 0, slow = 0, alive = true, gain = 1, goal = 1, vo = 0, voTo = 0, pace = 1, hurry = 1, ct = 0, crawl = 0, skip = false, held = false, X = first, Y = first, Z = 1, next = 0;
     const under = listen === document.documentElement ? listen : null;
     const flat = k=>INK[k].flat(), paint_ = ink ? flat(ink) : null; let want = paint_ && [...paint_];
     const size = r=>wide ? Math.max(Math.min(r.width, r.height), r.width * .62) : Math.min(r.width, r.height);
@@ -157,18 +173,20 @@ void main(){
     const draw = (dt = 0)=>{ const L = live?.(dt); if(L){ c = put(L.x, L.y); half = L.r / size({width:W, height:H}); gain = goal = L.g; gl.uniform1f(U.F, L.f); }
       gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.M, ...m); gl.uniform2f(U.C, ...c); gl.uniform1f(U.Q, half);
       const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); gl.uniform2f(U.V, lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3);
-      if(paint_){ ['c0', 'c1', 'c2', 'c3', 'B', 'T'].forEach((n, i)=>gl.uniform3f(U[n], paint_[i * 3], paint_[i * 3 + 1], paint_[i * 3 + 2])); gl.uniform1f(U.L, paint_[18]); }
+      if(paint_){ gl.uniform1f(U.X, X); gl.uniform1f(U.Y, Y); const e = Z * Z * (3 - 2 * Z); gl.uniform1f(U.Z, e); gl.uniform1f(U.E, top ? top() / H : 0); ['c0', 'c1', 'c2', 'c3', 'B', 'T'].forEach((n, i)=>gl.uniform3f(U[n], paint_[i * 3], paint_[i * 3 + 1], paint_[i * 3 + 2])); gl.uniform1f(U.L, paint_[18]); }
       gl.uniform1f(U.t, t); gl.uniform1f(U.G, gain); gl.uniform1f(U.W, vo); gl.uniform1f(U.A, a); gl.uniform1f(U.S, s); gl.uniform3f(U.K, ...k); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const tick = now=>{ raf = 0; if(!alive || !cv.isConnected) return; raf = requestAnimationFrame(tick);
-      if(document.hidden || (under && under.classList.contains('moment'))){ last = ct = now; return; }   // out of sight, or behind a full-screen moment
+      if(document.hidden || held || (under && under.classList.contains('moment'))){ last = ct = now; return; }   // out of sight, or behind a full-screen moment
       // A slow phone gets fewer pixels, and if that is still not enough the light simply rests as a still picture.
       const beat = now - ct; ct = now;
       if(beat < 200){ slow = slow * .95 + beat * .05; if(slow > 26){ if(q > .45){ q -= .12; slow = 16; fit(); }else if(++crawl > 90 && !live){ cancelAnimationFrame(raf); raf = 0; return; } }else crawl = 0; }
       // Nobody touching it: half the pictures a second look the same on a light this slow, and cost half.
-      const calm = !live && vo < .004 && !voTo && a < .02 && !to && k[2] > 3 && s > 7 && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002);
+      const calm = !live && Z >= 1 && vo < .004 && !voTo && a < .02 && !to && k[2] > 3 && s > 7 && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002);
       if(calm && (skip = !skip)) return;
       const dt = Math.min(.05, (now - last) / 1000); last = now;
       if(want) for(let i = 0; i < 19; i++) paint_[i] += (want[i] - paint_[i]) * (1 - Math.exp(-dt * 3.2));
+      // From one page's movement to the next. Pressed again half way, it finishes quicker and goes on from there.
+      if(Z < 1){ Z = Math.min(1, Z + dt * (next ? 2.6 : 1.05)); if(Z >= 1 && next){ if(next !== Y){ X = Y; Y = next; Z = 0; } next = 0; } }
       pace += (hurry - pace) * (1 - Math.exp(-dt * 1.6)); vo += (voTo - vo) * (1 - Math.exp(-dt * (voTo > vo ? 11 : 4))); gain += (goal - gain) * (1 - Math.exp(-dt * 2.4)); t += dt * pace; s += dt; k[2] += dt; a += (to - a) * (1 - Math.exp(-dt * (to ? 3.4 : 1.5)));
       for(const i of [0, 1]){ v[i] += ((p[i] - m[i]) * 52 - v[i] * 14.4) * dt; m[i] += v[i] * dt; tr[i] += (m[i] - tr[i]) * (1 - Math.exp(-dt * 2.1)); }
       draw(dt); };
@@ -178,12 +196,15 @@ void main(){
     if(!still) for(const n in on) listen.addEventListener(n, on[n]);
     const ro = new ResizeObserver(fit); ro.observe(box); if(spot) ro.observe(spot); fit();
     if(!still){ last = ct = performance.now(); raf = requestAnimationFrame(tick); }
-    return {look(){ const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); return {t, A:a, W:vo, G:gain, M:m, V:[lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3], ink:paint_}; }, voice(x){ voTo = x > .015 ? x : 0; }, stop(){ alive = false; cancelAnimationFrame(raf); ro.disconnect(); for(const n in on) listen.removeEventListener(n, on[n]);
+    return {look(){ const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); return {t, A:a, W:vo, G:gain, M:m, X, Y, Z:Z * Z * (3 - 2 * Z), E:top ? top() : 0, V:[lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3], ink:paint_}; }, voice(x){ voTo = x > .015 ? x : 0; }, stop(){ alive = false; cancelAnimationFrame(raf); ro.disconnect(); for(const n in on) listen.removeEventListener(n, on[n]);
       // Handing the memory back takes a moment, so it waits until whatever just closed has finished moving.
-      setTimeout(()=>{ gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); }, 700); }, replay(){ if(!still) s = 0; }, seek(x){ s = x; }, live:true, canvas:cv, fit, ink(name, now = false){ want = flat(name); if(now || still) want.forEach((x, i)=>{ paint_[i] = x; }); if(still) draw(); }, pulse(x, y){ if(!still) k = [...put(x, y), 0]; }, paint(){ if(still) draw(); }, mood(g, speed = 1){ goal = g; hurry = speed; if(still){ gain = g; draw(); } }};
+      setTimeout(()=>{ gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); }, 700); }, replay(){ if(!still) s = 0; }, seek(x){ s = x; }, live:true, canvas:cv, fit, hold(x){ held = x; },
+      go(n, now = false){ if(now){ X = Y = n; Z = 1; next = 0; }else if(Z < 1){ if(n === X && !next){ [X, Y, Z] = [Y, X, 1 - Z]; }else next = n; }else if(n !== Y){ X = Y; Y = n; Z = 0; } },
+      ink(name, now = false){ want = flat(name); if(now || still) want.forEach((x, i)=>{ paint_[i] = x; }); if(still) draw(); }, pulse(x, y){ if(!still) k = [...put(x, y), 0]; }, paint(){ if(still) draw(); }, mood(g, speed = 1){ goal = g; hurry = speed; if(still){ gain = g; draw(); } }};
   }
   window.qrGlow = (box, o)=>light(FS, box, o);
-  window.ricoSilk = (box, o)=>light(SILK, box, {ink:'rico', ...o, wide:true});
+  window.pageLight = (box, o)=>light(SKY, box, {ink:'rico', ...o, wide:true});
+  window.PAGE_LOOKS = LOOKS;
   window.haloGlow = (box, o)=>light(HALO, box, o);
   window.ringGlow = (box, o)=>light(RING, box, o);
 })();

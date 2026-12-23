@@ -776,19 +776,99 @@ function signOut(reason, {preserveSession = false} = {}){
    mounted. Clear that workspace without removing the second tab's session. */
 function handleSessionStorage(event){
   if(!state.account || (event.key !== LS_PREFIX+'apiSession' && event.key !== null)) return;
+  if(switching) return;
   let before = null, after = null;
   try{ before = JSON.parse(event.oldValue || 'null')?.token || null; }catch(_){}
   try{ after = JSON.parse(event.newValue || 'null')?.token || null; }catch(_){}
   if(event.key !== null && before === after) return;
   persistCartDraft();
+  if(after && lget('accountSwitch') === after){ location.reload(); return; }   // the account was switched in another tab: this one follows
   signOut(t('sessionEnded'), {preserveSession: true});
 }
 window.addEventListener('storage', handleSessionStorage);
-/* Sign Out signs out straight away (no question first): the PIN brings everything back. */
+/* ---------- Switching accounts (Rozh, 2026-12-24) ----------
+   Another account that already signed in here opens without its PIN. The app starts again as that account,
+   with the loading screen, so nothing of the one before stays in memory. What each account had open (its
+   order, drafts, kept changes) is saved under its own name and is there when it comes back. */
+let switching = false;
+async function switchAccount(to){
+  if(switching) return;
+  if(!navigator.onLine){ toast(t('acOffline'), 'warn'); return; }
+  switching = true;
+  const from = apiSession(), name = accountLabel(to.session.account);
+  let gone = false;
+  try{
+    const r = await keptCall(to, 'people');
+    if(r.status === 401){
+      // A new PIN or Admin ended that sign-in: it needs its PIN again.
+      keepAccounts(keptAccounts().filter(k=>k.session.account !== to.session.account));
+      gone = true;
+      return;
+    }
+    if(!r.ok || !(await pushLeave())){ toast(t('acFailed'), 'error'); return; }
+    if(typeof ricoFlushDelete === 'function') await ricoFlushDelete();
+    if(!from || !apiSessionMatches(from) || state.account !== from.account) return;
+    persistCartDraft(); postMacReport(null);
+    const back = {session:lget('apiSession'), deviceId:lget('deviceId')};
+    if(!keepAccounts([...keptAccounts().filter(k=>k.session.account !== to.session.account), back])){ toast(t('acFailed'), 'error'); return; }
+    lset('accountSwitch', to.session.token);
+    lset('deviceId', to.deviceId); lset('apiSession', to.session);
+    location.reload();
+    return new Promise(()=>{});   // the page is on its way out
+  }finally{
+    switching = false;
+    if(gone){ toast(t('acAgain')(name), 'warn'); openAddAccount(); }
+    else if(pushStatus.supported) void resyncPush();
+  }
+}
+async function removeKept(id){
+  const k = keptAccounts().find(x=>x.session.account === id);
+  keepAccounts(keptAccounts().filter(x=>x.session.account !== id));
+  if(k) await keptCall(k, 'logout', 'POST', {});
+}
+function openAddAccount(){
+  showFormModal({
+    title:esc(t('acAdd')),
+    bodyHtml:`<p class="modal-msg">${esc(t('acAddHint'))}</p><div class="field"><label for="acPin">${esc(t('acPin'))}</label><input id="acPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" class="pf-pin"></div>`,
+    okLabel:t('acSignIn'),
+    onSubmit:async ()=>{
+      const pin = document.getElementById('acPin')?.value || '';
+      if(!/^\d{6}$/.test(pin)) return {error:t('pfPinSix')};
+      if(!navigator.onLine) return {error:t('acOffline')};
+      const me = state.account, r = await apiLoginMore(pin);
+      if(r.error) return {error:r.error === 'cancelled' ? '' : t({wrong:'acWrong', locked:'pfPinTooMany', verification:'securityCheckFailed'}[r.error] || 'acFailed')};
+      if(state.account !== me || r.kept.session.account === me){
+        void keptCall(r.kept, 'logout', 'POST', {});
+        return {error:t('acSame')(accountLabel(me))};
+      }
+      await removeKept(r.kept.session.account);
+      if(!keepAccounts([...keptAccounts(), r.kept])){ void keptCall(r.kept, 'logout', 'POST', {}); return {error:t('acFailed')}; }
+      setTimeout(()=>switchAccount(r.kept), 0);
+      return {};
+    },
+  });
+  const pin = document.getElementById('acPin');
+  pin?.addEventListener('input', ()=>{ pin.value = foldText(pin.value).replace(/\D/g, '').slice(0, 6); });
+}
+const signOutLabel = ()=>t(keptAccounts().length ? 'acSignOutAll' : 'logout');
+/* The people signed in on this device, in the account menu. */
+function renderAccountRows(){
+  const kept = keptAccounts();
+  return `<div class="sheet-group acct-group">
+    ${kept.map(({session:{account:a}})=>`<div class="sheet-row acct-line"><button type="button" class="acct-go" data-account-switch="${esc(a)}"><span class="acct-face" data-pav="${esc(a)}" aria-hidden="true">${avatarInner(a)}</span><span class="acct-who"><b dir="auto">${esc(accountLabel(a))}</b><small dir="auto">${esc(personRole(a))}</small></span></button><button type="button" class="acct-x" data-account-remove="${esc(a)}" aria-label="${esc(t('acRemove')(accountLabel(a)))}">${ICON_CLOSE_SM}</button></div>`).join('')}
+    ${kept.length < 2 ? `<button type="button" class="sheet-row" id="accountAdd">${ICON_PLUS}<span>${esc(t('acAdd'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}</div>`;
+}
+/* Sign Out signs out straight away (no question first): the PIN brings everything back. With more than one
+   account here it signs out all of them, so nobody is left open on the device. */
 async function doLogout(){
   if(typeof ricoFlushDelete === 'function') await ricoFlushDelete();   // a chat just deleted (Undo still showing) is deleted first
   const reply=await api('logout',{method:'POST'});
-  if(reply.ok || reply.status===401) signOut();
+  if(reply.ok || reply.status===401){
+    const kept = keptAccounts();
+    keepAccounts([]);
+    kept.forEach(k=>void keptCall(k, 'logout', 'POST', {}));
+    signOut();
+  }
   else toast(t('saveFailed'), 'error');
 }
 /* Refresh buttons: the arrows turn while the refresh runs (at least one full turn, so it reads as
@@ -956,7 +1036,7 @@ function cssReady(){
     setTimeout(res, 4000);   // never keep the app hidden because of a slow stylesheet
   });
 }
-async function hideSplash(minShown = 420){
+async function hideSplash(minShown = 560){
   const el = document.getElementById('splash');
   if(!el || el.dataset.state === 'leaving') return;
   await cssReady();
@@ -1059,7 +1139,7 @@ const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.vie
 function pageHtml(view){
   const draw = (RENDERERS[view] || RENDERERS.order)[0];
   // Rico has his own header, and an Admin page its own (with Admin's back button).
-  return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && ['view','edit'].includes(rr.page)) || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
+  return `${['assistant','news','admin'].includes(view) ||  (view === 'receipts' && ['view','edit'].includes(rr.page)) || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
 }
 /* A neighbouring screen drawn for a swipe preview: the screens read state.view while they draw, so it
    is set to that screen for the moment (with its own remembered search) and put back. */
@@ -2746,6 +2826,7 @@ function openAccountSheet(){
   const chevron = `<i class="sheet-chevron" aria-hidden="true"></i>`;
   const sheet = openKitchenSheet('account-sheet', `
     <button type="button" class="account-head" id="profileOpen" aria-label="${esc(t('pfTitle'))}"><span class="account-mono${typeof personPhoto === 'function' && personPhoto(state.account) ? ' has-photo' : ''}" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><div><b dir="auto">${esc(accountLabel(state.account))}</b><small>${esc(t('pfOpen'))}</small></div><i class="sheet-chevron" aria-hidden="true"></i></button>
+    ${renderAccountRows()}
     <div class="sheet-group">
       <button type="button" class="sheet-row" id="teamOpen">${NAV_ICONS.manage}<span>${esc(t('pfTeam'))}</span>${chevron}</button>
       <button type="button" class="sheet-row" id="langBtn" aria-haspopup="dialog">${ICON_GLOBE}<span>${esc(t('language'))}</span><em>${esc(LANG_NAMES[state.lang])}</em>${chevron}</button>
@@ -2753,9 +2834,24 @@ function openAccountSheet(){
       <button type="button" class="sheet-row" id="newsBtn">${ICON_SPARKLE}<span>${esc(t('whatsNew'))}</span>${newsUnread() ? '<i class="news-dot" aria-hidden="true"></i>' : ''}${chevron}</button>
       <a class="sheet-row" href="${esc(privacyHref())}">${ICON_SHIELD}<span>${esc(t('privacyPolicy'))}</span>${chevron}</a>
     </div>
-    <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(t('logout'))}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
+    <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(signOutLabel())}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
   const el = sheet.el;
   anchorAccountMenu(el);
+  el.querySelectorAll('[data-account-switch]').forEach(b=>b.onclick = async ()=>{
+    const to = keptAccounts().find(k=>k.session.account === b.dataset.accountSwitch);
+    if(!to || el.classList.contains('acct-busy')) return;
+    el.classList.add('acct-busy'); b.setAttribute('aria-busy', 'true');
+    await switchAccount(to);
+    if(el.isConnected) sheet.close();
+  });
+  el.querySelectorAll('[data-account-remove]').forEach(b=>b.onclick = async ()=>{
+    const id = b.dataset.accountRemove;
+    if(!(await showConfirm(esc(t('acRemoveAsk')(accountLabel(id))), {okLabel:t('acRemoveOk')}))) return;
+    void removeKept(id);
+    sheet.close();
+    toast(t('acRemoved')(accountLabel(id)));
+  });
+  el.querySelector('#accountAdd')?.addEventListener('click', ()=>{ sheet.close(); openAddAccount(); });
   el.querySelector('#teamOpen').onclick = ()=>{ sheet.close(); openTeam(); };
   el.querySelector('#langBtn').onclick = ()=>{ sheet.close(); openLangMenu(document.getElementById('accountBtn')); };
   el.querySelector('[data-account-go]')?.addEventListener('click', ()=>{ sheet.close(); goView('settings'); });
@@ -3014,6 +3110,7 @@ async function pressKey(k){
 /* After the PIN: "Welcome back, Yunis" covers the workspace while it loads, then lifts. */
 async function completeSignIn(res){
   state.pinBuffer = ''; state.pinError = ''; state.view = 'order';
+  void removeKept(res.account);   // an older sign-in of the same account that waited here
   showWelcome(accountLabel(res.account));
   applyAccount(res);
   const ok = await loadData();
@@ -4085,7 +4182,7 @@ async function maybeFinishQueue(){
       const saved = ()=>{ if(apiSessionMatches(session)) toast(t('orderSavedToHistory'), 'ok', isRozha() ? {undo:()=>undoOrder(record.id)} : {}); };
       const streak = refreshStreak({celebrate:true, before:streakBefore}).catch(error=>console.error('After-order extras failed', error));   // the order is already saved
       // The streak may open for the day's first order; Undo is offered once it has closed.
-      if(motionOn()) streak.then(()=>streakPage.closed()).then(saved); else saved();
+      if(canMove()) streak.then(()=>streakPage.closed()).then(saved); else saved();
     } else toast(result === 'queued' ? t('orderSavedOffline') : result === 'export' ? t('orderExportToast')(1) : t('saveFailed'), 'warn');
   }catch(error){
     // Never leave the order stuck on "saving": offer Retry instead.
@@ -5433,7 +5530,7 @@ function renderPrivacySettings(){
   return `<div class="section-title">${esc(t('settingsPrivacy'))}</div><div class="form-card settings-rows">
     ${typeof renderPhoneRow === 'function' ? renderPhoneRow() : ''}
     <a class="settings-link" href="${esc(privacyHref())}">${setIcon('privacy')}<span>${esc(t('privacyPolicy'))}</span><i class="sheet-chevron" aria-hidden="true"></i></a></div>
-    <div class="form-card settings-signout-card"><button type="button" class="settings-signout" id="settingsSignOut">${esc(t('logout'))}</button></div>`;
+    <div class="form-card settings-signout-card"><button type="button" class="settings-signout" id="settingsSignOut">${esc(signOutLabel())}</button></div>`;
 }
 /* ============ Notifications (shown in Settings) ============ */
 const reminderTimeLabel = time=>formatStoredIraqTime(time || DEFAULT_REMINDER_TIME);

@@ -213,7 +213,7 @@ async function refreshStreak({celebrate = false, before = null} = {}){
   const was = before || state.streak;
   streakArrived(r.data, celebrate ? was : null);
   // Your own first order of the day: the streak opens for a moment with the new day in it.
-  if(celebrate && motionOn() && r.data.lit && was && !was.lit){
+  if(celebrate && canMove() && r.data.lit && was && !was.lit){
     const session = apiSession();
     await new Promise(f=>setTimeout(f, 420));   // "All orders sent" fades out first
     if(apiSessionMatches(session)) streakPage.open(was);

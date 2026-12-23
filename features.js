@@ -22,7 +22,7 @@ const SETTINGS = [
   {id:'tables', group:'look', on:false},
   {id:'kitchenMode', group:'look', on:false},
   {id:'topStreak', group:'top', on:true}, {id:'topFx', group:'top', on:true}, {id:'topRico', group:'top', on:true, role:'assistant'},   // what the top bar shows (hold one there to hide it)
-  {id:'motionBg', group:'look', on:true},                                  // the moving light behind Rico, the order code, sign-in, empty pages
+  {id:'motionBg', group:'look', on:true},                                  // the moving light behind the pages (not the streak, order code, sign-in or loading screen)
 ];
 const CHOICES = {darkMode:['auto', 'on', 'off'], ricoStyle:['normal', 'short', 'warm']};
 const SETTING_GROUPS = ['order', 'sound', 'look', 'top'];
@@ -145,14 +145,14 @@ function applyFeatures(){
   document.documentElement.classList.toggle('kitchen-mode', featureOn('kitchenMode'));
   document.documentElement.classList.toggle('compact-rows', featureOn('compactRows'));
   document.documentElement.classList.toggle('simple-view', featureOn('simpleView'));
-  // The sign-in has no account yet, so this phone remembers the choice for it.
-  if(state.account) lset('motionOff', featureOn('motionBg') ? null : true);
   for(const id of ['topStreak', 'topFx', 'topRico']) document.documentElement.classList.toggle('no-' + id, !!state.account && !featureOn(id));
   if(typeof pageSky === 'object') pageSky.sync();
   document.querySelector('.side-glass-row')?.toggleAttribute('hidden', isPhoneLayout() || !motionOn());
 }
-/* The moving light behind some pages (Rozh, 2026-12-23): one switch in Settings, and never with the phone's own Reduce Motion. */
-const motionOn = ()=>!reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches && (state.account ? featureOn('motionBg') : !lget('motionOff'));
+/* The streak, the order code, the sign-in and the loading screen always move (Rozh, 2026-12-24), unless the phone's own
+   Reduce Motion is on. The moving light behind the pages also has its switch in Settings. */
+const canMove = ()=>!reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionOn = ()=>canMove() && featureOn('motionBg');
 function renderFeatureSettings(){
   // Ahmad (the recipe book) sees only the settings that apply to him: ordering, stock, Rico and
   // Interactive tables only once Rozh gives him those screens.

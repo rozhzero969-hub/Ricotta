@@ -383,25 +383,28 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('#pushSwitch, .form-card .notif-sub').count()>=1,true,'notifications live in Settings');
     assert.equal(await page.locator('#reminderEnabled').count(),0,'there is no daily reminder');
     assert.equal(await page.locator('[data-pin-change], .cloud-state').count(),0,'PINs and connections live in Admin, not Settings');
-    // Admin: one plain sentence, what needs Rozh with one button each, today's numbers, then the pages as
-    // rows under three headings (Stock names only for someone with Receipts or Transfers), each with a
-    // plain line saying what it is. Three people, each with their own page.
+    // Admin: a short letter in plain sentences; its words open what they name (red ones need Rozh), and three
+    // buttons open the lists with every page as a row (Stock names only for someone with Receipts or Transfers).
     await openView(page,'admin');
-    const pagesListed=await page.locator('.adh-list [data-admin-open]').evaluateAll(els=>els.map(e=>e.dataset.adminOpen));
-    const rrViews=await page.evaluate(()=>state.views.includes('receipts') || state.views.includes('transfers'));
-    assert.deepEqual(pagesListed,['devices','access','countdown','time','rico','cloud',...(rrViews ? ['names'] : []),'problems','security','health','catalog','restore'],'every Admin page is a row');
-    assert.equal(await page.locator('.adh-list [data-admin-open] .adh-main small').count(),pagesListed.length,'each row says what it is');
-    assert.equal(await page.locator('.adh-spark, .adh-tools, .ad-srv-card').count(),0,'no small charts, tiles or server bytes on the home');
-    assert.equal(await page.locator('[data-admin-person]').count(),3,'one row per person');
-    // The sentence counts only real problems; today's numbers come from the overview.
+    assert.match(await page.locator('.adl h1').textContent(),/^Good (morning|afternoon|evening), Rozh$/);
     // Receipt problems show only to someone who can open Receipts, as Rozha can in the app.
     const viewsBefore=await page.evaluate(()=>{ const was=state.views; state.views=[...new Set([...(was||[]),'receipts'])]; render(); return was; });
-    await page.waitForFunction(()=>/Mukhtar store/.test(document.querySelector('.adh-needs')?.textContent||''),null,{timeout:10000})
-      .catch(async ()=>assert.fail('a receipt with a problem is listed by name; issues read: '+await page.locator('.adh-needs').textContent()));
-    assert.match(await page.locator('.adh-status h2').textContent(),/need/,'the sentence counts what needs you');
-    assert.ok(await page.locator('.adh-needs .adh-row').evaluateAll(rows=>rows.every(r=>r.querySelectorAll('button').length===1)),'each thing that needs you has one button');
-    assert.equal((await page.locator('.adh-today-row .adh-num').first().textContent()).trim(),'1','one order sent today');
+    await page.waitForFunction(()=>/Mukhtar store/.test(document.querySelector('.adl-word.bad[data-admin-go="receipts"]')?.textContent||''),null,{timeout:10000})
+      .catch(async ()=>assert.fail('a receipt with a problem is named; the letter reads: '+await page.locator('.adl').textContent()));
+    assert.match(await page.locator('.adl-text p').first().textContent(),/^Today\s1\sorder/,'one order sent today');
+    assert.equal(await page.locator('.adl-word:not([tabindex="0"]):not([role=button])').count(),0,'every word can be reached with the keyboard');
     await page.evaluate(was=>{ state.views=was; render(); },viewsBefore);
+    const rrViews=await page.evaluate(()=>state.views.includes('receipts') || state.views.includes('transfers'));
+    const openList=async l=>{ await page.locator('.adl-lists [data-admin-open="'+l+'"]').click();await settle(page); };
+    const lists={people:['devices','access','time'],helpers:['rico','cloud',...(rrViews ? ['names'] : [])],app:['problems','security','health','catalog','countdown','restore']};
+    for(const [list,want] of Object.entries(lists)){
+      await openList(list);
+      assert.deepEqual(await page.locator('.adh-list [data-admin-open]').evaluateAll(els=>els.map(e=>e.dataset.adminOpen)),want,list+' lists its pages');
+      assert.equal(await page.locator('.adh-list [data-admin-open] .adh-main small').count(),want.length,'each row says what it is');
+      if(list==='people') assert.equal(await page.locator('[data-admin-person]').count(),3,'one row per person');
+      await page.locator('.admin-heading .page-back').click();await settle(page);
+    }
+    await openList('people');
     // A person's page: PIN change there (Rozha's current PIN first, the new one typed twice).
     await page.locator('[data-admin-person="yunis"]').click();await settle(page);
     assert.equal(await page.locator('.admin-heading h1').textContent(),'Yunis');
@@ -420,7 +423,10 @@ const server=http.createServer((req,res)=>{
     await page.waitForFunction(()=>!document.querySelector('.modal-form'));
     assert.deepEqual(calls.filter(c=>c.endpoint==='admin/pin').at(-1).body,{account:'yunis',currentPin:'471906',newPin:'591837'},'the change goes out once it is right');
     await page.locator('.admin-heading .page-back').click();await settle(page);
-    assert.equal(await page.locator('.adh-status').count(),1,'Back returns to the Admin home');
+    assert.equal(await page.locator('.admin-heading h1').textContent(),'People','Back returns to the list it was opened from');
+    await page.locator('.admin-heading .page-back').click();await settle(page);
+    assert.equal(await page.locator('.adl').count(),1,'and then to the letter');
+    await openList('helpers');
     await page.locator('.adh-list [data-admin-open="rico"]').click();await settle(page);
     assert.ok((await page.locator('.ad-intro').textContent()).length>20,'each Admin page says what it is for');
     // Rico's AI: each AI with its state, replies and tokens. Keys are never typed or shown in the app.

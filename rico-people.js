@@ -788,7 +788,8 @@ document.addEventListener('click', e=>{
 const PERSON_IDS = ['rozha', 'yunis', 'ahmad'];
 function peopleApply(people){
   if(!people || typeof people !== 'object') return;
-  state.people = Object.fromEntries(PERSON_IDS.filter(a=>people[a]).map(a=>[a, {name:typeof people[a].name === 'string' && people[a].name ? people[a].name : null, photoV:Number(people[a].photoV) || 0}]));
+  state.people = Object.fromEntries(PERSON_IDS.filter(a=>people[a]).map(a=>[a, {name:typeof people[a].name === 'string' && people[a].name ? people[a].name : null, photoV:Number(people[a].photoV) || 0,
+    bio:typeof people[a].bio === 'string' ? people[a].bio : '', role:typeof people[a].role === 'string' ? people[a].role : ''}]));
   lset('people', state.people);
   for(const a of PERSON_IDS){ paintAvatars(a); void peoplePhotoSync(a); }
 }
@@ -836,6 +837,21 @@ function paintAvatars(a){
   document.querySelectorAll(`[data-person-name="${a}"]`).forEach(el=>{ el.textContent = name; });
 }
 
+/* The role Rozh gave this person in Admin, else the standard one. */
+const personRole = a=>state.people?.[a]?.role || t('adRoleDefault_' + a);
+/* What a person can open and do, as small labels on their profile (Rozh, 2026-12-24). Only shown here: Rozh
+   changes it in Admin, and the server checks it on every request. */
+const PF_OPEN = ['order', 'recipes', 'history', 'manage', 'receipts', 'transfers', 'waste', 'record', 'assistant'];
+const pfDo = ()=>[['send', ICON_SEND_UP], ['catalog', ICON_EDIT_ITEM], ['exports', ICON_DOWNLOAD], ['notify', ICON_BELL]];
+function accessHtml(a, roles){
+  const has = r=>a === 'rozha' || r === (a === 'ahmad' ? 'recipes' : 'order') || (roles.includes(r) && (r !== 'catalog' || roles.includes('manage')));
+  const chip = (icon, label)=>`<span class="pf-chip">${icon || ''}<span>${esc(label)}</span></span>`;
+  const open = PF_OPEN.filter(has).map(r=>chip(NAV_ICONS[r], t(r === 'assistant' ? 'ricoName' : 'role_' + r)));
+  if(a === 'rozha') open.push(chip(NAV_ICONS.admin, t('adminTitle')));
+  const can = pfDo().filter(([r])=>has(r)).map(([r, icon])=>chip(icon, t('role_' + r)));
+  return `<section class="pf-access"><h3>${esc(t('pfCanOpen'))}</h3><div class="pf-chips">${open.join('')}</div>${can.length ? `<h3>${esc(t('pfCanDo'))}</h3><div class="pf-chips">${can.join('')}</div>` : ''}</section>`;
+}
+
 /* The Profile page: opened from the photo and name at the top of the account sheet. */
 function openProfile(){
   const me = state.account;
@@ -851,6 +867,7 @@ function openProfile(){
         <span class="pf-cam" aria-hidden="true">${ICON_CAMERA}</span>
       </button>
       <b class="pf-name" dir="auto">${esc(shown)}</b>
+      <span class="pf-rolechip" dir="auto">${esc(personRole(me))}</span>
       <small>${esc(t('pfSeenBy')(others))}</small>
       <input type="file" id="pfFile" accept="image/*" hidden>
     </div>
@@ -858,6 +875,8 @@ function openProfile(){
       <label class="pf-field"><span>${esc(t('pfName'))}</span><input id="pfName" type="text" maxlength="30" autocomplete="off" autocapitalize="words" spellcheck="false" dir="auto" value="${esc(state.people?.[me]?.name || '')}" placeholder="${esc(std)}" enterkeyhint="done"></label>
     </div>
     <p class="pf-hint">${esc(t('pfNameHint')(std))}</p>
+    <div class="sheet-group pf-group"><label class="pf-bio-field"><span>${esc(t('pfBio'))}<em id="pfBioLeft"></em></span><textarea id="pfBio" maxlength="160" rows="1" dir="auto" placeholder="${esc(t('pfBioHint'))}">${esc(state.people?.[me]?.bio || '')}</textarea></label></div>
+    ${accessHtml(me, state.roles)}
     <div class="sheet-group">
       <button type="button" class="sheet-row" id="pfPhotoPick">${ICON_CAMERA}<span>${esc(has ? t('pfChangePhoto') : t('pfAddPhoto'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
       ${has ? `<button type="button" class="sheet-row danger" id="pfPhotoRemove">${ICON_DELETE}<span>${esc(t('pfRemovePhoto'))}</span></button>` : ''}
@@ -897,6 +916,16 @@ function openProfile(){
   };
   name.addEventListener('change', saveName);
   name.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); name.blur(); } });
+  const bio = el.querySelector('#pfBio'), left = el.querySelector('#pfBioLeft');
+  let savedBio = bio.value.trim();
+  const growBio = ()=>{ bio.style.height = 'auto'; bio.style.height = bio.scrollHeight + 'px'; left.textContent = bio.value.length > 110 ? String(160 - bio.value.length) : ''; };
+  growBio();
+  bio.addEventListener('input', growBio);
+  bio.addEventListener('change', async ()=>{
+    const v = bio.value.trim();
+    if(v === savedBio) return;
+    if(await pfSave({bio:v || null})){ savedBio = v; toast(t('pfBioSaved')); }
+  });
   el.querySelector('#pfPin').onclick = ()=>{ sheet.close(); openChangePin(); };
 }
 const PF_LOCK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>`;
@@ -907,7 +936,7 @@ async function pfSave(body, photoData){
   const r = await api('me/profile', {method:'PUT', body});
   if(state.account !== me) return false;
   if(!r.ok || !r.data){ await showAlert(esc(t(r.data?.error === 'invalid_name' ? 'pfNameBad' : r.data?.error === 'invalid_photo' ? 'pfPhotoBad' : r.status === 429 ? 'pmTooMany' : 'saveFailed'))); return false; }
-  state.people = {...(state.people || {}), [me]:{name:r.data.name || null, photoV:Number(r.data.photoV) || 0}};
+  state.people = {...(state.people || {}), [me]:{name:r.data.name || null, photoV:Number(r.data.photoV) || 0, bio:r.data.bio || '', role:r.data.role || ''}};
   lset('people', state.people);
   if('photo' in body) lset('photo:' + me, {v:state.people[me].photoV, data:photoData ?? null});
   paintAvatars(me);
@@ -1097,7 +1126,7 @@ const teamAvatar = (id, cls)=> id === 'rico'
   ? `<span class="${cls} team-rico" aria-hidden="true">${RICO_MARK}</span>`
   : `<span class="${cls}" data-pav="${id}" aria-hidden="true">${avatarInner(id)}</span>`;
 const teamName = id=> id === 'rico' ? t('ricoName') : accountLabel(id);
-const teamRole = id=> id === 'rico' ? t('pfRicoRole') : t('adRoleDefault_'+id);
+const teamRole = id=> id === 'rico' ? t('pfRicoRole') : personRole(id);
 function openTeam(){
   const sheet = openKitchenSheet('account-sheet pf-directory', `
     <h2>${esc(t('pfTeam'))}</h2>
@@ -1127,7 +1156,8 @@ async function openTeamMember(id){
   const sheet = openKitchenSheet('account-sheet pf-directory pf-member', `
     <button class="btn btn-ghost pf-back" data-team>${esc(t('pfTeam'))}</button>
     <div class="pf-top">${isRico ? teamAvatar('rico', 'pf-av') : `<button class="pf-av" data-pav="${id}" aria-label="${esc(t('pfView'))}">${avatarInner(id)}</button>`}
-      <b class="pf-name" dir="auto">${esc(name)}</b><small class="pf-role" dir="auto">${esc(teamRole(id))}</small>
+      <b class="pf-name" dir="auto">${esc(name)}</b><span class="pf-rolechip" dir="auto">${esc(teamRole(id))}</span>
+      ${!isRico && state.people?.[id]?.bio ? `<p class="pf-bio" dir="auto">${esc(state.people[id].bio)}</p>` : ''}
       ${canMessage ? `<button class="btn btn-primary pf-message" data-message>${ICON_CHAT}<span>${esc(t('pfMessage'))}</span></button>` : ''}</div>
     <div data-details aria-live="polite">${loadingLines(3)}</div>`, name);
   sheet.el.querySelector('[data-team]').onclick = openTeam;
@@ -1141,7 +1171,7 @@ async function openTeamMember(id){
   if(!result.ok || !Array.isArray(result.data?.tasks)){ out.textContent = t('loadFailed'); return; }
   const data = result.data;
   const taskLine = task=>{ const label = t('pf'+task.kind); return typeof label === 'function' ? label(task.for ? accountLabel(task.for) : '') : label; };
-  out.innerHTML = `${isRico ? '' : `<section class="pf-time"><small>${esc(t('pfTotal'))}</small>
+  out.innerHTML = `${!isRico && Array.isArray(data.access) ? accessHtml(id, data.access) : ''}${isRico ? '' : `<section class="pf-time"><small>${esc(t('pfTotal'))}</small>
       <strong>${esc(data.since ? fmtDuration(data.seconds) : t('pfNoTime'))}</strong>
       ${data.since ? `<small>${esc(t('pfSince'))} ${esc(formatIraqDateTime(new Date(data.since+'T12:00:00Z'),{dateStyle:'medium'}))}</small>` : ''}</section>`}
     <h3>${esc(t('pfRecent'))}</h3>

@@ -1,76 +1,78 @@
-/* The moving light behind some pages (Rozh, 2026-12-23), and Rico growing from the small chat to a whole page.
-   There is one light for the whole app. Rico has it in green, What's New in iris, and an empty page only a breath
-   of green. Going from one to the other changes its colour, so pages never cut from one picture to another; a page
-   without it lets it fade away. It is behind everything: boxes, lists and fields keep their own solid look.
-   Pages people work on all day (Order, Transfers, Receipts with something in them) have none.
-   Depends on: ricoSilk (glow.js), motionOn (features.js), state. */
+/* The moving light behind the pages (Rozh, 2026-12-24: the whole app, each page its own movement, all in green), and
+   Rico growing from the small chat to a whole page.
+   There is one light for the whole app. Going to another page changes its movement and colours on the way, so
+   pages never cut from one picture to another. It greets a page, then sinks back and stays quiet while people work,
+   and never stands in front of anything. Rico and What's New have it at full strength with white words on it.
+   Settings and Admin have none (her choice): there it fades away.
+   Depends on: pageLight (glow.js), motionOn (features.js), state. */
 const pageSky = (()=>{
-  let el = null, silk = null, kind = '', off = 0;
+  const LOOK = {assistant:1, news:1, order:1, manage:1, recipes:2, stock:3, levels:3, waste:3, meals:3, minibar:3, history:4, recipeItems:4, receipts:5, transfers:5, record:5};
   const html = document.documentElement;
-  const plain = ()=>!/\btheme-|see-through/.test(html.className);   // an empty page: only on the app's own page colours
-  function wanted(){
-    if(!state.account || !motionOn()) return '';
-    if(state.view === 'assistant') return 'rico';
-    if(state.view === 'news') return 'news';
-    const empty = plain() && document.querySelector('#mainContent .empty');
-    return empty && !empty.closest('[hidden]') && ![...document.querySelectorAll('#mainContent :is(.search-input,[type="search"])')].some(i=>i.value) ? 'empty' : '';
-  }
-  const ink = k=>k === 'empty' ? (html.classList.contains('dark') ? 'dark' : 'light') : k;
-  function mood(){
-    if(!silk) return;
-    const talk = rico.messages.length > 0 || rico.viewing;
-    silk.mood(kind === 'rico' ? (talk ? .55 : .9) : kind === 'news' ? .8 : .7, kind === 'rico' && rico.streaming ? 2.4 : 1);
-  }
-  function make(k){
-    el = document.createElement('div'); el.className = 'page-sky'; el.setAttribute('aria-hidden', 'true');
+  let page = null, mini = null, kind = '', off = 0, view = '', settle = 0;
+  const wanted = ()=>!state.account || !motionOn() || !LOOK[state.view] ? '' : state.view === 'assistant' ? 'rico' : state.view === 'news' ? 'news' : 'page';
+  const ink = k=>k !== 'page' ? 'rico' : html.classList.contains('dark') ? 'dark' : 'light';
+  // From the Home Screen the strip behind the time keeps the page's own colour, so the light melts into it.
+  const top = ()=>html.classList.contains('app-shell') && (kind === 'page' || html.classList.contains('dark')) ? 110 : 0;
+  function make(k, look){
+    const el = document.createElement('div'); el.className = 'page-sky'; el.setAttribute('aria-hidden', 'true');
     document.body.prepend(el);
-    silk = window.ricoSilk(el, {listen:html, ink:ink(k)});
-    if(!silk.live){ el.remove(); el = silk = null; return false; }
-    return true;
+    const light = window.pageLight(el, {listen:html, ink:ink(k), first:look, top, from:window.splashClock?.() || 4});
+    if(!light.live){ el.remove(); return null; }
+    return {el, light};
   }
-  function drop(){ clearTimeout(off); off = 0; silk?.stop(); const old = el; el = silk = null; setTimeout(()=>old?.remove(), 720); }
+  const end = (one, wait = 720)=>{ if(!one) return; one.light.stop(); setTimeout(()=>one.el.remove(), wait); };
+  function mood(){
+    const talk = rico.messages.length > 0 || rico.viewing, his = talk ? .55 : .9, fast = rico.streaming ? 2.4 : 1;
+    mini?.light.mood(his, fast);
+    if(kind === 'rico') page?.light.mood(his, fast); else if(kind === 'news') page?.light.mood(.8);
+  }
   /* The class goes on the page, so a leaving copy of it keeps its light words while it slides away. */
   function dress(k){
-    const dark = k === 'rico' || k === 'news';
-    document.querySelector('#app > .content')?.classList.toggle('sky-on', dark);
+    const c = document.querySelector('#app > .content');
+    c?.classList.toggle('sky-on', k === 'rico' || k === 'news'); c?.classList.toggle('sky-page', k === 'page');
     if(k) html.dataset.sky = k; else delete html.dataset.sky;
     syncAppearance();
   }
-  function sync(){ paint(); if(typeof sideGlass === 'object') sideGlass.sync(); if(typeof liquidBar === 'object') liquidBar.tone(); }
+  function sync(){ paint(); sideGlass.sync(); if(typeof liquidBar === 'object') liquidBar.tone(); }
   function paint(){
-    const mini = document.querySelector('.rico-mini.sky-on');
     const k = wanted();
-    if(mini && k !== 'rico'){ if(!motionOn()){ mini.classList.remove('sky-on'); drop(); } dress(''); kind = ''; return; }   // the small chat has the light for now
     if(!k){
-      dress(''); kind = '';
-      if(el && !off){ el.classList.remove('on'); off = setTimeout(drop, 560); }
+      dress(''); kind = view = '';
+      if(page && !off){ page.el.classList.remove('on'); off = setTimeout(()=>{ off = 0; end(page); page = null; }, 560); }
       return;
     }
-    if(off){ clearTimeout(off); off = 0; }
-    const fresh = !el;
-    if(fresh && !make(k)){ dress(''); return; }
-    if(k !== kind || k === 'empty') silk.ink(ink(k));
-    kind = k; dress(k); mood();
-    if(el.parentElement === document.body){ if(fresh) el.getBoundingClientRect(); el.classList.add('on'); }
+    clearTimeout(off); off = 0;
+    const fresh = !page;
+    if(fresh && !(page = make(k, LOOK[state.view]))){ dress(''); return; }
+    const {el, light} = page;
+    if(!fresh) light.go(LOOK[state.view]);
+    kind = k; light.ink(ink(k)); dress(k); mood();
+    if(k === 'page' && view !== state.view){ clearTimeout(settle); light.mood(.8); settle = setTimeout(()=>{ if(kind === 'page') page?.light.mood(.5, .8); }, 2600); }
+    view = state.view;
+    if(fresh) el.getBoundingClientRect();
+    el.classList.add('on');
   }
   return {
     sync, mood,
     /* For the glass sidebar: which light this page has, and how it stands right now. */
-    get kind(){ return el && !el.classList.contains('lent') ? kind : ''; }, look(){ return el && !el.classList.contains('lent') && silk ? silk.look() : null; },
+    get kind(){ return kind; }, look(){ return page?.light.look() || null; },
     /* How loud someone is speaking to Rico right now, 0 to 1. */
-    voice(x){ if(kind === 'rico') silk?.voice(x); },
-    /* The small chat borrows the same light: a window on it, in the same place on the screen. */
+    voice(x){ (mini || (kind === 'rico' ? page : null))?.light.voice(x); },
+    /* The small chat is a window on Rico's own light, in the same place on the screen. Coming from his page it takes
+       that very light along; on a phone the page's light rests meanwhile. */
     lend(host){
       if(!motionOn()) return false;
-      if(off){ clearTimeout(off); off = 0; }
-      if(!el && !make('rico')) return false;
-      silk.ink('rico', !el.classList.contains('on')); kind = 'rico'; el.classList.add('on', 'lent'); host.prepend(el); mood();
+      if(page && kind === 'rico' && state.view !== 'assistant'){ clearTimeout(off); off = 0; mini = page; page = null; kind = ''; }
+      else mini = make('rico', 1);
+      if(!mini) return false;
+      mini.el.classList.add('on', 'lent'); host.prepend(mini.el); mood();
+      if(isPhoneLayout()) page?.light.hold(true);
       return true;
     },
-    /* and gives it back to the page, or it goes with the small chat */
-    back(){ if(!el) return; el.classList.remove('lent'); document.body.prepend(el); },
-    gone(host){ if(el && host.contains(el)) drop(); },
-    get on(){ return !!el; },
+    /* His page keeps the light the small chat brought, */
+    back(){ if(!mini) return; end(page, 0); page = mini; mini = null; page.el.classList.remove('lent'); document.body.prepend(page.el); },
+    /* or it goes with the small chat. */
+    gone(host){ page?.light.hold(false); if(mini && host.contains(mini.el)){ end(mini); mini = null; } },
   };
 })();
 

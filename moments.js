@@ -11,7 +11,7 @@
    Right-click or hold the streak, the dollar rate or Rico in the top bar to hide it; Settings brings it back.
 
    The light is drawn only while one of these is open, and the page behind rests meanwhile (html.moment).
-   Depends on: haloGlow, ringGlow (glow.js), motionOn, featureOn (features.js), state, t, esc, api. */
+   Depends on: haloGlow, ringGlow (glow.js), canMove, featureOn (features.js), state, t, esc, api. */
 const momentRest = on=>{
   const app = document.getElementById('app');
   document.documentElement.classList.toggle('moment', on);
@@ -137,7 +137,7 @@ const streakPage = (()=>{
   function open(before){
     if(el) return;
     const s = streakNow(), first = before && before.count !== s.count ? {...s, ...before} : s;
-    count = first.count; still = !motionOn(); touched = false; closing = false;
+    count = first.count; still = !canMove(); touched = false; closing = false;
     const b = home(); back = b; Object.assign(from, b ? mid(b.getBoundingClientRect()) : {x:innerWidth / 2, y:40});
     el = document.createElement('section'); el.className = 'moment-page streak-page'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', t('streakTitle'));
     el.innerHTML = `<div class="mo-light"></div><button type="button" class="sk-x" aria-label="${esc(t('close'))}">${ICON_CLOSE_SM}</button>
@@ -171,7 +171,7 @@ const orderSentMoment = (()=>{
   let el = null, light = null, at = null, stop = null;
   document.addEventListener('pointerdown', e=>{ at = {x:e.clientX, y:e.clientY, t:Date.now()}; }, {capture:true, passive:true});
   function show(record){
-    if(el || !motionOn() || document.hidden) return null;
+    if(el || !canMove() || document.hidden) return null;
     const entries = record.entries || [], items = entries.reduce((n, e)=>n + e.items.length, 0);
     const now = {x:0, y:0, r:10, g:1.6, f:0}, v = {x:0, y:0, r:0, g:0}, goal = {}; let clip = 0;
     const place = ()=>{ const W = innerWidth, H = innerHeight; Object.assign(goal, {x:W / 2, y:H * .33, r:Math.min(W * .3, H * .19, 190), g:1}); el.querySelector('.os-low').style.top = goal.y + goal.r + 34 + 'px'; };
@@ -213,7 +213,7 @@ async function setTopBar(id, on){
   const bar = document.querySelector('.topbar-actions'), w = bar?.getBoundingClientRect().width;
   const saved = setSetting(id, on), after = bar?.getBoundingClientRect().width;
   const ease = {duration:380, easing:'cubic-bezier(.2,.85,.25,1)'};
-  if(bar && motionOn() && w !== after){
+  if(bar && canMove() && w !== after){
     bar.animate([{width:w + 'px', overflow:'clip'}, {width:after + 'px', overflow:'clip'}], ease);
     if(on) document.getElementById(Object.keys(TOP_BAR).find(k=>TOP_BAR[k] === id))?.animate([{opacity:0, scale:.6}, {opacity:1, scale:1}], ease);
   }

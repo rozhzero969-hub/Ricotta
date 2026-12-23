@@ -2016,16 +2016,19 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 /* Admin home (approved 2026-11-12): a status line, Today with small bars, Needs you, Rico, People,
    Tools and Server. Plain white cards on the grey page, one green for "today", amber only for a look. */
 /* Admin's home (2026-11-17): one sentence on a card, then grouped rows like the iPhone's Settings. */
-.adh-status{display:flex;align-items:center;gap:14px;margin:0 0 6px;padding:16px;border-radius:var(--r-card);background:var(--surface)}
-.adh-status-ico{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--ink-soft)}
-.adh-status-ico svg{width:22px;height:22px}
-.adh-status.ok .adh-status-ico{background:rgba(var(--ok-rgb),.16);color:var(--ok-ink)}
-.adh-status.warn .adh-status-ico{background:rgba(255,149,0,.16);color:#B45309}
-.adh-status.bad .adh-status-ico{background:rgba(255,59,48,.14);color:var(--clay-ink)}
-.adh-status-text{flex:1;min-width:0}
-.adh-status-text h2{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:-.01em;line-height:1.25}
-.adh-status-text p{margin:3px 0 0;font-size:.875rem;color:var(--ink-soft)}
-.adh-status .admin-refresh{align-self:center}
+.adl{max-width:760px}
+.adl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}
+.adl-head h1{margin:0;font-size:clamp(1.75rem,7vw,2.125rem);font-weight:700;line-height:1.2;letter-spacing:-.025em}
+.adl-text p{margin:0 0 20px;font-size:clamp(1.3125rem,5.4vw,1.625rem);font-weight:500;line-height:1.45;letter-spacing:-.018em;text-wrap:pretty}
+html.rtl .adl :is(h1,p){letter-spacing:0;line-height:1.7}
+.adl-word{color:var(--tint);font-weight:650;cursor:pointer;border-radius:6px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);transition:text-decoration-color .15s ease}
+.adl-word.bad{color:var(--clay-ink)}
+.adl-word:active{opacity:.6}
+.adl-word:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media (hover:hover){.adl-word:hover{text-decoration-color:currentColor}}
+.adl-lists{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0}
+.adl-lists .btn{min-width:92px;padding:0 22px}
+.adl .adl-read{margin:18px 0 0;font-size:.8125rem;color:var(--ink-soft)}
 .adh-list,.adh-card{background:var(--surface);}
 .adh-list{overflow:hidden}
 .adh-row{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 16px;border:0;background:none;color:var(--ink);font:inherit;text-align:start;box-sizing:border-box}
@@ -2041,7 +2044,6 @@ button.adh-row{cursor:pointer}
 .adh-main small{font-size:.8125rem;line-height:1.35;color:var(--ink-soft);overflow-wrap:anywhere}
 .adh-act{flex:none;min-height:34px;padding:0 14px;border:0;border-radius:999px;background:var(--fill);color:var(--tint);font:600 .875rem var(--font);cursor:pointer;white-space:nowrap}
 .adh-act.danger{color:var(--clay-ink)}
-.adh-need .adh-act{background:rgba(var(--calm-rgb),0.128)}
 .adh-acts{flex:none;display:flex;gap:6px}
 .adh-val{flex:none;max-width:40%;display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:.9375rem;color:var(--ink-soft);text-align:end}
 .adh-val.alert{color:var(--clay-ink);font-weight:600}
@@ -2072,7 +2074,7 @@ button.adh-row{cursor:pointer}
 @media (hover:hover){button.adh-row:hover{background-color:var(--surface-2)}}
 button.adh-row:active{background-color:var(--fill-strong);transition:background-color .1s ease}
 /* Something that needs Rozh, and a phone with two buttons, put their buttons on a line of their own on a phone. */
-@media (max-width:520px){.adh-need,.adh-dev{flex-wrap:wrap}.adh-need .adh-main,.adh-dev .adh-main{flex:1 1 calc(100% - 44px)}.adh-need .adh-act{margin-inline-start:42px}.adh-dev .adh-acts{flex:1 1 100%;padding-inline-start:42px}.adh-dev .adh-act{flex:1}}
+@media (max-width:520px){.adh-dev{flex-wrap:wrap}.adh-dev .adh-main{flex:1 1 calc(100% - 44px)}.adh-dev .adh-acts{flex:1 1 100%;padding-inline-start:42px}.adh-dev .adh-act{flex:1}}
 /* A place in the app Rico found: one button with what it is and where. */
 .rico-open.rico-place{display:flex;width:100%;max-width:420px;min-height:56px;padding:10px 14px;gap:12px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);text-align:start}
 .rico-place>svg{flex:none;width:20px;height:20px;color:var(--tint)}
@@ -5346,6 +5348,7 @@ html.dark .ol-banner{background:#2C2C2E;box-shadow:0 0 0 .5px rgba(255,255,255,.
 .account-head:active{opacity:.7}
 .account-head:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:2px}
 .account-head .sheet-chevron{flex:none}
+.profile-sheet .sel-panel{display:block;overflow-y:auto;padding:16px 16px 24px}
 .profile-sheet .pf-top{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 18px;text-align:center}
 .pf-photo{all:unset;position:relative;width:104px;height:104px;border-radius:50%;cursor:pointer;margin-bottom:8px;-webkit-tap-highlight-color:transparent}
 .pf-photo:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:3px}
@@ -8031,23 +8034,24 @@ html.dark .rt-tile{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px r
 .rt-no{display:inline-block;width:12px;height:2px;border-radius:2px;background:var(--ink-soft);opacity:.45;vertical-align:middle}
 
 /* Split button (Rozh's Notion idea, 2026-12-21) */
-.sb{--sb-h:48px;display:inline-flex;flex:none;height:var(--sb-h);border-radius:calc(var(--sb-h) * .35);background:#fff;color:#161618;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.06),0 8px 20px -12px rgba(0,0,0,.3);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
-html.dark .sb{background:#F2F2F3;box-shadow:none}
+.sb{--sb-h:48px;display:inline-flex;flex:none;height:var(--sb-h);border-radius:999px;background:var(--lq-go);color:#fff;box-shadow:var(--lq-go-rim);-webkit-backdrop-filter:blur(10px) saturate(1.6);backdrop-filter:blur(10px) saturate(1.6);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .sb button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .16s ease}
 .sb-main{flex:1 1 auto;min-width:0;height:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 18px;white-space:nowrap;overflow:hidden;border-start-start-radius:inherit;border-end-start-radius:inherit}
 .sb .sb-main{font-size:1rem;font-weight:550}
 .sb-ico{display:inline-grid;place-items:center;flex:none;width:18px;height:18px}
 .sb-ico>svg{width:18px;height:18px}
 .sb-label{overflow:hidden;text-overflow:ellipsis}
-.sb-more{flex:none;display:grid;place-items:center;width:calc(var(--sb-h) * .92);height:100%;padding:0;box-shadow:inset 1px 0 0 rgba(0,0,0,.13);border-start-end-radius:inherit;border-end-end-radius:inherit}
-[dir=rtl] .sb-more{box-shadow:inset -1px 0 0 rgba(0,0,0,.13)}
+.sb-more{flex:none;display:grid;place-items:center;width:calc(var(--sb-h) * .92);height:100%;padding:0;box-shadow:inset 1px 0 0 rgba(255,255,255,.26);border-start-end-radius:inherit;border-end-end-radius:inherit}
+[dir=rtl] .sb-more{box-shadow:inset -1px 0 0 rgba(255,255,255,.26)}
 .sb-more svg{transition:transform .28s cubic-bezier(.22,1,.36,1)}
-.sb.open .sb-more{background:#C9C9CC}
+.sb.open .sb-more{background:rgba(0,0,0,.16)}
 .sb.open .sb-more svg{transform:rotate(180deg)}
-.sb button:focus-visible{outline:2px solid var(--accent-strong);outline-offset:-3px}
-.sb .sb-main:disabled{color:rgba(22,22,24,.42);cursor:default}
-@media (hover:hover){.sb button:not(:disabled):hover{background:#DCDCDE}.sb.open .sb-more:hover{background:#C9C9CC}}
-.sb button:not(:disabled):active{background:#D0D0D3}
+.sb button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.sb .sb-main:disabled{opacity:.62;cursor:default}
+/* Nothing to press yet: the same glass, dimmed. */
+.sb:has(.sb-main:disabled){background:linear-gradient(180deg,rgba(70,130,108,.5),rgba(45,91,76,.54));box-shadow:inset 0 1px 1px rgba(255,255,255,.2)}
+@media (hover:hover){.sb button:not(:disabled):hover{background:rgba(255,255,255,.12)}.sb.open .sb-more:hover{background:rgba(0,0,0,.2)}}
+.sb button:not(:disabled):active{background:rgba(0,0,0,.14)}
 .sb:active{transform:scale(.98)}
 .sb-new{display:inline-block;animation:bxIn .26s cubic-bezier(.22,1,.36,1) both}
 .sb-swap{animation:bxIn .26s cubic-bezier(.22,1,.36,1) both}
@@ -8077,12 +8081,11 @@ html.dark .sb-row.danger{color:#F2667F}
 @media (min-width:700px){.rr-edit.rr-form2{padding-bottom:40px}}
 @media (max-width:560px){html .rr-edit .rr-sum .rr-sum-acts>.sb{flex:1 1 100%;height:var(--sb-h);min-height:0;padding:0}}
 
-/* The main button of a popup (Rozh's "Save changes" video): white, dark words, an arrow that becomes a
+/* The main button of a popup (Rozh's "Save changes" video), in the app's green glass: an arrow that becomes a
    ring and then a check, the words changing through a soft blur. */
-html .btn.bx,html .btn.bx:not(:disabled){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:16px;background:#fff;color:#161618;opacity:1;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.06),0 8px 20px -12px rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s ease,width .42s cubic-bezier(.22,1,.36,1)}
-html.dark .btn.bx,html.dark .btn.bx:not(:disabled){background:#F2F2F3;box-shadow:none}
-@media (hover:hover){html .btn.bx:not(:disabled):hover{background:#E6E6E8;transform:none}}
-html .btn.bx:not(:disabled):active{transform:scale(.98);background:#DCDCDE}
+html .btn.bx,html .btn.bx:not(:disabled){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;background:var(--lq-go);color:#fff;opacity:1;box-shadow:var(--lq-go-rim);white-space:nowrap;overflow:hidden;transition:transform .16s cubic-bezier(.2,.8,.2,1),filter .16s ease,width .42s cubic-bezier(.22,1,.36,1)}
+@media (hover:hover){html .btn.bx:not(:disabled):hover{filter:brightness(1.08);transform:none}}
+html .btn.bx:not(:disabled):active{transform:scale(.98);filter:brightness(.94)}
 [dir=rtl] .am-arrow{transform:scaleX(-1)}
 .am-gone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;animation:amGone .18s ease-out both;pointer-events:none}
 @keyframes amGone{to{opacity:0;filter:blur(5px)}}
@@ -8509,7 +8512,7 @@ html[dir=rtl] .st-row{padding:6px 16px 6px 14px}
 html .modal-box.modal-form .modal-actions .btn{flex:1 1 auto;white-space:nowrap}
 html .modal-box.modal-form #modalFormCancel{background:none;box-shadow:none;border:0;padding-inline:14px}
 @media (hover:hover){html .modal-box.modal-form #modalFormCancel:not(:disabled):hover{background:var(--fill)}}
-html .modal-box.modal-form .modal-actions .btn.bx{height:46px;min-height:46px;border-radius:16px}
+html .modal-box.modal-form .modal-actions .btn.bx{height:46px;min-height:46px;border-radius:999px}
 
 @media (max-width:699px){
   html .rico-composer#ricoComposer .rico-mine-btn:not([hidden]){grid-area:me}
@@ -9023,8 +9026,10 @@ h4+.fp-line,.fp-line:first-child{border-top:0}.fp-line small{font-weight:500;col
    stand directly on the light turn white. */
 .page-sky{position:fixed;inset:0;z-index:-1;opacity:0;pointer-events:none;transition:opacity .52s cubic-bezier(.33,0,.2,1)}
 .page-sky.on{opacity:1}
+/* The see-through Mac window keeps showing the desktop: there the light is a tint over it. */
+html.mac-shell.see-through[data-sky=page] .page-sky.on{opacity:.6}
 html[data-sky] body,html[data-sky] #app,html[data-sky].rico-mode #app .content,html[data-sky] #app>.content{background:none!important}
-html .content.sky-on,html .page-ghost>.content.sky-on{background:none!important}
+html .content:is(.sky-on,.sky-page),html .page-ghost>.content:is(.sky-on,.sky-page){background:none!important}
 .sky-on{--on-sky:#fff;--on-sky-soft:rgba(255,255,255,.8);--on-sky-box:rgba(255,255,255,.13)}
 html .sky-on :is(.q-hi,.rm-hi,.g-temp-t,.rico-head-title,.news-head h1){color:var(--on-sky)!important}
 html .sky-on :is(.q-sub,.rm-sub,.g-temp-s,.rico-time span,.rico-read,.rico-status-line,.rico-thought summary,.rico-thought summary b,.rico-thought-log,.rico-think,.rico-think-log){color:var(--on-sky-soft)!important}
@@ -9203,11 +9208,12 @@ html[data-sky=rico] #ricoComposer textarea::placeholder,.rico-mini.sky-on .rm-fo
   /* A page without motion: the words of the page never show through the labels. */
   html:not([data-sky]):not(.see-through) .bottomnav{background:rgba(255,255,255,.93)!important;-webkit-backdrop-filter:blur(20px) saturate(1.7)!important;backdrop-filter:blur(20px) saturate(1.7)!important}
   html.dark:not([data-sky]):not(.see-through) .bottomnav{background:rgba(30,30,33,.93)!important}
-  html[data-sky] .bottomnav,html[data-sky].dark .bottomnav{background:rgba(255,255,255,.2)!important;-webkit-backdrop-filter:blur(6px) saturate(1.3)!important;backdrop-filter:blur(6px) saturate(1.3)!important}
+  html:is([data-sky=rico],[data-sky=news]) .bottomnav,html:is([data-sky=rico],[data-sky=news]).dark .bottomnav{background:rgba(255,255,255,.2)!important;-webkit-backdrop-filter:blur(6px) saturate(1.3)!important;backdrop-filter:blur(6px) saturate(1.3)!important}
   html:is([data-sky=rico],[data-sky=news]) .bottomnav{--nav-ic:rgba(255,255,255,.5);--nav-word:rgba(255,255,255,.92);--nav-on:#fff;--lq-pill:rgba(255,255,255,.16);--lq-rim:inset 0 1px .5px rgba(255,255,255,.4),inset 0 0 0 .5px rgba(255,255,255,.22)}
-  html[data-sky=empty]:not(.dark) .bottomnav{--nav-ic:rgba(28,28,30,.5);--nav-word:#1C1C1E}
-  html[data-sky=empty].dark .bottomnav{--nav-ic:rgba(255,255,255,.5);--nav-word:rgba(255,255,255,.92)}
-  html[data-sky] .bottomnav>.navbtn:not(.active) svg{color:var(--nav-ic)}html[data-sky] .bottomnav>.navbtn:not(.active)>span{color:var(--nav-word)}html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn.active{color:#fff}
+  html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn:not(.active) svg{color:var(--nav-ic)}html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn:not(.active)>span{color:var(--nav-word)}
+  /* A work page: a list runs under the tab bar, so it is frosted enough to read and still takes the page's light. */
+  html[data-sky=page]:not(.see-through) .bottomnav{background:rgba(250,252,251,.9)!important;-webkit-backdrop-filter:blur(24px) saturate(1.8)!important;backdrop-filter:blur(24px) saturate(1.8)!important}
+  html[data-sky=page].dark:not(.see-through) .bottomnav{background:rgba(20,26,24,.9)!important}html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn.active{color:#fff}
 }
 
 /* ---------- The streak and Order sent (Rozh, 2026-12-23) ---------- */
@@ -9396,3 +9402,47 @@ html .sel-pop.on-sheet{background:var(--surface)!important;-webkit-backdrop-filt
 .rico-set-sheet .rico-side-row input[type=checkbox]:checked{background:var(--accent-strong)}
 /* Rico's star is narrower than the other icons of More: centred on the same line as they are (2026-12-24). */
 @media(max-width:959px){html .nav-more .navbtn>.rico-bot{width:22px!important;height:22px!important;flex:none;margin:0!important}}
+/* ---------- Boxes, buttons and popups on the moving light (Rozh, 2026-12-24) ----------
+   On a page with light its boxes are a third see-through, so the light glows softly inside them. They are not blurred:
+   behind a box there is only the soft light itself, and a blur on every card would make scrolling heavy. */
+.sky-page{--surface:rgba(255,255,255,.76);--surface-2:rgba(255,255,255,.5);--ink-soft:#4C5A55;--ink-faint:#5B6964}
+html.dark .sky-page{--surface:rgba(24,28,27,.72);--surface-2:rgba(255,255,255,.07);--ink-soft:#B4BDB9;--ink-faint:#A3ACA8}
+/* Popups are frosted glass over the same light: brighter at the top edge, one soft shadow, and the page behind them
+   dims in the light's own dark green, not in grey. */
+html[data-sky]{--sheet:linear-gradient(180deg,rgba(255,255,255,.97),rgba(247,251,249,.94))}
+html.dark[data-sky]{--sheet:linear-gradient(180deg,rgba(34,42,39,.96),rgba(19,25,23,.95))}
+:where(html[data-sky]) :where(.sel-panel,.modal-box){-webkit-backdrop-filter:blur(30px) saturate(1.7);backdrop-filter:blur(30px) saturate(1.7);box-shadow:inset 0 1px .5px rgba(255,255,255,.7),inset 0 0 0 .5px rgba(255,255,255,.3),0 30px 80px -24px rgba(3,20,14,.5)}
+:where(html.dark[data-sky]) :where(.sel-panel,.modal-box){box-shadow:inset 0 1px .5px rgba(255,255,255,.26),inset 0 0 0 .5px rgba(255,255,255,.12),0 30px 80px -20px rgba(0,0,0,.8)}
+html[data-sky] .modal-overlay{background:rgba(4,22,16,.3)}
+/* What floats over other words stays solid. */
+.sky-page :is(.rr-pop,.help-pop,.src-card,.sel-pop,.rs-stick,.rr-sum,.kl-form .rr-pop,.rc-tp-rows,.item-sort-ghost,.rc-ctx-preview,.ctx-preview,.data-table thead,.rico-suggest-x,.qty-input:focus,.rr-input:focus){--surface:#fff}
+html.dark .sky-page :is(.rr-pop,.help-pop,.src-card,.sel-pop,.rs-stick,.rr-sum,.rc-tp-rows,.item-sort-ghost,.rc-ctx-preview,.ctx-preview,.data-table thead,.rico-suggest-x,.qty-input:focus,.rr-input:focus){--surface:#1B201E}
+html:not(.dark) .sky-on .news-history{background:rgba(255,255,255,.88)!important}
+html[data-sky] .sel-scrim{background:rgba(4,22,16,.3)}
+/* The other people signed in here, in the account menu */
+.acct-line{padding:0}
+.acct-go{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0 8px 14px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+[dir=rtl] .acct-go{padding:8px 14px 8px 0}
+.acct-face{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;overflow:hidden;font-size:.95rem}
+.acct-face .pav-img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.acct-who{display:grid;gap:1px;min-width:0}
+.acct-who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-who small{color:var(--ink-soft);font-size:.8125rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-x{flex:none;display:grid;place-items:center;width:48px;height:58px;border:0;background:none;color:var(--ink-soft);cursor:pointer}
+.acct-line :focus-visible{outline:2px solid var(--accent-strong);outline-offset:-3px;border-radius:14px}
+.acct-busy .sel-panel{pointer-events:none}.acct-go[aria-busy=true] .acct-face{animation:acctWait .8s ease-in-out infinite alternate}
+@keyframes acctWait{to{opacity:.45}}
+/* Profiles: the role, a few words and what the person can open */
+.pf-rolechip{display:inline-block;max-width:100%;padding:5px 14px;border-radius:999px;background:var(--fill);color:var(--ink);font-size:.875rem;font-weight:600}
+.pf-top .pf-rolechip{margin:2px 0 4px}
+.pf-bio{margin:0;max-width:34ch;white-space:pre-line;overflow-wrap:anywhere;line-height:1.4;text-align:center}
+.pf-bio-field{display:block;padding:12px 16px 14px}
+.pf-bio-field>span{display:flex;justify-content:space-between;color:var(--ink-soft);font-size:.875rem;margin-bottom:4px}
+.pf-bio-field em{font-style:normal;font-variant-numeric:tabular-nums}
+.pf-bio-field textarea{display:block;width:100%;border:0;background:none;box-shadow:none;outline:none;resize:none;overflow:hidden;padding:0;color:var(--ink);font:inherit;font-size:1.0625rem;line-height:1.4}
+.pf-access{margin:4px 0 18px}
+.pf-access h3,.pf-directory .pf-access h3{margin:14px 4px 10px;font-size:.9375rem;font-weight:600;color:var(--ink-soft)}
+.pf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pf-chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px 0 11px;border-radius:999px;background:var(--fill);font-size:.9375rem;font-weight:500}
+[dir=rtl] .pf-chip{padding:0 11px 0 14px}
+.pf-chip svg{flex:none;width:17px;height:17px;color:var(--tint)}

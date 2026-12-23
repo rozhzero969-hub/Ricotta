@@ -30,6 +30,24 @@ function apiSession(){
   return null;
 }
 function clearApiSession(){ lset('apiSession', null); }
+
+/* More than one account can stay signed in on a device (Rozh, 2026-12-24). The one in use is `apiSession`
+   with `deviceId`; the others wait here, each with its own sign-in and its own device id, because the
+   server ties a device to one account. */
+function keptAccounts(){
+  const kept = lget('keptAccounts'), now = apiSession()?.account;
+  return (Array.isArray(kept) ? kept : []).filter(k=>k?.session?.token && k.deviceId && ['rozha','yunis','ahmad'].includes(k.session.account)
+    && k.session.account !== now && Date.parse(k.session.expiresAt) > Date.now());
+}
+function keepAccounts(list){ return lset('keptAccounts', list.length ? list : null); }
+/* A request as a waiting account. Only its own sign-in is sent, and the account in use is not touched. */
+async function keptCall(kept, path, method = 'GET', body){
+  try{
+    const res = await fetch(apiUrl(path), {method, signal:AbortSignal.timeout(API_TIMEOUT_MS), body:body === undefined ? undefined : JSON.stringify(body),
+      headers:{'Content-Type':'application/json', 'x-device-id':kept.deviceId, 'x-device-label':deviceLabel(), ...appVersionHeader(), 'x-session-token':kept.session.token}});
+    return {ok:res.ok, status:res.status, data:await res.json().catch(()=>null)};
+  }catch(_){ return {ok:false, status:0, data:null}; }
+}
 /* A request may finish after a log out or another sign-in. Never let that
    reply update the next account's screen or clear its session. Compare the
    stored token so an ordinary expiry still follows the 401 handling below. */
@@ -118,7 +136,7 @@ async function api(path, opts = {}){
   if(opts.signal?.aborted) return first;
   return apiOnce(path, opts);
 }
-async function apiOnce(path, {method='GET', body, timeout=API_TIMEOUT_MS, keepalive=false, signal=null, quiet=false, retrying=false} = {}){
+async function apiOnce(path, {method='GET', body, timeout=API_TIMEOUT_MS, keepalive=false, signal=null, quiet=false, retrying=false, device=''} = {}){
   if(apiSessionExpired(path)) return {ok:false, status:401, data:{error:'session_expired'}};
   const s = apiSession();
   if(!apiPathIsPublic(path) && !apiAccountMatchesUi(s)) return staleApiReply();
@@ -129,6 +147,7 @@ async function apiOnce(path, {method='GET', body, timeout=API_TIMEOUT_MS, keepal
   else signal?.addEventListener('abort', stop, {once:true});
   const sessionCurrent = ()=>apiPathIsPublic(path) || (apiSessionMatches(s) && apiAccountMatchesUi(s));
   const headers = {'Content-Type':'application/json', 'x-device-id':String(lget('deviceId')||''), 'x-device-label':deviceLabel(), ...appVersionHeader()};
+  if(device) headers['x-device-id'] = device;   // signing in one more account: its own device id
   if(s) headers['x-session-token'] = s.token;
   try{
     const res = await fetch(apiUrl(path), {
@@ -243,9 +262,22 @@ async function apiLogin(pin, freshDevice = false){
     if(typeof state === 'object' && state) state.deviceId = lget('deviceId');
     return apiLogin(pin, true);
   }
+  return loginError(r);
+}
+function loginError(r){
   if(r.status === 429) return {error:'locked'};
   if(r.status === 0 || r.status === 408 || r.status >= 500) return {error:'network'};
   return {error:'wrong'};
+}
+/* Signs in one more account without touching the one in use. Returns {kept} or {error}. */
+async function apiLoginMore(pin){
+  const proof = await authBotProof(); if(proof.error) return {error:proof.error};
+  let tz = ''; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(_){}
+  const deviceId = crypto.randomUUID ? crypto.randomUUID() : 'd'+Date.now()+Math.random().toString(36).slice(2);
+  const r = await api('login', {method:'POST', body:{pin,turnstileToken:proof.token,tz}, device:deviceId});
+  if(r.status === 403 && r.data?.error === 'verification_failed'){ resetAuthSecurityConfig(); return {error:'verification'}; }
+  const d = r.data;
+  return r.ok && d?.token ? {kept:{deviceId, session:{token:d.token, expiresAt:d.expiresAt, account:d.account, name:d.name}}} : loginError(r);
 }
 
 /* ============ Outbox ============

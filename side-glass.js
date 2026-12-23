@@ -5,27 +5,24 @@
    sidebar is the usual one. Only the panel itself is painted, so it costs very little.
    Depends on: pageSky (sky.js), motionOn (features.js), state. */
 const sideGlass = (()=>{
-  const FS = `precision highp float;
-uniform vec2 R,O,M,V,N;uniform float X,Y,t,A,D,W,G,cov,emp,see,hs,js;uniform vec4 P,J,H;uniform vec3 c0,c1,c2,c3,B,T;
+  const FS = ()=>`precision highp float;
+uniform vec2 R,O,M,V,N;uniform float px,ph,t,A,D,W,G,cov,emp,see,hs,js;uniform vec4 P,J,H;uniform vec3 B,T;
+${window.PAGE_LOOKS}
 float hh(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-float ss(float a,float b,float x){return smoothstep(a,b,x);}
 float rb(vec2 p,vec4 r,float k){vec2 h=r.zw*.5,q=abs(p-r.xy-h)-h+k;return min(max(q.x,q.y),0.)+length(max(q,0.))-k;}
 vec2 nr(vec2 p,vec4 r,float k){vec2 e=vec2(1.,0.);return normalize(vec2(rb(p+e,r,k)-rb(p-e,r,k),rb(p+e.yx,r,k)-rb(p-e.yx,r,k))+1e-4);}
 float lum;
-// the same light as the page (SILK in glow.js), at this place in the window
-vec3 silk(vec2 z){float m=max(min(R.x,R.y),R.x*.62);vec2 p=vec2(z.x-.5*R.x,.5*R.y-z.y)/m;
+// the same light as the page (PAGE_LOOKS in glow.js), at this place in the window
+vec3 sky(vec2 z){float m=max(min(R.x,R.y),R.x*.62);vec2 p=vec2(z.x-.5*R.x,.5*R.y-z.y)/m;
  vec2 d=p-M;float g=exp(-dot(d,d)*5.5)*A;vec2 q=p-V*g*.5+vec2(-d.y,d.x)*g*.24*clamp(length(V)*2.2,0.,1.)-d*g*.2;
  vec2 j=vec2(J.x+J.z*.5-.5*R.x,.5*R.y-J.y-J.w*.5)/m,u=p-j;q-=u*exp(-dot(u*vec2(2.2,5.),u*vec2(2.2,5.))*1.6)*.42*js;
- float s=(q.x*.86+q.y*.62)*2.7+.5*sin(q.y*1.7+t*.2)+.34*sin(q.x*2.3-t*.16);s+=W*(.42*sin(q.x*3.1+t*1.5)+.2*sin(q.x*5.3-t*2.1));
- float a=.5+.5*sin(s*1.9+t*.24),b=.5+.5*sin(s*1.15-t*.17+1.);
- vec3 c=mix(c0,c1,pow(a,1.7)*.86);c=mix(c,c2,pow(b,2.4)*.62);c+=c3*pow(a,16.)*.2;c+=c3*pow(b,26.)*.1;c*=.62+.5*ss(-.75,.7,q.x-q.y);c+=(c1*.5+c3*.1)*g*.14;
- c=c0+(c-c0)*G;lum=clamp(dot(c-c0,vec3(1.15)),0.,1.);return c;}
+ vec3 c=c0+(looks(q,vec2(z.x/R.x,1.-z.y/R.y),g)+(c1*.5+c3*.1)*g*.14)*G;lum=clamp(dot(c-c0,vec3(1.15)),0.,1.);return c;}
 vec3 tone(vec3 c){c=1.-exp(-c*1.28);return mix(c,c*c*(3.-2.*c),.22);}
-void main(){vec2 p=O+vec2(gl_FragCoord.x,Y-gl_FragCoord.y)/X;float dp=rb(p,P,26.);
+void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,26.);
  vec2 np=nr(p,P,26.);float e=exp(dp/9.),jr=min(J.w*.5,24.);vec2 z=p+np*e*30.;
  float dj=rb(p,J,jr),pill=ss(.8,-.8,dj)*js;
  if(dj<1.){vec2 nj=nr(p,J,jr);z+=nj*exp(dj/6.)*22.*js;z=mix(z,J.xy+J.zw*.5,.10*pill);}
- vec3 c=silk(z);float lm=lum;
+ vec3 c=sky(z);float lm=lum;
  float gl=exp(-max(dj,0.)/20.)*js,dh=rb(p,H,min(H.w*.5,22.)),hv=ss(1.,-1.,dh)*.55+.45*exp(-max(dh,0.)/15.);
  vec2 cu=(p-N)/vec2(120.,56.);float near=exp(-dot(cu,cu));
  c+=(c1+c3*.10)*gl*.55+(c1*.7+c3*.10)*hv*hs*(.35+.5*near);c=tone(c);
@@ -40,7 +37,7 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,Y-gl_FragCoord.y)/X;float dp=rb(p,P,26.
  c+=rim*(.07+.34*tl*tl+.16*(1.-tl)*(1.-tl)+.4*exp(-dm*dm/16000.)*D*max(1.-cov,emp))*mix(1.,.45,cov);c+=exp(dp/5.)*.045*(1.-cov);c-=lt*rim*.13;
  if(dj<2.&&dj>-4.){vec2 nj=nr(p,J,jr);float r2=ss(-1.7,-.5,dj)*ss(.9,-.3,dj),q=.5+.5*dot(nj,normalize(vec2(-.4,-.9)));c+=r2*js*(1.-lt)*(.10+.40*q*q+.14*(1.-q)*(1.-q));}
  gl_FragColor=vec4(c+(hh(gl_FragCoord.xy)-.5)/170.,1.);}`;
-  const html = document.documentElement, NAMES = 'R O M V N X Y t A D W G cov emp see hs js P J H c0 c1 c2 c3 B T'.split(' ');
+  const html = document.documentElement, NAMES = 'R O M V N px ph X Y Z t A D W G cov emp see hs js P J H c0 c1 c2 c3 B T'.split(' ');
   const mk = x=>({x, v:0, to:x}), sp = (s, k, c, dt)=>{ for(let i = 0; i < 3; i++){ s.v += ((s.to - s.x) * k - s.v * c) * dt / 3; s.x += s.v * dt / 3; } };
   const box = ()=>({t:mk(0), b:mk(0), l:mk(0), r:mk(0)}), j = box(), h = box(), hs = mk(0), js = mk(0), D = mk(0), nx = mk(0), ny = mk(0), cov = mk(1), emp = mk(0), see = mk(.35);
   let cv = null, gl = null, U = {}, dead = false, host = null, rect = null, raf = 0, last = 0, seen = 0, half = false, first = true, moving = 0, look = null, kind = '', early = null;
@@ -53,7 +50,7 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,Y-gl_FragCoord.y)/X;float dp=rb(p,P,26.
     const bad = ()=>{ dead = true; cv?.remove(); cv = gl = null; html.classList.remove('side-glass', 'side-ink'); return false; };
     if(!gl) return bad();
     const sh = (k, s)=>{ const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); return o; }, pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS())); gl.linkProgram(pr);
     if(!gl.getProgramParameter(pr, gl.LINK_STATUS)){ console.warn('sidebar glass', gl.getProgramInfoLog(pr)); return bad(); }
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
@@ -72,7 +69,7 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,Y-gl_FragCoord.y)/X;float dp=rb(p,P,26.
   const tabNow = ()=>host.querySelector(host.classList.contains('rico-side') ? '.rico-side-item.on,.rico-side-chat.on' : '.navbtn.active[data-view]');
   /* A row scrolled half out of sight keeps its light inside the panel. */
   const put = (o, r, now)=>{ for(const [k, v] of [['t', r.top], ['b', r.bottom], ['l', r.left], ['r', r.right]]){ o[k].to = v; if(now){ o[k].x = v; o[k].v = 0; } } };
-  const page = ()=>html.classList.contains('dark') ? [0, 0, 0, .055, .17, .125] : [.949, .949, .969, .80, .90, .855];
+  const page = ()=>html.classList.contains('dark') ? [0, 0, 0, .055, .17, .125] : [.949, .949, .969, .70, .84, .775];
   let trying = null, pg = page(), pgTo = pg;
   function sync(){
     const want = can() ? find() : null;
@@ -85,10 +82,10 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,Y-gl_FragCoord.y)/X;float dp=rb(p,P,26.
     host = want; if(cv.parentNode !== host) host.prepend(cv);
     html.classList.add('side-glass'); measure();
     kind = pageSky.kind; look = pageSky.look() || look;
-    const still = kind !== 'rico' && kind !== 'news', dark = html.classList.contains('dark');
+    const dark = html.classList.contains('dark'), still = !kind || (kind === 'page' && !dark);   // a light page: its breath of colour on the page's own white
     const at = early?.isConnected ? early : tabNow(), r = at?.getBoundingClientRect();
     js.to = r?.width ? 1 : 0; if(r?.width) put(j, r, js.x < .05 || first || other);
-    cov.to = still ? 1 : 0; emp.to = kind === 'empty' ? 1 : 0;
+    cov.to = still ? 1 : 0; emp.to = kind && still ? 1 : 0;
     const clear = (trying ?? sideClear()) / 100; see.to = still && !emp.to ? clear * 35 / 85 : clear;
     pgTo = page();
     if(first){ cov.x = cov.to; emp.x = emp.to; see.x = see.to; js.x = js.to; pg = [...pgTo]; first = false; }
@@ -98,9 +95,9 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,Y-gl_FragCoord.y)/X;float dp=rb(p,P,26.
   const wake = ()=>{ seen = performance.now(); if(!raf && host && cv){ last = seen; raf = requestAnimationFrame(tick); } };
   function draw(){
     const f = (n, x)=>gl.uniform1f(U[n], x), c = x=>Math.min(1, Math.max(0, x)), L = look;
-    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, innerWidth, innerHeight); gl.uniform2f(U.O, rect.left, rect.top); f('X', cv.width / rect.width); f('Y', cv.height);
+    gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, innerWidth, innerHeight); gl.uniform2f(U.O, rect.left, rect.top); f('px', cv.width / rect.width); f('ph', cv.height); f('X', L?.X || 1); f('Y', L?.Y || 1); f('Z', L?.Z ?? 1);
     gl.uniform2f(U.M, L?.M[0] || 0, L?.M[1] || 0); gl.uniform2f(U.V, L?.V[0] || 0, L?.V[1] || 0); gl.uniform2f(U.N, nx.x, ny.x);
-    f('t', L?.t || 4); f('A', L?.A || 0); f('D', c(D.x)); f('W', L?.W || 0); f('G', Math.max(.72, L?.G ?? 1)); f('cov', c(cov.x)); f('emp', c(emp.x)); f('see', c(see.x)); f('hs', c(hs.x)); f('js', c(js.x));
+    f('t', L?.t || 4); f('A', L?.A || 0); f('D', c(D.x)); f('W', L?.W || 0); f('G', Math.max(.6, L?.G ?? 1)); f('cov', c(cov.x)); f('emp', c(emp.x)); f('see', c(see.x)); f('hs', c(hs.x)); f('js', c(js.x));
     gl.uniform4f(U.P, rect.left, rect.top, rect.width, rect.height);
     for(const [n, o] of [['J', j], ['H', h]]) gl.uniform4f(U[n], o.l.x, o.t.x, Math.max(1, o.r.x - o.l.x), Math.max(1, o.b.x - o.t.x));
     const k = L?.ink || [.02, .05, .04, .11, .478, .337, .059, .29, .282, .549, .941, .753];

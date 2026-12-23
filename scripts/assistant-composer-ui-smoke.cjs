@@ -129,7 +129,7 @@ async function verifyShift(page){
     const decoder=await shiftCameraDecoder();return (await decoder.detect(image))[0]?.rawValue;
   });
   assert.equal(scanned,'4006381333931');
-  await go(4);await field('code').fill('123456');await field('item').fill('Orange');await field('unit').fill('box');await field('factor').fill('12');await act('link').click();
+  await go(4);await field('code').fill('123456');await field('item').evaluate(s=>{ s.value=[...s.options].find(o=>/Orange/.test(o.textContent)).value; s.dispatchEvent(new Event('change',{bubbles:true})); });await field('unit').fill('box');await field('factor').fill('12');await act('link').click();
   await sheet.getByText(await T('Barcode linked.')).waitFor();
   await act('lookup').click();await act('count').waitFor();assert.equal(await field('qty').inputValue(),'12');
   await act('count').click();await sheet.getByText(await T('Physical count saved'),{exact:false}).waitFor();

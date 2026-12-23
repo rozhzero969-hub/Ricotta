@@ -12,7 +12,7 @@ const signSky = (()=>{
   const LANG_CODE = ['en', 'ckb', 'ar'], KEYS = ['x', 'y', 'r', 'g', 'f', 'wx', 'wy', 'ws'];
   let el = null, light = null, word, hello, wordW = 300, phase = '', timers = [], turn = 0, at = 0;
   const now = {}, goal = {}, speed = {};
-  const calm = ()=>!motionOn();
+  const calm = ()=>!canMove();
   const wide = ()=>innerWidth >= 960, rtl = ()=>document.documentElement.dir === 'rtl';
   const later = (f, ms)=>{ timers.push(setTimeout(f, ms)); };
   const stopTimers = ()=>{ timers.forEach(clearTimeout); timers = []; clearInterval(turn); };

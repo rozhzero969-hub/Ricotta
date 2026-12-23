@@ -84,6 +84,7 @@ async function run(){
     await admin.locator('#newsBack').click();
     await admin.locator('#app[data-screen=order]').waitFor();
     await admin.locator('.bottomnav [data-view=admin]').click();
+    await admin.locator('.adl-lists [data-admin-open=app]').click();
     await admin.locator('[data-admin-open=countdown]').click();
     // Simple start: a quick pick shows the end in plain words and turns on the button.
     await admin.locator('[data-news-days="3"]').click();
