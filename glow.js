@@ -148,10 +148,11 @@ void main(){
     dark:  [[.016,.034,.033], G1, G2, G3, [0,0,0], [0,0,0], 0],
     light: [[.016,.034,.033], G1, G2, G3, [.949,.949,.969], [.70,.84,.775], 1],
   };
-  /* No graphics chip (an old computer, some work machines): the light is drawn small, moves only from one
-     page to the next and then rests, so it never takes the time a press needs. */
+  /* No graphics chip (an old computer, some work machines), or only software imitating one: the light behind the
+     pages is a still picture there, a new one for each page, so it never takes the time a press needs. */
   let chip = null;
-  const noChip = ()=>{ if(chip === null){ const g = document.createElement('canvas').getContext('webgl', {failIfMajorPerformanceCaveat:true}); chip = !!g; g?.getExtension('WEBGL_lose_context')?.loseContext(); } return !chip; };
+  const noChip = ()=>{ if(chip === null){ const g = document.createElement('canvas').getContext('webgl', {failIfMajorPerformanceCaveat:true}), i = g?.getExtension('WEBGL_debug_renderer_info');
+    chip = !!g && !/swiftshader|llvmpipe|software|basic render/i.test(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''); g?.getExtension('WEBGL_lose_context')?.loseContext(); } return !chip; };
   /* box: the layer to fill, under the dots. listen: where fingers land. spot: the square the code sits in. */
   function light(FS, box, {listen = box, spot = null, still = false, wide = false, live = null, ink = null, first = 1, top = null, from = 4} = {}){
     const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'qg-canvas';
@@ -188,11 +189,7 @@ void main(){
       // Nobody touching it: half the pictures a second look the same on a light this slow, and cost half.
       const calm = !live && Z >= 1 && vo < .004 && !voTo && a < .02 && !to && k[2] > 3 && s > 7 && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002);
       if(calm && (skip = !skip)) return;
-      if(soft && !live){
-        if(now - last < 120) return;
-        if(s > 1 && Z >= 1 && vo < .004 && !voTo && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002)){ last = now; return; }   // arrived: a still picture
-      }
-      const dt = Math.min(soft ? .15 : .05, (now - last) / 1000); last = now;
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
       if(want) for(let i = 0; i < 19; i++) paint_[i] += (want[i] - paint_[i]) * (1 - Math.exp(-dt * 3.2));
       // From one page's movement to the next. Pressed again half way, it finishes quicker and goes on from there.
       if(Z < 1){ Z = Math.min(1, Z + dt * (next ? 2.6 : 1.05)); if(Z >= 1 && next){ if(next !== Y){ X = Y; Y = next; Z = 0; } next = 0; } }
@@ -206,7 +203,8 @@ void main(){
       pointerup:e=>{ if(e.pointerType !== 'mouse') to = 0; }, pointerleave:()=>{ to = 0; }, pointercancel:()=>{ to = 0; }};
     if(!still) for(const n in on) listen.addEventListener(n, on[n]);
     const ro = new ResizeObserver(fit); ro.observe(box); if(spot) ro.observe(spot); fit();
-    if(!still){ last = ct = performance.now(); raf = requestAnimationFrame(tick); }
+    if(soft && !live){ s = 60; rest(); }
+    else if(!still){ last = ct = performance.now(); raf = requestAnimationFrame(tick); }
     return {look(){ const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); return {t, A:a, W:vo, G:gain, M:m, X, Y, Z:Z * Z * (3 - 2 * Z), E:top ? top() : 0, V:[lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3], ink:paint_}; }, voice(x){ voTo = x > .015 ? x : 0; }, stop(){ alive = false; cancelAnimationFrame(raf); ro.disconnect(); for(const n in on) listen.removeEventListener(n, on[n]);
       // Handing the memory back takes a moment, so it waits until whatever just closed has finished moving.
       setTimeout(()=>{ gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); }, 700); }, replay(){ if(!still) s = 0; }, seek(x){ s = x; }, live:true, canvas:cv, fit, hold(x){ held = x; },
