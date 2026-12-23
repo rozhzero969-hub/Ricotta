@@ -44,6 +44,18 @@ function modalSelectSheetOpen(dialog) {
   return dialog.root.id !== 'forceRoot' && !dialog.overSheet && !!document.querySelector('.sel-sheet:not(.out)');
 }
 
+/* The highest full-screen page open right now, so a question always opens above it. */
+function pageLayerTop() {
+  let top = 0;
+  for (const el of document.body.children) {
+    if (['app', 'modalRoot', 'forceRoot', 'splash', 'toast'].includes(el.id) || el.classList.contains('out') || el.classList.contains('page-sky')) continue;
+    const s = getComputedStyle(el), z = Number(s.zIndex);
+    if (s.position !== 'fixed' || !z || z > 100000 || s.visibility === 'hidden' || s.pointerEvents === 'none') continue;
+    if (el.offsetWidth >= innerWidth * .9 && el.offsetHeight >= innerHeight * .8) top = Math.max(top, z);
+  }
+  return top;
+}
+
 /* A question asked from inside a bottom sheet (Link anyway, Link the sure matches) sits above that
    sheet and keeps the keyboard; the sheet's own keys wait until it is answered. */
 function modalAboveSheet() {
@@ -208,6 +220,10 @@ function createModal(root, html, {role = 'dialog', cancelValue, onCancel} = {}) 
     dialog.overSheet = true;
     overlay.classList.add('over-sheet');
   }
+  // Above whatever fills the screen under it: a phone draft, the camera, a report (2026-12-24: the question
+  // opened under the draft page, so its button seemed dead).
+  const under = pageLayerTop();
+  if(under >= 100) overlay.style.zIndex = under + 1 + (root.id === 'forceRoot' ? 1 : 0);
   dialog.promise = promise;
   // A popup that is still fading makes way for the new one.
   root.querySelectorAll('.modal-overlay.closing[inert]').forEach(old => old.remove());
@@ -227,6 +243,9 @@ function modalSymbol(icon, tone = '') {
 }
 function showConfirm(message, opts = {}) {
   opts = opts || {};
+  // The same question is never asked twice at once, however often its button is tapped.
+  const asked = topModalDialog();
+  if (asked?.question === message && !asked.overlay.classList.contains('closing')) return asked.promise;
   const okLabel = opts.okLabel || t('delete');
   const cancelLabel = opts.cancelLabel || t('cancel');
   const okClass = ['btn-danger', 'btn-primary', 'btn-ghost'].includes(opts.okClass) ? opts.okClass : 'btn-danger';
@@ -241,7 +260,7 @@ function showConfirm(message, opts = {}) {
       ${modalSymbol(opts.icon, opts.tone)}${title}<div class="modal-msg">${message}</div>
       <div class="modal-actions${hero ? ' stacked' : ''}">${hero ? okHtml + cancelHtml : cancelHtml + okHtml}</div>
     </div></div>`, {role: 'alertdialog', cancelValue: false});
-  dialog.overSheet = overSheet;
+  dialog.overSheet = overSheet; dialog.question = message;
   dialog.onCancel = () => dialog.finish(false);
   dialog.box.querySelector('#modalOkBtn').onclick = () => dialog.finish(true);
   const cancel = dialog.box.querySelector('#modalCancelBtn');

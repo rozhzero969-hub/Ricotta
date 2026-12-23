@@ -1,37 +1,28 @@
 /* One camera for the whole app (Rozh, 2026-12-22): order codes, receipts and barcodes share it, so the
-   phone asks for permission once and not at every opening. It also holds the pinch zoom (the camera zooms,
+   phone has one place that turns it on and off. It also holds the pinch zoom (the camera zooms,
    the page stays still), the reader for order codes and the finder that cuts a receipt out of its photo. */
 
 /* ---------- The shared stream ---------- */
-/* An iPhone asks again when a page has had no camera for about a minute. After use the picture is switched
-   off (nothing is seen or kept) but the camera stays reserved for a few minutes, so the next opening does
-   not ask. The phone ends it by itself when Ricotta is closed. */
-const CAM_REST = 4 * 60 * 1000;
-const camOne = {stream:null, timer:0, using:0};
+/* Closing a camera screen turns the camera off at once (Rozh, 2026-12-24: the phone's recording light stayed
+   on). The iPhone may then ask for permission again at the next opening; Allow for the site stops that. */
+const camOne = {stream:null, using:0};
 const camLive = s=>!!s && s.getVideoTracks().some(tr=>tr.readyState === 'live');
 async function camOpen(){
-  clearTimeout(camOne.timer);
   if(!camLive(camOne.stream)){
     if(!navigator.mediaDevices?.getUserMedia) throw new Error('no camera');
     camOne.wait ||= navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:2560}, height:{ideal:1920}}}).finally(()=>{ camOne.wait = null; });
     camOne.stream = await camOne.wait;
   }
-  clearTimeout(camOne.timer);
   camOne.using++;
-  camOne.stream.getVideoTracks().forEach(tr=>{ tr.enabled = true; });
   return camOne.stream;
 }
 /* Done with the camera for now. */
 function camClose(){
   camOne.using = Math.max(0, camOne.using - 1);
   if(camOne.using || !camOne.stream) return;
-  const track = camOne.stream.getVideoTracks()[0];
-  try{ const c = track?.getCapabilities?.() || {}, back = {}; if(c.zoom) back.zoom = Math.max(c.zoom.min, 1); if(c.torch) back.torch = false; if(Object.keys(back).length) track.applyConstraints({advanced:[back]}).catch(()=>{}); }catch{}
-  camOne.stream.getVideoTracks().forEach(tr=>{ tr.enabled = false; });
-  clearTimeout(camOne.timer);
-  camOne.timer = setTimeout(camEnd, CAM_REST);
+  camEnd();
 }
-function camEnd(){ clearTimeout(camOne.timer); camOne.stream?.getTracks().forEach(tr=>tr.stop()); camOne.stream = null; camOne.using = 0; }
+function camEnd(){ camOne.stream?.getTracks().forEach(tr=>tr.stop()); camOne.stream = null; camOne.using = 0; }
 /* Shows the camera in a video element. An iPhone sometimes stays black until it is told to play again. */
 async function camShow(video, stream){
   video.muted = true; video.playsInline = true;

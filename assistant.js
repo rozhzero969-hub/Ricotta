@@ -284,6 +284,8 @@ function ricoOpenDrawer(){
   const paint = ()=>{ if(wrap.isConnected){ list.innerHTML = ricoDrawerRows(); bind(); } };
   bind();
   if(!rico.chats) ricoLoadChats().then(paint);
+  // The page and the light behind it move as one.
+  const slide = v=>{ app.style.transform = v; const sky = document.querySelector('body>.page-sky'); if(sky) sky.style.transform = v; };
   let closed = false;
   const onKey = e=>{ if(e.key === 'Escape' && !document.getElementById('ctxLayer')){ e.preventDefault(); e.stopImmediatePropagation(); close(); } };
   function close(){
@@ -291,7 +293,7 @@ function ricoOpenDrawer(){
     document.removeEventListener('keydown', onKey, true);
     html.classList.remove('rico-drawer-open');
     rico.drawerClose = null;
-    const done = ()=>{ wrap.remove(); document.querySelector('.rd-shade')?.remove(); app.style.transform = ''; html.classList.remove('rico-drawer-on'); };
+    const done = ()=>{ wrap.remove(); document.querySelector('.rd-shade')?.remove(); slide(''); html.classList.remove('rico-drawer-on'); };
     if(matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 360);
   }
   document.addEventListener('keydown', onKey, true);
@@ -313,14 +315,15 @@ function ricoOpenDrawer(){
     const dir = isRtl() ? 1 : -1, dx = (e.clientX - sw.x) * dir, dy = e.clientY - sw.y;
     if(!sw.on){ if(Math.abs(dx) < 10) return; if(Math.abs(dy) > Math.abs(dx) || dx < 0){ sw = null; return; } sw.on = true; html.classList.add('rico-drawer-drag'); }
     sw.dx = Math.max(0, dx);
-    app.style.transform = `translate3d(${-dir * Math.max(0, width() - sw.dx)}px,0,0)`;
+    slide(`translate3d(${-dir * Math.max(0, width() - sw.dx)}px,0,0)`);
   };
   const endSwipe = e=>{
     if(!sw || e.pointerId !== sw.id) return;
     const s = sw; sw = null;
     html.classList.remove('rico-drawer-drag');
     if(!s.on) return;
-    if(s.dx > width() * .3) close(); else app.style.transform = '';
+    slide('');
+    if(s.dx > width() * .3) close();
   };
   rico.drawerSwipe = startSwipe;
   [wrap, shade].forEach(el=>{ el.addEventListener('pointerdown', startSwipe, {passive:true}); });
@@ -609,38 +612,46 @@ async function ricoSetAuto(on){
 }
 /* Rico's settings open only from his own tab: the header on a phone, the sidebar on a computer. */
 function openRicoSettings(){
-  const sw = (attr, on, label, hint)=>`<label class="rico-side-row rico-set-row"><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><input type="checkbox" role="switch" ${attr} ${on ? 'checked' : ''}></label>`;
+  // Redrawn 2026-12-24 (Rozh: the old one was confusing): Rico at the top, how he talks shown as real little
+  // answers, a few plain rows, and his work on receipts and transfers on a page of its own.
+  const ico = (bg, d)=>`<i class="set-ico" style="background:${bg}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></i>`;
+  const sw = (icon, attr, on, label, hint)=>`<label class="rico-side-row rico-set-row">${setIcon(icon)}<span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span><input type="checkbox" role="switch" ${attr} ${on ? 'checked' : ''}></label>`;
   // Filling the order and Rico's button on the Order screen are for whoever has the Order screen (not Ahmad).
-  const order = canOpen('order');
-  const styles = CHOICES.ricoStyle.map(v=>`<label class="rico-style-opt"><input type="radio" name="ricoStyle" value="${v}" ${ricoStyle() === v ? 'checked' : ''}><span>${esc(t('style_' + v))}</span></label>`).join('');
-  const chat = canOpen('assistant');
+  const order = canOpen('order'), chat = canOpen('assistant'), work = isRozha() && canOpen('receipts');
+  const styles = CHOICES.ricoStyle.map(v=>`<label class="rico-style-opt"><input type="radio" name="ricoStyle" value="${v}" ${ricoStyle() === v ? 'checked' : ''}><span><b>${esc(t('style_' + v))}</b><q dir="auto">${esc(t('rsSay')[v])}</q></span></label>`).join('');
   const {el, close} = openKitchenSheet('rico-set-sheet', `
-    <header class="rico-settings-bar"><h1>${esc(t('ricoSettings'))}</h1>
+    <header class="rico-settings-bar"><button type="button" class="icon-btn sheet-x rs2-back" data-set-back hidden aria-label="${esc(t('pfBack'))}" title="${esc(t('pfBack'))}">${ICON_BACK}</button><h1>${esc(t('ricoSettings'))}</h1>
       <button type="button" class="icon-btn sheet-x" data-set-done aria-label="${esc(t('olClose'))}" title="${esc(t('olClose'))}">${ICON_CLOSE_SM}</button></header>
-    <div class="rico-settings-body"><div class="rico-settings-grid">
-      ${chat ? `<div>
-        <div data-set-people>${ricoWhoPicker()}</div>
-        <div class="rico-set-label">${esc(t('styleLabel'))}</div>
-        <div class="rico-set-group rico-style">${styles}</div>
-        <div class="rico-set-group">
-          <button type="button" class="rico-side-row rico-set-row" data-set-memory><span>${esc(t('memoryTitle'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>
-          ${sw('data-set-ai', aiConsented(), t('aiSettingLabel'), t('aiSettingHint'))}
-        </div>
+    <div class="rico-settings-body"><div class="rico-settings-grid" data-set-page="main">
+      <section class="rs2-hero"><span class="rs2-mark" aria-hidden="true">${RICO_MARK}</span><div><b>${esc(t('ricoName'))}</b><p>${esc(t('rsHello')(accountLabel(state.account)))}</p></div></section>
+      ${chat ? `<div class="rico-set-label" id="ricoStyleLabel">${esc(t('styleLabel'))}</div>
+      <div class="rico-style" role="radiogroup" aria-labelledby="ricoStyleLabel">${styles}</div>
+      <div class="rico-set-label">${esc(t('rsHelp'))}</div>
+      <div class="rico-set-group">
+        ${order ? sw('ricoAutoOrder', 'data-set-auto', ricoAutoOrder(), t('ricoAutoOrderLabel'), t('rsAutoShort')) : ''}
+        ${sw('soundRico', 'data-feature="soundRico"', featureOn('soundRico'), t('feat_soundRico'), t('feat_soundRico_hint'))}
+        ${sw('ai', 'data-set-ai', aiConsented(), t('aiSettingLabel'), t('rsAiShort'))}
+        <button type="button" class="rico-side-row rico-set-row" data-set-memory>${ico('#AF52DE', '<path d="M12 5.500a3 3 0 0 0-5.800-1A3.200 3.200 0 0 0 4 9.500a3.400 3.400 0 0 0 .6 5.300A3.200 3.200 0 0 0 9 19a3 3 0 0 0 3-2.500zM12 5.500a3 3 0 0 1 5.800-1A3.200 3.200 0 0 1 20 9.500a3.400 3.400 0 0 1-.6 5.300A3.200 3.200 0 0 1 15 19a3 3 0 0 1-3-2.500z"/>')}<span>${esc(t('memoryTitle'))}<small>${esc(t('rsMemoryShort'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>
+        ${work ? `<button type="button" class="rico-side-row rico-set-row" data-set-work>${setIcon('ricoMac')}<span>${esc(t('rsWork'))}<small>${esc(t('rsWorkShort'))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}
       </div>` : ''}
-      <div>
-        <div class="rico-set-label">${esc(t('snSetGroup'))}</div>
-        <div class="rico-set-group">${renderNotesSetting()}
-          ${chat ? sw('data-feature="soundRico"', featureOn('soundRico'), t('feat_soundRico'), t('feat_soundRico_hint')) : ''}
-        </div>
-        ${chat && order ? `<div class="rico-set-group">
-          ${sw('data-set-auto', ricoAutoOrder(), t('ricoAutoOrderLabel'), t('ricoAutoOrderHint'))}
-        </div>` : ''}
-      </div>
-      <div class="rico-helper-settings"></div>
-    </div></div>`, t('ricoSettings'), {returnFocus:document.activeElement});
+      <div class="rico-set-label">${esc(t('snSetGroup'))}</div>
+      <div class="rico-set-group">${renderNotesSetting()}</div>
+      ${chat ? `<div data-set-people>${ricoWhoPicker()}</div>` : ''}
+    </div>
+    ${work ? '<div class="rico-settings-grid" data-set-page="work" hidden><div class="rico-helper-settings"></div></div>' : ''}</div>`, t('ricoSettings'), {returnFocus:document.activeElement});
   const done = el.querySelector('[data-set-done]');
   done.onclick = ()=>close();
   done.focus({preventScroll:true, focusVisible:false});
+  const page = name=>{
+    const next = el.querySelector(`[data-set-page="${name}"]`), now = el.querySelector('[data-set-page]:not([hidden])'); if(!next || next === now) return;
+    now.hidden = true; next.hidden = false; el.querySelector('.rico-settings-body').scrollTop = 0;
+    el.querySelector('[data-set-back]').hidden = name === 'main';
+    el.querySelector('.rico-settings-bar h1').textContent = t(name === 'main' ? 'ricoSettings' : 'rsWork');
+    if(!reducedMotion()) next.animate([{opacity:0, transform:`translateX(${(name === 'main' ? -26 : 26) * (isRtl() ? -1 : 1)}px)`}, {opacity:1, transform:'none'}], {duration:300, easing:'cubic-bezier(.32,.72,0,1)'});
+  };
+  el._page = page;
+  el.querySelector('[data-set-back]').onclick = ()=>{ page('main'); el.querySelector('[data-set-work]')?.focus({preventScroll:true, focusVisible:false}); };
+  el.querySelector('[data-set-work]')?.addEventListener('click', ()=>{ page('work'); el.querySelector('[data-set-back]').focus({preventScroll:true, focusVisible:false}); });
   attachFeatureSwitches(el);
   refreshRicoHelperSettings();
   if(!chat) return;
@@ -787,7 +798,7 @@ function renderRicoMessage(m, i){
   // A card comes after the words before it, and once it is there it stays.
   const cards = (m.proposals||[]).filter(p=>!pacing || ricoCardsIn.has(p)).map(p=>{ ricoCardsIn.add(p); return renderRicoProposal(p, i); }).join('');
   const picker = m.picker ? renderRicoSupplierPicker(m.picker, i) : '';
-  return `<div class="rico-msg bot${live?' streaming':''}" id="rico-m-${i}">
+  return `<div class="rico-msg bot${live?' streaming':''}${m.held?' held':''}" id="rico-m-${i}">
     ${ricoFace('', 'rico-sm')}
     <div class="rico-col">
       ${stepsHtml}${typing}${body ? `<div class="rico-bubble" dir="auto"><div class="rico-text">${body}</div></div>` : ''}${body && !live && !m.error ? `<div class="rico-response-actions"><button type="button" data-rico-copy="${i}" aria-label="${esc(t('ricoCopyReply'))}" title="${esc(t('ricoCopyReply'))}">${ICON_COPY}</button></div>` : ''}${status}${picker}${cards}${renderRicoReceipt(m, i)}${ricoNext(m, i, live)}${err}
@@ -806,21 +817,21 @@ function ricoThoughts(m){
   if(!Array.isArray(m.log)) return (m.steps || []).map(ricoStatusLabel);
   return m.log.flatMap(x=>x.s ? [ricoStatusLabel(x.s)] : String(x.t || '').split(/\n+/).map(line=>line.replace(/[*#`]+/g, '').replace(/^\s*[-•]\s+/, '').replace(/\s*\u2014\s*/g, ', ').replace(/([a-z])_(?=[a-z])/g, '$1 ').trim()).filter(Boolean));
 }
-/* Under your message: Read, once Rico has it, and Seen, once someone else opened this chat (Rozh, 2026-12-22). */
+/* Under your message: Seen, once Rico has it, and Seen, once someone else opened this chat (Rozh, 2026-12-22). */
 function ricoReadLine(i){
   const m = rico.messages[i], last = rico.messages.findLastIndex(x=>x.role === 'user'), out = [];
   if(i === last && !rico.messages[i + 1]?.picker){
     const reply = rico.messages[i + 1], at = m.readAt || (reply && !reply.streaming && !reply.error ? reply.ts : 0);
-    out.push(at ? t('ricoRead')(dmTime(at)) : reply?.streaming ? t('dmSent') : '');
+    out.push(at ? t('dmSeen') : reply?.streaming ? t('dmSent') : '');
   }
   if(!rico.viewing) for(const s of rico.seen || []){
     const upTo = Math.min(s.count, rico.messages.length);
-    if(rico.messages.slice(0, upTo).findLastIndex(x=>x.role === 'user') === i) out.push(t('ricoSeenBy')(accountLabel(s.by), dmTime(s.at)));
+    if(rico.messages.slice(0, upTo).findLastIndex(x=>x.role === 'user') === i) out.push(t('ricoSeenBy')(accountLabel(s.by)));
   }
   return out.filter(Boolean).join(' · ');
 }
 function ricoPaintReads(){
-  document.querySelectorAll('[data-rico-read]').forEach(el=>{ const line = rico.messages[+el.dataset.ricoRead] ? ricoReadLine(+el.dataset.ricoRead) : ''; if(el.textContent !== line) el.textContent = line; });
+  document.querySelectorAll('[data-rico-read]').forEach(el=>{ const line = rico.messages[+el.dataset.ricoRead] ? ricoReadLine(+el.dataset.ricoRead) : ''; if(el.textContent !== line){ el.textContent = line; if(line !== t('dmSent')){ el.classList.remove('seen-in'); void el.offsetWidth; el.classList.add('seen-in'); } } });
 }
 async function ricoSeenLoad(){
   const id = rico.chatId, account = state.account;
@@ -958,7 +969,12 @@ function openAppPlace(id){
   else if(g.person){ adminFilter.person = g.person; openAdminPage('person'); }
   else if(g.view === 'admin' && state.adminPage) openAdminPage(null);
   if(g.sel) flashPlace(g.sel);
-  if(g.rico){ openRicoSettings(); flashPlace(g.rico, document.querySelector('.rico-set-sheet') || document); }
+  if(g.rico){
+    openRicoSettings();
+    const sheet = document.querySelector('.rico-set-sheet:not(.out)');
+    if(sheet && !sheet.querySelector('[data-set-page="main"]').querySelector(g.rico)) sheet._page('work');   // his work on receipts has its own page
+    flashPlace(g.rico, sheet || document);
+  }
   if(g.run) APP_PLACE_RUN[g.run]?.();
   return true;
 }
@@ -2158,6 +2174,7 @@ function ricoRestoredMessages(raw){
   if(last?.role === 'user') messages.push({role:'assistant',text:'',error:'failed',proposals:[],ts:Number(last.ts)||Date.now()});
   return messages;
 }
+const RICO_SEEN_AFTER = 600;
 async function ricoAsk(text, options = {}){
   if(rico.streaming || !state.account) return;
   const context = ricoContext();
@@ -2187,7 +2204,7 @@ async function ricoAsk(text, options = {}){
   const previousView = state.view;
   const picked = Array.isArray(options.tools) ? options.tools.filter(id=>ricoToolById(id)).slice(0, 6) : [];
   rico.messages.push({...(photo ? {role:'user', text, ts:Date.now(), photo:true, photoThumb:photo.thumb, photoData:photo.data} : {role:'user', text, ts:Date.now()}), ...(picked.length ? {tools:picked} : {})});
-  const bot = {role:'assistant', text:'', proposals:[], steps:[], log:[], streaming:true, statusKey:'thinking', ts:Date.now(), _show:ricoCalm() ? undefined : 0};
+  const bot = {role:'assistant', text:'', proposals:[], steps:[], log:[], streaming:true, held:true, statusKey:'thinking', ts:Date.now(), _show:ricoCalm() ? undefined : 0};
   rico.messages.push(bot);
   ricoSaveSoon();
   rico.streaming = true;
@@ -2208,9 +2225,12 @@ async function ricoAsk(text, options = {}){
     image: photo ? photo.data : undefined,
     tools: picked.length ? picked : undefined,
   };
-  await apiStream('assistant/chat', body, ev=>{
+  // Seen first, then the answer (Rozh, 2026-12-24): Seen comes at least half a second after sending, and nothing
+  // of the answer shows before it. What arrives meanwhile waits here and is shown in order.
+  const asked = rico.messages[idx - 1], waiting = [], sentAt = Date.now();
+  let opening = null, open = false;
+  const show = ev=>{
     if(!ricoContextCurrent(context)) return;
-    if(ev.type !== 'error' && !rico.messages[idx - 1].readAt){ rico.messages[idx - 1].readAt = Date.now(); ricoPaintReads(); }
     if(ev.type === 'text'){ if(!bot.stepsDone) bot.thinkMs = Date.now() - bot.ts; bot.text += ev.text; bot.statusKey = null; bot.stepsDone = true;
       if(bot._show !== undefined && document.hidden) bot._show = bot.text.length;
       if(bot._show === undefined || document.hidden) paint(); else ricoPace(idx, bot); }
@@ -2235,7 +2255,22 @@ async function ricoAsk(text, options = {}){
     else if(ev.type === 'next'){ bot.next = (Array.isArray(ev.items) ? ev.items : []).filter(q=>typeof q === 'string' && q).slice(0, 3); }
     else if(ev.type === 'mood'){ /* older servers: moods are no longer shown */ }
     else if(ev.type === 'error'){ bot.error = ev.code; paint(); }
+  };
+  const letIn = ()=>{ if(open) return; open = true; delete bot.held; bot.ts = Date.now(); if(ricoContextCurrent(context)) paint(); waiting.splice(0).forEach(show); };
+  await apiStream('assistant/chat', body, ev=>{
+    if(open) return show(ev);
+    waiting.push(ev);
+    if(ev.type === 'error') return letIn();
+    opening ||= (async()=>{
+      await new Promise(done=>setTimeout(done, Math.max(0, RICO_SEEN_AFTER - (Date.now() - sentAt))));
+      if(!ricoContextCurrent(context) || controller.signal.aborted) return letIn();
+      asked.readAt = Date.now(); ricoPaintReads();
+      await new Promise(done=>setTimeout(done, 380));
+      letIn();
+    })();
   }, controller.signal);
+  if(opening) await opening;
+  letIn();
   cancelAnimationFrame(frame);
   if(!ricoContextCurrent(context)) return;
   bot.streaming = false; bot.statusKey = null;
@@ -2284,7 +2319,7 @@ function ricoPaintMessage(i){
   }
   ricoStamp(fresh);
   ricoRevealWords(fresh);
-  el.classList.toggle('streaming', fresh.classList.contains('streaming'));
+  el.classList.toggle('streaming', fresh.classList.contains('streaming')); el.classList.toggle('held', !!m.held);
   const old = new Map([...col.children].map(x=>[ricoPartKey(x), x])), added = [], made = [];
   let at = null;   // the part before the one being placed
   for(const part of [...next.children]){

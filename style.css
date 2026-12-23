@@ -161,8 +161,9 @@ html.rtl .lang-menu.up{transform-origin:bottom left}
 .lang-row{width:100%;height:44px;border:0;background:transparent;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:1.0625rem;font-weight:400;text-align:start}
 .lang-row.lang-rtl{font-family:var(--font-rtl)}
 .lang-row.lang-ltr{font-family:var(--font)}
-/* Every name starts at the same edge, whatever its own writing direction. */
-.lang-row span{flex:1;text-align:start;unicode-bidi:isolate}
+/* Every name starts at the same edge, whatever its own writing direction: the menu's own start, not the name's. */
+.lang-row span{flex:1;text-align:left;unicode-bidi:isolate}
+html.rtl .lang-row span{text-align:right}
 .lang-row:active{background:var(--fill)}
 @media(hover:hover){.lang-row:hover{background:var(--fill)}}
 /* The chosen language has a checkmark in front, as in an iPhone menu. */
@@ -730,7 +731,7 @@ html.rico-drawer-on #modalRoot .modal-overlay{z-index:1001}
 .item-sort-handle:active{cursor:grabbing}
 
 /* ---------- Toast: a small glass pill that drops from the top, like the iPhone's own notices ---------- */
-.toast{position:fixed;left:50%;top:calc(10px + var(--safe-top));z-index:500;transform:translate(-50%,-150%);opacity:0;pointer-events:none;max-width:min(440px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;padding:10px 18px 10px 10px;padding-inline:10px 18px;color:var(--ink);font-size:.9375rem;font-weight:500;transition:transform 400ms var(--spring-soft),opacity 200ms ease}
+.toast{position:fixed;left:50%;top:calc(10px + var(--safe-top));z-index:10060;transform:translate(-50%,-150%);opacity:0;pointer-events:none;max-width:min(440px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;padding:10px 18px 10px 10px;padding-inline:10px 18px;color:var(--ink);font-size:.9375rem;font-weight:500;transition:transform 400ms var(--spring-soft),opacity 200ms ease}
 .toast::before{content:'';width:26px;height:26px;border-radius:50%;flex-shrink:0;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
 .toast.show::before{animation:tickIn 380ms var(--spring) 90ms both}
 .toast.error::before{background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E") center/14px no-repeat}
@@ -2619,7 +2620,11 @@ html.app-shell.rico-drawer-on,html.app-shell.rico-drawer-on body{background:var(
 html.app-shell.rico-drawer-on #app{z-index:1;background:var(--bg);overflow:hidden;transition:transform .36s cubic-bezier(.32,.72,0,1),border-radius .36s ease,box-shadow .36s ease}
 html.app-shell.rico-drawer-open #app{transform:translate3d(var(--rd-w,min(84vw,330px)),0,0);border-radius:30px;box-shadow:0 0 0 .5px var(--line-strong),-8px 0 30px rgba(0,0,0,.12)}
 html.app-shell.rtl.rico-drawer-open #app{transform:translate3d(calc(-1 * min(84vw,330px)),0,0)}
-html.rico-drawer-drag #app,html.rico-drawer-drag .rd-panel{transition:none!important}
+/* The moving light behind Rico slides, rounds and is cut off together with the page it belongs to. */
+html.app-shell.rico-drawer-on .page-sky{z-index:1;overflow:hidden;transition:opacity .52s cubic-bezier(.33,0,.2,1),transform .36s cubic-bezier(.32,.72,0,1),border-radius .36s ease}
+html.app-shell.rico-drawer-open .page-sky{transform:translate3d(var(--rd-w,min(84vw,330px)),0,0);border-radius:30px}
+html.app-shell.rtl.rico-drawer-open .page-sky{transform:translate3d(calc(-1 * min(84vw,330px)),0,0)}
+html.rico-drawer-drag :is(#app,.rd-panel,.page-sky){transition:none!important}
 .rd-shade{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0);transition:background-color .36s ease;touch-action:none}
 html.app-shell .rd-shade{position:absolute}
 /* In the browser (no app frame) the drawer lies over the page: its shade goes under it, not over it. */
@@ -5510,7 +5515,7 @@ html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}
 .pf-back{border-radius:999px}
 .pf-empty{color:var(--ink-soft)}
 .account-btn.has-dm::after{content:'';position:absolute;top:1px;inset-inline-end:1px;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
-.dm-sheet .sel-panel{display:flex!important;flex-direction:column;height:min(80dvh,640px)}
+.dm-sheet .sel-panel{display:flex!important;flex-direction:column}
 .dm-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .dm-head .team-av{width:34px;height:34px;font-size:.9rem}
 .dm-head b{font-weight:600}
@@ -5526,7 +5531,6 @@ html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}
 .dm-compose textarea{flex:1;resize:none;border:0;border-radius:20px;background:var(--fill);color:var(--ink);font:16px/1.35 inherit;font-family:inherit;padding:10px 14px;max-height:140px}
 .dm-send{width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;flex:none;cursor:pointer;transition:opacity .15s}
 .dm-send:disabled{cursor:default}
-@media (prefers-reduced-motion:no-preference){.dm-msg{animation:dmIn .2s ease-out}@keyframes dmIn{from{opacity:0;transform:translateY(6px)}}}
 /* Top bar, option D (Rozh, 2026-12-15): one glass bar with the rate and its 7-day line, the streak,
    Ask and the photo, split by thin lines. No label rows, no coloured boxes. */
 .tb-one .topbar-actions{margin-inline-start:auto;gap:0;height:48px;padding:0 5px 0 6px;flex:0 1 auto;min-width:0;
@@ -5877,9 +5881,6 @@ html #app .rico-page.temp .q-mark::before,html #app .rico-page.temp .g-hero::bef
 .rico-settings-bar button{font:600 1rem var(--font);border:0;background:transparent;color:var(--accent);min-height:44px;cursor:pointer}
 .rico-settings-body{overflow:auto;overscroll-behavior:contain;flex:1;padding:24px max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .rico-settings-grid{display:grid;grid-template-columns:minmax(0,1fr);max-width:640px;margin:auto;gap:8px 24px}
-@media(min-width:840px){
-  .rico-settings-grid:has([data-set-people]){grid-template-columns:repeat(2,minmax(0,1fr));max-width:960px}
-}
 .rico-helper-settings{grid-column:1/-1}
 .rico-helper-settings:empty{display:none}
 .rico-set-group .sn-set-row{margin:0;padding:14px 16px;gap:14px}
@@ -6410,7 +6411,11 @@ html.mac-shell.see-through #app .rr-edit.rr-form2 .rr-sum{background:var(--card-
 .sel-pop-opt.on,.sel-pop-opt.on.kb{font-weight:500;color:var(--ink);background:none}
 .sel-pop-opt.kb,.sel-pop-opt.on.kb{background:var(--fill)}
 @media (hover:hover){.sel-pop-opt:hover,.sel-pop-opt.on:hover{background:var(--fill)}}
-@media (pointer:coarse){.sel-pop-opt,.sel-pop-opt+.sel-pop-opt{min-height:42px;font-size:1rem}}
+@media (pointer:coarse){.sel-pop{padding:6px;border-radius:18px}.sel-pop-opt,.sel-pop-opt+.sel-pop-opt{min-height:46px;border-radius:12px;font-size:1.0625rem;gap:8px}}
+.sel-pop-opt[hidden]{display:none}
+.sel-pop-search{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;height:40px;margin-bottom:4px;padding:0 12px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 100px var(--fill);color:var(--ink-faint)}
+.sel-pop-search svg{flex:none;width:16px;height:16px}
+.sel-pop-search input{flex:1;min-width:0;border:0;padding:0;background:none;color:var(--ink);font:400 1rem/1.2 var(--font);outline:none}
 
 /* ---------- History cards (Receipts, Transfers), 2026-12-16 ---------- */
 .hist-card.hx{padding:18px 20px 14px;border-radius:var(--r-card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px var(--line)}
@@ -8414,7 +8419,7 @@ html .ck2.ck-over .ck-grid{display:none}
 @media (prefers-reduced-motion:reduce){.ck-bar i,.ck-tick::before,.ck-tick path{transition:none}}
 
 /* Messages fill the screen; the time and Seen sit below the bubbles (Rozh, 2026-12-22) */
-html .dm-sheet .sel-panel{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100dvh!important;max-height:none!important;margin:0!important;border-radius:0!important;transform:none!important;background:var(--surface)!important;
+html .dm-sheet .sel-panel{position:fixed!important;inset:var(--dm-top,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--dm-h,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important;transform:none!important;background:var(--surface)!important;
   padding:calc(12px + var(--safe-top,0px)) max(16px,calc((100vw - 760px)/2)) calc(14px + var(--safe-bottom,0px))!important;animation:dmIn .34s cubic-bezier(.22,.9,.25,1) both!important}
 html.mac-shell:not(.mac-full-screen) .dm-sheet .sel-panel{padding-top:44px!important}
 html .dm-sheet.out .sel-panel{animation:dmOut .2s ease-in both!important}
@@ -8428,12 +8433,39 @@ html .dm-sheet.out .sel-panel{animation:dmOut .2s ease-in both!important}
 .dm-msg.joined{margin-bottom:-4px}
 .dm-under{align-self:flex-start;margin:-3px 12px 4px;font-size:.75rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .dm-under.mine{align-self:flex-end}
-.dm-msg.pending{animation:ricoPart .28s cubic-bezier(.2,.8,.2,1)}
+html .dm-sheet .sel-panel.keys{padding-bottom:10px!important}
+.dm-msg.new{animation:ricoPart .28s cubic-bezier(.2,.8,.2,1)}
+/* Seen comes with a small, soft growth (Rozh, 2026-12-24): in messages and under a message to Rico. */
+.seen-in{transform-origin:100% 50%;animation:seenIn .42s cubic-bezier(.22,1,.36,1) both}[dir=rtl] .seen-in{transform-origin:0 50%}
+@keyframes seenIn{from{opacity:0;transform:scale(.7)}}
+.rico-msg.held{display:none}
+.dm-compose{align-items:flex-end;gap:8px;position:relative}
+.dm-compose textarea{min-width:0;min-height:44px;border-radius:22px;padding:11px 16px;line-height:22px}
+.dm-tool{width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fill);color:var(--ink);cursor:pointer;touch-action:manipulation;transition:background-color .15s}
+@media(hover:hover){.dm-tool:hover{background:var(--fill-strong,var(--line-strong))}}
+.dm-tool svg{width:20px;height:20px}
+html .dm-compose .dm-send,html .dm-rec .dm-send{width:44px;height:44px}
+.dm-compose:not(.writing):has(.dm-mic)>.dm-send,.dm-compose.writing>.dm-mic{display:none}
+.dm-compose.recording>:not(.dm-rec){visibility:hidden}
+.dm-rec{position:absolute;inset:0;display:flex;align-items:flex-end;gap:10px;padding-top:10px;animation:rvIn .22s cubic-bezier(.2,.8,.2,1)}
+.dm-rec>:is(.dm-rec-dot,time,canvas){align-self:center}
+.dm-rec-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#FF3B30;opacity:.35}.dm-rec.live .dm-rec-dot{animation:dmDot 1.4s ease-in-out infinite}
+@keyframes dmDot{50%{opacity:1}}
+.dm-rec time{min-width:2.4em;font-variant-numeric:tabular-nums;color:var(--ink)}.dm-rec canvas{flex:1;min-width:0;height:28px;color:#1F7A56}html.dark .dm-rec canvas{color:#5CC99B}
+.dm-msg.has-photo{padding:4px;border-radius:20px}.dm-msg.has-photo p{padding:6px 8px 4px}
+.dm-photo{display:block;max-width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--fill);cursor:zoom-in}
+.dm-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.dm-voice{display:flex;align-items:center;gap:10px;min-width:210px;padding:2px 0}
+.dm-play{position:relative;width:36px;height:36px;flex:none;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--surface);cursor:pointer}.dm-play::after{content:"";position:absolute;inset:-4px}
+.dm-msg.mine .dm-play{background:#fff;color:#1B5A40}
+.dm-bars{flex:1;height:26px;display:flex;align-items:center;justify-content:space-between;gap:1.5px}
+.dm-bars i{flex:1 1 0;max-width:3px;border-radius:2px;background:currentColor;opacity:.38}.dm-bars i.on{opacity:1}
+.dm-voice time{flex:none;min-width:2.3em;text-align:end;font-size:.8125rem;font-variant-numeric:tabular-nums}
 .rico-msg.me{flex-wrap:wrap}
 .rico-read{flex:0 0 100%;margin-top:-4px;padding-inline-end:8px;text-align:end;font-size:.75rem;color:var(--ink-soft)}
 .rico-read:empty{display:none}
 .rico-msg.me:has(.rico-photo,.rico-photo-tag,.rico-msg-tools) .rico-read{flex:none}
-@media (prefers-reduced-motion:reduce){html .dm-sheet .sel-panel,html .dm-sheet.out .sel-panel,.dm-msg.pending{animation:none!important}}
+@media (prefers-reduced-motion:reduce){html .dm-sheet .sel-panel,html .dm-sheet.out .sel-panel,.dm-msg.new,.seen-in,.dm-rec-dot,.dm-rec{animation:none!important}}
 
 /* Manage: Items, Suppliers and Units share one head and one card (Rozh, 2026-12-22) */
 html .manage-sub{min-height:44px;margin:0 0 14px;gap:12px}
@@ -9339,3 +9371,28 @@ html .toast{width:max-content;max-width:min(440px,calc(100vw - 24px))}
 .demo-motion .demo-glow b{position:relative;font-size:.8125rem;font-weight:600}
 .demo-motion .demo-glow.on::before{content:"";position:absolute;inset:-30%;background:radial-gradient(45% 40% at 60% 30%,rgba(38,166,109,.55),transparent 70%),radial-gradient(40% 40% at 25% 45%,rgba(94,200,150,.4),transparent 70%)}
 .demo-motion .demo-glow.on span{position:relative}
+/* A list opened over a sheet is a solid card: glass on glass let the words under it show through (2026-12-24). */
+html .sel-pop.on-sheet{background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}html.dark .sel-pop.on-sheet{background:#26262A!important}
+/* ---------- Rico's settings (2026-12-24): Rico, how he talks, a few plain rows, his work on its own page ---------- */
+.rico-settings-grid{max-width:600px;gap:0}.rico-settings-grid[hidden]{display:none}
+.rico-settings-bar{padding-inline:max(16px,calc((100% - 600px)/2))}.rico-settings-bar h1{flex:1;min-width:0}
+.rs2-back[hidden]{display:none}html.rtl .rs2-back svg{transform:scaleX(-1)}
+.rs2-hero{display:flex;align-items:center;gap:16px;padding:20px;margin-bottom:24px;border-radius:24px;color:#fff;background:radial-gradient(120% 160% at 100% 0,#2F7A55 0,transparent 60%),linear-gradient(135deg,#1C4A3A,#0E2A21)}
+.rs2-mark{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.12)}.rs2-mark svg{width:30px;height:30px}
+.rs2-mark svg path{fill:#fff}
+.rs2-hero div{min-width:0}.rs2-hero b{font-size:1.25rem;font-weight:700}.rs2-hero p{margin:2px 0 0;font-size:.9375rem;line-height:1.4;color:rgba(255,255,255,.82)}
+.rico-set-sheet .rico-set-label{margin:0 16px 8px}
+.rico-set-sheet .rico-set-group{margin-bottom:24px;border-radius:20px}
+.rico-set-group>.rico-set-row{gap:12px;min-height:60px;text-align:start}.rico-set-row>.set-ico{flex:none}.rico-set-row>span{flex:1;min-width:0}
+.rico-set-group>.rico-set-row+.rico-set-row{border-top:0;position:relative}
+.rico-set-group>.rico-set-row+.rico-set-row::before{content:"";position:absolute;top:0;inset-inline:58px 0;border-top:.5px solid var(--line)}
+.rico-style{display:grid;gap:10px;margin-bottom:24px}
+.rico-style .rico-style-opt{align-items:flex-start;justify-content:flex-start;gap:14px;padding:14px 16px;border-radius:20px;border:0;background:var(--surface);box-shadow:inset 0 0 0 0 var(--accent-strong);transition:box-shadow .2s,background-color .2s}
+.rico-style .rico-style-opt:has(input:checked){box-shadow:inset 0 0 0 2px var(--accent-strong)}
+.rico-style-opt>span{flex:1;min-width:0;display:grid;gap:8px;justify-items:start}.rico-style-opt b{font-weight:600}
+.rico-style-opt q{quotes:none;max-width:100%;padding:9px 14px;border-radius:18px;border-start-start-radius:6px;background:var(--fill);font-size:.9375rem;line-height:1.4;color:var(--ink)}
+.rico-style-opt input{flex:none;order:2;width:22px;height:22px;margin-top:0}.rico-style-opt input:checked{box-shadow:inset 0 0 0 7px var(--accent-strong)}
+.rico-style-opt:focus-within:has(:focus-visible){outline:2px solid var(--accent-strong);outline-offset:3px}.rico-style-opt input:focus-visible{outline:0}
+.rico-set-sheet .rico-side-row input[type=checkbox]:checked{background:var(--accent-strong)}
+/* Rico's star is narrower than the other icons of More: centred on the same line as they are (2026-12-24). */
+@media(max-width:959px){html .nav-more .navbtn>.rico-bot{width:22px!important;height:22px!important;flex:none;margin:0!important}}

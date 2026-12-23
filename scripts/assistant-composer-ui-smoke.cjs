@@ -228,6 +228,12 @@ async function run(){
       await settings.locator('[data-sn-mode="show"]').click();
       assert.equal(await settings.locator('[data-feature="soundRico"]').count(),1);
       assert(await settings.locator('[data-set-ai]').evaluate(el=>el.parentElement.offsetWidth===el.parentElement.parentElement.clientWidth));
+      // His work on receipts and transfers has a page of its own, and Back returns.
+      assert.equal(await settings.locator('#rrStop').isVisible(),false);
+      await settings.locator('[data-set-work]').click();
+      assert.equal(await settings.locator('#rrStop').isVisible(),true);
+      await settings.locator('[data-set-back]').click();
+      assert.equal(await settings.locator('[data-set-ai]').isVisible(),true);
       if(!phone){
         const row = settings.locator('label:has([data-set-ai])');
         await row.hover({position:{x:2,y:24},timeout:3000});

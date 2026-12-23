@@ -1194,7 +1194,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/voice"){keys.push(`account:${s.account}:voice`);limits.push(15);}
     if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "assistant/voice" || path === "transfers/read-page" || path === "transfers/pages" || /^transfers\/pages\/[0-9a-f-]{36}$/.test(path) || path === "receipt-papers" || path === "kitchen-log" || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "assistant/voice" || path === "transfers/read-page" || path === "transfers/pages" || /^transfers\/pages\/[0-9a-f-]{36}$/.test(path) || path === "receipt-papers" || path === "kitchen-log" || /^messages\/(rozha|yunis|ahmad)$/.test(path) || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 

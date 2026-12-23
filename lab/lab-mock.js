@@ -530,6 +530,21 @@
     // Profiles (2026-12-11)
     const labPeople = ()=>Object.fromEntries(['rozha', 'yunis', 'ahmad'].map(a=>[a, {name:db.profiles?.[a]?.name || null, photoV:db.profiles?.[a]?.v || 0}]));
     if(method === 'GET' && path === 'people') return json(labPeople());
+    // Messages: kept in this tab; the other person sees yours after a moment.
+    if(path === 'messages' || path.startsWith('messages/')){
+      const all = window.__labDm ||= [['yunis','rozha','Is the mozzarella here yet?',9],['rozha','yunis','Yes, 12 kg. It is in Main Storage.',8],['yunis','rozha','Thanks. I will take 4 to Pizza.',7]].map(([from,to,text,m],i)=>({id:'m'+i,from,to,text,at:new Date(Date.now()-m*6e5).toISOString(),read:true}));
+      if(path === 'messages') return json({unread:{}});
+      const other = path.split('/')[1];
+      if(method === 'PUT') return ok();
+      if(method === 'POST'){
+        const one = {id:'m'+Date.now()+all.length, from:account, to:other, text:body.text || '', at:new Date().toISOString(), read:false};
+        if(body.photo) one.media = {kind:'photo', w:body.w, h:body.h, url:'data:image/jpeg;base64,'+body.photo};
+        if(body.voice) one.media = {kind:'voice', ms:body.ms, wave:body.wave, url:'data:audio/mp4;base64,'+body.voice};
+        all.push(one); setTimeout(()=>{ one.read = true; if(typeof dmRefresh === 'function' && dm.open === other) dmRefresh(other); }, 1500);
+        return json({message:{...one}});
+      }
+      return json({messages:all.filter(m=>(m.from === account && m.to === other) || (m.from === other && m.to === account)).map(m=>({...m})), more:false});
+    }
     if(method === 'GET' && /^people\/(rozha|yunis|ahmad)\/photo$/.test(path)){ const p = db.profiles?.[path.split('/')[1]]; return json({photo:p?.photo || null, v:p?.v || 0}); }
     if(method === 'PUT' && path === 'me/profile'){ db.profiles ||= {}; const p = db.profiles[account] ||= {v:0}; if('name' in body) p.name = body.name || null; if('photo' in body){ p.photo = body.photo; p.v = (p.v || 0) + 1; } save(); return json(labPeople()[account]); }
     if(method === 'PUT' && path === 'me/pin'){ if(body.currentPin !== '111222') return json({error:'wrong_pin'}, 403); if(/^(\d)\1{5}$|^123456$/.test(body.newPin)) return json({error:'weak_pin'}, 400); return ok(); }

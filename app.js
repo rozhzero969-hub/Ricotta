@@ -2232,7 +2232,7 @@ function enhanceSelects(root = document){
     // A second tap on the box while its menu is open closes the menu (2026-12-08), it never opens it again.
     btn.onclick = ()=>{
       if(btn.getAttribute('aria-expanded') === 'true'){ document.querySelector('.sel-pop')?._close?.(); closeSelSheet(); btn.setAttribute('aria-expanded', 'false'); return; }
-      sel.hasAttribute('data-inline') || !isPhoneLayout() ? openSelPop(sel) : openSelSheet(sel);
+      sel.hasAttribute('data-inline') || !isPhoneLayout() || btn.closest('.sel-sheet') ? openSelPop(sel) : openSelSheet(sel);
     };
     sel.addEventListener('change', ()=>selSync(sel));
     new MutationObserver(()=>selSync(sel)).observe(sel, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled']});
@@ -2272,13 +2272,15 @@ function listHighlight(list, rows, keys){
 /* A small menu that opens right under its box (units on receipt and transfer lines): the choices with a
    check by the chosen one. Arrow keys and Enter work, Escape or a click outside closes it. */
 function openSelPop(sel, {followAnchor=false} = {}){
-  closeSelSheet();
-  document.querySelector('.sel-pop')?.remove();
   const btn = sel._selBtn;
+  closeSelSheet(btn);
+  document.querySelector('.sel-pop')?._close?.();
   const opts = [...sel.options].filter(o=>!o.hidden).map(o=>({value:o.value, label:o.textContent, on:o.selected}));
   const pop = document.createElement('div');
-  pop.className = 'sel-pop'; pop.setAttribute('role', 'listbox');
-  pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span class="sel-pop-tick" aria-hidden="true">${o.on ? ICON_CHECK : ''}</span><span dir="auto">${esc(o.label)}</span></button>`).join('');
+  pop.className = 'sel-pop' + (btn.closest('.sel-sheet,.modal-overlay') ? ' on-sheet' : ''); pop.setAttribute('role', 'listbox');
+  // A long list can be searched, like the supplier list.
+  const long = opts.length > 12;
+  pop.innerHTML = (long ? `<label class="sel-pop-search">${ICON_SEARCH}<input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="${esc(t('selSearch'))}" aria-label="${esc(t('selSearch'))}"></label>` : '') + opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span class="sel-pop-tick" aria-hidden="true">${o.on ? ICON_CHECK : ''}</span><span dir="auto">${esc(o.label)}</span></button>`).join('');
   document.body.appendChild(pop);
   const position = () => {
     // Wide enough for the longest option on one line (a chosen "App and Telegram" never wraps).
@@ -2295,35 +2297,44 @@ function openSelPop(sel, {followAnchor=false} = {}){
   };
   position();
   btn.setAttribute('aria-expanded', 'true');
-  const items = [...pop.querySelectorAll('.sel-pop-opt')];
+  let items = [...pop.querySelectorAll('.sel-pop-opt')];
+  const all = items;
   let at = Math.max(0, items.findIndex(b=>b.classList.contains('on')));
-  const mark = ()=>items.forEach((b, i)=>b.classList.toggle('kb', i === at));
+  const mark = ()=>all.forEach(b=>b.classList.toggle('kb', b === items[at]));
   const close = (focusBtn = true)=>{ pop.remove(); btn.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', outside, true); removeEventListener('keydown', keys, true); removeEventListener('scroll', gone, true); if(focusBtn) btn.focus({preventScroll:true}); };
   // Always tells the form (even the same unit), which then goes back to the amount: Enter goes on from there.
-  const choose = v=>{ close(false); sel.value = v; sel.dispatchEvent(new Event('change', {bubbles:true})); };
+  const choose = v=>{ close(false); sel.value = v; for(const kind of ['input', 'change']) sel.dispatchEvent(new Event(kind, {bubbles:true})); };
   const outside = e=>{ if(!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false); };
   const gone = e=>{
     if(pop.contains(e.target)) return;
-    if(followAnchor && btn.isConnected) position(); else close(false);
+    if((followAnchor || pop.contains(document.activeElement)) && btn.isConnected) position(); else close(false);
   };
   const keys = e=>{
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
     // Tab (and the arrows) go through the choices, round and round; Enter picks one.
     // The unit-menu key (Tab unless changed) and the arrows go through the choices; Enter (or the next-item key) picks.
     else if(e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab' || (typeof rrKeyOf === 'function' && rrCombo_(e) === rrKeyOf('unit_menu'))){ e.preventDefault(); e.stopPropagation(); at = (at + (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? items.length - 1 : 1)) % items.length; mark(); }
-    else if(e.key === 'Enter' || e.key === ' ' || (typeof rrKeyOf === 'function' && rrCombo_(e) === rrKeyOf('next'))){ e.preventDefault(); e.stopPropagation(); choose(items[at].dataset.v); }
+    else if(e.key === ' ' && e.target.matches?.('input')) return;   // a space in the search
+    else if(e.key === 'Enter' || e.key === ' ' || (typeof rrKeyOf === 'function' && rrCombo_(e) === rrKeyOf('next'))){ e.preventDefault(); e.stopPropagation(); if(items[at]) choose(items[at].dataset.v); }
   };
   items.forEach((b, i)=>{
     b.onclick = ()=>choose(b.dataset.v);
     // The mouse moves the same highlight as the keys (a Mac menu has one highlighted row).
-    b.onpointermove = e=>{ if(e.pointerType === 'mouse' && at !== i){ at = i; mark(); } };
+    b.onpointermove = e=>{ if(e.pointerType === 'mouse' && items[at] !== b){ at = items.indexOf(b); mark(); } };
   });
+  pop.querySelector('.sel-pop-search input')?.addEventListener('input', e=>{
+    const q = e.target.value.trim(), hits = q ? new Set(globalThis.RicottaSearch.rank(opts, q, o=>o.label).map(o=>opts.indexOf(o))) : null;
+    all.forEach((b, i)=>{ b.hidden = !!hits && !hits.has(i); });
+    items = all.filter(b=>!b.hidden); at = 0; mark();
+  });
+  if(long && !matchMedia('(pointer: coarse)').matches) pop.querySelector('input').focus({preventScroll:true});
   pop._close = ()=>close(false);
   addEventListener('pointerdown', outside, true); addEventListener('keydown', keys, true); addEventListener('scroll', gone, true);
   mark();
 }
 let activeSelSheet = null;
-function closeSelSheet(){ activeSelSheet?.(); }
+/* from: what was pressed. A list or number pad opened by a box inside a sheet leaves that sheet open. */
+function closeSelSheet(from = null){ if(!from?.closest?.('.sel-sheet')) activeSelSheet?.(); }
 function openSelSheet(sel){
   closeSelSheet();
   document.activeElement?.blur?.();   // close the keyboard first, so the sheet has the screen
@@ -2337,6 +2348,7 @@ function openSelSheet(sel){
     <div class="sel-grab"></div><div class="sel-title">${esc(selTitle(sel))}</div>
     ${long ? `<div class="search-wrap sel-search">${ICON_SEARCH}<input class="search-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="${esc(t('selSearch'))}"></div>` : ''}
     <div class="sel-list" role="listbox"></div></div>`;
+  const under = pageLayerTop(); if(under >= 300) wrap.style.zIndex = under + 1;   // above a phone draft or the camera
   document.body.appendChild(wrap);
   const list = wrap.querySelector('.sel-list');
   const paint = q=>{
@@ -2421,7 +2433,7 @@ function padVisible(input){
 function padOpen(input){
   if(padState?.input === input) return;
   padState?.input?.classList.remove('pad-on');
-  closeSelSheet();
+  closeSelSheet(input);
   document.activeElement?.blur?.();
   if(!padState){
     const el = document.createElement('div');

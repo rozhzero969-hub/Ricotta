@@ -2906,21 +2906,21 @@ Object.assign(T.ar, {pfDrag:'اسحب لتحريك الصورة. استخدم إ
 Object.assign(T.en, {
   pfRicoRole:'Kitchen assistant', pfYou:'(you)', pfMessage:'Message', pfBack:'Back',
   pfRicoReceipt:who=>who ? 'Saved a receipt for '+who : 'Saved a receipt', pfRicoTransfer:who=>who ? 'Moved a transfer for '+who : 'Moved a transfer',
-  dmEarlier:'Show earlier messages', dmEmpty:who=>'No messages yet. Say hi to '+who+'.', dmWrite:who=>'Message '+who, dmSend:'Send', dmSeen:'Seen', dmSent:'Sent', dmSeenAt:at=>'Seen '+at, ricoRead:at=>'Read '+at, ricoSeenBy:(who,at)=>'Seen by '+who+' '+at,
+  dmEarlier:'Show earlier messages', dmEmpty:who=>'No messages yet. Say hi to '+who+'.', dmWrite:who=>'Message '+who, dmSend:'Send', dmSeen:'Seen', dmSent:'Sent', ricoSeenBy:who=>'Seen by '+who,
   ckOne:'One item at a time', ckProgress:'Checked so far', ckTick:'Mark as right', ckRight:'Right, next', ckBack:'Back', ckPaper:'Total on the paper', ckMatch:'It matches',
   ckOver:n=>n+' too much.', ckShort:n=>n+' missing.', ckZeroExtra:x=>x+' may have a zero too many.', ckZeroShort:x=>x+' may be missing a zero.', ckWhole:x=>x+' is exactly this much. Is it on the paper?', ckLook:'Look at the lines not ticked yet.',
 });
 Object.assign(T.ku, {
   pfRicoRole:'یاریدەدەری چێشتخانە', pfYou:'(تۆ)', pfMessage:'نامە', pfBack:'گەڕانەوە',
   pfRicoReceipt:who=>who ? 'پسوولەیەکی بۆ '+who+' پاشەکەوت کرد' : 'پسوولەیەکی پاشەکەوت کرد', pfRicoTransfer:who=>who ? 'گواستنەوەیەکی بۆ '+who+' جێبەجێ کرد' : 'گواستنەوەیەکی جێبەجێ کرد',
-  dmEarlier:'نامە کۆنترەکان پیشان بدە', dmEmpty:who=>'هێشتا هیچ نامەیەک نییە. سڵاو لە '+who+' بکە.', dmWrite:who=>'نامە بۆ '+who, dmSend:'ناردن', dmSeen:'بینرا', dmSent:'نێردرا', dmSeenAt:at=>'بینرا '+at, ricoRead:at=>'خوێندرایەوە '+at, ricoSeenBy:(who,at)=>who+' بینی '+at,
+  dmEarlier:'نامە کۆنترەکان پیشان بدە', dmEmpty:who=>'هێشتا هیچ نامەیەک نییە. سڵاو لە '+who+' بکە.', dmWrite:who=>'نامە بۆ '+who, dmSend:'ناردن', dmSeen:'بینرا', dmSent:'نێردرا', ricoSeenBy:who=>who+' بینی',
   ckOne:'یەک کاڵا لە هەر جارێک', ckProgress:'ئەوەی تا ئێستا پشکنراوە', ckTick:'وەک دروست نیشانی بکە', ckRight:'دروستە، دواتر', ckBack:'گەڕانەوە', ckPaper:'کۆی سەر کاغەزەکە', ckMatch:'یەکسانە',
   ckOver:n=>n+' زیاترە.', ckShort:n=>n+' کەمترە.', ckZeroExtra:x=>'لەوانەیە '+x+' سفرێکی زیادەی هەبێت.', ckZeroShort:x=>'لەوانەیە '+x+' سفرێکی کەم بێت.', ckWhole:x=>x+' ڕێک ئەوەندەیە. لەسەر کاغەزەکە هەیە؟', ckLook:'سەیری ئەو دێڕانە بکە کە هێشتا نیشان نەکراون.',
 });
 Object.assign(T.ar, {
   pfRicoRole:'مساعد المطبخ', pfYou:'(أنت)', pfMessage:'رسالة', pfBack:'رجوع',
   pfRicoReceipt:who=>who ? 'حفظ إيصالًا لـ'+who : 'حفظ إيصالًا', pfRicoTransfer:who=>who ? 'نفّذ تحويلًا لـ'+who : 'نفّذ تحويلًا',
-  dmEarlier:'عرض الرسائل الأقدم', dmEmpty:who=>'لا رسائل بعد. سلّم على '+who+'.', dmWrite:who=>'رسالة إلى '+who, dmSend:'إرسال', dmSeen:'تمت المشاهدة', dmSent:'أُرسلت', dmSeenAt:at=>'تمت المشاهدة '+at, ricoRead:at=>'قُرئت '+at, ricoSeenBy:(who,at)=>'شاهدها '+who+' '+at,
+  dmEarlier:'عرض الرسائل الأقدم', dmEmpty:who=>'لا رسائل بعد. سلّم على '+who+'.', dmWrite:who=>'رسالة إلى '+who, dmSend:'إرسال', dmSeen:'تمت المشاهدة', dmSent:'أُرسلت', ricoSeenBy:who=>'شاهدها '+who,
   ckOne:'صنف واحد في كل مرة', ckProgress:'ما تم فحصه حتى الآن', ckTick:'تحديد كصحيح', ckRight:'صحيح، التالي', ckBack:'رجوع', ckPaper:'المجموع على الورقة', ckMatch:'المجموع مطابق',
   ckOver:n=>n+' زيادة.', ckShort:n=>n+' ناقص.', ckZeroExtra:x=>'قد يكون في '+x+' صفر زائد.', ckZeroShort:x=>'قد ينقص '+x+' صفر.', ckWhole:x=>x+' يساوي هذا المبلغ تمامًا. هل هو على الورقة؟', ckLook:'راجع الأسطر التي لم تُحدَّد بعد.',
 });
@@ -3360,3 +3360,11 @@ Object.assign(T.ar, {accAll:'كل شيء', accSome:(n, all)=>n+' من '+all+' م
 Object.assign(T.en.ricoStatus, {order_levels:'Reading the order levels…', supplier_watch:'Comparing prices and suppliers…'});
 Object.assign(T.ku.ricoStatus, {order_levels:'ئاستەکانی داواکاری دەخوێنێتەوە…', supplier_watch:'نرخ و دابینکەران بەراورد دەکات…'});
 Object.assign(T.ar.ricoStatus, {order_levels:'يقرأ مستويات الطلب…', supplier_watch:'يقارن الأسعار والموردين…'});
+/* Photos and voice messages between people (2026-12-24) */
+Object.assign(T.en, {dmPhotoAdd:'Send a photo', dmPhoto:'Photo', dmPhotoOpen:'Open the photo', dmVoice:'Voice message', dmVoiceStart:'Record a voice message', dmVoicePlay:'Play', dmVoicePause:'Pause', dmVoiceSend:'Send the voice message', dmTooBig:'That photo could not be sent. Try another one.', dmVoiceFailed:'The recording did not work. Try again.', dmNoSound:'The voice message could not be played. Try again.'});
+Object.assign(T.ku, {dmPhotoAdd:'وێنەیەک بنێرە', dmPhoto:'وێنە', dmPhotoOpen:'وێنەکە بکەرەوە', dmVoice:'نامەی دەنگی', dmVoiceStart:'نامەیەکی دەنگی تۆمار بکە', dmVoicePlay:'لێدان', dmVoicePause:'وەستاندن', dmVoiceSend:'نامە دەنگییەکە بنێرە', dmTooBig:'ئەو وێنەیە نەنێردرا. یەکێکی تر تاقی بکەرەوە.', dmVoiceFailed:'تۆمارکردنەکە سەرکەوتوو نەبوو. دووبارە هەوڵ بدەوە.', dmNoSound:'نامە دەنگییەکە لێ نەدرا. دووبارە هەوڵ بدەوە.'});
+Object.assign(T.ar, {dmPhotoAdd:'إرسال صورة', dmPhoto:'صورة', dmPhotoOpen:'فتح الصورة', dmVoice:'رسالة صوتية', dmVoiceStart:'تسجيل رسالة صوتية', dmVoicePlay:'تشغيل', dmVoicePause:'إيقاف مؤقت', dmVoiceSend:'إرسال الرسالة الصوتية', dmTooBig:'تعذر إرسال هذه الصورة. جرّب صورة أخرى.', dmVoiceFailed:'لم ينجح التسجيل. حاول مرة أخرى.', dmNoSound:'تعذر تشغيل الرسالة الصوتية. حاول مرة أخرى.'});
+/* Rico's settings, redrawn (2026-12-24) */
+Object.assign(T.en, {rsHello:who=>'Hi '+who+'. Set me up the way you like.', rsSay:{normal:'12 kg of mozzarella left. That is enough until Friday.', short:'12 kg left.', warm:'Good news! There are still 12 kg of mozzarella, so you are fine until Friday. Want me to order more?'}, rsHelp:'How it helps', rsAutoShort:'It adds items to today’s order. You still press Send.', rsAiShort:'Needed for answers. Your messages go to Claude and Google.', rsMemoryShort:'See it, add to it or delete it', rsWork:'Receipts and transfers', rsWorkShort:'The Mac, limits and Telegram'});
+Object.assign(T.ku, {rsHello:who=>'سڵاو '+who+'. بەو شێوەیە ڕێکم بخە کە حەزت لێیە.', rsSay:{normal:'12 کیلۆ مۆزارێلا ماوە. تا هەینی بەشە.', short:'12 کیلۆ ماوە.', warm:'هەواڵی خۆش! هێشتا 12 کیلۆ مۆزارێلا ماوە، تا هەینی هیچ کێشەیەکت نییە. زیاتر داوا بکەم؟'}, rsHelp:'چۆن یارمەتی دەدات', rsAutoShort:'کاڵا زیاد دەکات بۆ داواکاریی ئەمڕۆ. ناردن هەر بە دەستی خۆتە.', rsAiShort:'بۆ وەڵامدانەوە پێویستە. نامەکانت دەچن بۆ Claude و Google.', rsMemoryShort:'بیبینە، لێی زیاد بکە یان بیسڕەوە', rsWork:'وەسڵ و گواستنەوەکان', rsWorkShort:'ماکەکە، سنوورەکان و تێلێگرام'});
+Object.assign(T.ar, {rsHello:who=>'مرحبًا '+who+'. اضبطني كما تحب.', rsSay:{normal:'بقي 12 كغ من الموزاريلا. تكفي حتى الجمعة.', short:'بقي 12 كغ.', warm:'خبر جيد! ما زال هناك 12 كغ من الموزاريلا، فلا قلق حتى الجمعة. هل أطلب المزيد؟'}, rsHelp:'كيف يساعد', rsAutoShort:'يضيف المواد إلى طلب اليوم. وأنت من يضغط إرسال.', rsAiShort:'ضروري للرد. تذهب رسائلك إلى Claude وGoogle.', rsMemoryShort:'اطّلع عليها أو أضف أو احذف', rsWork:'الإيصالات والتحويلات', rsWorkShort:'جهاز الماك والحدود وتيليجرام'});
