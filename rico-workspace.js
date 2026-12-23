@@ -351,7 +351,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
               if(!active())return;
               area.querySelector('[name=code]').value='';
               const until=Date.now()+20000;
-              while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;break;}await new Promise(resolve=>setTimeout(resolve,180));}
+              while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;playSmall('found');break;}await new Promise(resolve=>setTimeout(resolve,180));}
               if(!active())return;
               if(!val('code'))throw Error(shiftText('No barcode detected. Try again or type the code.'));
             }finally{stop();}

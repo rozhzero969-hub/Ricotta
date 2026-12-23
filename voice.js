@@ -41,7 +41,7 @@ async function rvStart(form){
     me.rec.onerror = ()=>{ if(rv === me){ rvStop(); toast(t('rvFailed'), 'error'); } };
     me.rec.start();
   }catch(_){ rvStop(); toast(t('rvFailed'), 'error'); return; }
-  me.live = true; me.at = performance.now(); me.bar.classList.add('live'); me.bar.querySelector('.rv-ok').disabled = false; me.go(); haptic?.('light');
+  me.live = true; me.at = performance.now(); me.bar.classList.add('live'); me.bar.querySelector('.rv-ok').disabled = false; me.go(); haptic?.('light'); playSmall('listenOn');
 }
 function rvBar(me){
   const bar = me.bar = document.createElement('div'); bar.className = 'rv-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', t('rvListening'));
@@ -77,6 +77,7 @@ function rvBar(me){
 /* Everything off, nothing sent. Also when signing out. */
 function rvStop(){
   const me = rv; if(!me) return;
+  if(me.live) playSmall('listenOff');
   rv = null; me.live = false; cancelAnimationFrame(me.raf); pageSky.voice(0);
   try{ if(me.rec?.state !== 'inactive') me.rec?.stop(); }catch(_){ /* already stopped */ }
   me.stream?.getTracks().forEach(x=>x.stop()); me.ctx?.close?.().catch?.(()=>{});
@@ -84,7 +85,7 @@ function rvStop(){
 }
 async function rvFinish(){
   const me = rv; if(!me?.live) return;
-  me.live = false; cancelAnimationFrame(me.raf); pageSky.voice(0);
+  playSmall('listenOff'); me.live = false; cancelAnimationFrame(me.raf); pageSky.voice(0);
   const long = performance.now() - me.at, b = me.bar;
   const ended = new Promise(r=>{ me.rec.onstop = r; setTimeout(r, 1500); });
   try{ me.rec.stop(); }catch(_){ /* already stopped */ }

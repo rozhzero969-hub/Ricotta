@@ -85,6 +85,7 @@ async function rrLoad(quiet = false){
     rrStableList();
     if(asked) rr.data.stable = {...asked, ...rr.data.stable};
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
+    playIfDone(mine, rr.data.receipts, 'saved', 'receipt');
     instantOverlay('receipts', asked);
     const previousPhotos = new Map(mine.map(x=>[x.id, x.paperAt]));
     for(const receipt of rr.data.receipts){

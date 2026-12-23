@@ -70,6 +70,8 @@ const server=http.createServer((req,res)=>{
     // straight away, with no extra confirmation step.
     const sendTo=async(p,name)=>{
       const before=opened.length;
+      // One supplier at a time: the others wait behind, a press brings one forward.
+      const waiting=p.locator('.queue-card.pile',{hasText:name}); if(await waiting.count()) await waiting.click();
       await p.locator('.queue-card',{hasText:name}).locator('[data-send]').click();
       await p.waitForFunction(n=>[...document.querySelectorAll('.queue-card.sent')].some(c=>c.textContent.includes(n)),name);
       for(let i=0;i<50&&opened.length===before;i++) await new Promise(r=>setTimeout(r,100));
@@ -120,6 +122,7 @@ const server=http.createServer((req,res)=>{
       await sendTo(page,'Golden Bread Bakery');
       await sendTo(page,'Fresh produce');
       assert.equal(saved.length,0,'nothing is saved before every supplier is sent');
+      assert.equal(await card(page,'Corner Cake').evaluate(e=>e.classList.contains('front')),true,'the last one has come forward');
       await card(page,'Corner Cake').locator('[data-marksent]').click();
 
       // Every supplier sent: saved once, the screen closes, the draft is cleared, and History has it.

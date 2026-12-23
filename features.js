@@ -13,6 +13,8 @@ const SETTINGS = [
   {id:'soundMilestone', group:'sound', on:true},
   {id:'soundUndo', group:'sound', on:true},
   {id:'soundNotify', group:'sound', on:true},
+  {id:'soundChat', group:'sound', on:true},
+  {id:'soundWork', group:'sound', on:true},
   {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Rico the helper
   {id:'tfAuto', group:'none', on:false},
   {id:'ckOne', group:'none', on:false},                                    // the switch in the Check window: one item at a time
@@ -47,6 +49,8 @@ const SETTING_ICONS = {
   topFx:['#34C759', SF('<path d="M12 3.6v16.8M16.2 7.4c-.6-1.4-2.2-2.2-4.2-2.200-2.500 0-4.200 1.200-4.200 3.100 0 4.300 8.600 2.400 8.600 6.800 0 1.900-1.800 3.200-4.400 3.200-2.200 0-3.900-.9-4.500-2.500"/>')],
   topRico:['#235347', SF('<path d="M12 3c.7 4.900 4.100 8.300 9 9-4.900.7-8.300 4.100-9 9-.7-4.900-4.100-8.300-9-9 4.900-.7 8.300-4.100 9-9Z"/>', true)],
   motionBg:['#1F8A5B', SF('<path d="M3.6 9.4c2.8-3.4 5.6-3.4 8.4 0s5.6 3.4 8.4 0M3.6 15.4c2.8-3.4 5.6-3.4 8.4 0s5.6 3.4 8.4 0" stroke-width="2.2"/>')],
+  soundChat:['#FF2D55', SF('<path d="M12 4.2c-4.600 0-8.200 3-8.200 6.900 0 2.200 1.200 4.100 3 5.400l-.7 3.200 3.500-1.900c.8.200 1.600.3 2.400.3 4.600 0 8.200-3.100 8.200-7S16.600 4.200 12 4.200Z"/>', true)],
+  soundWork:['#FF2D55', SF('<path d="M6 3.600h12v16.800l-3-1.800-3 1.800-3-1.800-3 1.800V3.600Z"/><path d="m9 10.400 2.200 2.200L15.200 8.600"/>')],
   soundNotify:['#FF2D55', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
   ricoAutoOrder:['#235347', SF('<path d="M12 3.4c.7 4.9 3.7 7.9 8.6 8.6-4.9.7-7.9 3.7-8.6 8.6-.7-4.9-3.7-7.9-8.6-8.6 4.9-.7 7.9-3.7 8.6-8.6Z"/>', true)],
   ricoAutoStart:['#34C759', SF('<path d="M12 3.4v7.4"/><path d="M7.1 6.6a7.2 7.2 0 1 0 9.8 0"/>')],
@@ -203,7 +207,7 @@ function wipeBanner(){
    Demo data stays here. Previewing a setting never runs the action being shown. */
 const SETTING_PREVIEW_IDS = new Set([
   'notif', 'recipeAlerts', 'swipe', 'showLastQty', 'compactRows', 'soundQty', 'soundSent',
-  'soundRico', 'soundError', 'soundMilestone', 'soundUndo', 'soundNotify', 'motionBg', 'darkMode', 'simpleView', 'tables',
+  'soundRico', 'soundError', 'soundMilestone', 'soundUndo', 'soundNotify', 'soundChat', 'soundWork', 'motionBg', 'darkMode', 'simpleView', 'tables',
   'kitchenMode', 'ricoAutoStart', 'tfAuto', 'rrStop', 'ricoAutoOrder', 'ai'
 ]);
 function settingPreview(id){
@@ -230,7 +234,7 @@ function settingPreview(id){
     case 'soundQty':
       return frame(viewLabel('order'), orders(row(0, 1)), 'demo-qty');
     case 'soundSent':
-      return frame(viewLabel('order'), renderQueueSummary(2, 2, 'saved'));
+      return frame(viewLabel('order'), renderQueueSummary('saved'));
     case 'soundRico':
       return frame(t('ricoName'), renderRicoMessage({role:'user', text:words.question}, 0) +
         renderRicoMessage({role:'assistant', text:words.reply}, 1), 'demo-chat');
@@ -238,6 +242,10 @@ function settingPreview(id){
       return frame(viewLabel('order'), orders(row(0, 2)) + toastDemo(t('saveFailed'), 'error'));
     case 'soundUndo':
       return frame(viewLabel('order'), orders(row(0)) + toastDemo(t('orderUndone')));
+    case 'soundChat':
+      return frame(t('feat_soundChat'), `<div class="dm-thread demo-dm"><div class="dm-msg">${esc(words.question)}</div><div class="dm-msg mine">${esc(words.reply)}</div></div>`);
+    case 'soundWork':
+      return frame(viewLabel('receipts'), `<div class="rr-done"><span class="rr-done-tag">${ICON_CHECK}${esc(t('rrStatus_saved'))}</span><b dir="auto">${esc(words.supplier)}</b><small>${esc(items[0].name)} · 3 ${esc(words.kg)}</small></div>`);
     case 'soundMilestone':
       return frame(t('streakTitle'), `<div class="demo-streak">${streakMark(30, true)}<b>${esc(t('streakMilestone')(30))}</b></div>`);
     case 'darkMode':

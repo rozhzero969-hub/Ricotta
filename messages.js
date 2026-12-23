@@ -70,9 +70,10 @@ async function dmRefresh(id){
   const r = await api('messages/'+id, {quiet:true});
   if(!r.ok || !Array.isArray(r.data?.messages) || dm.open !== id || state.account !== me) return;
   // Earlier messages already opened with "Show earlier" stay, and so does one still being sent.
-  const old = dm.threads[id] || [], first = r.data.messages[0]?.at, kept = first ? old.filter(m=>!m.pending && m.at < first) : [];
+  const old = dm.threads[id] || [], had = new Set(old.map(m=>m.id)), first = r.data.messages[0]?.at, kept = first ? old.filter(m=>!m.pending && m.at < first) : [];
   dm.threads[id] = kept.concat(r.data.messages, old.filter(m=>m.pending));
   if(!kept.length) dm.more[id] = !!r.data.more;
+  if(old.length && isVisible() && r.data.messages.some(m=>m.from === id && !m.read && !had.has(m.id))) playSmall('dmIn');
   dmPaint(id);
   // Seen means seen: only while the conversation is really on the screen.
   if(isVisible() && r.data.messages.some(m=>m.from === id && !m.read)){
@@ -109,7 +110,7 @@ async function dmSend(id, body, temp){
       list[i] = done; document.querySelector('.dm-thread')?._ids?.add(String(done.id));
     }else list.splice(i, 1);
   }
-  if(!done) toast(t(body.photo ? 'dmTooBig' : 'saveFailed'), 'error');
+  if(done) playSmall('dmOut'); else toast(t(body.photo ? 'dmTooBig' : 'saveFailed'), 'error');
   dmPaint(id, {end:true});
   return !!done;
 }

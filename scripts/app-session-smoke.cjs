@@ -96,7 +96,7 @@ const json = value=>JSON.parse(JSON.stringify(value));
     saveDraftUnits:()=>{}, stopStepHold:()=>{}, dismissAllModals:()=>crossTab.modalResets++,
     closeSelSheet:()=>{}, closeContextMenu:()=>{}, closeLangMenu:()=>{},
     window:{addEventListener:(name,handler)=>{crossTab.listeners[name]=handler;}},
-    lset:(key,value)=>{crossTab.drafts[key]=json(value);return true;},
+    lset:(key,value)=>{crossTab.drafts[key]=json(value);return true;}, lget:key=>key==='accountSwitch'?crossTab.switched:null, location:{reload:()=>crossTab.reloads++},
     clearApiSession:()=>{crossTab.sessionClears++;crossTab.session=null;},
   });
   crossTab.state.items=[{id:'private'}]; crossTab.state.history=[{id:'private-order'}];
@@ -108,6 +108,11 @@ const json = value=>JSON.parse(JSON.stringify(value));
   assert.equal(crossTab.state.account,'rozha','same-token metadata changes leave the account mounted');
   const nextSession = {token:'new',account:'yunis'};
   crossTab.session=nextSession;
+  // Switched in another tab: this one starts again as that account instead of asking for a PIN.
+  crossTab.switched='new';
+  crossTab.listeners.storage({key:'ricottaOrders:apiSession',oldValue:JSON.stringify(originalSession),newValue:JSON.stringify(nextSession)});
+  assert.equal(crossTab.reloads,1,'a tab follows a switched account'); assert.equal(crossTab.state.account,'rozha');
+  crossTab.switched=null;
   crossTab.listeners.storage({key:'ricottaOrders:apiSession',oldValue:JSON.stringify(originalSession),newValue:JSON.stringify(nextSession)});
   assert.equal(crossTab.session,nextSession,'the other tab’s new session remains stored');
   assert.equal(crossTab.sessionClears,0,'a local cross-tab reset never removes the shared token');

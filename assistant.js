@@ -112,7 +112,8 @@ async function ricoRefreshInbox(){
   ricoSetInbox(r.data);
   // Something new from Rico: the notification sound (the Mac app's own reminders already have theirs).
   const native = window.RICOTTA_MAC_SHELL === true ? ['routine','routine_ask','routine_order'] : [];
-  if(rico.inbox.some(m=>!m.read && !known.has(m.id) && !native.includes(m.kind))) playNotify();
+  const fresh = rico.inbox.filter(m=>!m.read && !known.has(m.id) && !native.includes(m.kind));
+  if(fresh.length) fresh.every(m=>m.kind === 'prices') ? playSmall('price') : playNotify();
   if(rico.inbox.map(m=>m.id+':'+m.read).join() === before) return;
   if(state.view === 'assistant'){ render(); ricoMarkInboxRead(); } else updateRicoBadge();
 }

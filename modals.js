@@ -350,13 +350,15 @@ function showForcedRefresh(title, message, okLabel) {
   return dialog.promise;
 }
 
-/* Cloudflare's check before signing in. It has no Cancel: it continues by itself the moment the check
-   passes (dialog.finish(token)); when the check fails, Try Again starts it over. Escape does nothing.
-   Returns the dialog; its promise gives the token, or null if the popup was removed. */
+/* Cloudflare's check before signing in (Rozh's pick, 2026-12-24: a ring closes around the shield). It has no Cancel:
+   it goes on by itself the moment the check passes; when it fails, Try Again starts it over (bot-check.js).
+   Returns the dialog; its promise ends when the popup is gone. */
+const SEC_CHECK = `<svg class="sec-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.6l4.6 4.6L19.2 7.2" pathLength="1"/></svg>`;
 function showChallenge(title, hint) {
   const dialog = createModal(ensureModalRoot(), `
-    <div class="modal-overlay"><div class="modal-box modal-alert modal-hero modal-challenge">
-      ${modalSymbol(ICON_SHIELD)}<div class="modal-alert-title">${esc(title)}</div><div class="modal-msg">${esc(hint)}</div>
+    <div class="modal-overlay"><div class="modal-box modal-alert modal-challenge">
+      <div class="sec-seal" aria-hidden="true"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="35"/><circle cx="38" cy="38" r="35" pathLength="100"/></svg>${ICON_SHIELD}${SEC_CHECK}</div>
+      <div class="modal-alert-title">${esc(title)}</div><div class="modal-msg">${esc(hint)}</div>
       <div class="challenge-host" id="authChallenge"></div>
       <div class="modal-status" role="status" aria-live="polite"></div>
       <div class="modal-actions stacked" hidden><button type="button" class="btn btn-primary" id="challengeRetry">${esc(t('retry'))}</button></div>

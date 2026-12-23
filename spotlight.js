@@ -61,6 +61,8 @@ function spotCommands(){
 /* Switches that flip right in the results (the search stays open), showing whether each is on. */
 function spotToggles(){
   return [
+    {id:'sound-chat', label:t('feat_soundChat'), words:['sound messages chat'], on:()=>soundOn('chat'), set:v=>setSoundOn('chat', v)},
+    {id:'sound-work', label:t('feat_soundWork'), words:['sound receipt transfer price scan'], on:()=>soundOn('work'), set:v=>setSoundOn('work', v)},
     {id:'sound-qty', label:t('feat_soundQty'), words:['sound quantity tap tick order sounds'], on:()=>soundOn('qty'), set:v=>setSoundOn('qty', v)},
     {id:'sound-sent', label:t('feat_soundSent'), words:['sound sent chime order sounds'], on:()=>soundOn('sent'), set:v=>setSoundOn('sent', v)},
     {id:'compact', label:t('feat_compactRows'), words:['compact rows dense small'], on:()=>prefOn('compactRows'), set:v=>setFeature('compactRows', v)},

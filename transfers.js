@@ -220,6 +220,7 @@ async function tfLoad(quiet = false){
     const mine = tf.data?.transfers || [];
     tf.data = rrClone(full);
     tf.data.transfers = rrNewest(mine, tf.data.transfers);
+    playIfDone(mine, tf.data.transfers, 'moved', 'move');
     instantOverlay('transfers', asked);
     if(editing && !tfFind(editing.id)) tf.data.transfers.unshift(editing);
     // Sent or cancelled elsewhere: the server's copy shows (saving over it would only fail).

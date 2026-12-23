@@ -6,7 +6,7 @@
    Settings and Admin have none (her choice): there it fades away.
    Depends on: pageLight (glow.js), motionOn (features.js), state. */
 const pageSky = (()=>{
-  const LOOK = {assistant:1, news:1, order:1, manage:1, recipes:2, stock:3, levels:3, waste:3, meals:3, minibar:3, history:4, recipeItems:4, receipts:5, transfers:5, record:5};
+  const LOOK = {assistant:1, news:1, order:1, queue:1, manage:1, recipes:2, stock:3, levels:3, waste:3, meals:3, minibar:3, history:4, recipeItems:4, receipts:5, transfers:5, record:5};
   const html = document.documentElement;
   let page = null, mini = null, kind = '', off = 0, view = '', settle = 0;
   const wanted = ()=>!state.account || !motionOn() || !LOOK[state.view] ? '' : state.view === 'assistant' ? 'rico' : state.view === 'news' ? 'news' : 'page';

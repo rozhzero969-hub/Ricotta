@@ -1204,7 +1204,7 @@ function recipeDragStart(row){
       clearTimeout(settle);
       ghost.remove(); cover.remove(); dock.remove(); row.classList.remove('rc-dragging');
       document.documentElement.classList.remove('rc-drag-on');
-      if(cat !== null) recipeMoveTo(r, cat);
+      if(cat !== null){ playSmall('drop'); recipeMoveTo(r, cat); }
     },
   };
 }
