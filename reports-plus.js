@@ -54,24 +54,3 @@ function yearMonthBars(year){
   return out;
 }
 
-/* ---------- A short tour, once for someone new ---------- */
-function maybeShowTour(){
-  // The Order tour is about ordering: an account without Order (Ahmad) never sees it.
-  if(!state.account || !canOpen('order')) return;
-  const key = 'toured:' + state.account;
-  if(lget(key)) return;
-  lset(key, true);
-  // People who already use the app don't need it; it is still in Settings, Help.
-  if(!state.history.some(o=>o.by === state.account)) openTour();
-}
-function openTour(){
-  const steps = [1, 2, 3, 4];
-  let i = 0;
-  const {el, close} = openKitchenSheet('tour-sheet', '<div id="tourStep"></div>', t('tourBtn'));
-  const paint = ()=>{
-    const n = steps[i];
-    el.querySelector('#tourStep').innerHTML = `<div class="tour-step">${ricoFace(n === 4 ? 'excited' : 'happy', 'rico-xl')}<div class="p-eyebrow">${n} / ${steps.length}</div><div class="sel-title">${esc(t('tour' + n + 'T'))}</div><p class="notif-sub">${esc(t('tour' + n))}</p><button type="button" class="btn btn-primary" id="tourNext">${esc(t(i === steps.length - 1 ? 'tourDone' : 'tourNext'))}</button></div>`;
-    el.querySelector('#tourNext').onclick = ()=>{ if(i === steps.length - 1) close(); else { i++; paint(); } };
-  };
-  paint();
-}

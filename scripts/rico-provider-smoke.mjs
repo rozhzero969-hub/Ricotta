@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 
 const secrets = new Map();
 const usage = [];
+let rrCatalog = null;
 const environment = new Map();
+environment.set('GEMINI_CHAT', 'on');   // Gemini as a chat backup: off in the app since 2026-12-23, still tested here
 globalThis.Deno = { env: { get: (key) => environment.get(key) ?? '' } };
 const aiStatus = new Map();
 const ricoOrders = [];
@@ -50,6 +52,7 @@ const db = {
       gte() { return query; }, order() { return query; },
       limit() { return query; }, range() { return query; },
       maybeSingle() {
+        if (table === 'app_rr_catalog') return Promise.resolve({ data: rrCatalog, error: null });
         if(table === 'app_rico_routines' && action === 'insert'){
           const row = {id:'fixture-'+(routines.length+1),enabled:true,...change};
           routines.push(row); return Promise.resolve({data:row,error:null});
@@ -331,7 +334,7 @@ const photoChat = async (image, content = 'What is on this price list?') => (awa
 assert.deepEqual(Object.keys(ai.brains[0]).sort(), ['at', 'calls', 'connected', 'enabled', 'id', 'input', 'output', 'state'], 'no keys and no bill go to the app');
 assert.equal(JSON.stringify(ai).includes('sk-ant') || JSON.stringify(ai).includes('gsk_'), false, 'keys never go back to the app');
 
-// Rico orders by himself (TEST): usual amounts plus the ones Rozh named, sent by WhatsApp only to her number.
+// Rico orders by himself (TEST): what the order levels need plus the ones Rozh named, sent by WhatsApp only to her number.
 const ago = m => new Date(Date.now() - m * 60000).toISOString();
 kitchen = {
   app_suppliers: [{ id: 'sup-bakery', name: 'Bakery', phone: '', reminder: null }, { id: 'sup-veg', name: 'Vegetables', phone: '', reminder: null }],
@@ -342,6 +345,11 @@ kitchen = {
   app_orders: [1, 2, 3].map(k => ({ id: 'o' + k, sent_at: ago(k), created_at: ago(k), sent_by: 'rozha' })),
   app_order_lines: [1, 2, 3].map(k => ({ order_id: 'o' + k, supplier_id: 'sup-bakery', supplier_name: 'Bakery', item_id: 'it-burger', item_name: 'Burger bread', unit_id: 'u-piece', qty: 24 })),
 };
+// He orders from the order levels, never from what is usual: 6 left, warn below 10, always keep 30.
+kitchen.app_order_lines = []; kitchen.app_orders = [];
+kitchen.app_items[0].stock_item = 'Burger bun';
+kitchen.app_order_levels = [{ item_id: 'it-burger', warn: 10, keep: 30, zone: 'Main Storage', unit_id: 'u-piece', pack: null }];
+rrCatalog = { updated_at: new Date().toISOString(), data: { stockAt: new Date().toISOString(), zones: ['Main Storage'], items: [], titems: [{ name: 'Burger bun', base: 'piece', count: { name: 'piece', factor: 1 }, buy: { name: 'piece', factor: 1 }, stock: { 'Main Storage': 6 } }] } };
 const orderTool = input => { anthropicTurn = 0; anthropicTool = { name: 'send_test_order', json: [JSON.stringify(input)] }; };
 orderTool({ suppliers: ['Bakery'], items: [{ item_id: 'it-toast', qty: 2 }], language: 'en' });
 await chat('Rico, order from the bakery, and 2 toast bread');
@@ -356,12 +364,12 @@ assert.equal(whatsappCalls[0].url, 'https://graph.facebook.com/v26.0/13708719794
 assert.equal(whatsappCalls[0].auth, 'Bearer EAA' + 'T'.repeat(40));
 assert.equal(whatsappCalls[0].body.to, '9647500000000', 'only Rozh\'s own number, digits only');
 assert.equal(whatsappCalls[0].body.type, 'text');
-assert.equal(whatsappCalls[0].body.text.body, '[TEST] Bakery\nNew order from Ricotta:\n• Burger bread: 24 piece\n• Toast bread: 2 piece', 'usual amounts plus the named one');
+assert.equal(whatsappCalls[0].body.text.body, '[TEST] Bakery\nNew order from Ricotta:\n• Burger bread: 24 piece\n• Toast bread: 2 piece', 'what the level needs, plus the named one');
 assert.equal(ricoOrders.length, 1);
 assert.equal(ricoOrders[0].status, 'sent');
 assert.deepEqual(ricoOrders[0].message_ids, ['wamid.test1']);
 assert.ok(!('message_id' in ricoOrders[0]), 'only message_ids is written');
-assert.match(ricoOrders[0].reason, /usual amounts .*based on the last 3 orders.*with the amounts Rozh named/);
+assert.match(ricoOrders[0].reason, /^order levels, with the amounts Rozh named$/);
 const toolResult = JSON.parse(requests.filter(r => r.url === 'https://api.anthropic.com/v1/messages').at(-1).body.messages.at(-1).content[0].content);
 assert.deepEqual(toolResult.results[0].lines, ['Burger bread: 24 piece', 'Toast bread: 2 piece']);
 assert.match(toolResult.note, /only to Rozh's own WhatsApp/);
@@ -446,6 +454,9 @@ assert.equal(whatsappCalls.length, callsAfterUnclear, 'not resent after an uncle
 assert.equal(lastToolResult().results[0].status, 'already_sent');
 // F08: a past amount in another unit never becomes a usual amount in the unit the item has now.
 {
+  // (Past orders are only used when someone asks for the usual one in so many words.)
+  kitchen.app_orders = [1, 2, 3].map(k => ({ id: 'o' + k, sent_at: ago(k), created_at: ago(k), sent_by: 'rozha' }));
+  kitchen.app_order_lines = [1, 2, 3].map(k => ({ order_id: 'o' + k, supplier_id: 'sup-bakery', supplier_name: 'Bakery', item_id: 'it-burger', item_name: 'Burger bread', unit_id: 'u-piece', qty: 24 }));
   const world = await _internals.loadWorld(db, { id: 'r', account: 'rozha', deviceId: null });
   assert.equal(_internals.toolSuggestOrder(world, { suppliers: ['sup-bakery'], ignoreSent: true }).suppliers[0].lines[0].qty, 24);
   world.items.find(i => i.id === 'it-burger').unit_id = 'u-kg';   // the item's unit changed since those orders

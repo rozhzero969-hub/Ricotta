@@ -270,6 +270,7 @@ function renderTransfers(){
   if(tf.page === 'view') return renderTransferView();
   if(!tf.data){ if(!tf.loading && !tf.failed) tfLoad(); return tf.failed ? emptyState(t('loadFailed')) : loadingLines(4); }
   if(!tf.data.catalog?.titems?.length) return `<div class="rr-page">${rrRicoBar(tf.data.helper)}${emptyState(t('tfNoStock'))}${tfBelow()}</div>`;
+  if(qdPhone()) return qdTransfersPage();
   const cur = tfFind(tf.formId);
   if(cur && cur.status === 'draft'){ tf.id = cur.id; tf.page = 'edit'; } else tfNewDraft(null, false);
   return renderTransferEdit();
@@ -286,6 +287,7 @@ function tfBelow(){
   const moved = done.filter(r=>r.status === 'moved');
   return `<div class="rr-below">${rrWaitingHtml(waiting, tfRow, 'tf')}${tfFilterBar(list)}
     ${needs.length ? `<div class="section-title">${esc(t('rrNeedsYou'))}</div><div class="rr-list rr-needs">${needs.map(tfRow).join('')}</div>` : ''}
+    ${qdFromPhone(tfBatchDrafts(true), tfRow, 'tf')}
     ${drafts.length ? `<div class="section-title rr-today-title tf-drafts-title"><span>${esc(t('rrDrafts'))}</span>${drafts.length > 1 && !rrOffline() ? `<button type="button" class="rr-ctl rr-send-all" data-tf-senddrafts>${esc(t('tfSendAllDrafts')(drafts.length))}</button>` : ''}<i aria-hidden="true"></i></div><div class="rr-list">${drafts.map(tfRow).join('')}</div>` : ''}
     <div class="section-title rr-today-title"><span>${esc(t('rrToday'))}</span>${moved.length ? `<small>${esc(t('tfMovedToday')(moved.length))} · ${esc(t('tfItemsMoved')(moved.reduce((n, r)=>n + r.lines.length, 0)))}</small>` : ''}</div>
     ${done.length ? `<div class="rr-list">${done.map(tfRow).join('')}</div>` : `<p class="rr-none">${esc(t('tfNoneToday'))}</p>`}
@@ -304,7 +306,8 @@ function attachTfFilters(){
 function attachTransfersEvents(){
   if(tf.page === 'view') return attachTransferView();
   document.querySelectorAll('[data-tf-open]').forEach(b=>b.onclick = ()=>tfOpen(b.dataset.tfOpen));
-  document.querySelector('[data-tf-senddrafts]')?.addEventListener('click', e=>withBusy(e.currentTarget, tfSendAllDrafts));
+  document.querySelector('[data-tf-senddrafts]')?.addEventListener('click', e=>withBusy(e.currentTarget, ()=>tfSendAllDrafts()));
+  qdAttachMac(); if(qdPhone()) return qdAttach();
   attachTfFilters();
   attachRicoBar();
   if(tf.page === 'edit' && tfFind(tf.id)) attachTransferEdit();
@@ -350,7 +353,7 @@ function tfGoZone(from, to){
   if(tfSession() && to){ tf.session.zone = to; tfSessionPush(); }
   const yesterday = tf.smartMode && tfSmartYesterday(), targetDay = yesterday ? tfYesterday() : tfToday();
   const existing = to && tf.smartMode && tf.data.transfers.find(x=>x.by === state.account &&
-    x.status === 'draft' && !x.pendingSend && x.from === from && x.to === to && x.yesterday === yesterday &&
+    x.status === 'draft' && x.source !== 'phone' && !x.pendingSend && x.from === from && x.to === to && x.yesterday === yesterday &&
     tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
   if(existing){ tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
   tfNewDraft({from}, true, tf.smartMode ? {to} : null);
@@ -363,7 +366,7 @@ function tfZoneByName(text, r, choices){
   const zone = tfSessionZones().find(z=>z.toLocaleLowerCase() === key);
   if(!zone) return false;
   const yesterday = tfSmartYesterday(), targetDay = yesterday ? tfYesterday() : tfToday();
-  const drafts = tf.data.transfers.filter(x=>x.by === state.account && x.status === 'draft' && !x.pendingSend &&
+  const drafts = tf.data.transfers.filter(x=>x.by === state.account && x.status === 'draft' && x.source !== 'phone' && !x.pendingSend &&
     x.to === zone && x.yesterday === yesterday && tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
   const open = d=>{ tf.session.zone = zone; tfSessionPush(); tfOpen(d.id); document.getElementById('tfSmartEntry')?.focus(); };
   if(drafts.length === 1){ open(drafts[0]); return true; }
@@ -383,7 +386,7 @@ function tfNextDraft(r){
   if(tf.smartMode && tfSession() && !to) return tfSessionFinish(true);
   const yesterday = tf.smartMode && tfSmartYesterday(), targetDay = yesterday ? tfYesterday() : tfToday();
   const existing = to && tf.smartMode && tf.data.transfers.find(x=>x.id !== r.id && x.by === state.account &&
-    x.status === 'draft' && !x.pendingSend && x.from === r.from && x.to === to && x.yesterday === yesterday &&
+    x.status === 'draft' && x.source !== 'phone' && !x.pendingSend && x.from === r.from && x.to === to && x.yesterday === yesterday &&
     tfDraftDay(x) === targetDay && x.lines.some(line=>line.item));
   if(existing){ tfOpen(existing.id); document.getElementById('tfSmartEntry')?.focus(); return; }
   tfNewDraft(null, true, tf.smartMode ? {to} : null);
@@ -1228,7 +1231,7 @@ function tfSaveDraft(r){
     if(gen !== tf.gen || tfFind(r.id) !== r || r.status !== 'draft') return false;
     const edits = r.edits || 0;
     const body = {from:r.from || null, to:r.to || null, yesterday:!!r.yesterday,
-      lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null}))};
+      lines:r.lines.filter(l=>l.item).map(l=>({item:l.item, unit:l.unit, qty:Number.isFinite(l.qty) ? l.qty : null, at:l.at})), ...(r.source === 'phone' ? {phone:true} : {})};
     const res = await api('transfers/' + r.id, {method:'PUT', body, quiet:true});
     if(gen !== tf.gen || res.stale) return false;
     if(res.ok && res.data?.id){ r.version = res.data.version; if((r.edits || 0) === edits) r.dirty = false; tfKeep(); }
@@ -1413,7 +1416,7 @@ function tfWarnText(w, r){
   if(w.code === 'yesterday') return r ? tfPickedYesterdayText(r) : t('tfYesterdayOn')(tfDayLabel(tfYesterday()));
   return '';
 }
-const tfBatchDrafts = ()=>tfFiltered(tf.data.transfers).filter(r=>r.status === 'draft' && !r.pendingSend && r.id !== tf.id && !tfIsEmpty(r))
+const tfBatchDrafts = (phone = false)=>tfFiltered(tf.data.transfers).filter(r=>r.status === 'draft' && (r.source === 'phone') === phone && !r.pendingSend && r.id !== tf.id && !tfIsEmpty(r))
   .sort((a, b)=>Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
 function tfBatchDay(r, today){
   const meant = tfDraftDay(r);
@@ -1429,10 +1432,10 @@ function tfBatchCheck(r, lines){
   const warnings = [...c.warnings, ...raw.warnings.filter(w=>!c.warnings.some(a=>a.code === w.code && a.line === w.line))];
   return {...c, warnings:warnings.filter(w=>w.code !== 'yesterday')};
 }
-async function tfSendAllDrafts(){
+async function tfSendAllDrafts(from){
   if(tf.asking || tf.sending || rrOffline()) return;
-  const drafts = tfBatchDrafts();
-  if(drafts.length < 2) return;
+  const phone = from === 'phone', drafts = tfBatchDrafts(phone);
+  if(drafts.length < (phone ? 1 : 2)) return;
   const unfinished = drafts.find(r=>r.smartText?.trim());
   if(unfinished){ tf.smartMode = true; tfOpen(unfinished.id); tfUnfinishedSmart(unfinished); return; }
   const today = tfToday();

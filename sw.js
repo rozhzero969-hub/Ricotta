@@ -144,11 +144,15 @@ self.addEventListener('push', event => {
   const view = ['history', 'admin', 'order', 'assistant', 'recipes', 'messages'].includes(data.view) ? data.view : '';
 
   event.waitUntil((async () => {
+    let open = [];
+    try { open = (await self.clients.matchAll({ type: 'window' })).filter(w => isAppPage(w.url) && w.visibilityState === 'visible' && w.focused); } catch (e) {}
+    open.forEach(w => w.postMessage({ kind: 'sound' }));
     try {
       await self.registration.showNotification(title, {
         body: data.body || '',
         tag: data.tag || ('ricotta-' + kind),   /* one notification per supplier, not one shared pile */
         renotify: true,                          /* a newer one with the same tag still alerts */
+        silent: open.length > 0,                 /* the app is on the screen: it plays its own sound (below) */
         icon,
         /* Buttons on the notification appear where the phone supports them; on an iPhone, a tap does the same. */
         actions: data.actionTitle ? [{ action: 'prepare', title: String(data.actionTitle).slice(0, 40) }] : [],

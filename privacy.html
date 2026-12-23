@@ -73,7 +73,8 @@
       <h2>Who else handles it</h2>
       <ul>
         <li><b>Supabase</b> stores the data and runs the app’s server. <b>GitHub Pages</b> serves the app’s files.</li>
-        <li><b>Anthropic (Claude), Google Gemini and Groq</b> (AI services) write Gemini’s replies. They receive what you write to Gemini, a photo when you attach one to a message (it is not kept), and the order details he needs (items, suppliers and quantities), never your PIN. This happens only after you allow it, and you can turn it off in Gemini settings (in Gemini’s tab).</li>
+        <li><b>Anthropic (Claude) and Groq</b> (AI services) write Rico’s replies. They receive what you write to Rico, a photo when you attach one to a message (it is not kept), and the order details it needs (items, suppliers and quantities), never your PIN. This happens only after you allow it, and you can turn it off in Rico’s settings (in Rico’s tab).</li>
+        <li><b>Google Gemini</b> (an AI service) receives the recording when you speak to Rico, only to write it down as text. We do not keep the recording.</li>
         <li><b>WhatsApp (Meta)</b> carries the orders Rico sends by himself when Rozh asks him. While testing, these messages go only to Rozh’s own WhatsApp number. They contain the supplier, the items and the quantities, nothing else.</li>
         <li><b>Cloudflare Turnstile</b> may run a quick security check when you sign in.</li>
         <li><b>ipinfo.io</b> receives the internet address a device signs in from, so Admin can see the city it signed in from and spot a VPN. Nothing else is sent.</li>
@@ -136,7 +137,8 @@
       <h2>کێی تر مامەڵەی لەگەڵ دەکات</h2>
       <ul>
         <li><b>Supabase</b> زانیارییەکان هەڵدەگرێت و ڕاژەکاری ئەپەکە بەڕێوەدەبات. <b>GitHub Pages</b> فایلەکانی ئەپەکە پێشکەش دەکات.</li>
-        <li><b>Anthropic (Claude)، Google Gemini و Groq</b> (خزمەتگوزارییەکانی زیرەکی دەستکرد) وەڵامەکانی Gemini دەنووسن. ئەوەی دەینووسیت یان دەیڵێیت بە Gemini، وێنەیەک کاتێک لەگەڵ نامەیەک دەینێریت (هەڵناگیرێت)، و ئەو زانیارییانەی داواکاری کە پێویستیەتی (کاڵا، دابینکەر و بڕ) وەردەگرن، هەرگیز PIN ـەکەت وەرناگرن. ئەمە تەنها دوای ڕێگەپێدانی تۆ ڕوودەدات، و دەتوانیت لە ڕێکخستنەکانی Gemini (لە تابی Gemini) بیکوژێنیتەوە.</li>
+        <li><b>Anthropic (Claude) و Groq</b> (خزمەتگوزارییەکانی زیرەکی دەستکرد) وەڵامەکانی ریکۆ دەنووسن. ئەوەی بۆ ریکۆی دەنووسیت، وێنەیەک کاتێک لەگەڵ نامەیەک دەینێریت (هەڵناگیرێت)، و ئەو زانیارییانەی داواکاری کە پێویستیەتی (کاڵا، دابینکەر و بڕ) وەردەگرن، هەرگیز PIN ـەکەت وەرناگرن. ئەمە تەنها دوای ڕێگەپێدانی تۆ ڕوودەدات، و دەتوانیت لە ڕێکخستنەکانی ریکۆ (لە تابی ریکۆ) بیکوژێنیتەوە.</li>
+        <li><b>Google Gemini</b> (خزمەتگوزارییەکی زیرەکی دەستکرد) دەنگەکەت وەردەگرێت کاتێک قسە لەگەڵ ریکۆ دەکەیت، تەنها بۆ ئەوەی بکرێتە نووسین. ئێمە دەنگەکە هەڵناگرین.</li>
         <li><b>WhatsApp (Meta)</b> ئەو داواکارییانە دەگەیەنێت کە ریکۆ خۆی دەیاننێرێت کاتێک ڕۆژ داوای لێدەکات. لە کاتی تاقیکردنەوەدا، ئەم نامانە تەنها بۆ ژمارەی واتسئاپی خودی ڕۆژ دەچن. تەنها دابینکەر، کاڵاکان و بڕەکانیان تێدایە.</li>
         <li><b>Cloudflare Turnstile</b> لەوانەیە لە کاتی چوونەژوورەوەدا پشکنینێکی خێرای ئاسایش بکات.</li>
         <li><b>ipinfo.io</b> ناونیشانی ئینتەرنێتی ئەو ئامێرەی پێی دەچێتە ژوورەوە وەردەگرێت، بۆ ئەوەی ئەدمین ببینێت لە چ شارێکەوە چووەتە ژوورەوە و VPN بناسێتەوە. هیچی تر نانێردرێت.</li>
@@ -199,7 +201,8 @@
       <h2>من يتعامل معها أيضًا</h2>
       <ul>
         <li><b>Supabase</b> تخزّن البيانات وتشغّل خادم التطبيق. <b>GitHub Pages</b> تقدّم ملفات التطبيق.</li>
-        <li><b>Anthropic (Claude) وGoogle Gemini وGroq</b> (خدمات ذكاء اصطناعي) تكتب ردود Gemini. تتلقى ما تكتبه أو تقوله لGemini، وصورة عندما ترفقها برسالة (لا تُحفظ)، وتفاصيل الطلبات التي يحتاجها (الأصناف والموردين والكميات)، ولا تتلقى رمز PIN أبدًا. يحدث ذلك فقط بعد إذنك، ويمكنك إيقافه من إعدادات Gemini (في تبويب Gemini).</li>
+        <li><b>Anthropic (Claude) وGroq</b> (خدمات ذكاء اصطناعي) تكتب ردود ريكو. تتلقى ما تكتبه لريكو، وصورة عندما ترفقها برسالة (لا تُحفظ)، وتفاصيل الطلبات التي يحتاجها (الأصناف والموردين والكميات)، ولا تتلقى رمز PIN أبدًا. يحدث ذلك فقط بعد إذنك، ويمكنك إيقافه من إعدادات ريكو (في تبويب ريكو).</li>
+        <li><b>Google Gemini</b> (خدمة ذكاء اصطناعي) تتلقى التسجيل عندما تتكلم مع ريكو، فقط لتكتبه كنص. نحن لا نحتفظ بالتسجيل.</li>
         <li><b>WhatsApp (Meta)</b> ينقل الطلبات التي يرسلها ریکۆ بنفسه عندما تطلب روژ ذلك. أثناء التجربة تصل هذه الرسائل إلى رقم واتساب روژ فقط. تحتوي على المورّد والأصناف والكميات فقط.</li>
         <li><b>Cloudflare Turnstile</b> قد يجري فحصًا أمنيًا سريعًا عند تسجيل الدخول.</li>
         <li><b>ipinfo.io</b> يتلقى عنوان الإنترنت الذي يسجّل منه الجهاز الدخول، لتعرف الإدارة المدينة التي سُجّل الدخول منها وتكشف استخدام VPN. لا يُرسل شيء آخر.</li>

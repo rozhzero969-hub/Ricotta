@@ -10,6 +10,7 @@ import { saveCatalog, catalogOf } from "./receipts.ts";
 import { readerTick, readerView, erbilDay, readerConfig } from "./rr-reader.ts";
 import { invoicesFor } from "./rico-invoices.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
+import { checkPrices } from "./price-watch.ts";
 import { autoCheckNames } from "./stock-names.ts";
 import { pricesView, askPrices } from "./rr-prices.ts";
 import { fxView, saveFx } from "./rr-fx.ts";
@@ -56,7 +57,7 @@ export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: str
     const r = await readerTick(tickDeps(db));
     // New prices: Ahmad hears about recipes they change (recipe-alerts.ts, never fails). New stock is
     // checked where the lists are saved (receipts.ts saveCatalog).
-    if ((r.did as string[]).includes("invoices")) await checkRecipeAlerts(db);
+    if ((r.did as string[]).includes("invoices")) await Promise.all([checkRecipeAlerts(db), checkPrices(db)]);
     // New or changed names: new mistakes are found and Rozh hears about them (after the answer).
     if ((r.did as string[]).includes("catalog")) later(autoCheckNames(db));
     return json(r);
@@ -67,7 +68,7 @@ export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: str
     if (M === "GET") return json(await readerView(db));
     if (M === "POST") {
       const r = await readerTick(tickDeps(db, "all"));
-      if ((r.did as string[]).includes("invoices")) await checkRecipeAlerts(db);
+      if ((r.did as string[]).includes("invoices")) await Promise.all([checkRecipeAlerts(db), checkPrices(db)]);
       return json(await readerView(db));
     }
   }
@@ -78,7 +79,7 @@ export async function rrReaderRoute(ctx: Ctx, req: Request, M: string, path: str
       // Cloud Rico is set up: the server reads this month's and last month's invoices now.
       if (readerConfig().ready) {
         const r = await readerTick(tickDeps(db, "invoices"));
-        if ((r.did as string[]).includes("invoices")) await checkRecipeAlerts(db);
+        if ((r.did as string[]).includes("invoices")) await Promise.all([checkRecipeAlerts(db), checkPrices(db)]);
         return json({ prices: await pricesView(db), ...(r.problem ? { error: "cloud_failed", cause: r.problem.cause } : {}) });
       }
       const r = await askPrices(db);

@@ -12,6 +12,7 @@ const SETTINGS = [
   {id:'soundError', group:'sound', on:true},
   {id:'soundMilestone', group:'sound', on:true},
   {id:'soundUndo', group:'sound', on:true},
+  {id:'soundNotify', group:'sound', on:true},
   {id:'ricoAutoStart', group:'helper', on:false, role:'receipts', rozha:true}, // in Rico the helper
   {id:'tfAuto', group:'none', on:false},
   {id:'ckOne', group:'none', on:false},                                    // the switch in the Check window: one item at a time
@@ -20,9 +21,11 @@ const SETTINGS = [
   {id:'simpleView', group:'look', on:false},
   {id:'tables', group:'look', on:false},
   {id:'kitchenMode', group:'look', on:false},
+  {id:'topStreak', group:'top', on:true}, {id:'topFx', group:'top', on:true}, {id:'topRico', group:'top', on:true, role:'assistant'},   // what the top bar shows (hold one there to hide it)
+  {id:'motionBg', group:'look', on:true},                                  // the moving light behind Rico, the order code, sign-in, empty pages
 ];
 const CHOICES = {darkMode:['auto', 'on', 'off'], ricoStyle:['normal', 'short', 'warm']};
-const SETTING_GROUPS = ['order', 'sound', 'look'];
+const SETTING_GROUPS = ['order', 'sound', 'look', 'top'];
 
 /* Settings icons, like the iPhone's Settings: a white symbol on a coloured rounded square. Drawn on a
    24 grid, filled where Apple fills them, 2px lines otherwise, centred by eye. Each group has its
@@ -39,6 +42,12 @@ const SETTING_ICONS = {
   soundError:['#FF2D55', SF('<path d="M10.3 4.2 2.9 17.4A2 2 0 0 0 4.6 20.4h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.6" stroke="#FF2D55" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.25" fill="#FF2D55"/>', true)],
   soundMilestone:['#FF2D55', SF('<path d="m12 3.3 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.6l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/>', true)],
   soundUndo:['#FF2D55', SF('<path d="M8.6 5.4 4.4 9.6l4.2 4.2"/><path d="M4.6 9.6H15a4.6 4.6 0 0 1 0 9.2h-3"/>')],
+  sideGlass:['#3E6E8E', SF('<rect x="3.5" y="4.500" width="17" height="15" rx="3"/><path d="M9.500 4.500v15" stroke-width="2.2"/>')],
+  topStreak:['#E07A3A', SF('<circle cx="12" cy="12" r="7.6" stroke-opacity=".45"/><path d="M12 4.4a7.6 7.6 0 1 1-6.900 4.400"/>')],
+  topFx:['#34C759', SF('<path d="M12 3.6v16.8M16.2 7.4c-.6-1.4-2.2-2.2-4.2-2.200-2.500 0-4.200 1.200-4.200 3.100 0 4.300 8.600 2.400 8.600 6.800 0 1.900-1.800 3.200-4.400 3.200-2.200 0-3.900-.9-4.500-2.500"/>')],
+  topRico:['#235347', SF('<path d="M12 3c.7 4.900 4.100 8.300 9 9-4.900.7-8.300 4.100-9 9-.7-4.900-4.100-8.300-9-9 4.900-.7 8.300-4.100 9-9Z"/>', true)],
+  motionBg:['#1F8A5B', SF('<path d="M3.6 9.4c2.8-3.4 5.6-3.4 8.4 0s5.6 3.4 8.4 0M3.6 15.4c2.8-3.4 5.6-3.4 8.4 0s5.6 3.4 8.4 0" stroke-width="2.2"/>')],
+  soundNotify:['#FF2D55', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
   ricoAutoOrder:['#235347', SF('<path d="M12 3.4c.7 4.9 3.7 7.9 8.6 8.6-4.9.7-7.9 3.7-8.6 8.6-.7-4.9-3.7-7.9-8.6-8.6 4.9-.7 7.9-3.7 8.6-8.6Z"/>', true)],
   ricoAutoStart:['#34C759', SF('<path d="M12 3.4v7.4"/><path d="M7.1 6.6a7.2 7.2 0 1 0 9.8 0"/>')],
   ricoMac:['#235347', SF('<rect x="4" y="5" width="16" height="10.6" rx="1.8"/><path d="M2.6 18.6h18.8"/>')],
@@ -64,8 +73,6 @@ const SETTING_ICONS = {
   recipeAlerts:['#FF9500', SF('<path d="M12 3.2a6 6 0 0 0-6 6v3.3l-1.6 2.6A1 1 0 0 0 5.3 16.6h13.4a1 1 0 0 0 .9-1.5L18 12.5V9.2a6 6 0 0 0-6-6Z"/><path d="M9.6 18.2h4.8a2.4 2.4 0 0 1-4.8 0Z"/>', true)],
   recipeInfo:['#FF9500', SF('<path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4L20.5 11.6a1.5 1.5 0 0 1 0 2.1l-6.8 6.8a1.5 1.5 0 0 1-2.1 0Z"/><circle cx="8" cy="8" r="1.6"/>')],
   recipeCompact:['#34C759', SF('<rect x="4" y="4.6" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="10.8" width="4.4" height="4.4" rx="1.2"/><rect x="4" y="17" width="4.4" height="2.6" rx="1"/><path d="M11.4 6.8h8.6M11.4 13h8.6M11.4 18.4h6"/>')],
-  rcTour:['#FF9500', SF('<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17Z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>')],
-  xtTour:['#5856D6', SF('<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/>')],
   tour:['#34C759', SF('<path d="M12 3.2a6.2 6.2 0 0 0-3.6 11.3c.6.4.9 1 .9 1.7v.6h5.4v-.6c0-.7.3-1.3.9-1.7A6.2 6.2 0 0 0 12 3.2Z"/><path d="M9.5 19h5M10.3 21.2h3.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>', true)],
   shortcuts:['#8E8E93', SF('<rect x="2.8" y="6" width="18.4" height="12" rx="2.4"/><path d="M6.6 9.8h.01M10.2 9.8h.01M13.8 9.8h.01M17.4 9.8h.01M8 14.2h8" stroke-width="2.2"/>')],
   ai:['#5E5CE6', SF('<rect x="6.6" y="6.6" width="10.8" height="10.8" rx="2.4"/><path d="M9.8 3.4v3.2M14.2 3.4v3.2M9.8 17.4v3.2M14.2 17.4v3.2M3.4 9.8h3.2M3.4 14.2h3.2M17.4 9.8h3.2M17.4 14.2h3.2"/>')],
@@ -77,6 +84,8 @@ const setIcon = id=>{ const i = SETTING_ICONS[id]; return i ? `<i class="set-ico
 /* Kept on this phone only (the server's list of settings doesn't have them yet). */
 const DEVICE_SETTINGS = new Set(['recipeCompact']);
 const deviceSettingKey = id=>'dev:' + (state.account || '') + ':' + id;
+/* How clear the glass sidebar is on a page with moving light, 0 to 100. */
+const sideClear = ()=>{ const v = state.settings?.sideGlass; return typeof v === 'number' && v >= 0 && v <= 100 ? v : 85; };
 function featureOn(id){
   const saved = DEVICE_SETTINGS.has(id) ? lget(deviceSettingKey(id)) : state.settings?.[id];
   return typeof saved === 'boolean' ? saved : !!SETTINGS.find(f=>f.id === id)?.on;
@@ -136,20 +145,34 @@ function applyFeatures(){
   document.documentElement.classList.toggle('kitchen-mode', featureOn('kitchenMode'));
   document.documentElement.classList.toggle('compact-rows', featureOn('compactRows'));
   document.documentElement.classList.toggle('simple-view', featureOn('simpleView'));
+  // The sign-in has no account yet, so this phone remembers the choice for it.
+  if(state.account) lset('motionOff', featureOn('motionBg') ? null : true);
+  for(const id of ['topStreak', 'topFx', 'topRico']) document.documentElement.classList.toggle('no-' + id, !!state.account && !featureOn(id));
+  if(typeof pageSky === 'object') pageSky.sync();
+  document.querySelector('.side-glass-row')?.toggleAttribute('hidden', isPhoneLayout() || !motionOn());
 }
+/* The moving light behind some pages (Rozh, 2026-12-23): one switch in Settings, and never with the phone's own Reduce Motion. */
+const motionOn = ()=>!reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches && (state.account ? featureOn('motionBg') : !lget('motionOff'));
 function renderFeatureSettings(){
   // Ahmad (the recipe book) sees only the settings that apply to him: ordering, stock, Rico and
   // Interactive tables only once Rozh gives him those screens.
-  const hidden = f=>state.account === 'ahmad' && ((f.id === 'tables' && !canOpen('manage')) || (!canOpen('order') && ['swipe','showLastQty','compactRows','soundQty','soundSent','milestones','soundMilestone','soundUndo'].includes(f.id)) || (f.role && !canOpen(f.role)));
+  const hidden = f=>state.account === 'ahmad' && ((f.id === 'tables' && !canOpen('manage')) || f.id === 'topFx' || (f.id === 'topStreak' && !canOpen('order') && !canOpen('history')) || (!canOpen('order') && ['swipe','showLastQty','compactRows','soundQty','soundSent','milestones','soundMilestone','soundUndo'].includes(f.id)) || (f.role && !canOpen(f.role)));
   const row = f=>`<label class="check-row preference-row has-ico"><input type="checkbox" data-feature="${f.id}" ${featureOn(f.id) ? 'checked' : ''}>${setIcon(f.id)}<span>${esc(t('feat_' + f.id))}<small>${esc(t('feat_' + f.id + '_hint'))}</small></span></label>`;
   return SETTING_GROUPS.map(group=>{
     // The chat Rico's settings are in his own tab (the sliders button); Rico the helper has his own section.
     const rows = SETTINGS.filter(f=>f.group === group && (!f.role || canOpen(f.role) || state.account === 'ahmad') && (!f.rozha || isRozha()) && !hidden(f)).map(row).join('');
     if(!rows && group !== 'look') return '';
-    return `<div class="section-title">${esc(t('settingsGroup_' + group))}</div><div class="form-card">${group === 'look' ? renderAppearanceRow() : ''}${rows}</div>`;
+    return `<div class="section-title">${esc(t('settingsGroup_' + group))}</div><div class="form-card">${group === 'look' ? renderAppearanceRow() : ''}${rows}${group === 'look' ? renderSideGlassRow() : ''}</div>`;
   }).join('');
 }
+/* Only where the glass can be seen: a computer, with moving backgrounds on. */
+const renderSideGlassRow = ()=>`<label class="check-row preference-row has-ico side-glass-row"${isPhoneLayout() || !motionOn() ? ' hidden' : ''}>${setIcon('sideGlass')}<span>${esc(t('sideGlassTitle'))}<small>${esc(t('sideGlassHint'))}</small></span><span class="sg-set"><input type="range" min="0" max="100" step="5" value="${sideClear()}" data-side-glass aria-label="${esc(t('sideGlassTitle'))}" style="--p:${sideClear()}%"><output>${sideClear()}%</output></span></label>`;
 function attachFeatureSettings(){
+  const slide = document.querySelector('[data-side-glass]');
+  if(slide){
+    slide.oninput = ()=>{ slide.style.setProperty('--p', slide.value + '%'); slide.nextElementSibling.textContent = slide.value + '%'; sideGlass.preview(+slide.value); };
+    slide.onchange = async ()=>{ await setSetting('sideGlass', +slide.value); sideGlass.preview(null); };
+  }
   if(typeof attachRecipeLookRow === 'function') attachRecipeLookRow();
   attachFeatureSwitches(document);
 }
@@ -180,7 +203,7 @@ function wipeBanner(){
    Demo data stays here. Previewing a setting never runs the action being shown. */
 const SETTING_PREVIEW_IDS = new Set([
   'notif', 'recipeAlerts', 'swipe', 'showLastQty', 'compactRows', 'soundQty', 'soundSent',
-  'soundRico', 'soundError', 'soundMilestone', 'soundUndo', 'darkMode', 'simpleView', 'tables',
+  'soundRico', 'soundError', 'soundMilestone', 'soundUndo', 'soundNotify', 'motionBg', 'darkMode', 'simpleView', 'tables',
   'kitchenMode', 'ricoAutoStart', 'tfAuto', 'rrStop', 'ricoAutoOrder', 'ai'
 ]);
 function settingPreview(id){
@@ -216,7 +239,7 @@ function settingPreview(id){
     case 'soundUndo':
       return frame(viewLabel('order'), orders(row(0)) + toastDemo(t('orderUndone')));
     case 'soundMilestone':
-      return frame(t('streakTitle'), streakMilestoneCard(30), 'demo-milestone');
+      return frame(t('streakTitle'), `<div class="demo-streak">${streakMark(30, true)}<b>${esc(t('streakMilestone')(30))}</b></div>`);
     case 'darkMode':
       return frame(t('darkLabel'), `<div class="demo-compare demo-modes">
         <div class="demo-light"><small>${esc(t('darkOff'))}</small>${orders(row(0, 2))}</div>
@@ -243,9 +266,14 @@ function settingPreview(id){
       return frame(t('ricoName'), `<div class="modal-box modal-alert demo-ai"><div class="modal-alert-title">${esc(t('aiTitle'))}</div>
         <p class="modal-msg">${esc(words.ai)}</p><div class="modal-actions">
         <button class="btn btn-ghost">${esc(t('aiNotNow'))}</button><button class="btn btn-primary">${esc(t('aiAllow'))}</button></div></div>`);
+    case 'motionBg': {
+      const page = on=>`<div class="demo-glow${on ? ' on' : ''}"><b>${esc(t('ricoName'))}</b><span></span></div>`;
+      return compare(t('ricoName'), page(false), page(true), 'demo-motion');
+    }
     case 'recipeAlerts':
       return frame(t('recipesTitle'), recipeAlerts([{...words.recipeAlert, at:Date.now()}]));
     case 'notif':
+    case 'soundNotify':
       return frame(words.notificationLabel, `<div class="rico-note unread"><img src="icon-192.png" alt="" width="28" height="28"><div class="rico-note-body">
         <div class="rico-note-meta">${esc(words.notification)}</div><div class="rico-note-text">${esc(words.reminder)}</div></div></div>`, 'demo-notification');
   }
@@ -361,47 +389,3 @@ document.addEventListener('click', e=>{
   el.querySelector('.sel-panel').focus({preventScroll:true});
 }, true);
 
-/* ============ How Expenses work: a short one-time tour (2026-11-15) ============
-   Everyone sees it once after the Expenses update, on whichever device they open first: Done or Skip
-   saves "seen" on their account (settings.tourExpenses), so it never shows again anywhere. Four short
-   steps with small moving pictures in the app's look; Settings, Help can show it again. */
-const XT_STEPS = ['tabs', 'switch', 'add', 'suppliers'];
-function xtPic(step){
-  const touch = !matchMedia('(hover: hover) and (pointer: fine)').matches;
-  if(step === 'tabs') return `<div class="xt-pic xt-tabs" aria-hidden="true"><div class="xt-seg"><i></i><b>${esc(kindLabel('food'))}</b><b>${esc(kindLabel('expense'))}</b></div>
-    <div class="xt-rows"><span></span><span></span><span></span></div></div>`;
-  if(step === 'switch') return `<div class="xt-pic xt-switch${touch ? ' touch' : ''}" aria-hidden="true"><div class="xt-phone"><div class="xt-spark">${typeof ricoFace === 'function' ? ricoFace('', 'rico-xs') : ''}</div>
-    <div class="xt-page"><div class="xt-seg small"><i></i><b></b><b></b></div><span></span><span></span></div>${touch ? '<div class="xt-finger"></div>' : ''}</div></div>`;
-  if(step === 'add') return `<div class="xt-pic xt-add" aria-hidden="true"><div class="xt-btn">${ICON_PLUS}<span>${esc(t('addExpenseItem'))}</span></div>
-    <div class="xt-items"><span>${esc(t('xtTea'))}</span><span>${esc(t('xtCups'))}</span><span>${esc(t('xtTissues'))}</span></div></div>`;
-  return `<div class="xt-pic xt-sup" aria-hidden="true"><div class="xt-sup-name">${esc(t('xtSupplier'))}</div>
-    <div class="xt-chips"><span>${esc(t('buys_food'))}</span><span>${esc(t('buys_expenses'))}</span><span>${esc(t('buys_both'))}</span></div></div>`;
-}
-function openExpensesTour(){
-  let i = 0;
-  const touch = !matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const {el, close} = openKitchenSheet('xt-sheet', '<div id="xtStep"></div>', t('xtTitle'));
-  const seen = ()=>{ if(state.settings?.tourExpenses !== true) setSetting('tourExpenses', true); lset('xtSeen:' + state.account, true); };
-  const paint = ()=>{
-    const s = XT_STEPS[i], last = i === XT_STEPS.length - 1;
-    el.querySelector('#xtStep').innerHTML = `<div class="xt-step">${xtPic(s)}
-      <div class="xt-dots" aria-hidden="true">${XT_STEPS.map((_, n)=>`<i class="${n === i ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="sel-title">${esc(t('xt_' + s + 'T'))}</div>
-      <p class="xt-text">${esc(t('xt_' + s + (s === 'switch' && touch ? 'Touch' : '')))}</p>
-      <div class="xt-btns">${last ? '' : `<button type="button" class="btn btn-ghost" data-xt-skip>${esc(t('xtSkip'))}</button>`}<button type="button" class="btn btn-primary" data-xt-next>${esc(t(last ? 'xtDone' : 'xtNext'))}</button></div>
-      <span class="sr-only" aria-live="polite">${esc(t('xtStepOf')(i + 1, XT_STEPS.length))}</span></div>`;
-    el.querySelector('[data-xt-next]').onclick = ()=>{ if(last){ seen(); close(); } else { i++; paint(); } };
-    el.querySelector('[data-xt-skip]')?.addEventListener('click', ()=>{ seen(); close(); });
-  };
-  paint();
-  // Closing it any other way (Escape, the backdrop, dragging it down) also counts as seen: it never nags.
-  const gone = new MutationObserver(()=>{ if(!el.isConnected){ gone.disconnect(); seen(); } });
-  gone.observe(document.body, {childList:true});
-}
-/* Shown once, when Expenses are on, after any other first-time sheet has closed. */
-function maybeShowExpensesTour(tries = 0){
-  if(!state.account || !state.expensesReady || !canOpen('order')) return;
-  if(state.settings?.tourExpenses === true || lget('xtSeen:' + state.account)) return;
-  if(document.querySelector('.sel-sheet, .modal-overlay:not(.closing)') || state.view === 'login'){ if(tries < 20) setTimeout(()=>maybeShowExpensesTour(tries + 1), 1500); return; }
-  openExpensesTour();
-}

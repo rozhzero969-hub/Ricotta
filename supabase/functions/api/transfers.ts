@@ -19,7 +19,7 @@ import "../_shared/transfers.js";
 import "../_shared/recipe-cost.js";
 import { withOldPrices } from "./rr-old-prices.ts";
 import { readyToApprove, sendPhotos, uploadPhoto } from "./photo-sets.ts";
-import { APP_PHOTO_LINK_LIFE, BUCKET, catalogOf, helperRow, helperView, logEntry, nameOf, PHOTO_CACHE, poll, reportOp, waitFor } from "./receipts.ts";
+import { APP_PHOTO_LINK_LIFE, BUCKET, catalogOf, helperRow, helperView, lineTime, logEntry, nameOf, PHOTO_CACHE, poll, reportOp, waitFor } from "./receipts.ts";
 import { catalogAt, rrHave, rrTags, rrVersions } from "./rr-versions.ts";
 const T = (globalThis as any).RicottaTransfers;
 
@@ -65,7 +65,7 @@ const asCheck = (r: any) => ({ from: r.from_zone, to: r.to_zone, yesterday: !!r.
 /* Only these draft fields, in these shapes, are kept (also used by Rico when he prepares a draft). */
 export function cleanDraft(b: any) {
   const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, T.MAX_LINES).map((l: any) => ({
-    item: tx(l?.item, 200), unit: tx(l?.unit, 80), qty: typeof l?.qty === "number" && Number.isFinite(l.qty) ? l.qty : null,
+    item: tx(l?.item, 200), unit: tx(l?.unit, 80), qty: typeof l?.qty === "number" && Number.isFinite(l.qty) ? l.qty : null, ...lineTime(l),
   }));
   const zone = (v: unknown) => { const z = tx(v, 80); return z && !/breakfast|بەیانی/i.test(z) ? z : null; };
   const from = zone(b.from), to = zone(b.to);
@@ -267,7 +267,7 @@ export async function transfersRoute(ctx: Ctx, M: string, path: string, b: any):
           return same ? json(tview(cur)) : fail("draft_changed", 409);
         }
         const q = cur ? tt(db).update({ ...d, version: cur.version + 1, updated_at: now() }).eq("id", id).eq("version", cur.version)
-          : tt(db).insert({ id, created_by: ctx.account, source: "app", status: "draft", ...d });
+          : tt(db).insert({ id, created_by: ctx.account, source: b.phone === true ? "phone" : "app", status: "draft", ...d });
         const { data: saved, error: e2 } = await q.select("*").maybeSingle();
         if (saved) return json(tview(saved));
         if (e2 && e2.code !== "23505") return fail("save_failed", 503);

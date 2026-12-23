@@ -18,7 +18,7 @@ export type Routine = {
 };
 export type ScheduledWhatsAppReview = {
   routineId: string; supplierId: string; supplierName: string; day: string; updatedAt: string;
-  deadlineMs: number; lines: { itemId: string; qty: number }[];
+  deadlineMs: number; lines: { itemId: string; qty: number; unitId?: string }[];
 };
 export type Now = { date: string; minutes: number; weekday: number };
 export type Words = { en: string; ku: string; ar: string };
@@ -109,38 +109,17 @@ export function isDue(r: Routine, now: Now, nowMs = Date.now()): boolean {
   return !(Number.isFinite(changed) && changed > scheduled + 60_000);
 }
 
-export type PastOrder = { weekday: number; lines: { item_id: string; supplier_id: string | null; qty: number }[] };
-const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
-const round = (n: number) => Math.round(n * 1000) / 1000;
-
-/* The usual order from one supplier for this weekday, from real past orders (newest first): the
-   items in at least half of that supplier's orders on the same weekday (the last 8 of them), each at
-   its usual (median) amount. Too few same-weekday orders: their last 4 orders on any day. Items that
-   are gone or not available are left out. */
-export function usualLines(orders: PastOrder[], supplierId: string, weekday: number, available: Set<string>) {
-  const withSup = orders.filter((o) => o.lines.some((l) => l.supplier_id === supplierId && Number(l.qty) > 0));
-  const same = withSup.filter((o) => o.weekday === weekday).slice(0, 8);
-  const base = same.length >= 2 ? same : withSup.slice(0, 4);
-  if (!base.length) return [];
-  const seen = new Map<string, number[]>();
-  for (const o of base) {
-    const once = new Map<string, number>();
-    for (const l of o.lines) if (l.supplier_id === supplierId && Number(l.qty) > 0) once.set(l.item_id, (once.get(l.item_id) ?? 0) + Number(l.qty));
-    for (const [id, q] of once) (seen.get(id) ?? seen.set(id, []).get(id)!).push(q);
-  }
-  const need = Math.ceil(base.length / 2);
-  return [...seen].filter(([id, qs]) => qs.length >= need && available.has(id))
-    .map(([itemId, qs]) => ({ itemId, qty: round(median(qs)) })).filter((l) => l.qty > 0)
-    .sort((a, b) => a.itemId.localeCompare(b.itemId)).slice(0, 80);
-}
+/* A supplier's order, worked out by the api from the order levels and the stock (order-levels.ts). why: when
+   there is none: levels (none are set) | stale | blocked | fine (nothing is below its level). */
+export type Prepared = { supplierId: string; why: string | null; held: boolean; blocked: { name: string }[]; lines: { itemId: string; qty: number; unitId: string }[] };
 
 export type RunDeps = {
   now: Now;
   nowMs?: number;
-  /* Whether this account may still use this routine (Rico on; History for prepared orders). */
+  /* Whether this account may still use this routine (Rico on; the Order screen for prepared orders). */
   canUse: (account: string, kind: RoutineKind) => boolean;
-  /* Past sent orders, newest first, and which items exist and are available, and supplier names. */
-  history: () => Promise<{ orders: PastOrder[]; available: Set<string>; suppliers: Map<string, string> }>;
+  /* These suppliers' orders from the levels, and their names. */
+  prepare: (ids: string[]) => Promise<{ suppliers: Map<string, string>; orders: Prepared[] }>;
   /* A push to this account's signed-in phones only. */
   notify: (account: string, words: Words, tag: string) => Promise<unknown>;
   whatsappReview?: (review: ScheduledWhatsAppReview) => Promise<{ status: string; error?: string }>;
@@ -162,7 +141,6 @@ export async function runRoutines(db: any, deps: RunDeps) {
   }
   const due = ((data ?? []) as Routine[]).filter((r) => !stale.includes(r) && isDue(r, deps.now, nowMs) && deps.canUse(r.account, r.kind));
   if (!due.length) return { skipped: "nothing due" };
-  let pastP: ReturnType<RunDeps["history"]> | null = null;   // read once, only if a prepared order runs
   const out: unknown[] = [];
   for (const r of due) {
     let claimQuery = db.from("app_rico_routines").update({ last_run_day: deps.now.date })
@@ -171,7 +149,7 @@ export async function runRoutines(db: any, deps: RunDeps) {
     const claim = await claimQuery.select("id");
     if (claim.error || !claim.data?.length) continue;
     // One routine failing (a write that did not go through) never stops the others.
-    try { out.push(...await runOne(db, deps, r, () => (pastP ??= deps.history()))); }
+    try { out.push(...await runOne(db, deps, r)); }
     catch (e) {
       if (e instanceof RetryRoutinePush) {
         let release = db.from("app_rico_routines").update({last_run_day:r.last_run_day}).eq("id",r.id).eq("last_run_day",deps.now.date);
@@ -183,12 +161,20 @@ export async function runRoutines(db: any, deps: RunDeps) {
   return out;
 }
 
+/* Why no order was prepared, said plainly: Rico orders only from the levels, never from a guess. */
+function noOrderWords(name: string, why: string): Words {
+  if (why === "fine") return { en: `${name}: nothing is below its order level, so there is nothing to order today.`, ku: `${name}: هیچ کاڵایەک لە خوار ئاستی داواکارییەوە نییە، بۆیە ئەمڕۆ شتێک نییە بۆ داواکردن.`, ar: `${name}: لا يوجد صنف أقل من مستوى الطلب، فلا شيء للطلب اليوم.` };
+  if (why === "levels") return { en: `${name}: no order levels are set yet, so I did not prepare an order. Set them in Order levels.`, ku: `${name}: هێشتا ئاستی داواکاری دانەنراوە، بۆیە داواکاریم ئامادە نەکرد. لە ئاستەکانی داواکاری دایانبنێ.`, ar: `${name}: لم تُحدد مستويات الطلب بعد، لذلك لم أجهز طلبًا. حددها في مستويات الطلب.` };
+  if (why === "stale") return { en: `${name}: the stock has not been read recently, so I did not prepare an order from old numbers.`, ku: `${name}: کۆگا لەم دواییەدا نەخوێنراوەتەوە، بۆیە لە ژمارەی کۆنەوە داواکاریم ئامادە نەکرد.`, ar: `${name}: لم يُقرأ المخزون مؤخرًا، لذلك لم أجهز طلبًا من أرقام قديمة.` };
+  return { en: `${name}: some items can't be counted yet, so I did not prepare an order. Order levels shows which.`, ku: `${name}: هەندێک کاڵا هێشتا ناژمێردرێن، بۆیە داواکاریم ئامادە نەکرد. ئاستەکانی داواکاری پیشانی دەدات کامانەن.`, ar: `${name}: بعض الأصناف لا يمكن عدّها بعد، لذلك لم أجهز طلبًا. مستويات الطلب تبين أيها.` };
+}
+
 /* A name kept as one piece inside a sentence (an Arabic or Kurdish name in English text, or the other way). */
 const iso = (s: string) => `\u2068${s}\u2069`;
 
 class RetryRoutinePush extends Error {}
 
-async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnType<RunDeps["history"]>) {
+async function runOne(db: any, deps: RunDeps, r: Routine) {
   const out: unknown[] = [];
   {
     const key = `routine|${r.id}|${deps.now.date}`;
@@ -211,7 +197,9 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
       out.push({ id: r.id, kind: r.kind, once: !!r.run_at });
       return out;
     }
-    const past = await history();
+    // Not readable just now: the routine is let go and tried again on the next minute.
+    let ready: Awaited<ReturnType<RunDeps["prepare"]>>;
+    try { ready = await deps.prepare(r.supplier_ids); } catch { throw new RetryRoutinePush("stock_temporarily_unavailable"); }
     const reviews: ScheduledWhatsAppReview[] = [];
     const day = deps.now.date, scheduled = Date.parse(`${day}T${r.time}:00${OFFSET}`);
     const edited = Date.parse(r.updated_at ?? "");
@@ -222,15 +210,13 @@ async function runOne(db: any, deps: RunDeps, r: Routine, history: () => ReturnT
       && r.whatsapp_review === true && !r.run_at && r.updated_at && Number.isFinite(edited) && edited <= scheduled
       && scheduled <= nowMs && nowMs < deadlineMs;
     for (const sid of r.supplier_ids) {
-      const name = (past.suppliers.get(sid) ?? "").slice(0, 60);
+      const name = (ready.suppliers.get(sid) ?? "").slice(0, 60);
       if (!name) continue;   // the supplier was deleted
-      const lines = usualLines(past.orders, sid, deps.now.weekday, past.available);
+      const order = ready.orders.find((o) => o.supplierId === sid), lines = order?.lines ?? [];
       const k = `${key}|${sid}`;
       if (!lines.length) {
         await inbox(db, r.account, "routine", {
-          en: `${iso(name)}: no past orders to prepare today's order from.`,
-          ku: `${iso(name)}: هیچ داواکارییەکی پێشوو نییە بۆ ئامادەکردنی داواکاریی ئەمڕۆ.`,
-          ar: `${iso(name)}: لا توجد طلبات سابقة لتجهيز طلب اليوم.`,
+          ...noOrderWords(iso(name), order?.why ?? "blocked"),
         }, k, null);
         continue;
       }

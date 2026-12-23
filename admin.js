@@ -278,7 +278,7 @@ function renderAdminHome(){
     const lastSeen = mine.map(d=>d.lastSeen).filter(Boolean).sort().pop();
     const where = activeNow ? t('adUsingNow')('\u2068' + deviceParts(activeNow).kind + '\u2069') : lastSeen ? t('adLastUsed')(timeAgo(lastSeen)) : t('adNotSignedIn');
     const name = accountLabel(a);
-    return `<button type="button" class="adh-row adh-person" data-admin-person="${a}"><span class="adh-avatar${activeNow ? ' on' : ''}" aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase())}</span><span class="adh-main"><b>${esc(name)}</b><small>${esc([where, usage ? t('adTodayTime')(fmtDuration(p?.today || 0)) : ''].filter(Boolean).join(' · '))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+    return `<button type="button" class="adh-row adh-person" data-admin-person="${a}"><span class="adh-avatar${activeNow ? ' on' : ''}" aria-hidden="true"><span class="adh-face" data-pav="${a}">${avatarInner(a)}</span></span><span class="adh-main"><b>${esc(name)}</b><small>${esc([where, usage ? t('adTodayTime')(fmtDuration(p?.today || 0)) : ''].filter(Boolean).join(' · '))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
   };
   const signedIn = state.devices.filter(isLoggedIn).length;
   const pr = adminValue('problems'), open = new Set((pr || []).filter(p=>!p.resolvedAt).map(p=>p.fingerprint)).size;
@@ -557,29 +557,32 @@ const ACCESS_PEOPLE = ['rozha', 'yunis', 'ahmad'];
 function adminRoleName(account, roles = adminValue('roles')){
   return (account !== 'rozha' && roles?.roleNames?.[account]) || t('adRoleDefault_' + account);
 }
-const ACCESS_SCREENS = [['history', NAV_ICONS.history], ['manage', NAV_ICONS.manage], ['receipts', NAV_ICONS.receipts], ['transfers', NAV_ICONS.transfers], ['record', NAV_ICONS.record], ['assistant', ICON_ORB]];
-const ACCESS_ACTIONS = ['catalog', 'send', 'exports', 'notify'];
+const ACCESS_SCREENS = [['history', NAV_ICONS.history], ['manage', NAV_ICONS.manage], ['receipts', NAV_ICONS.receipts], ['transfers', NAV_ICONS.transfers], ['waste', NAV_ICONS.waste], ['record', NAV_ICONS.record], ['assistant', ICON_ORB]];
+const ACCESS_ACTIONS = [['catalog', ICON_EDIT_ITEM], ['send', ICON_SEND_UP], ['exports', ICON_DOWNLOAD], ['notify', ICON_BELL]];
 function renderAdminAccess(){
   const r = adminValue('roles');
   if(!r) return `${adminHeading()}${adminData.failed.roles ? `<div class="ad-empty"><p>${esc(t('loadFailed'))}</p></div>` : loadingLines()}`;
   const target = ACCESS_PEOPLE.includes(adminFilter.person) ? adminFilter.person : 'rozha';
-  const people = `<div class="pill-seg">${ACCESS_PEOPLE.map(a=>`<button type="button" class="pill-seg-btn" aria-pressed="${target === a}" data-access-person="${a}">${esc(accountLabel(a))}</button>`).join('')}</div>`;
-  // The person, clearly apart from the switch above: their initial, their name, their role under it.
-  const name = `<div class="ad-who"><span class="ad-who-face" aria-hidden="true">${esc(accountLabel(target).slice(0, 1))}</span>
-    <span class="ad-who-main"><b>${esc(accountLabel(target))}</b><span class="ad-who-role"><small>${esc(t('adRoleName'))}</small> <span dir="auto" data-role-name>${esc(adminRoleName(target, r))}</span></span></span>
-    ${target !== 'rozha' && r.roleNamesEditable ? `<button type="button" class="btn btn-ghost ad-who-rename" data-role-rename="${target}">${esc(t('adRoleRename'))}</button>` : ''}</div>`;
-  if(target === 'rozha') return `${adminHeading()}${people}${name}<p class="ad-foot">${esc(t('adRoleFixed'))}</p>`;
+  // What a person can open, out of everything they could be given.
+  const canHave = a=>[[a === 'ahmad' ? 'order' : 'recipes'], ...ACCESS_SCREENS, ...ACCESS_ACTIONS].map(([role])=>role);
+  const has = a=>canHave(a).filter(role=>(r[a] || []).includes(role) && (role !== 'catalog' || r[a].includes('manage'))).length + 1;
+  // The three people: the photo or the initials, the name, the role and how much is open to them.
+  const people = `<div class="acc-people" role="group" aria-label="${esc(t('adSub_access'))}">${ACCESS_PEOPLE.map(a=>`<button type="button" class="acc-person" aria-pressed="${target === a}" data-access-person="${a}">
+      <span class="acc-face" data-pav="${a}" aria-hidden="true">${avatarInner(a)}</span>
+      <span class="acc-words"><b dir="auto">${esc(accountLabel(a))}</b><span dir="auto">${esc(adminRoleName(a, r))}</span><small>${esc(a === 'rozha' ? t('accAll') : t('accSome')(has(a), canHave(a).length + 1))}</small></span></button>`).join('')}</div>`;
+  const name = target !== 'rozha' && r.roleNamesEditable ? `<div class="acc-role"><span><small>${esc(t('adRoleName'))}</small><b dir="auto" data-role-name>${esc(adminRoleName(target, r))}</b></span><button type="button" class="btn btn-ghost" data-role-rename="${target}">${esc(t('adRoleRename'))}</button></div>` : '';
+  if(target === 'rozha') return `${adminHeading()}${people}<p class="acc-fixed">${ICON_SHIELD}<span>${esc(t('adRoleFixed'))}</span></p>`;
   const on = new Set(r[target] || []);
   const row = (role, icon)=>{
     const needsManage = role === 'catalog' && !on.has('manage');
     return `<label class="check-row preference-row ad-switch">${icon ? `<span class="ad-switch-icon" aria-hidden="true">${icon}</span>` : ''}<input type="checkbox" data-role="${role}" ${on.has(role) && !needsManage ? 'checked' : ''} ${needsManage ? 'disabled' : ''}><span>${esc(t('role_' + role))}<small>${esc(needsManage ? t('roleNeedsManage') : t('role_' + role + 'Hint'))}</small></span></label>`;
   };
   return `${adminHeading()}
-    ${people}${name}<section class="ad-person"><p>${esc(target === 'ahmad' ? t('recipe_accessIntro') : t('accessIntro'))}</p></section>
+    ${people}${name}<p class="acc-intro">${esc(target === 'ahmad' ? t('recipe_accessIntro') : t('accessIntro'))}</p>
     <div class="section-title">${esc(t('accessScreens'))}</div>
     <div class="form-card ad-switches"><label class="check-row preference-row ad-switch"><span class="ad-switch-icon" aria-hidden="true">${NAV_ICONS.order}</span><input type="checkbox" checked disabled><span>${esc(target === 'ahmad' ? t('recipesTitle') : t('order'))}<small>${esc(t('recipeAlways'))}</small></span></label>${[[target === 'ahmad'?'order':'recipes',NAV_ICONS.recipes],...ACCESS_SCREENS].map(([role, icon])=>row(role, icon)).join('')}</div>
     <div class="section-title">${esc(t('accessActions'))}</div>
-    <div class="form-card ad-switches">${ACCESS_ACTIONS.map(role=>row(role)).join('')}</div>
+    <div class="form-card ad-switches">${ACCESS_ACTIONS.map(([role, icon])=>row(role, icon)).join('')}</div>
     ${r.standard ? '' : `<button type="button" class="btn btn-ghost ad-wide" id="accessStandard">${esc(t('accessStandard'))}</button>`}
     <p class="ad-foot">${esc(t('accessFoot'))}</p>`;
 }
@@ -624,7 +627,7 @@ function attachAdminAccess(slot){
   });
   const standard = slot.querySelector('#accessStandard');
   if(standard) standard.onclick = ()=>withBusy(standard, async()=>{
-    if(await save(target === 'ahmad' ? [] : ALL_ROLES.filter(r=>!['recipes','order','receipts','transfers'].includes(r)))) toast(t('accessSaved'));
+    if(await save(target === 'ahmad' ? [] : ALL_ROLES.filter(r=>!['recipes','order','receipts','transfers','waste'].includes(r)))) toast(t('accessSaved'));
   });
 }
 
@@ -847,7 +850,7 @@ function renderAdminRico(){
       <p class="ad-small-print">${esc(t('ricoAboutPrivacy'))}</p>
     </section>`;
 }
-/* Gemini's AIs: Claude Haiku answers first, Google Gemini and Groq take over when it can't. For each: a switch
+/* Rico's AIs: Claude Haiku answers, Google Gemini only writes down speech, Groq is the backup. For each: a switch
    (one that is off is skipped), whether it is connected, how it answered last, this month's replies and
    tokens, and that the backups are on free plans. The keys never reach the app: they are on the server only. */
 const AI_BRAINS = {anthropic:{name:'Claude Haiku 5.5', role:'aiRoleMain'}, gemini:{name:'Google Gemini', role:'aiRoleBackup1'}, groq:{name:'Groq', role:'aiRoleBackup2'}};

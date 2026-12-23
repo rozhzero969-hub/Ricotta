@@ -19,7 +19,7 @@
 
   /* stage: the element to fill. spot: a square element inside it that says where the code sits. logo: the
      round bowl over its middle. dim: an empty code, quieter. still: no motion (Reduce Motion). */
-  function qrPlay(stage, text, {spot, logo = null, dim = false, still = false, onTouch = null} = {}){
+  function qrPlay(stage, text, {spot, logo = null, dim = false, still = false, field: faint = 0, onTouch = null} = {}){
     const Z = window.ZXing;
     const m = Z.QRCodeEncoder.encode(text, Z.QRCodeDecoderErrorCorrectionLevel.Q).getMatrix(), n = m.getWidth();
     const canvas = document.createElement('canvas');
@@ -174,9 +174,9 @@
       groups.forEach((list, i)=>{
         if(!list.length) return;
         const k = i / LEVELS;
-        ctx.globalAlpha = (.085 + .55 * k) * come * (dim ? .8 : 1);
-        ctx.fillStyle = COLOURS[i]; ctx.beginPath();
-        const r = 1.3 + 1.1 * k;
+        ctx.globalAlpha = (faint ? faint + (.95 - faint) * k : .085 + .55 * k) * come * (dim ? .8 : 1);
+        ctx.fillStyle = faint ? 'rgb(150,240,196)' : COLOURS[i]; ctx.beginPath();
+        const r = (faint ? 1.6 : 1.3) + 1.1 * k;
         for(const f of list){ const x = f.x + f.ox, y = f.y + f.oy; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
         ctx.fill();
       });

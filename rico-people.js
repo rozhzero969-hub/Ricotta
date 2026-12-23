@@ -25,6 +25,12 @@ async function orderRequestsLoad(){
   paintOrderRequests();
   if(state.view === 'assistant' && typeof ricoPaintHome === 'function') ricoPaintHome();
 }
+/* Adds a sent line to an order. One already there in another format is replaced: a carton and a piece can't be added up. */
+function orqAddLine(cart, l){
+  const item = orqLineItem(l), unit = lineFormats(item).includes(l.unitId) ? l.unitId : item.unit, same = !(cart[l.itemId] > 0) || lineUnit(item, cart) === unit;
+  cart[l.itemId] = Math.min(MAX_QTY, orqRound((same ? cart[l.itemId] || 0 : 0) + Number(l.qty)));
+  setLineUnit(l.itemId, unit, cart);
+}
 function orqLineItem(l){ const it = state.items.find(i=>i.id === l.itemId); return it && it.available !== false ? it : null; }
 function renderOrderRequests(){
   if(!canOpen('order')) return '';
@@ -33,13 +39,13 @@ function renderOrderRequests(){
   return banner + `<section class="orq" aria-label="${esc(t('orqTitle'))}">${orq.incoming.map(r=>{
     const name = personName(r.from) || t('orqSomeone');
     const lines = r.lines.map(l=>{
-      const it = orqLineItem(l), unit = unitLabel(it?.unit || l.unitId);
+      const it = orqLineItem(l), unit = unitLabel(l.unitId || it?.unit);
       return `<li class="${it ? '' : 'off'}"><span dir="auto">${esc(it?.name || l.name)}</span><b><bdi>${esc(ricoNum(l.qty))}</bdi>${unit ? ` <small>${esc(unit)}</small>` : ''}</b></li>`;
     }).join('');
     const busy = orq.busy.has(r.id), fresh = !orq.shown.has(r.id);
     orq.shown.add(r.id);
     return `<article class="orq-card${fresh ? ' enter' : ''}" data-orq="${esc(r.id)}">
-      <header class="orq-head"><span class="orq-av${personPhoto(r.from) ? ' has-photo' : ''}" data-pav="${esc(r.from)}" aria-hidden="true">${personPhoto(r.from) ? avatarInner(r.from) : esc(name.charAt(0).toUpperCase())}</span><span class="orq-who"><b>${esc(t('orqFrom')(name))}</b><small>${esc(timeAgo(r.createdAt))}</small></span>
+      <header class="orq-head"><span class="orq-av${personPhoto(r.from) ? ' has-photo' : ''}" data-pav="${esc(r.from)}" aria-hidden="true">${personPhoto(r.from) ? avatarInner(r.from) : esc(nameInitials(name))}</span><span class="orq-who"><b>${esc(t('orqFrom')(name))}</b><small>${esc(timeAgo(r.createdAt))}</small></span>
         <button type="button" class="orq-x" data-orq-act="dismiss" aria-label="${esc(t('orqDismiss'))}" title="${esc(t('orqDismiss'))}" ${busy ? 'disabled' : ''}>${ICON_CLOSE_SM}</button></header>
       <ul class="orq-lines">${lines}</ul>
       ${r.note ? `<p class="orq-note" dir="auto">${esc(r.note)}</p>` : ''}
@@ -79,7 +85,7 @@ async function orderRequestAct(id, how){
   }
   const account = state.account;
   if(!(await put('added')) || state.account !== account) return;
-  for(const l of usable) state.cart[l.itemId] = Math.min(99_999, orqRound((state.cart[l.itemId] || 0) + Number(l.qty)));
+  for(const l of usable) orqAddLine(state.cart, l);
   done('');
   if(state.view === 'order') refreshOrderView(); else persistCartDraft();
   if(how === 'add'){ toast(t('orqAdded')(personName(r.from))); return; }
@@ -497,11 +503,9 @@ function snIslandTop(){
   if(standalone && safe >= 56) return safe - 48;
   return standalone ? safe + 6 : 8;
 }
-const SN_COLORS = {rozha:['#E0457B', '#B0174E'], yunis:['#3E8BFF', '#1F5FD1'], ahmad:['#F2A33A', '#D97A0E']};
 function snAvatar(who){
-  const c = SN_COLORS[who] || ['#8E8E93', '#636366'];
   const photo = personPhoto(who);
-  return `<span class="sn-av${photo ? ' has-photo' : ''}" data-pav="${esc(who)}" style="background:linear-gradient(140deg,${c[0]},${c[1]})" aria-hidden="true">${photo ? avatarInner(who) : esc((personName(who) || '?').slice(0, 1))}</span>`;
+  return `<span class="sn-av${photo ? ' has-photo' : ''}" data-pav="${esc(who)}" aria-hidden="true">${photo ? avatarInner(who) : esc(nameInitials(personName(who)))}</span>`;
 }
 function snShow(note, {replay = false} = {}){
   if(snState.showing) snClose(true);                      // only ever one on the screen
@@ -535,9 +539,7 @@ function snShow(note, {replay = false} = {}){
   snHeartBadge();
   const still = snStill();
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add(still ? 'open-still' : 'open')));
-  // The first note of the day gets the soft sound; later ones come quietly.
-  const soundKey = 'snSound:' + state.account;
-  if(lget(soundKey) !== snDay()){ lset(soundKey, snDay()); try{ playMilestone(); }catch{} }
+  if(!replay) try{ playNotify(); }catch{}
   try{ haptic('light'); }catch{}
   el.querySelectorAll('[data-sn]').forEach(b=>b.addEventListener('click', ()=>snAnswer(b.dataset.sn, b)));
   snSwipeUp(el, ()=>snClose(false));
@@ -592,7 +594,7 @@ function snClose(silent, answered = false){
   setTimeout(()=>el.remove(), snStill() ? 0 : 520);
   setTimeout(()=>{ snHeartBadge(); snSchedule(1400); }, snStill() ? 0 : 900);
 }
-const snTarget = ()=>document.getElementById('ricoTopBtn') || document.getElementById('accountBtn');
+const snTarget = ()=>[document.getElementById('ricoTopBtn'), document.getElementById('accountBtn')].find(b=>b?.offsetWidth) || document.getElementById('accountBtn');   // Rico can be hidden from the top bar
 function snBump(badgeToo){
   const tgt = snTarget();
   if(!tgt || snStill()) return;
@@ -711,11 +713,11 @@ function renderOrderLinkButton(){
 /* The order being shared: the basket, or (on Send to suppliers) every supplier's lines. */
 function orderLinkLines(fromQueue){
   if(fromQueue && Array.isArray(state.queue)){
-    const want = new Map();
-    for(const e of state.queue) for(const i of e.items || []) if(i?.itemId && Number(i.qty) > 0) want.set(i.itemId, orqRound((want.get(i.itemId) || 0) + Number(i.qty)));
-    return [...want].map(([itemId, qty])=>({itemId, qty}));
+    const want = new Map(), units = {};
+    for(const e of state.queue) for(const i of e.items || []) if(i?.itemId && Number(i.qty) > 0){ want.set(i.itemId, orqRound((want.get(i.itemId) || 0) + Number(i.qty))); units[i.itemId] = i.unit; }
+    return [...want].map(([itemId, qty])=>({itemId, qty, unitId:units[itemId] || undefined}));
   }
-  return Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty)}));
+  return Object.entries(state.cart).filter(([, q])=>Number(q) > 0).map(([itemId, qty])=>({itemId, qty:Number(qty), unitId:cartUnits()[itemId]}));
 }
 async function olCopy(text){
   try{ await navigator.clipboard.writeText(text); return true; }
@@ -752,7 +754,7 @@ async function orderLinkOpen(){
   if(state.account !== account) return;
   const before = {...state.cart};
   const cart = replace ? {} : {...state.cart};
-  for(const l of usable) cart[l.itemId] = Math.min(MAX_QTY, orqRound((cart[l.itemId] || 0) + Number(l.qty)));
+  for(const l of usable) orqAddLine(cart, l);
   state.cart = cart;
   persistCartDraft();
   olState.banner = {id:link.id, from:link.from, expiresAt:link.expiresAt, note:link.note || '', account};
@@ -814,16 +816,21 @@ function personPhoto(a){
   const v = state.people?.[a]?.photoV || 0, c = lget('photo:' + a);
   return v && c?.v === v && typeof c.data === 'string' && c.data.startsWith('data:image/jpeg;base64,') ? c.data : '';
 }
-/* What goes inside a round avatar: the photo, or the first letter of the name. */
+/* A person without a photo, like Apple's Contacts (Rozh, 2026-12-23): white initials, two at most, on plain grey. */
+function nameInitials(name){
+  const words = String(name || '?').trim().split(/\s+/).filter(Boolean);
+  return [words[0], words.length > 1 ? words[words.length - 1] : ''].map(w=>[...(w || '')][0] || '').join('').toUpperCase() || '?';
+}
+/* What goes inside a round avatar: the photo, or the initials. */
 function avatarInner(a){
   const photo = personPhoto(a);
-  return photo ? `<img class="pav-img" src="${esc(photo)}" alt="" draggable="false">` : esc((accountLabel(a) || '?').trim().charAt(0).toUpperCase());
+  return photo ? `<img class="pav-img" src="${esc(photo)}" alt="" draggable="false">` : esc(nameInitials(accountLabel(a)));
 }
 function paintAvatars(a){
   const name = accountLabel(a), photo = personPhoto(a), html = avatarInner(a);
   document.querySelectorAll(`[data-pav="${a}"]`).forEach(el=>{
     const image = el.querySelector('.pav-img');
-    if(photo ? image?.getAttribute('src') !== photo : image || el.textContent !== name.trim().charAt(0).toUpperCase()) el.innerHTML = html;
+    if(photo ? image?.getAttribute('src') !== photo : image || el.textContent !== nameInitials(name)) el.innerHTML = html;
     el.classList.toggle('has-photo', !!photo);
   });
   document.querySelectorAll(`[data-person-name="${a}"]`).forEach(el=>{ el.textContent = name; });
@@ -1070,7 +1077,7 @@ const dm = {account:null, unread:{}, open:null, threads:{}, more:{}};
 /* Messages are private to the two people in them: what this device holds in memory belongs to the account
    signed in now, and is dropped the moment another account signs in here. */
 function dmMine(){
-  if(dm.account !== state.account){ dm.account = state.account; dm.unread = {}; dm.open = null; dm.threads = {}; dm.more = {}; }
+  if(dm.account !== state.account){ dm.account = state.account; dm.unread = {}; dm.open = null; dm.threads = {}; dm.more = {}; dm.loaded = false; }
   return dm.account;
 }
 async function messagesLoad(){
@@ -1078,10 +1085,12 @@ async function messagesLoad(){
   const me = dmMine();
   const r = await api('messages', {quiet:true});
   if(!r.ok || !r.data?.unread || state.account !== me) return;
-  dm.unread = r.data.unread;
+  // More unread than before, from someone whose chat is not open on the screen: the notification sound.
+  if(dm.loaded && Object.entries(r.data.unread).some(([id, n])=>n > (dm.unread[id] || 0) && !(dm.open === id && isVisible()))) playNotify();
+  dm.unread = r.data.unread; dm.loaded = true;
   const total = Object.values(dm.unread).reduce((a,b)=>a+b, 0);
   document.querySelectorAll('.account-btn').forEach(b=>b.classList.toggle('has-dm', total > 0));
-  document.querySelectorAll('[data-team-unread]').forEach(el=>{ const n = dm.unread[el.dataset.teamUnread] || 0; el.textContent = n ? String(n) : ''; el.hidden = !n; });
+  document.querySelectorAll('[data-team-unread]').forEach(el=>{ const n = dm.unread[el.dataset.teamUnread] || 0; el.textContent = n ? String(n) : ''; el.hidden = !n; badgePop(el, 'dm-' + el.dataset.teamUnread, n); });
   if(dm.open) dmRefresh(dm.open);
 }
 const teamAvatar = (id, cls)=> id === 'rico'
