@@ -1,6 +1,7 @@
 /* Changing numbers (the drum digits), badges and the notification sound (Rozh, 2026-12-23), in Chromium and
    WebKit. Run: node scripts/numbers-notify-ui-smoke.cjs (SHOTS=dir keeps pictures). */
 const assert = require('node:assert/strict'), http = require('node:http'), fs = require('node:fs/promises'), path = require('node:path');
+const {existsSync} = require('node:fs');
 const {chromium, webkit} = require('playwright');
 const root = path.resolve(__dirname, '..', process.env.UI_SITE_DIR || '.'), SHOTS = process.env.SHOTS;
 const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json'};
@@ -55,5 +56,7 @@ async function run(type){
 }
 (async()=>{
   await new Promise(done=>server.listen(0, '127.0.0.1', done));
-  try{ await Promise.all([run(chromium), run(webkit)]); console.log('Numbers, badges and notification sound PASS'); } finally { server.close(); }
+  try{ // GitHub installs Chromium only, so Safari's engine is tested where it is installed (the Mac).
+    const engines = [chromium, webkit].filter(e=>e === chromium || existsSync(e.executablePath()));
+    await Promise.all(engines.map(run)); console.log(`Numbers, badges and notification sound PASS (${engines.map(e=>e.name()).join(', ')})`); } finally { server.close(); }
 })().catch(e=>{ console.error(e); process.exit(1); });
