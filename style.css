@@ -8762,6 +8762,9 @@ html[dir=rtl] #ricoInput:placeholder-shown{direction:rtl}
 /* The page above the light: only the sheet or the card has a ground of its own. */
 html:has(.login-wrap),html.dark:has(.login-wrap),html:has(#welcome){background:#060E0B}
 .login-wrap,html.dark .login-wrap{position:relative;z-index:1;background:none}
+/* Opened from the Home Screen, #app is a layer of its own: without this the light covered the whole sign-in,
+   keys included (2026-12-23). */
+html.app-shell #app[data-screen="login"]{z-index:1}
 .login-wrap .login-hero{background:none;flex:none;height:clamp(180px,calc(100dvh - 480px),380px);padding:0;pointer-events:none}
 .login-wrap .login-panel{animation:none;transition:translate .85s cubic-bezier(.2,.86,.22,1),opacity .5s ease,scale .6s cubic-bezier(.4,0,.6,1),filter .5s ease}
 .login-wrap .login-card{animation:none}
