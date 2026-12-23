@@ -195,7 +195,7 @@ export async function preparedFor(db: any, ids: string[]) {
   return { at: b.stockAt, stale: b.board.stale, suppliers: ids.map((id) => { const o = orderFor(b, id); return { supplierId: id, why: o.why, blocked: o.blocked, held: !!o.order?.held, lines: (o.order?.lines ?? []).map((l: any) => ({ itemId: l.itemId, qty: l.qty, unitId: l.unitId })) }; }) };
 }
 
-type Ctx = { db: any; json: (b: unknown, s?: number) => Response; fail: (e: string, s?: number) => Response; account: string; canEdit: boolean; log: (type: string, name: string, fields: any[]) => Promise<unknown>; later: (p: Promise<unknown>) => void };
+type Ctx = { db: any; json: (b: unknown, s?: number) => Response; fail: (e: string, s?: number) => Response; account: string; canEdit: boolean; log: (type: string, name: string, fields: any[]) => PromiseLike<unknown>; later: (p: Promise<unknown>) => void };
 const DATE = /^\d{4}-\d\d-\d\d$/;
 export async function orderLevelsRoute(c: Ctx, M: string, path: string, b: any): Promise<Response | null> {
   const { db, json, fail } = c, levels = () => db.from("app_order_levels");
