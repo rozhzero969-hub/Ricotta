@@ -207,7 +207,7 @@ void main(){
     if(!still) for(const n in on) listen.addEventListener(n, on[n]);
     const ro = new ResizeObserver(fit); ro.observe(box); if(spot) ro.observe(spot); fit();
     if(!still){ last = ct = performance.now(); raf = requestAnimationFrame(tick); }
-    return {look(){ const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); return {t, A:a, W:vo, G:gain, M:m, X, Y, Z:Z * Z * (3 - 2 * Z), E:top ? top() : 0, V:[lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3], ink:paint_}; }, voice(x){ voTo = x > .015 ? x : 0; }, stop(){ alive = false; cancelAnimationFrame(raf); ro.disconnect(); for(const n in on) listen.removeEventListener(n, on[n]);
+    return {look(){ const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); return {rest:soft || resting, t, A:a, W:vo, G:gain, M:m, X, Y, Z:Z * Z * (3 - 2 * Z), E:top ? top() : 0, V:[lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3], ink:paint_}; }, voice(x){ voTo = x > .015 ? x : 0; }, stop(){ alive = false; cancelAnimationFrame(raf); ro.disconnect(); for(const n in on) listen.removeEventListener(n, on[n]);
       // Handing the memory back takes a moment, so it waits until whatever just closed has finished moving.
       setTimeout(()=>{ gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); }, 700); }, replay(){ if(!still) s = 0; }, seek(x){ s = x; }, live:true, canvas:cv, fit, hold(x){ held = x; },
       go(n, now = false){ if(now || resting){ X = Y = n; Z = 1; next = 0; if(resting) draw(); }else if(Z < 1){ if(n === X && !next){ [X, Y, Z] = [Y, X, 1 - Z]; }else next = n; }else if(n !== Y){ X = Y; Y = n; Z = 0; } },
