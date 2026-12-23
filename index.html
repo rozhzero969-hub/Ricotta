@@ -42,6 +42,12 @@
   .splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;
     background:linear-gradient(180deg,#2F7A5F 0%,#235347 48%,#13312A 100%);color:#F2F7F4;direction:ltr;font-family:ui-rounded,'SF Pro Rounded','RicottaMark','Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
     -webkit-user-select:none;user-select:none}
+  /* From the Home Screen the iPhone colours the strip behind the time from what touches the top of the screen
+     when Ricotta opens, and keeps it. So there the green starts just under the top, as a rounded sheet, and the
+     strip is the page's own white or black (2026-12-23, it stayed green in dark mode). */
+  html.app-shell.booting,html.app-shell.booting body{background:#F2F2F7}
+  html.dark.app-shell.booting,html.dark.app-shell.booting body{background:#000}
+  html.app-shell .splash{top:8px;border-radius:32px 32px 0 0}
   .splash-rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
   .splash-rings i{position:absolute;width:min(78vmin,560px);aspect-ratio:1;border-radius:50%;
     border:1px solid rgba(255,255,255,.1);animation:spRing 7s cubic-bezier(.2,.7,.2,1) infinite}
