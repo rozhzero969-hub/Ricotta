@@ -1,6 +1,31 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-24', date:'2026-12-24', notes:{
+    en:['Switch between accounts without signing out. Tap your photo, then Add account, and enter that person\'s PIN once.',
+      'Profiles show the role, a short bio and what the person can open.',
+      'Send photos and voice messages to each other, and see when a message was seen.',
+      'Every page has its own soft green movement, and they flow into each other. Settings can turn it off.',
+      'Sending is new: a ring counts your suppliers, then you send to one at a time. All orders sent waits until you are back from WhatsApp.',
+      'New sounds for sending, receipts, transfers, messages and prices. Turn them off in Settings, under Sounds.',
+      'Admin is a short letter that says what needs you. Rico\'s settings are simpler too.',
+      'Fixed: deleting a draft on the phone, See all in History, the camera staying on, the order code loading twice, and the lists in Order levels.'],
+    ku:['بەبێ چوونەدەرەوە لە نێوان هەژمارەکاندا بگۆڕە. دەست لە وێنەکەت بدە، پاشان زیادکردنی هەژمار، و یەک جار کۆدی ئەو کەسە بنووسە.',
+      'پرۆفایلەکان ڕۆڵ و چەند وشەیەک و ئەوەی کەسەکە دەتوانێت بیکاتەوە نیشان دەدەن.',
+      'وێنە و نامەی دەنگی بۆ یەکتر بنێرن، و ببینن کەی نامەکە بینراوە.',
+      'هەر پەڕەیەک جووڵەی سەوزی نەرمی خۆی هەیە و بە نەرمی دەگۆڕێن. لە ڕێکخستن دەتوانیت بیکوژێنیتەوە.',
+      'ناردن نوێیە: بازنەیەک دابینکەرەکانت دەژمێرێت، پاشان یەک بە یەک بۆیان دەنێریت. هەموو داواکارییەکان نێردران چاوەڕێ دەکات تا لە واتسئاپ دەگەڕێیتەوە.',
+      'دەنگی نوێ بۆ ناردن، وەسڵ، گواستنەوە، نامە و نرخ. لە ڕێکخستن، لە بەشی دەنگ، دەتوانیت بیانکوژێنیتەوە.',
+      'ئەدمین نامەیەکی کورتە کە دەڵێت چی پێویستی بە تۆیە. ڕێکخستنەکانی ڕیکۆش ئاسانتر بوون.',
+      'چاککراوە: سڕینەوەی ڕەشنووس لە مۆبایل، بینینی هەموو لە مێژوو، کامێرا کە داگیرساو دەمایەوە، کۆدی داواکاری کە دوو جار بار دەبوو، و لیستەکانی ئاستی داواکاری.'],
+    ar:['بدّل بين الحسابات دون تسجيل الخروج. اضغط صورتك ثم إضافة حساب، وأدخل رمز ذلك الشخص مرة واحدة.',
+      'تعرض الملفات الشخصية الدور ونبذة قصيرة وما يمكن للشخص فتحه.',
+      'أرسلوا الصور والرسائل الصوتية لبعضكم، واعرفوا متى شوهدت الرسالة.',
+      'لكل صفحة حركة خضراء هادئة خاصة بها، وتنساب من صفحة إلى أخرى. يمكن إيقافها من الإعدادات.',
+      'الإرسال جديد: حلقة تعدّ مورّديك، ثم ترسل إلى واحد تلو الآخر. وتنتظر رسالة أُرسلت كل الطلبات حتى تعود من واتساب.',
+      'أصوات جديدة للإرسال والإيصالات والتحويلات والرسائل والأسعار. يمكن إيقافها من الإعدادات، ضمن الأصوات.',
+      'صار المشرف رسالة قصيرة تقول ما يحتاج إليك. وإعدادات ريكو أبسط أيضًا.',
+      'تم إصلاح: حذف المسودة على الهاتف، وعرض الكل في السجل، وبقاء الكاميرا تعمل، وتحميل رمز الطلب مرتين، والقوائم في مستويات الطلب.']}},
   {id:'2026-12-23', date:'2026-12-23', notes:{
     en:['Order levels: set when an item is low and how much to always keep. Rico orders the difference in the buying format, rounds up, and does not send orders that are too small.',
       'Receipts and Transfers on the phone are new: one question at a time, with an amount pad that calculates as you type. The phone saves drafts, one for each storage a day, and you send them all from the computer.',
@@ -684,7 +709,7 @@ function renderCountdownAdminRow(){
    and Stop; then "How long should it run?" as quick picks, the end in plain words, and one button.
    An exact day and hour is told to Rico, who shows it on a card (Rozh, 2026-12-22). */
 function renderCountdownAdmin(){
-  return `<header class="page-heading admin-heading"><button type="button" class="page-back" data-admin-open="">${ICON_BACK}<span>${esc(t('adminTitle'))}</span></button>
+  return `<header class="page-heading admin-heading">${adminBack()}
     <div class="page-title-row"><h1>${esc(nw('manage'))}</h1></div><p class="ad-intro">${esc(nw('summary'))}</p></header>
     <section class="news-admin form-card" id="newsAdmin">
       <div class="news-admin-live" data-news-live hidden>

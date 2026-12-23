@@ -286,7 +286,9 @@ function recipeTop(){ const go = ()=>{ const box = typeof scrollBox === 'functio
 async function recipeSave(loud = false){
   if(recipeBook.saveJob){
     const session = recipeSession(), ok = await recipeBook.saveJob;
-    if(!ok || recipeStale(session)) return false;
+    if(recipeStale(session)) return false;
+    // The one on its way failed quietly: a pressed Save tries again itself, and says what is wrong.
+    if(!ok) return loud ? recipeSave(true) : false;
     return recipeBook.dirty ? recipeSave(loud) : true;
   }
   const job = recipePerformSave(loud);
@@ -1204,7 +1206,7 @@ function recipeDragStart(row){
       clearTimeout(settle);
       ghost.remove(); cover.remove(); dock.remove(); row.classList.remove('rc-dragging');
       document.documentElement.classList.remove('rc-drag-on');
-      if(cat !== null) recipeMoveTo(r, cat);
+      if(cat !== null){ playSmall('drop'); recipeMoveTo(r, cat); }
     },
   };
 }

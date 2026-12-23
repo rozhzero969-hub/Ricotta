@@ -6,12 +6,13 @@
    the way to the next goal, and the circles below are the last days. After the day's first order the page opens by
    itself, the new number drops in, and it closes again by itself. Closing shrinks the halo back into the top bar.
 
-   Order sent: the ring rises from the button that was pressed, with the tick in it, in green.
+   Send pressed, and every order sent: a green ring rises from the button, counts the suppliers (or shows the tick)
+   and opens into the page under it.
 
    Right-click or hold the streak, the dollar rate or Rico in the top bar to hide it; Settings brings it back.
 
    The light is drawn only while one of these is open, and the page behind rests meanwhile (html.moment).
-   Depends on: haloGlow, ringGlow (glow.js), motionOn, featureOn (features.js), state, t, esc, api. */
+   Depends on: haloGlow, ringGlow (glow.js), canMove, featureOn (features.js), state, t, esc, api. */
 const momentRest = on=>{
   const app = document.getElementById('app');
   document.documentElement.classList.toggle('moment', on);
@@ -137,7 +138,7 @@ const streakPage = (()=>{
   function open(before){
     if(el) return;
     const s = streakNow(), first = before && before.count !== s.count ? {...s, ...before} : s;
-    count = first.count; still = !motionOn(); touched = false; closing = false;
+    count = first.count; still = !canMove(); touched = false; closing = false;
     const b = home(); back = b; Object.assign(from, b ? mid(b.getBoundingClientRect()) : {x:innerWidth / 2, y:40});
     el = document.createElement('section'); el.className = 'moment-page streak-page'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', t('streakTitle'));
     el.innerHTML = `<div class="mo-light"></div><button type="button" class="sk-x" aria-label="${esc(t('close'))}">${ICON_CLOSE_SM}</button>
@@ -166,40 +167,85 @@ function streakMark(n, lit){
   return `<span class="sk-mini${lit ? ' lit' : ''}" data-n="${String(n).length}"><svg viewBox="0 0 36 36" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFB57C"/><stop offset="1" stop-color="#D95F33"/></linearGradient></defs><circle cx="18" cy="18" r="15.5" stroke="rgba(222,120,60,.24)"/><circle class="g" cx="18" cy="18" r="15.5" pathLength="100" stroke="${lit ? `url(#${id})` : '#A08A7C'}" stroke-dasharray="${(Math.max(.03, (n - prev) / (next - prev)) * 100).toFixed(1)} 100" transform="rotate(-90 18 18)"/></svg><b>${n}</b></span>`;
 }
 
-/* Every order of the day is out: resolves when the page has closed (at once when moving backgrounds are off). */
+/* A page of light with a ring that rises from the button that was pressed. Leaving, the ring opens past the edges
+   while the page under it comes through, so it never just disappears (Rozh, 2026-12-24). */
+let pressedAt = null;
+document.addEventListener('pointerdown', e=>{ pressedAt = {x:e.clientX, y:e.clientY, t:Date.now()}; }, {capture:true, passive:true});
+function ringPage(cls, label, html){
+  if(!canMove() || document.hidden || document.documentElement.classList.contains('moment')) return null;
+  const now = {x:0, y:0, r:10, g:1.6, f:0}, v = {x:0, y:0, r:0, g:0}, goal = {}; let clip = 0, gone = false;
+  const el = document.createElement('section'); el.className = 'moment-page ring-page ' + cls; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label); el.tabIndex = -1;
+  el.innerHTML = `<div class="mo-light"></div>${html}`;
+  const mid = el.querySelector('.os-mid'), low = el.querySelector('.os-low');
+  const place = ()=>{ if(gone) return; const W = innerWidth, H = innerHeight; Object.assign(goal, {x:W / 2, y:H * .33, r:Math.min(W * .3, H * .19, 190), g:1}); low.style.top = goal.y + goal.r + 34 + 'px'; };
+  document.body.append(el);
+  const start = pressedAt && Date.now() - pressedAt.t < 60000 ? pressedAt : {x:innerWidth / 2, y:innerHeight * .88}; now.x = start.x; now.y = start.y;
+  place();
+  const lay = ()=>{ mid.style.transform = `translate3d(${now.x}px,${now.y}px,0)`; el.style.clipPath = clip < 1 ? `circle(${now.r * 1.6 * Math.min(1, clip * 8) + clip * clip * Math.hypot(innerWidth, innerHeight)}px at ${now.x}px ${now.y}px)` : 'none'; };
+  const light = ringGlow(el.querySelector('.mo-light'), {listen:el, still:false, live:dt=>{
+    if(dt){ clip = Math.min(1, clip + dt * (.5 + clip * 2.2)); for(const k in v){ const s = k === 'r' ? gone ? 14 : 30 : 26; v[k] += ((goal[k] - now[k]) * s - v[k] * 2 * Math.sqrt(s) * (k === 'r' && !gone ? .72 : 1)) * dt; now[k] += v[k] * dt; } }
+    lay(); return now;
+  }});
+  if(!light?.live){ el.remove(); return null; }   // no light here: the page itself says it
+  lay(); el.classList.add('on'); momentRest(true); addEventListener('resize', place);
+  return {el, light, now, goal, leave(){
+    if(gone) return; gone = true;
+    removeEventListener('resize', place); momentRest(false);
+    Object.assign(goal, {r:Math.hypot(innerWidth, innerHeight) * .7, g:.55});
+    el.classList.add('off'); setTimeout(()=>{ light.stop(); setTimeout(()=>el.remove(), 720); }, 900);
+  }};
+}
+
+/* Send was pressed: the ring counts the suppliers, then opens into the sending page. About two seconds; a tap or a
+   key goes straight on. Returns false when it cannot play, and the page opens by itself. */
+const ordersReadyMoment = {show(queue, open){
+  const items = queue.reduce((n, e)=>n + e.items.length, 0), names = queue.map(e=>state.suppliers.find(s=>s.id === e.supplierId)?.name || t('noSupplier')), shown = names.length > 6 ? names.slice(0, 5) : names;
+  const p = ringPage('orders-ready', t('sqReady'), `<div class="os-mid"><b class="os-count" dir="ltr"></b></div>
+    <div class="os-low"><h2>${esc(t('sqReady'))}</h2><p role="status">${esc(t('sqReadySum')(items, names.length))}</p><ul>${shown.map(n=>`<li dir="auto">${esc(n)}</li>`).join('')}${names.length > shown.length ? `<li dir="ltr">+${names.length - shown.length}</li>` : ''}</ul></div>`);
+  if(!p) return false;
+  const count = p.el.querySelector('.os-count'), chips = [...p.el.querySelectorAll('li')], beat = Math.min(230, 1200 / names.length), timers = [], ease = 'cubic-bezier(.22,1,.36,1)';
+  chips.forEach(c=>{ c.style.opacity = 0; });
+  names.forEach((_, i)=>timers.push(setTimeout(()=>{
+    count.textContent = i + 1;
+    count.animate([{transform:'scale(.8)', opacity:.2, filter:'blur(6px)'}, {transform:'none', opacity:1, filter:'none'}], {duration:260, easing:ease});
+    const c = chips[i]; if(c){ c.style.opacity = 1; c.animate([{opacity:0, transform:'translateY(8px)'}, {opacity:1, transform:'none'}], {duration:300, easing:ease}); }
+    p.goal.r *= 1.02;
+  }, 520 + i * beat)));
+  let over = false;
+  const next = ()=>{
+    if(over) return; over = true;
+    timers.forEach(clearTimeout); document.removeEventListener('keydown', key, true);
+    try{ open(); endGlide(); }finally{ requestAnimationFrame(()=>{ p.leave(); queueForward(); }); }
+  };
+  const key = e=>{ if(e.key === 'Escape' || e.key === 'Enter' || e.key === ' '){ e.preventDefault(); next(); } e.stopImmediatePropagation(); };
+  document.addEventListener('keydown', key, true); p.el.addEventListener('click', next); p.el.focus({preventScroll:true});
+  timers.push(setTimeout(next, 520 + names.length * beat + 720));
+  return true;
+}};
+
+/* Every order of the day is out: resolves when the page has closed (null when it cannot play). */
 const orderSentMoment = (()=>{
-  let el = null, light = null, at = null, stop = null;
-  document.addEventListener('pointerdown', e=>{ at = {x:e.clientX, y:e.clientY, t:Date.now()}; }, {capture:true, passive:true});
+  let stop = null;
   function show(record){
-    if(el || !motionOn() || document.hidden) return null;
+    if(stop) return null;
     const entries = record.entries || [], items = entries.reduce((n, e)=>n + e.items.length, 0);
-    const now = {x:0, y:0, r:10, g:1.6, f:0}, v = {x:0, y:0, r:0, g:0}, goal = {}; let clip = 0;
-    const place = ()=>{ const W = innerWidth, H = innerHeight; Object.assign(goal, {x:W / 2, y:H * .33, r:Math.min(W * .3, H * .19, 190), g:1}); el.querySelector('.os-low').style.top = goal.y + goal.r + 34 + 'px'; };
-    el = document.createElement('section'); el.className = 'moment-page order-sent'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', t('allSentTitle'));
     const names = entries.map(e=>state.suppliers.find(s=>s.id === e.supplierId)?.name || e.supplierName).filter(Boolean), shown = names.length > 6 ? names.slice(0, 5) : names;
-    el.innerHTML = `<div class="mo-light"></div><div class="os-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19.2 7.2"/></svg></div>
-      <div class="os-low"><h2>${esc(t('allSentTitle'))}</h2><p>${esc(t('orderSentSum')(items, entries.length))}</p><ul>${shown.map(n=>`<li dir="auto">${esc(n)}</li>`).join('')}${names.length > shown.length ? `<li dir="ltr">+${names.length - shown.length}</li>` : ''}</ul><button type="button">${esc(t('done'))}</button></div>`;
-    document.body.append(el);
-    const start = at && Date.now() - at.t < 60000 ? at : {x:innerWidth / 2, y:innerHeight * .88}; now.x = start.x; now.y = start.y;
-    place();
-    const tick = el.querySelector('.os-tick'), lay = ()=>{ if(!el) return; tick.style.transform = `translate3d(${now.x}px,${now.y}px,0)`; el.style.clipPath = clip < 1 ? `circle(${now.r * 1.6 * Math.min(1, clip * 8) + clip * clip * Math.hypot(innerWidth, innerHeight)}px at ${now.x}px ${now.y}px)` : 'none'; };
-    light = ringGlow(el.querySelector('.mo-light'), {listen:el, still:false, live:dt=>{
-      if(dt){ clip = Math.min(1, clip + dt * (.5 + clip * 2.2)); for(const k in v){ const s = k === 'r' ? 30 : 26; v[k] += ((goal[k] - now[k]) * s - v[k] * 2 * Math.sqrt(s) * (k === 'r' ? .72 : 1)) * dt; now[k] += v[k] * dt; } }
-      lay(); return now;
-    }});
-    if(!light?.live){ el.remove(); el = light = null; return null; }   // no light here: the card on the page says it
-    lay(); el.classList.add('on'); momentRest(true);
+    const p = ringPage('order-sent', t('allSentTitle'), `<div class="os-mid os-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19.2 7.2"/></svg></div>
+      <div class="os-low"><h2>${esc(t('allSentTitle'))}</h2><p>${esc(t('orderSentSum')(items, entries.length))}</p><ul>${shown.map(n=>`<li dir="auto">${esc(n)}</li>`).join('')}${names.length > shown.length ? `<li dir="ltr">+${names.length - shown.length}</li>` : ''}</ul><button type="button">${esc(t('done'))}</button></div>`);
+    if(!p) return null;
     return new Promise(done=>{
-      const pulse = setTimeout(()=>light?.pulse(now.x, now.y), 850), auto = setTimeout(()=>stop?.(), 4600);
+      let auto = setTimeout(()=>stop?.(), 4600);
+      const pulse = setTimeout(()=>p.light.pulse(p.now.x, p.now.y), 850);
+      // Its time runs only while someone can see it.
+      const seen = ()=>{ clearTimeout(auto); if(!document.hidden) auto = setTimeout(()=>stop?.(), 3200); };
       const key = e=>{ if(e.key === 'Escape' || e.key === 'Enter' || e.key === ' '){ e.preventDefault(); stop?.(); } e.stopImmediatePropagation(); };
       stop = ()=>{
-        if(!el) return; stop = null; clearTimeout(pulse); clearTimeout(auto);
-        document.removeEventListener('keydown', key, true); removeEventListener('resize', place);
-        const old = el, l = light; el = light = null; momentRest(false); done();
-        old.classList.add('off'); setTimeout(()=>{ l.stop(); setTimeout(()=>old.remove(), 720); }, 460);
+        stop = null; clearTimeout(pulse); clearTimeout(auto);
+        document.removeEventListener('keydown', key, true); document.removeEventListener('visibilitychange', seen);
+        done(); requestAnimationFrame(()=>p.leave());   // the page under it has changed by then
       };
-      document.addEventListener('keydown', key, true); addEventListener('resize', place);
-      const b = el.querySelector('button'); b.onclick = ()=>stop?.(); b.focus({preventScroll:true});
+      document.addEventListener('keydown', key, true); document.addEventListener('visibilitychange', seen);
+      const b = p.el.querySelector('button'); b.onclick = ()=>stop?.(); b.focus({preventScroll:true});
     });
   }
   return {show, close(){ stop?.(); }};
@@ -213,7 +259,7 @@ async function setTopBar(id, on){
   const bar = document.querySelector('.topbar-actions'), w = bar?.getBoundingClientRect().width;
   const saved = setSetting(id, on), after = bar?.getBoundingClientRect().width;
   const ease = {duration:380, easing:'cubic-bezier(.2,.85,.25,1)'};
-  if(bar && motionOn() && w !== after){
+  if(bar && canMove() && w !== after){
     bar.animate([{width:w + 'px', overflow:'clip'}, {width:after + 'px', overflow:'clip'}], ease);
     if(on) document.getElementById(Object.keys(TOP_BAR).find(k=>TOP_BAR[k] === id))?.animate([{opacity:0, scale:.6}, {opacity:1, scale:1}], ease);
   }

@@ -108,7 +108,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
 
   // The light behind the code (Rozh's pick, 2026-12-23): opens like a flower, then settles along the bottom.
   // The dots stay on top of it, smaller in number and quieter. It rests while the camera is on.
-  const light = ()=>{ if(!glow && motionOn()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot}); if(!glow.live) glow = null; } };
+  const light = ()=>{ if(!glow && canMove()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot}); if(!glow.live) glow = null; } };
   const lightOff = ()=>{ glow?.stop(); glow = null; };
   light();
   const drawCode = (text, dim = false)=>{
@@ -122,13 +122,15 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     try{ await qsLib(); }catch{ say(t('qsNoLib')); newBtn.disabled = false; return; }
     if(!live()) return;
     if(!lines.length){ drawCode(location.origin + location.pathname, true); say(t('qsEmpty')); return; }
-    if(!code) drawCode(location.origin + location.pathname, true);
-    if(appOffline()){ say(t('olOffline')); newBtn.disabled = false; return; }
+    // The code is drawn once: white with the order in it, or grey when there is none (Rozh, 2026-12-24).
+    const none = ()=>{ if(!code) drawCode(location.origin + location.pathname, true); };
+    if(appOffline()){ none(); say(t('olOffline')); newBtn.disabled = false; return; }
     say(t('loading'));
     const r = await api('order-links', {method:'POST', body:{lines}});
     if(!live()) return;
     newBtn.disabled = false;
     if(!r.ok || !OL_ID.test(r.data?.id || '')){
+      none();
       say(t(r.data?.error === 'not_orderable' ? 'olNotOrderable' : r.status === 429 ? 'pmTooMany' : 'olMakeFailed'));
       return;
     }
@@ -190,6 +192,7 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
     const me = cam = {alive:true};
     let Z;
     try{ Z = await qsLib(); }catch{ tell(t('qsNoLib')); return; }
+    if(!me.alive || !live()) return;
     let stream;
     try{ stream = await camOpen(); }
     catch{ if(me.alive) tell(t('qsNoCamera')); return; }

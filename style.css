@@ -80,7 +80,7 @@ input:not([type=checkbox]):focus,select:focus,textarea:focus{border-color:var(--
 /* ---------- Shared surfaces: white cards on the gray page,no borders (Apple's grouped lists) ---------- */
 .glass,.supplier-group,.list-row,.hist-card,.rec-card,.dev-card,.queue-card,.form-card,.unit-chip,.rico-head,.rico-card,.rico-note,.rico-supplier-picker,.push-banner{border:1px solid transparent}
 /* Gray-filled controls: search fields, quick buttons, chips and plain buttons. */
-.search-input,.quick-btn,.tab-pill,.btn-ghost,.rico-open,.tab-scroll,.queue-back,.item-sort-trigger,.pdf-btn,.day-chip{
+.search-input,.tab-pill,.btn-ghost,.rico-open,.tab-scroll,.queue-back,.item-sort-trigger,.day-chip{
   background:var(--fill);border:1px solid transparent}
 
 /* ---------- App shell ---------- */
@@ -161,8 +161,9 @@ html.rtl .lang-menu.up{transform-origin:bottom left}
 .lang-row{width:100%;height:44px;border:0;background:transparent;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:1.0625rem;font-weight:400;text-align:start}
 .lang-row.lang-rtl{font-family:var(--font-rtl)}
 .lang-row.lang-ltr{font-family:var(--font)}
-/* Every name starts at the same edge, whatever its own writing direction. */
-.lang-row span{flex:1;text-align:start;unicode-bidi:isolate}
+/* Every name starts at the same edge, whatever its own writing direction: the menu's own start, not the name's. */
+.lang-row span{flex:1;text-align:left;unicode-bidi:isolate}
+html.rtl .lang-row span{text-align:right}
 .lang-row:active{background:var(--fill)}
 @media(hover:hover){.lang-row:hover{background:var(--fill)}}
 /* The chosen language has a checkmark in front, as in an iPhone menu. */
@@ -218,19 +219,16 @@ html.dark .to-top{color:#fff;border-color:rgba(255,255,255,.1);box-shadow:inset 
 /* ---------- Send bar (rises from the bottom when something is picked) ---------- */
 .bottom-bar{max-width:560px;width:100%;margin:0 auto;transform:translateY(130%);opacity:0;pointer-events:none;transition:transform 420ms var(--spring-soft),opacity 200ms ease}
 .bottom-bar.show{transform:none;opacity:1;pointer-events:auto}
-.send-btn{position:relative;overflow:hidden;width:100%;min-height:60px;color:#fff;display:flex;align-items:center;gap:12px;padding:0 8px 0 22px;padding-inline:22px 8px;font-size:1.0625rem;font-weight:700;}
-.send-text{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;line-height:1.25}
+.send-btn{position:relative;overflow:hidden;width:100%;min-height:60px;color:#fff;display:flex;align-items:center;gap:12px;justify-content:center;padding:0 24px;font-size:1.0625rem;font-weight:700;}
+.send-text{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;line-height:1.25}
 .send-meta{font-size:.75rem;font-weight:500;color:var(--t-foot);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.send-go{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;transition:transform 300ms var(--spring)}
-html.rtl .send-go svg{transform:scaleX(-1)}
-@media (hover:hover) and (pointer:fine){.send-btn:not(:disabled):hover .send-go{transform:translateX(3px)}}
+
 
 /* ---------- Ricotta on the map (sign-in, Welcome back) ----------
    One satellite picture of the street around the kitchen with Ricotta's pin and two soft rings. The
    picture is placed so the pin sits at --mx/--my, zoomed by --mz (the pin keeps its size). "green"
    turns it into Ricotta's green: gray first, then the green laid over as a colour. */
 @keyframes loginRise{from{transform:translateY(14px);opacity:0}}
-.map-glass{background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff}
 .map-directions{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap}
 
 /* ---------- Sign in ----------
@@ -246,8 +244,6 @@ html.dark:has(.login-wrap){background:#000}
 /* iPhone Safari tints its bars (above and below the page) from the page's own background: on a phone
    that is the green of the map, so no white band shows above it (the sign-in itself stays white or black). */
 @media (max-width:959px){html:has(.login-wrap),html.dark:has(.login-wrap),html:has(#welcome){background:#0B2B26}}
-.login-word,.welcome-word{display:flex;align-items:flex-end;margin:0;font-size:1.875rem;line-height:1;direction:ltr;color:#fff}
-.login-word i,.welcome-word i{display:inline-block;width:.2em;height:.2em;border-radius:50%;margin:0 0 .09em .07em}
 .login-hint{display:none}
 /* The picture's credit on its own small dark backing, so it stays readable over the street and clear of Directions. */
 .login-panel{position:relative;flex:1;display:flex;flex-direction:column;margin-top:-28px;background:var(--l-bg);
@@ -300,8 +296,7 @@ html.dark .pin-boxes{--l-accent:#D0D0D2}
 @media (min-width:960px){
   .login-wrap{display:grid;grid-template-columns:1fr 1fr}
 
-  .login-word{font-size:2.125rem}
-  /* Hidden (and out of reach of the keyboard and screen readers) until the map has been moved. */
+    /* Hidden (and out of reach of the keyboard and screen readers) until the map has been moved. */
 
   .map-directions{height:36px;padding:0 14px;font-size:.875rem}
 
@@ -331,7 +326,6 @@ html.dark .pin-boxes{--l-accent:#D0D0D2}
 /* Welcome back (after a PIN sign-in): the street in green settling from a little closer, the name large
    at the bottom, and a bar that fills while the workspace loads. It fades and grows a touch as it goes. */
 .welcome.leaving{opacity:0;transform:scale(1.04);pointer-events:none}
-.welcome-word{position:absolute;inset-inline-start:28px;top:calc(var(--safe-top) + 28px);font-size:1.75rem}
 .welcome-text{position:absolute;inset-inline:28px;bottom:calc(var(--safe-bottom) + 64px);max-width:520px;animation:loginRise 700ms cubic-bezier(.2,.8,.2,1) 120ms both}
 .welcome-line{margin:0;font-size:1.25rem;font-weight:500;color:var(--t-foot)}
 .welcome-name{margin:2px 0 0;font-size:3rem;line-height:1.1;font-weight:700;letter-spacing:-.025em;overflow-wrap:anywhere}
@@ -343,8 +337,7 @@ html.rtl .welcome-bar i{transform-origin:right}
 .welcome.done .welcome-bar i{transform:none;transition-duration:240ms}
 .welcome-sub{margin:10px 0 0;font-size:.8125rem;color:var(--t-foot)}
 @media (min-width:960px){
-  .welcome-word{inset-inline-start:48px;top:44px;font-size:2.125rem}
-  .welcome-text{inset-inline:48px;bottom:56px}
+    .welcome-text{inset-inline:48px;bottom:56px}
   .welcome-name{font-size:3.5rem}
 }
 
@@ -401,9 +394,6 @@ html.rtl .kind-switch.expense .kind-thumb{transform:translateX(-100%)}
    the icon never sits on the text. */
 .search-input[dir=auto]{padding-left:40px;padding-right:16px}
 html.rtl .search-input[dir=auto]{padding-left:16px;padding-right:40px}
-.quick-btn{min-height:44px;padding:0 16px;font-size:.9375rem;font-weight:500;color:var(--tint);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.quick-btn svg{width:16px;height:16px}
-.quick-btn:disabled{opacity:.45}
 .order-tabs-shell{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;margin:0 -16px 4px;min-width:0}
 .order-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none;scroll-behavior:smooth;overscroll-behavior-inline:contain}
 .order-tabs::-webkit-scrollbar{display:none}
@@ -513,7 +503,6 @@ html.rtl .field select{background-position:left 14px center}
 .btn.is-busy::before{content:'';position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2.4px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite}
 .btn-ghost.is-busy::before,.btn-danger.is-busy::before{border-color:rgba(var(--deep-rgb),.2);border-top-color:var(--ink-soft)}
 
-.pdf-btn{min-height:44px;padding:0 16px;color:var(--tint);font-weight:500;font-size:.9375rem;display:inline-flex;align-items:center;gap:8px}
 /* Nothing here yet: a large gray symbol and a short line, centred, as in Apple's apps. */
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--ink-soft);font-size:1.0625rem;font-weight:400;line-height:1.4;border:0;background:transparent}
 .empty svg{width:48px;height:48px;color:var(--ink-faint);margin-bottom:12px}
@@ -590,25 +579,7 @@ html.rtl .check-row input[type=checkbox]:checked::after{transform:translateX(-20
 .queue-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .queue-back{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink);flex-shrink:0}
 html.rtl .queue-back svg{transform:scaleX(-1)}
-.queue-progress{flex:1}
-.queue-progress-label{font-size:.8125rem;font-weight:600;color:var(--ink-soft);margin-bottom:7px;font-variant-numeric:tabular-nums}
-.queue-bar{height:6px;border-radius:6px;background:var(--fill);overflow:hidden}
-.queue-bar i{display:block;height:100%;border-radius:6px;background:var(--accent);width:var(--p,0%);transition:width 500ms var(--ease-out)}
-.queue-card{overflow:hidden;transition:box-shadow 300ms ease}
-.queue-card.sent{box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.5)}
-.queue-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
-.queue-name{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.0625rem;min-width:0;overflow-wrap:anywhere}
-.queue-badge{display:inline-flex;align-items:center;gap:6px;background:var(--accent-strong);color:#fff;animation:tickIn 250ms var(--ease-out) both;flex-shrink:0}
 @keyframes tickIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-.queue-count{height:26px;border-radius:999px;display:inline-grid;place-items:center;font-size:.8125rem;flex-shrink:0;font-variant-numeric:tabular-nums}
-.queue-items{font-size:.8125rem;color:var(--tab-ink);font-weight:400;margin-bottom:14px;line-height:1.6}
-.queue-note{font-size:.8125rem;color:var(--ink-soft);font-weight:500;margin:-6px 0 12px}
-.queue-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.wa-btn{flex:1 1 180px;min-height:50px;border:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:1.0625rem;font-weight:600;background:var(--accent-strong);color:#fff}
-.wa-btn svg{width:18px;height:18px}
-a.wa-btn{text-decoration:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:transform 150ms var(--ease)}
-a.wa-btn:active{transform:scale(.97)}
-.wa-btn.done{background:var(--fill);color:var(--tint)}
 .sync-stuck{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
 .sync-stuck li{display:flex;justify-content:space-between;gap:12px;font-size:.9375rem}
 .sync-stuck b{color:var(--ink);font-weight:600;white-space:nowrap}
@@ -730,7 +701,7 @@ html.rico-drawer-on #modalRoot .modal-overlay{z-index:1001}
 .item-sort-handle:active{cursor:grabbing}
 
 /* ---------- Toast: a small glass pill that drops from the top, like the iPhone's own notices ---------- */
-.toast{position:fixed;left:50%;top:calc(10px + var(--safe-top));z-index:500;transform:translate(-50%,-150%);opacity:0;pointer-events:none;max-width:min(440px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;padding:10px 18px 10px 10px;padding-inline:10px 18px;color:var(--ink);font-size:.9375rem;font-weight:500;transition:transform 400ms var(--spring-soft),opacity 200ms ease}
+.toast{position:fixed;left:50%;top:calc(10px + var(--safe-top));z-index:10060;transform:translate(-50%,-150%);opacity:0;pointer-events:none;max-width:min(440px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;padding:10px 18px 10px 10px;padding-inline:10px 18px;color:var(--ink);font-size:.9375rem;font-weight:500;transition:transform 400ms var(--spring-soft),opacity 200ms ease}
 .toast::before{content:'';width:26px;height:26px;border-radius:50%;flex-shrink:0;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
 .toast.show::before{animation:tickIn 380ms var(--spring) 90ms both}
 .toast.error::before{background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E") center/14px no-repeat}
@@ -756,8 +727,7 @@ html.rtl .install-prompt{right:auto;left:22px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .rico-bot{--size:44px;display:inline-block;flex-shrink:0;width:var(--size);height:calc(var(--size)*1.06);line-height:0}
 .rico-bot svg{width:100%;height:100%;overflow:visible}
-.rico-xs{--size:34px}.rico-sm{--size:32px;margin-top:2px}.rico-md{--size:48px}.rico-xl{--size:104px}
-.rico-head{position:relative;display:flex;align-items:center;gap:12px;padding-inline:12px 10px;border-radius:var(--r-card);}
+.rico-xs{--size:34px}.rico-sm{--size:32px;margin-top:2px}.rico-md{--size:48px}.rico-head{position:relative;display:flex;align-items:center;gap:12px;padding-inline:12px 10px;border-radius:var(--r-card);}
 .rico-head-text{flex:1;min-width:0}
 .rico-name{display:flex;align-items:center;gap:8px;font-size:1.25rem;font-weight:600;line-height:1.2}
 .rico-who{margin-top:3px;color:var(--ink-soft);font-size:.8125rem;font-weight:500;overflow-wrap:anywhere}
@@ -957,11 +927,11 @@ html.rtl .rico-error{font-size:.9375rem;font-weight:400;color:var(--clay-ink);pa
 }
 /* Hover tints, only for a mouse or trackpad (a finger would leave them stuck on). */
 @media (hover:hover) and (pointer:fine){
-  .icon-btn:hover,.chip:hover,.quick-btn:not(:disabled):hover,.btn-ghost:not(:disabled):hover,.tab-pill:not(.active):hover,.step-btn:not(:disabled):hover,.sheet-row:hover,.settings-link:hover{background:var(--fill-strong)}
+  .icon-btn:hover,.chip:hover,.btn-ghost:not(:disabled):hover,.tab-pill:not(.active):hover,.step-btn:not(:disabled):hover,.sheet-row:hover,.settings-link:hover{background:var(--fill-strong)}
   /* Rows that open or pick something: a grey highlight under the pointer, like a Mac list. */
   :is(.settings-row,.rico-side-row,.rd-item,.rc-add-row,.lang-row,.rc-why-row,.ctx-menu button):not(:disabled):hover{background-color:var(--fill)}
   .list-row.tappable:hover,.item-row:not(.has-qty):hover{background-color:var(--fill)}
-  .btn-primary:not(:disabled):hover,.wa-btn:not(.done):hover,.rico-send:hover{filter:brightness(1.08)}
+  .btn-primary:not(:disabled):hover,.rico-send:hover{filter:brightness(1.08)}
 }
 @media (hover:hover) and (pointer:fine) and (min-width:960px){.navbtn:not(.active):hover{background:var(--fill)}}
 
@@ -1051,20 +1021,13 @@ html.compact-rows .item-row{min-height:48px;padding-block:4px}
 /* The fire inside a ring that fills toward the next goal (Option B, 2026-12-02). */
 
 
-.ring-track{stroke:currentColor;opacity:.14}
 
 /* Each tongue sways on its own clock from its base: the core quickest, the outer slowest. */
 /* Not lit yet today: grey and still. */
 /* The ring fills in once when it appears. */
-.boom-dot{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;background:var(--accent);pointer-events:none}
 
 /* ---------- Bottom sheets for the streak and the report card ---------- */
 .kitchen-sheet .sel-panel{max-height:86vh;overflow-y:auto;padding-inline:16px}
-.fun-fact{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;margin:4px 0 8px}
-.fun-fact > div{display:flex;flex-direction:column;gap:3px;font-size:.9375rem;line-height:1.4}
-.fun-fact b{font-size:.8125rem;color:var(--tint)}
-[dir=rtl] .fun-fact b{letter-spacing:0}
-@keyframes boomIn{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
 .report-head{display:flex;align-items:center;gap:12px;padding:6px 2px 10px}
 .report-head{justify-content:space-between}
 .report-head .sel-title{padding:0 0 4px;text-align:start}
@@ -1192,9 +1155,8 @@ html.rtl .sheet-chevron{transform:rotate(-135deg)}
    Reduce Transparency: bars, menus and sheets turn solid. Increase Contrast: darker gray text and
    visible edges. (Reduce Motion is handled above.) */
 @media (prefers-reduced-transparency:reduce){
-  .topbar,.bottomnav,.rico-composer,.lang-menu,.ctx-menu,.toast,.modal-box,.pad-panel,.nav-more,.ctx-scrim,.map-glass{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-  .map-glass{background:rgba(20,56,44,.92)}
-  .bottomnav,.rico-composer{background:var(--surface)!important}
+  .topbar,.bottomnav,.rico-composer,.lang-menu,.ctx-menu,.toast,.modal-box,.pad-panel,.nav-more,.ctx-scrim{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+    .bottomnav,.rico-composer{background:var(--surface)!important}
   .pad-panel{background:#D1D3D9}
   html.dark .pad-panel{background:#2B2B2E}
 }
@@ -1314,9 +1276,6 @@ html.rtl .page-back svg{transform:scaleX(-1)}
 .ad-health-text em{font-style:normal;font-size:.8125rem;color:var(--clay-ink);line-height:1.4}
 .ad-health-value{flex:none;max-width:42%;display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:end;font-size:.875rem;color:var(--ink-soft)}
 .ad-health.bad .ad-health-value>span{color:var(--clay-ink);font-weight:600}
-.ad-person{display:flex;align-items:flex-start;gap:12px;margin:0 4px 6px}
-.ad-person p{margin:0;font-size:.875rem;line-height:1.45;color:var(--ink-soft)}
-.pill-seg+.ad-person{margin-top:12px}
 .ad-switches{padding-block:6px}
 /* The screen's symbol beside each switch: a centred square, not one of the row's text lines. */
 .preference-row .ad-switch-icon{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--fill);color:var(--tint)}
@@ -1519,12 +1478,9 @@ kbd{min-width:26px;height:26px;padding:0 7px;border-radius:7px;display:inline-gr
 .rico-hist-open{flex-wrap:wrap;row-gap:0}
 .rico-hist-open .rico-hist-title{flex:1 1 60%}
 .rico-hist-open small{flex:none;font-size:.75rem;color:var(--ink-soft)}
-.queue-badge svg{width:13px;height:13px}
 .sel-opt .ic-check{flex:none;width:18px;height:18px;color:var(--tint)}
 .rico-card-state.ok{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .rico-card-state.ok .ic-check{width:14px;height:14px}
-.modal-challenge .challenge-host{display:flex;justify-content:center;min-height:70px;margin:0 0 6px}
-.modal-challenge .modal-status{text-align:center}
 /* A form that saved: its button becomes a check for a moment before the popup closes. */
 .btn.is-done{background:var(--accent-strong);color:#fff}
 .btn.is-done .ic-check{width:20px;height:20px;animation:tickIn 300ms var(--spring) both}
@@ -1559,12 +1515,9 @@ html.rtl .p-eyebrow{letter-spacing:0}
 .mem-rule{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.9375rem}
 
 /* Checks before sending */
-.check-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;text-align:start}
-.check-head .sel-title{text-align:start}
 
 .item-row{transition:transform .12s ease}
 
-.quick-btn.on{color:var(--tint)}
 
 /* Lists, photos */
 
@@ -1987,14 +1940,14 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 
 /* Clean-up (2026-11-12): rounded squares instead of pills, quieter labels and banners.
    The floating tab bar and the switches stay round. */
-.chip,.quick-btn,.tab-pill,.item-sort-trigger,.pdf-btn,.rico-open,.map-directions,.lang-actions .btn,.toast-undo,.wa-btn{border-radius:12px}
+.chip,.tab-pill,.item-sort-trigger,.rico-open,.map-directions,.lang-actions .btn,.toast-undo{border-radius:12px}
 .stepper,.step-btn{border-radius:12px}
 .manage-sections,.record-filters,.pill-seg{border-radius:11px}
 .manage-section,.record-filters .tab-pill,.pill-seg-btn,.seg-lens{border-radius:8px}
 .day-chip{border-radius:10px}
-.queue-badge,.rec-badge,.dev-badge,.dev-how,.rico-card-tag{border-radius:7px}
+.rec-badge,.dev-badge,.dev-how,.rico-card-tag{border-radius:7px}
 .toast{border-radius:16px}
-.supplier-item-count,.queue-count{background:none;padding:0 2px;min-width:0;color:var(--ink-faint);font-weight:500}
+.supplier-item-count{background:none;padding:0 2px;min-width:0;color:var(--ink-faint);font-weight:500}
 .wipe-banner{font-size:.875rem;color:var(--ink-soft)}
 .wipe-banner svg{color:var(--ink-soft)}
 @media (min-width:1024px){.navbtn,.nav-indicator{border-radius:10px}}
@@ -2015,16 +1968,19 @@ html.rtl .cf-list li{padding:9px 16px 9px 0}
 /* Admin home (approved 2026-11-12): a status line, Today with small bars, Needs you, Rico, People,
    Tools and Server. Plain white cards on the grey page, one green for "today", amber only for a look. */
 /* Admin's home (2026-11-17): one sentence on a card, then grouped rows like the iPhone's Settings. */
-.adh-status{display:flex;align-items:center;gap:14px;margin:0 0 6px;padding:16px;border-radius:var(--r-card);background:var(--surface)}
-.adh-status-ico{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--ink-soft)}
-.adh-status-ico svg{width:22px;height:22px}
-.adh-status.ok .adh-status-ico{background:rgba(var(--ok-rgb),.16);color:var(--ok-ink)}
-.adh-status.warn .adh-status-ico{background:rgba(255,149,0,.16);color:#B45309}
-.adh-status.bad .adh-status-ico{background:rgba(255,59,48,.14);color:var(--clay-ink)}
-.adh-status-text{flex:1;min-width:0}
-.adh-status-text h2{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:-.01em;line-height:1.25}
-.adh-status-text p{margin:3px 0 0;font-size:.875rem;color:var(--ink-soft)}
-.adh-status .admin-refresh{align-self:center}
+.adl{max-width:760px}
+.adl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}
+.adl-head h1{margin:0;font-size:clamp(1.75rem,7vw,2.125rem);font-weight:700;line-height:1.2;letter-spacing:-.025em}
+.adl-text p{margin:0 0 20px;font-size:clamp(1.3125rem,5.4vw,1.625rem);font-weight:500;line-height:1.45;letter-spacing:-.018em;text-wrap:pretty}
+html.rtl .adl :is(h1,p){letter-spacing:0;line-height:1.7}
+.adl-word{color:var(--tint);font-weight:650;cursor:pointer;border-radius:6px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);transition:text-decoration-color .15s ease}
+.adl-word.bad{color:var(--clay-ink)}
+.adl-word:active{opacity:.6}
+.adl-word:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media (hover:hover){.adl-word:hover{text-decoration-color:currentColor}}
+.adl-lists{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0}
+.adl-lists .btn{min-width:92px;padding:0 22px}
+.adl .adl-read{margin:18px 0 0;font-size:.8125rem;color:var(--ink-soft)}
 .adh-list,.adh-card{background:var(--surface);}
 .adh-list{overflow:hidden}
 .adh-row{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 16px;border:0;background:none;color:var(--ink);font:inherit;text-align:start;box-sizing:border-box}
@@ -2040,12 +1996,10 @@ button.adh-row{cursor:pointer}
 .adh-main small{font-size:.8125rem;line-height:1.35;color:var(--ink-soft);overflow-wrap:anywhere}
 .adh-act{flex:none;min-height:34px;padding:0 14px;border:0;border-radius:999px;background:var(--fill);color:var(--tint);font:600 .875rem var(--font);cursor:pointer;white-space:nowrap}
 .adh-act.danger{color:var(--clay-ink)}
-.adh-need .adh-act{background:rgba(var(--calm-rgb),0.128)}
 .adh-acts{flex:none;display:flex;gap:6px}
 .adh-val{flex:none;max-width:40%;display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:.9375rem;color:var(--ink-soft);text-align:end}
 .adh-val.alert{color:var(--clay-ink);font-weight:600}
 .adh-val small{font-size:.8125rem;color:var(--ink-soft)}
-.adh-num{font-size:1.0625rem;font-weight:600;color:var(--ink);}
 .adh-avatar{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 .875rem var(--font-round);position:relative}
 .adh-face{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;overflow:hidden}
 .adh-avatar.on::after{content:'';position:absolute;inset-inline-end:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--surface)}
@@ -2071,7 +2025,7 @@ button.adh-row{cursor:pointer}
 @media (hover:hover){button.adh-row:hover{background-color:var(--surface-2)}}
 button.adh-row:active{background-color:var(--fill-strong);transition:background-color .1s ease}
 /* Something that needs Rozh, and a phone with two buttons, put their buttons on a line of their own on a phone. */
-@media (max-width:520px){.adh-need,.adh-dev{flex-wrap:wrap}.adh-need .adh-main,.adh-dev .adh-main{flex:1 1 calc(100% - 44px)}.adh-need .adh-act{margin-inline-start:42px}.adh-dev .adh-acts{flex:1 1 100%;padding-inline-start:42px}.adh-dev .adh-act{flex:1}}
+@media (max-width:520px){.adh-dev{flex-wrap:wrap}.adh-dev .adh-main{flex:1 1 calc(100% - 44px)}.adh-dev .adh-acts{flex:1 1 100%;padding-inline-start:42px}.adh-dev .adh-act{flex:1}}
 /* A place in the app Rico found: one button with what it is and where. */
 .rico-open.rico-place{display:flex;width:100%;max-width:420px;min-height:56px;padding:10px 14px;gap:12px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);text-align:start}
 .rico-place>svg{flex:none;width:20px;height:20px;color:var(--tint)}
@@ -2084,7 +2038,7 @@ button.adh-row:active{background-color:var(--fill-strong);transition:background-
 
 /* Simple view (Settings > Look, off by default): the small explanations, tips and extras most days don't
    need are hidden; everything still works the same. */
-html.simple-view .page-eyebrow,html.simple-view .rr-keys,html.simple-view .preference-row small,html.simple-view .hero-sub,html.simple-view .fun-fact,html.simple-view .ad-foot,html.simple-view .dev-hint,html.simple-view .rr-ctl-note:not(.warn),html.simple-view .rr-foot:not(.warn),html.simple-view .rico-who,html.simple-view .notif-sub{display:none}
+html.simple-view .page-eyebrow,html.simple-view .rr-keys,html.simple-view .preference-row small,html.simple-view .hero-sub,html.simple-view .ad-foot,html.simple-view .dev-hint,html.simple-view .rr-ctl-note:not(.warn),html.simple-view .rr-foot:not(.warn),html.simple-view .rico-who,html.simple-view .notif-sub{display:none}
 
 /* Rico's screen: the chats on the left on a computer (like a chat app), named buttons on a phone. */
 .rico-side-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 6px;border:0;background:none;color:var(--ink);font:400 .9375rem var(--font);text-align:start;cursor:pointer}
@@ -2619,7 +2573,11 @@ html.app-shell.rico-drawer-on,html.app-shell.rico-drawer-on body{background:var(
 html.app-shell.rico-drawer-on #app{z-index:1;background:var(--bg);overflow:hidden;transition:transform .36s cubic-bezier(.32,.72,0,1),border-radius .36s ease,box-shadow .36s ease}
 html.app-shell.rico-drawer-open #app{transform:translate3d(var(--rd-w,min(84vw,330px)),0,0);border-radius:30px;box-shadow:0 0 0 .5px var(--line-strong),-8px 0 30px rgba(0,0,0,.12)}
 html.app-shell.rtl.rico-drawer-open #app{transform:translate3d(calc(-1 * min(84vw,330px)),0,0)}
-html.rico-drawer-drag #app,html.rico-drawer-drag .rd-panel{transition:none!important}
+/* The moving light behind Rico slides, rounds and is cut off together with the page it belongs to. */
+html.app-shell.rico-drawer-on .page-sky{z-index:1;overflow:hidden;transition:opacity .52s cubic-bezier(.33,0,.2,1),transform .36s cubic-bezier(.32,.72,0,1),border-radius .36s ease}
+html.app-shell.rico-drawer-open .page-sky{transform:translate3d(var(--rd-w,min(84vw,330px)),0,0);border-radius:30px}
+html.app-shell.rtl.rico-drawer-open .page-sky{transform:translate3d(calc(-1 * min(84vw,330px)),0,0)}
+html.rico-drawer-drag :is(#app,.rd-panel,.page-sky){transition:none!important}
 .rd-shade{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0);transition:background-color .36s ease;touch-action:none}
 html.app-shell .rd-shade{position:absolute}
 /* In the browser (no app frame) the drawer lies over the page: its shade goes under it, not over it. */
@@ -3118,10 +3076,10 @@ html.mac-shell.see-through.dark{--page-tint:rgba(0,0,0,.3);}
 html.mac-shell.see-through,html.mac-shell.see-through body{background:transparent}
 html.mac-shell.see-through .page-ghost>.content{background:transparent}
 html.mac-shell.see-through .topbar:not(.scrolled){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
-:where(html.mac-shell.see-through) .catalog-search input,:where(html.mac-shell.see-through) :is(.search-input,.quick-btn,.tab-pill,.btn-ghost,.rico-open,.tab-scroll,.queue-back,.item-sort-trigger,.pdf-btn,.day-chip,.pick,.sel-btn,.pill-seg,.heading-search,.kind-switch,.xt-seg,.rr-ctl,.rd-search,.admin-refresh,.help-btn,.streak-chip,.rr-input,.stepper,.wipe-banner){
+:where(html.mac-shell.see-through) .catalog-search input,:where(html.mac-shell.see-through) :is(.search-input,.tab-pill,.btn-ghost,.rico-open,.tab-scroll,.queue-back,.item-sort-trigger,.day-chip,.pick,.sel-btn,.pill-seg,.heading-search,.kind-switch,.rr-ctl,.rd-search,.admin-refresh,.help-btn,.streak-chip,.rr-input,.stepper,.wipe-banner){
   background-image:linear-gradient(var(--fill),var(--fill));background-color:var(--surface)}
 @media (hover:hover) and (pointer:fine){
-  html.mac-shell.see-through :is(.quick-btn,.btn-ghost,.tab-pill:not(.active),.pick:not(.on)):not(:disabled):hover{background:linear-gradient(var(--fill-strong),var(--fill-strong)) var(--surface)}
+  html.mac-shell.see-through :is(.btn-ghost,.tab-pill:not(.active),.pick:not(.on)):not(:disabled):hover{background:linear-gradient(var(--fill-strong),var(--fill-strong)) var(--surface)}
 }
 @media (min-width:960px){
   html.mac-shell.see-through #app::before{grid-column:2;grid-row:1/-1;background:var(--page-tint);pointer-events:none}
@@ -3198,7 +3156,7 @@ html.mac-shell.see-through #app{
   --line:var(--g-line);--line-strong:var(--g-panel-line);--seg-on:var(--g-seg);--bubble:var(--g-fill-strong);
   background:var(--g-window)}
 /* Pop-ups that open over the page stay solid. */
-html.mac-shell.see-through #app :is(.rr-pop,.help-pop,.ctx-preview,.item-sort-ghost,.rc-ctx-preview,.sel-panel,.modal-box,.rico-suggest-x,kbd,.qty-input:focus,.rr-input:focus,.rc-tp-rows){
+html.mac-shell.see-through #app :is(.rr-pop,.help-pop,.ctx-preview,.item-sort-ghost,.rc-ctx-preview,.sel-panel,.modal-box,.rico-suggest-x,kbd,.qty-input:focus,.rr-input:focus){
   --surface:var(--g-solid);--surface-2:var(--g-solid-2)}
 html.mac-shell.see-through #app .data-table thead th{background:var(--g-sticky);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 @media (min-width:960px){
@@ -3208,7 +3166,7 @@ html.mac-shell.see-through #app .data-table thead th{background:var(--g-sticky);
   html.mac-shell.see-through .nav-indicator{background:var(--g-fill-strong);box-shadow:inset 0 0 0 1px var(--g-panel-line)}
 }
 /* Panels and the tiles inside them. */
-html.mac-shell.see-through #app :is(.glass,.supplier-group,.hist-card,.rec-card,.dev-card,.queue-card,.form-card,.ad-group,.ad-card,.ad-status,.ad-tile-card,.table-list,.plain-list,.data-table-scroll,.rr-list,.rr-card,.rr-state,.rr-sum,.rr-done,.day-card,.adh-status,.adh-list,.adh-card,.stk-list,.nm-row,.rc-list,.rc-alerts,.rc-ask,.rc-money,.rc-photo-box,.rc-why-list,.rc-sum,.rc-missing-box,.rico-note,.rico-card,.push-banner,.skel-row){
+html.mac-shell.see-through #app :is(.glass,.supplier-group,.hist-card,.rec-card,.dev-card,.queue-card,.form-card,.ad-group,.ad-card,.ad-status,.ad-tile-card,.table-list,.plain-list,.data-table-scroll,.rr-list,.rr-card,.rr-state,.rr-sum,.rr-done,.day-card,.adh-list,.adh-card,.stk-list,.nm-row,.rc-list,.rc-alerts,.rc-ask,.rc-money,.rc-photo-box,.rc-why-list,.rc-sum,.rc-missing-box,.rico-note,.rico-card,.push-banner,.skel-row){
   border:1px solid var(--g-panel-line);box-shadow:var(--g-shadow)}
 html.mac-shell.see-through #app .supplier-group{border-radius:20px}
 @media (min-width:600px){
@@ -3217,12 +3175,12 @@ html.mac-shell.see-through #app .supplier-group{border-radius:20px}
 }
 html.mac-shell.see-through #app .item-row.low-alert{background:rgba(250,204,21,.16)}
 /* Fields, chips and plain buttons: clear glass with a hairline. */
-html.mac-shell.see-through #app :is(.search-input,.catalog-search input,.quick-btn,.tab-pill:not(.active),.btn-ghost,.rico-open,.queue-back,.item-sort-trigger,.pdf-btn,.day-chip,.pick:not(.on),.sel-btn,.heading-search,.kind-switch,.admin-refresh,.help-btn,.streak-chip,.rr-input,.rd-search,.stepper){
+html.mac-shell.see-through #app :is(.search-input,.catalog-search input,.tab-pill:not(.active),.btn-ghost,.rico-open,.queue-back,.item-sort-trigger,.day-chip,.pick:not(.on),.sel-btn,.heading-search,.kind-switch,.admin-refresh,.help-btn,.streak-chip,.rr-input,.rd-search,.stepper){
   background:var(--g-fill);border:1px solid var(--g-panel-line)}
 html.mac-shell.see-through #app :is(.search-input,.catalog-search input,.rr-input){background:var(--g-card)}
 html.mac-shell.see-through.dark #app :is(.search-input,.catalog-search input,.rr-input){border-color:var(--g-line)}
 @media (hover:hover) and (pointer:fine){
-  html.mac-shell.see-through #app :is(.quick-btn,.btn-ghost,.tab-pill:not(.active),.pick:not(.on),.heading-search):not(:disabled):hover{background:var(--g-fill-strong)}
+  html.mac-shell.see-through #app :is(.btn-ghost,.tab-pill:not(.active),.pick:not(.on),.heading-search):not(:disabled):hover{background:var(--g-fill-strong)}
 }
 /* The main button: solid white on dark glass, near-black on light glass. */
 html.mac-shell.see-through #app :is(.btn-primary,.sb):not(.danger){background:var(--g-primary);color:var(--g-on-primary);box-shadow:0 1px 2px rgba(0,0,0,.18)}
@@ -3282,10 +3240,6 @@ html.mac-shell.theme-beauty :is(.btn-primary,.sb),html.mac-shell.see-through.the
 /* The send button's round arrow: Ricotta's green arrow never shows in the brand themes. Cosmetic is a white
    circle with a black arrow (black on white in dark mode too, so it never disappears into the dark pill);
    Beauty is a polished gold circle with a dark gold-brown arrow, light and dark. */
-html.mac-shell.theme-cosmetic .send-go{background:#fff;color:#0b0b0c;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-html.mac-shell.dark.theme-cosmetic .send-go{background:#fafafa;color:#0b0b0c;box-shadow:0 0 0 1px #ffffff40,0 2px 10px rgba(255,255,255,.12)}
-html.mac-shell.theme-beauty .send-go{background:linear-gradient(135deg,#fbe9a6,#e2b64c 45%,#c28d27 70%,#eccb6a);color:#2b1f08;box-shadow:inset 0 1px 0 #fff8d9aa,0 1px 3px #8c631255}
-html.mac-shell.dark.theme-beauty .send-go{box-shadow:inset 0 1px 0 #fff8d9aa,0 0 12px #e9c86a40}
 html.mac-shell.theme-beauty .navbtn svg:not(.rico-spark){color:#9b6f16}
 html.mac-shell.dark.theme-beauty .navbtn svg:not(.rico-spark){color:var(--gold)}
 html.mac-shell.dark.see-through.theme-beauty{--g-window:#131a17c4;--g-panel:#1d2723bb;--g-card:#212c27c9;--g-sticky:#18211dec;--g-primary:#e2bb55;--g-on-primary:#2b1f08}
@@ -3567,8 +3521,6 @@ html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-pill.on{color:var(--hero-
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .kind-badge,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .tab-pill.active,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .day-chip.on,
-html.mac-shell:is(.theme-cosmetic,.theme-beauty) .queue-badge,
-html.mac-shell:is(.theme-cosmetic,.theme-beauty) .wa-btn,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .item-sort-rank,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rico-msg.me .rico-bubble,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .rico-card-icon,
@@ -3585,7 +3537,7 @@ html.mac-shell:is(.theme-cosmetic,.theme-beauty) .mb-pick.on .mb-tick,
 html.mac-shell:is(.theme-cosmetic,.theme-beauty) .sched-days input:checked+span{color:var(--on-accent,#fff)}
 
 /* Brand themes in light: every field stands out from its white card (a tinted fill and a clear edge). */
-html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.sel-btn,.search-input,.catalog-search input,.field input,.field textarea,.field select,.rc-field input,.rc-field textarea,.rc-field select,textarea.rico-input),
+html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.sel-btn,.search-input,.catalog-search input,.field input,.field textarea,.field select,.rc-field input,.rc-field textarea,.rc-field select),
 html.mac-shell.see-through:not(.dark):is(.theme-cosmetic,.theme-beauty) #app :is(.rr-input,.sel-btn,.search-input,.catalog-search input){background:var(--rr-box);border:1px solid var(--line-strong)}
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) :is(.rr-input,.search-input,.catalog-search input,.field input,.field textarea):focus{background:var(--surface);border-color:var(--accent)}
 html.mac-shell:not(.dark):is(.theme-cosmetic,.theme-beauty) #app .rr-edit .rr-field .sel-btn{background:var(--rr-box);border:1px solid var(--line-strong)}
@@ -3900,7 +3852,6 @@ html.mac-shell.theme-glass:not(.see-through) #app{background:transparent}
 html.mac-shell.theme-glass :is(.supplier-group,.hist-card,.rec-card,.form-card,.ad-group,.ad-card,.glass,.plain-list,.table-list){-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:inset 0 0 0 1px var(--glass-edge),var(--glass-shadow)}
 html.mac-shell.theme-glass .hero-card{background:var(--hero);color:var(--hero-ink);box-shadow:inset 0 1px 0 #ffffff55,0 16px 36px -20px rgba(91,76,224,.7)}
 html.mac-shell.theme-glass :is(.btn-primary,.sb),html.mac-shell.see-through.theme-glass #app :is(.btn-primary,.sb):not(.danger){background:linear-gradient(135deg,#8f7bff,#6c5ce7);color:#fff}
-html.mac-shell.theme-glass .send-go{background:#fff;color:#5b4ce0;box-shadow:0 2px 8px rgba(40,20,120,.25)}
 html.mac-shell.theme-glass .navbtn svg:not(.rico-spark){color:var(--tint)}
 html.mac-shell.see-through:not(.dark).theme-glass{--g-window:#f1effcd6;--g-panel:#ffffffc4;--g-card:#ffffffb0;--g-primary:#6c5ce7;--g-on-primary:#fff}
 html.mac-shell.dark.see-through.theme-glass{--g-window:#0e0c1cc4;--g-panel:#1a1730b8;--g-card:#221e3bc9;--g-sticky:#14112af0;--g-primary:#8f7bff;--g-on-primary:#fff}
@@ -3967,7 +3918,6 @@ html.mac-shell.theme-blue:not(.see-through) #app{background:transparent}
 html.mac-shell.theme-blue :is(.supplier-group,.hist-card,.rec-card,.form-card,.ad-group,.ad-card,.glass,.plain-list,.table-list){box-shadow:inset 0 0 0 1px var(--glass-edge),var(--glass-shadow)}
 html.mac-shell.theme-blue .hero-card{background:var(--hero);color:var(--hero-ink);box-shadow:inset 0 1px 0 #ffffff55,0 16px 36px -20px rgba(25,81,252,.75)}
 html.mac-shell.theme-blue :is(.btn-primary,.sb),html.mac-shell.see-through.theme-blue #app :is(.btn-primary,.sb):not(.danger){background:linear-gradient(135deg,#3781fc,#1951fc);color:#fff}
-html.mac-shell.theme-blue .send-go{background:#fff;color:#1951fc;box-shadow:0 2px 8px rgba(3,25,91,.3)}
 html.mac-shell.theme-blue .navbtn svg{color:var(--tint)}
 html.mac-shell.see-through:not(.dark).theme-blue{--g-window:#eef4ffd6;--g-panel:#ffffffc4;--g-card:#ffffffb0;--g-primary:#1951fc;--g-on-primary:#fff}
 html.mac-shell.dark.see-through.theme-blue{--g-window:#02040cc4;--g-panel:#07102eb8;--g-card:#0b1a45c9;--g-sticky:#050a1ef0;--g-primary:#3781fc;--g-on-primary:#fff}
@@ -4227,10 +4177,10 @@ html.rtl .page-heading h1{letter-spacing:0}
 .content .section-title:first-child,.content .section-title.flush{margin-top:0}
 .content .section-title.grow{margin:0}
 :is(.modal-box,.sel-panel) .section-title{margin:20px 2px 8px;font-size:1.0625rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)}
-.modal-banner-label,.hero-eyebrow,.rico-suggest-text b,.fun-fact b{text-transform:none;letter-spacing:0}
+.modal-banner-label,.hero-eyebrow,.rico-suggest-text b{text-transform:none;letter-spacing:0}
 /* The wordmark: rounded and heavy, like Drivn's. */
-.brand,.login-word,.welcome-word,.nav-brand .brand-mark,.brand-mark{font-family:var(--font-word);font-weight:800;letter-spacing:-.035em}
-.brand .dot,.login-word i,.welcome-word i{background:var(--accent)}
+.brand,.nav-brand .brand-mark,.brand-mark{font-family:var(--font-word);font-weight:800;letter-spacing:-.035em}
+.brand .dot{background:var(--accent)}
 /* Prices and totals: bold figures that line up. */
 .rr-hist-total,.hero-count,.price,.money,.rc-price,.stk-qty{font-variant-numeric:tabular-nums}
 
@@ -4265,8 +4215,8 @@ html.dark .bottomnav,html.dark .to-top{background:rgba(28,28,30,.78)}
 .btn-danger{background:rgba(255,59,48,.12);color:var(--clay-ink)}
 .btn:not(:disabled):active{transform:scale(.97);opacity:.85}
 .btn:disabled{opacity:.45}
-.quick-btn,.pdf-btn,.item-sort-trigger{transition:transform 180ms var(--snappy),opacity 180ms ease,background-color 180ms ease}
-.quick-btn:not(:disabled):active,.pdf-btn:not(:disabled):active,.tab-pill:not(:disabled):active,.chip:not(:disabled):active{transform:scale(.95)}
+.item-sort-trigger{transition:transform 180ms var(--snappy),opacity 180ms ease,background-color 180ms ease}
+.tab-pill:not(:disabled):active,.chip:not(:disabled):active{transform:scale(.95)}
 
 /* ---------- Chips: capsules, green when chosen ---------- */
 .tab-pill{height:36px;padding:0 14px;font-size:.9375rem;font-weight:500;background:var(--surface);transition:background-color 200ms var(--snappy),color 200ms ease,transform 180ms var(--snappy)}
@@ -4278,7 +4228,7 @@ html.dark .tab-pill.active{background:var(--accent-strong)}
 .day-chip.on{background:var(--accent-strong)}
 
 /* ---------- Status capsules: the colour at 14% behind its own text ---------- */
-.rec-badge,.dev-badge,.queue-badge{height:22px;padding:0 9px;border-radius:999px;font-size:.6875rem;font-weight:700;letter-spacing:.01em}
+.rec-badge,.dev-badge{height:22px;padding:0 9px;border-radius:999px;font-size:.6875rem;font-weight:700;letter-spacing:.01em}
 .kind-tag,.availability-badge{padding:3px 8px;border-radius:999px;font-size:.6875rem;font-weight:700;background:var(--accent-soft);color:var(--tint)}
 .alert-tag{padding:3px 8px;font-size:.6875rem;font-weight:700;background:var(--orange-soft);color:var(--orange-ink)}
 html.dark .alert-tag{background:var(--orange-soft);color:var(--orange-ink)}
@@ -4305,7 +4255,6 @@ html.dark .alert-tag{background:var(--orange-soft);color:var(--orange-ink)}
 .pull-label.ready[data-to="expense"]{background:var(--hero);color:#fff}
 .send-btn{border-radius:var(--r-btn);background:var(--hero);border:0;box-shadow:0 14px 34px -14px rgba(19,49,42,.7)}
 .send-btn:not(:disabled):active{transform:scale(.97)}
-.send-go{background:rgba(255,255,255,.18);color:#fff;border-radius:12px}
 .item-row::after{background:var(--accent)}
 .supplier-head{padding:16px 16px 6px;font-size:1.125rem;font-weight:700}
 
@@ -4322,7 +4271,7 @@ html.dark .alert-tag{background:var(--orange-soft);color:var(--orange-ink)}
 /* ---------- Motion: springy entrances, kept still when the phone asks for less motion ---------- */
 @keyframes drivnRise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
-  .btn:not(:disabled):active,.quick-btn:not(:disabled):active,.tab-pill:not(:disabled):active,.chip:not(:disabled):active,.send-btn:not(:disabled):active{transform:none}
+  .btn:not(:disabled):active,.tab-pill:not(:disabled):active,.chip:not(:disabled):active,.send-btn:not(:disabled):active{transform:none}
 }
 
 /* Sign in */
@@ -4331,35 +4280,25 @@ html.dark .alert-tag{background:var(--orange-soft);color:var(--orange-ink)}
 html:has(.login-wrap),html.dark:has(.login-wrap){background:#FFF}
 html.dark:has(.login-wrap){background:#000}
 @media (max-width:959px){html:has(.login-wrap){background:#235a45}html.dark:has(.login-wrap){background:#173c2e}html:has(#welcome){background:#2F7A5F}}
-.hero-ring{position:absolute;z-index:-1;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
-.hero-ring-a{width:420px;height:420px;top:-230px;inset-inline-end:-160px}
-.hero-ring-b{width:300px;height:300px;bottom:-150px;inset-inline-start:-170px;background:rgba(255,255,255,.06)}
-.login-hero .login-word{font-size:2.75rem;line-height:1;color:#fff}
 .login-panel{border-radius:26px 26px 0 0;}
 .login-title{font-size:1.75rem;font-weight:700}
 .key{border-radius:16px}
 .key.down{background:var(--accent-strong)}
-@media (max-width:959px){
-  .login-map.login-hero{height:clamp(180px,calc(100dvh - 480px),380px)}
-}
-@media (max-width:959px) and (max-height:690px){.login-hero .login-word{font-size:2.25rem}}
+
+
 @media (min-width:960px){
   .login-panel{border-radius:0;}
 }
-@media (prefers-reduced-motion:no-preference){
-  .login-hero .login-word{animation:drivnRise 600ms cubic-bezier(.2,.8,.2,1) 180ms both}
-}
+
 #app.static-update .login-hero *{animation:none}
 
 /* Welcome back: the same green, the name large, a white bar filling while the workspace loads. */
 .welcome.welcome-hero{position:fixed;inset:0;z-index:9000;overflow:hidden;isolation:isolate;background:var(--hero);color:#fff;
   animation:fadeIn 260ms ease backwards;transition:opacity 600ms ease,transform 700ms cubic-bezier(.2,.8,.2,1)}
-.welcome-hero .welcome-word{font-size:2rem}
 .welcome-hero .welcome-line{color:rgba(255,255,255,.75)}
 .welcome-hero .welcome-name{font-weight:800;letter-spacing:-.02em}
 .welcome-hero .welcome-bar i{background:#fff}
 .welcome-hero .welcome-sub{color:rgba(255,255,255,.7)}
-.login-hero .login-word i,.welcome-hero .welcome-word i{background:#34C27A}
 /* The greeting and the date share the gray line above the title. */
 .page-greet{display:flex;flex-wrap:wrap;gap:0 6px;white-space:normal}
 .page-greet>span::after{content:"\00B7";margin-inline-start:6px;color:var(--ink-faint)}
@@ -4476,7 +4415,7 @@ html .rr-card .rr-line :is(.rr-input,.sel-native,.sel-btn){background-color:var(
 /* Search fields and plain buttons on the page are the system's soft gray, as on the iPhone; notes and
    cards are white rows. */
 .search-input{border-radius:999px;background-color:var(--fill)}
-.wipe-banner,.fun-fact{background:var(--surface)}
+.wipe-banner{background:var(--surface)}
 
 /* ---------- Top bar: see-through, the buttons in glass ----------
    At the top of a page the bar is not there at all; once the page scrolls under it, a soft blur fades in
@@ -4671,7 +4610,6 @@ html.dark .rc-allergy-opt[aria-pressed="true"]{background:rgba(255,149,0,.16);co
 
 /* ---------- Top-bar pill B (2026-12-08, Rozh's pick): a small grey label over each number, like an iPhone widget ---------- */
 .tb-glass .chip.fx-chip{gap:0;background:transparent;border:0;box-shadow:none;color:var(--ink)}
-.tb-line{display:flex;white-space:nowrap}
 .tb-glass .fx-val{font-family:var(--font-round);font-variant-numeric:tabular-nums;}
 .tb-glass .fx-chip.fx-flash .fx-val{animation:fxGlow 1.2s var(--ease-out)}
 @keyframes fxGlow{0%{color:var(--fx-ink,var(--ink))}100%{color:var(--ink)}}
@@ -5242,7 +5180,6 @@ span.rico-bot.rico-orb.rico-spark.rico-g>svg.rico-mark{position:static;inset:aut
    number, the change in its own small coloured capsule, the flame in a soft round. */
 .tb-glass{height:50px;padding:5px;gap:0}
 .tb-glass .chip.fx-chip{height:40px;padding:0 12px;border-radius:999px}
-.tb-line{align-items:center;gap:6px}
 .tb-glass .fx-val{font-size:1.0625rem;line-height:1;font-weight:700;letter-spacing:-.015em}
 .tb-glass>.chip:not([hidden])+.chip::before{top:12px;bottom:12px;width:.5px;background:var(--line-strong);opacity:1}
 @media(max-width:480px){.tb-glass .chip.fx-chip{padding:0 10px}.tb-glass .fx-val{font-size:1rem}}
@@ -5341,6 +5278,7 @@ html.dark .ol-banner{background:#2C2C2E;box-shadow:0 0 0 .5px rgba(255,255,255,.
 .account-head:active{opacity:.7}
 .account-head:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:2px}
 .account-head .sheet-chevron{flex:none}
+.profile-sheet .sel-panel{display:block;overflow-y:auto;padding:16px 16px 24px}
 .profile-sheet .pf-top{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 18px;text-align:center}
 .pf-photo{all:unset;position:relative;width:104px;height:104px;border-radius:50%;cursor:pointer;margin-bottom:8px;-webkit-tap-highlight-color:transparent}
 .pf-photo:focus-visible{outline:2px solid var(--accent,#1F7A55);outline-offset:3px}
@@ -5510,7 +5448,7 @@ html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}
 .pf-back{border-radius:999px}
 .pf-empty{color:var(--ink-soft)}
 .account-btn.has-dm::after{content:'';position:absolute;top:1px;inset-inline-end:1px;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg)}
-.dm-sheet .sel-panel{display:flex!important;flex-direction:column;height:min(80dvh,640px)}
+.dm-sheet .sel-panel{display:flex!important;flex-direction:column}
 .dm-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .dm-head .team-av{width:34px;height:34px;font-size:.9rem}
 .dm-head b{font-weight:600}
@@ -5526,7 +5464,6 @@ html .rico-intro.g-intro .g-chips .rico-chip:hover{background:var(--fill)}
 .dm-compose textarea{flex:1;resize:none;border:0;border-radius:20px;background:var(--fill);color:var(--ink);font:16px/1.35 inherit;font-family:inherit;padding:10px 14px;max-height:140px}
 .dm-send{width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;flex:none;cursor:pointer;transition:opacity .15s}
 .dm-send:disabled{cursor:default}
-@media (prefers-reduced-motion:no-preference){.dm-msg{animation:dmIn .2s ease-out}@keyframes dmIn{from{opacity:0;transform:translateY(6px)}}}
 /* Top bar, option D (Rozh, 2026-12-15): one glass bar with the rate and its 7-day line, the streak,
    Ask and the photo, split by thin lines. No label rows, no coloured boxes. */
 .tb-one .topbar-actions{margin-inline-start:auto;gap:0;height:48px;padding:0 5px 0 6px;flex:0 1 auto;min-width:0;
@@ -5558,7 +5495,6 @@ html.dark .sel-sheet.acct-pop .sel-scrim{background:rgba(0,0,0,.4)}
 @keyframes acctRow{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.sel-sheet.acct-pop .sel-panel,.sel-sheet.acct-pop .sel-panel *{animation:fadeIn .15s ease both!important}}
 /* Past months as a full page, with Compare and Your year inside it (2026-12-15) */
-@keyframes mpIn{from{opacity:0;transform:translateY(28px)}}
 
 .rr-head .rr-next{flex:none;display:inline-flex;align-items:center;gap:6px;border-radius:999px;min-height:40px;padding:0 16px}
 /* Written pages beside Smart Transfer (2026-12-15) */
@@ -5779,7 +5715,6 @@ html.dark .rico-mini{background:#1E1F22}
 .rm-ic svg{width:16px;height:16px}
 .rico-mini .rm-thread{flex:1;min-height:0;overflow:auto;padding:12px 14px;font-size:.9375rem}
 .rico-mini .rm-thread .rico-msg{max-width:100%}
-.rm-empty{margin:24px 8px;color:var(--ink-soft);text-align:center;font-size:.875rem;line-height:1.45}
 .rm-form{display:flex;align-items:flex-end;gap:8px;margin:8px 10px 10px;padding:6px 6px 6px 14px;border-radius:22px;background:var(--fill)}
 .rm-form textarea{flex:1;min-width:0;max-height:120px;padding:7px 0;border:0;background:none;resize:none;color:var(--ink);font:inherit;font-size:.9375rem;outline:none}
 .rm-send{width:34px;height:34px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:var(--q-green,var(--accent));color:#fff;cursor:pointer}
@@ -5877,9 +5812,6 @@ html #app .rico-page.temp .q-mark::before,html #app .rico-page.temp .g-hero::bef
 .rico-settings-bar button{font:600 1rem var(--font);border:0;background:transparent;color:var(--accent);min-height:44px;cursor:pointer}
 .rico-settings-body{overflow:auto;overscroll-behavior:contain;flex:1;padding:24px max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .rico-settings-grid{display:grid;grid-template-columns:minmax(0,1fr);max-width:640px;margin:auto;gap:8px 24px}
-@media(min-width:840px){
-  .rico-settings-grid:has([data-set-people]){grid-template-columns:repeat(2,minmax(0,1fr));max-width:960px}
-}
 .rico-helper-settings{grid-column:1/-1}
 .rico-helper-settings:empty{display:none}
 .rico-set-group .sn-set-row{margin:0;padding:14px 16px;gap:14px}
@@ -6175,8 +6107,7 @@ html.dark,.sky-on .rico-msg.bot .rico-bubble{--lq-bg:linear-gradient(180deg,rgba
   .qa-box:is(:not(.done),.open)>.qa-sum{display:none}
   .rr-line.qa-box.done:not(.open){grid-template-columns:1fr;}
   .rr-card.qa-box.done:not(.open){padding:4px}
-  @keyframes qaFold{from{opacity:.4;transform:scale(.985)}}
-  /* A line asks for its item first */
+    /* A line asks for its item first */
   .rr-line.qa-box.no-item>.rr-field:not(.rr-f-item),.rr-line.qa-box.no-item>.tf-avail,.rr-line.qa-box.no-item>.rr-total-edit{display:none}
   .rr-line.qa-box.no-item{grid-template-columns:1fr}
   /* The open question stands out */
@@ -6410,7 +6341,11 @@ html.mac-shell.see-through #app .rr-edit.rr-form2 .rr-sum{background:var(--card-
 .sel-pop-opt.on,.sel-pop-opt.on.kb{font-weight:500;color:var(--ink);background:none}
 .sel-pop-opt.kb,.sel-pop-opt.on.kb{background:var(--fill)}
 @media (hover:hover){.sel-pop-opt:hover,.sel-pop-opt.on:hover{background:var(--fill)}}
-@media (pointer:coarse){.sel-pop-opt,.sel-pop-opt+.sel-pop-opt{min-height:42px;font-size:1rem}}
+@media (pointer:coarse){.sel-pop{padding:6px;border-radius:18px}.sel-pop-opt,.sel-pop-opt+.sel-pop-opt{min-height:46px;border-radius:12px;font-size:1.0625rem;gap:8px}}
+.sel-pop-opt[hidden]{display:none}
+.sel-pop-search{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;height:40px;margin-bottom:4px;padding:0 12px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 100px var(--fill);color:var(--ink-faint)}
+.sel-pop-search svg{flex:none;width:16px;height:16px}
+.sel-pop-search input{flex:1;min-width:0;border:0;padding:0;background:none;color:var(--ink);font:400 1rem/1.2 var(--font);outline:none}
 
 /* ---------- History cards (Receipts, Transfers), 2026-12-16 ---------- */
 .hist-card.hx{padding:18px 20px 14px;border-radius:var(--r-card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 .5px var(--line)}
@@ -6763,10 +6698,10 @@ html .sel-sheet:not(.rp-big) .sel-scrim{-webkit-backdrop-filter:blur(6px);backdr
 /* Transfers: the same glass as receipts (it uses the same .rr-edit page and bar). */
 
 @media (prefers-reduced-transparency:reduce){
-  html :is(.rr-edit .rr-sum .rr-sum-total,.rr-edit .rr-sum .rr-cancel,.rr-edit .rr-sum .rr-keep,.lg-title,.list-search .search-input,.hist-switch,.bottom-bar,.sel-pop,.rico-mini,.rico-composer#ricoComposer){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html :is(.rr-edit .rr-sum .rr-sum-total,.lg-title,.list-search .search-input,.hist-switch,.bottom-bar,.sel-pop,.rico-mini,.rico-composer#ricoComposer){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  html :is(.rr-edit .rr-sum .rr-sum-total,.rr-edit .rr-sum .rr-cancel,.rr-edit .rr-sum .rr-keep,.lg-title,.list-search .search-input,.hist-switch,.bottom-bar,.sel-pop,.rico-mini){background:var(--surface)!important}
+  html :is(.rr-edit .rr-sum .rr-sum-total,.lg-title,.list-search .search-input,.hist-switch,.bottom-bar,.sel-pop,.rico-mini){background:var(--surface)!important}
 }
 /* A confirm popping out of its button (modals.js anchorModal): glass card, page only lightly dimmed. */
 html .modal-overlay.anchored{background:rgba(0,0,0,.08)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
@@ -6904,13 +6839,11 @@ html .tf-edit .rr-sum .rr-sum-total{flex-direction:column;align-items:center;jus
 html .tf-edit .rr-sum .rr-sum-total b{font-size:1.0625rem;line-height:1.2}
 html .tf-edit .rr-sum .rr-sum-total small{flex-basis:auto;text-align:center;font-size:.75rem;line-height:1.25;color:var(--ink-soft);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-transparency:reduce){
-  html :is(.rr-edit .rr-sum .rr-sum-total,.rr-edit .rr-sum .rr-cancel,.rr-edit .rr-sum .rr-keep){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html :is(.rr-edit .rr-sum .rr-sum-total){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
   html .rr-edit .rr-sum .rr-sum-total :is(b,span,small){text-shadow:none}
 }
 
 /* Rico shrinking into the small chat: its blur waits until it has landed (blur on a moving panel is what lagged). */
-html .rico-mini.rm-flying,html .rico-mini.rm-flying .rm-form{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html .rico-mini.rm-flying{background:var(--card-solid,var(--surface))!important;box-shadow:none!important}
 
 /* Lighter scrolling: the sticky search box and chip strip use a smaller blur. */
 html .list-search :is(.search-input,input),html .hist-switch{-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5)}
@@ -6920,7 +6853,7 @@ html .list-search :is(.search-input,input),html .hist-switch{-webkit-backdrop-fi
 html .rr-edit .rr-sum,html .rr-edit.rr-form2 .rr-sum{position:static!important;bottom:auto!important;display:flex!important;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px!important;margin-top:18px}
 html .rr-edit .rr-sum .rr-sum-acts{display:contents!important}
 html .rr-edit .rr-sum>*,html .rr-edit .rr-sum .rr-sum-acts>*{grid-column:auto!important;flex:0 0 auto;margin:0}
-html .rr-edit .rr-sum :is(.rr-sum-total,.rr-cancel,.rr-keep,.btn-primary){height:50px;min-height:50px}
+html .rr-edit .rr-sum :is(.rr-sum-total,.btn-primary){height:50px;min-height:50px}
 .content:has(.rr-edit .rr-sum){padding-bottom:revert-layer}
 @media (max-width:699px){
   html .rr-edit .rr-sum{justify-content:stretch}
@@ -7051,16 +6984,16 @@ html .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked=
 html.dark .seg :is(.manage-section,.tab-pill,.pill-seg-btn):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]){
   background:var(--gl-p);color:#fff;box-shadow:var(--gl-p-sh)}
 html .btn-primary:disabled{background:var(--gl-p);color:#fff;opacity:.45;box-shadow:none}
-html :is(.btn:not(.btn-primary):not(.btn-danger),.rr-keep,.rr-cancel,.rr-add,.tf-addn,.tp-add,.add-btn,
+html :is(.btn:not(.btn-primary):not(.btn-danger),.rr-add,.tf-addn,.tp-add,.add-btn,
   .manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):not(.active):not([aria-checked="true"]):not([aria-selected="true"]):not([aria-pressed="true"]){
   background:var(--gl-s);color:var(--ink);box-shadow:var(--gl-s-sh)}
-html .btn-danger,html :is(.btn,.rr-cancel).danger{background:var(--gl-s);color:var(--clay-ink,#d93025);box-shadow:var(--gl-s-sh)}
+html .btn-danger,html :is(.btn).danger{background:var(--gl-s);color:var(--clay-ink,#d93025);box-shadow:var(--gl-s-sh)}
 
 @media (hover:hover){
-  html :is(.btn:not(.btn-primary),.rr-keep,.rr-cancel,.pill-seg-btn,.manage-section,.record-filters .tab-pill):not(:disabled):not([aria-pressed="true"]):not([aria-checked="true"]):not(.active):hover{filter:brightness(.97)}
+  html :is(.btn:not(.btn-primary),.pill-seg-btn,.manage-section,.record-filters .tab-pill):not(:disabled):not([aria-pressed="true"]):not([aria-checked="true"]):not(.active):hover{filter:brightness(.97)}
   html .btn-primary:not(:disabled):hover{filter:brightness(1.06)}
 }
-html :is(.btn,.rr-keep,.rr-cancel):not(:disabled):active{transform:scale(.97)}
+html :is(.btn):not(:disabled):active{transform:scale(.97)}
 /* The count inside a picked chip stays readable on green. */
 html .rr-seg .pill-seg-btn[aria-pressed="true"] .rr-seg-n{background:rgba(255,255,255,.22);color:inherit}
 /* The glass receipt/transfer bar keeps its own frosted pills over the page. */
@@ -7234,13 +7167,13 @@ html[dir=rtl] .tp-progress i::after{inset:0 0 0 auto}
 html .rr-ricobar .rr-ctl:not(.stop),html .rr-ricobar .rr-ctl.go{background:#fff;color:var(--ink)}
 html.dark .rr-ricobar .rr-ctl:not(.stop),html.dark .rr-ricobar .rr-ctl.go{background:var(--gl-s);color:#fff}
 html .rr-ricobar .rr-ctl::before{display:none}
-html :is(.btn,.rr-ctl,.rr-keep,.rr-cancel,.rr-add,.tf-addn,.tp-add,.add-btn,.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice,.tf-sess-btn,.tp-strip-go){
+html :is(.btn,.rr-ctl,.rr-add,.tf-addn,.tp-add,.add-btn,.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice,.tf-sess-btn,.tp-strip-go){
   transition:transform .45s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,background-color .3s ease}
 @media (hover:hover){
-  html :is(.btn,.rr-ctl,.rr-keep,.rr-cancel,.rr-add,.tf-addn,.tp-add,.add-btn,.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice,.tf-sess-btn):not(:disabled):hover{
+  html :is(.btn,.rr-ctl,.rr-add,.tf-addn,.tp-add,.add-btn,.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice,.tf-sess-btn):not(:disabled):hover{
     filter:none;transform:translateY(-1px) scale(1.03);
     box-shadow:inset 0 1px 1px rgba(255,255,255,.95),0 0 0 .5px rgba(0,0,0,.08),0 10px 22px -8px rgba(0,0,0,.28)}
-  html.dark :is(.btn,.rr-ctl,.rr-keep,.rr-cancel,.rr-add,.tf-addn,.tp-add,.add-btn,.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice,.tf-sess-btn):not(:disabled):hover{
+  html.dark :is(.btn,.rr-ctl,.rr-add,.tf-addn,.tp-add,.add-btn,.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice,.tf-sess-btn):not(:disabled):hover{
     box-shadow:inset 0 1px 1px rgba(255,255,255,.14),0 0 0 .5px rgba(0,0,0,.6),0 10px 22px -8px rgba(0,0,0,.6)}
   html :is(.btn-primary,.tf-sess-btn:not(.on)):not(:disabled):hover,
   html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):is(.active,[aria-checked="true"],[aria-selected="true"],[aria-pressed="true"]):hover{
@@ -7248,7 +7181,7 @@ html :is(.btn,.rr-ctl,.rr-keep,.rr-cancel,.rr-add,.tf-addn,.tp-add,.add-btn,.man
   html :is(.manage-section,.record-filters .tab-pill,.pill-seg-btn,.rr-cur .rr-choice):not(.active):not([aria-checked="true"]):not([aria-selected="true"]):not([aria-pressed="true"]):not(:disabled):hover{background:var(--gl-s)}
   html .hist-switch .pill-seg-btn:not([aria-checked="true"]):hover{background:transparent;box-shadow:none;transform:none}
 }
-html :is(.btn,.rr-ctl,.rr-keep,.rr-cancel,.rr-add,.pill-seg-btn,.tf-sess-btn):not(:disabled):active{transform:scale(.96);transition-duration:.12s}
+html :is(.btn,.rr-ctl,.rr-add,.pill-seg-btn,.tf-sess-btn):not(:disabled):active{transform:scale(.96);transition-duration:.12s}
 @media (prefers-reduced-motion:reduce){html :is(.btn,.rr-ctl,.pill-seg-btn,.manage-section,.tab-pill):hover{transform:none!important}}
 /* Excel tables on a phone (Rozh, 2026-12-17): five columns do not fit, so the amount and the price sit on a
    small line under the item, and the table keeps #, Item and Total. Nothing runs past its cell. */
@@ -7295,13 +7228,13 @@ html,html *{scrollbar-width:none!important;-ms-overflow-style:none}
 html::-webkit-scrollbar,html *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent}
 /* Check now (Recipes) and the receipt Check button use the app's one button look (Rozh, 2026-12-17): white
    glass, dark words, soft shadow, a lift under the pointer. No green outline or green words. */
-html :is(.rc-prices-btn,.rs-review-acts>.rr-check-btn){height:36px;padding:0 16px 0 13px;border:0;border-radius:999px;background:var(--gl-s);color:var(--ink);box-shadow:var(--gl-s-sh);
+html :is(.rc-prices-btn){height:36px;padding:0 16px 0 13px;border:0;border-radius:999px;background:var(--gl-s);color:var(--ink);box-shadow:var(--gl-s-sh);
   transition:transform .45s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
-html.dark :is(.rc-prices-btn,.rs-review-acts>.rr-check-btn){background:var(--gl-s);color:#fff}
+html.dark :is(.rc-prices-btn){background:var(--gl-s);color:#fff}
 html .rc-prices-btn svg{color:var(--ink-soft)}
-@media (hover:hover){html :is(.rc-prices-btn,.rs-review-acts>.rr-check-btn):not([disabled]):hover{background:var(--gl-s);transform:translateY(-1px) scale(1.03);
+@media (hover:hover){html :is(.rc-prices-btn):not([disabled]):hover{background:var(--gl-s);transform:translateY(-1px) scale(1.03);
   box-shadow:inset 0 1px 1px rgba(255,255,255,.95),0 0 0 .5px rgba(0,0,0,.08),0 10px 22px -8px rgba(0,0,0,.28)}}
-html :is(.rc-prices-btn,.rs-review-acts>.rr-check-btn):not([disabled]):active{transform:scale(.96);transition-duration:.12s}
+html :is(.rc-prices-btn):not([disabled]):active{transform:scale(.96);transition-duration:.12s}
 /* No pastel or light green anywhere (Rozh, 2026-12-17): soft highlights, picked rows and tinted boxes
    are calm greys; green stays only for real actions (the main buttons) and words. */
 html{--calm-rgb:118,118,128}
@@ -7527,7 +7460,7 @@ html .catalog-search .search-clear:active svg{transform:scale(1.04);transition-d
    and start on the same edge as the cards and the chips under them, all one height. */
 @media (min-width:700px){
   html .rr-edit .rr-sum{justify-content:flex-start!important}
-  html .rr-edit .rr-sum :is(.rr-sum-total,.rr-cancel,.rr-keep,.btn-primary){height:48px!important;min-height:48px!important;display:inline-flex;align-items:center;justify-content:center;padding-block:0!important}
+  html .rr-edit .rr-sum :is(.rr-sum-total,.btn-primary){height:48px!important;min-height:48px!important;display:inline-flex;align-items:center;justify-content:center;padding-block:0!important}
 }
 /* Drafts: Send all is a plain glass button like Start Rico, centred over the list. */
 html .tf-drafts-title{display:grid!important;grid-template-columns:1fr auto 1fr;align-items:center}
@@ -8026,23 +7959,24 @@ html.dark .rt-tile{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px r
 .rt-no{display:inline-block;width:12px;height:2px;border-radius:2px;background:var(--ink-soft);opacity:.45;vertical-align:middle}
 
 /* Split button (Rozh's Notion idea, 2026-12-21) */
-.sb{--sb-h:48px;display:inline-flex;flex:none;height:var(--sb-h);border-radius:calc(var(--sb-h) * .35);background:#fff;color:#161618;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.06),0 8px 20px -12px rgba(0,0,0,.3);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
-html.dark .sb{background:#F2F2F3;box-shadow:none}
+.sb{--sb-h:48px;display:inline-flex;flex:none;height:var(--sb-h);border-radius:999px;background:var(--lq-go);color:#fff;box-shadow:var(--lq-go-rim);-webkit-backdrop-filter:blur(10px) saturate(1.6);backdrop-filter:blur(10px) saturate(1.6);transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .sb button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .16s ease}
 .sb-main{flex:1 1 auto;min-width:0;height:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 18px;white-space:nowrap;overflow:hidden;border-start-start-radius:inherit;border-end-start-radius:inherit}
 .sb .sb-main{font-size:1rem;font-weight:550}
 .sb-ico{display:inline-grid;place-items:center;flex:none;width:18px;height:18px}
 .sb-ico>svg{width:18px;height:18px}
 .sb-label{overflow:hidden;text-overflow:ellipsis}
-.sb-more{flex:none;display:grid;place-items:center;width:calc(var(--sb-h) * .92);height:100%;padding:0;box-shadow:inset 1px 0 0 rgba(0,0,0,.13);border-start-end-radius:inherit;border-end-end-radius:inherit}
-[dir=rtl] .sb-more{box-shadow:inset -1px 0 0 rgba(0,0,0,.13)}
+.sb-more{flex:none;display:grid;place-items:center;width:calc(var(--sb-h) * .92);height:100%;padding:0;box-shadow:inset 1px 0 0 rgba(255,255,255,.26);border-start-end-radius:inherit;border-end-end-radius:inherit}
+[dir=rtl] .sb-more{box-shadow:inset -1px 0 0 rgba(255,255,255,.26)}
 .sb-more svg{transition:transform .28s cubic-bezier(.22,1,.36,1)}
-.sb.open .sb-more{background:#C9C9CC}
+.sb.open .sb-more{background:rgba(0,0,0,.16)}
 .sb.open .sb-more svg{transform:rotate(180deg)}
-.sb button:focus-visible{outline:2px solid var(--accent-strong);outline-offset:-3px}
-.sb .sb-main:disabled{color:rgba(22,22,24,.42);cursor:default}
-@media (hover:hover){.sb button:not(:disabled):hover{background:#DCDCDE}.sb.open .sb-more:hover{background:#C9C9CC}}
-.sb button:not(:disabled):active{background:#D0D0D3}
+.sb button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.sb .sb-main:disabled{opacity:.62;cursor:default}
+/* Nothing to press yet: the same glass, dimmed. */
+.sb:has(.sb-main:disabled){background:linear-gradient(180deg,rgba(70,130,108,.5),rgba(45,91,76,.54));box-shadow:inset 0 1px 1px rgba(255,255,255,.2)}
+@media (hover:hover){.sb button:not(:disabled):hover{background:rgba(255,255,255,.12)}.sb.open .sb-more:hover{background:rgba(0,0,0,.2)}}
+.sb button:not(:disabled):active{background:rgba(0,0,0,.14)}
 .sb:active{transform:scale(.98)}
 .sb-new{display:inline-block;animation:bxIn .26s cubic-bezier(.22,1,.36,1) both}
 .sb-swap{animation:bxIn .26s cubic-bezier(.22,1,.36,1) both}
@@ -8072,12 +8006,11 @@ html.dark .sb-row.danger{color:#F2667F}
 @media (min-width:700px){.rr-edit.rr-form2{padding-bottom:40px}}
 @media (max-width:560px){html .rr-edit .rr-sum .rr-sum-acts>.sb{flex:1 1 100%;height:var(--sb-h);min-height:0;padding:0}}
 
-/* The main button of a popup (Rozh's "Save changes" video): white, dark words, an arrow that becomes a
+/* The main button of a popup (Rozh's "Save changes" video), in the app's green glass: an arrow that becomes a
    ring and then a check, the words changing through a soft blur. */
-html .btn.bx,html .btn.bx:not(:disabled){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:16px;background:#fff;color:#161618;opacity:1;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 1px 2px rgba(0,0,0,.06),0 8px 20px -12px rgba(0,0,0,.3);white-space:nowrap;overflow:hidden;transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .16s ease,width .42s cubic-bezier(.22,1,.36,1)}
-html.dark .btn.bx,html.dark .btn.bx:not(:disabled){background:#F2F2F3;box-shadow:none}
-@media (hover:hover){html .btn.bx:not(:disabled):hover{background:#E6E6E8;transform:none}}
-html .btn.bx:not(:disabled):active{transform:scale(.98);background:#DCDCDE}
+html .btn.bx,html .btn.bx:not(:disabled){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;background:var(--lq-go);color:#fff;opacity:1;box-shadow:var(--lq-go-rim);white-space:nowrap;overflow:hidden;transition:transform .16s cubic-bezier(.2,.8,.2,1),filter .16s ease,width .42s cubic-bezier(.22,1,.36,1)}
+@media (hover:hover){html .btn.bx:not(:disabled):hover{filter:brightness(1.08);transform:none}}
+html .btn.bx:not(:disabled):active{transform:scale(.98);filter:brightness(.94)}
 [dir=rtl] .am-arrow{transform:scaleX(-1)}
 .am-gone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;animation:amGone .18s ease-out both;pointer-events:none}
 @keyframes amGone{to{opacity:0;filter:blur(5px)}}
@@ -8239,7 +8172,7 @@ html .rc-drag-ghost{transition:box-shadow .2s ease;box-shadow:0 18px 40px -12px 
 .stepper{position:relative}
 .tk-over{position:absolute;display:grid;place-items:center;pointer-events:none;font-variant-numeric:tabular-nums}
 .qty-input.tk-wait{color:transparent!important;-webkit-text-fill-color:transparent;caret-color:var(--tint)}
-.adh-num,.fx-val,.fx-tile b{font-variant-numeric:tabular-nums}
+.fx-val,.fx-tile b{font-variant-numeric:tabular-nums}
 
 /* Receipt photo drop box on computers (Rozh's video, 2026-12-21) */
 .dz{position:relative;isolation:isolate;overflow:hidden;min-height:168px;margin-top:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
@@ -8414,7 +8347,7 @@ html .ck2.ck-over .ck-grid{display:none}
 @media (prefers-reduced-motion:reduce){.ck-bar i,.ck-tick::before,.ck-tick path{transition:none}}
 
 /* Messages fill the screen; the time and Seen sit below the bubbles (Rozh, 2026-12-22) */
-html .dm-sheet .sel-panel{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;height:100dvh!important;max-height:none!important;margin:0!important;border-radius:0!important;transform:none!important;background:var(--surface)!important;
+html .dm-sheet .sel-panel{position:fixed!important;inset:var(--dm-top,0px) 0 auto!important;width:100%!important;max-width:none!important;height:var(--dm-h,100dvh)!important;max-height:none!important;margin:0!important;border-radius:0!important;transform:none!important;background:var(--surface)!important;
   padding:calc(12px + var(--safe-top,0px)) max(16px,calc((100vw - 760px)/2)) calc(14px + var(--safe-bottom,0px))!important;animation:dmIn .34s cubic-bezier(.22,.9,.25,1) both!important}
 html.mac-shell:not(.mac-full-screen) .dm-sheet .sel-panel{padding-top:44px!important}
 html .dm-sheet.out .sel-panel{animation:dmOut .2s ease-in both!important}
@@ -8428,12 +8361,39 @@ html .dm-sheet.out .sel-panel{animation:dmOut .2s ease-in both!important}
 .dm-msg.joined{margin-bottom:-4px}
 .dm-under{align-self:flex-start;margin:-3px 12px 4px;font-size:.75rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .dm-under.mine{align-self:flex-end}
-.dm-msg.pending{animation:ricoPart .28s cubic-bezier(.2,.8,.2,1)}
+html .dm-sheet .sel-panel.keys{padding-bottom:10px!important}
+.dm-msg.new{animation:ricoPart .28s cubic-bezier(.2,.8,.2,1)}
+/* Seen comes with a small, soft growth (Rozh, 2026-12-24): in messages and under a message to Rico. */
+.seen-in{transform-origin:100% 50%;animation:seenIn .42s cubic-bezier(.22,1,.36,1) both}[dir=rtl] .seen-in{transform-origin:0 50%}
+@keyframes seenIn{from{opacity:0;transform:scale(.7)}}
+.rico-msg.held{display:none}
+.dm-compose{align-items:flex-end;gap:8px;position:relative}
+.dm-compose textarea{min-width:0;min-height:44px;border-radius:22px;padding:11px 16px;line-height:22px}
+.dm-tool{width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--fill);color:var(--ink);cursor:pointer;touch-action:manipulation;transition:background-color .15s}
+@media(hover:hover){.dm-tool:hover{background:var(--fill-strong,var(--line-strong))}}
+.dm-tool svg{width:20px;height:20px}
+html .dm-compose .dm-send,html .dm-rec .dm-send{width:44px;height:44px}
+.dm-compose:not(.writing):has(.dm-mic)>.dm-send,.dm-compose.writing>.dm-mic{display:none}
+.dm-compose.recording>:not(.dm-rec){visibility:hidden}
+.dm-rec{position:absolute;inset:0;display:flex;align-items:flex-end;gap:10px;padding-top:10px;animation:rvIn .22s cubic-bezier(.2,.8,.2,1)}
+.dm-rec>:is(.dm-rec-dot,time,canvas){align-self:center}
+.dm-rec-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#FF3B30;opacity:.35}.dm-rec.live .dm-rec-dot{animation:dmDot 1.4s ease-in-out infinite}
+@keyframes dmDot{50%{opacity:1}}
+.dm-rec time{min-width:2.4em;font-variant-numeric:tabular-nums;color:var(--ink)}.dm-rec canvas{flex:1;min-width:0;height:28px;color:#1F7A56}html.dark .dm-rec canvas{color:#5CC99B}
+.dm-msg.has-photo{padding:4px;border-radius:20px}.dm-msg.has-photo p{padding:6px 8px 4px}
+.dm-photo{display:block;max-width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--fill);cursor:zoom-in}
+.dm-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.dm-voice{display:flex;align-items:center;gap:10px;min-width:210px;padding:2px 0}
+.dm-play{position:relative;width:36px;height:36px;flex:none;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--surface);cursor:pointer}.dm-play::after{content:"";position:absolute;inset:-4px}
+.dm-msg.mine .dm-play{background:#fff;color:#1B5A40}
+.dm-bars{flex:1;height:26px;display:flex;align-items:center;justify-content:space-between;gap:1.5px}
+.dm-bars i{flex:1 1 0;max-width:3px;border-radius:2px;background:currentColor;opacity:.38}.dm-bars i.on{opacity:1}
+.dm-voice time{flex:none;min-width:2.3em;text-align:end;font-size:.8125rem;font-variant-numeric:tabular-nums}
 .rico-msg.me{flex-wrap:wrap}
 .rico-read{flex:0 0 100%;margin-top:-4px;padding-inline-end:8px;text-align:end;font-size:.75rem;color:var(--ink-soft)}
 .rico-read:empty{display:none}
 .rico-msg.me:has(.rico-photo,.rico-photo-tag,.rico-msg-tools) .rico-read{flex:none}
-@media (prefers-reduced-motion:reduce){html .dm-sheet .sel-panel,html .dm-sheet.out .sel-panel,.dm-msg.pending{animation:none!important}}
+@media (prefers-reduced-motion:reduce){html .dm-sheet .sel-panel,html .dm-sheet.out .sel-panel,.dm-msg.new,.seen-in,.dm-rec-dot,.dm-rec{animation:none!important}}
 
 /* Manage: Items, Suppliers and Units share one head and one card (Rozh, 2026-12-22) */
 html .manage-sub{min-height:44px;margin:0 0 14px;gap:12px}
@@ -8477,7 +8437,7 @@ html[dir=rtl] .st-row{padding:6px 16px 6px 14px}
 html .modal-box.modal-form .modal-actions .btn{flex:1 1 auto;white-space:nowrap}
 html .modal-box.modal-form #modalFormCancel{background:none;box-shadow:none;border:0;padding-inline:14px}
 @media (hover:hover){html .modal-box.modal-form #modalFormCancel:not(:disabled):hover{background:var(--fill)}}
-html .modal-box.modal-form .modal-actions .btn.bx{height:46px;min-height:46px;border-radius:16px}
+html .modal-box.modal-form .modal-actions .btn.bx{height:46px;min-height:46px;border-radius:999px}
 
 @media (max-width:699px){
   html .rico-composer#ricoComposer .rico-mine-btn:not([hidden]){grid-area:me}
@@ -8889,7 +8849,6 @@ html.dark .fp{--fp-bg:#000;--fp-card:#1C1C1E;--fp-ink:#F5F5F7;--fp-soft:#A1A1A6;
 .fp-seg.three i{width:calc(33.33% - 2px)}
 .fp-seg[data-on="1"] i{transform:translateX(100%)}.fp-seg[data-on="2"] i{transform:translateX(200%)}
 [dir=rtl] .fp-seg[data-on="1"] i{transform:translateX(-100%)}[dir=rtl] .fp-seg[data-on="2"] i{transform:translateX(-200%)}
-.fp-badge{position:absolute;top:-7px;inset-inline-end:-1px;min-width:17px;height:17px;border-radius:9px;background:#FF3B30;color:#fff;font-size:11px;line-height:17px;text-decoration:none;animation:fp-badge .5s cubic-bezier(.3,1.5,.5,1)}
 @keyframes fp-badge{from{opacity:0;transform:translate(-9px,9px) scale(.2)}}
 .fp-hero{background:linear-gradient(150deg,#2F6B5A,#173F36);color:#fff;border-radius:20px;padding:13px 15px;margin-bottom:10px;min-height:88px}
 .fp-hero small{opacity:.85;font-size:12px}
@@ -8927,8 +8886,8 @@ html.dark .fp-stock.none{color:#FF6961}html.dark .fp-stock.low{color:#FFB340}
 .fp-step .fp-glow{border-radius:12px;align-self:stretch;display:grid;place-items:center}
 .fp-pop{animation:fp-pop .45s cubic-bezier(.2,1.2,.4,1)}
 @keyframes fp-pop{from{opacity:0;transform:translateY(14px) scale(.96)}}
-.fp-prog small{color:var(--fp-soft)}.fp-prog i,.fp-steps i{display:block;height:5px;border-radius:5px;background:linear-gradient(90deg,var(--fp-green) calc(var(--p)*100%),var(--fp-fill) 0);margin:6px 0 12px}
-[dir=rtl] :is(.fp-prog,.fp-steps) i{background:linear-gradient(-90deg,var(--fp-green) calc(var(--p)*100%),var(--fp-fill) 0)}
+.fp-prog small{color:var(--fp-soft)}.fp-prog i{display:block;height:5px;border-radius:5px;background:linear-gradient(90deg,var(--fp-green) calc(var(--p)*100%),var(--fp-fill) 0);margin:6px 0 12px}
+[dir=rtl] :is(.fp-prog) i{background:linear-gradient(-90deg,var(--fp-green) calc(var(--p)*100%),var(--fp-fill) 0)}
 .fp-sup p{color:var(--fp-soft);font-size:13px}
 .fp-wa{position:absolute;inset:0;background:#EFE9E0;color:#111;display:flex;flex-direction:column}
 .fp-wa header{height:76px;padding:28px 12px 0;background:#F7F7F7;display:flex;align-items:center;gap:9px;font-size:14px}[dir=rtl] .fp-wa header svg{transform:scaleX(-1)}
@@ -8939,10 +8898,8 @@ html.dark .fp-stock.none{color:#FF6961}html.dark .fp-stock.low{color:#FFB340}
 .fp-wa footer i{width:42px;height:42px;border-radius:50%;background:#1DAA61;color:#fff;display:grid;place-items:center;flex:none}
 .fp-line{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--fp-line);min-height:34px}.fp-line.big{align-items:center;min-height:46px;font-size:14px}
 h4+.fp-line,.fp-line:first-child{border-top:0}.fp-line small{font-weight:500;color:var(--fp-soft);font-size:11px}
-.fp-tools{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 .fp-add{width:42px;height:42px;border-radius:50%;background:var(--fp-card);display:grid;place-items:center;flex:none;box-shadow:0 0 0 1px var(--fp-line),0 3px 9px rgba(0,0,0,.07)}.fp-add.sm{width:36px;height:36px}
 .fp-add.fp-glow,.fp-btn.fp-glow{border-radius:22px}
-.fp-none{color:transparent}
 .fp-spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--fp-line);border-top-color:var(--fp-green);animation:fp-spin .8s linear infinite}
 @keyframes fp-spin{to{rotate:360deg}}
 .fp-shot{border:1px solid var(--fp-line);border-radius:12px;padding:10px;display:grid;gap:8px;background:var(--fp-bg)}
@@ -8962,10 +8919,7 @@ h4+.fp-line,.fp-line:first-child{border-top:0}.fp-line small{font-weight:500;col
 .fp-shut{position:absolute;left:115px;bottom:46px;width:70px;height:70px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #1B1512,0 0 0 7px #fff}
 .fp-flash{position:absolute;inset:0;background:#fff;animation:fp-flash .4s ease-out both}@keyframes fp-flash{to{opacity:0}}
 .fp-list{padding:4px 12px}.fp-opt{min-height:46px;display:flex;align-items:center;font-size:15px;font-weight:600;border-top:1px solid var(--fp-line)}.fp-opt:first-of-type{border-top:0}
-.fp-inv{display:flex;align-items:center;justify-content:center;gap:4px;height:84px;border-radius:20px;background:var(--fp-card);margin-bottom:14px;font-size:34px;font-weight:700}.fp-inv u{width:2.5px;height:36px;background:var(--fp-green);animation:fp-caret 1s steps(2) infinite}@keyframes fp-caret{50%{opacity:0}}
-.fp-total{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px;margin-bottom:10px;font-size:14px}.fp-total b{font-size:19px}.fp-total.in{padding:10px 4px 2px;margin:0;border-top:1px solid var(--fp-line)}
-.fp-field{height:44px;border-radius:14px;background:var(--fp-bg);display:flex;align-items:center;padding:0 14px;margin:4px 0 10px;color:var(--fp-soft);font-size:15px}.fp-field.set{color:var(--fp-ink);font-weight:600}.fp-form small{color:var(--fp-soft)}.fp-form .fp-field:last-child{margin-bottom:0}
-.fp-sheet{position:absolute;inset-inline:0;bottom:0;border-radius:26px 26px 0 0;background:var(--fp-card);padding:10px 18px 30px;box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:fp-sheet .4s cubic-bezier(.32,.72,0,1);z-index:3}.fp-sheet>b{display:block;width:36px;height:5px;border-radius:5px;background:var(--fp-fill);margin:0 auto 6px}
+@keyframes fp-caret{50%{opacity:0}}
 @keyframes fp-sheet{from{transform:translateY(100%)}}
 .fp-chat{height:480px;display:flex;flex-direction:column;gap:12px;padding-top:14px}.fp-hi{margin:auto;text-align:center}.fp-hi svg{width:44px;height:44px}
 .fp-you{align-self:flex-end;background:#E3ECFA;color:#111;border-radius:18px;padding:9px 14px;font-size:14px;max-width:84%}html.dark .fp-you{background:#22324B;color:#fff}.fp-ans{font-size:14px}
@@ -8991,8 +8945,10 @@ h4+.fp-line,.fp-line:first-child{border-top:0}.fp-line small{font-weight:500;col
    stand directly on the light turn white. */
 .page-sky{position:fixed;inset:0;z-index:-1;opacity:0;pointer-events:none;transition:opacity .52s cubic-bezier(.33,0,.2,1)}
 .page-sky.on{opacity:1}
+/* The see-through Mac window keeps showing the desktop: there the light is a tint over it. */
+html.mac-shell.see-through[data-sky=page] .page-sky.on{opacity:.6}
 html[data-sky] body,html[data-sky] #app,html[data-sky].rico-mode #app .content,html[data-sky] #app>.content{background:none!important}
-html .content.sky-on,html .page-ghost>.content.sky-on{background:none!important}
+html .content:is(.sky-on,.sky-page),html .page-ghost>.content:is(.sky-on,.sky-page){background:none!important}
 .sky-on{--on-sky:#fff;--on-sky-soft:rgba(255,255,255,.8);--on-sky-box:rgba(255,255,255,.13)}
 html .sky-on :is(.q-hi,.rm-hi,.g-temp-t,.rico-head-title,.news-head h1){color:var(--on-sky)!important}
 html .sky-on :is(.q-sub,.rm-sub,.g-temp-s,.rico-time span,.rico-read,.rico-status-line,.rico-thought summary,.rico-thought summary b,.rico-thought-log,.rico-think,.rico-think-log){color:var(--on-sky-soft)!important}
@@ -9171,11 +9127,12 @@ html[data-sky=rico] #ricoComposer textarea::placeholder,.rico-mini.sky-on .rm-fo
   /* A page without motion: the words of the page never show through the labels. */
   html:not([data-sky]):not(.see-through) .bottomnav{background:rgba(255,255,255,.93)!important;-webkit-backdrop-filter:blur(20px) saturate(1.7)!important;backdrop-filter:blur(20px) saturate(1.7)!important}
   html.dark:not([data-sky]):not(.see-through) .bottomnav{background:rgba(30,30,33,.93)!important}
-  html[data-sky] .bottomnav,html[data-sky].dark .bottomnav{background:rgba(255,255,255,.2)!important;-webkit-backdrop-filter:blur(6px) saturate(1.3)!important;backdrop-filter:blur(6px) saturate(1.3)!important}
+  html:is([data-sky=rico],[data-sky=news]) .bottomnav,html:is([data-sky=rico],[data-sky=news]).dark .bottomnav{background:rgba(255,255,255,.2)!important;-webkit-backdrop-filter:blur(6px) saturate(1.3)!important;backdrop-filter:blur(6px) saturate(1.3)!important}
   html:is([data-sky=rico],[data-sky=news]) .bottomnav{--nav-ic:rgba(255,255,255,.5);--nav-word:rgba(255,255,255,.92);--nav-on:#fff;--lq-pill:rgba(255,255,255,.16);--lq-rim:inset 0 1px .5px rgba(255,255,255,.4),inset 0 0 0 .5px rgba(255,255,255,.22)}
-  html[data-sky=empty]:not(.dark) .bottomnav{--nav-ic:rgba(28,28,30,.5);--nav-word:#1C1C1E}
-  html[data-sky=empty].dark .bottomnav{--nav-ic:rgba(255,255,255,.5);--nav-word:rgba(255,255,255,.92)}
-  html[data-sky] .bottomnav>.navbtn:not(.active) svg{color:var(--nav-ic)}html[data-sky] .bottomnav>.navbtn:not(.active)>span{color:var(--nav-word)}html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn.active{color:#fff}
+  html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn:not(.active) svg{color:var(--nav-ic)}html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn:not(.active)>span{color:var(--nav-word)}
+  /* A work page: a list runs under the tab bar, so it is frosted enough to read and still takes the page's light. */
+  html[data-sky=page]:not(.see-through) .bottomnav{background:rgba(250,252,251,.9)!important;-webkit-backdrop-filter:blur(24px) saturate(1.8)!important;backdrop-filter:blur(24px) saturate(1.8)!important}
+  html[data-sky=page].dark:not(.see-through) .bottomnav{background:rgba(20,26,24,.9)!important}html:is([data-sky=rico],[data-sky=news]) .bottomnav>.navbtn.active{color:#fff}
 }
 
 /* ---------- The streak and Order sent (Rozh, 2026-12-23) ---------- */
@@ -9221,11 +9178,13 @@ html.no-topStreak #streakChip,html.no-topFx #fxChip,html.no-topRico #ricoTopBtn{
 }
 .no-light.streak-page *,html:is(.still) .moment-page *{animation:none!important}
 @keyframes skIn{from{opacity:0;transform:translateY(.55em) rotateX(-65deg) scale(.8)}}@keyframes skDial{from{opacity:0;rotate:-50deg}}@keyframes skUp{from{opacity:0;transform:translateY(46px) scale(.96)}}@keyframes skPop{0%{scale:.6}50%{scale:1.3}}
-.os-tick{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}.os-tick svg{position:absolute;left:-42px;top:-42px;width:84px;height:84px}.os-tick path{stroke-dasharray:24;stroke-dashoffset:24;animation:checkDraw .55s cubic-bezier(.5,0,.2,1) .5s forwards}
+.os-mid{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}.os-tick svg{position:absolute;left:-42px;top:-42px;width:84px;height:84px}.os-tick path{stroke-dasharray:24;stroke-dashoffset:24;animation:checkDraw .55s cubic-bezier(.5,0,.2,1) .5s forwards}
+.os-count{position:absolute;left:-100px;top:-60px;width:200px;height:120px;display:grid;place-items:center;font-size:4.5rem;font-weight:650;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#fff}
 .os-low{position:absolute;left:24px;right:24px;text-align:center}.os-low h2{margin:0;font-size:2rem;font-weight:750;line-height:1.15;letter-spacing:-.02em;color:#fff}html.rtl .os-low h2{letter-spacing:0}.os-low p{margin:8px 0 0;font-size:1.0625rem;color:rgba(255,255,255,.86)}
 .os-low ul{list-style:none;margin:18px auto 0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:460px}.os-low li{padding:8px 14px;border-radius:18px;background:rgba(255,255,255,.13);font-weight:550;font-size:.9375rem}
 .os-low button{margin-top:26px;min-height:48px;padding:0 30px;border:0;border-radius:24px;color:#fff;background:rgba(255,255,255,.16);box-shadow:inset 0 1px .5px rgba(255,255,255,.3);font-weight:650;font-size:1rem}
-.order-sent.off{opacity:0;transition:opacity .44s ease}
+.ring-page:focus{outline:none}.ring-page.off{opacity:0;pointer-events:none;transition:opacity .74s cubic-bezier(.45,0,.25,1) .12s}
+.ring-page :is(.os-low,.os-mid>*){transition:opacity .24s ease}.ring-page.off :is(.os-low,.os-mid>*){opacity:0}.ring-page.off .os-low{animation:osOut .24s ease both}@keyframes osOut{to{opacity:0}}
 html .toast{width:max-content;max-width:min(440px,calc(100vw - 24px))}
 
 /* ============ Order levels, prices and suppliers (2026-12-23) ============ */
@@ -9339,3 +9298,111 @@ html .toast{width:max-content;max-width:min(440px,calc(100vw - 24px))}
 .demo-motion .demo-glow b{position:relative;font-size:.8125rem;font-weight:600}
 .demo-motion .demo-glow.on::before{content:"";position:absolute;inset:-30%;background:radial-gradient(45% 40% at 60% 30%,rgba(38,166,109,.55),transparent 70%),radial-gradient(40% 40% at 25% 45%,rgba(94,200,150,.4),transparent 70%)}
 .demo-motion .demo-glow.on span{position:relative}
+/* A list opened over a sheet is a solid card: glass on glass let the words under it show through (2026-12-24). */
+html .sel-pop.on-sheet{background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}html.dark .sel-pop.on-sheet{background:#26262A!important}
+/* ---------- Rico's settings (2026-12-24): Rico, how he talks, a few plain rows, his work on its own page ---------- */
+.rico-settings-grid{max-width:600px;gap:0}.rico-settings-grid[hidden]{display:none}
+.rico-settings-bar{padding-inline:max(16px,calc((100% - 600px)/2))}.rico-settings-bar h1{flex:1;min-width:0}
+.rs2-back[hidden]{display:none}html.rtl .rs2-back svg{transform:scaleX(-1)}
+.rs2-hero{display:flex;align-items:center;gap:16px;padding:20px;margin-bottom:24px;border-radius:24px;color:#fff;background:radial-gradient(120% 160% at 100% 0,#2F7A55 0,transparent 60%),linear-gradient(135deg,#1C4A3A,#0E2A21)}
+.rs2-mark{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.12)}.rs2-mark svg{width:30px;height:30px}
+.rs2-mark svg path{fill:#fff}
+.rs2-hero div{min-width:0}.rs2-hero b{font-size:1.25rem;font-weight:700}.rs2-hero p{margin:2px 0 0;font-size:.9375rem;line-height:1.4;color:rgba(255,255,255,.82)}
+.rico-set-sheet .rico-set-label{margin:0 16px 8px}
+.rico-set-sheet .rico-set-group{margin-bottom:24px;border-radius:20px}
+.rico-set-group>.rico-set-row{gap:12px;min-height:60px;text-align:start}.rico-set-row>.set-ico{flex:none}.rico-set-row>span{flex:1;min-width:0}
+.rico-set-group>.rico-set-row+.rico-set-row{border-top:0;position:relative}
+.rico-set-group>.rico-set-row+.rico-set-row::before{content:"";position:absolute;top:0;inset-inline:58px 0;border-top:.5px solid var(--line)}
+.rico-style{display:grid;gap:10px;margin-bottom:24px}
+.rico-style .rico-style-opt{align-items:flex-start;justify-content:flex-start;gap:14px;padding:14px 16px;border-radius:20px;border:0;background:var(--surface);box-shadow:inset 0 0 0 0 var(--accent-strong);transition:box-shadow .2s,background-color .2s}
+.rico-style .rico-style-opt:has(input:checked){box-shadow:inset 0 0 0 2px var(--accent-strong)}
+.rico-style-opt>span{flex:1;min-width:0;display:grid;gap:8px;justify-items:start}.rico-style-opt b{font-weight:600}
+.rico-style-opt q{quotes:none;max-width:100%;padding:9px 14px;border-radius:18px;border-start-start-radius:6px;background:var(--fill);font-size:.9375rem;line-height:1.4;color:var(--ink)}
+.rico-style-opt input{flex:none;order:2;width:22px;height:22px;margin-top:0}.rico-style-opt input:checked{box-shadow:inset 0 0 0 7px var(--accent-strong)}
+.rico-style-opt:focus-within:has(:focus-visible){outline:2px solid var(--accent-strong);outline-offset:3px}.rico-style-opt input:focus-visible{outline:0}
+.rico-set-sheet .rico-side-row input[type=checkbox]:checked{background:var(--accent-strong)}
+/* Rico's star is narrower than the other icons of More: centred on the same line as they are (2026-12-24). */
+@media(max-width:959px){html .nav-more .navbtn>.rico-bot{width:22px!important;height:22px!important;flex:none;margin:0!important}}
+/* ---------- Boxes, buttons and popups on the moving light (Rozh, 2026-12-24) ----------
+   On a page with light its boxes are a third see-through, so the light glows softly inside them. They are not blurred:
+   behind a box there is only the soft light itself, and a blur on every card would make scrolling heavy. */
+.sky-page{--surface:rgba(255,255,255,.76);--surface-2:rgba(255,255,255,.5);--ink-soft:#4C5A55;--ink-faint:#5B6964}
+html.dark .sky-page{--surface:rgba(24,28,27,.72);--surface-2:rgba(255,255,255,.07);--ink-soft:#B4BDB9;--ink-faint:#A3ACA8}
+/* Popups are frosted glass over the same light: brighter at the top edge, one soft shadow, and the page behind them
+   dims in the light's own dark green, not in grey. */
+html[data-sky]{--sheet:linear-gradient(180deg,rgba(255,255,255,.97),rgba(247,251,249,.94))}
+html.dark[data-sky]{--sheet:linear-gradient(180deg,rgba(34,42,39,.96),rgba(19,25,23,.95))}
+:where(html[data-sky]) :where(.sel-panel,.modal-box){-webkit-backdrop-filter:blur(30px) saturate(1.7);backdrop-filter:blur(30px) saturate(1.7);box-shadow:inset 0 1px .5px rgba(255,255,255,.7),inset 0 0 0 .5px rgba(255,255,255,.3),0 30px 80px -24px rgba(3,20,14,.5)}
+:where(html.dark[data-sky]) :where(.sel-panel,.modal-box){box-shadow:inset 0 1px .5px rgba(255,255,255,.26),inset 0 0 0 .5px rgba(255,255,255,.12),0 30px 80px -20px rgba(0,0,0,.8)}
+html[data-sky] .modal-overlay{background:rgba(4,22,16,.3)}
+/* What floats over other words stays solid. */
+.sky-page :is(.rr-pop,.help-pop,.src-card,.sel-pop,.rs-stick,.rr-sum,.kl-form .rr-pop,.item-sort-ghost,.rc-ctx-preview,.ctx-preview,.data-table thead,.rico-suggest-x,.qty-input:focus,.rr-input:focus){--surface:#fff}
+html.dark .sky-page :is(.rr-pop,.help-pop,.src-card,.sel-pop,.rs-stick,.rr-sum,.item-sort-ghost,.rc-ctx-preview,.ctx-preview,.data-table thead,.rico-suggest-x,.qty-input:focus,.rr-input:focus){--surface:#1B201E}
+html:not(.dark) .sky-on .news-history{background:rgba(255,255,255,.88)!important}
+html[data-sky] .sel-scrim{background:rgba(4,22,16,.3)}
+/* The other people signed in here, in the account menu */
+.acct-line{padding:0}
+.acct-go{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0 8px 14px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+[dir=rtl] .acct-go{padding:8px 14px 8px 0}
+.acct-face{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;overflow:hidden;font-size:.95rem}
+.acct-face .pav-img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.acct-who{display:grid;gap:1px;min-width:0}
+.acct-who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-who small{color:var(--ink-soft);font-size:.8125rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-x{flex:none;display:grid;place-items:center;width:48px;height:58px;border:0;background:none;color:var(--ink-soft);cursor:pointer}
+.acct-line :focus-visible{outline:2px solid var(--accent-strong);outline-offset:-3px;border-radius:14px}
+.acct-busy .sel-panel{pointer-events:none}.acct-go[aria-busy=true] .acct-face{animation:acctWait .8s ease-in-out infinite alternate}
+@keyframes acctWait{to{opacity:.45}}
+/* Profiles: the role, a few words and what the person can open */
+.pf-rolechip{display:inline-block;max-width:100%;padding:5px 14px;border-radius:999px;background:var(--fill);color:var(--ink);font-size:.875rem;font-weight:600}
+.pf-top .pf-rolechip{margin:2px 0 4px}
+.pf-bio{margin:0;max-width:34ch;white-space:pre-line;overflow-wrap:anywhere;line-height:1.4;text-align:center}
+.pf-bio-field{display:block;padding:12px 16px 14px}
+.pf-bio-field>span{display:flex;justify-content:space-between;color:var(--ink-soft);font-size:.875rem;margin-bottom:4px}
+.pf-bio-field em{font-style:normal;font-variant-numeric:tabular-nums}
+.pf-bio-field textarea{display:block;width:100%;border:0;background:none;box-shadow:none;outline:none;resize:none;overflow:hidden;padding:0;color:var(--ink);font:inherit;font-size:1.0625rem;line-height:1.4}
+.pf-access{margin:4px 0 18px}
+.pf-access h3,.pf-directory .pf-access h3{margin:14px 4px 10px;font-size:.9375rem;font-weight:600;color:var(--ink-soft)}
+.pf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pf-chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px 0 11px;border-radius:999px;background:var(--fill);font-size:.9375rem;font-weight:500}
+[dir=rtl] .pf-chip{padding:0 11px 0 14px}
+.pf-chip svg{flex:none;width:17px;height:17px;color:var(--tint)}
+
+/* Send to suppliers, one at a time (Rozh's pick, 2026-12-24) */
+html .queue-head,.queue-body{max-width:600px;margin-inline:auto}
+.queue-title{flex:1;min-width:0}.queue-title h1{margin:0;font-size:1.625rem!important;font-weight:750;line-height:1.15;letter-spacing:-.02em}html.rtl .queue-title h1{letter-spacing:0}.queue-title p{margin:2px 0 0;font-size:.9375rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.queue-stack{margin-bottom:22px}
+.queue-name{min-width:0;overflow-wrap:anywhere}
+html .queue-card.front{position:relative;z-index:10;margin:0;padding:22px 20px 16px;border-radius:28px}
+.queue-card.front .queue-name{margin:0;font-size:1.4375rem;font-weight:700;letter-spacing:-.018em;line-height:1.2}html.rtl .queue-card.front .queue-name{letter-spacing:0}
+.queue-items{list-style:none;margin:12px 0 18px;padding:0;max-height:46vh;overflow-y:auto}
+.queue-items li{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;font-size:1rem}.queue-items li+li{border-top:1px solid var(--line)}
+.queue-items span{min-width:0;overflow-wrap:anywhere}.queue-items b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.queue-note{margin:0 0 14px;font-size:.875rem;color:var(--ink-soft)}
+html .queue-go{width:100%;height:54px;min-height:54px;gap:9px;border-radius:999px;border:0;background:var(--lq-go);box-shadow:var(--lq-go-rim);color:#fff;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.queue-pdf{display:block;min-height:44px;margin:6px auto 0;padding:0 18px;border:0;background:none;color:var(--tint);font:inherit;font-weight:600;font-size:.9375rem;cursor:pointer}
+html .queue-card.pile{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;position:relative;width:calc(100% - var(--n)*24px);height:74px;margin:-28px auto 0;padding:0 20px 12px;border-radius:26px;font:inherit;text-align:start;color:var(--ink);cursor:pointer;box-shadow:0 8px 20px -16px rgba(0,0,0,.5)}
+.queue-card.pile .queue-name{font-size:.9375rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.queue-card.pile small{flex:none;font-size:.875rem;color:var(--ink-soft)}
+.queue-sent{list-style:none;margin:0;padding:0 4px}
+html .queue-card.sent{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--ink-soft);font-size:1rem}
+.queue-card.sent svg{flex:none;width:18px;height:18px;color:var(--tint)}.queue-card.sent .queue-name{flex:1}.queue-card.sent small{font-size:.875rem}
+.queue-again{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--tint);font-size:.9375rem;font-weight:600;text-decoration:none}
+
+/* The security check (Rozh's pick, 2026-12-24): the ring closes around the shield, which turns into a tick */
+html .modal-box.modal-challenge{max-width:340px;padding:28px 22px 20px;border-radius:30px;text-align:center}
+.modal-challenge .modal-alert-title{margin:16px 0 4px;font-size:1.375rem;font-weight:700;letter-spacing:-.018em;line-height:1.2}html.rtl .modal-challenge .modal-alert-title{letter-spacing:0}
+.modal-challenge .modal-msg{margin:0 0 18px;font-size:.9375rem;line-height:1.45;color:var(--ink-soft)}
+.modal-challenge .challenge-host{display:flex;justify-content:center;min-height:70px;margin:0 0 4px}
+.sec-seal{position:relative;display:grid;place-items:center;width:76px;height:76px;margin:0 auto;color:var(--tint)}
+.sec-seal>svg{grid-area:1/1;width:32px;height:32px;transition:opacity .22s ease,transform .4s cubic-bezier(.2,.9,.3,1.2)}
+.sec-seal>svg:first-child{width:76px;height:76px;transform:rotate(-90deg)}
+.sec-seal circle{fill:none;stroke:currentColor;stroke-width:3;opacity:.16}.sec-seal circle+circle{opacity:1;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.checking .sec-seal circle+circle{stroke-dashoffset:9;transition:stroke-dashoffset 7s cubic-bezier(.12,.7,.25,1)}
+.sec-seal .sec-ok{opacity:0;transform:scale(.7)}.sec-ok path{stroke-dasharray:1;stroke-dashoffset:1}
+.ok .sec-seal circle+circle{stroke-dashoffset:0;transition:stroke-dashoffset .34s cubic-bezier(.3,0,.2,1)}
+.ok .sec-seal>svg:nth-child(2){opacity:0;transform:scale(.8);transition-delay:.18s}.ok .sec-ok{opacity:1;transform:none;transition-delay:.26s}.ok .sec-ok path{stroke-dashoffset:0;transition:stroke-dashoffset .34s ease .28s}
+.modal-challenge.ok :is(.modal-alert-title,.modal-msg){animation:bxIn .3s ease both}
+.demo-dm{height:auto;max-height:none;padding:0;overflow:visible}
+.ring-page .os-low{animation:osIn .42s ease .42s both}@keyframes osIn{from{opacity:0;transform:translateY(12px)}}
+.push-banner-actions .btn{flex:1 1 auto;padding-inline:14px;font-size:.9375rem;white-space:nowrap}
+html .queue-card:is(.front,.pile){background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}html.dark .queue-card:is(.front,.pile){background:#1A1F1D}html.dark .queue-card.pile{background:#151A18}

@@ -7,11 +7,12 @@
      a milestone       a short fanfare (rare on purpose)
      undo              the order chime falling back down
      a notification    three round notes, like a small glass bell
+     sending, work, messages (Rozh's picks, 2026-12-24)   the small ones at the end of this file
    Each one can be turned on or off per device on the Settings. On
    iPhone they follow the silent switch like any app. Browsers only allow
    sound once the person has touched the page, so the audio is (re)started
    on every touch until it is running. */
-const SOUND_KEYS = {qty:'soundQty', sent:'soundSent', rico:'soundRico', error:'soundError', milestone:'soundMilestone', undo:'soundUndo', notify:'soundNotify'};
+const SOUND_KEYS = {qty:'soundQty', sent:'soundSent', rico:'soundRico', error:'soundError', milestone:'soundMilestone', undo:'soundUndo', notify:'soundNotify', chat:'soundChat', work:'soundWork'};
 let soundCtx = null, soundOut = null, lastTick = 0;
 
 // They are account settings (features.js) and start on.
@@ -137,4 +138,36 @@ function playMilestone(){
 function playUndo(){
   if(!soundOn('undo')) return;
   [1046.5, 783.99, 659.25].forEach((f, i)=>{ soundTone(f, .4, .12, i * .07); soundTone(f * 2.01, .24, .03, i * .07); });
+}
+
+/* Rozh's picks from the "Sending, security check and sounds" page (2026-12-24). None of them plays for changing
+   pages, scrolling or opening popups. Each belongs to a switch in Settings; the security check has none, like the
+   other sign-in sounds. */
+const soundBell = (f, at, dur, g)=>{ soundTone(f, dur, g, at); soundTone(f * 2.01, dur * .55, g * .24, at); soundTone(f * 4.02, .08, g * .14, at); };
+const SMALL_SOUNDS = {
+  ready:['sent', ()=>{ soundBell(392, 0, .5, .2); soundBell(587.3, .12, .8, .22); }],
+  one:['sent', n=>soundBell([523.3, 587.3, 659.3, 698.5, 784][Math.min(4, n)], 0, .35, .2)],   // a step higher for each supplier
+  pass:[null, ()=>{ soundTone(180, .05, .45, 0, 'triangle', 90); soundTone(1500, .03, .12, .012); soundBell(440, .13, .7, .2); }],
+  found:['work', ()=>{ soundTone(988, .09, .26); soundTone(1318.5, .2, .26, .085); }],
+  receipt:['work', ()=>{ soundBell(659.3, 0, .35, .18); soundBell(880, .1, .6, .2); }],
+  move:['work', ()=>{ soundTone(440, .22, .24, 0, 'sine', 523); soundTone(659.3, .45, .22, .16); }],
+  price:['work', ()=>{ soundBell(523.3, 0, .4, .17); soundBell(466.2, .15, .7, .18); }],
+  drop:['work', ()=>{ soundTone(240, .075, .5, 0, 'sine', 150); soundTone(900, .02, .09, .005); }],
+  dmOut:['chat', ()=>soundTone(620, .1, .26, 0, 'sine', 1080)],
+  dmIn:['chat', ()=>{ soundTone(880, .12, .2, 0, 'sine', 700); soundTone(1046.5, .22, .18, .09); }],
+  listenOn:['rico', ()=>soundTone(523, .14, .22, 0, 'sine', 784)],
+  listenOff:['rico', ()=>soundTone(784, .16, .2, 0, 'sine', 523)],
+};
+function playSmall(name, x){
+  const [key, play] = SMALL_SOUNDS[name];
+  if(key && !soundOn(key)) return;
+  // These say what happened themselves, so the notification bell for the same news stays quiet.
+  if(['receipt', 'move', 'price'].includes(name)) lastNotify = performance.now();
+  try{ play(x); }catch(_){ /* a sound never stops the work */ }
+}
+/* Rico finished something while the app was open: newly saved receipts or finished transfers in a fresh list. */
+function playIfDone(before, now, status, name){
+  if(document.hidden || !before.length) return;
+  const was = new Map(before.map(x=>[x.id, x.status]));
+  if(now.some(x=>x.status === status && was.has(x.id) && was.get(x.id) !== status && (x.mode || 'real') !== 'practice')) playSmall(name);
 }

@@ -129,13 +129,13 @@ async function verifyShift(page){
     const decoder=await shiftCameraDecoder();return (await decoder.detect(image))[0]?.rawValue;
   });
   assert.equal(scanned,'4006381333931');
-  await go(4);await field('code').fill('123456');await field('item').fill('Orange');await field('unit').fill('box');await field('factor').fill('12');await act('link').click();
+  await go(4);await field('code').fill('123456');await field('item').evaluate(s=>{ s.value=[...s.options].find(o=>/Orange/.test(o.textContent)).value; s.dispatchEvent(new Event('change',{bubbles:true})); });await field('unit').fill('box');await field('factor').fill('12');await act('link').click();
   await sheet.getByText(await T('Barcode linked.')).waitFor();
   await act('lookup').click();await act('count').waitFor();assert.equal(await field('qty').inputValue(),'12');
   await act('count').click();await sheet.getByText(await T('Physical count saved'),{exact:false}).waitFor();
   await go(1);await act('inspect').click();await sheet.locator('output .sh-result').filter({hasText:'12 piece'}).first().waitFor();
   assert.doesNotMatch(await sheet.locator('output').textContent(),/T\d\d:\d\d:/);
-  assert.equal(await sheet.locator('select:not([data-native])').count(),0);
+  assert.equal(await sheet.locator('select:not([data-native]):not(.sel-native)').count(),0,'every list has the app\'s own look');
   await go(2);await field('zone').selectOption('Kitchen');await field('portions').fill('4');await act('plan').click();assert.match(await sheet.locator('output .sh-result.warn').last().textContent(),/2 piece/);
   await sheet.locator('[data-remove]').first().click();
   assert.ok(await act('draft').isHidden());
@@ -228,6 +228,12 @@ async function run(){
       await settings.locator('[data-sn-mode="show"]').click();
       assert.equal(await settings.locator('[data-feature="soundRico"]').count(),1);
       assert(await settings.locator('[data-set-ai]').evaluate(el=>el.parentElement.offsetWidth===el.parentElement.parentElement.clientWidth));
+      // His work on receipts and transfers has a page of its own, and Back returns.
+      assert.equal(await settings.locator('#rrStop').isVisible(),false);
+      await settings.locator('[data-set-work]').click();
+      assert.equal(await settings.locator('#rrStop').isVisible(),true);
+      await settings.locator('[data-set-back]').click();
+      assert.equal(await settings.locator('[data-set-ai]').isVisible(),true);
       if(!phone){
         const row = settings.locator('label:has([data-set-ai])');
         await row.hover({position:{x:2,y:24},timeout:3000});

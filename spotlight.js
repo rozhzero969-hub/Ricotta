@@ -53,13 +53,16 @@ function spotCommands(){
     {id:'shortcuts', icon:ICON_KEYBOARD, label:t('keyboardShortcuts'), words:['keyboard shortcuts keys'], run:()=>openShortcuts()},
     {id:'privacy', icon:ICON_SHIELD, label:t('privacyPolicy'), words:['privacy policy data'], run:()=>{ location.href = privacyHref(); }},
     ...(isRozha() ? ADMIN_PAGES.filter(p=>p !== 'person').map(p=>({id:'admin-' + p, icon:NAV_ICONS.admin, label:t('adminPage_' + p), sub:t('adminTitle'), words:['admin ' + p], run:()=>{ goView('admin'); openAdminPage(p); }})) : []),
-    {id:'signout', icon:ICON_LOGOUT, label:t('logout'), words:['sign out log out exit'], run:()=>doLogout()},
+    {id:'signout', icon:ICON_LOGOUT, label:signOutLabel(), words:['sign out log out exit'], run:()=>doLogout()},
+    ...keptAccounts().map(k=>({id:'switch-' + k.session.account, icon:NAV_ICONS.manage, label:t('acSwitchTo')(accountLabel(k.session.account)), words:['switch account change user'], run:()=>switchAccount(k)})),
   ];
   return list.filter(c=>!c.when || c.when());
 }
 /* Switches that flip right in the results (the search stays open), showing whether each is on. */
 function spotToggles(){
   return [
+    {id:'sound-chat', label:t('feat_soundChat'), words:['sound messages chat'], on:()=>soundOn('chat'), set:v=>setSoundOn('chat', v)},
+    {id:'sound-work', label:t('feat_soundWork'), words:['sound receipt transfer price scan'], on:()=>soundOn('work'), set:v=>setSoundOn('work', v)},
     {id:'sound-qty', label:t('feat_soundQty'), words:['sound quantity tap tick order sounds'], on:()=>soundOn('qty'), set:v=>setSoundOn('qty', v)},
     {id:'sound-sent', label:t('feat_soundSent'), words:['sound sent chime order sounds'], on:()=>soundOn('sent'), set:v=>setSoundOn('sent', v)},
     {id:'compact', label:t('feat_compactRows'), words:['compact rows dense small'], on:()=>prefOn('compactRows'), set:v=>setFeature('compactRows', v)},

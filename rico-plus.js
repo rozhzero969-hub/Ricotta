@@ -127,7 +127,7 @@ function openRicoScheduled(from){
     <div class="sched-list status-line" id="schedList">${esc(t('memoryLoading'))}</div>
     <form class="sched-form" hidden novalidate>
       <h3 class="sched-form-title">${esc(t('schedEdit'))}</h3>
-      <div class="field" data-frequency><label for="schedFrequency">${esc(t('schedRepeat'))}</label><select data-native id="schedFrequency"><option value="once">${word('Once','جارێک','مرة واحدة')}</option><option value="weekly">${word('Every week','هەموو هەفتەیەک','أسبوعياً')}</option></select></div>
+      <div class="field" data-frequency><label for="schedFrequency">${esc(t('schedRepeat'))}</label><select id="schedFrequency"><option value="once">${word('Once','جارێک','مرة واحدة')}</option><option value="weekly">${word('Every week','هەموو هەفتەیەک','أسبوعياً')}</option></select></div>
       <div class="field"><label for="schedText">${esc(t('schedWhat'))}</label><textarea id="schedText" rows="2" maxlength="200" dir="auto"></textarea></div>
       <div id="schedDateRow" class="field" hidden><label for="schedDate">${esc(t('schedDay'))}</label><input id="schedDate" type="date" dir="ltr"></div>
       <div id="schedRepeatRow" class="field"><span>${esc(t('schedRepeat'))}</span><div class="sched-days">${days.map((d,i)=>`<label><input type="checkbox" name="schedDay" value="${i}"><span>${esc(d)}</span></label>`).join('')}</div></div>

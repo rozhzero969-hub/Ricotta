@@ -85,6 +85,7 @@ async function rrLoad(quiet = false){
     rrStableList();
     if(asked) rr.data.stable = {...asked, ...rr.data.stable};
     rr.data.receipts = rrNewest(mine, rr.data.receipts);
+    playIfDone(mine, rr.data.receipts, 'saved', 'receipt');
     instantOverlay('receipts', asked);
     const previousPhotos = new Map(mine.map(x=>[x.id, x.paperAt]));
     for(const receipt of rr.data.receipts){
@@ -991,7 +992,6 @@ function attachRicoBar(){
       rrOpenActivity(document.querySelector('#mainContent [data-rr-activity], #mainContent [data-rico="' + action + '"]'), {starting:true});
     }
   });
-  document.querySelectorAll('[data-to-history]').forEach(b=>b.onclick = ()=>{ state.histMode = b.dataset.toHistory; goView('history'); });
   // Waiting to send: one, or all of them one after another (each still asks what it needs to).
   document.querySelectorAll('[data-rr-send]').forEach(b=>b.onclick = ()=>{ const r = rrFind(b.dataset.rrSend); if(r) withBusy(b, ()=>rrSend(r, true)); });
   document.querySelectorAll('[data-tf-send]').forEach(b=>b.onclick = ()=>{ const r = tfFind(b.dataset.tfSend); if(r) withBusy(b, ()=>tfSend(r, true)); });

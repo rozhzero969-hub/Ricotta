@@ -189,18 +189,18 @@ async function openShiftWorkspace(mode=1, shortage=null){
       rows=Array.isArray(records?.rows)?records.rows:[];
       const items=moves?.catalog?.titems || stock?.items || [], zones=moves?.catalog?.zones || ['Main Storage'];
       if(!zones.includes(zone))zone=zones[0];
-      const itemField=field('Item',`<input list="shiftItems" name="item" value="${esc(picked)}" required><datalist id="shiftItems">${options(items.map(x=>x.name))}</datalist>`);
-      const zoneField=field('Storage',`<select data-native name="zone">${options(zones,zone)}</select>`);
+      const itemField=field('Item',`<select name="item" required>${picked && items.some(x=>x.name===picked) ? '' : '<option value="" selected hidden></option>'}${options(items.map(x=>x.name),picked)}</select>`);
+      const zoneField=field('Storage',`<select name="zone">${options(zones,zone)}</select>`);
       // One row of round buttons under the fields; the main action is the green one (2026-12-15 tidy-up).
       const MAIN=['inspect','plan','count','lookup','link','cutoff','follow'];
       const buttons=(...names)=>`<div class="sh-acts">${names.map(([id,label])=>`<button type="button" class="btn ${MAIN.includes(id)?'btn-primary':'sh-btn2'}" data-act="${id}">${esc(shiftText(label))}</button>`).join('')}</div>`;
       let body='';
       if(i===1)body=itemField+zoneField+buttons(['inspect','Trace stock']);
-      if(i===2)body=field('Dish',`<select data-native name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
+      if(i===2)body=field('Dish',`<select name="dish">${book.recipes.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`)+field('Portions',input('portions','number',1))+zoneField+buttons(['plan','Add to plan'],['reset','Clear plan'],['draft','Draft transfer from Main']);
       if(i===3)body=itemField+zoneField+field('Quantity in base units',input('qty','number'))+buttons(['voice','Dictate count'],['count','Save physical count'])+(()=>{const recent=byKind('count').sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,12);
         return recent.length?`<section class="sh-list"><h3>${esc(w('Recent counts','دوایین ژماردنەکان','آخر الجرد'))}</h3>${recent.map(r=>shiftRow(r.data.item,shiftQty(r.data.quantity,r.data.unit),[r.data.zone,shiftWhen(r.updated_at)].filter(Boolean).join(' · '))).join('')}</section>`:'';})();
       if(i===4)body=field('Barcode',input('code'))+buttons(['camera','Scan with camera'],['lookup','Look up code'])+itemField+field('Package unit',input('unit'))+field('Base units per package',input('factor','number',1))+buttons(['link','Link barcode']);
-      if(i===5)body=field('Supplier',`<select data-native name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+`<fieldset class="shift-days"><legend>${esc(shiftText('Order days'))}</legend>${[0,1,2,3,4,5,6].map(d=>`<label class="shift-day"><input type="checkbox" name="day" value="${d}" checked><span>${esc(formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'}))}</span></label>`).join('')}</fieldset>`+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.map(d=>formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'})).join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
+      if(i===5)body=field('Supplier',`<select name="supplier">${options(state.suppliers.map(x=>x.name))}</select>`)+field('Cutoff · Baghdad',input('time','time','16:00'))+`<fieldset class="shift-days"><legend>${esc(shiftText('Order days'))}</legend>${[0,1,2,3,4,5,6].map(d=>`<label class="shift-day"><input type="checkbox" name="day" value="${d}" checked><span>${esc(formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'}))}</span></label>`).join('')}</fieldset>`+field('Delivery lead days',input('lead','number',1))+buttons(['cutoff','Save schedule'])+byKind('cutoff').sort((a,b)=>a.data.time.localeCompare(b.data.time)).map(r=>`<p>${esc(r.data.supplier)} · ${esc(r.data.time)} · ${esc(r.data.days.map(d=>formatIraqDateTime(new Date(Date.UTC(2024,0,7+d,12)),{weekday:'short'})).join(', '))} · +${esc(String(r.data.lead))}d</p>`).join('');
       if(i===6){
         const today=erbilNow().date;
         const follows=byKind('follow').sort((a,b)=>(a.data.due || '9999').localeCompare(b.data.due || '9999'));
@@ -328,7 +328,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
             if(!Speech)throw Error(shiftText('Use keyboard dictation or type the count on this device.'));
             const speech=new Speech();speech.lang=state.lang==='ku'?'ckb-IQ':state.lang==='ar'?'ar-IQ':'en-US';
             speech.onresult=ev=>{if(!active()||seq!==epoch)return;const text=ev.results[0][0].transcript;const spokenItem=items.filter(it=>text.toLowerCase().includes(it.name.split(' - ')[0].toLowerCase()));const target=spokenItem.length===1?spokenItem[0]:item;
-              if(target){const next=shiftSpokenCount(text,target,spoken?.item===target.name?spoken:null);if(next){spoken={...next,item:target.name};area.querySelector('[name=item]').value=target.name;area.querySelector('[name=qty]').value=next.quantity;}}
+              if(target){const next=shiftSpokenCount(text,target,spoken?.item===target.name?spoken:null);if(next){spoken={...next,item:target.name};{const box=area.querySelector('[name=item]');box.value=target.name;selSync(box);}area.querySelector('[name=qty]').value=next.quantity;}}
               output().textContent=text+' · '+shiftText('Review before saving.');};
             speech.onerror=()=>{if(active()&&seq===epoch)output().textContent=shiftText('Dictation unavailable. Type the count.');};cleanup=()=>speech.abort();speech.start();
           }
@@ -351,7 +351,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
               if(!active())return;
               area.querySelector('[name=code]').value='';
               const until=Date.now()+20000;
-              while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;break;}await new Promise(resolve=>setTimeout(resolve,180));}
+              while(active() && seq===epoch && Date.now()<until){const codes=await detector.detect(video);if(codes[0]){area.querySelector('[name=code]').value=codes[0].rawValue;playSmall('found');break;}await new Promise(resolve=>setTimeout(resolve,180));}
               if(!active())return;
               if(!val('code'))throw Error(shiftText('No barcode detected. Try again or type the code.'));
             }finally{stop();}

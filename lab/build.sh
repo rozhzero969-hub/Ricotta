@@ -6,6 +6,8 @@
 #                    python3 -m http.server 8765 --directory lab/dist
 set -e
 cd "$(dirname "$0")"
+# LAB_BUILT=1: tests that run side by side share one build instead of deleting it under each other.
+[ -n "${LAB_BUILT:-}" ] && [ -f dist/index.html ] && exit 0
 rm -rf dist
 mkdir -p dist
 # The app's own scripts exactly as page.html loads them (a new script is never left out), plus its files.
@@ -19,7 +21,10 @@ cp -R ../mac-icons dist/mac-icons
 cp ../install-icon.webp dist/
 mkdir -p dist/vendor
 cp ../vendor/xlsx-0.20.3.min.js ../vendor/zxing-0.23.0.min.js dist/vendor/
-cp lab-mock.js lab-panel.js lab-panel.css page.html dist/
+cp lab-mock.js lab-panel.js lab-panel.css dist/
+# The loading screen is the app's own: its style and its markup come from index.html.
+awk 'NR==FNR{ if(/^<style>/)a=1; if(a)css=css $0 "\n"; if(/^<\/style>/)a=0; if(/^<div id="splash"/)b=1; if(b)box=box $0 "\n"; if(/^<\/div>/)b=0; next }
+  /<!-- loading-style -->/{ printf "%s", css; next } /<!-- loading-screen -->/{ printf "%s", box; next } { print }' ../index.html page.html > dist/page.html
 # An Artifact shows the page inside a frame, and the app refuses to run framed (so nobody can wrap
 # the real sign-in in another site). Only a build for an Artifact (sh lab/build.sh artifact) drops that
 # guard, in the Lab's own copy; the local Lab, the tests and the app keep it.
@@ -30,7 +35,7 @@ if [ "${1:-}" = "artifact" ]; then
 fi
 {
   printf '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>'
-  cat page.html
+  cat dist/page.html
   printf '</body></html>\n'
 } > dist/index.html
 echo "Built lab/dist"

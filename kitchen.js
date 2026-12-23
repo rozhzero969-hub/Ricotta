@@ -177,6 +177,7 @@ function openKitchenSheet(cls, html, label, {returnFocus} = {}){
   const wrap = document.createElement('div');
   wrap.className = 'sel-sheet kitchen-sheet ' + cls;
   wrap.innerHTML = `<div class="sel-scrim"></div><div class="sel-panel" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="sel-grab"></div>${html}</div>`;
+  const under = pageLayerTop(); if(under >= 300) wrap.style.zIndex = under + 1;   // above a phone draft or the camera
   document.body.appendChild(wrap);
   let closed = false;
   const close = (velocity = 0)=>{
@@ -212,7 +213,7 @@ async function refreshStreak({celebrate = false, before = null} = {}){
   const was = before || state.streak;
   streakArrived(r.data, celebrate ? was : null);
   // Your own first order of the day: the streak opens for a moment with the new day in it.
-  if(celebrate && motionOn() && r.data.lit && was && !was.lit){
+  if(celebrate && canMove() && r.data.lit && was && !was.lit){
     const session = apiSession();
     await new Promise(f=>setTimeout(f, 420));   // "All orders sent" fades out first
     if(apiSessionMatches(session)) streakPage.open(was);

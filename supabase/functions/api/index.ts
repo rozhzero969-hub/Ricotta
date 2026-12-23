@@ -140,7 +140,7 @@ const DEFAULT_ROLES = ROLES.filter((r) => r !== "waste" && r !== "receipts" && r
 const rolesOf = (account: string, saved: unknown) => account === "rozha" ? [...ROLES]
   : Array.isArray(saved) ? ROLES.filter((r) => saved.includes(r)) : account === "ahmad" ? [] : [...DEFAULT_ROLES];
 // Account settings the app may save (Settings), and the ones with a list of choices.
-const SETTING_KEYS = new Set(["ckOne", "ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "soundNotify", "motionBg", "topStreak", "topFx", "topRico", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
+const SETTING_KEYS = new Set(["ckOne", "ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "soundNotify", "soundChat", "soundWork", "motionBg", "topStreak", "topFx", "topRico", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
 const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"], notesMode: ["show", "quiet", "off"] };
 // Rozh may undo an order she sent this long without typing her PIN.
 const UNDO_MS = 15 * 60_000;
@@ -366,10 +366,10 @@ async function listInbox(s: Session) {
 }
 /* Everyone's name and photo revision, without downloading JPEGs. Removing a photo also
    advances its revision so that cached copies are invalidated on the other devices. */
-async function readPeople(): Promise<Record<string, { name: string | null; photoV: number }>> {
-  const { data, error } = await app("accounts").select("id,display_name,photo_v").in("id", ["rozha", "yunis", "ahmad"]);
+async function readPeople(): Promise<Record<string, { name: string | null; photoV: number; bio: string | null; role: string | null }>> {
+  const { data, error } = await app("accounts").select("id,display_name,photo_v,bio,role_label").in("id", ["rozha", "yunis", "ahmad"]);
   if (error) throw error;
-  return Object.fromEntries((data ?? []).map((r: any) => [r.id, { name: r.display_name ?? null, photoV: r.photo_v ?? 0 }]));
+  return Object.fromEntries((data ?? []).map((r: any) => [r.id, { name: r.display_name ?? null, photoV: r.photo_v ?? 0, bio: r.bio ?? null, role: r.role_label ?? null }]));
 }
 async function readAccount(id: string) {
   const { data, error } = await app("accounts").select("id,name,pins,settings").eq("id", id).maybeSingle();
@@ -1194,7 +1194,7 @@ Deno.serve(async (req) => {
     if(path==="assistant/voice"){keys.push(`account:${s.account}:voice`);limits.push(15);}
     if(path==="assistant/icon"){keys.push(`account:${s.account}:icon`);limits.push(120);}
     const limited=path==="logout"?null:await requestLimit(keys,limits);if(limited)return limited;
-    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "assistant/voice" || path === "transfers/read-page" || path === "transfers/pages" || /^transfers\/pages\/[0-9a-f-]{36}$/.test(path) || path === "receipt-papers" || path === "kitchen-log" || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
+    const b = M === "GET" ? {} : await readBody(req, (path === "assistant/chat" || path === "assistant/voice" || path === "transfers/read-page" || path === "transfers/pages" || /^transfers\/pages\/[0-9a-f-]{36}$/.test(path) || path === "receipt-papers" || path === "kitchen-log" || /^messages\/(rozha|yunis|ahmad)$/.test(path) || /^receipts\/[0-9a-f-]{36}\/paper$/.test(path) || /^recipes\/[0-9a-f-]+\/photos$/.test(path)) ? 4_400_000 : MAX_BODY_BYTES);
     if (path === "whats-new/countdown") return await whatsNewCountdown(s, M, b);
     let m: RegExpMatchArray | null;
 
@@ -1637,7 +1637,7 @@ Deno.serve(async (req) => {
         return data.filter((row: any) => row[column]).map((row: any) => ({ kind, at: row[column] }));
       };
       const [person, days, orders, receipts, transfers] = await Promise.all([
-        app("accounts").select("role_label").eq("id", who).single(),
+        app("accounts").select("role_label,roles").eq("id", who).single(),
         readAll(() => app("usage_time").select("day,seconds").eq("account", who).order("day").order("device_id")),
         can(s,"history") ? recent("Order", app("orders").select("sent_at").eq("sent_by", who).eq("status","sent"), "sent_at") : [],
         can(s,"receipts") ? recent("Receipt", app("rr_receipts").select("saved_at").eq("created_by", who).eq("status","saved").eq("mode","real"), "saved_at") : [],
@@ -1645,7 +1645,7 @@ Deno.serve(async (req) => {
       ]);
       if (person.error) return fail("load_failed", 503);
       const tasks = [...orders, ...receipts, ...transfers].sort((a,b) => Date.parse(b.at)-Date.parse(a.at)).slice(0,6);
-      return json({role: person.data.role_label, seconds: days.reduce((total,row)=>total+Number(row.seconds),0),
+      return json({role: person.data.role_label, access: rolesOf(who, person.data.roles), seconds: days.reduce((total,row)=>total+Number(row.seconds),0),
         since: days[0]?.day ?? null, tasks});
     }
     const ph = /^people\/(rozha|yunis|ahmad)\/photo$/.exec(path);
@@ -1662,6 +1662,13 @@ Deno.serve(async (req) => {
         const name = typeof b.name === "string" ? b.name.normalize("NFC").replace(/\s+/g, " ").trim() : "";
         if (name && ([...name].length > 30 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'’-]*$/u.test(name))) return fail("invalid_name");
         patch.display_name = name || null;
+      }
+      // A few words about the person, seen by the team.
+      if (Object.hasOwn(b, "bio")) {
+        if (b.bio !== null && typeof b.bio !== "string") return fail("invalid_input");
+        const bio = typeof b.bio === "string" ? b.bio.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n]/gu, "").replace(/\n{3,}/g, "\n\n").trim() : "";
+        if ([...bio].length > 160) return fail("invalid_input");
+        patch.bio = bio || null;
       }
       if (Object.hasOwn(b, "photo")) {
         const photo = b.photo;

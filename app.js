@@ -776,19 +776,99 @@ function signOut(reason, {preserveSession = false} = {}){
    mounted. Clear that workspace without removing the second tab's session. */
 function handleSessionStorage(event){
   if(!state.account || (event.key !== LS_PREFIX+'apiSession' && event.key !== null)) return;
+  if(switching) return;
   let before = null, after = null;
   try{ before = JSON.parse(event.oldValue || 'null')?.token || null; }catch(_){}
   try{ after = JSON.parse(event.newValue || 'null')?.token || null; }catch(_){}
   if(event.key !== null && before === after) return;
   persistCartDraft();
+  if(after && lget('accountSwitch') === after){ location.reload(); return; }   // the account was switched in another tab: this one follows
   signOut(t('sessionEnded'), {preserveSession: true});
 }
 window.addEventListener('storage', handleSessionStorage);
-/* Sign Out signs out straight away (no question first): the PIN brings everything back. */
+/* ---------- Switching accounts (Rozh, 2026-12-24) ----------
+   Another account that already signed in here opens without its PIN. The app starts again as that account,
+   with the loading screen, so nothing of the one before stays in memory. What each account had open (its
+   order, drafts, kept changes) is saved under its own name and is there when it comes back. */
+let switching = false;
+async function switchAccount(to){
+  if(switching) return;
+  if(!navigator.onLine){ toast(t('acOffline'), 'warn'); return; }
+  switching = true;
+  const from = apiSession(), name = accountLabel(to.session.account);
+  let gone = false;
+  try{
+    const r = await keptCall(to, 'people');
+    if(r.status === 401){
+      // A new PIN or Admin ended that sign-in: it needs its PIN again.
+      keepAccounts(keptAccounts().filter(k=>k.session.account !== to.session.account));
+      gone = true;
+      return;
+    }
+    if(!r.ok || !(await pushLeave())){ toast(t('acFailed'), 'error'); return; }
+    if(typeof ricoFlushDelete === 'function') await ricoFlushDelete();
+    if(!from || !apiSessionMatches(from) || state.account !== from.account) return;
+    persistCartDraft(); postMacReport(null);
+    const back = {session:lget('apiSession'), deviceId:lget('deviceId')};
+    if(!keepAccounts([...keptAccounts().filter(k=>k.session.account !== to.session.account), back])){ toast(t('acFailed'), 'error'); return; }
+    lset('accountSwitch', to.session.token);
+    lset('deviceId', to.deviceId); lset('apiSession', to.session);
+    location.reload();
+    return new Promise(()=>{});   // the page is on its way out
+  }finally{
+    switching = false;
+    if(gone){ toast(t('acAgain')(name), 'warn'); openAddAccount(); }
+    else if(pushStatus.supported) void resyncPush();
+  }
+}
+async function removeKept(id){
+  const k = keptAccounts().find(x=>x.session.account === id);
+  keepAccounts(keptAccounts().filter(x=>x.session.account !== id));
+  if(k) await keptCall(k, 'logout', 'POST', {});
+}
+function openAddAccount(){
+  showFormModal({
+    title:esc(t('acAdd')),
+    bodyHtml:`<p class="modal-msg">${esc(t('acAddHint'))}</p><div class="field"><label for="acPin">${esc(t('acPin'))}</label><input id="acPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" class="pf-pin"></div>`,
+    okLabel:t('acSignIn'),
+    onSubmit:async ()=>{
+      const pin = document.getElementById('acPin')?.value || '';
+      if(!/^\d{6}$/.test(pin)) return {error:t('pfPinSix')};
+      if(!navigator.onLine) return {error:t('acOffline')};
+      const me = state.account, r = await apiLoginMore(pin);
+      if(r.error) return {error:r.error === 'cancelled' ? '' : t({wrong:'acWrong', locked:'pfPinTooMany', verification:'securityCheckFailed'}[r.error] || 'acFailed')};
+      if(state.account !== me || r.kept.session.account === me){
+        void keptCall(r.kept, 'logout', 'POST', {});
+        return {error:t('acSame')(accountLabel(me))};
+      }
+      await removeKept(r.kept.session.account);
+      if(!keepAccounts([...keptAccounts(), r.kept])){ void keptCall(r.kept, 'logout', 'POST', {}); return {error:t('acFailed')}; }
+      setTimeout(()=>switchAccount(r.kept), 0);
+      return {};
+    },
+  });
+  const pin = document.getElementById('acPin');
+  pin?.addEventListener('input', ()=>{ pin.value = foldText(pin.value).replace(/\D/g, '').slice(0, 6); });
+}
+const signOutLabel = ()=>t(keptAccounts().length ? 'acSignOutAll' : 'logout');
+/* The people signed in on this device, in the account menu. */
+function renderAccountRows(){
+  const kept = keptAccounts();
+  return `<div class="sheet-group acct-group">
+    ${kept.map(({session:{account:a}})=>`<div class="sheet-row acct-line"><button type="button" class="acct-go" data-account-switch="${esc(a)}"><span class="acct-face" data-pav="${esc(a)}" aria-hidden="true">${avatarInner(a)}</span><span class="acct-who"><b dir="auto">${esc(accountLabel(a))}</b><small dir="auto">${esc(personRole(a))}</small></span></button><button type="button" class="acct-x" data-account-remove="${esc(a)}" aria-label="${esc(t('acRemove')(accountLabel(a)))}">${ICON_CLOSE_SM}</button></div>`).join('')}
+    ${kept.length < 2 ? `<button type="button" class="sheet-row" id="accountAdd">${ICON_PLUS}<span>${esc(t('acAdd'))}</span><i class="sheet-chevron" aria-hidden="true"></i></button>` : ''}</div>`;
+}
+/* Sign Out signs out straight away (no question first): the PIN brings everything back. With more than one
+   account here it signs out all of them, so nobody is left open on the device. */
 async function doLogout(){
   if(typeof ricoFlushDelete === 'function') await ricoFlushDelete();   // a chat just deleted (Undo still showing) is deleted first
   const reply=await api('logout',{method:'POST'});
-  if(reply.ok || reply.status===401) signOut();
+  if(reply.ok || reply.status===401){
+    const kept = keptAccounts();
+    keepAccounts([]);
+    kept.forEach(k=>void keptCall(k, 'logout', 'POST', {}));
+    signOut();
+  }
   else toast(t('saveFailed'), 'error');
 }
 /* Refresh buttons: the arrows turn while the refresh runs (at least one full turn, so it reads as
@@ -956,7 +1036,7 @@ function cssReady(){
     setTimeout(res, 4000);   // never keep the app hidden because of a slow stylesheet
   });
 }
-async function hideSplash(minShown = 420){
+async function hideSplash(minShown = 560){
   const el = document.getElementById('splash');
   if(!el || el.dataset.state === 'leaving') return;
   await cssReady();
@@ -1059,7 +1139,7 @@ const shellKey = ()=>[state.account, state.lang, state.tabs.join(','), state.vie
 function pageHtml(view){
   const draw = (RENDERERS[view] || RENDERERS.order)[0];
   // Rico has his own header, and an Admin page its own (with Admin's back button).
-  return `${['assistant','news'].includes(view) || (view === 'admin' && state.adminPage) || (view === 'receipts' && ['view','edit'].includes(rr.page)) || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
+  return `${['assistant','news','admin'].includes(view) ||  (view === 'receipts' && ['view','edit'].includes(rr.page)) || (view === 'transfers' && tf.page === 'view') ? '' : renderPageHeading()}${offlineNoteHtml(view)}${view === 'order' ? renderPushBanner() : ''}${managedView(view)?renderManageNav():''}${draw()}`;
 }
 /* A neighbouring screen drawn for a swipe preview: the screens read state.view while they draw, so it
    is set to that screen for the moment (with its own remembered search) and put back. */
@@ -2232,7 +2312,7 @@ function enhanceSelects(root = document){
     // A second tap on the box while its menu is open closes the menu (2026-12-08), it never opens it again.
     btn.onclick = ()=>{
       if(btn.getAttribute('aria-expanded') === 'true'){ document.querySelector('.sel-pop')?._close?.(); closeSelSheet(); btn.setAttribute('aria-expanded', 'false'); return; }
-      sel.hasAttribute('data-inline') || !isPhoneLayout() ? openSelPop(sel) : openSelSheet(sel);
+      sel.hasAttribute('data-inline') || !isPhoneLayout() || btn.closest('.sel-sheet') ? openSelPop(sel) : openSelSheet(sel);
     };
     sel.addEventListener('change', ()=>selSync(sel));
     new MutationObserver(()=>selSync(sel)).observe(sel, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled']});
@@ -2272,13 +2352,15 @@ function listHighlight(list, rows, keys){
 /* A small menu that opens right under its box (units on receipt and transfer lines): the choices with a
    check by the chosen one. Arrow keys and Enter work, Escape or a click outside closes it. */
 function openSelPop(sel, {followAnchor=false} = {}){
-  closeSelSheet();
-  document.querySelector('.sel-pop')?.remove();
   const btn = sel._selBtn;
+  closeSelSheet(btn);
+  document.querySelector('.sel-pop')?._close?.();
   const opts = [...sel.options].filter(o=>!o.hidden).map(o=>({value:o.value, label:o.textContent, on:o.selected}));
   const pop = document.createElement('div');
-  pop.className = 'sel-pop'; pop.setAttribute('role', 'listbox');
-  pop.innerHTML = opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span class="sel-pop-tick" aria-hidden="true">${o.on ? ICON_CHECK : ''}</span><span dir="auto">${esc(o.label)}</span></button>`).join('');
+  pop.className = 'sel-pop' + (btn.closest('.sel-sheet,.modal-overlay') ? ' on-sheet' : ''); pop.setAttribute('role', 'listbox');
+  // A long list can be searched, like the supplier list.
+  const long = opts.length > 12;
+  pop.innerHTML = (long ? `<label class="sel-pop-search">${ICON_SEARCH}<input type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="${esc(t('selSearch'))}" aria-label="${esc(t('selSearch'))}"></label>` : '') + opts.map(o=>`<button type="button" class="sel-pop-opt${o.on ? ' on' : ''}" role="option" aria-selected="${o.on}" data-v="${esc(o.value)}"><span class="sel-pop-tick" aria-hidden="true">${o.on ? ICON_CHECK : ''}</span><span dir="auto">${esc(o.label)}</span></button>`).join('');
   document.body.appendChild(pop);
   const position = () => {
     // Wide enough for the longest option on one line (a chosen "App and Telegram" never wraps).
@@ -2295,35 +2377,44 @@ function openSelPop(sel, {followAnchor=false} = {}){
   };
   position();
   btn.setAttribute('aria-expanded', 'true');
-  const items = [...pop.querySelectorAll('.sel-pop-opt')];
+  let items = [...pop.querySelectorAll('.sel-pop-opt')];
+  const all = items;
   let at = Math.max(0, items.findIndex(b=>b.classList.contains('on')));
-  const mark = ()=>items.forEach((b, i)=>b.classList.toggle('kb', i === at));
+  const mark = ()=>all.forEach(b=>b.classList.toggle('kb', b === items[at]));
   const close = (focusBtn = true)=>{ pop.remove(); btn.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', outside, true); removeEventListener('keydown', keys, true); removeEventListener('scroll', gone, true); if(focusBtn) btn.focus({preventScroll:true}); };
   // Always tells the form (even the same unit), which then goes back to the amount: Enter goes on from there.
-  const choose = v=>{ close(false); sel.value = v; sel.dispatchEvent(new Event('change', {bubbles:true})); };
+  const choose = v=>{ close(false); sel.value = v; for(const kind of ['input', 'change']) sel.dispatchEvent(new Event(kind, {bubbles:true})); };
   const outside = e=>{ if(!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(false); };
   const gone = e=>{
     if(pop.contains(e.target)) return;
-    if(followAnchor && btn.isConnected) position(); else close(false);
+    if((followAnchor || pop.contains(document.activeElement)) && btn.isConnected) position(); else close(false);
   };
   const keys = e=>{
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
     // Tab (and the arrows) go through the choices, round and round; Enter picks one.
     // The unit-menu key (Tab unless changed) and the arrows go through the choices; Enter (or the next-item key) picks.
     else if(e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab' || (typeof rrKeyOf === 'function' && rrCombo_(e) === rrKeyOf('unit_menu'))){ e.preventDefault(); e.stopPropagation(); at = (at + (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? items.length - 1 : 1)) % items.length; mark(); }
-    else if(e.key === 'Enter' || e.key === ' ' || (typeof rrKeyOf === 'function' && rrCombo_(e) === rrKeyOf('next'))){ e.preventDefault(); e.stopPropagation(); choose(items[at].dataset.v); }
+    else if(e.key === ' ' && e.target.matches?.('input')) return;   // a space in the search
+    else if(e.key === 'Enter' || e.key === ' ' || (typeof rrKeyOf === 'function' && rrCombo_(e) === rrKeyOf('next'))){ e.preventDefault(); e.stopPropagation(); if(items[at]) choose(items[at].dataset.v); }
   };
   items.forEach((b, i)=>{
     b.onclick = ()=>choose(b.dataset.v);
     // The mouse moves the same highlight as the keys (a Mac menu has one highlighted row).
-    b.onpointermove = e=>{ if(e.pointerType === 'mouse' && at !== i){ at = i; mark(); } };
+    b.onpointermove = e=>{ if(e.pointerType === 'mouse' && items[at] !== b){ at = items.indexOf(b); mark(); } };
   });
+  pop.querySelector('.sel-pop-search input')?.addEventListener('input', e=>{
+    const q = e.target.value.trim(), hits = q ? new Set(globalThis.RicottaSearch.rank(opts, q, o=>o.label).map(o=>opts.indexOf(o))) : null;
+    all.forEach((b, i)=>{ b.hidden = !!hits && !hits.has(i); });
+    items = all.filter(b=>!b.hidden); at = 0; mark();
+  });
+  if(long && !matchMedia('(pointer: coarse)').matches) pop.querySelector('input').focus({preventScroll:true});
   pop._close = ()=>close(false);
   addEventListener('pointerdown', outside, true); addEventListener('keydown', keys, true); addEventListener('scroll', gone, true);
   mark();
 }
 let activeSelSheet = null;
-function closeSelSheet(){ activeSelSheet?.(); }
+/* from: what was pressed. A list or number pad opened by a box inside a sheet leaves that sheet open. */
+function closeSelSheet(from = null){ if(!from?.closest?.('.sel-sheet')) activeSelSheet?.(); }
 function openSelSheet(sel){
   closeSelSheet();
   document.activeElement?.blur?.();   // close the keyboard first, so the sheet has the screen
@@ -2337,6 +2428,7 @@ function openSelSheet(sel){
     <div class="sel-grab"></div><div class="sel-title">${esc(selTitle(sel))}</div>
     ${long ? `<div class="search-wrap sel-search">${ICON_SEARCH}<input class="search-input" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="${esc(t('selSearch'))}"></div>` : ''}
     <div class="sel-list" role="listbox"></div></div>`;
+  const under = pageLayerTop(); if(under >= 300) wrap.style.zIndex = under + 1;   // above a phone draft or the camera
   document.body.appendChild(wrap);
   const list = wrap.querySelector('.sel-list');
   const paint = q=>{
@@ -2421,7 +2513,7 @@ function padVisible(input){
 function padOpen(input){
   if(padState?.input === input) return;
   padState?.input?.classList.remove('pad-on');
-  closeSelSheet();
+  closeSelSheet(input);
   document.activeElement?.blur?.();
   if(!padState){
     const el = document.createElement('div');
@@ -2664,6 +2756,8 @@ function renderPageHeading(){
   // Iraq keeps UTC+3 all year, so the hour needs no date formatter (they are shared and counted).
   const hour = (now.getUTCHours() + 3) % 24, name = state.view === 'order' ? accountLabel(state.account) : '';
   const greet = name ? t(hour < 12 ? 'greetMorning' : hour < 17 ? 'greetAfternoon' : 'greetEvening')(name) : '';
+  // The sending page has its own head: back, the title with how many are sent, and the order link.
+  if(state.view === 'queue' && state.queue) return `<header class="page-heading"><div class="page-title-row queue-head"><button type="button" class="queue-back" id="queueBackBtn" aria-label="${esc(t('backToOrder'))}">${ICON_BACK}</button><div class="queue-title"><h1>${esc(t('sendQueueTitle'))}</h1><p role="status">${esc(t('sentProgress')(state.queue.filter(e=>e.sent).length, state.queue.length))}</p></div><button type="button" class="queue-link" id="shareQueueLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}">${ICON_QR}</button></div></header>`;
   return `<header class="page-heading">${state.view === 'order' ? `<p class="page-eyebrow page-greet">${greet ? `<span>${esc(greet)}</span>` : ''}<time class="page-date" datetime="${erbilDate(now)}">${esc(date)}</time></p>` : ''}<div class="page-title-row"><h1>${esc(viewLabel(state.view))}</h1><span class="heading-actions">${state.view === 'recipes' && typeof recipeHeadingButton === 'function' ? recipeHeadingButton() : ''}<button type="button" class="heading-search" data-spotlight aria-label="${esc(t('spotTitle'))}" aria-keyshortcuts="Control+K Meta+K /">${ICON_SEARCH}</button></span></div></header>`;
 }
 
@@ -2734,6 +2828,7 @@ function openAccountSheet(){
   const chevron = `<i class="sheet-chevron" aria-hidden="true"></i>`;
   const sheet = openKitchenSheet('account-sheet', `
     <button type="button" class="account-head" id="profileOpen" aria-label="${esc(t('pfTitle'))}"><span class="account-mono${typeof personPhoto === 'function' && personPhoto(state.account) ? ' has-photo' : ''}" data-pav="${esc(state.account)}" aria-hidden="true">${typeof avatarInner === 'function' ? avatarInner(state.account) : esc(accountInitial())}</span><div><b dir="auto">${esc(accountLabel(state.account))}</b><small>${esc(t('pfOpen'))}</small></div><i class="sheet-chevron" aria-hidden="true"></i></button>
+    ${renderAccountRows()}
     <div class="sheet-group">
       <button type="button" class="sheet-row" id="teamOpen">${NAV_ICONS.manage}<span>${esc(t('pfTeam'))}</span>${chevron}</button>
       <button type="button" class="sheet-row" id="langBtn" aria-haspopup="dialog">${ICON_GLOBE}<span>${esc(t('language'))}</span><em>${esc(LANG_NAMES[state.lang])}</em>${chevron}</button>
@@ -2741,9 +2836,24 @@ function openAccountSheet(){
       <button type="button" class="sheet-row" id="newsBtn">${ICON_SPARKLE}<span>${esc(t('whatsNew'))}</span>${newsUnread() ? '<i class="news-dot" aria-hidden="true"></i>' : ''}${chevron}</button>
       <a class="sheet-row" href="${esc(privacyHref())}">${ICON_SHIELD}<span>${esc(t('privacyPolicy'))}</span>${chevron}</a>
     </div>
-    <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(t('logout'))}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
+    <div class="sheet-group"><button type="button" class="sheet-row danger" id="logoutBtn">${ICON_LOGOUT}<span>${esc(signOutLabel())}</span></button></div>`, t('accountMenu')(accountLabel(state.account)));
   const el = sheet.el;
   anchorAccountMenu(el);
+  el.querySelectorAll('[data-account-switch]').forEach(b=>b.onclick = async ()=>{
+    const to = keptAccounts().find(k=>k.session.account === b.dataset.accountSwitch);
+    if(!to || el.classList.contains('acct-busy')) return;
+    el.classList.add('acct-busy'); b.setAttribute('aria-busy', 'true');
+    await switchAccount(to);
+    if(el.isConnected) sheet.close();
+  });
+  el.querySelectorAll('[data-account-remove]').forEach(b=>b.onclick = async ()=>{
+    const id = b.dataset.accountRemove;
+    if(!(await showConfirm(esc(t('acRemoveAsk')(accountLabel(id))), {okLabel:t('acRemoveOk')}))) return;
+    void removeKept(id);
+    sheet.close();
+    toast(t('acRemoved')(accountLabel(id)));
+  });
+  el.querySelector('#accountAdd')?.addEventListener('click', ()=>{ sheet.close(); openAddAccount(); });
   el.querySelector('#teamOpen').onclick = ()=>{ sheet.close(); openTeam(); };
   el.querySelector('#langBtn').onclick = ()=>{ sheet.close(); openLangMenu(document.getElementById('accountBtn')); };
   el.querySelector('[data-account-go]')?.addEventListener('click', ()=>{ sheet.close(); goView('settings'); });
@@ -3002,6 +3112,7 @@ async function pressKey(k){
 /* After the PIN: "Welcome back, Yunis" covers the workspace while it loads, then lifts. */
 async function completeSignIn(res){
   state.pinBuffer = ''; state.pinError = ''; state.view = 'order';
+  void removeKept(res.account);   // an older sign-in of the same account that waited here
   showWelcome(accountLabel(res.account));
   applyAccount(res);
   const ok = await loadData();
@@ -3424,7 +3535,6 @@ function renderOrderBottomBar(){
     ${typeof renderOrderLinkButton === 'function' ? renderOrderLinkButton() : ''}
     <button class="send-btn" id="sendOrdersBtn" ${c===0 || !canDo('send')?'disabled':''}>
       <span class="send-text"><span class="send-label">${esc(label)}</span><span class="send-meta">${sendMeta()}</span></span>
-      <span class="send-go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></span>
     </button>
   </div>`;
 }
@@ -3596,10 +3706,14 @@ async function startSendQueue(){
     const old = before.find(e=>e.supplierId===sid);
     return {supplierId: sid, items: bySupplier[sid], sent: !!(old && old.sent && sameQueueItems(old.items, bySupplier[sid]))};
   });
-  state.queue.at = Date.now();
+  const queue = state.queue, same = queue.length === before.length && queue.every((e, n)=>before[n].supplierId === e.supplierId && sameQueueItems(before[n].items, e.items));
+  queue.at = Date.now();
+  queueFront = null;
   persistQueue();
-  goView('queue');
-  if(state.queue.every(e=>e.sent)) maybeFinishQueue();
+  const open = ()=>{ if(state.queue !== queue) return; goView('queue'); if(queue.every(e=>e.sent)) maybeFinishQueue(); };
+  if(!same) playSmall('ready');
+  // The ring counts the suppliers once; coming back to the same order opens the page straight away.
+  if(same || !ordersReadyMoment.show(queue, open)) open();
   return true;
 }
 const sameQueueItems = (a, b)=>{
@@ -3952,36 +4066,62 @@ function waOpensApp(){ return isIOS() || /Android/i.test(navigator.userAgent); }
 const ICON_WHATSAPP = `<svg class="wa-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 20.7l1.35-4.55A8.75 8.75 0 1 1 8.05 19.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path fill="currentColor" d="M9.15 7.2c.34-.13.72.02.86.35l.86 2.02c.13.3.06.64-.18.86l-.66.62c.64 1.28 1.66 2.3 2.94 2.94l.62-.66c.22-.24.56-.31.86-.18l2.02.86c.33.14.48.52.35.86-.38 1.05-1.38 1.72-2.48 1.58-3.5-.42-6.28-3.2-6.7-6.7-.14-1.1.53-2.1 1.51-2.55z"/></svg>`;
 const ICON_CHAT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.5A8.4 8.4 0 1 1 21 11.5Z"/></svg>`;
 const ICON_BACK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
+/* Send to suppliers, one at a time (Rozh's pick, 2026-12-24): the supplier to send now fills the page, the others
+   wait behind it (press one to bring it forward), and the ones already sent are listed below. */
+let queueFront = null;
+function queueFrontIndex(){
+  const q = state.queue || [], open = q.findIndex(e=>!e.sent && e.supplierId === queueFront);
+  return open >= 0 ? open : q.findIndex(e=>!e.sent);
+}
 function renderQueue(){
   if(!state.queue) return emptyState(t('noHistory'));
-  const done = state.queue.filter(e=>e.sent).length, total = state.queue.length;
-  const cards = state.queue.map((e,idx)=>{
-    const sup = state.suppliers.find(s=>s.id===e.supplierId);
-    const name = sup ? sup.name : t('noSupplier');
-    const itemsLine = sortedSupplierItems(e.items).map(i=>`${esc(i.name)} × ${i.qty} ${esc(unitLabel(i.unit))}`).join(' · ');
-    const canWhatsApp = !!(sup && sup.phone);
-    const sendBtn = canWhatsApp
-      // A plain link, not window.open: the iPhone always hands a tapped wa.me link to WhatsApp, while
-      // opening it from script could fail on one iPhone and work on another.
-      ? `<a class="wa-btn ${e.sent?'done':''}" data-send="${idx}" href="${esc(waLink(sup.phone, buildMessage(e)))}"${waOpensApp() ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ICON_CHAT}${e.sent?t('sentSendAgain'):t('sendVia')}</a>`
-      : `<button class="wa-btn ${e.sent?'done':''}" data-marksent="${idx}" ${e.sent?'disabled':''}>${e.sent?t('sent'):t('markSent')}</button>`;
-    return `<div class="queue-card ${e.sent?'sent':''}">
-      <div class="queue-top"><span class="queue-name">${esc(name)}</span>${e.sent?`<span class="queue-badge">${ICON_CHECK}${t('sent')}</span>`:`<span class="queue-count">${t('itemCount')(e.items.length)}</span>`}</div>
-      <div class="queue-items">${itemsLine}</div>
-      ${canWhatsApp ? '' : `<div class="queue-note">${esc(!sup ? t('noSupplier') : t('noPhoneOnFile'))} · ${esc(t('markSentHint'))}</div>`}
-      <div class="queue-actions">${sendBtn}<button class="pdf-btn" data-pdf="${idx}" aria-label="${esc(t('orderSheet'))}">${NAV_ICONS.record}<span>PDF</span></button></div>
-    </div>`;
-  }).join('');
-  return renderQueueSummary(done, total, state.queue.saveState) + cards;
+  const q = state.queue, front = queueFrontIndex(), saveState = q.saveState;
+  const of = e=>{ const sup = state.suppliers.find(s=>s.id === e.supplierId); return {sup, name:sup ? sup.name : t('noSupplier'), phone:!!(sup && sup.phone)}; };
+  // A plain link, not window.open: the iPhone always hands a tapped WhatsApp link to WhatsApp, while
+  // opening it from script could fail on one iPhone and work on another.
+  const link = (e, i, cls, label)=>`<a class="${cls}" data-send="${i}" href="${esc(waLink(of(e).sup.phone, buildMessage(e)))}"${waOpensApp() ? '' : ' target="_blank" rel="noopener noreferrer"'}>${label}</a>`;
+  let card = '';
+  if(front >= 0){
+    const e = q[front], {sup, name, phone} = of(e);
+    card = `<article class="queue-card front" data-queue="${front}">
+      <h2 class="queue-name" dir="auto">${esc(name)}</h2>
+      <ul class="queue-items">${sortedSupplierItems(e.items).map(i=>`<li><span dir="auto">${esc(i.name)}</span><b><bdi>${i.qty} ${esc(unitLabel(i.unit))}</bdi></b></li>`).join('')}</ul>
+      ${phone ? '' : `<p class="queue-note">${esc(!sup ? t('noSupplier') : t('noPhoneOnFile'))} · ${esc(t('markSentHint'))}</p>`}
+      ${phone ? link(e, front, 'btn btn-primary queue-go', `${ICON_CHAT}<span>${esc(t('sqSend'))}</span>`) : `<button type="button" class="btn btn-primary queue-go" data-marksent="${front}">${ICON_CHECK}<span>${esc(t('markSent'))}</span></button>`}
+      <button type="button" class="queue-pdf" data-pdf="${front}">${esc(t('sqPdf'))}</button>
+    </article>`;
+  }
+  const rest = q.map((e, i)=>({e, i})), wait = rest.filter(x=>!x.e.sent && x.i !== front), sent = rest.filter(x=>x.e.sent);
+  const pile = wait.map(({e, i}, n)=>`<button type="button" class="queue-card pile" style="--n:${Math.min(n + 1, 3)};z-index:${wait.length - n}" data-queue="${i}" aria-label="${esc(t('sqNext')(of(e).name))}"><span class="queue-name" dir="auto">${esc(of(e).name)}</span><small>${esc(t('itemCount')(e.items.length))}</small></button>`).join('');
+  const done = sent.length ? `<ul class="queue-sent">${sent.map(({e, i})=>`<li class="queue-card sent" data-queue="${i}">${ICON_CHECK}<span class="queue-name" dir="auto">${esc(of(e).name)}</span>${of(e).phone ? link(e, i, 'queue-again', esc(t('sqAgain'))) : `<small>${esc(t('sent'))}</small>`}</li>`).join('')}</ul>` : '';
+  return `<div class="queue-body">${front < 0 ? renderQueueSummary(saveState) : `<div class="queue-stack" style="--wait:${wait.length}">${card}${pile}</div>`}${done}</div>`;
 }
-function renderQueueSummary(done, total, saveState){
-  return `<div class="queue-head">
-      <button class="queue-back" id="queueBackBtn" aria-label="${esc(t('backToOrder'))}">${ICON_BACK}</button>
-      <div class="queue-progress"><div class="queue-progress-label">${t('sentProgress')(done,total)}</div><div class="queue-bar"><i style="--p:${Math.round(done/total*100)}%"></i></div></div>
-      <button type="button" class="queue-link" id="shareQueueLinkBtn" aria-label="${esc(t('olShare'))}" title="${esc(t('olShare'))}">${ICON_QR}</button>
-    </div>
-    ${done===total ? `<div class="queue-done" role="status"><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${t('allSentTitle')}</b><small>${saveState === 'failed' ? esc(t('orderRetrySaveHint')) : saveState === 'saving' ? esc(t('loading')) : t('allSentSub')}</small></span>${saveState === 'failed' ? `<button type="button" class="btn btn-primary" id="queueRetrySave">${esc(t('retry'))}</button>` : ''}</div>` : ''}
-    `;
+function renderQueueSummary(saveState){
+  return `<div class="queue-done" role="status"><span class="tick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${esc(t('allSentTitle'))}</b><small>${esc(t(saveState === 'failed' ? 'orderRetrySaveHint' : saveState === 'saving' ? 'loading' : 'allSentSub'))}</small></span>${saveState === 'failed' ? `<button type="button" class="btn btn-primary" id="queueRetrySave">${esc(t('retry'))}</button>` : ''}</div>`;
+}
+/* The person is back from WhatsApp: at once when it never opened, otherwise when the app is on the screen again. */
+function backFromWhatsApp({focus = false, wait = 650} = {}){
+  const away = ()=>document.hidden || (focus && !document.hasFocus());
+  return new Promise(done=>{
+    let left = away(), here = 0;
+    const check = setInterval(()=>{
+      if(away()){ left = true; here = 0; return; }
+      if((here += 50) >= (left ? 250 : wait)){ clearInterval(check); done(); }
+    }, 50);
+  });
+}
+/* The sent card lifts away and the next one comes forward. */
+async function queueAdvance(idx){
+  const old = document.querySelector(`.queue-card.front[data-queue="${idx}"]`), sent = (state.queue || []).filter(e=>e.sent).length;
+  playSmall('one', sent - 1);
+  if(old?.animate && canMove()) await old.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(-26px) scale(.97)'}], {duration:200, easing:'ease-in', fill:'forwards'}).finished.catch(()=>{});
+  if(state.view !== 'queue') return;
+  render();
+  queueForward();
+}
+function queueForward(){
+  const card = document.querySelector('.queue-card.front');
+  if(card?.animate && canMove()) card.animate([{opacity:.3, transform:'translateY(24px) scale(.97)'}, {opacity:1, transform:'none'}], {duration:420, easing:'cubic-bezier(.22,1,.36,1)'});
 }
 function markQueueSent(idx){
   const entry = state.queue && state.queue[idx];
@@ -3989,12 +4129,11 @@ function markQueueSent(idx){
   entry.sent = true;
   state.queue.at = Date.now();
   persistQueue();
-  render();
-  maybeFinishQueue();
+  if(state.queue.every(e=>e.sent)){ render(); maybeFinishQueue(); } else queueAdvance(idx);
 }
 function attachQueueEvents(){
   const retry = document.getElementById('queueRetrySave');
-  if(retry) retry.onclick = ()=>withBusy(retry, maybeFinishQueue);
+  if(retry) retry.onclick = ()=>withBusy(retry, ()=>maybeFinishQueue());
   const back = document.getElementById('queueBackBtn');
   if(back) back.onclick = ()=>goView('order');
   // The order sheet is a PDF handed to the share sheet (WhatsApp, Files, Print), so nothing opens in a
@@ -4009,12 +4148,19 @@ function attachQueueEvents(){
   // the iPhone may pause or close the app as WhatsApp opens; the screen is redrawn a moment later, because
   // removing the link while it is being followed would cancel opening WhatsApp.
   document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>{
-    const entry = state.queue && state.queue[parseInt(b.dataset.send)];
+    const queue = state.queue, entry = queue && queue[parseInt(b.dataset.send)];
     if(!entry) return;
+    const again = entry.sent;
     entry.sent = true;
-    state.queue.at = Date.now();
+    queue.at = Date.now();
     persistQueue();
-    setTimeout(()=>{ if(state.view === 'queue') render(); maybeFinishQueue(); }, 0);
+    if(queue.every(e=>e.sent)) setTimeout(()=>{ if(state.view === 'queue') render(); maybeFinishQueue(true); }, 0);
+    // The next supplier comes forward when the person is looking again.
+    else if(!again) backFromWhatsApp().then(()=>{ if(state.queue === queue) queueAdvance(b.dataset.send); });
+  });
+  document.querySelectorAll('.queue-card.pile').forEach(b=>b.onclick=()=>{
+    queueFront = state.queue?.[parseInt(b.dataset.queue)]?.supplierId ?? null;
+    render(); queueForward();
   });
   // Suppliers without a WhatsApp number (or items with no supplier) are sent
   // some other way; without this the queue could never finish and the order
@@ -4022,7 +4168,7 @@ function attachQueueEvents(){
   document.querySelectorAll('[data-marksent]').forEach(b=>b.onclick=()=>markQueueSent(parseInt(b.dataset.marksent)));
 }
 let finishingQueue = null;
-async function maybeFinishQueue(){
+async function maybeFinishQueue(viaWhatsApp = false){
   if(finishingQueue || !state.queue || !state.queue.every(e=>e.sent)) return;
   const queue = state.queue, session = apiSession(), streakBefore = {count:0, lit:false, ...state.streak};
   finishingQueue = queue;
@@ -4036,7 +4182,12 @@ async function maybeFinishQueue(){
       }))
     };
     let sentMoment = null;
-    if(!queue.record){try{playOrdersSent();haptic('success');sentMoment = orderSentMoment.show(record);}catch(_){/* Audio and artwork must never interrupt saving. */}}
+    // Saved at once; the chime and the page that says so wait until the person is back from WhatsApp.
+    if(!queue.record) sentMoment = (viaWhatsApp ? backFromWhatsApp({focus:!waOpensApp()}) : Promise.resolve()).then(()=>{
+      if(state.queue !== queue || !apiSessionMatches(session) || queue.saveState === 'failed') return false;
+      try{ playOrdersSent(); haptic('success'); return orderSentMoment.show(record)?.then(()=>true) || false; }
+      catch(_){ return false; /* Audio and artwork must never interrupt saving. */ }
+    });
     queue.record = record;
     queue.saveState = 'saving';
     persistQueue();   // the same order id after a restart, so it is never saved twice
@@ -4064,7 +4215,7 @@ async function maybeFinishQueue(){
     persistCartDraft();
     if(state.view === 'queue') render();
     // Let the "All orders sent" card land before returning to the Order screen.
-    await (sentMoment || new Promise(r=>setTimeout(r, reducedMotion() ? 0 : 1300)));
+    if(!(sentMoment && await sentMoment)) await new Promise(r=>setTimeout(r, reducedMotion() ? 0 : 1300));
     if(!apiSessionMatches(session) || state.queue !== queue) return;
     state.queue = null;
     if(state.view === 'queue') goView('order');
@@ -4073,7 +4224,7 @@ async function maybeFinishQueue(){
       const saved = ()=>{ if(apiSessionMatches(session)) toast(t('orderSavedToHistory'), 'ok', isRozha() ? {undo:()=>undoOrder(record.id)} : {}); };
       const streak = refreshStreak({celebrate:true, before:streakBefore}).catch(error=>console.error('After-order extras failed', error));   // the order is already saved
       // The streak may open for the day's first order; Undo is offered once it has closed.
-      if(motionOn()) streak.then(()=>streakPage.closed()).then(saved); else saved();
+      if(canMove()) streak.then(()=>streakPage.closed()).then(saved); else saved();
     } else toast(result === 'queued' ? t('orderSavedOffline') : result === 'export' ? t('orderExportToast')(1) : t('saveFailed'), 'warn');
   }catch(error){
     // Never leave the order stuck on "saving": offer Retry instead.
@@ -5421,7 +5572,7 @@ function renderPrivacySettings(){
   return `<div class="section-title">${esc(t('settingsPrivacy'))}</div><div class="form-card settings-rows">
     ${typeof renderPhoneRow === 'function' ? renderPhoneRow() : ''}
     <a class="settings-link" href="${esc(privacyHref())}">${setIcon('privacy')}<span>${esc(t('privacyPolicy'))}</span><i class="sheet-chevron" aria-hidden="true"></i></a></div>
-    <div class="form-card settings-signout-card"><button type="button" class="settings-signout" id="settingsSignOut">${esc(t('logout'))}</button></div>`;
+    <div class="form-card settings-signout-card"><button type="button" class="settings-signout" id="settingsSignOut">${esc(signOutLabel())}</button></div>`;
 }
 /* ============ Notifications (shown in Settings) ============ */
 const reminderTimeLabel = time=>formatStoredIraqTime(time || DEFAULT_REMINDER_TIME);

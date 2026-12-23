@@ -11,6 +11,7 @@ import {monthKey,monthStart} from '../supabase/functions/_shared/month.ts';
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson } from '../supabase/functions/_shared/security.ts';
+import { mediaOf } from '../supabase/functions/api/messages.ts';
 import { cleanTimeZone, clientIp, placeOf } from '../supabase/functions/api/geo.ts';
 import { sameWords, saveMemory, saveRoutine, toRoutine } from '../supabase/functions/api/rico-memory.ts';
 import { cleanRoutine } from '../supabase/functions/_shared/routines.ts';
@@ -261,7 +262,20 @@ try {
   tables.app_rr_transfers = [];
   const summary=await call('people/yunis/summary',null,'GET');
   assert.equal(summary.status,200);
-  assert.deepEqual(await summary.json(),{role:'Night shift',since:'2026-12-01',seconds:300,tasks:[
+  assert.deepEqual(await (await call('people/ahmad/summary',null,'GET')).json().then(x=>x.access),[],'nothing extra for Ahmad');
+  // A few words about yourself: your own only, plain text, 160 characters.
+  const bio = await call('me/profile',{bio:'  Runs the kitchen\r\n\n\n\nand the orders\u0007 '},'PUT');
+  assert.equal(bio.status,200);assert.equal((await bio.json()).bio,'Runs the kitchen\n\nand the orders');
+  assert.equal((await (await call('people',null,'GET')).json()).yunis.role,'Night shift');
+  for (const bad of ['a'.repeat(161),7,{}]) assert.equal((await call('me/profile',{bio:bad},'PUT')).status,400);
+  assert.equal((await (await call('me/profile',{bio:null},'PUT')).json()).bio,null);
+  const b64 = (head,n=300)=>Buffer.concat([Buffer.from(head,'latin1'),Buffer.alloc(n)]).toString('base64'), jpg = b64('\xff\xd8\xff');
+  assert.equal(mediaOf({photo:jpg,w:10,h:10}).type,'image/jpeg');
+  for (const bad of [{photo:b64('<svg'),w:10,h:10},{photo:jpg,w:0,h:10},{photo:'x',w:1,h:1},{voice:jpg,ms:900,wave:[1]},{}]) assert.equal(mediaOf(bad),null);
+  assert.equal(mediaOf({voice:b64('\0\0\0\x20ftypM4A '),ms:900,wave:[1,50]}).ext,'m4a');
+  assert.equal(mediaOf({voice:b64('RIFF\0\0\0\0WAVE'),ms:900,wave:[]}).ext,'wav');
+  assert.equal(mediaOf({voice:b64('RIFF\0\0\0\0WAVE'),ms:900,wave:[101]}),null);
+  assert.deepEqual(await summary.json(),{role:'Night shift',access:['history'],since:'2026-12-01',seconds:300,tasks:[
     {kind:'Receipt',at:'2026-12-02T14:00:00Z'}, {kind:'Order',at:'2026-12-01T14:00:00Z'}
   ]});
   const rolesBefore = await (await call('admin/roles',null,'GET')).json();

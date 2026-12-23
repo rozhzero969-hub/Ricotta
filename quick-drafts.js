@@ -489,6 +489,12 @@ function qdWire(root){
   on('[data-again]', ()=>{ const kind = qd.kind; if(kind === 'move') return qdClose(); qdClose(true); qdOpen(kind); });
 }
 
+/* See all in History: on the phone's lists and the computer's alike (2026-12-24: the phone's did nothing). */
+document.addEventListener('click', e=>{
+  const b = e.target.closest?.('[data-to-history]');
+  if(b){ state.histMode = b.dataset.toHistory; goView('history'); }
+});
+
 /* ---------- Waste and Staff meals ---------- */
 const klog = {rows:[], items:[], zones:[], at:null, loaded:false, loading:false, failed:false, today:null, account:null, form:{}};
 const klKey = ()=>'kitchenQueue:' + state.account;

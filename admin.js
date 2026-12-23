@@ -20,15 +20,18 @@
    draftProgressLabel, flushOutbox, syncSharedDraft, maybeFinishQueue, currentOutbox, sendDeviceCommand,
    refreshDevices, deviceParts, deviceTitle, otherDevices, commandIsPending, versionCmp. Load before app.js. */
 
+/* The three lists the letter's buttons open, then the pages themselves. */
+const ADMIN_LISTS = ['people','helpers','app'];
 const ADMIN_PAGES = ['problems','security','health','access','devices','time','rico','catalog','names','cloud','restore','person','countdown'];
+const adminHas = p=>ADMIN_PAGES.includes(p) || ADMIN_LISTS.includes(p);
 const ADMIN_SOURCES = {overview:'admin/overview', backups:'admin/backups', health:'admin/diagnostics', security:'admin/security', problems:'admin/problems', usage:'admin/usage', rico:'admin/rico', ai:'admin/ai', roles:'admin/roles', names:'admin/stock-names', cloud:'admin/rr-reader'};
 /* What each page needs (the list itself shows a value from most of them). */
-const ADMIN_NEEDS = {restore:['backups'], home:['overview','health','security','problems','usage','rico','roles','names','cloud'], cloud:['cloud'], problems:['problems'], security:['security'], health:['health','problems','security'],
+const ADMIN_NEEDS = {restore:['backups'], home:['overview','health','security','problems','usage','rico','roles','names','cloud'], people:['usage'], helpers:['names','cloud'], app:['health','problems','security'], cloud:['cloud'], problems:['problems'], security:['security'], health:['health','problems','security'],
   access:['roles'], countdown:[], devices:[], time:['usage'], rico:['rico','ai'], catalog:[], names:['names'], person:['usage','roles']};
 let adminData = {account:null, busy:{}, failed:{}};
 let adminFilter = {problems:'open', security:'all', time:'day', person:'rozha', names:'all'};
-let adminListTop = 0;
-function resetAdmin(){ adminData = {account:null, busy:{}, failed:{}}; adminFilter = {problems:'open', security:'all', time:'day', person:'rozha', names:'all'}; adminListTop = 0; }
+let adminListTop = 0, adminList = null;   // where the letter was scrolled to; the list a page was opened from
+function resetAdmin(){ adminData = {account:null, busy:{}, failed:{}}; adminFilter = {problems:'open', security:'all', time:'day', person:'rozha', names:'all'}; adminListTop = 0; adminList = null; }
 function adminLoad(page, force = false){
   if(!isRozha()) return;
   if(adminData.account !== state.account){ resetAdmin(); adminData.account = state.account; }
@@ -73,8 +76,9 @@ function renderAdmin(){
   return `<div class="admin-page"><div id="adminSlot">${renderAdminBody()}</div></div>`;
 }
 function renderAdminBody(){
-  const page = ADMIN_PAGES.includes(state.adminPage) ? state.adminPage : null;
+  const page = adminHas(state.adminPage) ? state.adminPage : null;
   if(!page) return renderAdminHome();
+  if(ADMIN_LISTS.includes(page)) return renderAdminList(page);
   return ({problems:renderAdminProblems, security:renderAdminSecurity, health:renderAdminHealth, access:renderAdminAccess,
     devices:renderAdminDevices, time:renderAdminTime, rico:renderAdminRico, catalog:renderAdminCatalog, names:renderAdminNames, cloud:renderAdminCloud, restore:renderAdminRestore, person:renderAdminPerson, countdown:renderCountdownAdmin})[page]();
 }
@@ -95,15 +99,10 @@ function attachAdminBodyEvents(){
   if(!slot) return;
   slot.querySelectorAll('[data-admin-open]').forEach(b=>b.onclick = ()=>openAdminPage(b.dataset.adminOpen));
   slot.querySelectorAll('[data-conn-open]').forEach(b=>b.onclick = ()=>openConnections());
-  slot.querySelectorAll('[data-admin-jump]').forEach(b=>b.onclick = ()=>openAdminPage(b.dataset.adminJump));
   slot.querySelectorAll('[data-admin-go]').forEach(b=>b.onclick = ()=>openAdminGo(b.dataset.adminGo, b.dataset.adminId || ''));
   slot.querySelectorAll('[data-admin-person]').forEach(b=>b.onclick = ()=>{ adminFilter.person = b.dataset.adminPerson; openAdminPage('person'); });
-  slot.querySelectorAll('[data-adh-refresh]').forEach(b=>b.onclick = async()=>{
-    const d = state.devices.find(x=>x.id === b.dataset.adhRefresh);
-    if(!d || !(await showConfirm(`<b>${esc(deviceTitle(d))}</b><br>${t('confirmRefreshDevice')}`, {okLabel:t('refreshDevice'), okClass:'btn-primary'}))) return;
-    await sendDeviceCommand('refresh', [d.id]);
-  });
-  slot.querySelectorAll('[data-adh-unlock]').forEach(b=>b.onclick = adminUnlock);
+  // A word in the letter is part of its sentence (a real button cannot break onto the next line), so it takes the keys itself.
+  slot.querySelectorAll('.adl-word').forEach(w=>w.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); w.click(); } });
   slot.querySelectorAll('[data-admin-refresh]').forEach(b=>b.onclick = ()=>spinRefresh(b, async()=>{
     const keys = ADMIN_NEEDS[state.adminPage || 'home'];
     if(state.adminPage === 'devices') await refreshDevices();
@@ -116,10 +115,13 @@ function attachAdminBodyEvents(){
 /* Opens a page (or goes back to the list) with the iPhone's push: the new page slides in from the side
    while the list moves a little the other way and dims; Back reverses it. */
 function openAdminPage(page){
-  const next = ADMIN_PAGES.includes(page) ? page : null;
+  const next = adminHas(page) ? page : null;
   if(next === state.adminPage || state.view !== 'admin') return;
   const old = document.querySelector('.content');
   if(!state.adminPage) adminListTop = scrollBox().scrollTop;
+  const depth = p=>!p ? 0 : ADMIN_LISTS.includes(p) ? 1 : 2, deeper = depth(next) >= depth(state.adminPage);
+  if(!next || !state.adminPage) adminList = null;
+  if(ADMIN_LISTS.includes(state.adminPage) && deeper) adminList = state.adminPage;
   endGlide();
   const motion = old && old.animate && !reducedMotion();
   const ghost = motion ? pageGhost(old) : null;
@@ -130,15 +132,15 @@ function openAdminPage(page){
   adminLoad(next);
   const content = document.querySelector('.content');
   if(!motion || !content){ ghost?.layer.remove(); return; }
-  const w = content.getBoundingClientRect().width, side = (next ? 1 : -1) * (isRtl() ? -1 : 1);
+  const w = content.getBoundingClientRect().width, side = (deeper ? 1 : -1) * (isRtl() ? -1 : 1);
   const opts = {duration:420, easing:'cubic-bezier(.32,.72,0,1)'};
   // Like an iPhone push: the page in front covers the one behind. The page behind (the list going
   // forward, the list coming back) is trimmed to just the part not yet covered, in step with the
   // slide, so the two never show through each other.
-  const trimEdge = (to)=> (next ? side : -side) > 0 ? `inset(0 ${to}% 0 0)` : `inset(0 0 0 ${to}%)`;
-  const inn = next ? [{transform:`translate3d(${side*w}px,0,0)`}, {transform:'none'}]
+  const trimEdge = (to)=> (deeper ? side : -side) > 0 ? `inset(0 ${to}% 0 0)` : `inset(0 0 0 ${to}%)`;
+  const inn = deeper ? [{transform:`translate3d(${side*w}px,0,0)`}, {transform:'none'}]
     : [{transform:`translate3d(${side*w*.3}px,0,0)`, opacity:.6, clipPath:trimEdge(70)}, {transform:'none', opacity:1, clipPath:trimEdge(0)}];
-  const out = next ? [{transform:'none', opacity:1, clipPath:trimEdge(0)}, {transform:`translate3d(${-side*w*.3}px,0,0)`, opacity:.6, clipPath:trimEdge(70)}]
+  const out = deeper ? [{transform:'none', opacity:1, clipPath:trimEdge(0)}, {transform:`translate3d(${-side*w*.3}px,0,0)`, opacity:.6, clipPath:trimEdge(70)}]
     : [{transform:'none'}, {transform:`translate3d(${-side*w}px,0,0)`}];
   content.classList.add('gliding');
   const anims = [content.animate(inn, opts), ghost.copy.animate(out, opts)];
@@ -146,10 +148,12 @@ function openAdminPage(page){
   const mine = glide;
   anims[0].finished.then(()=>{ if(glide === mine) endGlide(); }, ()=>{});
 }
-/* The heading of an Admin page: Admin's back button, then the page's name. */
+/* Back goes to the list the page was opened from, or to the letter. */
+const adminBack = ()=>{ const to = state.adminPage === adminList ? '' : adminList || ''; return `<button type="button" class="page-back" data-admin-open="${to}">${ICON_BACK}<span>${esc(t(to ? 'adminPage_' + to : 'adminTitle'))}</span></button>`; };
+/* The heading of an Admin page: Back, then the page's name. */
 function adminHeading(){
   const refresh = ['catalog','health','names'].includes(state.adminPage) ? '' : adminRefresh();
-  return `<header class="page-heading admin-heading"><button type="button" class="page-back" data-admin-open="">${ICON_BACK}<span>${esc(t('adminTitle'))}</span></button><div class="page-title-row"><h1>${esc(t('adminPage_' + state.adminPage))}</h1>${refresh}</div><p class="ad-intro">${esc(t('adIntro_' + state.adminPage))}</p></header>`;
+  return `<header class="page-heading admin-heading">${adminBack()}<div class="page-title-row"><h1>${esc(t('adminPage_' + state.adminPage))}</h1>${refresh}</div><p class="ad-intro">${esc(t('adIntro_' + state.adminPage))}</p></header>`;
 }
 const adminRefresh = ()=>`<button type="button" class="icon-btn admin-refresh" data-admin-refresh id="adminRefresh" aria-label="${esc(t('refresh'))}">${ICON_REFRESH}</button>`;
 const adminTile = (icon, tone)=>`<span class="ad-tile ${tone}" aria-hidden="true">${icon}</span>`;
@@ -170,18 +174,10 @@ function adminDeviceLine(label){
 }
 const viewName = v=>VIEW_LABEL_KEYS[v] ? viewLabel(v) : v;
 
-/* ---------- The list ---------- */
-/* Admin's home (2026-11-17, rebuilt after "too confusing, I can't understand anything"), in this order:
-     1. One plain sentence: Everything is working, or how many things need Rozh, and when it was checked.
-     2. Needs you: only real things, each one sentence saying what is wrong and one button saying what
-        to do (See, Unlock, Refresh the phone, Fix the names...).
-     3. Today: orders sent, receipts and transfers, as plain numbers.
-     4. The pages, like the iPhone's Settings: an icon, a plain name, one short line saying what it is,
-        a value only when it helps, under three headings (People; Rico and Ricotta Restaurant; App).
-   Nothing technical on the home: the server's space shows only when it is getting full, and the
-   numbers behind each part are on its own page. Only real rows are counted: a number that could not be
-   read says so and is never shown as 0. */
-const adTickWas = {};
+/* ---------- The letter ---------- */
+/* Admin's home is a short letter (Rozh picked design E, 2026-12-24): how things are, in plain sentences. The green
+   words open what they name, the red ones need her. Three buttons under it open the lists: People, Rico and the app.
+   Only real numbers are said: a part that could not be read is named as not read, never written as 0. */
 const adNum = n=>Number(n || 0).toLocaleString('en-US');
 /* "Today 4:33 PM · Yunis": when something last happened and who did it. */
 function adWhen(at, by){
@@ -203,30 +199,38 @@ function adServerLoad(){
   api('admin/server', {quiet:true}).then(r=>{ if(r.ok){ adServer = r.data; paintAdmin(); } });
 }
 const adServerPct = ()=>adServer ? Math.max(adServer.dbBytes / adServer.dbLimit, adServer.filesBytes / adServer.filesLimit) * 100 : 0;
-/* Everything that needs Rozh now: one sentence, maybe a second line, and one button. */
+/* A sentence with words to tap: 'Today [0|7 orders]' takes links[0], the attributes of the word (red with bad). */
+function adSay(text, ...links){
+  return esc(text).replace(/\[(\d)\|([^\]]*)\]/g, (_, i, words)=>{
+    const l = links[i];
+    return l ? `<span class="adl-word${l.bad ? ' bad' : ''}" role="button" tabindex="0" ${l.to}>${words.replace(/(\d) /g, '$1\u00a0')}</span>` : words;
+  });
+}
+const adName = v=>String(v || '').replace(/[[\]|]/g, ' ').trim();
+const adPage = (page, bad)=>({to:`data-admin-open="${page}"`, bad});
+const adGo = (view, id, bad)=>({to:`data-admin-go="${view}" data-admin-id="${esc(id || '')}"`, bad});
+/* Everything that needs Rozh now, each one short sentence whose red words open where it is put right. */
 function adminNeeds(){
   const out = [], views = state.views || [];
   // Only problems seen in the last 24 hours; older ones wait quietly in Problems.
   const problems = (adminValue('problems') || []).filter(p=>!p.resolvedAt && Date.now() - Date.parse(p.lastAt) < 86400000);
-  if(problems.length) out.push({icon:'problems', text:t('adNeedProblems')(new Set(problems.map(p=>p.fingerprint)).size), sub:t('adNeedProblemsSub'), act:t('adActSee'), page:'problems'});
+  if(problems.length) out.push(adSay(t('adlProblems')(new Set(problems.map(p=>p.fingerprint)).size), adPage('problems', true)));
   const sec = adminValue('security');
-  if(sec?.lockedUntil && Date.parse(sec.lockedUntil) > Date.now()) out.push({icon:'lock', text:t('adNeedLocked'), sub:t('adSigninLockedHint'), act:t('adUnlock'), unlock:true});
+  if(sec?.lockedUntil && Date.parse(sec.lockedUntil) > Date.now()) out.push(adSay(t('adlLocked'), adPage('security', true)));
   const bad = healthRows().filter(r=>r.tone === 'bad');
-  if(bad.length) out.push({icon:'health', text:bad.length === 1 ? t('adNeedCheckOne')(bad[0].title) : t('adNeedCheck')(bad.length), sub:bad.length === 1 ? bad[0].fix || '' : '', act:t('adActSee'), page:'health'});
+  if(bad.length) out.push(adSay(t('adlCheck')(bad.length), adPage('health', true)));
   const ov = adminValue('overview');
-  if(ov){
-    if(views.includes('receipts')) ov.receipts.problems.forEach(p=>out.push({icon:'receipt', text:t('adIssueReceipt')(p.supplier), sub:p.problem || adWhen(p.at, p.by), act:t('adActOpen'), go:'receipts', id:p.id}));
-    if(views.includes('transfers')) ov.transfers.problems.forEach(p=>out.push({icon:'transfer', text:t('adIssueTransfer')(p.to), sub:p.problem || adWhen(p.at, p.by), act:t('adActOpen'), go:'transfers', id:p.id}));
-  }
+  if(ov && views.includes('receipts')) ov.receipts.problems.forEach(p=>out.push(adSay(t('adlReceipt')(adName(p.supplier)), adGo('receipts', p.id, true))));
+  if(ov && views.includes('transfers')) ov.transfers.problems.forEach(p=>out.push(adSay(t('adlTransfer')(adName(p.to)), adGo('transfers', p.id, true))));
   // Mistakes in Ricotta Restaurant's item names: Rozh fixes them there, little by little.
   const nm = views.includes('receipts') || views.includes('transfers') ? adminValue('names') : null;
-  if(nm?.rows?.length) out.push({icon:'names', text:t('adIssueNames')(nm.rows.length), sub:t('adNamesFixedSub')(nm.fixed || 0), act:t('adActFixNames'), page:'names'});
+  if(nm?.rows?.length) out.push(adSay(t('adlNames')(nm.rows.length), adPage('names', true)));
   const cloud = adminValue('cloud');
-  if(cloud && !cloud.ready) out.push({icon:'cloud', text:t('adNeedCloudSetup'), sub:t('adNeedCloudSetupSub'), act:t('adActHow'), page:'cloud'});
-  else if(cloud?.problem) out.push({icon:'cloud', text:t('adNeedCloud'), sub:cloud.problem.cause || '', act:t('adActSee'), page:'cloud'});
-  adOldPhones().forEach(d=>out.push({icon:'devices', text:t('adOldPhone')(accountLabel(d.account) || t('unnamedDevice'), deviceParts(d).kind), sub:t('adOldPhoneSub'), act:t('refreshDevice'), device:d.id}));
+  if(cloud && (!cloud.ready || cloud.problem)) out.push(adSay(t(cloud.ready ? 'adlCloud' : 'adlCloudSetup'), adPage('cloud', true)));
+  // One sentence a person, however many of their phones are old.
+  new Set(adOldPhones().map(d=>d.account)).forEach(a=>out.push(adSay(t('adlOldPhone')(adName(accountLabel(a) || t('unnamedDevice'))), {to:`data-admin-person="${esc(a)}"`, bad:true})));
   const pct = adServerPct();
-  if(pct >= 80) out.push({icon:'health', text:t('adNeedSpace')(Math.round(pct)), sub:t('adNeedSpaceSub'), act:t('adActSee'), page:'health'});
+  if(pct >= 80) out.push(adSay(t('adlSpace')(Math.round(pct)), adPage('health', true)));
   return out;
 }
 /* A coloured square like the iPhone's Settings icons, with the page's symbol in white. */
@@ -239,69 +243,54 @@ function adRow(page, sub, value = '', alert = false){
 }
 function renderAdminHome(){
   adServerLoad();
-  const views = state.views || [];
-  const keys = ['health','problems','security','overview'];
-  const loading = keys.some(k=>!adminValue(k) && !adminData.failed[k]);
-  const failedKeys = keys.filter(k=>adminData.failed[k] && !adminValue(k));
-  const needs = adminNeeds();
-  const ov = adminValue('overview'), health = adminValue('health');
-  const readAt = ov?.readAt || health?.checkedAt;
-
-  // 1. One sentence.
-  const tone = needs.length ? 'warn' : loading ? '' : failedKeys.length ? 'bad' : 'ok';
-  const line = needs.length ? t('adNeedsYou')(needs.length) : loading ? t('checking') : failedKeys.length ? t('adNotChecked') : t('adAllWorking');
-  const sub = failedKeys.length && !needs.length ? t('adNotCheckedSub')(failedKeys.map(k=>t('adSrc_' + k)).join(', ')) : readAt ? t('adCheckedAt')(formatIraqDateTime(readAt, {hour:'numeric', minute:'2-digit'})) : '';
-  const icon = tone === 'ok' ? ICON_CHECK : tone ? ADMIN_ICONS.problems : ADMIN_ICONS.health;
-  const status = `<section class="adh-status ${tone}" aria-live="polite"><span class="adh-status-ico" aria-hidden="true">${icon}</span><div class="adh-status-text"><h2>${esc(line)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${adminRefresh()}</section>`;
-
-  // 2. Needs you.
-  const needList = needs.length ? `<div class="section-title">${esc(t('rrNeedsYou'))}</div><div class="adh-list adh-needs">${needs.map(i=>`<div class="adh-row adh-need">
-      ${adSquare(i.icon)}<span class="adh-main"><b dir="auto">${esc(i.text)}</b>${i.sub ? `<small dir="auto">${esc(i.sub)}</small>` : ''}</span>
-      <button type="button" class="adh-act" ${i.device ? `data-adh-refresh="${esc(i.device)}"` : i.unlock ? 'data-adh-unlock' : i.page ? `data-admin-jump="${i.page}"` : `data-admin-go="${i.go}" data-admin-id="${esc(i.id || '')}"`}>${esc(i.act)}</button></div>`).join('')}</div>` : '';
-
-  // 3. Today.
-  const cell = (go, label, part)=>{
-    const v = ov ? adNum(part?.today) : adminData.failed.overview ? '–' : '·', was = adTickWas[go];
-    adTickWas[go] = v;
-    const roll = ov && was !== v ? ` data-roll-from="${esc(was && /\d/.test(was) ? was : '')}"` : '';
-    if(roll) rollPending();
-    return `<button type="button" class="adh-row adh-today-row" data-admin-go="${go}">${adSquare(go)}<span class="adh-main"><b>${esc(label)}</b></span><span class="adh-val"><b class="adh-num"${roll}>${v}</b></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
-  };
-  const today = `<div class="section-title">${esc(t('today'))}</div><div class="adh-list">${cell('history', t('adTodayOrders'), ov?.orders)}${views.includes('receipts') ? cell('receipts', t('adTodayReceipts'), ov?.receipts) : ''}${views.includes('transfers') ? cell('transfers', t('adTodayTransfers'), ov?.transfers) : ''}</div>`;
-
-  // 4. The pages.
-  const usage = adminValue('usage');
+  const views = state.views || [], keys = ['health','problems','security','overview'];
+  const loading = keys.some(k=>!adminValue(k) && !adminData.failed[k]), failed = keys.some(k=>adminData.failed[k] && !adminValue(k));
+  const ov = adminValue('overview'), usage = adminValue('usage'), rico = adminValue('rico');
+  const needs = adminNeeds(), out = [];
+  if(ov){
+    const parts = [['history', 'adlOrders', ov.orders], ['receipts', 'adlReceipts', ov.receipts], ['transfers', 'adlTransfers', ov.transfers]]
+      .filter(([view, , part])=>(view === 'history' || views.includes(view)) && Number(part?.today));
+    out.push(parts.length ? adSay(t('adlToday')(parts.map(([, key, part], i)=>`[${i}|${t(key)(adNum(part.today))}]`)), ...parts.map(([view])=>adGo(view))) : esc(t('adlNothing')));
+  }
+  if(usage) out.push(['yunis','ahmad'].map(a=>{
+    const mine = state.devices.filter(d=>d.account === a && isLoggedIn(d)), used = Number(usage.people.find(x=>x.account === a)?.today) || 0;
+    const key = mine.some(d=>deviceStatus(d) === 'active') ? 'adlNow' : used ? 'adlUsed' : mine.length ? 'adlNotToday' : 'adlSignedOut';
+    return adSay(t(key)(adName(accountLabel(a)), fmtDuration(used)), {to:`data-admin-person="${a}"`});
+  }).join(' '));
+  if(rico) out.push(adSay(t('adlRico')(Number((rico.days || []).find(d=>d.day === erbilDate(new Date()))?.calls) || 0), adPage('rico')));
+  if(needs.length) out.push(needs.join(' '));
+  out.push(loading ? esc(t('checking')) : failed ? adSay(t('adlNotRead'), {to:'data-admin-refresh', bad:true}) : esc(t(needs.length ? 'adlRest' : 'adAllWorking')));
+  const readAt = ov?.readAt || adminValue('health')?.checkedAt;
+  return `<section class="adl"><header class="adl-head"><h1>${esc(ricoGreeting().replace(/\.$/, ''))}</h1>${adminRefresh()}</header>
+    <div class="adl-text" aria-live="polite">${out.map(p=>`<p>${p}</p>`).join('')}</div>
+    <nav class="adl-lists">${ADMIN_LISTS.map(l=>`<button type="button" class="btn btn-soft" data-admin-open="${l}">${esc(t('adminPage_' + l))}</button>`).join('')}</nav>
+    ${readAt ? `<p class="adl-read">${esc(t('adCheckedAt')(formatIraqDateTime(readAt, {hour:'numeric', minute:'2-digit'})))}</p>` : ''}</section>`;
+}
+/* People, Rico or the app: its pages as rows, like the iPhone's Settings. */
+function renderAdminList(list){
+  const usage = adminValue('usage'), views = state.views || [];
   const person = a=>{
     const p = (usage?.people || []).find(x=>x.account === a);
     const mine = state.devices.filter(d=>d.account === a && isLoggedIn(d));
     const activeNow = mine.find(d=>deviceStatus(d) === 'active');
     const lastSeen = mine.map(d=>d.lastSeen).filter(Boolean).sort().pop();
     const where = activeNow ? t('adUsingNow')('\u2068' + deviceParts(activeNow).kind + '\u2069') : lastSeen ? t('adLastUsed')(timeAgo(lastSeen)) : t('adNotSignedIn');
-    const name = accountLabel(a);
-    return `<button type="button" class="adh-row adh-person" data-admin-person="${a}"><span class="adh-avatar${activeNow ? ' on' : ''}" aria-hidden="true"><span class="adh-face" data-pav="${a}">${avatarInner(a)}</span></span><span class="adh-main"><b>${esc(name)}</b><small>${esc([where, usage ? t('adTodayTime')(fmtDuration(p?.today || 0)) : ''].filter(Boolean).join(' · '))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
+    return `<button type="button" class="adh-row adh-person" data-admin-person="${a}"><span class="adh-avatar${activeNow ? ' on' : ''}" aria-hidden="true"><span class="adh-face" data-pav="${a}">${avatarInner(a)}</span></span><span class="adh-main"><b>${esc(accountLabel(a))}</b><small>${esc([where, usage ? t('adTodayTime')(fmtDuration(p?.today || 0)) : ''].filter(Boolean).join(' · '))}</small></span><i class="sheet-chevron" aria-hidden="true"></i></button>`;
   };
-  const signedIn = state.devices.filter(isLoggedIn).length;
-  const pr = adminValue('problems'), open = new Set((pr || []).filter(p=>!p.resolvedAt).map(p=>p.fingerprint)).size;
-  const sec = adminValue('security'), locked = !!(sec?.lockedUntil && Date.parse(sec.lockedUntil) > Date.now());
-  const badHealth = healthRows().filter(r=>r.tone === 'bad').length;
-  const toReview = catalogCheckup().reduce((n, g)=>n + g.items.length, 0);
-  const names = adminValue('names'), cloud = adminValue('cloud');
-  const rrViews = views.includes('receipts') || views.includes('transfers');
-  const group = (title, rows)=>`<div class="section-title">${esc(title)}</div><div class="adh-list">${rows}</div>`;
-  const pages = group(t('adGroupPeople'), person('rozha') + person('yunis') + person('ahmad')
-      + adRow('devices', t('adSub_devices'), signedIn ? String(signedIn) : '')
-      + adRow('access', t('adSub_access'))
-      + renderCountdownAdminRow()
-      + adRow('time', t('adSub_time')))
-    + group(t('adGroupRico'), adRow('rico', t('adSub_rico')) + (typeof renderConnectionsRow === 'function' ? renderConnectionsRow() : '')
-      + adRow('cloud', t('adSub_cloud'), cloud ? (!cloud.ready ? t('adCloudOffSetup') : cloud.problem ? t('adCloudProblem') : '') : '', !!cloud && (!cloud.ready || !!cloud.problem))
-      + (rrViews ? adRow('names', t('adSub_names'), names?.rows.length ? String(names.rows.length) : '', !!names?.rows.length) : ''))
-    + group(t('adGroupApp'), adRow('problems', t('adSub_problems'), open ? String(open) : '', open > 0)
-      + adRow('security', t('adSub_security'), locked ? t('adLocked') : '', locked)
-      + adRow('health', t('adSub_health'), badHealth ? String(badHealth) : '', badHealth > 0)
-      + adRow('catalog', t('adSub_catalog'), toReview ? String(toReview) : '')
-      + adRow('restore', t('adSub_restore')));
-  return status + needList + today + pages;
+  const row = (page, value = '', alert = false)=>adRow(page, t('adSub_' + page), value ? String(value) : '', alert);
+  let rows;
+  if(list === 'people') rows = person('rozha') + person('yunis') + person('ahmad') + row('devices', state.devices.filter(isLoggedIn).length) + row('access') + row('time');
+  else if(list === 'helpers'){
+    const cloud = adminValue('cloud'), names = adminValue('names')?.rows.length;
+    rows = row('rico') + renderConnectionsRow() + row('cloud', cloud ? (!cloud.ready ? t('adCloudOffSetup') : cloud.problem ? t('adCloudProblem') : '') : '', true)
+      + (views.includes('receipts') || views.includes('transfers') ? row('names', names, true) : '');
+  }else{
+    const open = new Set((adminValue('problems') || []).filter(p=>!p.resolvedAt).map(p=>p.fingerprint)).size;
+    const until = adminValue('security')?.lockedUntil, locked = !!until && Date.parse(until) > Date.now();
+    rows = row('problems', open, true) + row('security', locked ? t('adLocked') : '', true) + row('health', healthRows().filter(r=>r.tone === 'bad').length, true)
+      + row('catalog', catalogCheckup().reduce((n, g)=>n + g.items.length, 0)) + renderCountdownAdminRow() + row('restore');
+  }
+  return `${adminHeading()}<div class="adh-list">${rows}</div>`;
 }
 /* A person's page: their time today and on average, their phones (Refresh or Log out), their PIN, and
    for Yunis and Ahmad what they can open. */
@@ -317,7 +306,7 @@ function renderAdminPerson(){
       ${isThis ? '' : `<span class="adh-acts"><button type="button" class="adh-act" data-devrefresh="${esc(d.id)}">${esc(t('refreshDevice'))}</button><button type="button" class="adh-act danger" data-devlogout="${esc(d.id)}">${esc(t('logoutDevice'))}</button></span>`}</div>`;
   }).join('');
   const roles = adminValue('roles');
-  return `<header class="page-heading admin-heading"><button type="button" class="page-back" data-admin-open="">${ICON_BACK}<span>${esc(t('adminTitle'))}</span></button><div class="page-title-row"><h1>${esc(accountLabel(a))}</h1>${adminRefresh()}</div><p class="ad-intro">${esc(t('adIntro_person')(accountLabel(a)))}</p></header>
+  return `<header class="page-heading admin-heading">${adminBack()}<div class="page-title-row"><h1>${esc(accountLabel(a))}</h1>${adminRefresh()}</div><p class="ad-intro">${esc(t('adIntro_person')(accountLabel(a)))}</p></header>
     <div class="adh-stats adh-card">
       <div><b>${p ? esc(fmtDuration(p.today)) : '·'}</b><span>${esc(t('today'))}</span></div>
       <div><b>${p ? esc(fmtDuration(timeAverage(p, 'day', today))) : '·'}</b><span>${esc(t('adTimeAvg_day'))}</span></div>

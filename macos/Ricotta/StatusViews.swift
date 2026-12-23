@@ -116,7 +116,7 @@ final class SideRail: NSObject {
     private static let symbols: [String: String] = [
         "order": "bag", "history": "clock", "manage": "shippingbox", "record": "doc.text", "admin": "checkmark.shield",
         "recipes": "fork.knife", "recipeItems": "list.bullet.rectangle", "stock": "square.stack.3d.up", "receipts": "receipt",
-        "transfers": "arrow.left.arrow.right", "assistant": "sparkle", "settings": "gearshape", "minibar": "wineglass",
+        "transfers": "arrow.left.arrow.right", "assistant": "sparkle", "settings": "gearshape", "minibar": "wineglass", "waste": "trash", "meals": "takeoutbag.and.cup.and.straw",
         "suppliers": "person.2", "itemsAdmin": "list.bullet", "units": "ruler", "more": "ellipsis"
     ]
     var onPick: ((String) -> Void)?
