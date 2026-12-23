@@ -7,6 +7,7 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  await db.exec('create role anon; create role authenticated; create role service_role;');
  await db.exec(fs.readFileSync('supabase/baseline.sql','utf8'));
  for(const sql of migrations) await db.exec(sql);
+ await db.exec("set time zone 'Asia/Baghdad'");   // the shop's day: GitHub's clock is 3 hours behind it, so this failed after midnight
  const q=async(sql)=> (await db.query(sql)).rows;
  const stable=async()=> (await q('select app_internal_rr_stable_prices() as prices'))[0].prices;
  await db.exec(`insert into app_rr_invoices(id,supplier_name,status,entry_date,lines) select 'bread'||n,'Bakery','pending',current_date-n,'[{"item":"Bun","unit":"piece","qty":5,"unit_cost":400}]' from unnest(array[0,10,20]) n`);
