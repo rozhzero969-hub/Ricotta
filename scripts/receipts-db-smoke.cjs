@@ -16,6 +16,26 @@ const migrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sq
  assert.deepEqual((await stable()).Bakery,{prices:[['Bun','piece','IQD',400,day(0)]]});
  await db.exec("update app_rr_invoices set lines=jsonb_set(lines,'{0,unit_cost}','410') where id='bread0'");
  assert.equal((await stable()).Bakery?.prices?.length ?? 0,0,'two prices on one day: left out');
+ // A line with no quantity or no price (2026-12-21 audit) is skipped, never a price of 0: the last real
+ // price stays. Today's invoices and receipt only have blank lines, so the price from 10 days ago is the latest.
+ await db.exec("delete from app_rr_invoices where supplier_name='Bakery'; delete from app_rr_price_days where supplier='Bakery'");
+ await db.exec(`insert into app_rr_invoices(id,supplier_name,status,entry_date,lines) select 'bread'||n,'Bakery','pending',current_date-n,'[{"item":"Bun","unit":"piece","qty":5,"unit_cost":400}]' from unnest(array[10,20]) n`);
+ await db.exec(`insert into app_rr_invoices(id,supplier_name,status,entry_date,lines) values
+   ('blank1','Bakery','pending',current_date,'[{"item":"Bun","unit":"piece","qty":null,"unit_cost":null}]'),
+   ('blank2','Bakery','pending',current_date,'[{"item":"Bun","unit":"piece","unit_cost":400},{"item":"Bun","unit":"piece","qty":0,"unit_cost":400}]'),
+   ('blank3','Bakery','pending',current_date,'[{"item":"Bun","unit":"piece","qty":3},{"item":"Bun","unit":"piece","qty":3,"unit_cost":0},{"item":"Bun","unit":"piece","qty":3,"unit_cost":"abc"}]')`);
+ await db.exec(`select app_internal_rr_note_prices('Bakery','IQD',current_date,'[{"item":"Bun","unit":"piece","qty":2,"cost":null}]','cost')`); // a saved receipt's line
+ assert.deepEqual((await stable()).Bakery,{prices:[['Bun','piece','IQD',400,day(10)]]},'blank lines are skipped, the last real price stays');
+ assert.equal((await q("select count(*)::int n from app_rr_price_days where supplier='Bakery' and low<=0"))[0].n,0,'no 0 price is stored');
+ // A real price on the same day as blank lines is kept as that day's price.
+ await db.exec(`insert into app_rr_invoices(id,supplier_name,status,entry_date,lines) values('real0','Bakery','pending',current_date,'[{"item":"Bun","unit":"piece","qty":4,"unit_cost":450},{"item":"Bun","unit":"piece","qty":null,"unit_cost":null}]')`);
+ assert.deepEqual((await stable()).Bakery,{prices:[['Bun','piece','IQD',450,day(0)]]},'a real price next to a blank line');
+ // Days already stored with a 0 are repaired from the invoices still kept (the migration run again).
+ await db.exec("delete from app_rr_invoices where id='real0'; delete from app_rr_price_days where supplier='Bakery'");
+ await db.exec(`insert into app_rr_price_days values('Bakery','Bun','piece','IQD',current_date,0,0),('Bakery','Bun','piece','IQD',current_date-10,0,400),('Bakery','Bun','piece','IQD',current_date-20,400,400)`);
+ await db.exec(fs.readFileSync('supabase/migrations/20261223180000_stable_prices_skip_blank_lines.sql','utf8'));
+ assert.deepEqual((await q("select (current_date-day)::int ago, low::float, high::float from app_rr_price_days where supplier='Bakery' order by day desc")).map(r=>[r.ago,r.low,r.high]),[[10,400,400],[20,400,400]],'a 0 day is dropped or rebuilt from its invoice');
+ assert.deepEqual((await stable()).Bakery,{prices:[['Bun','piece','IQD',400,day(10)]]});
  await db.exec("delete from app_rr_invoices where supplier_name='Bakery'; delete from app_rr_price_days where supplier='Bakery'");
  await db.exec(`insert into app_rr_price_days values('Bakery','Bun','piece','IQD',current_date-200,400,400)`);
  assert.equal((await stable()).Bakery,undefined,'older than 180 days');
