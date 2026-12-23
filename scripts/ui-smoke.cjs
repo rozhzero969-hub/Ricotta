@@ -440,8 +440,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.ad-ai-list input:not([data-ai-switch]), [data-ai-key], [data-ai-remove], #ricoKeyState').count(),0,'no key fields or key buttons anywhere in Admin');
     assert.equal(await page.locator('.ad-ai-list [data-ai-switch]').count(),3,'each AI has an on/off switch');
     // Time in the app: Daily, Weekly and Monthly, each with the time and the average per day, and its chart.
-    await page.locator('.admin-heading .page-back').click();await settle(page);
-    await page.locator('[data-admin-person="rozha"]').click();await settle(page);
+    await page.locator('.admin-heading .page-back').click();await settle(page);   // the helpers
+    await page.locator('.admin-heading .page-back').click();await settle(page);   // the letter
+    await openList('people');
+    await page.locator('.adh-list [data-admin-person="rozha"]').click();await settle(page);
     await page.locator('[data-admin-open="time"]').click();await settle(page);
     await page.waitForSelector('[data-time-period]');
     const timeCard=async()=>page.locator('.ad-time').first().locator('.ad-stats b').allTextContents();
