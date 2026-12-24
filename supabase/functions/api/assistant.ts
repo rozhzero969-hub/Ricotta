@@ -1604,7 +1604,7 @@ async function streamAnthropic(db: any, w: World, key: string,
     if (turn === MAX_TURNS - 1 && turn > 0) answerNow();
     let sawText = false, late = false;
     const round = new AbortController();
-    const mark = hurry < answerBy.length ? setTimeout(() => { if (!sawText) { late = true; round.abort(); } }, answerBy[hurry] - (Date.now() - started)) : 0;
+    const mark = hurry < answerBy.length ? setTimeout(() => { if (!sawText) { late = true; hurry++; round.abort(); } }, answerBy[hurry] - (Date.now() - started)) : 0;
     const slow = turn === 0 && firstWaitMs ? setTimeout(() => call.abort(), firstWaitMs) : 0;
     const res = await fetch(`${ANTHROPIC_URL}/messages`, {
       method: "POST", signal: AbortSignal.any([call.signal, round.signal]),

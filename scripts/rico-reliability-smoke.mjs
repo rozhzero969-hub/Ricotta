@@ -94,13 +94,19 @@ const run = async (replies, answerBy) => {
   const thinking = (opts) => new Response(new ReadableStream({ start(c) { const e = new TextEncoder();
     c.enqueue(e.encode(`data: ${JSON.stringify({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } })}\n\n`));
     opts.signal.addEventListener('abort', () => c.error(opts.signal.reason)); } }), { status: 200 });
-  let r = await run([toolRound(1), thinking, answer('Five days.')], [40, 5000]);
+  let r = await run([toolRound(1), thinking, answer('Five days.')], [150, 5000]);
   assert.equal(r.out, true); assert.equal(r.bodies.length, 3);
   assert.equal(r.events.some(e => e.type === 'error'), false);
   assert.deepEqual([r.bodies[1].output_config.effort, r.bodies[2].output_config.effort], ['medium', 'low']);
   assert.match(r.bodies[2].messages.at(-1).content.at(-1).text, /answer now/); assert.equal(r.bodies[2].tool_choice, undefined);
-  r = await run([thinking, thinking, answer('Five days.')], [30, 60]);
+  r = await run([thinking, thinking, answer('Five days.')], [60, 400]);
   assert.equal(r.out, true); assert.equal(r.bodies[2].tool_choice.type, 'none');
   assert.equal(JSON.stringify(r.bodies[2].messages).match(/answer now/g).length, 1, 'told once');
+  // A timer may go off a moment before the clock agrees (GitHub's machine, 2026-12-24): the mark still counts
+  // as passed, so no extra round is asked.
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...x) => real(f, Math.max(0, ms - 25), ...x);
+  try { r = await run([thinking, thinking, answer('Five days.')], [60, 400]); } finally { globalThis.setTimeout = real; }
+  assert.equal(r.out, true); assert.equal(r.bodies.length, 3); assert.equal(r.bodies[2].tool_choice?.type, 'none', 'an early timer still counts');
 }
 console.log('Rico reliability PASS: the conversation start never changes between rounds; thinking, overload, dropped and cut-off answers are retried or handed to the next AI');
