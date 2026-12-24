@@ -23,7 +23,7 @@ import '../supabase/functions/_shared/stock-link.js';
 
 const digest = async value => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))).toString('hex');
 const token = 'test-session-token', tokenHash = await digest(token);
-let tables, errors, calls, reservation, match, saved, pinResult;
+let tables, errors, calls, reservation, match, saved, pinResult, ownPinResult;
 function reset() {
   tables = {
     app_sessions: [{ id: 'session', token_hash: tokenHash, account: 'rozha', device_id: 'device-1', expires_at: new Date(Date.now() + 60000).toISOString(), last_seen_at: new Date().toISOString(), revoked_at: null }],
@@ -31,7 +31,7 @@ function reset() {
     app_items: [{ id: 'tomato', name: 'Tomatoes' }], app_suppliers: [{ id: 'supplier', name: 'Supplier' }],
     app_push_subscriptions: [], app_login_attempts: [], app_devices: [{id:"device-1",account:"rozha"}], app_rico_inbox: [], app_audit_events: [],
   };
-  errors = new Map(); calls = []; reservation = [1, 2]; match = 'rozha'; saved = true; pinResult = 'ok';
+  errors = new Map(); calls = []; reservation = [1, 2]; match = 'rozha'; saved = true; pinResult = 'ok'; ownPinResult = 'ok';
 }
 let requestAllowed=true,newResult={ok:true};
 const db = {
@@ -60,6 +60,7 @@ const db = {
     if (name === 'app_internal_usage_summary') return {data:{people:[],devices:[],days:[]},error:null};
     if (name === 'app_internal_check_account_pin') return { data: args.p_pin === '482916', error: null };
     if (name === 'app_internal_set_pin') return { data: pinResult, error: null };
+    if (name === 'app_internal_set_own_pin') return { data: args.p_current === '482916' ? ownPinResult : 'wrong', error: null };
     if (['app_internal_logout','app_internal_catalog_change','app_internal_device_command','app_internal_delete_order'].includes(name)) return {data:null,error:null};
     if (name === 'app_internal_rico_send_reserve') {
       const row = {id:tables.app_rico_orders.length+1,idem_key:args.p_key,reason:args.p_reason,status:'pending'};
@@ -508,6 +509,28 @@ try {
   assert.equal((await call('admin/pin',{account:'yunis',currentPin:'482916',newPin:'591837'},'PUT')).status,403,'a session revoked before the commit cannot change a PIN');
   reset(); pinResult = 'duplicate';
   assert.equal((await (await call('admin/pin',{account:'rozha',currentPin:'482916',newPin:'591837'},'PUT')).json()).error,'duplicate_pin');
+  // Profile -> my own password: a new PIN that is someone else's (or the recovery code) only says to
+  // pick another one, and that try stays a failed sign-in, so it can't be used to search for a PIN.
+  reset(); ownPinResult = 'duplicate';
+  {
+    const r = await call('me/pin',{currentPin:'482916',newPin:'591837'},'PUT');
+    assert.equal(r.status,400);
+    assert.deepEqual(await r.json(),{error:'duplicate_pin'},'the answer does not say whose PIN it is');
+    assert.equal(tables.app_login_attempts.length>0 && tables.app_login_attempts.every(row=>!row.succeeded),true,'a PIN clash counts as a failed sign-in');
+  }
+  reset(); ownPinResult = 'duplicate'; reservation = null;
+  assert.equal((await call('me/pin',{currentPin:'482916',newPin:'591837'},'PUT')).status,429,'after too many tries the PIN change waits too');
+  assert.equal(calls.some(c=>c.name==='app_internal_set_own_pin'),false,'and no PIN is checked');
+  reset();
+  assert.equal((await call('me/pin',{currentPin:'000000',newPin:'591837'},'PUT')).status,403,'a wrong current PIN');
+  assert.equal(tables.app_login_attempts.every(row=>!row.succeeded),true,'counts as a failed sign-in');
+  reset(); ownPinResult = 'same';
+  assert.equal((await (await call('me/pin',{currentPin:'482916',newPin:'591837'},'PUT')).json()).error,'same_pin');
+  assert.equal(tables.app_login_attempts.every(row=>row.succeeded),true,'the same PIN again is not a failed try');
+  reset();
+  assert.equal((await call('me/pin',{currentPin:'482916',newPin:'591837'},'PUT')).status,200);
+  assert.equal(tables.app_login_attempts.every(row=>row.succeeded),true,'a good change clears its try');
+  assert.deepEqual(calls.find(c=>c.name==='app_internal_set_own_pin').args,{p_account:'rozha',p_current:'482916',p_new:'591837',p_session:'session'});
   // Transfers and voice messages are gone.
   reset();
   for(const [path,method] of [['stock-items','GET'],['stock-items','PUT'],['stock/read','POST'],['assistant/transcribe','POST'],['orders/read-list','POST']])assert.equal((await call(path,method==='GET'?null:{},method)).status,404,`${path} is gone`);
