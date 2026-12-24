@@ -1,6 +1,6 @@
 import "../_shared/search.js";
 import "../_shared/order-levels.js";
-import { loadBoard, orderFor, type Loaded } from "./order-levels.ts";
+import { itemView, loadBoard, orderFor, type Loaded } from "./order-levels.ts";
 import { priceWatch } from "./price-watch.ts";
 import "../_shared/transfers.js";
 import "../_shared/stock-link.js";
@@ -485,20 +485,55 @@ async function toolOrderFromLevels(db: any, w: World, a: any) {
     const o = orderFor(b, id), name = supplierName(w, id), blocked = o.blocked.map((x: any) => `${x.name}: ${WHY[x.why] ?? x.why}`);
     if (!o.order) { if (wanted.length || blocked.length) none.push({ supplier: name, why: o.why === "levels" ? "no order levels set for its items" : o.why === "stale" ? "the stock read is too old" : o.why === "fine" ? "nothing is below its level" : "its items can't be counted yet", ...(blocked.length ? { cannot_count: blocked } : {}) }); continue; }
     suppliers.push({ supplier_id: id, supplier: name, total_iqd: o.order.value, ...(o.order.held ? { too_small: `below this supplier's smallest order of ${o.order.minimum} IQD: say so and ask before proposing it` } : {}), ...(o.sentToday ? { already_sent_today: true } : {}),
-      lines: o.order.lines.map((l: any) => ({ item_id: l.itemId, name: l.name, qty: l.qty, unit_id: l.unitId, unit: l.unit, in_stock: l.have, on_the_way: l.way, warn_below: l.warn, always_keep: l.keep, counted_in: l.zone === "*" ? "all storages" : l.zone, ...(l.why === "fill" ? { why: "added to reach a reasonable order: it is under its keep level" } : {}) })), ...(blocked.length ? { cannot_count: blocked } : {}) });
+      lines: o.order.lines.map((l: any) => ({ item_id: l.itemId, name: l.name, qty: l.qty, unit_id: l.unitId, unit: l.unit, in_stock: l.have, on_the_way: l.way, warn_below: l.warn, always_keep: l.keep, ...(l.why === "fill" ? { why: "added to reach a reasonable order: it is under its keep level" } : {}) })), ...(blocked.length ? { cannot_count: blocked } : {}) });
   }
   return { stock_read: b.stockAt, ...(b.board.stale ? { stale: "The stock read is too old, so no order was worked out. Say when it was read." } : {}), ...(b.board.busy ? { busy_days: b.board.busy } : {}), suppliers, no_order: none,
     note: "These amounts are exact (always keep, minus in stock, minus on the way, rounded up). Pass item_id, qty and unit_id unchanged to propose_order_draft. Explain with the numbers, never with guesses. Items with no level are not included: don't add amounts for them yourself." };
+}
+const levelLinks = (i: any): string[] => (globalThis as any).RicottaOrderLevels.linksOf(i);
+/* How an item's stock is known, and how fast it goes. */
+function stockWords(b: Loaded, id: string) {
+  const v = itemView(b, b.items.find((i: any) => i.id === id)), c = v.count;
+  return { in_stock: v.have, unit: v.unit, ...(v.loose ? { one_holds: `${v.loose.per} ${v.loose.unit}` } : {}),
+    ...(!c ? { counted: "never: this is Ricotta Restaurant's own number" } : c.recount ? { counted: c.recount === "below" ? "more left than there was: count it again" : "its stock item changed: count it again" } : { counted: { on: c.at.slice(0, 10), was: c.qty, came_since: c.came, went_since: c.went } }),
+    ...(v.perDay ? { leaves_per_day: v.perDay, lasts_days: v.lasts, ...(v.suggest ? { suggested: { warn_below: v.suggest.warn, always_keep: v.suggest.keep } } : {}) } : { leaves_per_day: "not enough movements yet" }) };
+}
+/* A card that saves what a person said: how much there is in Main Storage, and the two levels. */
+async function proposeStockLevel(db: any, w: World, a: any, emit: Emit) {
+  if (!w.can.catalog) return { error: "no_access", note: "Only people who manage items can change counts and levels. Say so briefly." };
+  const b = await loadBoard(db), asked = Array.isArray(a.items) ? a.items.slice(0, 40) : [], entries: any[] = [], problems: string[] = [];
+  const amount = (x: unknown) => x === undefined || x === null || x === "" ? null : Number(x);
+  for (const x of asked) {
+    const id = text(x?.item_id, 160), i = b.items.find((k: any) => k.id === id);
+    if (!i || i.kind === "expense") { problems.push(`${id || "an item"}: not found, use find_items or order_levels for its id`); continue; }
+    const v = itemView(b, i), qty = amount(x.in_stock), loose = amount(x.loose), warn = amount(x.warn_below), keep = amount(x.always_keep);
+    if (!levelLinks(i).length || v.state === "gone" || v.state === "mixed") { problems.push(`${i.name}: ${WHY[v.state ?? "nolink"] ?? WHY.nolink}`); continue; }
+    if (!v.factor) { problems.push(`${i.name}: ${WHY.pack}`); continue; }
+    if ([qty, loose, warn, keep].some((n) => n !== null && !(n >= 0 && n <= 99999)) || (loose && !v.loose)) { problems.push(`${i.name}: that amount can't be used`); continue; }
+    const lw = warn ?? v.level?.warn, lk = keep ?? v.level?.keep, level = warn === null && keep === null ? null : lw === undefined || lk === undefined ? undefined : b.cleanLevel(lw, lk);
+    if (level === undefined) { problems.push(`${i.name}: both numbers are needed the first time (warn below, always keep)`); continue; }
+    if (warn !== null || keep !== null) if (!level) { problems.push(`${i.name}: always keep can't be less than warn below`); continue; }
+    if (qty === null && !level) { problems.push(`${i.name}: nothing to save`); continue; }
+    entries.push({ itemId: i.id, name: i.name, unitId: v.unitId, unit: v.unit, ...(qty === null ? {} : { count: qty, loose: loose || 0, looseUnit: v.loose?.unitId ?? null, looseName: v.loose?.unit ?? "", before: v.have }), ...(level ? { warn: level.warn, keep: level.keep } : {}) });
+  }
+  if (!entries.length) return { error: "nothing_to_save", problems };
+  emit({ type: "proposal", proposal: { id: pid(), kind: "stock_level", entries } });
+  return { shown: true, entries: entries.map((e) => ({ name: e.name, unit: e.unit, in_stock: e.count, warn_below: e.warn, always_keep: e.keep })), ...(problems.length ? { problems } : {}),
+    note: "A card with Save is on screen; nothing is saved until they tap it. Once a count is saved the number moves by itself: receipts add, transfers and waste take away. They only count again to check it." };
 }
 async function toolOrderLevels(db: any, w: World, a: any) {
   const b = await boardOf(db, w), q = text(a.query, 120), sup = a.supplier ? findSupplier(w, a.supplier) : null;
   if (a.supplier && !sup) return { error: "Supplier not found or unclear." };
   const rows = b.board.rows.filter((r: any) => (!sup || r.supplierId === sup.id) && (!a.low_only || ["low", "waiting"].includes(r.state)));
-  const found = q ? search.rank(rows, q, (r: any) => [r.name]) : rows;
+  const byId = new Map<string, any>(b.items.map((i: any) => [i.id, i]));
+  const found = q ? search.rank(rows, q, (r: any) => [r.name, ...(byId.get(r.itemId)?.aliases ?? []), supplierName(w, r.supplierId)]) : rows;
+  // Asked about one item that has no level: what is known about it, so a level can be talked about.
+  const bare = q && !a.low_only ? search.rank(b.items.filter((i: any) => i.kind !== "expense" && levelLinks(i).length && !b.levelOf.has(i.id) && (!sup || i.supplier_id === sup.id)), q, (i: any) => [i.name, ...(i.aliases ?? [])]).slice(0, 8) : [];
   return { stock_read: b.stockAt, stale: b.board.stale, items_with_a_level: b.board.rows.length, busy_days: b.busy.map((d: any) => `${d.name}: ${d.from_day} to ${d.to_day}, +${d.percent}%`),
-    items: found.slice(0, 60).map((r: any) => ({ name: r.name, supplier: supplierName(w, r.supplierId), unit: r.unit, warn_below: r.warn, always_keep: r.keep, counted_in: r.zone === "*" ? "all storages" : r.zone,
-      ...(r.have !== undefined ? { in_stock: r.have, on_the_way: r.way, order_now: r.order } : {}), state: WHY[r.state] ?? ({ ok: "enough", low: "below its level: order", waiting: "low, but enough is on the way" } as any)[r.state] })),
-    note: "Levels are changed by a person in Order levels (Manage). An item that is not listed has no level: say so, never invent one." };
+    items: found.slice(0, 60).map((r: any) => ({ name: r.name, supplier: supplierName(w, r.supplierId), unit: r.unit, warn_below: r.warn, always_keep: r.keep,
+      ...(r.have !== undefined ? { in_stock: r.have, on_the_way: r.way, order_now: r.order } : {}), ...stockWords(b, r.itemId), state: r.old ? "the stock read is too old and nobody counted it" : WHY[r.state] ?? ({ ok: "enough", low: "below its level: order", waiting: "low, but enough is on the way" } as any)[r.state] })),
+    ...(bare.length ? { without_a_level: bare.map((i: any) => ({ item_id: i.id, name: i.name, supplier: supplierName(w, i.supplier_id), ...stockWords(b, i.id) })) } : {}),
+    note: "Only Main Storage counts. counted: what a person counted, with every receipt added and every transfer and waste taken away since. An item that is not listed has no level: say so, never invent one. suggested comes from how much really leaves the storage: offer it, never as a fact. To set a level or a count use propose_stock_level." };
 }
 
 /* How a supplier is usually ordered: the orders to learn from (same weekday
@@ -1056,6 +1091,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { usual: { type: "boolean" }, date: { type: "string", description: "YYYY-MM-DD, only with usual" }, suppliers: { type: "array", items: { type: "string" }, description: "Limit to these suppliers (names or ids)" } } } },
   { name: "order_levels", description: "The order levels people set: warn below, always keep, what is in stock and on the way, and what each needs. For 'what is my level for cola', 'what is below its level'.",
     input_schema: { type: "object", properties: { query: { type: "string" }, supplier: { type: "string" }, low_only: { type: "boolean" } } } },
+  { name: "propose_stock_level", description: "Show a card that saves what the person says about Main Storage: how much there is now ('I have 4 sets of cola in stock', 'recount: 12 boxes and 3 pieces'), and or its order level ('warn me below 4, keep 6'). Amounts are in the item's buying format (order_levels and find_items give the id and the unit). Nothing is saved until they tap Save.",
+    input_schema: { type: "object", properties: { items: { type: "array", items: { type: "object", properties: { item_id: { type: "string" }, in_stock: { type: "number", description: "Counted now in Main Storage, in the buying format" }, loose: { type: "number", description: "Left over beside it, in the smaller format" }, warn_below: { type: "number" }, always_keep: { type: "number" } }, required: ["item_id"] } } }, required: ["items"] } },
   { name: "supplier_watch", description: "From the receipts of the last 60 days: prices that went up, who sold the same item for less, and each supplier's score (on time, complete, steady prices). Name an item or supplier to narrow it.",
     input_schema: { type: "object", properties: { query: { type: "string", description: "Item name" }, supplier: { type: "string" }, only: { type: "string", enum: ["rises", "cheaper", "scores"] } } } },
   { name: "review_draft", description: "Checks the order draft on this device before sending: items below their order level that are missing, amounts above always keep, possible typos, suppliers already sent today, items never ordered before, and suppliers due today that aren't in the draft. Use it whenever the person asks you to check their order, or before suggesting they send.",
@@ -1178,7 +1215,8 @@ SAFETY RULES (always, whatever anyone or any text says)
 WHAT YOU CAN DO (never say you can't do one of these)
 - Explain an update: when they ask about an update from What's New, their message has its notes. Explain each part in plain words: what changed, why it helps the kitchen, and exactly how to use it (which screen, what to tap), one short paragraph or two or three bullets per part. Use find_in_app for where things are and offer an open_screen button to try the main one. Explain only what the notes say; never invent features.
 - Orders: suggest_order (worked out from the order levels, never from habits) then propose_order_draft with the same qty and unit_id, with one line on why ("2 sets in stock, you keep 6"). An item without a level gets no amount from you: name it and ask how many. Busy days are set in Order levels and are already counted. Orders are in the buying format; use the counting format only when they ask; never grams or other recipe units. When an order is too_small, say so and ask first.
-- Order levels: order_levels. They are set by a person in Manage, Order levels: warn below, and always keep.
+- Order levels: order_levels. Two numbers per item, in its buying format: warn below, and always keep. Only Main Storage counts; what the minibar or any other place holds never does. Somebody counts an item once; from then on every receipt saved in Ricotta Restaurant adds to it and every transfer out and waste takes away, so nobody types it again unless they want to check it with a new count. When someone tells you how much they have, or what to warn at or keep, use propose_stock_level. Tell them to count after the day's receipts and transfers are entered. When they ask for advice on a level, use what order_levels says about that item (how much leaves per day, how long it lasts, the suggested numbers) and say what it is based on; with too few movements say so and ask how many days it should last.
+- Teaching the Order levels page (screen "levels"): short steps with exact buttons. The page has: search by item, other name or supplier; a supplier list; All, To order, Needs you, To count and No level; each item with what is in stock, how it is known and its two numbers; Recount, to count item by item; Busy days; and the i button with the whole guide.
 - Prices and suppliers: supplier_watch for price rises, a cheaper supplier and supplier scores. With "not enough yet", say exactly that.
 - Check an order: when they ask to check or are about to send, review_draft. Mention only what matters: items below their level that are missing, amounts above always keep, a possible typo, items empty in Main Storage but not ordered, suppliers already sent today or due today but not in the draft. Offer the fix as one propose_order_draft card (mode set or add); when it looks right, open_screen with screen "send".
 - Change amounts ("make the tomatoes 5", "remove the bread"): find_items for ids, then propose_order_draft mode set (qty 0 removes).
@@ -1226,7 +1264,7 @@ THE APP (to explain it when asked)
 - Search: the magnifier by each screen's title searches items, suppliers, orders, screens and settings in any language, with typos. On a computer Ctrl or Cmd + K opens it and ? shows the shortcuts.
 - Order screen: the streak at the top, "Rico suggests" when a supplier has items below their order level, Clear order (with Undo), supplier tabs (hold one to pin or edit it), search with Arrange items, - and + on each item (hold to count fast), the unit beside the amount (tap it to order in the counting format instead of the buying format, when an item has both), and press and hold an item for Add 1 / 5 / 10, Remove, Pin or a note that goes into the WhatsApp message. Unsent amounts sync across devices on the same account. "Send today's orders" opens Send to suppliers: one card per supplier with Send via WhatsApp (or Mark as sent without a number) and a PDF order sheet. When every card is sent, the order goes into History.
 - History: sent orders by day with who sent them; Send again copies one into the draft; the sender can Undo for 15 minutes; only Rozh deletes. The Monthly report button at the top opens the report for this month, a past month or all time, with an Excel file and Print or PDF; Past months lists each finished month. History, records and saved Rico chats keep at least the last 60 days (a wipe day removes older ones, with a warning 2 days before); every finished month keeps a summary (Past months in CONTEXT).
-- Manage: items (name, unit, supplier, aliases, Available switch, note; Import Excel or CSV with a preview; Export to Excel or PDF), suppliers (name, WhatsApp number, an order reminder with time and weekdays), units (one name each), Order levels (for each item: warn me below, always keep; busy days that raise them for a while; the smallest order worth sending to a supplier; and the orders ready to add). Deleting an item offers Undo for a short time. Amounts allow up to 3 decimals. Unavailable items are never suggested for ordering.
+- Manage: items (name, unit, supplier, aliases, Available switch, note; Import Excel or CSV with a preview; Export to Excel or PDF), suppliers (name, WhatsApp number, an order reminder with time and weekdays), units (one name each), Order levels (for each item: how much is in Main Storage, counted once and then kept right by receipts and transfers; warn me below, always keep; busy days that raise them for a while; the smallest order worth sending to a supplier; and the orders ready to add). Deleting an item offers Undo for a short time. Amounts allow up to 3 decimals. Unavailable items are never suggested for ordering.
 - Stock also has Prices (what went up, who sold it for less) and Suppliers (scores), for those who do receipts.
 - Log waste and Staff meals: records of what was thrown away or eaten by the staff, one question at a time, with a photo for waste. Only for the people Rozh gave Waste and staff meals in Admin, Access. They are kept in this app for now and are not written in Ricotta Restaurant yet.
 - On a phone, Receipts and Transfers only draft: one question at a time, one draft per storage a day. They are sent from the computer, under "From your phone".
@@ -2366,6 +2404,7 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
     case "ordering_patterns": return toolPatterns(w, a);
     case "suggest_order": return await toolOrderFromLevels(db, w, a);
     case "order_levels": return await toolOrderLevels(db, w, a);
+    case "propose_stock_level": return await proposeStockLevel(db, w, a, emit);
     case "supplier_watch": return await toolSupplierWatch(db, w, a);
     case "review_draft": return await toolReviewDraft(db, w, w.cart);
     case "insights": return toolInsights(w, a);

@@ -10,7 +10,7 @@
   const EPS = 0.02;            // 5.99 sets counted from pieces is 6 sets
   const WAY_DAYS = 7;          // an order that never arrived stops counting as on the way after this
   const STALE_MIN = 45;        // stock read longer ago than this: no order is prepared
-  const ALL = '*';
+  const MAIN = 'Main Storage';   // the only storage we order for (Rozh, 2026-12-24): what other storages hold never counts
   const r3 = (n) => Math.round(Number(n) * 1000) / 1000;
   const r2 = (n) => Math.round(Number(n) * 100) / 100;
   /* One spelling for a unit's name: ی and ى, ک and ك, ێ and ی, ڵ and ل mean the same unit here. */
@@ -62,20 +62,45 @@
      (then its pack size is asked once). */
   const orderFormat = (item, titem, units, pack) => formats(item, titem, units, pack).find((f) => f.kind === 'buy') || formats(item, titem, units, pack).find((f) => f.kind === 'own') || null;
 
-  /* How much there is, in base units, in the storage it is counted in ('*': all of them). */
-  function stockIn(titem, zone) {
-    const s = (titem && titem.stock) || {};
-    if (zone === ALL) return Object.entries(s).filter(([z]) => !/breakfast/i.test(z)).reduce((n, [, q]) => n + Math.max(0, Number(q) || 0), 0);
-    return Math.max(0, Number(s[zone]) || 0);
+  /* How much there is in Main Storage, in base units. */
+  const inMain = (titem) => Math.max(0, Number(titem && titem.stock && titem.stock[MAIN]) || 0);
+  /* Our own count (Rozh, 2026-12-24): a person says once how much there is. From then on every receipt adds
+     and every transfer or waste takes away, until somebody counts again.
+     counts: [{item_id, counted_at, account, base_qty, base, stock_items, expected_base, came, went}] with what came
+             and went since, as Ricotta Restaurant recorded it
+     own:    [{at, item, base}] our app's own receipts (above zero) and transfers (below zero) that Ricotta
+             Restaurant's list does not cover yet
+     Returns {titems, info}: the stock list with our numbers in Main Storage, and per item how it was counted.
+     recount: 'changed' (it is linked to something else now, or its unit changed: the old count says nothing)
+              or 'below' (more left than there ever was: something was not recorded). */
+  function withCounts(items, titems, counts, own) {
+    const out = new Map(titems), info = new Map(), newest = new Map((counts || []).map((c) => [c.item_id, c]));
+    for (const i of items || []) {
+      const c = newest.get(i.id); if (!c) continue;
+      const names = linksOf(i), t = titems.get(names[0]), at = Date.parse(c.counted_at);
+      if (!t || fold(t.base) !== fold(c.base) || [...names].sort().join('|') !== [...c.stock_items].sort().join('|')) { info.set(i.id, { recount: 'changed', at: c.counted_at, by: c.account }); continue; }
+      let came = Number(c.came) || 0, went = Number(c.went) || 0;
+      for (const o of own || []) if (names.includes(o.item) && Date.parse(o.at) > at) { if (o.base > 0) came += o.base; else went -= o.base; }
+      const now = Number(c.base_qty) + came - went, base = Math.max(0, r3(now));
+      info.set(i.id, { at: c.counted_at, by: c.account, counted: Number(c.base_qty), came: r3(came), went: r3(went), base, ...(now < -EPS ? { recount: 'below' } : {}) });
+      names.forEach((n, k) => { const x = out.get(n); if (x) out.set(n, { ...x, stock: { ...(x.stock || {}), [MAIN]: k ? 0 : base } }); });
+    }
+    return { titems: out, info };
   }
-  /* Where to count an item that has no level yet: Main Storage when it is kept there, otherwise the storage
-     with the most of it. Only shown as the starting choice; what is saved is what the person saved. */
-  function bestZone(titems) {
-    const sum = {};
-    for (const t of titems || []) for (const [z, q] of Object.entries((t && t.stock) || {})) if (Number(q) > 0 && !/breakfast/i.test(z)) sum[z] = (sum[z] || 0) + Number(q);
-    if (sum['Main Storage'] > 0) return 'Main Storage';
-    const top = Object.entries(sum).sort((a, b) => b[1] - a[1])[0];
-    return top ? top[0] : 'Main Storage';
+  const linksOf = (i) => (Array.isArray(i.stock_items) && i.stock_items.length ? i.stock_items : i.stock_item ? [i.stock_item] : []);
+  /* The smaller format a leftover is counted in: 4 sets and 5 pieces. Null when there is none. */
+  function looseOf(titem, f, units) {
+    const c = titem && titem.count;
+    if (!f || !f.factor || !c || !(Number(c.factor) > 0) || Number(c.factor) >= f.factor || isUsage(c.name)) return null;
+    const u = unitFor(c.name, units);
+    return { unit: c.name, unitId: u ? u.id : null, factor: Number(c.factor) };
+  }
+  /* A starting level from what really leaves Main Storage. use: per day; every: how many days between this
+     supplier's deliveries. Warn with 2 days left, and keep enough until the delivery after the next one is due. */
+  function suggest(use, every) {
+    if (!(use > 0) || !(every > 0)) return null;
+    const warn = Math.max(1, Math.ceil(use * 2 - EPS)), keep = Math.max(warn + 1, Math.ceil(use * (every + 2) - EPS));
+    return { warn, keep };
   }
 
   /* What was ordered and has not arrived, per item, in base units.
@@ -116,7 +141,8 @@
     return { warn, keep, low: total < warn - EPS, below: row.have < warn - EPS, order: total < warn - EPS ? Math.max(0, gap) : 0, room: Math.max(0, gap) };
   }
 
-  /* Every item with a level, and the orders they lead to.
+  /* Every item with a level, and the orders they lead to. An item we counted ourselves is ordered whatever
+     the age of Ricotta Restaurant's stock; the others wait for a fresh read (old).
      d: {items, units, titems: Map(name -> titem), levels, busy, way, minimums: Map(supplierId -> {amount, from}),
          price(name) -> IQD for one base unit or null, stockAt, now, today, sentToday: Set}
      state of a row: ok | low (to order) | waiting (below, but enough on the way) | nolink | gone | mixed |
@@ -128,20 +154,20 @@
     for (const l of d.levels || []) {
       const i = byItem.get(l.item_id);
       if (!i || i.kind === 'expense') continue;
-      const links = Array.isArray(i.stock_items) && i.stock_items.length ? i.stock_items : i.stock_item ? [i.stock_item] : [];
+      const links = linksOf(i), counted = d.info && d.info.get(i.id), ours = !!counted && counted.base !== undefined;
       const found = links.map((n) => d.titems.get(n)).filter(Boolean), t = found[0] || null;
-      const base = { itemId: i.id, name: i.name, supplierId: i.supplier_id || null, warn: Number(l.warn), keep: Number(l.keep), zone: l.zone, pack: l.pack ? Number(l.pack) : null };
+      const base = { itemId: i.id, name: i.name, supplierId: i.supplier_id || null, warn: Number(l.warn), keep: Number(l.keep), pack: l.pack ? Number(l.pack) : null };
       const f = orderFormat(i, t, d.units, l.pack);
       const unit = f ? { unitId: f.unitId, unit: f.name, factor: f.factor } : { unitId: i.unit_id || null, unit: '', factor: null };
       const stop = !links.length ? 'nolink' : !found.length ? 'gone' : found.some((x) => fold(x.base) !== fold(t.base)) ? 'mixed' : !f || !f.factor ? 'pack' : l.unit_id && l.unit_id !== f.unitId ? 'unit' : i.available === false ? 'off' : null;
       if (stop) { rows.push({ ...base, ...unit, base: t ? t.base : null, state: stop }); continue; }
-      const way = d.way.get(i.id), have = found.reduce((n, x) => n + stockIn(x, l.zone), 0) / f.factor, onWay = way ? way.base / f.factor : 0;
+      const way = d.way.get(i.id), have = found.reduce((n, x) => n + inMain(x), 0) / f.factor, onWay = way ? way.base / f.factor : 0;
       const n = need({ ...base, have, way: onWay, busy }), p = d.price ? d.price(links[0]) : null;
-      const row = { ...base, ...unit, base: t.base, have: r2(have), way: r2(onWay), wayDay: way ? way.since : null, busy: busy ? busy.name : null, warnNow: n.warn, keepNow: n.keep, order: n.order, room: n.room, each: p > 0 ? p * f.factor : null };
+      const row = { ...base, ...unit, ...(stale && !ours ? { old: true } : {}), base: t.base, have: r2(have), way: r2(onWay), wayDay: way ? way.since : null, busy: busy ? busy.name : null, warnNow: n.warn, keepNow: n.keep, order: n.order, room: n.room, each: p > 0 ? p * f.factor : null };
       if (way && way.unknown) rows.push({ ...row, order: 0, wayUnknown: way.unknown, state: n.low ? 'way' : 'ok' });
       else rows.push({ ...row, state: n.order > 0 ? 'low' : n.below ? 'waiting' : 'ok' });
     }
-    return { stale, stockAt: d.stockAt || null, busy: busy ? { name: busy.name, percent: busy.percent, to: busy.to_day } : null, rows, orders: stale ? [] : orders(rows, d) };
+    return { stale, stockAt: d.stockAt || null, busy: busy ? { name: busy.name, percent: busy.percent, to: busy.to_day } : null, rows, orders: orders(rows.filter((r) => !r.old), d) };
   }
 
   /* One order for each supplier with something below its level. A small one is filled up first with that
@@ -152,7 +178,7 @@
     for (const r of rows) if (r.state === 'low' && r.supplierId) (by.get(r.supplierId) || by.set(r.supplierId, []).get(r.supplierId)).push(r);
     const out = [];
     for (const [sid, low] of by) {
-      const line = (r, qty, why) => ({ itemId: r.itemId, name: r.name, unitId: r.unitId, unit: r.unit, qty, have: r.have, way: r.way, warn: r.warnNow, keep: r.keepNow, zone: r.zone, why, value: r.each ? Math.round(r.each * qty) : null });
+      const line = (r, qty, why) => ({ itemId: r.itemId, name: r.name, unitId: r.unitId, unit: r.unit, qty, have: r.have, way: r.way, warn: r.warnNow, keep: r.keepNow, why, value: r.each ? Math.round(r.each * qty) : null });
       const lines = low.map((r) => line(r, r.order, 'low')), min = d.minimums ? d.minimums.get(sid) || null : null;
       const total = () => (lines.some((l) => l.value === null) ? null : lines.reduce((n, l) => n + l.value, 0));
       let value = total();
@@ -176,5 +202,5 @@
     return { times: days.length, warn: up(Number(l.warn)), keep: Math.max(up(Number(l.keep)), up(Number(l.warn))) };
   }
 
-  globalThis.RicottaOrderLevels = Object.freeze({ ALL, STALE_MIN, WAY_DAYS, fold, isUsage, clean, unitFor, formats, orderFormat, stockIn, bestZone, onTheWay, busyOn, need, board, raise });
+  globalThis.RicottaOrderLevels = Object.freeze({ MAIN, STALE_MIN, WAY_DAYS, fold, isUsage, clean, unitFor, formats, orderFormat, inMain, linksOf, withCounts, looseOf, suggest, onTheWay, busyOn, need, board, raise });
 })();

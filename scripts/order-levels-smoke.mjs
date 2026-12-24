@@ -24,7 +24,7 @@ assert.equal(row(stock(95)).order, 3, 'just under it: 3.96 sets left, rounded up
 assert.equal(row(stock(1)).order, 6, 'part of a set is a whole set');
 assert.equal(row(stock(0)).order, 6);
 assert.equal(row(stock(-30)).order, 6, 'a stock below zero never makes a bigger order');
-assert.equal(row({ levels: [{ ...base.levels[0], zone: '*' }] }).have, 3, 'all storages together');
+assert.equal(row(stock(0, 'Bar')).have, 0, 'only Main Storage counts');
 // Never a recipe unit, and never an order when something is missing.
 assert.deepEqual(L.formats({ unit_id: 'g' }, { base: 'غرام', count: { name: 'كيلو', factor: 1000 }, buy: { name: 'غرام', factor: 1 } }, units).map((f) => f.unitId), ['kg'], 'grams are never a format');
 assert.equal(L.unitFor('کيلو', units)?.id, 'kg', 'one spelling for ی/ي and ک/ك');
