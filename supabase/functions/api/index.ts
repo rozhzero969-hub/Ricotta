@@ -104,7 +104,6 @@ import { kitchenLogRoute } from "./kitchen-log.ts";
 import { orderItemExtras, orderLevelsRoute, preparedFor } from "./order-levels.ts";
 import { priceWatch } from "./price-watch.ts";
 import { autoCheckNames, checkStockNames, stockNames } from "./stock-names.ts";
-import { checkLowStock, relinkedLowStock } from "./low-stock.ts";
 import { rrReaderRoute } from "./rr-reader-route.ts";
 import { researchRoute } from "./rico-research.ts";
 import { remoteWatch } from "./rico-frames.ts";
@@ -440,20 +439,9 @@ function stockFor(names: string[], byName: Map<string, any>, used: Map<string, a
   if (names.length === 1) return stockOf(found[0], used, at);
   return { ...L.combine(found, used), at, ...(gone.length ? { gone } : {}) };
 }
-/* Each item's low stock level (Manage), {id: level}. Read on its own, so the items still load before the
-   low stock migration (20261115120000) has been run. */
-async function lowLevels(): Promise<Map<string, number>> {
-  try {
-    const { data, error } = await app("items").select("id,low_alert").not("low_alert", "is", null).limit(5000);
-    if (error) return new Map();
-    return new Map((data ?? []).map((r: any) => [r.id, Number(r.low_alert)]));
-  } catch { return new Map(); }
-}
 async function withStock(items: any[]) {
   if (!items.some((i) => i.stockItem)) return items;
-  // The catalog, the moves and the low stock levels are read at the same time.
-  const [cat, moves, lows] = await Promise.all([readStockCatalog().catch(() => null), stockMoves().catch(() => null), lowLevels()]);
-  for (const i of items) if (lows.has(i.id)) i.lowAlert = lows.get(i.id);
+  const [cat, moves] = await Promise.all([readStockCatalog().catch(() => null), stockMoves().catch(() => null)]);
   if (!cat) return items;
   const byName = new Map(cat.titems.map((t: any) => [t.name, t]));
   const used = await stockUsage(cat.titems, moves).catch(() => new Map());
@@ -1527,34 +1515,8 @@ Deno.serve(async (req) => {
         const { error: logError } = await app("audit_events").insert({ id: crypto.randomUUID(), actor: s.account, device_id: s.deviceId, action: "edit", entity_type: "item", entity_name: item.name,
           payload: { by: accountName(s.account), fields: [{ k: "stock", from: before.join(" + "), to: want.join(" + ") }], source: "server", ...(mismatch ? { mismatch: true } : {}) } });
         if (logError) console.error("stock_link_audit_failed");
-        // Other stock items: the low stock alert starts over (and alerts now if it is already low).
-        later(relinkedLowStock(db, id));
       }
       return json({ ok: true, stockItem: want[0] ?? null, stockItems: want, stock });
-    }
-    // Low stock alert of one item (Manage): {level} in the linked stock item's counting format, or null
-    // for none. At or below it, the item shows yellow and Rozh and Yunis get one alert (low-stock.ts).
-    if (M === "PUT" && (m = path.match(/^items\/([^/]{1,120})\/low-alert$/))) {
-      if (!can(s, "catalog")) return fail("forbidden", 403);
-      const id = decodeURIComponent(m[1]);
-      const L = (globalThis as any).RicottaStockLink;
-      const level = b.level === null ? null : L.lowLevel(b.level);
-      if (level === null && b.level !== null) return fail("invalid_input");
-      const { data: item, error } = await app("items").select("id,name,stock_item,low_alert").eq("id", id).maybeSingle();
-      if (error) return fail(error.code === "42703" ? "not_ready" : "save_failed", 503);
-      if (!item) return fail("gone", 409);
-      if (level !== null && !item.stock_item) return fail("not_linked", 422);
-      const before = item.low_alert === null || item.low_alert === undefined ? null : Number(item.low_alert);
-      if (before !== level) {
-        // A new level starts over: it alerts again (at once when the stock is already that low).
-        const { error: upError } = await app("items").update({ low_alert: level, low_alerted_at: null }).eq("id", id);
-        if (upError) return fail("save_failed", 503);
-        const { error: logError } = await app("audit_events").insert({ id: crypto.randomUUID(), actor: s.account, device_id: s.deviceId, action: "edit", entity_type: "item", entity_name: item.name,
-          payload: { by: accountName(s.account), fields: [{ k: "lowAlert", from: before === null ? "" : String(before), to: level === null ? "" : String(level) }], source: "server" } });
-        if (logError) console.error("low_alert_audit_failed");
-        if (level !== null) later(checkLowStock(db, { ids: [id] }));
-      }
-      return json({ ok: true, lowAlert: level });
     }
     if ((m = path.match(/^(suppliers|items|units)\/([^/]{1,120})$/))) {
       const table = m[1], id = decodeURIComponent(m[2]);

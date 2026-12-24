@@ -372,37 +372,5 @@
       count: kinds[0] || { qty: 0, unit: '' }, level: empty ? 'empty' : low ? 'low' : 'ok' };
   }
 
-  /* A level that means something: a number from 0 to 999999 (at most 3 decimals), else null (no alert). */
-  function lowLevel(v) {
-    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
-    const n = Number(v);
-    return Number.isFinite(n) && n >= 0 && n <= 999999 ? Math.round(n * 1000) / 1000 : null;
-  }
-  /* At or below the level (no level: never). */
-  function atOrBelow(titem, low, zone = MAIN) {
-    const n = lowLevel(low);
-    return n !== null && !!titem && counted(titem, zone).qty <= n + 1e-9;
-  }
-  /* What a new read of the stock means for the items with a level: rows [{id, stock_item, low_alert,
-     low_alerted_at}] -> {alert: rows now at or below that have not been alerted, clear: ids back above
-     their level that were}. An alert goes once per drop: the item has to go back above the level before
-     it can alert again. An item whose stock item is not in the list changes nothing. */
-  function lowChanges(rows, titems) {
-    const byName = new Map((titems || []).map((t) => [t && t.name, t]));
-    const alert = [], clear = [];
-    for (const r of rows || []) {
-      const n = lowLevel(r && r.low_alert);
-      if (n === null) continue;
-      // Several links: the level is counted in the first link's kind, on all parts of that kind added up.
-      const ts = linksOf(r).map((x) => byName.get(x)).filter(Boolean);
-      if (!ts.length) continue;
-      const count = ts.length === 1 ? counted(ts[0]) : combine(ts).count;
-      const low = count.qty <= n + 1e-9;
-      if (low && !r.low_alerted_at) alert.push({ ...r, count });
-      else if (!low && r.low_alerted_at) clear.push(r.id);
-    }
-    return { alert, clear };
-  }
-
-  globalThis.RicottaStockLink = Object.freeze({ MAIN, LOW_DAYS, USE_DAYS, words, matches, rank, suggest, sure, doubt, sameSupplier, amount, usage, level, counted, lowLevel, atOrBelow, lowChanges, linksOf, combine });
+  globalThis.RicottaStockLink = Object.freeze({ MAIN, LOW_DAYS, USE_DAYS, words, matches, rank, suggest, sure, doubt, sameSupplier, amount, usage, level, counted, linksOf, combine });
 })();

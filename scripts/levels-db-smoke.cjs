@@ -30,6 +30,18 @@ const {PGlite} = require('@electric-sql/pglite'), {pgcrypto} = require('@electri
   r = await units([{itemId:'ix', before:9, after:5}], {ix:null}); assert.equal(r.conflicts.length, 1); assert.deepEqual(r.units, {ix:'u2'}, 'a clash changes neither');
   await assert.rejects(()=>units(null, {ix:'nope'}), /Invalid unit/); await assert.rejects(()=>units(null, {}, 'ahmad'), /Invalid account/);
   r = await units([{itemId:'ix', before:3, after:0}], {}); assert.deepEqual([r.cart, r.units], [{}, {}], 'a removed line keeps no unit');
+  // Our own count: only what really moved in Main Storage after it, and the newest count wins.
+  await db.exec(fs.readFileSync('supabase/migrations/20261224180000_stock_counts.sql', 'utf8'));   // again: no harm
+  for(const t of ['app_rr_moves', 'app_stock_counts']) for(const x of ['anon', 'authenticated']) assert.equal((await q(`select has_table_privilege('${x}','public.${t}','select,insert,update,delete') as x`))[0].x, false, t);
+  for(const f of ['app_internal_stock_counts()', 'app_internal_stock_use(timestamptz)']) assert.equal((await q(`select has_function_privilege('anon','${f}','execute') as x`))[0].x, false, f);
+  const s1 = await signal();
+  await db.exec("insert into app_stock_counts(item_id,counted_at,account,qty,base_qty,base,stock_items) values('i1',now()-interval '9 days','rozha',9,216,'piece',array['Cola']),('i1',now()-interval '1 hour','rozha',4,96,'piece',array['Cola'])");
+  assert.notEqual(await signal(), s1, 'the other phones hear about a count');
+  await db.exec("insert into app_rr_moves(id,at,item,kind,zone,delta,physical) values('a',now()-interval '30 minutes','Cola','purchase_in','Main Storage',96,true),('b',now()-interval '20 minutes','Cola','transfer_out','Main Storage',-48,true),('c',now()-interval '2 hours','Cola','transfer_out','Main Storage',-24,true),('d',now()-interval '9 minutes','Cola','adjustment','Main Storage',-90,false)");
+  const n = (await q('select * from app_internal_stock_counts()')); assert.equal(n.length, 1);
+  assert.deepEqual([n[0].base_qty, n[0].came, n[0].went].map(Number), [96, 96, 48]);
+  assert.equal(Number((await q("select went from app_internal_stock_use(now()-interval '28 days')"))[0].went), 72);
+  await no("insert into app_stock_counts(item_id,account,qty,base_qty,base,stock_items) values('i1','rozha',-1,0,'piece',array['Cola'])", /check/);
   // Nobody records waste until Rozh gives it.
   await db.exec("insert into app_accounts(id,name,pin_hash,roles) values('yunis','Yunis','x',array['order','waste']) on conflict (id) do update set roles=excluded.roles");
   await no("update app_accounts set roles=array['order','boss'] where id='yunis'", /roles_known/);

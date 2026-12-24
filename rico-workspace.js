@@ -164,7 +164,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
   const byKind=k=>rows.filter(r=>r.kind===k);
   const options=(items,pick)=>items.map(v=>`<option value="${esc(v)}" ${v===pick?'selected':''}>${esc(v)}</option>`).join('');
   const field=(label,markup)=>`<label>${esc(shiftText(label))}${markup}</label>`;
-  const input=(key,type='text',value='')=>`<input name="${key}" type="${type}" value="${esc(String(value))}" ${type==='number'?'min="0" step="any"':''} required>`;
+  const input=(key,type='text',value='')=>`<input name="${key}" ${type==='number'?'type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-plain-num':`type="${type}"`} value="${esc(String(value))}" required>`;
   const output=()=>area.querySelector('output');
   const val=k=>area.querySelector('[name="'+k+'"]').value.trim();
   const number=k=>val(k)===''?NaN:Number(val(k));
@@ -210,7 +210,7 @@ async function openShiftWorkspace(mode=1, shortage=null){
           const d=r.data,id=esc(r.id),title=[d.supplier,d.item,d.remaining+' '+d.unit,d.source].join(' · ');
           const detail=[d.owner,d.due].filter(Boolean).join(' · ');
           body+=`<article class="shift-job"><strong dir="auto">${esc(title)}</strong><small>${esc(detail)}</small>`+
-            (d.remaining>0?`<div class="sh-job-acts"><label class="sh-arrive"><span>${esc(shiftText('Quantity received'))}</span><input type="number" min="0" step="any" inputmode="decimal" data-arrived="${id}"></label><button type="button" class="btn btn-primary" data-received="${id}">${esc(shiftText('Record arrival'))}</button><button type="button" class="btn sh-btn2" data-snooze="${id}">${esc(shiftText('Snooze until tomorrow'))}</button></div>`:
+            (d.remaining>0?`<div class="sh-job-acts"><label class="sh-arrive"><span>${esc(shiftText('Quantity received'))}</span><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" data-plain-num data-arrived="${id}"></label><button type="button" class="btn btn-primary" data-received="${id}">${esc(shiftText('Record arrival'))}</button><button type="button" class="btn sh-btn2" data-snooze="${id}">${esc(shiftText('Snooze until tomorrow'))}</button></div>`:
             `<div class="sh-job-acts"><span class="sh-done">${esc(shiftText('Resolved'))}</span><button type="button" class="btn sh-btn2" data-reopen="${id}">${esc(shiftText('Reopen'))}</button></div>`)+'</article>';
         }
       }
