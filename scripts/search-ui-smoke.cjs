@@ -283,7 +283,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#spotInput').fill('dark mode');
   await page.locator('.spot-row',{hasText:'Light or Dark: Dark'}).click();
   await page.waitForFunction(()=>state.settings.darkMode==='on' && document.documentElement.classList.contains('dark'));
-  assert.equal(await page.evaluate(()=>lget('lookAtStart')),'on','the look is kept for the next start');
+  assert.equal(await page.evaluate(()=>lget('look')),'on','the look is kept for the next start');
   await page.evaluate(()=>setSetting('darkMode','auto').then(()=>{applyPrefs();syncAppearance();}));
   if(await page.locator('.spot-layer').count()){ await page.keyboard.press('Escape');await page.locator('.spot-layer').waitFor({state:'detached'}); }
   // The phone tab bar keeps More lit on Manage's own sections (Units, Suppliers).

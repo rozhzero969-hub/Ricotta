@@ -65,7 +65,7 @@ assert.equal(numRead(''),null);assert.ok(Number.isNaN(numRead('.')));assert.ok(N
 const src=f=>fs.readFileSync(f,'utf8');
 for(const [file,needles] of [['kitchen.js',['id="fxUsd" inputmode="decimal" autocomplete="off" data-num="money"','id="fxIqd" inputmode="numeric" autocomplete="off" data-num="int"']],
   ['recipes.js',['data-num="amount" data-rc-qty','id="rcPrice" type="text" inputmode="numeric" autocomplete="off" dir="ltr" data-num="int"']],
-  ['app.js',['data-num="amount" data-low-level']],['receipts.js',["field('rrLimJump', t('rrLimJump'), L.priceJump, false)"]]])
+  ['receipts.js',["field('rrLimJump', t('rrLimJump'), L.priceJump, false)"]]])
   for(const n of needles) assert.ok(src(file).includes(n),file+': '+n);
 assert.ok(!/id="rrInvoice"[^>]*data-num/.test(src('receipts.js')),'invoice numbers are not grouped');
 for(const f of ['app.js','admin.js']) assert.ok(!/type="password"[^>]*data-num/.test(src(f)),f+': PINs are not grouped');

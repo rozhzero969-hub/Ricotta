@@ -11,6 +11,7 @@ const url = process.env.LAB_URL || 'file://' + path.resolve(__dirname, '../lab/d
     await page.evaluate(lang=>{
       state.lang = lang; window.played = []; const real = playSmall; window.playSmall = playSmall = n=>{ played.push(n); real(n); };
       const chime = playOrdersSent; playOrdersSent = ()=>{ played.push('sent'); chime(); };
+      state.history = state.history.filter(o=>Date.now() - new Date(o.date) > 864e5);   // nothing sent yet today, at any time of the day
       state.cart = {}; const by = {}; state.items.filter(i=>i.available !== false && state.suppliers.find(s=>s.id === i.supplierId)?.phone).forEach(i=>{ by[i.supplierId] ??= i.id; });
       Object.values(by).slice(0, 3).forEach(id=>{ state.cart[id] = 2; }); goView('order'); render();
     }, lang);

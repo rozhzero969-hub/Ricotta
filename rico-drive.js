@@ -279,7 +279,7 @@ function ricoDriveCard(p){
    you are on, so "how do I ..." gets an answer for that screen. "Open" moves to Rico's own page. */
 function ricoMiniOpen(){
   if(document.getElementById('ricoMini')) return ricoMiniClose();
-  if(state.view === 'assistant') return;
+  if(state.view === 'assistant' || document.documentElement.classList.contains('moment') || document.querySelector('.qs-full')) return;
   const box = document.createElement('section');
   box.id = 'ricoMini'; box.className = 'rico-mini' + (isPhoneLayout() ? ' phone' : '');
   box.setAttribute('role', 'complementary'); box.setAttribute('aria-label', t('ricoName'));
@@ -292,7 +292,7 @@ function ricoMiniOpen(){
       ${rvButton()}
       <button type="submit" class="rm-send" aria-label="${esc(t('ricoSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>`;
   document.body.appendChild(box);
-  if(pageSky.lend(box)) box.classList.add('sky-on');
+  pageSky.lend(box);
   ricoMiniPaint();
   const input = box.querySelector('textarea'), send = box.querySelector('.rm-send');
   const grow = ()=>{ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; send.disabled = !input.value.trim() || rico.streaming; };

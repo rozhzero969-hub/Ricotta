@@ -539,7 +539,30 @@ async function exportCatalog(kind, format){
       totals:[t('fileTotal'), '', String(sum(2)), '', String(sum(5)), '']}]}, `${t('fileSuppliersTitle')} ${fileDay(at)}`);
 }
 /* One supplier's order sheet (Send to suppliers, PDF): what to prepare, with quantities in bold. */
-async function orderSheetPdf(entry, supplier){
+/* Send as PDF (Rozh, 2026-12-24). The Mac app copies the file, opens the supplier's chat in WhatsApp and pastes it
+   there; the person presses send. A phone gets its share sheet with the file. A page in a browser may not copy a
+   file, so there the PDF is saved and the chat opens beside it. Gives back false when nothing was sent. */
+async function sendOrderPdf(entry, supplier){
+  const mac = window.RICOTTA_SEND_PDF === true && window.webkit?.messageHandlers?.ricotta, phone = supplier?.phone ? waNumber(supplier.phone) : '';
+  if(mac && phone){
+    let made = null;
+    await orderSheetPdf(entry, supplier, (blob, name)=>{ made = {blob, name}; });
+    const url = await new Promise((ok, no)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result)); r.onerror = ()=>no(r.error); r.readAsDataURL(made.blob); });
+    const said = new Promise(ok=>{ const on = e=>{ if(/^pdf-(pasted|copied|failed)$/.test(e.detail)){ removeEventListener('ricotta-mac', on); clearTimeout(late); ok(e.detail); } }, late = setTimeout(()=>{ removeEventListener('ricotta-mac', on); ok('pdf-copied'); }, 12000); addEventListener('ricotta-mac', on); });
+    mac.postMessage({kind:'send-pdf', name:made.name, phone, pdf:url.split(',')[1]});
+    const word = await said;
+    if(word === 'pdf-failed') throw Error('WhatsApp did not open');
+    toast(t(word === 'pdf-pasted' ? 'sqPdfPasted' : 'sqPdfCopied'), {ms:6000});
+    return true;
+  }
+  const computer = phone && !waOpensApp() && !matchMedia('(pointer: coarse)').matches;
+  // Opened in the tap itself: a browser blocks a window that opens later.
+  if(computer) window.open('https://wa.me/' + phone, '_blank', 'noopener');
+  const ok = await orderSheetPdf(entry, supplier);
+  if(ok && computer) toast(t('sqPdfSaved'), {ms:6000});
+  return ok;
+}
+async function orderSheetPdf(entry, supplier, hand = null){
   const at = new Date();
   const name = supplier?.name || t('noSupplier');
   const noteOf = id=>(state.items.find(x=>x.id === id) || {}).note || '';
@@ -547,7 +570,7 @@ async function orderSheetPdf(entry, supplier){
   return deliverPdf({title:t('fileOrderTitle'), subtitle:t('fileOrderSub')(name), stamp:fileStamp(at),
     info:[[t('supplier'), name], [t('phone'), supplier?.phone || '·'], [t('fileDate'), formatIraqDateTime(at, {day:'numeric', month:'short', year:'numeric'})], [t('items'), String(entry.items.length)]],
     sections:[{columns:[{label:'#', w:6}, {label:t('fileItem'), w:56}, {label:t('fileQty'), w:16, align:'end', bold:true}, {label:t('unit'), w:22}], rows}],
-    note:t('fileOrderNote')}, `${safeFileName(name)} ${fileDay(at)}`);
+    note:t('fileOrderNote')}, `${safeFileName(name)} ${fileDay(at)}`, hand);
 }
 /* This month's orders (History, the report card): every line in Excel, or the month's report as a PDF. */
 async function exportMonth(format){
@@ -708,8 +731,9 @@ async function deliverExcel(bytes, name){
   if(done) toast(t('fileExcelReady'));
   return done;
 }
-async function deliverPdf(doc, name){
+async function deliverPdf(doc, name, hand = null){
   const blob = await brandedPdf(doc);
+  if(hand){ hand(blob, `${safeFileName(name)}.pdf`); return true; }
   const done = await deliverFile(blob, `${safeFileName(name)}.pdf`);
   if(done) toast(t('filePdfReady'));
   return done;

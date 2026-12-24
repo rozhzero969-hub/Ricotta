@@ -11,6 +11,7 @@
   const mix = (a, b, k)=>Math.round(a + (b - a) * k);
   const LEVELS = 20;
   const COLOURS = Array.from({length:LEVELS + 1}, (_, i)=>`rgb(${WHITE.map((w, j)=>mix(w, GREEN[j], i / LEVELS)).join(',')})`);
+  const DAY = Array.from({length:LEVELS + 1}, (_, i)=>`rgb(${[20, 33, 28].map((w, j)=>mix(w, [28, 122, 82][j], i / LEVELS)).join(',')})`);   // on a light page
   const clamp = (x, a, b)=>x < a ? a : x > b ? b : x;
   const smooth = x=>x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const easeOut = x=>1 - Math.pow(1 - clamp(x, 0, 1), 3);
@@ -19,8 +20,8 @@
 
   /* stage: the element to fill. spot: a square element inside it that says where the code sits. logo: the
      round bowl over its middle. dim: an empty code, quieter. still: no motion (Reduce Motion). */
-  function qrPlay(stage, text, {spot, logo = null, dim = false, still = false, field: faint = 0, onTouch = null} = {}){
-    const Z = window.ZXing;
+  function qrPlay(stage, text, {spot, logo = null, dim = false, still = false, day = false, field: faint = 0, onTouch = null} = {}){
+    const Z = window.ZXing, INKS = day ? DAY : COLOURS;
     const m = Z.QRCodeEncoder.encode(text, Z.QRCodeDecoderErrorCorrectionLevel.Q).getMatrix(), n = m.getWidth();
     const canvas = document.createElement('canvas');
     canvas.className = 'qp-canvas'; canvas.setAttribute('aria-hidden', 'true');
@@ -175,7 +176,7 @@
         if(!list.length) return;
         const k = i / LEVELS;
         ctx.globalAlpha = (faint ? faint + (.95 - faint) * k : .085 + .55 * k) * come * (dim ? .8 : 1);
-        ctx.fillStyle = faint ? 'rgb(150,240,196)' : COLOURS[i]; ctx.beginPath();
+        ctx.fillStyle = faint ? day ? 'rgb(28,106,72)' : 'rgb(150,240,196)' : INKS[i]; ctx.beginPath();
         const r = (faint ? 1.6 : 1.3) + 1.1 * k;
         for(const f of list){ const x = f.x + f.ox, y = f.y + f.oy; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
         ctx.fill();
@@ -202,7 +203,7 @@
       }
       paint.forEach((list, i)=>{
         if(!list.length) return;
-        ctx.fillStyle = COLOURS[i]; ctx.beginPath();
+        ctx.fillStyle = INKS[i]; ctx.beginPath();
         for(let j = 0; j < list.length; j += 3){ ctx.moveTo(list[j] + list[j + 2], list[j + 1]); ctx.arc(list[j], list[j + 1], list[j + 2], 0, TAU); }
         ctx.fill();
       });
@@ -224,7 +225,7 @@
         e.v += (clamp(g, 0, 1) - e.v) * (1 - Math.exp(-dt * 11));
         const q = easeOut((enter - .4) / .6), k = Math.max(.001, q * (1 + e.v * .05)), h = c * 3;
         ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.rotate(spin * Math.PI / 2);
-        ctx.strokeStyle = ctx.fillStyle = COLOURS[Math.round(clamp(e.v, 0, 1) * LEVELS)];
+        ctx.strokeStyle = ctx.fillStyle = INKS[Math.round(clamp(e.v, 0, 1) * LEVELS)];
         ctx.lineWidth = c * 1.02;
         ctx.beginPath(); ctx.roundRect(-h, -h, h * 2, h * 2, c * 1.75); ctx.stroke();
         ctx.rotate(-spin * Math.PI / 2);

@@ -35,5 +35,7 @@ for id in ["1", "4821", "77918325-8ee5-49e9-b91f-e4fbf4ed7540", "rico-abc-12", S
 for id in ["", "12 3", "1;2", "a/b", "é1", "<b>", "1\n2", String(repeating: "9", count: 65)] {
     expect(!RicottaNavigation.isReminderId(id), "reject reminder id \(id)")
 }
+expect(RicottaNavigation.isPhone("9647501234567") && !RicottaNavigation.isPhone("+9647501234567") && !RicottaNavigation.isPhone("964&text=x") && !RicottaNavigation.isPhone("12"), "chat number is digits only")
+expect(RicottaNavigation.pdfName("../../a:b.pdf") == "a b.pdf" && RicottaNavigation.pdfName("...") == "Order.pdf" && RicottaNavigation.pdfName("Zakho Dairy 2026-12-24.PDF") == "Zakho Dairy 2026-12-24.pdf", "order file name")
 checkChoices()
 print("PASS (Mac): Ricotta page boundaries, external schemes, export origins and Cloudflare frames")

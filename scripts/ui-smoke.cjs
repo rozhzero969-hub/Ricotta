@@ -706,9 +706,9 @@ const server=http.createServer((req,res)=>{
     await snapshot(y.page,'phone-settings.png');
     assert.equal(await y.page.locator('.theme-btn,#faceIdToggle,#pref-surprises,#pref-weatherFx').count(),0,'retired features have no controls');
     await y.page.locator('[data-dark="on"]').click();
-    assert.equal(await y.page.evaluate(()=>document.documentElement.classList.contains('dark')),true);
+    await y.page.waitForFunction(()=>document.documentElement.classList.contains('dark')===true && !document.documentElement.classList.contains('look-now'));
     await y.page.locator('[data-dark="off"]').click();
-    assert.equal(await y.page.evaluate(()=>document.documentElement.classList.contains('dark')),false);
+    await y.page.waitForFunction(()=>document.documentElement.classList.contains('dark')===false && !document.documentElement.classList.contains('look-now'));
     // Settings belong to the account: each switch saves on the server for him.
     const featureBox=id=>y.page.locator(`[data-feature="${id}"]`);
     // Only the switch itself flips a setting: a tap on the row's words changes nothing.
@@ -773,6 +773,8 @@ const server=http.createServer((req,res)=>{
     assert.ok(reach.key>=56,'keys are large enough to hit without looking '+JSON.stringify(reach));
     assert.equal(await tp.evaluate(()=>{ state.pinBuffer='123456'; state.pinBusy=true; updateLoginFeedback(); const sub=document.getElementById('pinLabel'), info=!sub.classList.contains('err') && sub.textContent===t('signingIn'); state.pinBusy=false; state.pinBuffer=''; updateLoginFeedback(); return info; }),true,'"Signing in" is shown as information, not in red');
     assert.equal(await tp.evaluate(()=>{ state.pinError='wrong'; updateLoginFeedback(); const bad=document.getElementById('pinLabel').classList.contains('err') && document.querySelector('.pin-boxes').classList.contains('err'); state.pinError=''; updateLoginFeedback(); return bad; }),true,'a wrong PIN shows in red');
+    // Dark unless this device was left on Automatic, which follows the phone.
+    assert.equal(await tp.evaluate(()=>{ lookAtStart=null; applyPrefs(); const d=document.documentElement.classList.contains('dark'); lookAtStart='auto'; applyPrefs(); return d; }),true,'the sign-in is dark by default');
     for(const scheme of ['light','dark']){
       await tp.emulateMedia({colorScheme:scheme});
       await tp.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,scheme==='dark');

@@ -54,6 +54,13 @@ function stkPriceRows(i, row){
     (p.cost > 0 ? row(t('stockLastPrice'), stkMoney(p.cost) + ' / ' + (p.unit || i.base)) : '') +
     amounts + (stkValue(i) === null ? '' : row(t('stockItemValue'), stkMoney(stkValue(i))));
 }
+/* Which stock items an ordering item uses: the stock name with the ordering names it belongs to. */
+const ICON_LINKED = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.500a4.500 4.500 0 0 0 6.600.4l2.700-2.700a4.500 4.500 0 0 0-6.400-6.400l-1.300 1.300"/><path d="M14 10.500a4.500 4.500 0 0 0-6.600-.4l-2.700 2.700a4.500 4.500 0 0 0 6.400 6.400l1.300-1.300"/></svg>';
+function stkLinks(){
+  const m = new Map();
+  for(const x of state.items) for(const n of itemLinks(x)) m.set(n, [...(m.get(n) || []), x.name]);
+  return m;
+}
 function stkItems(){
   const q = foldText(String(state.catalogQuery || '').trim());
   const list = (stk.data?.items || []).filter(i=>!q || foldText(i.name).includes(q));
@@ -74,11 +81,12 @@ function renderStockList(){
   }
   // One line per item, like Ricotta Restaurant's Stock page: a dot (green: some left, red: none), the
   // name, and the amount in its counting unit with the usage unit under it. A row opens its details.
+  const links = stkLinks(), mark = `<i class="stk-link" title="${esc(t('stockLinked'))}">${ICON_LINKED}</i>`;
   const rows = list.map(i=>{
     const none = i.main <= 0, a = stkAmount(i), value = stkValue(i);
-    return `<div class="stk-row${none ? ' none' : ''}" data-search-row data-stk="${esc(i.name)}" role="button" tabindex="0" aria-label="${esc(i.name)}, ${esc(stkLine(i))}">
+    return `<div class="stk-row${none ? ' none' : ''}" data-search-row data-stk="${esc(i.name)}" role="button" tabindex="0" aria-label="${esc(i.name)}, ${esc(stkLine(i))}${links.has(i.name) ? ', ' + esc(t('stockLinked')) : ''}">
       <i class="stk-dot" aria-hidden="true"></i>
-      <span class="stk-name" dir="auto">${esc(i.name)}</span>
+      <span class="stk-name"><bdi>${esc(i.name)}</bdi>${links.has(i.name) ? mark : ''}</span>
       <span class="stk-qty"><b class="stk-amt">${none ? esc(t('stockEmpty')) : stkAmountHtml(a.main)}</b>
       ${a.base ? `<small>= ${stkAmountHtml(a.base)}</small>` : ''}
       ${!none && value !== null ? `<small>${esc(t('stockValueShort'))} <bdi>${esc(stkMoney(value))}</bdi></small>` : ''}</span></div>`;
@@ -101,6 +109,7 @@ function renderStockList(){
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'name'}" data-stk-sort="name">${esc(t('stockSortName'))}</button>
         <button type="button" class="pill-seg-btn" role="radio" aria-checked="${stk.sort === 'low'}" data-stk-sort="low">${esc(t('stockSortLow'))}</button></div>
       ${canDo('exports') ? `<button type="button" class="btn btn-ghost stk-export" data-stk-exports aria-haspopup="dialog" aria-label="${esc(t('exportBtn'))}">${ICON_DOWNLOAD}<span>${esc(t('exportBtn'))}</span></button>` : ''}</div>
+    ${rows && links.size ? `<p class="stk-key">${mark}<span>${esc(t('stockLinkedKey')(all.filter(i=>links.has(i.name)).length))}</span></p>` : ''}
     ${rows ? `<div class="stk-list">${rows}</div>` : emptyState(t('rrNoMatch'))}
     <p class="stk-note">${esc(t('stockReadOnly'))}</p>`;
 }
@@ -178,6 +187,7 @@ function stockDetails(name, from){
   const row = (k, v)=>`<div class="stk-d-row"><span>${esc(k)}</span>${v?.html ? `<b>${v.html}</b>` : `<b dir="auto">${esc(v)}</b>`}</div>`;
   const sheet = openKitchenSheet('stk-sheet', `<div class="sel-title" dir="auto">${esc(i.name)}</div>
     <div class="stk-d">${row(t('stockInMain'), i.main <= 0 ? t('stockEmpty') : a.main)}${a.base ? row(t('stockInBase'), a.base) : ''}${row(t('stockLastRead'), stkRead(stkAt()))}</div>
+    <div class="stk-d">${row(t('stockLinkedTo'), stkLinks().get(i.name)?.join(', ') || t('stockNotLinked'))}</div>
     <div class="stk-d">${row(t('stockUsage'), i.base || t('stockNotSet'))}${row(t('stockBuy'), fmt(i.buy))}${row(t('stockCount'), fmt(i.count))}</div>
     <div class="stk-d">${stkPriceRows(i, row)}</div>
     <div class="stk-d">${i.price?.day ? '' : row(t('stockLastBought'), stkBoughtLine(i.lastBought))}${row(t('stockLastMoved'), stkMovedLine(i.lastMoved))}</div>

@@ -153,10 +153,10 @@ const T = {
     ricoCmpEarlier:'Earlier',
     ricoCmpLater:'Later',
     offlineShowing:x=>'Offline, showing data from '+x+'.', offlineNoCopy:'Offline. This phone has not saved this page yet.', offlineWaiting:n=>n===1?'1 change will be sent when online.':n+' changes will be sent when online.', offlineWillSend:'Will be sent when online', offlineSent:'The changes you made offline were sent.', offlineNeedsNet:'This needs the internet. Try again when you are online.', offlineRicoNet:'Rico needs the internet. Your chats show as this phone saved them.', offlineRicoShort:'Rico needs the internet', offlineSignIn:'Signing in needs the internet.', chgFailedTitle:'Not sent', chgConflict:'Changed on another phone while you were offline. Your copy is kept on this phone.', chgError:'The server did not take it. Your copy is kept on this phone.', chgSendMine:'Send mine anyway', chgTryAgain:'Try again', chgDiscard:'Discard mine', chgFailedToast:n=>n===1?'1 change was not sent. It is kept on this phone.':n+' changes were not sent. They are kept on this phone.',
-    seeThrough:'Always see-through', seeThroughHint:'The window lets your desktop show through, blurred, behind the page and the sidebar. Off: only while the app opens.',
+    seeThrough:'Always see-through', seeThroughHint:'The window lets your desktop show through behind the page and the sidebar. Off: only while the app opens.',
     ricoCopyReply:'Copy reply', ricoReplyCopied:'Reply copied', ricoReplyCopyFailed:'Could not copy the reply',
     recipe_askRicoCat:"Ask Rico", recipe_askCatQ:"Add a recipe category called ",
-    alertOnShort:'Alert on', alertOffShort:'No alert', filterWithAlert:'With alert', filterNoAlert:'No alert',
+    alertOnShort:'Set', alertOffShort:'Not set', filterWithAlert:'With a level', filterNoAlert:'No level',
     tfAutoChanged:'Move without asking again was changed on another device. Check the button and send again.', rrChangedReload:'This changed in the meantime. Check the latest photo and try again.',
     schedPauseCard:"Pause scheduled task", schedResumeCard:"Resume scheduled task", schedGone:"This task was deleted.",
     schedDay:"Date",
@@ -196,10 +196,8 @@ const T = {
     stockLinkSearch:'Search stock items', stockLinkNoStock:'Rico has not read the stock from Ricotta Restaurant yet.', stockLinkNoMatch:'Name does not match this item',
     stockLinkNoSuggest:'No stock item matches this name. Type to search.', stockLinkSaved:'Linked', stockLinkRemoved:'Unlinked',
     stockLowTag:'· Low', stockLowHint:'Less than 3 days left at the usual pace',
-    lowAlertLabel:'Low stock alert', lowAlertOn:'Alert Rozh and Yunis when it runs low', lowAlertAt:'At or below',
-    lowAlertHint:(u, now)=>`Counted in ${u}, its counting format in Ricotta Restaurant. Now: ${now}.`, lowAlertNeedsLink:'Link it to a stock item first.',
-    lowAlertSaved:'Low stock alert saved', lowAlertOff:'Low stock alert off',
-    lowAlertNotReady:'Low stock alerts need the latest update on the server first.', lowAlertInvalid:'Type a number, 0 or more.',
+    lowAlertLabel:'Low stock alert',
+    lowAlertNeedsLink:'Link it to a stock item first.',
     stockLinkWhySize:'Same size', stockLinkWhySupplier:'From this supplier', stockLinkWhyUnit:'Same unit', stockLinkWarnSize:'Different size', stockLinkWarnName:'Name does not match', stockLinkWarnTaken:n=>'Already linked to '+n, stockLinkAnyway:'This stock item’s name does not match this item. Link it anyway?', stockLinkAnywayOk:'Link anyway', stockLinkSure:n=>'Link '+n+' sure matches', stockLinkSureAsk:n=>'Link '+n+' items to their best match? You can undo each one here.', stockLinkSearchShort:'Search', stockLinkDoubt:'This link may be wrong', stockLinkCloser:n=>'Closer match: '+n, stockLinkKeep:'Keep', stockLinkKept:'Kept as it is', stockLinkNowShort:n=>'Linked to '+n, stockLinkCheckTitle:n=>'Check these links ('+n+')', stockLinkTodoTitle:n=>'Not linked yet ('+n+')', stockLinkSuggested:'Suggested', stockLinkDo:'Link', stockLinkMany:'Link stock items', stockLinkManyHint:'Tap a match to link it, or search for another. Links that may be wrong come first.', stockLinkAllDone:'Every item is linked.', stockLinkNoSuggestShort:'No matching stock item', stockLinkShowMore:n=>'Show '+n+' more', cmLinkStock:'Link to stock item', cmChangeStock:'Change stock link', cmCopyName:'Copy name', cmCopied:'Copied',
     stockLinkRemoveOne:n=>'Remove '+n, stockLinkTotal:'Together:', stockLinkLabelMany:'Stock items', stockLinkAlsoMatches:'Also matches', stockLinkAll:n=>'Link all '+n, stockLinkAddAnother:'Add another', stockLinkRemoveAll:'Remove all', stockLinkDone:'Done', stockPartsTitle:'Linked stock items', stockPartNone:'None',
     rrCreatedBy:'Created by',
@@ -597,9 +595,9 @@ const T = {
     ricoCmpEarlier:'پێشتر',
     ricoCmpLater:'دواتر',
     offlineShowing:x=>'ئۆفلاینیت، ئەو زانیارییانە پیشان دەدرێن کە لە '+x+' پاشەکەوت کران.', offlineNoCopy:'ئۆفلاینیت. ئەم مۆبایلە هێشتا ئەم پەڕەیەی پاشەکەوت نەکردووە.', offlineWaiting:n=>n+' گۆڕانکاری کە هێڵ هاتەوە دەنێردرێت.', offlineWillSend:'کە هێڵ هاتەوە دەنێردرێت', offlineSent:'ئەو گۆڕانکارییانەی بە ئۆفلاین کردبووت نێردران.', offlineNeedsNet:'ئەمە ئینتەرنێتی پێویستە. کە هێڵ هاتەوە دووبارە هەوڵ بدەرەوە.', offlineRicoNet:'ریکۆ ئینتەرنێتی پێویستە. گفتوگۆکانت وەک ئەوەی ئەم مۆبایلە پاشەکەوتی کردوون پیشان دەدرێن.', offlineRicoShort:'ریکۆ ئینتەرنێتی پێویستە', offlineSignIn:'چوونەژوورەوە ئینتەرنێتی پێویستە.', chgFailedTitle:'نەنێردرا', chgConflict:'لە کاتی ئۆفلاینبوونتدا لە مۆبایلێکی ترەوە گۆڕدرا. کۆپییەکەی تۆ لەسەر ئەم مۆبایلە ماوەتەوە.', chgError:'سێرڤەرەکە وەریینەگرت. کۆپییەکەی تۆ لەسەر ئەم مۆبایلە ماوەتەوە.', chgSendMine:'هەر هی من بنێرە', chgTryAgain:'دووبارە هەوڵ بدەرەوە', chgDiscard:'هی من لابدە', chgFailedToast:n=>n+' گۆڕانکاری نەنێردرا. لەسەر ئەم مۆبایلە ماوەتەوە.',
-    seeThrough:'هەمیشە شەفاف', seeThroughHint:'پەنجەرەکە باکگراوندی ماکەکەت بە لێڵی لە پشت پەڕە و لیستی لاتەنیشت پیشان دەدات. کوژاوە: تەنها کاتێک ئەپەکە دەکرێتەوە.',
+    seeThrough:'هەمیشە شەفاف', seeThroughHint:'پەنجەرەکە باکگراوندی ماکەکەت لە پشت پەڕە و لیستی لاتەنیشت پیشان دەدات. کوژاوە: تەنها کاتێک ئەپەکە دەکرێتەوە.',
     ricoCopyReply:'لەبەرگرتنەوەی وەڵام', ricoReplyCopied:'وەڵام لەبەرگیرایەوە', ricoReplyCopyFailed:'وەڵام لەبەرنەگیرایەوە',
-    alertOnShort:'ئاگادارکردنەوە هەیە', alertOffShort:'ئاگادارکردنەوە نییە', filterWithAlert:'ئاگادارکردنەوەی هەیە', filterNoAlert:'ئاگادارکردنەوەی نییە',
+    alertOnShort:'دانراوە', alertOffShort:'دانەنراوە', filterWithAlert:'ئاستی هەیە', filterNoAlert:'بێ ئاست',
     tfAutoChanged:'«بێ پرسیارکردنەوە بیگوازەوە» لە ئامێرێکی تر گۆڕدرا. دوگمەکە بپشکنە و دووبارە بینێرە.', rrChangedReload:'لەم ماوەیەدا گۆڕدرا. دوایین وێنە بپشکنە و دووبارە هەوڵ بدەوە.',
     schedPauseCard:"ڕاگرتنی کاری خشتەکراو", schedResumeCard:"دەستپێکردنەوەی کاری خشتەکراو", schedGone:"ئەم کارە سڕاوەتەوە.",
     schedDay:"بەروار",
@@ -683,10 +681,8 @@ const T = {
     stockLinkSearch:'گەڕان لە کاڵاکانی کۆگا', stockLinkNoStock:'ریکۆ هێشتا کۆگای لە ریکۆتا ڕێستۆرانت نەخوێندووەتەوە.', stockLinkNoMatch:'ناوەکە لەگەڵ ئەم کاڵایە یەک ناگرێتەوە',
     stockLinkNoSuggest:'هیچ کاڵایەکی کۆگا لەگەڵ ئەم ناوە یەک ناگرێتەوە. بنووسە بۆ گەڕان.', stockLinkSaved:'بەسترایەوە', stockLinkRemoved:'بەستنەوە لابرا',
     stockLowTag:'· کەمە', stockLowHint:'بە ڕێژەی ئاسایی کەمتر لە 3 ڕۆژ ماوە',
-    lowAlertLabel:'ئاگادارکردنەوەی کەمبوونی کاڵا', lowAlertOn:'ئاگاداری ڕۆژ و یونس بکەرەوە کاتێک کەم دەبێتەوە', lowAlertAt:'یەکسان یان کەمتر لە',
-    lowAlertHint:(u, now)=>`بە ${u} دەژمێردرێت، شێوازی ژماردنی لە ریکۆتا ڕێستۆرانت. ئێستا: ${now}.`, lowAlertNeedsLink:'سەرەتا بیبەستەوە بە کاڵایەکی کۆگا.',
-    lowAlertSaved:'ئاگادارکردنەوەی کەمبوون پاشەکەوت کرا', lowAlertOff:'ئاگادارکردنەوەی کەمبوون کوژایەوە',
-    lowAlertNotReady:'ئاگادارکردنەوەی کەمبوون پێویستی بە دوایین نوێکردنەوەی سێرڤەر هەیە.', lowAlertInvalid:'ژمارەیەک بنووسە، 0 یان زیاتر.',
+    lowAlertLabel:'ئاگادارکردنەوەی کەمبوونی کاڵا',
+    lowAlertNeedsLink:'سەرەتا بیبەستەوە بە کاڵایەکی کۆگا.',
     stockLinkWhySize:'هەمان قەبارە', stockLinkWhySupplier:'لەم دابینکەرەوە', stockLinkWhyUnit:'هەمان یەکە', stockLinkWarnSize:'قەبارەی جیاواز', stockLinkWarnName:'ناوەکە یەک ناگرێتەوە', stockLinkWarnTaken:n=>'پێشتر بەستراوەتەوە بە '+n, stockLinkAnyway:'ناوی ئەم کاڵای کۆگایە لەگەڵ ئەم کاڵایە یەک ناگرێتەوە. هەر ببەسترێتەوە؟', stockLinkAnywayOk:'هەر ببەستەوە', stockLinkSure:n=>n+' هاوتای دڵنیا ببەستەوە', stockLinkSureAsk:n=>n+' کاڵا بە باشترین هاوتاکەیان ببەسترێنەوە؟ دەتوانیت لێرە هەر یەکەیان بگەڕێنیتەوە.', stockLinkSearchShort:'گەڕان', stockLinkDoubt:'لەوانەیە ئەم بەستنەوەیە هەڵە بێت', stockLinkCloser:n=>'هاوتایەکی نزیکتر: '+n, stockLinkKeep:'بیهێڵەوە', stockLinkKept:'وەک خۆی هێڵرایەوە', stockLinkNowShort:n=>'بەستراوەتەوە بە '+n, stockLinkCheckTitle:n=>'ئەم بەستنەوانە بپشکنە ('+n+')', stockLinkTodoTitle:n=>'هێشتا نەبەستراونەتەوە ('+n+')', stockLinkSuggested:'پێشنیارکراو', stockLinkDo:'ببەستەوە', stockLinkMany:'بەستنەوەی کاڵاکانی کۆگا', stockLinkManyHint:'دەست لە هاوتایەک بدە بۆ بەستنەوە، یان بگەڕێ بۆ یەکێکی تر. ئەو بەستنەوانەی لەوانەیە هەڵە بن یەکەم دێن.', stockLinkAllDone:'هەموو کاڵاکان بەستراونەتەوە.', stockLinkNoSuggestShort:'هیچ کاڵایەکی کۆگا یەک ناگرێتەوە', stockLinkShowMore:n=>n+'ی تر پیشان بدە', cmLinkStock:'بەستنەوە بە کاڵای کۆگا', cmChangeStock:'گۆڕینی بەستنەوەی کۆگا', cmCopyName:'کۆپیکردنی ناو', cmCopied:'کۆپی کرا',
     stockLinkRemoveOne:n=>n+' لابە', stockLinkTotal:'پێکەوە:', stockLinkLabelMany:'کاڵاکانی کۆگا', stockLinkAlsoMatches:'ئەمانەش دەگونجێن', stockLinkAll:n=>'بەستنەوەی هەموو '+n, stockLinkAddAnother:'یەکێکی تر زیاد بکە', stockLinkRemoveAll:'لابردنی هەموو', stockLinkDone:'تەواو', stockPartsTitle:'کاڵا بەستراوەکانی کۆگا', stockPartNone:'نییە',
     rrWarnPressed:"ریکۆ پێشتر Save ی بۆ ئەم وەسڵە (یان یەکێک بە هەمان ژمارەی پسوولە) لە ریکۆتا ڕێستۆرانت داگرتووە. سەرەتا Invoices لەوێ بپشکنە: تەنها ئەگەر لەوێ نەبوو بینێرە.",
@@ -1508,9 +1504,9 @@ const T = {
     ricoCmpEarlier:'الأقدم',
     ricoCmpLater:'الأحدث',
     offlineShowing:x=>'غير متصل، تُعرض البيانات المحفوظة في '+x+'.', offlineNoCopy:'غير متصل. لم يحفظ هذا الهاتف هذه الصفحة بعد.', offlineWaiting:n=>n===1?'تغيير واحد سيُرسل عند عودة الاتصال.':n+' تغييرات ستُرسل عند عودة الاتصال.', offlineWillSend:'سيُرسل عند عودة الاتصال', offlineSent:'أُرسلت التغييرات التي أجريتها دون اتصال.', offlineNeedsNet:'هذا يحتاج إلى الإنترنت. حاول مرة أخرى عند عودة الاتصال.', offlineRicoNet:'ريكو يحتاج إلى الإنترنت. تظهر محادثاتك كما حفظها هذا الهاتف.', offlineRicoShort:'ريكو يحتاج إلى الإنترنت', offlineSignIn:'تسجيل الدخول يحتاج إلى الإنترنت.', chgFailedTitle:'لم يُرسل', chgConflict:'تغيّر من هاتف آخر أثناء انقطاع الاتصال. نسختك محفوظة على هذا الهاتف.', chgError:'لم يقبله الخادم. نسختك محفوظة على هذا الهاتف.', chgSendMine:'أرسل نسختي على أي حال', chgTryAgain:'حاول مرة أخرى', chgDiscard:'تجاهل نسختي', chgFailedToast:n=>n===1?'لم يُرسل تغيير واحد. هو محفوظ على هذا الهاتف.':n+' تغييرات لم تُرسل. هي محفوظة على هذا الهاتف.',
-    seeThrough:'شفاف دائمًا', seeThroughHint:'تُظهر النافذة خلفية سطح المكتب ضبابية خلف الصفحة والشريط الجانبي. عند الإيقاف: فقط أثناء فتح التطبيق.',
+    seeThrough:'شفاف دائمًا', seeThroughHint:'تُظهر النافذة خلفية سطح المكتب خلف الصفحة والشريط الجانبي. عند الإيقاف: فقط أثناء فتح التطبيق.',
     ricoCopyReply:'نسخ الرد', ricoReplyCopied:'تم نسخ الرد', ricoReplyCopyFailed:'تعذر نسخ الرد',
-    alertOnShort:'التنبيه مفعّل', alertOffShort:'بلا تنبيه', filterWithAlert:'مع تنبيه', filterNoAlert:'بلا تنبيه',
+    alertOnShort:'محدد', alertOffShort:'غير محدد', filterWithAlert:'لها مستوى', filterNoAlert:'بلا مستوى',
     tfAutoChanged:'تم تغيير «النقل دون السؤال مجددا» من جهاز آخر. تحقق من الزر وأرسل مرة أخرى.', rrChangedReload:'تغيّر هذا في هذه الأثناء. تحقق من آخر صورة وحاول مرة أخرى.',
     schedPauseCard:"إيقاف المهمة المجدولة مؤقتًا", schedResumeCard:"استئناف المهمة المجدولة", schedGone:"حُذفت هذه المهمة.",
     schedDay:"التاريخ",
@@ -1550,10 +1546,8 @@ const T = {
     stockLinkSearch:'ابحث في مواد المخزون', stockLinkNoStock:'لم يقرأ ريكو المخزون من ريكوتا ريستورانت بعد.', stockLinkNoMatch:'الاسم لا يطابق هذه المادة',
     stockLinkNoSuggest:'لا توجد مادة مخزون تطابق هذا الاسم. اكتب للبحث.', stockLinkSaved:'تم الربط', stockLinkRemoved:'أُلغي الربط',
     stockLowTag:'· قليل', stockLowHint:'أقل من 3 أيام بالوتيرة المعتادة',
-    lowAlertLabel:'تنبيه انخفاض المخزون', lowAlertOn:'نبّه روژ ويونس عندما ينخفض', lowAlertAt:'عند أو أقل من',
-    lowAlertHint:(u, now)=>`يُحسب بـ${u}، وحدة العد في ريكوتا ريستورانت. الآن: ${now}.`, lowAlertNeedsLink:'اربطها بمادة مخزون أولًا.',
-    lowAlertSaved:'تم حفظ تنبيه انخفاض المخزون', lowAlertOff:'تم إيقاف تنبيه انخفاض المخزون',
-    lowAlertNotReady:'تنبيهات انخفاض المخزون تحتاج آخر تحديث على الخادم أولًا.', lowAlertInvalid:'اكتب رقمًا، 0 أو أكثر.',
+    lowAlertLabel:'تنبيه انخفاض المخزون',
+    lowAlertNeedsLink:'اربطها بمادة مخزون أولًا.',
     stockLinkWhySize:'نفس الحجم', stockLinkWhySupplier:'من هذا المورّد', stockLinkWhyUnit:'نفس الوحدة', stockLinkWarnSize:'حجم مختلف', stockLinkWarnName:'الاسم لا يطابق', stockLinkWarnTaken:n=>'مربوطة مسبقًا بـ '+n, stockLinkAnyway:'اسم مادة المخزون هذه لا يطابق هذه المادة. هل تربطها على أي حال؟', stockLinkAnywayOk:'اربطها على أي حال', stockLinkSure:n=>'اربط '+n+' مطابقات مؤكدة', stockLinkSureAsk:n=>'ربط '+n+' مواد بأفضل مطابقة لها؟ يمكنك التراجع عن كل واحدة هنا.', stockLinkSearchShort:'بحث', stockLinkDoubt:'قد يكون هذا الربط خاطئًا', stockLinkCloser:n=>'مطابقة أقرب: '+n, stockLinkKeep:'أبقِه', stockLinkKept:'تُرك كما هو', stockLinkNowShort:n=>'مربوطة بـ '+n, stockLinkCheckTitle:n=>'راجع هذه الروابط ('+n+')', stockLinkTodoTitle:n=>'غير مربوطة بعد ('+n+')', stockLinkSuggested:'مقترحة', stockLinkDo:'اربط', stockLinkMany:'ربط مواد المخزون', stockLinkManyHint:'اضغط على مطابقة لربطها، أو ابحث عن غيرها. الروابط التي قد تكون خاطئة تظهر أولًا.', stockLinkAllDone:'كل المواد مربوطة.', stockLinkNoSuggestShort:'لا توجد مادة مخزون مطابقة', stockLinkShowMore:n=>'اعرض '+n+' أخرى', cmLinkStock:'اربط بمادة المخزون', cmChangeStock:'غيّر ربط المخزون', cmCopyName:'انسخ الاسم', cmCopied:'تم النسخ',
     stockLinkRemoveOne:n=>'إزالة '+n, stockLinkTotal:'معًا:', stockLinkLabelMany:'مواد المخزون', stockLinkAlsoMatches:'تطابق أيضًا', stockLinkAll:n=>'ربط الكل '+n, stockLinkAddAnother:'إضافة أخرى', stockLinkRemoveAll:'إزالة الكل', stockLinkDone:'تم', stockPartsTitle:'مواد المخزون المرتبطة', stockPartNone:'لا يوجد',
     rrCreatedBy:'أنشأه',
@@ -3353,3 +3347,11 @@ Object.assign(T.ar, {acAdd:'إضافة حساب', acAddHint:'أدخل رمز ذ�
 Object.assign(T.en, {sqReady:'Orders ready', sqReadySum:(i, s)=>i + (i === 1 ? ' item for ' : ' items for ') + s + (s === 1 ? ' supplier' : ' suppliers'), sqSend:'Send on WhatsApp', sqPdf:'Send as PDF', sqAgain:'Send again', sqNext:n=>'Show ' + n, secOk:'Verified', secOkHint:'Signing you in'});
 Object.assign(T.ku, {sqReady:'داواکارییەکان ئامادەن', sqReadySum:(i, s)=>i + ' کاڵا بۆ ' + s + ' دابینکەر', sqSend:'بە واتسئاپ بینێرە', sqPdf:'وەک PDF بینێرە', sqAgain:'دووبارە بینێرە', sqNext:n=>n + ' پیشان بدە', secOk:'پشتڕاست کرایەوە', secOkHint:'دەچیتە ژوورەوە'});
 Object.assign(T.ar, {sqReady:'الطلبات جاهزة', sqReadySum:(i, s)=>AR_N(i, 'مادة واحدة', 'مادتان', 'مواد', 'مادة') + ' إلى ' + AR_N(s, 'مورّد واحد', 'مورّدَين', 'مورّدين', 'مورّدًا'), sqSend:'إرسال على واتساب', sqPdf:'إرسال كملف PDF', sqAgain:'إرسال مجددًا', sqNext:n=>'عرض ' + n, secOk:'تم التحقق', secOkHint:'جارٍ تسجيل دخولك'});
+/* Send as PDF, into the supplier's WhatsApp chat (2026-12-24). */
+Object.assign(T.en, {sqPdfPasted:'The PDF is in the chat. Press send in WhatsApp.', sqPdfCopied:'The PDF is copied. Paste it in the chat with ⌘V, then press send.', sqPdfSaved:'The PDF is saved in Downloads. Drag it into the chat, then press send.'});
+Object.assign(T.ku, {sqPdfPasted:'PDFـەکە لە چاتەکەدایە. لە واتسئاپ ناردن دابگرە.', sqPdfCopied:'PDFـەکە کۆپی کرا. بە ⌘V لە چاتەکە دایبنێ، پاشان ناردن دابگرە.', sqPdfSaved:'PDFـەکە لە Downloads پاشەکەوت کرا. ڕایبکێشە ناو چاتەکە، پاشان ناردن دابگرە.'});
+Object.assign(T.ar, {sqPdfPasted:'ملف PDF في المحادثة. اضغط إرسال في واتساب.', sqPdfCopied:'تم نسخ ملف PDF. ألصقه في المحادثة بـ ⌘V ثم اضغط إرسال.', sqPdfSaved:'تم حفظ ملف PDF في Downloads. اسحبه إلى المحادثة ثم اضغط إرسال.'});
+/* Stock: which items an ordering item uses. Settings: the page the app opens on (2026-12-24). */
+Object.assign(T.en, {stockLinked:'Linked to an ordering item', stockLinkedKey:n=>n + (n === 1 ? ' item is' : ' items are') + ' linked to the Order page', stockLinkedTo:'On the Order page as', stockNotLinked:'Not linked', startPage:'First page', startPageHint:'The page Ricotta opens on.', startPageAuto:'Automatic'});
+Object.assign(T.ku, {stockLinked:'بە کاڵایەکی داواکارییەوە بەستراوەتەوە', stockLinkedKey:n=>n + ' کاڵا بە پەڕەی داواکارییەوە بەستراونەتەوە', stockLinkedTo:'لە پەڕەی داواکاری بە ناوی', stockNotLinked:'نەبەستراوەتەوە', startPage:'یەکەم پەڕە', startPageHint:'ئەو پەڕەیەی کە ڕیکۆتا لەسەری دەکرێتەوە.', startPageAuto:'خۆکار'});
+Object.assign(T.ar, {stockLinked:'مرتبط بمادة في الطلب', stockLinkedKey:n=>AR_N(n, 'مادة واحدة مرتبطة', 'مادتان مرتبطتان', 'مواد مرتبطة', 'مادة مرتبطة') + ' بصفحة الطلب', stockLinkedTo:'في صفحة الطلب باسم', stockNotLinked:'غير مرتبط', startPage:'الصفحة الأولى', startPageHint:'الصفحة التي يفتح عليها Ricotta.', startPageAuto:'تلقائي'});
