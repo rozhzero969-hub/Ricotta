@@ -26,7 +26,8 @@ const SETTINGS = [
   {id:'topStreak', group:'top', on:true}, {id:'topFx', group:'top', on:true}, {id:'topRico', group:'top', on:true, role:'assistant'},   // what the top bar shows (hold one there to hide it)
   {id:'motionBg', group:'look', on:true},                                  // the moving light behind the pages (not the streak, order code, sign-in or loading screen)
 ];
-const CHOICES = {darkMode:['auto', 'on', 'off'], ricoStyle:['normal', 'short', 'warm']};
+const CHOICES = {darkMode:['on', 'off', 'auto'], ricoStyle:['normal', 'short', 'warm'],
+  startPage:['auto', 'order', 'history', 'receipts', 'transfers', 'assistant', 'recipes', 'recipeItems', 'stock', 'waste', 'meals', 'manage', 'record', 'admin', 'minibar']};
 const SETTING_GROUPS = ['order', 'sound', 'look', 'top'];
 
 /* Settings icons, like the iPhone's Settings: a white symbol on a coloured rounded square. Drawn on a
@@ -69,6 +70,7 @@ const SETTING_ICONS = {
   macTheme:['#FF9500', SF('<circle cx="12" cy="12" r="8.4"/><circle cx="8.6" cy="10" r="1.3" fill="#fff"/><circle cx="12" cy="7.8" r="1.3" fill="#fff"/><circle cx="15.4" cy="10" r="1.3" fill="#fff"/>')],
   macIcon:['#5856D6', SF('<rect x="4.4" y="4.4" width="15.2" height="15.2" rx="4.4"/><circle cx="15.6" cy="8.4" r="1.4" fill="#fff"/>')],
   seeThrough:['#30B0C7', SF('<rect x="3.4" y="4.4" width="12.6" height="10.6" rx="2.2"/><rect x="8" y="9" width="12.6" height="10.6" rx="2.2" stroke-dasharray="2.2 2"/>')],
+  startPage:['#5856D6', SF('<path d="M4.500 11 12 4.600 19.500 11v7.600a1.400 1.400 0 0 1-1.400 1.400H5.900a1.400 1.400 0 0 1-1.400-1.400Z"/><path d="M9.800 20v-5.600h4.400V20"/>')],
   darkMode:['#007AFF', SF('<circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4Z" fill="#fff" stroke="none"/>')],
   tables:['#32ADE6', SF('<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="2.4"/><path d="M3.6 9.8h16.8M3.6 14.6h16.8M9.4 9.8v9.4M14.6 9.8v9.4"/>')],
   kitchenMode:['#5E5CE6', SF('<path d="M3.4 18.6 8.3 5.6h1.4l4.9 13M5.3 14h7.4"/><path d="M15.6 18.6l2.5-6.5h.8l2.5 6.5M16.6 16.2h3.8" stroke-width="1.7"/>')],
@@ -156,6 +158,7 @@ function applyFeatures(){
 /* The streak, the order code, the sign-in and the loading screen always move (Rozh, 2026-12-24), unless the phone's own
    Reduce Motion is on. The moving light behind the pages also has its switch in Settings. */
 const canMove = ()=>!reducedMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lightLook = ()=>!document.documentElement.classList.contains('dark');
 const motionOn = ()=>canMove() && featureOn('motionBg');
 function renderFeatureSettings(){
   // Ahmad (the recipe book) sees only the settings that apply to him: ordering, stock, Rico and
@@ -166,7 +169,7 @@ function renderFeatureSettings(){
     // The chat Rico's settings are in his own tab (the sliders button); Rico the helper has his own section.
     const rows = SETTINGS.filter(f=>f.group === group && (!f.role || canOpen(f.role) || state.account === 'ahmad') && (!f.rozha || isRozha()) && !hidden(f)).map(row).join('');
     if(!rows && group !== 'look') return '';
-    return `<div class="section-title">${esc(t('settingsGroup_' + group))}</div><div class="form-card">${group === 'look' ? renderAppearanceRow() : ''}${rows}${group === 'look' ? renderSideGlassRow() : ''}</div>`;
+    return `<div class="section-title">${esc(t('settingsGroup_' + group))}</div><div class="form-card">${group === 'look' ? renderAppearanceRow() + renderFirstPageRow() : ''}${rows}${group === 'look' ? renderSideGlassRow() : ''}</div>`;
   }).join('');
 }
 /* Only where the glass can be seen: a computer, with moving backgrounds on. */

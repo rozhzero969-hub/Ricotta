@@ -609,6 +609,10 @@ const navScreens = ()=> (state.account === 'ahmad' ? [...AHMAD_FIRST,...NAV_SCRE
 // The recipe book's screens (one recipe book, two tabs).
 const recipeView = v=>v === 'recipes' || v === 'recipeItems';
 const tabsFor = ()=>{ const l = navScreens().filter(v=>v !== 'assistant'); return l.length ? l.slice(0, 4) : ['order']; };
+/* The page the app opens on (Settings, Rozh 2026-12-24). This device remembers it, so it is right from the first
+   picture; the account's own settings confirm it, unless the person has already gone somewhere. */
+let firstPageDue = false;
+function openFirstPage(view){ if(typeof view === 'string' && view !== 'auto' && navScreens().includes(view)) state.view = view; }
 /* Who is signed in (from the sign-in answer, the saved session or bootstrap). */
 function applyAccount(a){
   const previousAccount=state.account;
@@ -616,10 +620,12 @@ function applyAccount(a){
   // Food or Expenses stays as this person left it until they switch it (Rozh, 2026-12-22).
   if(state.account && previousAccount !== state.account){ state.orderKind = lget('orderKind:' + state.account) === 'expense' ? 'expense' : 'food'; state.orderTab = 'all'; }
   if(state.account === 'ahmad' && previousAccount !== 'ahmad')state.view='recipes';
+  if(state.account && previousAccount !== state.account) firstPageDue = true;
   state.name = a.name || ({rozha:'Rozh', yunis:'Yunis', ahmad:'Ahmad'})[state.account] || '';
   const views = Array.isArray(a.views) && a.views.length ? a.views : (ACCOUNT_VIEWS[state.account] || []);
   // Items comes with Recipes, and Ahmad has his minibar Stock tab: both are screens of this app only.
   state.views = state.account ? [...new Set([...views, ...(views.includes('recipes') ? ['recipeItems'] : []), ...(state.account === 'ahmad' ? ['minibar'] : []), 'settings'])] : [];
+  if(firstPageDue) openFirstPage(lget('firstPage:' + state.account));
   if(state.account && pendingMacWidget && pendingMacWidget !== 'report'){
     if(state.views.includes(pendingMacWidget)) state.view = pendingMacWidget;
     pendingMacWidget = null;
@@ -678,6 +684,7 @@ function applyData(d){
   state.devices = d.devices || [];
   state.activity = d.activity || [];
   state.settings = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  if(state.account){ lset('firstPage:' + state.account, choice('startPage')); if(firstPageDue){ firstPageDue = false; openFirstPage(choice('startPage')); } }
   offlineOverlayData();   // changes made offline and not sent yet stay on the screen
   if(d.streak) streakArrived(d.streak);
   state.pins = Array.isArray(d.pins) ? d.pins : [];
@@ -1225,6 +1232,7 @@ function render(){
   paintToTop();
   paintStreakChip(false);
   syncInstallPrompt();
+  if(sameView) glide?.shape?.again();   // drawn again on its way in: the new rows carry on where the old ones were
 }
 
 /* Rico in the top bar: a green pill with his sparkle and his name, that opens his screen. A red dot
@@ -1928,7 +1936,7 @@ function endGlide(){
   if(!glide) return;
   glide.anims.forEach(a=>a.cancel());
   glide.ghost?.remove();
-  glide.content.classList.remove('gliding', 'carding');
+  glide.content.classList.remove('gliding', 'carding', 'shaping');
   glide.content.querySelectorAll('.cv-far').forEach(el=>el.classList.remove('cv-far'));
   glide = null;
 }
@@ -2058,7 +2066,9 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
     document.documentElement.classList.remove('ask-session'); rico.askFrom = null; render(); return;
   }
   if(!view || view === state.view || !canOpen(view)){ peek?.layer.remove(); return; }
+  firstPageDue = false;
   if(view !== 'admin') state.adminPage = null;
+  const shape = !fromOffset && !peek && !fromAsk ? pageShape.on(view) : 0, midway = shape && glide?.shape ? pageShape.now(glide.anims) : null;
   endGlide();
   const dir = (Math.sign(viewIndex(view) - viewIndex(state.view)) || 1) * (isRtl() ? -1 : 1);
   const old = document.querySelector('.content');
@@ -2096,8 +2106,15 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(view === 'admin') refreshDevices();
   if(!keepLens) placeNavIndicator();
   const content = document.querySelector('.content');
-  if(!fromAsk && !remembered && content) listsComeIn(content);
+  if(!fromAsk && !remembered && content && !shape) listsComeIn(content);
   if(!frames || !content){ ghost?.layer.remove(); if(content) restPage(content); if(growAfter) quietBar(); return; }
+  if(shape){
+    restPage(content);
+    content.classList.add('gliding', 'shaping'); ghost?.layer.classList.add('shaping');
+    const g = pageShape.go(content, ghost?.copy, shape, midway), mine = glide = {anims:g.anims, ghost:ghost?.layer, content, shape:g};
+    setTimeout(()=>{ if(glide === mine) endGlide(); if(growAfter && state.view === view) quietBar(); }, g.end + 20);
+    return;
+  }
   // After a swipe the pages carry on from where the finger left them, at its speed.
   const opts = slide ? {duration:Math.max(16, frames.ms), easing:'linear'} : {duration:160, easing:PAGE_EASE};
   restPage(content);
@@ -2719,18 +2736,33 @@ function actionMeta(parts, account){
 }
 /* Two display choices for the Order screen, kept per device (both start off). */
 const prefOn = key => featureOn(key);
-/* Light or dark: 'off' (light), 'on' (dark) or 'auto' (follows the phone, the default), kept per device. */
-const darkMode = () => choice('darkMode');
+/* Light or dark: 'on' (dark, the default), 'off' (light) or 'auto' (follows the phone), kept per account. Signed
+   out, the look this device had last (the same one boot.js starts in). */
+let lookAtStart = lget('look');
+const darkMode = () => state.account ? choice('darkMode') : CHOICES.darkMode.includes(lookAtStart) ? lookAtStart : 'on';
 const DARK_QUERY = matchMedia('(prefers-color-scheme: dark)');
 function applyPrefs(){
-  applyFeatures();
   const m = darkMode();
   document.documentElement.classList.toggle('dark', m === 'on' || (m === 'auto' && DARK_QUERY.matches));
+  applyFeatures();   // after the look: the light behind the pages takes its colours from it
   // Kept on this device too, so the next start paints in the chosen look before the account's settings load (boot.js).
-  if(state.account && lookAtStart !== m){ lookAtStart = m; lset('lookAtStart', m); }
+  if(state.account && lookAtStart !== m){ lookAtStart = m; lset('look', m); }
 }
-let lookAtStart = lget('lookAtStart');
-DARK_QUERY.addEventListener?.('change', ()=>{ if(darkMode() === 'auto'){ applyPrefs(); syncAppearance(); } });
+DARK_QUERY.addEventListener?.('change', ()=>{ if(darkMode() === 'auto') changeLook(()=>{ applyPrefs(); syncAppearance(); }); });
+/* Light to dark and back (Rozh, 2026-12-24: smooth). Changed in place, every button and row faded at its own speed and
+   the whole page was painted again for each step. Now the new look is drawn once and the old one fades off it as one
+   picture, which the graphics chip does alone. */
+let lookChange = null;
+function changeLook(change){
+  const html = document.documentElement;
+  const now = ()=>{ html.classList.add('look-now'); change(); void html.offsetWidth; };
+  const after = ()=>requestAnimationFrame(()=>requestAnimationFrame(()=>html.classList.remove('look-now')));
+  if(!document.startViewTransition || document.hidden || !canMove()){ now(); after(); return; }
+  lookChange?.skipTransition();
+  html.classList.add('look-fade');
+  const v = lookChange = document.startViewTransition(now), end = ()=>{ if(lookChange === v){ lookChange = null; html.classList.remove('look-fade'); after(); } };
+  v.ready.catch(()=>{}); v.finished.then(end, end);
+}
 /* What each item was last ordered at (newest order that had it), for "Show last quantity". */
 let lastQtyCache = {key:'', map:{}};
 function lastQtyMap(){
@@ -3423,14 +3455,8 @@ function stockHtml(st){
   const amounts = kinds.map(k=>`<bdi dir="${isRtl() ? 'rtl' : 'ltr'}">${esc(stockQty(k.qty))} ${esc(k.unit)}</bdi>`).join(' + ');
   return esc(t('stockLineMain')('\u2063')).replace('\u2063', amounts);
 }
-/* Low stock alert (Manage): the item is at or below its own level, counted in its stock item's counting
-   format (4 cartons, 4 pieces, 4 kilos). The server alerts Rozh and Yunis once; the Order screen shows
-   the item yellow for as long as it stays that low. */
-function itemLowAlert(i){
-  if(i.level) return !!i.level.low;
-  const st = i.stockItem && i.stock, n = i.lowAlert;
-  return n !== null && n !== undefined && !!st && !st.missing && !!st.count && Number(st.count.qty) <= Number(n) + 1e-9;
-}
+/* Below its order level (Manage, Levels): the Order screen shows the item yellow for as long as it is. */
+const itemLowAlert = i=>!!i.level?.low;
 // Stock read more than 30 minutes ago: the numbers may be behind what is really on the shelf.
 /* When the stock was really last read: the list's own time, or a later read that found nothing changed
    (state.stockCheckedAt, which comes with the dollar rate every 2 minutes). */
@@ -3820,7 +3846,7 @@ function startStepHold(btn, e){
   btn.classList.add('holding');
   const tick = ()=>{
     if(!stepHold || stepHold.btn !== btn || btn.disabled || !btn.isConnected){ stopStepHold(); return; }
-    stepQty(btn); stepHold.n++;
+    stepHold.run = true; stepQty(btn); stepHold.n++;
     stepHold.timer = setTimeout(tick, Math.max(45, 150 - stepHold.n*9));
   };
   stepHold.timer = setTimeout(tick, 420);
@@ -3949,8 +3975,8 @@ function placeStockParts(layer, item){
 }
 /* The item's stock link on its own, from the item menu: suggestions first, search for anything else. */
 function openStockLinkSheet(id){
-  const {el} = openKitchenSheet('stock-link-sheet', `<div class="sel-title" dir="auto">${esc(state.items.find(i=>i.id === id)?.name || '')}</div><div class="field stock-link" id="ctxStock"></div><div class="field low-alert" id="ctxLow"></div>`, t('cmLinkStock'));
-  mountStockLink(el.querySelector('#ctxStock'), id, {onSaved:mountLowAlert(el.querySelector('#ctxLow'), id, {auto:true})});
+  const {el} = openKitchenSheet('stock-link-sheet', `<div class="sel-title" dir="auto">${esc(state.items.find(i=>i.id === id)?.name || '')}</div><div class="field stock-link" id="ctxStock"></div>`, t('cmLinkStock'));
+  mountStockLink(el.querySelector('#ctxStock'), id);
 }
 async function copyItemName(name){
   try{ await navigator.clipboard.writeText(name); toast(t('cmCopied')); }
@@ -4050,13 +4076,17 @@ function buildMessage(entry){
    written the local way (0750 123 4567 or 750 123 4567) get +964; a number
    that is already international (+964…, 00964…, or another country) is kept.
    Digits typed on a Kurdish or Arabic keyboard (٠٧٥٠…, ۰۷۵۰…) count as 0750…. */
-function waLink(phone, text){
+function waNumber(phone){
   const raw = String(phone || '').trim().replace(/[٠-٩]/g, d=>d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d=>d.charCodeAt(0) - 0x6F0);
   let p = raw.replace(/[^0-9]/g,'');
   if(p.startsWith('00')) p = p.slice(2);
   else if(raw.startsWith('+') || p.startsWith('964')){ /* already international */ }
   else if(p.startsWith('0')) p = '964' + p.slice(1);
   else p = '964' + p;
+  return p;
+}
+function waLink(phone, text){
+  const p = waNumber(phone);
   // Phones open the WhatsApp app itself (wa.me first shows a "Continue to chat" web page);
   // a computer keeps the web link, since the WhatsApp app may not be installed there.
   return waOpensApp() ? `whatsapp://send?phone=${p}&text=${encodeURIComponent(text)}` : `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
@@ -4064,6 +4094,8 @@ function waLink(phone, text){
 function waOpensApp(){ return isIOS() || /Android/i.test(navigator.userAgent); }
 /* WhatsApp's mark: a phone inside a round chat bubble with its tail at the bottom left (Rozh, 2026-12-18). */
 const ICON_WHATSAPP = `<svg class="wa-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 20.7l1.35-4.55A8.75 8.75 0 1 1 8.05 19.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path fill="currentColor" d="M9.15 7.2c.34-.13.72.02.86.35l.86 2.02c.13.3.06.64-.18.86l-.66.62c.64 1.28 1.66 2.3 2.94 2.94l.62-.66c.22-.24.56-.31.86-.18l2.02.86c.33.14.48.52.35.86-.38 1.05-1.38 1.72-2.48 1.58-3.5-.42-6.28-3.2-6.7-6.7-.14-1.1.53-2.1 1.51-2.55z"/></svg>`;
+/* A PDF: a sheet with its corner folded and the red label. */
+const ICON_PDF = `<svg class="pdf-mark" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 1.8h7.6L20 7.7v12.6a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V3.8a2 2 0 0 1 2-2Z" fill="#fff" stroke="#C9CDD2" stroke-width=".8"/><path d="M14.1 1.8 20 7.7h-3.9a2 2 0 0 1-2-2Z" fill="#D5D9DE"/><rect x="1.8" y="11" width="17" height="8" rx="1.7" fill="#E5252A"/><path d="M4.6 17.1v-4.2h1.5a1.35 1.35 0 0 1 0 2.7H4.6M9 12.9v4.2h1a2.1 2.1 0 0 0 0-4.2ZM16.6 12.9h-2.4v4.2M14.2 15.1h2" fill="none" stroke="#fff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_CHAT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.5A8.4 8.4 0 1 1 21 11.5Z"/></svg>`;
 const ICON_BACK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
 /* Send to suppliers, one at a time (Rozh's pick, 2026-12-24): the supplier to send now fills the page, the others
@@ -4087,8 +4119,8 @@ function renderQueue(){
       <h2 class="queue-name" dir="auto">${esc(name)}</h2>
       <ul class="queue-items">${sortedSupplierItems(e.items).map(i=>`<li><span dir="auto">${esc(i.name)}</span><b><bdi>${i.qty} ${esc(unitLabel(i.unit))}</bdi></b></li>`).join('')}</ul>
       ${phone ? '' : `<p class="queue-note">${esc(!sup ? t('noSupplier') : t('noPhoneOnFile'))} · ${esc(t('markSentHint'))}</p>`}
-      ${phone ? link(e, front, 'btn btn-primary queue-go', `${ICON_CHAT}<span>${esc(t('sqSend'))}</span>`) : `<button type="button" class="btn btn-primary queue-go" data-marksent="${front}">${ICON_CHECK}<span>${esc(t('markSent'))}</span></button>`}
-      <button type="button" class="queue-pdf" data-pdf="${front}">${esc(t('sqPdf'))}</button>
+      ${phone ? link(e, front, 'btn queue-wa', `${ICON_WHATSAPP}<span>${esc(t('sqSend'))}</span>`) : `<button type="button" class="btn btn-primary queue-go" data-marksent="${front}">${ICON_CHECK}<span>${esc(t('markSent'))}</span></button>`}
+      <button type="button" class="btn queue-pdf" data-pdf="${front}">${ICON_PDF}<span>${esc(t('sqPdf'))}</span></button>
     </article>`;
   }
   const rest = q.map((e, i)=>({e, i})), wait = rest.filter(x=>!x.e.sent && x.i !== front), sent = rest.filter(x=>x.e.sent);
@@ -4136,12 +4168,19 @@ function attachQueueEvents(){
   if(retry) retry.onclick = ()=>withBusy(retry, ()=>maybeFinishQueue());
   const back = document.getElementById('queueBackBtn');
   if(back) back.onclick = ()=>goView('order');
-  // The order sheet is a PDF handed to the share sheet (WhatsApp, Files, Print), so nothing opens in a
-  // window without a way back.
+  // The order as a PDF, into the supplier's chat (exports.js sendOrderPdf).
   document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>withBusy(b, async()=>{
     const entry = state.queue?.[parseInt(b.dataset.pdf)]; const supplier = state.suppliers.find(s=>s.id===entry?.supplierId);
     if(!entry) return;
-    try{ await orderSheetPdf(entry, supplier); }
+    const queue = state.queue;
+    try{
+      const how = await sendOrderPdf(entry, supplier);
+      if(!how || entry.sent || !supplier?.phone) return;
+      // Handed to WhatsApp: it counts as sent, like the message.
+      entry.sent = true; queue.at = Date.now(); persistQueue();
+      if(queue.every(e=>e.sent)){ if(state.view === 'queue') render(); maybeFinishQueue(true); }
+      else backFromWhatsApp({focus:!waOpensApp()}).then(()=>{ if(state.queue === queue) queueAdvance(b.dataset.pdf); });
+    }
     catch(e){ console.error('Order sheet failed', e); await showAlert(esc(t('exportFailed'))); }
   }));
   // The link opens WhatsApp by itself. The supplier is marked sent (and saved on this phone) right away, since
@@ -4934,7 +4973,6 @@ function openItemModal(id, opts = {}){
   const banner = existing
     ? editingBanner(existing.name, `${unitLabel(existing.unit)} \u00b7 ${existing.supplierId ? supplierName(existing.supplierId) : t('noSupplier')}`)
     : '';
-  let lowCommit = null;   // the low stock alert's commit(), set when the form opens (existing items only)
   showFormModal({
     title: existing ? t('editItem') : t(startKind === 'expense' ? 'addExpenseItem' : 'addItem'),
     banner,
@@ -4949,12 +4987,12 @@ function openItemModal(id, opts = {}){
         <div class="field-hint warn" id="mfKindNone" ${noneSell(startKind) ? '' : 'hidden'}>${esc(t('noSupplierForKind'))}</div>
       </div>
       <label class="check-row"><input type="checkbox" id="mfAvailable" ${existing?.available===false?'':'checked'}>${esc(t('availableToOrder'))}</label><div class="field"><label for="mfAliases">${esc(t('searchAliases'))}</label><input id="mfAliases" data-clear="1" value="${esc((existing?.aliases||[]).join(', '))}" maxlength="1440" dir="auto"><small class="field-hint">${esc(t('aliasesHint'))}</small></div><div class="field"><label for="mfNote">${esc(t('itemNoteLabel'))}</label><input id="mfNote" data-clear="1" maxlength="120" autocomplete="off" dir="auto" value="${esc(existing?.note||'')}"><div class="field-hint">${esc(t('itemNoteHint'))}</div></div>
-      ${existing ? `<div class="field stock-link" id="mfStock"></div><div class="field low-alert" id="mfLow"></div>` : `<div class="field"><label>${esc(t('stockLinkLabel'))}</label><div class="field-hint">${esc(t('stockLinkAfterSave'))}</div></div>`}
+      ${existing ? `<div class="field stock-link" id="mfStock"></div>` : `<div class="field"><label>${esc(t('stockLinkLabel'))}</label><div class="field-hint">${esc(t('stockLinkAfterSave'))}</div></div>`}
       `,
     okLabel: t('save'),
     againLabel: existing ? null : t('saveAndAddAnother'),
     onOpen: (box)=>{
-      if(existing){ const low = mountLowAlert(box.querySelector('#mfLow'), existing.id); lowCommit = low.commit; mountStockLink(box.querySelector('#mfStock'), existing.id, {onSaved:low}); }
+      if(existing)mountStockLink(box.querySelector('#mfStock'), existing.id);
       const sel = box.querySelector('#mfSupplier');
       const hint = box.querySelector('#mfSupHint');
       if(sel && hint) sel.onchange = ()=>{
@@ -4981,8 +5019,6 @@ function openItemModal(id, opts = {}){
       if(!name) return {error: t('nameRequired')};
       if(!unit) return {error: t('chooseUnit')};
       if(!supplierId && (!existing || existing.supplierId)) return {error: t('supplierRequired')};
-      // The low stock alert level goes with the form's Save (there is no separate Save for it).
-      if(lowCommit && !(await lowCommit())) return {error: t('lowAlertInvalid')};
       const newSupName = supplierId ? (state.suppliers.find(s=>s.id===supplierId)?.name || '') : '';
       const editing = existing;
       if(editing){
@@ -5212,81 +5248,6 @@ function mountStockLink(box, itemId, opts = {}){
   };
   paint();   // suggestions need the list of stock items: paint() reads it once when needed
   if(open) box.querySelector('#mfStockSearch')?.focus();
-}
-/* The low stock alert of one item: on or off, and the level, in its stock item's counting format (the
-   unit Ricotta Restaurant counts it in: cartons, pieces, kilos). The switch saves at once; the level is
-   saved by the form's own Save (commit()), or, where there is no form Save (the stock link sheet), when
-   the box is left or Enter is pressed. Returns a function that paints it again (after the stock link
-   changed), with .commit() on it. */
-function mountLowAlert(box, itemId, {auto = false} = {}){
-  if(!box) return ()=>{};
-  let on = null;   // switched on, level not saved yet
-  const item = ()=>state.items.find(x=>x.id === itemId);
-  const paint = ()=>{
-    const i = item(); if(!i || !box.isConnected){ return; }
-    // With an order level, that is the one warning this item has.
-    if(i.level){ box.innerHTML = `<label>${esc(t('levels'))}</label><div class="field-hint" dir="auto">${esc(t('levelsSays')(stockQty(i.level.warn), stockQty(i.level.keep), unitLabel(i.level.unitId)))}</div>`; return; }
-    const st = i.stockItem && i.stock && !i.stock.missing ? i.stock : null, unit = st?.count?.unit || '';
-    if(!i.stockItem){ box.innerHTML = `<label>${esc(t('lowAlertLabel'))}</label><div class="field-hint">${esc(t('lowAlertNeedsLink'))}</div>`; return; }
-    const isOn = on ?? (i.lowAlert !== null && i.lowAlert !== undefined);
-    const now = st?.count ? `${stockQty(st.count.qty)} ${unit}`.trim() : '';
-    box.innerHTML = `<label>${esc(t('lowAlertLabel'))}</label>
-      <label class="check-row low-alert-on"><input type="checkbox" data-low-on ${isOn ? 'checked' : ''}><span>${esc(t('lowAlertOn'))}</span></label>
-      ${isOn ? `<div class="low-alert-level"><label for="lowLevel${esc(i.id)}">${esc(t('lowAlertAt'))}</label><input id="lowLevel${esc(i.id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="4" value="${esc(numShow(i.lowAlert))}" data-num="amount" data-low-level><b dir="auto">${esc(unit)}</b></div>
-      ${now ? `<div class="field-hint" dir="auto">${esc(t('lowAlertHint')(unit, now))}</div>` : ''}` : ''}`;
-  };
-  const save = async level=>{
-    const i = item(); if(!i) return;
-    // Offline it waits on this phone and goes by itself (one whole value: safe to send later).
-    const later = ()=>{
-      if(!queueChange('low', i.id, `items/${encodeURIComponent(i.id)}/low-alert`, 'PUT', {level}, {label:i.name, offline:true})){ toast(t('saveFailed'), 'error'); return; }
-      if(level === null) delete i.lowAlert; else i.lowAlert = level;
-      on = null; paint();
-      if(state.view === 'order') refreshOrderResults?.();
-      toast(t('offlineWillSend'));
-      if(!appOffline()) flushOutbox();
-    };
-    if(appOffline() || queuedChange('low', i.id)) return later();
-    const r = await api(`items/${encodeURIComponent(i.id)}/low-alert`, {method:'PUT', body:{level}});
-    if(r.status === 0 && !r.stale) return later();
-    if(!r.ok){
-      const e = r.data?.error;
-      toast(e === 'not_ready' || e === 'not_found' ? t('lowAlertNotReady') : e === 'not_linked' ? t('lowAlertNeedsLink') : e === 'invalid_input' ? t('lowAlertInvalid') : t('saveFailed'), 'error');
-      return;
-    }
-    if(r.data.lowAlert === null || r.data.lowAlert === undefined) delete i.lowAlert; else i.lowAlert = r.data.lowAlert;
-    on = null; paint();
-    if(state.view === 'order') refreshOrderResults?.();
-    toast(level === null ? t('lowAlertOff') : t('lowAlertSaved'));
-  };
-  /* The typed level, saved only when it changed. True when there is nothing wrong (saved or unchanged),
-     false when the level can't be read (the form then stays open). */
-  const saveTyped = async ()=>{
-    const input = box.isConnected && box.querySelector('[data-low-level]'); if(!input) return true;
-    // A text box (no arrows), tidied as it is typed (numbers.js, data-num="amount"): Kurdish or Arabic
-    // digits and a typed comma or ٫ come in as 0-9 and the decimal point (2,5 kilos); commas left are thousands.
-    const typed = numLatin(input.value).replace(/[,\s]/g, '');
-    const level = typed === '' ? null : /^\d*\.?\d+$/.test(typed) ? globalThis.RicottaStockLink.lowLevel(typed) : null;
-    if(level === null){ toast(t('lowAlertInvalid'), 'error'); input.focus(); return false; }
-    if(level === item()?.lowAlert) return true;
-    await save(level);
-    return true;
-  };
-  box.onchange = e=>{
-    const cb = e.target.closest?.('[data-low-on]'); if(!cb) return;
-    const i = item(); if(!i) return;
-    if(cb.checked){ on = true; paint(); box.querySelector('[data-low-level]')?.focus(); return; }
-    on = false;
-    if(i.lowAlert !== null && i.lowAlert !== undefined) save(null); else paint();
-  };
-  if(auto){
-    box.addEventListener('focusout', e=>{ if(e.target.matches?.('[data-low-level]')) saveTyped(); });
-    box.onkeydown = e=>{ if(e.key === 'Enter' && e.target.matches?.('[data-low-level]')){ e.preventDefault(); e.target.blur(); } };
-  }
-  paint();
-  const repaint = ()=>{ on = null; paint(); };
-  repaint.commit = saveTyped;
-  return repaint;
 }
 /* Link many items quickly (Manage, Items): first the links that may be wrong (stockDoubt()), then every
    item not linked yet, each with its best matches, one tap each, and a search for any other stock item
@@ -5518,6 +5479,12 @@ function renderAppearanceRow(){
   const dm=darkMode();
   return `<div class="dark-row"><div class="set-head">${setIcon('darkMode')}<span>${esc(t('darkLabel'))}<small>${esc(t('darkHint'))}</small></span></div><div class="pill-seg dark-seg" role="radiogroup" aria-label="${esc(t('darkLabel'))}">${[['off','darkOff'],['on','darkOn'],['auto','darkAuto']].map(([v,k])=>`<button type="button" role="radio" class="pill-seg-btn" aria-checked="${dm===v}" data-dark="${v}">${esc(t(k))}</button>`).join('')}</div></div>${renderSeeThroughRow()}`;
 }
+/* Which page the app opens on. */
+function renderFirstPageRow(){
+  const now = choice('startPage'), pages = navScreens();
+  return `<div class="dark-row first-page-row"><div class="set-head">${setIcon('startPage')}<span>${esc(t('startPage'))}<small>${esc(t('startPageHint'))}</small></span></div>
+    <select id="firstPage" aria-label="${esc(t('startPage'))}"><option value="auto">${esc(t('startPageAuto'))}</option>${pages.map(v=>`<option value="${v}"${now === v ? ' selected' : ''}>${esc(viewLabel(v))}</option>`).join('')}</select></div>`;
+}
 /* The Mac app only: the window's blurred background behind the page and sidebar, kept on this Mac (the app
    remembers it; View > Always See-Through is the same switch). */
 function renderSeeThroughRow(){
@@ -5633,11 +5600,16 @@ async function withBusy(btn, fn){
 }
 /* Appearance changes update in place, preserving scroll position. */
 function bindAppearance(){
+  const first = document.getElementById('firstPage');
+  if(first) first.onchange = ()=>{ const v = first.value; lset('firstPage:' + state.account, v); setSetting('startPage', v).then(ok=>{ if(!ok){ first.value = choice('startPage'); selSync(first); lset('firstPage:' + state.account, first.value); } }); };
   const see = document.getElementById('seeThroughSwitch');
   if(see) see.onchange = ()=>{ setSeeThrough(see.checked); tellApp(see.checked ? 'see-through-on' : 'see-through-off'); };
   document.querySelectorAll('[data-dark]').forEach(b=>b.onclick=()=>{
-    setSetting('darkMode',b.dataset.dark).then(()=>{applyPrefs();syncAppearance();});applyPrefs();syncAppearance();
-    document.querySelectorAll('[data-dark]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.dark===darkMode())));
+    if(b.dataset.dark === darkMode()) return;
+    changeLook(()=>{
+      setSetting('darkMode',b.dataset.dark).then(ok=>{ if(!ok) changeLook(()=>{applyPrefs();syncAppearance();}); });applyPrefs();syncAppearance();
+      document.querySelectorAll('[data-dark]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.dark===darkMode())));
+    });
   });
 }
 function attachSettingsEvents(){

@@ -7,8 +7,10 @@
    Behind the code itself it stays dark enough for any camera. Without WebGL the plain dark page stays. */
 (function(){
   const FS = `precision highp float;
-uniform vec2 R,M,V,C;uniform float t,A,S,Q;uniform vec3 K;
+uniform vec2 R,M,V,C;uniform float t,A,S,Q,D;uniform vec3 K;
 const vec3 c0=vec3(.024,.043,.036),c1=vec3(.11,.478,.337),c2=vec3(.059,.29,.282),c3=vec3(.549,.941,.753);
+// D: on a light page the same light is ink: it takes away instead of adding, so its shape and colour stay
+vec3 dayInk(vec3 c,vec3 z,vec3 page){vec3 d=max(c-z,0.);float m=max(d.r,max(d.g,d.b));return page*exp(-(vec3(m)-d)*1.05-m*.42);}
 float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float ss(float a,float b,float x){return smoothstep(a,b,x);}
 float soft(float x){x=clamp(x,0.,1.);return x*x*x*(x*(x*6.-15.)+10.);}
@@ -35,7 +37,7 @@ void main(){
  c+=(c1*.5+c3*.12)*g*.2+c3*ring*.12;
  // quieter right behind the code
  vec2 a=abs(p-C)/Q;float near=1.-ss(.85,1.55,length(max(a-.35,0.))/.65);c=c0+(c-c0)*(1.-.55*near);
- c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);
+ vec3 day=c;c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);c=mix(c,dayInk(day,c0,vec3(.949,.955,.953)),D);
  gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/170.,1.);}`;
   /* The light behind the pages (Rozh, 2026-12-24: her own choice for each page, all green). One picture holds all five
      movements, so a page never cuts to the next: the new movement flows in over the old one like water from the same
@@ -80,8 +82,10 @@ void main(){
      moves it (sign-in: the logo opens inside it). F: what is inside it, from the bloom's own petals (0) to the
      northern lights of Welcome back (1), so a right PIN lets the ring grow until its inside is the next screen. */
   const RING = `precision highp float;
-uniform vec2 R,M,V,C;uniform float t,A,S,Q,G,F;uniform vec3 K;
+uniform vec2 R,M,V,C;uniform float t,A,S,Q,D,G,F;uniform vec3 K;
 const vec3 c0=vec3(.02,.043,.035),c1=vec3(.11,.478,.337),c2=vec3(.059,.29,.282),c3=vec3(.549,.941,.753);
+// D: on a light page the same light is ink: it takes away instead of adding, so its shape and colour stay
+vec3 dayInk(vec3 c,vec3 z,vec3 page){vec3 d=max(c-z,0.);float m=max(d.r,max(d.g,d.b));return page*exp(-(vec3(m)-d)*1.05-m*.42);}
 float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float ss(float a,float b,float x){return smoothstep(a,b,x);}
 vec2 warp(vec2 q){for(int i=1;i<5;i++){float f=float(i);q.x+=.62/f*sin(f*1.35*q.y+t*.34+f*1.7);q.y+=.56/f*cos(f*1.25*q.x-t*.27+f*2.3);}return q;}
@@ -106,14 +110,16 @@ void main(){
  float si=.5+.5*sin(an+t*.33);
  c+=c3*(exp(-abs(w)*(w>0.?7.:13.))*(.2+.2*si)+exp(-w*w*900.)*(.12+.2*si))*G*born;
  c+=(c1*.5+c3*.12)*g*.16+c3*ring*.1;
- c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);
+ vec3 day=c;c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);c=mix(c,dayInk(day,c0,vec3(.949,.955,.953)),D);
  gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/170.,1.);}`;
   /* The kitchen streak (Rozh, 2026-12-23: Bloom that stops half way and turns into Halo, in apricot). One edge the
      whole way: it opens with petals inside, swings a little past its size, comes back, and while the petals fade
      the same edge has become the halo. F: how far to the next goal, as the bright part of the ring from the top. */
   const HALO = `precision highp float;
-uniform vec2 R,M,V,C;uniform float t,A,S,Q,G,F;uniform vec3 K;
+uniform vec2 R,M,V,C;uniform float t,A,S,Q,D,G,F;uniform vec3 K;
 const vec3 c0=vec3(.036,.022,.02),c1=vec3(.847,.42,.2),c2=vec3(.52,.15,.225),c3=vec3(1.,.753,.541);
+// D: on a light page the same light is ink: it takes away instead of adding, so its shape and colour stay
+vec3 dayInk(vec3 c,vec3 z,vec3 page){vec3 d=max(c-z,0.);float m=max(d.r,max(d.g,d.b));return page*exp(-(vec3(m)-d)*1.5-m*.14);}
 float h(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float ss(float a,float b,float x){return smoothstep(a,b,x);}
 float soft(float x){x=clamp(x,0.,1.);return x*x*x*(x*(x*6.-15.)+10.);}
@@ -138,7 +144,7 @@ void main(){
  // sparks let go of the ring and rise
  for(int i=0;i<12;i++){float f=float(i),a=f*2.399+.4,li=fract(t*(.07+.013*mod(f,4.))+f*.37);vec2 s=C+r*vec2(cos(a),sin(a))*1.02+vec2(.05*sin(t*.7+f*2.),li*(.24+.05*mod(f,3.)));float e=length(p-s)*m;c+=c3*exp(-e*e*(.05+.03*mod(f,3.))*(900./m)*(900./m)*.16)*sin(li*3.1416)*.55*set*G;}
  c+=(c1*.5+c3*.12)*g*.1+c3*ring*.1;
- c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);
+ vec3 day=c;c=1.-exp(-c*1.28);c=mix(c,c*c*(3.-2.*c),.22);c=mix(c,dayInk(day,c0,vec3(.985,.968,.952)),D);
  gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)/170.,1.);}`;
   /* The colours, as [c0, c1, c2, c3, page, breath, L]. Light and dark, and Rico and a work page, only differ in these
      numbers, so the light flows from one into the other and never jumps. */
@@ -154,16 +160,17 @@ void main(){
   const noChip = ()=>{ if(chip === null){ const g = document.createElement('canvas').getContext('webgl', {failIfMajorPerformanceCaveat:true}), i = g?.getExtension('WEBGL_debug_renderer_info');
     chip = !!g && !/swiftshader|llvmpipe|software|basic render/i.test(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''); g?.getExtension('WEBGL_lose_context')?.loseContext(); } return !chip; };
   /* box: the layer to fill, under the dots. listen: where fingers land. spot: the square the code sits in. */
-  function light(FS, box, {listen = box, spot = null, still = false, wide = false, live = null, ink = null, first = 1, top = null, from = 4} = {}){
+  function light(FS, box, {listen = box, spot = null, still = false, wide = false, live = null, ink = null, first = 1, top = null, from = 4, lost = null, day = null} = {}){
     const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); cv.className = 'qg-canvas';
     const gl = cv.getContext('webgl', {antialias:false, alpha:false, powerPreference:'low-power'}), none = {look(){ return null; }, voice(){}, ink(){}, go(){}, hold(){}, stop(){}, replay(){}, seek(){}, mood(){}, pulse(){}, paint(){}};
     if(!gl) return none;
+    if(lost) cv.addEventListener('webglcontextlost', e=>{ e.preventDefault(); if(alive) lost(); });
     const sh = (k, s)=>{ const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
     if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) return none;
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
-    const U = {}; for(const n of ['R', 'M', 'V', 'C', 't', 'A', 'S', 'Q', 'K', 'G', 'F', 'L', 'W', 'E', 'X', 'Y', 'Z', 'c0', 'c1', 'c2', 'c3', 'B', 'T']) U[n] = gl.getUniformLocation(pr, n);
+    const U = {}; for(const n of ['R', 'M', 'V', 'C', 't', 'A', 'S', 'Q', 'K', 'G', 'F', 'L', 'D', 'W', 'E', 'X', 'Y', 'Z', 'c0', 'c1', 'c2', 'c3', 'B', 'T']) U[n] = gl.getUniformLocation(pr, n);
     box.prepend(cv);
     const soft = !still && noChip(); let resting = false;
     let W = 1, H = 1, q = soft ? .3 : 1, t = from, s = still ? 60 : 0, a = 0, to = 0, p = [0, 0], m = [0, 0], v = [0, 0], tr = [0, 0], k = [0, 0, 9], c = [0, 0], half = .4, raf = 0, last = 0, slow = 0, alive = true, gain = 1, goal = 1, vo = 0, voTo = 0, pace = 1, hurry = 1, ct = 0, crawl = 0, skip = false, held = false, X = first, Y = first, Z = 1, next = 0;
@@ -173,23 +180,26 @@ void main(){
     const fit = ()=>{ const r = box.getBoundingClientRect(); if(!r.width) return; W = r.width; H = r.height; const n = size(r), e = spot?.getBoundingClientRect();
       if(e?.width){ c = [(e.left - r.left + e.width / 2 - W / 2) / n, -(e.top - r.top + e.height / 2 - H / 2) / n]; half = e.width / 2 / n; }
       // Soft light needs few pixels: drawn small and stretched, so phones stay cool.
-      const x = Math.min(1, 1000 / Math.max(W, H)) * q; cv.width = Math.max(2, W * x | 0); cv.height = Math.max(2, H * x | 0); if(still || resting) draw(); };
+      const x = Math.min(1, (under ? 640 : 1000) / Math.max(W, H)) * q; cv.width = Math.max(2, W * x | 0); cv.height = Math.max(2, H * x | 0); if(still || resting) draw(); };
     const put = (x, y)=>{ const n = size({width:W, height:H}); return [(x - W / 2) / n, -(y - H / 2) / n]; };
     // live: the page says where the ring is each frame, in its own pixels
     const draw = (dt = 0)=>{ const L = live?.(dt); if(L){ c = put(L.x, L.y); half = L.r / size({width:W, height:H}); gain = goal = L.g; gl.uniform1f(U.F, L.f); }
       gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.M, ...m); gl.uniform2f(U.C, ...c); gl.uniform1f(U.Q, half);
       const lim = x=>Math.max(-1.1, Math.min(1.1, x * .42)); gl.uniform2f(U.V, lim(v[0]) + (m[0] - tr[0]) * .3, lim(v[1]) + (m[1] - tr[1]) * .3);
       if(paint_){ gl.uniform1f(U.X, X); gl.uniform1f(U.Y, Y); const e = Z * Z * (3 - 2 * Z); gl.uniform1f(U.Z, e); gl.uniform1f(U.E, top ? top() / H : 0); ['c0', 'c1', 'c2', 'c3', 'B', 'T'].forEach((n, i)=>gl.uniform3f(U[n], paint_[i * 3], paint_[i * 3 + 1], paint_[i * 3 + 2])); gl.uniform1f(U.L, paint_[18]); }
-      gl.uniform1f(U.t, t); gl.uniform1f(U.G, gain); gl.uniform1f(U.W, vo); gl.uniform1f(U.A, a); gl.uniform1f(U.S, s); gl.uniform3f(U.K, ...k); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+      gl.uniform1f(U.t, t); gl.uniform1f(U.D, day?.() ? 1 : 0); gl.uniform1f(U.G, gain); gl.uniform1f(U.W, vo); gl.uniform1f(U.A, a); gl.uniform1f(U.S, s); gl.uniform3f(U.K, ...k); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const tick = now=>{ raf = 0; if(!alive || !cv.isConnected) return; raf = requestAnimationFrame(tick);
       if(document.hidden || held || (under && under.classList.contains('moment'))){ last = ct = now; return; }   // out of sight, or behind a full-screen moment
       // A slow phone gets fewer pixels, and if that is still not enough the light simply rests as a still picture.
       const beat = now - ct; ct = now;
       { slow = slow * .95 + Math.min(beat, 160) * .05; if(slow > 26){ if(q > .45){ q -= .12; slow = 16; fit(); }else if(++crawl > 90 && !live){ rest(); return; } }else crawl = 0; }
-      // Nobody touching it: half the pictures a second look the same on a light this slow, and cost half.
+      // Light this slow looks the same at 30 pictures a second, or 20 while nobody touches it, on any screen (some
+      // show 120). While a list scrolls or a page slides in, the light waits: the whole chip belongs to that.
+      if(under && window.lightWaits?.()){ last = now; return; }
       const calm = !live && Z >= 1 && vo < .004 && !voTo && a < .02 && !to && k[2] > 3 && s > 7 && Math.abs(goal - gain) < .01 && !want?.some((x, i)=>Math.abs(x - paint_[i]) > .002);
-      if(calm && (skip = !skip)) return;
-      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if(under && now - last < (calm ? 46 : 30)) return;
+      if(!under && calm && (skip = !skip)) return;
+      const dt = Math.min(.07, (now - last) / 1000); last = now;
       if(want) for(let i = 0; i < 19; i++) paint_[i] += (want[i] - paint_[i]) * (1 - Math.exp(-dt * 3.2));
       // From one page's movement to the next. Pressed again half way, it finishes quicker and goes on from there.
       if(Z < 1){ Z = Math.min(1, Z + dt * (next ? 2.6 : 1.05)); if(Z >= 1 && next){ if(next !== Y){ X = Y; Y = next; Z = 0; } next = 0; } }

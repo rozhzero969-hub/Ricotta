@@ -17,6 +17,8 @@ async function run(type){
     for(const [colorScheme, width, height] of [['dark', 390, 797], ['light', 375, 600]]){
       const context = await browser.newContext({viewport:{width, height}, hasTouch:true, isMobile:true, colorScheme, serviceWorkers:'block'});
       await context.route(/supabase\.co/, r=>r.fulfill({status:401, contentType:'application/json', body:'{"error":"unauthorized"}'}));
+      // Dark is the default; Automatic follows the phone.
+      if(colorScheme === 'light') await context.addInitScript(()=>localStorage.setItem('ricottaOrders:look', '"auto"'));
       await context.addInitScript(()=>{
         Object.defineProperty(navigator, 'standalone', {get:()=>true});
         document.addEventListener('DOMContentLoaded', ()=>{

@@ -55,7 +55,6 @@ function offlineDataAt(view){
 function offlineKinds(view){
   if(view === 'recipes' || view === 'recipeItems') return ['recipe', 'ingredient'];
   if(view === 'settings') return ['setting'];
-  if(view === 'manage' || view === 'itemsAdmin' || view === 'order') return ['low'];
   return [];
 }
 /* The line at the top of a screen. Receipts and Transfers have their own (receipts.js), Rico his own
@@ -191,20 +190,4 @@ async function offlineRefreshAll(){
 function offlineOverlayData(){
   if(!state.account) return;
   for(const j of queuedChanges('setting')) state.settings = {...state.settings, [j.key]:j.body?.value};
-  for(const j of queuedChanges('low')){
-    const i = (state.items || []).find(x=>x.id === j.key);
-    if(!i) continue;
-    if(j.body?.level === null || j.body?.level === undefined) delete i.lowAlert; else i.lowAlert = j.body.level;
-  }
 }
-/* An item's low stock level: one whole value (or none), safe to send later. */
-OUTBOX_KINDS.low = {
-  why(error){ return error === 'not_linked' ? t('lowAlertNeedsLink') : error === 'invalid_input' ? t('lowAlertInvalid') : error === 'not_ready' || error === 'not_found' ? t('lowAlertNotReady') : ''; },
-  settled(done){
-    for(const {job, data} of done){
-      const i = state.items.find(x=>x.id === job.key);
-      if(i && data && 'lowAlert' in data){ if(data.lowAlert === null || data.lowAlert === undefined) delete i.lowAlert; else i.lowAlert = data.lowAlert; }
-    }
-  },
-  discarded(){ refreshData('live'); },
-};

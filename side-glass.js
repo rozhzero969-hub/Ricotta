@@ -40,22 +40,26 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
   const html = document.documentElement, NAMES = 'R O M V N px ph X Y Z t A D W G cov emp see hs js P J H c0 c1 c2 c3 B T'.split(' ');
   const mk = x=>({x, v:0, to:x}), sp = (s, k, c, dt)=>{ for(let i = 0; i < 3; i++){ s.v += ((s.to - s.x) * k - s.v * c) * dt / 3; s.x += s.v * dt / 3; } };
   const box = ()=>({t:mk(0), b:mk(0), l:mk(0), r:mk(0)}), j = box(), h = box(), hs = mk(0), js = mk(0), D = mk(0), nx = mk(0), ny = mk(0), cov = mk(1), emp = mk(0), see = mk(.35);
-  let cv = null, gl = null, U = {}, dead = false, host = null, rect = null, raf = 0, last = 0, seen = 0, half = false, first = true, moving = 0, look = null, kind = '', early = null, soft = false;
+  let cv = null, gl = null, U = {}, dead = false, host = null, rect = null, raf = 0, last = 0, seen = 0, first = true, moving = 0, look = null, kind = '', early = null, soft = false, born = 0, tries = 0;
   const TABS = '.navbtn[data-view],.rico-side-item,.rico-side-chat';
   const find = ()=>[...document.querySelectorAll('#app .bottomnav,#app>.rico-side')].find(e=>e.offsetWidth > 40 && getComputedStyle(e).visibility !== 'hidden') || null;
-  const can = ()=>!dead && !!state.account && !isPhoneLayout() && motionOn() && !/\btheme-|see-through|rail-outside/.test(html.className);
+  const can = ()=>!dead && !!state.account && !isPhoneLayout() && motionOn() && !/\btheme-|see-through/.test(html.className) && (!html.classList.contains('rail-outside') || html.classList.contains('rico-own'));
   function setup(){
     cv = document.createElement('canvas'); cv.className = 'side-glass-cv'; cv.setAttribute('aria-hidden', 'true');
     gl = cv.getContext('webgl', {antialias:false, alpha:false, powerPreference:'low-power', preserveDrawingBuffer:true});
-    const bad = ()=>{ dead = true; cv?.remove(); cv = gl = null; html.classList.remove('side-glass', 'side-ink'); return false; };
-    if(!gl) return bad();
+    /* The browser can take a drawing back (the Mac slept, or many were open): the glass is made again by itself.
+       Only a device that cannot draw it at all goes without. */
+    const own = cv, bad = again=>{ if(cv !== own) return false; dead = true; cancelAnimationFrame(raf); raf = 0; cv.remove(); cv = gl = null; html.classList.remove('side-glass', 'side-ink');
+      if(again){ if(performance.now() - born > 60000) tries = 0; setTimeout(()=>{ dead = false; sync(); }, Math.min(30000, 60 * 3 ** tries++)); } return false; };
+    if(!gl) return bad(true);
+    born = performance.now();
     const sh = (k, s)=>{ const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); return o; }, pr = gl.createProgram();
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS())); gl.linkProgram(pr);
-    if(!gl.getProgramParameter(pr, gl.LINK_STATUS)){ console.warn('sidebar glass', gl.getProgramInfoLog(pr)); return bad(); }
+    if(!gl.getProgramParameter(pr, gl.LINK_STATUS)){ console.warn('sidebar glass', gl.getProgramInfoLog(pr)); return bad(gl.isContextLost()); }
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     for(const n of NAMES) U[n] = gl.getUniformLocation(pr, n);
-    cv.addEventListener('webglcontextlost', e=>{ e.preventDefault(); bad(); });
+    cv.addEventListener('webglcontextlost', e=>{ e.preventDefault(); bad(true); });
     return true;
   }
   /* Where the panel is. The app's sidebar is a full column, so its panel stands 12 px in; Rico's is already one. */
@@ -85,12 +89,13 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
     host = want; if(cv.parentNode !== host) host.prepend(cv);
     html.classList.add('side-glass'); measure();
     kind = pageSky.kind; follow();
-    const dark = html.classList.contains('dark'), still = !kind || (kind === 'page' && !dark);   // a light page: its breath of colour on the page's own white
+    const dark = html.classList.contains('dark'), still = !kind || !dark;   // a light page: its breath of colour on the page's own white
     const at = early?.isConnected ? early : tabNow(), r = at?.getBoundingClientRect();
     js.to = r?.width ? 1 : 0; if(r?.width) put(j, r, js.x < .05 || first || other);
     cov.to = still ? 1 : 0; emp.to = kind && still ? 1 : 0;
     const clear = (trying ?? sideClear()) / 100; see.to = still && !emp.to ? clear * 35 / 85 : clear;
     pgTo = page();
+    if(html.classList.contains('look-now')) first = true;   // the whole look changes at once
     if(first){ cov.x = cov.to; emp.x = emp.to; see.x = see.to; js.x = js.to; pg = [...pgTo]; first = false; }
     html.classList.toggle('side-ink', !dark && cov.x > .52);
     wake();
@@ -113,8 +118,9 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
     if(soft && now - last < 120){ raf = requestAnimationFrame(tick); return; }
     if((soft ? idle > 5000 : !lit && idle > 1500 && cov.x > .995) && !moving){ draw(); return; }   // a still page: the drawing stops completely
     raf = requestAnimationFrame(tick);
-    if(idle > 1500 && !(look?.W > .01) && (half = !half)) return;
-    const dt = Math.min(soft ? .12 : .04, (now - last) / 1000); last = now;
+    // Nobody near it: as often as the page's own light, and it waits with it while a list scrolls.
+    if(idle > 1500 && !(look?.W > .01) && (now - last < 46 || window.lightWaits?.())) return;
+    const dt = Math.min(soft ? .12 : .06, (now - last) / 1000); last = now;
     follow();
     if(moving){ measure(); const r = tabNow()?.getBoundingClientRect(); if(r?.width) put(j, r, true); if(now > moving) moving = 0; }
     // the edge in front runs ahead, the one behind follows: the glass stretches like a drop
@@ -144,7 +150,9 @@ void main(){vec2 p=O+vec2(gl_FragCoord.x,ph-gl_FragCoord.y)/px;float dp=rb(p,P,2
   document.addEventListener('scroll', e=>{ if(host && e.target === host || host?.contains(e.target)){ const r = tabNow()?.getBoundingClientRect(); if(r) put(j, r, true); hs.to = 0; wake(); } }, {capture:true, passive:true});
   addEventListener('resize', ()=>{ first = true; sync(); });
   // The app draws itself again (another page, language or theme): the glass goes back in before anything is shown.
-  const start = ()=>{ const app = document.getElementById('app'); if(app) new MutationObserver(()=>{ if(cv && host && !host.isConnected) sync(); }).observe(app, {childList:true, subtree:true}); };
+  const start = ()=>{ const app = document.getElementById('app'); if(app) new MutationObserver(()=>{ if(cv && host && !host.isConnected) sync(); }).observe(app, {childList:true, subtree:true});
+    // Folding, full screen or going to Rico can change which sidebar stands there without the page being drawn again.
+    new MutationObserver(()=>{ if(dead || !state.account) return; const want = can() ? find() : null; if(want !== host) sync(); }).observe(html, {attributes:true, attributeFilter:['class']}); };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  return {sync, preview(x){ trying = x; sync(); }, fold(){ hs.to = hs.x = 0; moving = performance.now() + 520; wake(); }};
+  return {sync, preview(x){ trying = x; sync(); }, fold(){ hs.to = hs.x = 0; moving = performance.now() + 520; wake(); for(const ms of [50, 160, 540]) setTimeout(()=>{ if((can() ? find() : null) !== host) sync(); }, ms); }};
 })();

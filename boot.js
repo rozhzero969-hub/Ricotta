@@ -62,11 +62,11 @@ if(window.RICOTTA_SCAN){
   // The colour theme chosen in the Mac app, before anything paints (only known names).
   // RICOTTA_THEME is not used any more: one Ricotta look for everyone (2026-12-07).
 })();
-/* Light or dark before the first screen shows: the phone's setting unless Settings chose one. */
+/* Light or dark before the first screen shows: dark unless Settings chose light or the phone's own setting (Rozh, 2026-12-24). */
 (function(){
   try{
-    var mode = JSON.parse(localStorage.getItem('ricottaOrders:lookAtStart') || localStorage.getItem('ricottaOrders:darkMode') || 'null');
-    if(mode === 'on' || (mode !== 'off' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+    var mode = JSON.parse(localStorage.getItem('ricottaOrders:look') || 'null');
+    if(mode !== 'off' && (mode !== 'auto' || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches))) document.documentElement.classList.add('dark');
   }catch(e){}
   // The strip behind the time and battery is the page's own colour from the very start (2026-12-11, Rozh:
   // it stayed green in light mode). An app opened from the Home Screen keeps the colour it opened with, so
