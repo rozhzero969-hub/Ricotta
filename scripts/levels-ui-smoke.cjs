@@ -2,6 +2,7 @@
    the guide with Rico in half the page, the count card, our own number pad on phones and our own calendar. */
 const assert = require('node:assert/strict'), path = require('node:path');
 const {chromium, webkit} = require('playwright');
+require('node:child_process').execFileSync('sh', ['lab/build.sh'], {cwd:path.join(__dirname, '..')});
 const page_ = 'file://' + path.join(__dirname, '../lab/dist/index.html');
 async function open(engine, phone){
   const browser = await engine.launch(), page = await browser.newPage({viewport:phone ? {width:390, height:844} : {width:1280, height:860}, hasTouch:phone, ...(phone && engine === chromium ? {isMobile:true} : {})}), errors = [];
