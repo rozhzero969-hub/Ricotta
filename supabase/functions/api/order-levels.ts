@@ -126,9 +126,10 @@ export async function loadBoard(db: any) {
     all(() => app("supplier_minimums").select("supplier_id,amount").order("supplier_id")),
     catalogResult(db), bookInvoices(db),
     all(() => app("orders").select("id,sent_at").eq("status", "sent").gte("sent_at", new Date(Date.now() - (OL().WAY_DAYS + 1) * DAY).toISOString()).order("id")),
-    db.rpc("app_internal_stock_use", { p_since: new Date(Date.now() - USE_SPAN * DAY).toISOString() }),
+    // How fast things leave: the page works without it.
+    (async () => await db.rpc("app_internal_stock_use", { p_since: new Date(Date.now() - USE_SPAN * DAY).toISOString() }))().catch((error) => ({ data: null, error })),
   ]);
-  if (use.error) throw use.error;
+  if (use.error) console.error("stock_use_failed");
   if (cat.error) throw cat.error;
   if (inv.error) throw inv.error;
   const lines = orders.length ? await all(() => app("order_lines").select("order_id,item_id,supplier_id,unit_id,qty").in("order_id", orders.map((o: any) => o.id)).order("id")) : [];
@@ -350,7 +351,6 @@ export async function orderLevelsRoute(c: Ctx, M: string, path: string, b: any):
     const { error } = await levels().upsert({ item_id: id, ...l, zone: OL().MAIN, unit_id: f.unitId, pack, updated_by: c.account, updated_at: new Date().toISOString(), ...(same ? {} : { alerted_at: null, out_days: [], is_out: false, hint_off_until: null }) });
     if (error) return fail("save_failed", 503);
     // One kind of warning per item: the older low stock alert gives way to the level.
-    await db.from("app_items").update({ low_alert: null, low_alerted_at: null }).eq("id", id).not("low_alert", "is", null);
     if (!same) await c.log("item", item.data.name, [{ k: "orderLevel", from: words(was.data), to: words(l) }]);
     c.later(checkLevels(db));
     return await board();

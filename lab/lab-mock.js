@@ -64,7 +64,6 @@
     // Several links: one Soy sauce to three soy sauce stock items (two counted in pieces, one in kilos).
     Object.assign(items.find(i=>i.id==='it-soy'), {stockItem:'Soy Sauce Kikkoman - سۆیای کیکۆمان', stockItems:['Soy Sauce Kikkoman - سۆیای کیکۆمان', 'Soy Sauce Lee Kum Kee - سۆیای لی کوم کی', 'Soy Sauce Bulk - سۆیای کیلۆ']});
     // A low stock alert at 6 kilos (Manage): Mozzarella has 5, so it shows yellow on the Order screen.
-    Object.assign(items.find(i=>i.id==='it-mozz'), {lowAlert:6});
     const byId = Object.fromEntries(items.map(i=>[i.id,i]));
     const supName = id => suppliers.find(s=>s.id===id).name;
     const order = (day, h, mi, by, lines) => {
@@ -685,20 +684,6 @@
       }
     }
     // Low stock alert of one item: a level in its stock item's counting format, or null for none.
-    {
-      const m = path.match(/^items\/([^/]+)\/low-alert$/);
-      if(method === 'PUT' && m){
-        if(!can(account, 'catalog')) return fail('forbidden', 403);
-        const it = db.items.find(x=>x.id === decodeURIComponent(m[1]));
-        if(!it) return fail('gone', 409);
-        const level = body.level === null ? null : globalThis.RicottaStockLink.lowLevel(body.level);
-        if(level === null && body.level !== null) return fail('invalid_input');
-        if(level !== null && !it.stockItem) return fail('not_linked', 422);
-        if(level === null) delete it.lowAlert; else it.lowAlert = level;
-        save();
-        return json({ok:true, lowAlert:level});
-      }
-    }
     // Check now: Rico "reads" Ricotta Restaurant in about two seconds and finds one new item.
     if(method === 'POST' && path === 'rico/check-now'){
       if(!can(account, 'transfers') && !can(account, 'receipts')) return fail('forbidden', 403);
@@ -1196,25 +1181,43 @@
     if(path === 'order-levels' || path.startsWith('order-levels/')){
       if(!can(account, 'order') && !can(account, 'manage')) return fail('forbidden', 403);
       const OL = globalThis.RicottaOrderLevels, today = new Date().toISOString().slice(0, 10);
-      db.levels ||= {rows:[['it-mozz',4,6],['it-ric',2,5],['it-cream',3,8],['it-eggs',2,4],['it-tom',10,20],['it-basil',4,10]].map(([item_id,warn,keep])=>({item_id,warn,keep,zone:item_id === 'it-cream' ? 'Minibar' : 'Main Storage',pack:null,unit_id:labFmt(db.items.find(i=>i.id === item_id)).buy,out_days:item_id === 'it-ric' ? [today, new Date(Date.now()-5*86400000).toISOString().slice(0,10)] : []})), busy:[], min:{}};
+      db.levels ||= {counts:[], rows:[['it-mozz',4,6],['it-ric',2,5],['it-cream',3,8],['it-eggs',2,4],['it-tom',10,20],['it-basil',4,10]].map(([item_id,warn,keep])=>({item_id,warn,keep,pack:null,unit_id:labFmt(db.items.find(i=>i.id === item_id)).buy,out_days:item_id === 'it-ric' ? [today, new Date(Date.now()-5*86400000).toISOString().slice(0,10)] : []})), busy:[], min:{}};
       const D = db.levels, linked = db.items.filter(i=>i.kind !== 'expense' && !['it-dough'].includes(i.id));
       const T = new Map(linked.map((i, k)=>{ const f = labFmt(i), u = id=>db.units.find(x=>x.id === id)?.en; return [i.name, {name:i.name, base:u(f.count), buy:{name:u(f.buy), factor:f.n}, count:{name:u(f.count), factor:1}, stock:{'Main Storage':(({'it-mozz':2,'it-ric':3,'it-tom':14,'it-basil':3,'it-eggs':1.5})[i.id] ?? k % 7) * f.n, Minibar:i.id === 'it-cream' ? 2 * f.n : 0}}]; }));
+      D.counts ||= [];
+      const counted = items=>OL.withCounts(items, T, D.counts, []);
       const board = ()=>{
-        const items = linked.map(i=>({id:i.id, name:i.name, unit_id:i.unit, supplier_id:i.supplierId, stock_items:[i.name]}));
-        const b = OL.board({items, units:db.units, titems:T, levels:D.rows, busy:D.busy.map(d=>({id:d.id, name:d.name, from_day:d.from, to_day:d.to, percent:d.percent})), way:new Map([['it-basil', {base:4 * labFmt(db.items.find(i=>i.id === 'it-basil')).n, since:today}]]), minimums:new Map(Object.entries({'sup-veg':{amount:60000, from:'deliveries'}, ...D.min})), price:n=>({}, 9000 / T.get(n).buy.factor), stockAt:new Date(Date.now() - (LAB_STALE() ? 90 : 4) * 60000).toISOString(), now:Date.now(), today, sentToday:new Set()});
+        const items = linked.map(i=>({id:i.id, name:i.name, unit_id:i.unit, supplier_id:i.supplierId, stock_items:[i.name], aliases:i.aliases || []}));
+        const C = counted(items), b = OL.board({items, units:db.units, titems:C.titems, info:C.info, levels:D.rows, busy:D.busy.map(d=>({id:d.id, name:d.name, from_day:d.from, to_day:d.to, percent:d.percent})), way:new Map([['it-basil', {base:4 * labFmt(db.items.find(i=>i.id === 'it-basil')).n, since:today}]]), minimums:new Map(Object.entries({'sup-veg':{amount:60000, from:'deliveries'}, ...D.min})), price:n=>({}, 9000 / T.get(n).buy.factor), stockAt:new Date(Date.now() - (LAB_STALE() ? 90 : 4) * 60000).toISOString(), now:Date.now(), today, sentToday:new Set()});
         const row = new Map(b.rows.map(r=>[r.itemId, r]));
-        return json({at:b.stockAt, stale:b.stale, busy:b.busy, days:D.busy, canEdit:can(account, 'catalog'), zones:['Main Storage','Appetizers','Minibar','Kentucky','Pizza','Bakery'], today, orders:b.orders,
+        return json({at:b.stockAt, stale:b.stale, busy:b.busy, days:D.busy, canEdit:can(account, 'catalog'), today, orders:b.orders,
           minimums:{'sup-veg':{amount:60000, from:'deliveries'}, ...D.min}, unlinked:db.items.filter(i=>i.id === 'it-dough').map(i=>({itemId:i.id, name:i.name, supplierId:i.supplierId})),
-          rows:items.map(i=>{ const l = D.rows.find(x=>x.item_id === i.id), f = OL.orderFormat(i, T.get(i.name), db.units), s = T.get(i.name).stock; return {itemId:i.id, name:i.name, supplierId:i.supplier_id, unitId:f.unitId, unit:f.name, factor:f.factor, base:T.get(i.name).base, zones:Object.fromEntries(Object.entries(s).filter(([, q])=>q > 0).map(([z, q])=>[z, q / f.factor])), zone:l?.zone || OL.bestZone([T.get(i.name)]), way:0, state:null, ...(l ? {level:{warn:l.warn, keep:l.keep, pack:l.pack, hint:OL.raise(l, today)}} : {}), ...(row.get(i.id) || {})}; })});
+          rows:items.map((i, k)=>{ const l = D.rows.find(x=>x.item_id === i.id), x = C.titems.get(i.name), f = OL.orderFormat(i, x, db.units), loose = OL.looseOf(x, f, db.units), c = C.info.get(i.id), r = row.get(i.id), by = n=>Math.round(n / f.factor * 100) / 100, have = by(OL.inMain(x)), use = k % 3 === 2 ? 0 : 1 + k % 4 / 2;
+            return {itemId:i.id, name:i.name, aliases:i.aliases, supplierId:i.supplier_id, unitId:f.unitId, unit:f.name, factor:f.factor, base:x.base, have, way:r?.way || 0, state:r?.state ?? null, ...(loose ? {loose:{...loose, per:by(1) ? f.factor / loose.factor : 1}} : {}),
+              ...(c ? {count:c.base === undefined ? {recount:c.recount, at:c.at, by:c.by} : {at:c.at, by:c.by, qty:by(c.counted), came:by(c.came), went:by(c.went), ...(c.recount ? {recount:c.recount} : {})}} : {}),
+              ...(use ? {perDay:use, lasts:Math.floor(have / use), suggest:OL.suggest(use, 3)} : {}), ...(l ? {level:{warn:l.warn, keep:l.keep, pack:l.pack, hint:OL.raise(l, today)}} : {}),
+              ...(r?.have !== undefined ? {warnNow:r.warnNow, keepNow:r.keepNow, order:r.old ? 0 : r.order, ...(r.old ? {old:true} : {})} : {})}; })});
       };
+      let m = path.match(/^order-levels\/item\/([^/]+)(\/hint-off|\/count|\/trail)?$/);
+      if(m && m[2] === '/trail'){
+        const id = decodeURIComponent(m[1]), n = labFmt(db.items.find(i=>i.id === id)).n, list = D.counts.filter(c=>c.item_id === id).sort((a, b)=>a.counted_at < b.counted_at ? 1 : -1), at = k=>new Date(Date.parse(list[0].counted_at) + k * 60000).toISOString();
+        return json({moves:list[0]?.came ? [{at:at(9), kind:'transfer_out', other:'Pizza', qty:-list[0].went / n}, {at:at(5), kind:'purchase_in', other:null, qty:list[0].came / n}] : [], counts:list.map(c=>({at:c.counted_at, by:c.account, qty:c.base_qty / n, ...(c.expected === null ? {} : {expected:c.expected / n})}))});
+      }
       if(method === 'GET') return board();
       if(!can(account, 'catalog')) return fail('forbidden', 403);
-      let m = path.match(/^order-levels\/item\/([^/]+)(\/hint-off)?$/);
+      if(m && m[2] === '/count'){
+        const id = decodeURIComponent(m[1]), i = db.items.find(x=>x.id === id), f = labFmt(i);
+        if(window.LAB_FAIL_COUNT === id) return fail('save_failed', 503);
+        if(method === 'DELETE'){ const last = D.counts.findLastIndex(c=>c.item_id === id); if(last >= 0) D.counts.splice(last, 1); save(); return board(); }
+        const items = linked.map(x=>({id:x.id, stock_items:[x.name]})), was = counted(items).info.get(id);
+        D.counts = [...D.counts.filter(c=>c.item_id !== id), ...D.counts.filter(c=>c.item_id === id), {item_id:id, counted_at:new Date().toISOString(), account, base_qty:body.qty * f.n + (body.loose || 0), base:T.get(i.name).base, stock_items:[i.name], expected:was?.base ?? null, came:0, went:0}];
+        save(); return board();
+      }
       if(m){
         const id = decodeURIComponent(m[1]), was = D.rows.find(l=>l.item_id === id);
         if(m[2]){ was.out_days = []; save(); return board(); }
         D.rows = D.rows.filter(l=>l.item_id !== id);
-        if(method === 'PUT'){ const l = OL.clean(body.warn, body.keep) || OL.clean(body); if(!l) return fail('invalid_level', 422); D.rows.push({item_id:id, ...l, zone:body.zone, pack:body.pack || null, unit_id:labFmt(db.items.find(i=>i.id === id)).buy, out_days:[]}); }
+        if(method === 'PUT'){ const l = OL.clean(body); if(!l) return fail('invalid_level', 422); D.rows.push({item_id:id, ...l, pack:body.pack || null, unit_id:labFmt(db.items.find(i=>i.id === id)).buy, out_days:[]}); }
         save(); return board();
       }
       if(path === 'order-levels/busy'){ D.busy.push({id:crypto.randomUUID(), ...body}); save(); return board(); }

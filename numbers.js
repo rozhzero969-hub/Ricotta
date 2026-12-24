@@ -70,10 +70,12 @@ function numType(el, opts = {}){
   return v === '' ? null : Number(v);
 }
 const numOpts = el=>({...(NUM_MODES[el.dataset.num] || NUM_MODES.int), ...(el.dataset.numPlaces ? {places:Number(el.dataset.numPlaces)} : {})});
+/* data-plain-num: a number that is sent as it was typed. Kurdish and Arabic digits and a comma become 2.5. */
+function numPlain(el){ const v = numLatin(el.value).replace(/[٫,]/g, '.').replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'); if(v !== el.value) el.value = v; }
 if(typeof document !== 'undefined'){
   document.addEventListener('beforeinput', e=>{ if(e.target?.matches?.('input[data-num]')) numBefore.set(e.target, e.target.value); }, true);
   // Capture: the box is tidied before its own input handler reads it.
-  document.addEventListener('input', e=>{ const el = e.target; if(!e.isComposing && el?.matches?.('input[data-num]')) numType(el, numOpts(el)); }, true);
+  document.addEventListener('input', e=>{ const el = e.target; if(e.isComposing) return; if(el?.matches?.('input[data-num]')) numType(el, numOpts(el)); else if(el?.matches?.('input[data-plain-num]')) numPlain(el); }, true);
   // A finished composition (some Arabic keyboards) is tidied too.
   document.addEventListener('compositionend', e=>{ const el = e.target; if(el?.matches?.('input[data-num]')) numType(el, numOpts(el)); }, true);
 }

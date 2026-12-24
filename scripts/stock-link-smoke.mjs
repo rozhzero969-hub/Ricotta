@@ -138,28 +138,6 @@ const cartons = (n) => ({ name: 'Cups', base: 'دانە', count: { name: 'کار
 assert.deepEqual(L.counted(cartons(200)), { qty: 4, unit: 'کارتۆن' });
 const noCount = { name: 'Mushroom', base: 'غرام', count: null, buy: { name: 'کارتۆن', factor: 2000 }, stock: { 'Main Storage': 6000 } };
 assert.deepEqual(L.counted(noCount), { qty: 3, unit: 'کارتۆن' }, 'no counting unit: counted in its buying unit, as Ricotta Restaurant does');
-assert.equal(L.atOrBelow(cartons(200), 4), true, 'equal to the level is low');
-assert.equal(L.atOrBelow(cartons(199), 4), true);
-assert.equal(L.atOrBelow(cartons(201), 4), false, '4.02 cartons is above 4');
-assert.equal(L.atOrBelow(banana(4000), 4), true);
-assert.equal(L.atOrBelow(banana(4001), 4), false);
-assert.equal(L.atOrBelow(parm(4), 4), true);
-assert.equal(L.atOrBelow(parm(5), 4), false);
-assert.equal(L.atOrBelow(parm(0), 0), true, 'a level of 0 alerts when it is empty');
-assert.equal(L.atOrBelow(parm(0), null), false, 'no level: never');
-for (const bad of [null, undefined, '', -1, 'abc', true, 1e9]) assert.equal(L.lowLevel(bad), null, `${bad} is no level`);
-assert.equal(L.lowLevel('4'), 4); assert.equal(L.lowLevel(2.5), 2.5); assert.equal(L.lowLevel(0), 0);
-// Once per drop: alerted when it reaches the level, not again while it stays low, again after it was back above.
-const tcups = cartons(150), rowsOf = (alertedAt) => [{ id: 'cups', stock_item: 'Cups', low_alert: 4, low_alerted_at: alertedAt }];
-let ch = L.lowChanges(rowsOf(null), [tcups]);
-assert.deepEqual(ch.alert.map(r => [r.id, r.count]), [['cups', { qty: 3, unit: 'کارتۆن' }]]); assert.deepEqual(ch.clear, []);
-ch = L.lowChanges(rowsOf('2026-11-15T10:00:00Z'), [tcups]);
-assert.deepEqual([ch.alert.length, ch.clear.length], [0, 0], 'still low and already alerted: nothing');
-ch = L.lowChanges(rowsOf('2026-11-15T10:00:00Z'), [cartons(500)]);
-assert.deepEqual([ch.alert.length, ch.clear], [0, ['cups']], 'back above: ready to alert again');
-assert.deepEqual(L.lowChanges(rowsOf(null), [cartons(500)]), { alert: [], clear: [] });
-assert.deepEqual(L.lowChanges(rowsOf(null), []), { alert: [], clear: [] }, 'stock item not in the list: nothing changes');
-assert.deepEqual(L.lowChanges([{ id: 'x', stock_item: 'Cups', low_alert: null, low_alerted_at: null }], [tcups]), { alert: [], clear: [] });
 // Several stock items for one ordering item (Soy sauce linked to three soy sauces).
 {
   const soyA = { name: 'Soy Sauce A', base: 'دانە', count: { name: 'دانە', factor: 1 }, buy: { name: 'کارتۆن', factor: 12 }, stock: { 'Main Storage': 15 } };
@@ -187,13 +165,5 @@ assert.deepEqual(L.lowChanges([{ id: 'x', stock_item: 'Cups', low_alert: null, l
   assert.equal(L.combine([soyA, soyB], fast).level, 'low');
   const slow = new Map([['Soy Sauce A', { base: 28, n: 3 }]]);   // 2 a day: 10 days
   assert.equal(L.combine([soyA, soyB], slow).level, 'ok');
-  // Low stock alerts on the combined amount: 20 pieces, level 25 alerts; level 10 doesn't.
-  const row = (low) => ({ id: 'soy', stock_item: 'Soy Sauce A', stock_items: ['Soy Sauce A', 'Soy Sauce B'], low_alert: low, low_alerted_at: null });
-  let ch2 = L.lowChanges([row(25)], [soyA, soyB]);
-  assert.equal(ch2.alert.length, 1); assert.deepEqual(ch2.alert[0].count, { qty: 20, unit: 'دانە' });
-  ch2 = L.lowChanges([row(10)], [soyA, soyB]);
-  assert.equal(ch2.alert.length, 0, 'one part alone (5) is low, but together they are not');
-  // A linked stock item no longer in the list: the others still count.
-  assert.equal(L.lowChanges([row(25)], [soyA]).alert[0].count.qty, 15);
 }
 console.log('Stock links PASS: several stock items for one item (added in pieces, mixed kinds side by side, low and alerts on the total); low stock levels (counted in cartons, pieces or kilos as counted; at or below; once per drop); suggestions (both kinds, never a wrong one; rare words, extra words, sizes, supplier, unit, links already made; sure matches; links that may be wrong), empty/low/ok levels, real names link (typos, plurals, Kurdish, search names), wrong ones are blocked, buying unit only for whole numbers of it');

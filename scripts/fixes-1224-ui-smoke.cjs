@@ -86,13 +86,13 @@ const server = http.createServer((req, res)=>{
       else await page.evaluate(v=>{ const b = document.createElement('button'); b.dataset.toHistory = v; document.body.append(b); b.click(); b.remove(); }, view), assert.equal(await page.evaluate(()=>state.view), 'history');
     }
 
-    // A list inside a sheet opens over it and leaves it open.
+    // A calendar inside a sheet opens over it and leaves it open.
     await page.evaluate(()=>goView('levels')); await page.waitForFunction(()=>lv.data?.rows?.length);
-    await page.evaluate(()=>openLevel(lv.data.rows.find(r=>!['gone', 'mixed'].includes(r.state)).itemId)); await wait(450);
-    await page.locator('#lvZoneInBtn').click(); await wait(300);
+    await page.evaluate(()=>openBusyDays()); await wait(450);
+    await page.locator('#lvDayToBtn').click(); await wait(300);
     assert.equal(await page.locator('.lv-sheet:not(.out)').count(), 1, 'the sheet stays');
-    await page.locator('.sel-pop-opt').last().click(); await wait(200);
-    assert.equal(await page.locator('#lvZoneIn').inputValue(), '*'); assert.equal(await page.locator('.lv-sheet:not(.out)').count(), 1);
+    await page.locator('.day-pop .day-grid button:not(:disabled)').last().click(); await wait(200);
+    assert.equal(await page.locator('.day-pop').count(), 0); assert.equal(await page.locator('.lv-sheet:not(.out)').count(), 1);
     await page.evaluate(()=>closeSelSheet()); await wait(450);
 
     // The order code is drawn once, white when something is chosen; closing the scanner turns the camera off.

@@ -2092,7 +2092,7 @@ function goView(view, {fromOffset=0, speed=0, peek=null, keepLens=false, fromAsk
   if(view === 'transfers'){ tf.page = 'edit'; tf.id = null; tfLoad(true); }
   if(view === 'waste' || view === 'meals') klLoad(true);
   if(view === 'stock'){ pw.failed = false; stockLoad(); }
-  if(view === 'levels') lv.failed = false;
+  if(view === 'levels') lv.failed = false; else lvPageClose(true);
   render();
   scrollBox().scrollTo({top:remembered?.top || 0});
   // The swipe's preview of this page is replaced by the page itself, in the same place.
@@ -2262,7 +2262,7 @@ const TEXT_ENTRY = 'input:not([type=checkbox]):not([type=radio]):not([type=range
     const field = e.target.closest && e.target.closest(TEXT_ENTRY);
     const moved = start === null || !e.changedTouches[0] || Math.abs(e.changedTouches[0].clientY - start) > 10;
     // (The app frame needs none of this: it shrinks above the keyboard instead.)
-    if(!field || moved || field === document.activeElement || !isPhoneLayout() || inAppFrame() || !field.closest('.content')) return;
+    if(!field || moved || field === document.activeElement || !isPhoneLayout() || inAppFrame() || field.dataset.pad || !field.closest('.content')) return;   // our own number pad looks after its box itself
     const r = field.getBoundingClientRect();
     if(r.bottom < window.innerHeight * .42) return;
     const top = (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 14;
@@ -2298,7 +2298,7 @@ const TEXT_ENTRY = 'input:not([type=checkbox]):not([type=radio]):not([type=range
     const field = document.activeElement;
     if(slid && !resized && inAppFrame() && field?.matches?.(TEXT_ENTRY) && field.closest('.content')) scrollBox().scrollTop += slid;
     root.setProperty('--vv-top', top + 'px');
-    root.setProperty('--vv-height', vv.height + 'px');
+    root.setProperty('--vv-height', vv.height - (parseFloat(root.getPropertyValue('--pad-h')) || 0) + 'px');
     if(!resized || !inAppFrame() || !field?.matches?.(TEXT_ENTRY) || !field.closest('.content')) return;
     requestAnimationFrame(()=>{
       const r = field.getBoundingClientRect(), box = scrollBox().getBoundingClientRect();
@@ -2495,102 +2495,156 @@ function openSelSheet(sel){
 new MutationObserver(muts=>{ if(muts.some(m=>[...m.addedNodes].some(n=>n.nodeType === 1 && (n.matches('select') || n.querySelector('select'))))) enhanceSelects(); })
   .observe(document.documentElement, {childList:true, subtree:true});
 
-/* Our own number pad (phones). A box marked data-pad="int" or "dec" never opens the iPhone keyboard: the box
-   itself is not focusable on touch screens (so the page cannot jump), and a tap on it slides this pad up from the
-   bottom. Each key writes into the box and fires 'input', so the screen's own handlers work as with typing.
-   On a computer the boxes stay normal and are typed into. */
-const PAD_TOUCH = matchMedia('(pointer: coarse)');
+/* Our own number pad (phones and tablets; Rozh, 2026-12-24: never the phone's own). Every box for a number, a
+   PIN or a phone number gets it: the box keeps its cursor and its focus (so every form works as with typing), only
+   the phone's keyboard stays away (inputmode none) and this pad slides up. The sign-in page has its own keys.
+   On a computer the boxes are typed into. */
+const PAD_TOUCH = matchMedia('(pointer: coarse)'), PAD_BOXES = 'input:is([inputmode=numeric],[inputmode=decimal],[inputmode=tel]):not(.pin-input)';
 function enhancePads(root = document){
   if(!PAD_TOUCH.matches) return;
-  root.querySelectorAll('input[data-pad]:not(.pad-input)').forEach(inp=>{
-    inp.classList.add('pad-input'); inp.readOnly = true; inp.inputMode = 'none'; inp.tabIndex = -1;
-    inp.parentElement.dataset.padhost = '';
-  });
+  root.querySelectorAll(PAD_BOXES).forEach(inp=>{ inp.dataset.pad = {numeric:'int', decimal:'dec', tel:'tel'}[inp.inputMode]; inp.inputMode = 'none'; });
 }
 let padState = null;
+function padSpace(h){
+  document.documentElement.style.setProperty('--pad-h', h + 'px');
+  document.documentElement.classList.toggle('pad-open', h > 0);
+  window.visualViewport?.dispatchEvent(new Event('resize'));   // the app's frame and its questions end above the pad
+}
 function padClose(){
   if(!padState) return;
   const {el, input} = padState; padState = null;
-  input?.classList.remove('pad-on');
-  document.documentElement.classList.remove('pad-open');
-  document.body.style.paddingBottom = '';
+  if(document.activeElement === input) input.blur();
+  padSpace(0);
   el.classList.add('out');
-  setTimeout(()=>el.remove(), reducedMotion() ? 0 : 220);
+  setTimeout(()=>el.remove(), reducedMotion() ? 0 : 240);
 }
 function padFieldLabel(input){
-  return (input.getAttribute('aria-label') || input.closest('.field')?.querySelector('label')?.textContent || '').trim();
-}
-function padVisible(input){
-  // Brings the box above the pad with one gentle scroll, only when the pad would cover it.
-  const panel = padState?.el.querySelector('.pad-panel'); if(!panel) return;
-  const r = input.getBoundingClientRect(), bottom = window.innerHeight - panel.offsetHeight - 16, top = 90;
-  if(r.bottom > bottom) window.scrollBy({top: r.bottom - bottom, behavior: 'smooth'});
-  else if(r.top < top) window.scrollBy({top: r.top - top, behavior: 'smooth'});
+  return (input.getAttribute('aria-label') || (input.id && document.querySelector(`label[for="${CSS.escape(input.id)}"]`)?.textContent) || input.closest('.field,label')?.querySelector('label,span')?.textContent || '').trim();
 }
 function padOpen(input){
   if(padState?.input === input) return;
-  padState?.input?.classList.remove('pad-on');
-  closeSelSheet(input);
-  document.activeElement?.blur?.();
   if(!padState){
     const el = document.createElement('div');
     el.className = 'pad-sheet';
-    el.innerHTML = `<div class="pad-panel" role="group">
-      <div class="pad-head"><span class="pad-label" dir="auto"></span><button type="button" class="pad-done" data-pk="done">${esc(t('padDone'))}</button></div>
-      <div class="pad-keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k=>`<button type="button" class="pad-key${k === 'del' ? ' pad-del' : ''}" data-pk="${k}" aria-label="${k === 'del' ? esc(t('delete')) : k}">${k === 'del' ? '<svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 1h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8L1 10z"/><path d="M12 6l8 8M20 6l-8 8" stroke-linecap="round"/></svg>' : k}</button>`).join('')}</div></div>`;
+    el.innerHTML = `<div class="pad-panel" role="group" aria-label="${esc(t('padLabel'))}">
+      <div class="pad-head"><span class="pad-label" dir="auto"></span><button type="button" class="pad-done" tabindex="-1" data-pk="done">${esc(t('padDone'))}</button></div>
+      <div class="pad-keys">${['1','2','3','4','5','6','7','8','9','.','0','del'].map(k=>`<button type="button" tabindex="-1" class="pad-key${k === 'del' ? ' pad-del' : ''}" data-pk="${k}" aria-label="${k === 'del' ? esc(t('delete')) : k}">${k === 'del' ? '<svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 1h15a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8L1 10z"/><path d="m12 7 6 6M18 7l-6 6"/></svg>' : k}</button>`).join('')}</div></div>`;
     document.body.appendChild(el);
     padState = {el};
-    el.addEventListener('pointerdown', e=>e.preventDefault());
-    el.addEventListener('click', e=>{
-      const k = e.target.closest('[data-pk]')?.dataset.pk; if(!k || !padState) return;
-      if(k === 'done'){ padClose(); return; }
-      padKey(k);
-    });
-    // Holding delete clears the box.
+    // The box keeps the cursor while the keys are pressed.
+    for(const kind of ['pointerdown', 'mousedown']) el.addEventListener(kind, e=>e.preventDefault());
+    // The digit comes with the finger, not when it lifts; holding delete clears the box.
     let hold = 0;
-    const del = el.querySelector('.pad-del');
-    del.addEventListener('pointerdown', ()=>{ hold = setTimeout(()=>{ if(padState?.input){ padSet(''); hold = -1; } }, 550); });
-    ['pointerup','pointerleave','pointercancel'].forEach(ev=>del.addEventListener(ev, ()=>{ if(hold > 0) clearTimeout(hold); }));
-    del.addEventListener('click', e=>{ if(hold === -1){ e.stopImmediatePropagation(); hold = 0; } }, true);
+    el.addEventListener('pointerdown', e=>{
+      const k = e.target.closest('[data-pk]')?.dataset.pk; if(!k || k === 'done' || !padState) return;
+      haptic('selection'); padKey(k);
+      if(k === 'del') hold = setTimeout(()=>padKey('clear'), 550);
+    });
+    for(const kind of ['pointerup', 'pointercancel']) el.addEventListener(kind, e=>{ clearTimeout(hold); if(kind === 'pointerup' && e.target.closest('.pad-done')) padClose(); });
+    // A press from a screen reader has no pointer.
+    el.addEventListener('click', e=>{ const k = e.target.closest('[data-pk]')?.dataset.pk; if(k === 'done') padClose(); else if(k && e.detail === 0) padKey(k); });
   }
   padState.input = input;
-  input.classList.add('pad-on');
-  const dec = input.dataset.pad === 'dec';
-  padState.el.querySelector('[data-pk="."]').disabled = !dec;
+  const mark = padState.el.querySelector('.pad-key:nth-child(10)'), sign = {dec:'.', tel:'+'}[input.dataset.pad];
+  mark.disabled = !sign; if(sign){ mark.dataset.pk = sign; mark.textContent = sign; mark.setAttribute('aria-label', sign); }
   padState.el.querySelector('.pad-label').textContent = padFieldLabel(input);
-  document.documentElement.classList.add('pad-open');
   requestAnimationFrame(()=>{
     if(!padState) return;
-    document.body.style.paddingBottom = padState.el.querySelector('.pad-panel').offsetHeight + 'px';
-    padVisible(input);
+    const h = padState.el.querySelector('.pad-panel').offsetHeight;
+    padSpace(h);
+    // The box is brought above the pad only when the pad would cover it.
+    setTimeout(()=>{ if(padState?.input !== input) return; const r = input.getBoundingClientRect(); if(r.bottom > innerHeight - h - 12 || r.top < 70) input.scrollIntoView({block:'center', behavior:reducedMotion() ? 'auto' : 'smooth'}); }, 120);
   });
 }
-function padSet(v){
-  const input = padState?.input; if(!input) return;
-  input.value = v;
-  input.dispatchEvent(new Event('input', {bubbles: true}));
-}
 function padKey(k){
-  const input = padState?.input; if(!input || !input.isConnected){ padClose(); return; }
-  let v = input.value;
-  const max = Number(input.getAttribute('maxlength')) || 14;
-  if(k === 'del') v = v.slice(0, -1);
-  else if(k === '.'){ if(input.dataset.pad !== 'dec' || v.includes('.')) return; v = (v || '0') + '.'; }
-  else { if(v.length >= max) return; v = input.dataset.pad === 'dec' && v === '0' ? k : v + k; }
-  padSet(v);
+  const input = padState?.input; if(!input?.isConnected){ padClose(); return; }
+  if(document.activeElement !== input) input.focus({preventScroll:true});
+  if(input.readOnly || input.disabled) return;
+  if(k === 'clear'){ input.select(); document.execCommand('delete'); return; }
+  // Some boxes act on the key itself (a code's boxes step back on delete).
+  const ok = input.dispatchEvent(new window.KeyboardEvent('keydown', {key:k === 'del' ? 'Backspace' : k, bubbles:true, cancelable:true}));
+  if(!ok) return;
+  if(k === 'del'){ document.execCommand('delete'); return; }
+  const from = input.selectionStart, all = from === 0 && input.selectionEnd === input.value.length;
+  if((k === '.' || k === '+') && !all && input.value.includes(k)) return;
+  document.execCommand('insertText', false, k === '.' && (all || !input.value) ? '0.' : k);
 }
-document.addEventListener('click', e=>{
-  if(!padState && !PAD_TOUCH.matches) return;
-  if(e.target.closest('.pad-sheet')) return;
-  const host = e.target.closest('[data-padhost]');
-  // The − / + beside an amount work as they are and leave the pad as it was.
-  if(host && e.target.closest('button,a,select')) return;
-  const input = host?.querySelector('input.pad-input');
-  if(input && !input.disabled && !input.closest('[hidden]')){ padOpen(input); return; }
-  if(padState) padClose();
+/* A press on something else closes the pad only once that press is over: closing it moves the page, and the button
+   under the finger would slip away before the press counts. */
+let padPress = false;
+document.addEventListener('pointerdown', ()=>{ padPress = true; }, true);
+for(const kind of ['pointerup', 'pointercancel']) document.addEventListener(kind, ()=>setTimeout(()=>{ padPress = false; }, 40), true);
+function padLeave(){
+  setTimeout(()=>{
+    if(!padState) return;
+    const at = document.activeElement;
+    if(at === padState.input && at.isConnected || at?.matches?.('input[data-pad]:not([readonly])')) return;
+    if(padPress) padLeave(); else padClose();
+  }, 60);
+}
+document.addEventListener('focusin', e=>{
+  if(!PAD_TOUCH.matches) return;
+  if(e.target.matches?.(PAD_BOXES)) enhancePads();
+  if(e.target.matches?.('input[data-pad]') && !e.target.readOnly) padOpen(e.target); else if(padState) padLeave();
 });
-// Boxes drawn later (dialogs) get the pad too.
-new MutationObserver(muts=>{ if(PAD_TOUCH.matches && muts.some(m=>[...m.addedNodes].some(n=>n.nodeType === 1 && (n.matches('input[data-pad]') || n.querySelector('input[data-pad]'))))) enhancePads(); })
+document.addEventListener('focusout', ()=>{ if(padState) padLeave(); });
+// Boxes drawn later (dialogs, lines) get the pad too, before they can be tapped.
+new MutationObserver(muts=>{ if(!PAD_TOUCH.matches) return; if(muts.some(m=>[...m.addedNodes].some(n=>n.nodeType === 1 && (n.matches(PAD_BOXES) || n.querySelector(PAD_BOXES))))) enhancePads(); if(padState && !padState.input.isConnected) padLeave(); })
+  .observe(document.documentElement, {childList:true, subtree:true});
+
+/* Our own calendar for every day (never the browser's). The box stays and holds the day (2026-12-24), hidden under
+   a button with the day in words; the week starts on Saturday. */
+function enhanceDates(root = document){
+  root.querySelectorAll('input[type=date]:not(.sel-native)').forEach(inp=>{
+    inp.classList.add('sel-native'); inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+    const btn = document.createElement('button'), own = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+    inp._selBtn = btn; btn.type = 'button'; btn.className = 'sel-btn day-btn'; btn.setAttribute('aria-haspopup', 'dialog'); btn.innerHTML = '<span></span>' + ICON_CALENDAR;
+    const paint = ()=>{ const v = own.get.call(inp); btn.firstElementChild.textContent = v ? formatIraqDateTime(v + 'T12:00:00+03:00', {day:'numeric', month:'long', ...(v.slice(0, 4) === erbilNow().date.slice(0, 4) ? {} : {year:'numeric'})}) : t('dayPick'); btn.classList.toggle('placeholder', !v); };
+    Object.defineProperty(inp, 'value', {configurable:true, get(){ return own.get.call(inp); }, set(v){ own.set.call(inp, v); paint(); }});
+    if(inp.id){ btn.id = inp.id + 'Btn'; document.querySelector(`label[for="${CSS.escape(inp.id)}"]`)?.setAttribute('for', btn.id); }
+    inp.addEventListener('input', paint); inp.after(btn); paint();
+    btn.onclick = ()=>btn.getAttribute('aria-expanded') === 'true' ? document.querySelector('.day-pop')?._close() : openDayPop(inp, btn);
+  });
+}
+function openDayPop(inp, btn){
+  document.querySelector('.sel-pop')?._close?.();
+  const iso = (y, m, d)=>new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10), today = erbilNow().date;
+  let [y, m] = (inp.value || inp.min || today).split('-').map(Number); m--;
+  const pop = document.createElement('div');
+  pop.className = 'sel-pop day-pop' + (btn.closest('.sel-sheet,.modal-overlay') ? ' on-sheet' : ''); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', btn.textContent);
+  document.body.appendChild(pop);
+  const place = ()=>{ const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, below = innerHeight - r.bottom > h + 12; pop.style.left = Math.max(8, Math.min(isRtl() ? r.right - w : r.left, innerWidth - w - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, below ? r.bottom + 6 : r.top - h - 6)) + 'px'; };
+  const close = (focus = true)=>{ pop.remove(); btn.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', outside, true); removeEventListener('keydown', keys, true); removeEventListener('scroll', gone, true); if(focus && btn.isConnected) btn.focus({preventScroll:true}); };
+  const outside = e=>{ if(!pop.contains(e.target) && !btn.contains(e.target)) close(false); }, gone = e=>{ if(!pop.contains(e.target)) place(); };
+  const draw = focus=>{
+    const first = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 1) % 7, count = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), arrow = d=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${(d < 0) !== isRtl() ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'}"/></svg>`;
+    pop.innerHTML = `<div class="day-top"><button type="button" data-go="-1" aria-label="${esc(t('dayBefore'))}" ${inp.min && iso(y, m, 0) < inp.min ? 'disabled' : ''}>${arrow(-1)}</button><b aria-live="polite">${esc(formatIraqDateTime(iso(y, m, 15) + 'T12:00:00Z', {month:'long', year:'numeric'}))}</b><button type="button" data-go="1" aria-label="${esc(t('dayAfter'))}" ${inp.max && iso(y, m + 1, 1) > inp.max ? 'disabled' : ''}>${arrow(1)}</button></div>
+      <div class="day-grid" aria-hidden="true">${[6, 0, 1, 2, 3, 4, 5].map(w=>`<span>${esc(t('rxDays')[w])}</span>`).join('')}</div>
+      <div class="day-grid">${Array.from({length:count}, (_, i)=>{ const v = iso(y, m, i + 1); return `<button type="button" data-day="${v}"${i ? '' : ` style="grid-column-start:${first + 1}"`} class="${v === inp.value ? 'on' : ''}${v === today ? ' today' : ''}" aria-label="${esc(formatIraqDateTime(v + 'T12:00:00Z', {weekday:'long', day:'numeric', month:'long'}))}" aria-pressed="${v === inp.value}" ${(inp.min && v < inp.min) || (inp.max && v > inp.max) ? 'disabled' : ''}>${i + 1}</button>`; }).join('')}</div>`;
+    place();
+    if(focus) (pop.querySelector(`[data-day="${focus}"]:not(:disabled)`) || pop.querySelector('.on,.today') || pop.querySelector('[data-day]:not(:disabled)'))?.focus({preventScroll:true});
+  };
+  const keys = e=>{
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); return; }
+    if(e.key === 'Tab'){ const all = [...pop.querySelectorAll('button:not(:disabled)')], at = all.indexOf(document.activeElement); e.preventDefault(); e.stopPropagation(); all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus(); return; }
+    const side = isRtl() ? -1 : 1, step = {ArrowRight:side, ArrowLeft:-side, ArrowDown:7, ArrowUp:-7}[e.key], from = document.activeElement?.dataset.day;
+    if(!step || !from) return;
+    e.preventDefault(); e.stopPropagation();
+    const [a, b, c] = from.split('-').map(Number), to = iso(a, b - 1, c + step);
+    if((inp.min && to < inp.min) || (inp.max && to > inp.max)) return;
+    [y, m] = to.split('-').map(Number); m--; draw(to);
+  };
+  pop.onclick = e=>{
+    const go = e.target.closest('[data-go]'), day = e.target.closest('[data-day]');
+    if(go){ const d = new Date(Date.UTC(y, m + Number(go.dataset.go), 1)); y = d.getUTCFullYear(); m = d.getUTCMonth(); draw(); pop.querySelector(`[data-go="${go.dataset.go}"]`)?.focus({preventScroll:true}); }
+    else if(day){ haptic('selection'); inp.value = day.dataset.day; close(); for(const kind of ['input', 'change']) inp.dispatchEvent(new Event(kind, {bubbles:true})); }
+  };
+  pop._close = ()=>close(false);
+  btn.setAttribute('aria-expanded', 'true');
+  addEventListener('pointerdown', outside, true); addEventListener('keydown', keys, true); addEventListener('scroll', gone, true);
+  draw(inp.value || today);
+}
+new MutationObserver(muts=>{ if(muts.some(m=>[...m.addedNodes].some(n=>n.nodeType === 1 && (n.matches('input[type=date]') || n.querySelector('input[type=date]'))))) enhanceDates(); })
   .observe(document.documentElement, {childList:true, subtree:true});
 
 /* The top bar gains depth once the page scrolls under it, and (like an iOS
@@ -3439,7 +3493,7 @@ function itemRowHtml(i, lastQty, {qty = state.cart[i.id] || 0, unit = null, pinn
         </div>
         <div class="stepper">
           <button class="step-btn" data-dec="${esc(i.id)}" aria-label="${esc(t('decreaseQty')(i.name))}" ${qty>0?'':'disabled'}>−</button>
-          <input class="qty-input" type="number" inputmode="decimal" step="0.001" min="0" max="${MAX_QTY}" value="${qty}" aria-label="${esc(t('quantityFor')(i.name))}" data-qty="${esc(i.id)}">
+          <input class="qty-input" type="text" inputmode="decimal" autocomplete="off" value="${qty}" aria-label="${esc(t('quantityFor')(i.name))}" data-qty="${esc(i.id)}">
           <button class="step-btn" data-inc="${esc(i.id)}" aria-label="${esc(t('increaseQty')(i.name))}">+</button>
         </div>
       </div>`;
@@ -4473,7 +4527,7 @@ function unitEn(unitId){
   return u ? u.en : '';
 }
 function recordFieldLabel(k){
-  return ({recipeGroup:t('recipe_category'), lowAlert:t('lowAlertLabel'), orderLevel:t('levels'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
+  return ({recipeGroup:t('recipe_category'), lowAlert:t('lowAlertLabel'), orderLevel:t('levels'), stockCount:t('lvCountRec'), name:t('name'), phone:t('phone'), unit:t('unit'), supplier:t('supplier'), nameKu:t('kurdishLabel'), nameAr:t('arabicLabel'), reminder:t('reminderShort'), note:t('recordNote'), aliases:t('searchAliases'), available:t('availableToOrder'), buys:t('recordBuys'), kind:t('itemKindLabel'), stock:t('stockLinkLabel'), cutoff:t('cutoffShort')})[k] || k;
 }
 function recordValue(k, v){
   if(k==='aliases'){try{const aliases=JSON.parse(v);if(Array.isArray(aliases))return aliases.join(', ')||t('noValue');}catch(_){} }

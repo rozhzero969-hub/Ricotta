@@ -15,7 +15,6 @@ import { mediaOf } from '../supabase/functions/api/messages.ts';
 import { cleanTimeZone, clientIp, placeOf } from '../supabase/functions/api/geo.ts';
 import { sameWords, saveMemory, saveRoutine, toRoutine } from '../supabase/functions/api/rico-memory.ts';
 import { cleanRoutine } from '../supabase/functions/_shared/routines.ts';
-import { checkLowStock, relinkedLowStock } from '../supabase/functions/api/low-stock.ts';
 import { telegramWebhook, telegramWebhookAllowed } from '../supabase/functions/api/telegram.ts';
 import '../supabase/functions/_shared/search.js';
 import '../supabase/functions/_shared/transfers.js';
@@ -116,7 +115,7 @@ const environment = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERV
 const deno = { env: { get: key => environment[key] }, serve(fn) { handler = fn; } };
 globalThis.Deno = deno;
 const source = (await readFile(new URL('../supabase/functions/api/index.ts', import.meta.url), 'utf8')).replace(/^import .*;\n/gm, '');
-const { groupHistory } = new Function('issueWatchTicket', 'stockView', 'transfersRoute', 'recipesRoute', 'createClient', 'Deno', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'acceptsJson', 'monthKey', 'monthStart', 'turnstileConfig', 'verifyTurnstile', 'sameWords', 'reminderWords', 'saveMemory', 'saveRoutine', 'toRoutine', 'cleanRoutine', 'cleanTimeZone', 'clientIp', 'placeOf', 'checkLowStock', 'relinkedLowStock', 'rrReaderRoute', 'telegramWebhookAllowed', 'telegramWebhook', 'sendOrderReview', 'whatsAppReviewReady', stripTypeScriptTypes(source) + '\nreturn { groupHistory };')( issueWatchTicket, stockView, transfersRoute, recipesRoute, () => db, deno, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson, monthKey, monthStart,turnstileConfig,verifyTurnstile, sameWords, async () => null, saveMemory, saveRoutine, toRoutine, cleanRoutine, cleanTimeZone, clientIp, placeOf, checkLowStock, relinkedLowStock, async () => null, telegramWebhookAllowed, telegramWebhook, sendOrderReview, whatsAppReviewReady );
+const { groupHistory } = new Function('issueWatchTicket', 'stockView', 'transfersRoute', 'recipesRoute', 'createClient', 'Deno', 'BodyTooLarge', 'InvalidBody', 'isPushEndpoint', 'readJsonBody', 'securityHeaders', 'acceptsJson', 'monthKey', 'monthStart', 'turnstileConfig', 'verifyTurnstile', 'sameWords', 'reminderWords', 'saveMemory', 'saveRoutine', 'toRoutine', 'cleanRoutine', 'cleanTimeZone', 'clientIp', 'placeOf', 'rrReaderRoute', 'telegramWebhookAllowed', 'telegramWebhook', 'sendOrderReview', 'whatsAppReviewReady', stripTypeScriptTypes(source) + '\nreturn { groupHistory };')( issueWatchTicket, stockView, transfersRoute, recipesRoute, () => db, deno, BodyTooLarge, InvalidBody, isPushEndpoint, readJsonBody, securityHeaders, acceptsJson, monthKey, monthStart,turnstileConfig,verifyTurnstile, sameWords, async () => null, saveMemory, saveRoutine, toRoutine, cleanRoutine, cleanTimeZone, clientIp, placeOf, async () => null, telegramWebhookAllowed, telegramWebhook, sendOrderReview, whatsAppReviewReady );
 const call = (path, body, method = 'POST', auth = true) => handler(new Request(`https://example.supabase.co/functions/v1/api/${path}`, {
   method, headers: { 'content-type': 'application/json', ...(auth ? { 'x-session-token': token, 'x-device-id': 'device-1' } : {}) },
   ...(method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
@@ -234,20 +233,6 @@ try {
   assert.equal((await call(countdown,{action:'set',expectedVersion:marker,endsAt:deadline},'PUT')).status,400);
   errors.set('app_internal_whats_new_countdown',true);
   assert.equal((await call(countdown,null,'GET')).status,503);
-  // Low stock alert of one item: a level for a linked item, null for none; never for an unlinked one.
-  reset();
-  tables.app_items=[{id:'cups',name:'Paper cups',stock_item:'Paper Cups',low_alert:null,low_alerted_at:null},{id:'plain',name:'Plain',stock_item:null,low_alert:null}];
-  let low=await call('items/cups/low-alert',{level:4},'PUT');assert.equal(low.status,200);assert.deepEqual(await low.json(),{ok:true,lowAlert:4});
-  assert.equal(tables.app_items[0].low_alert,4);assert.equal(tables.app_items[0].low_alerted_at,null);
-  assert.ok(tables.app_audit_events.some(e=>e.payload?.fields?.[0]?.k==='lowAlert'),'the change is in the Record');
-  assert.equal((await call('items/cups/low-alert',{level:-1},'PUT')).status,400);
-  assert.equal((await call('items/cups/low-alert',{level:'x'},'PUT')).status,400);
-  assert.equal((await call('items/cups/low-alert',{},'PUT')).status,400);
-  assert.equal((await call('items/plain/low-alert',{level:4},'PUT')).status,422,'not linked: no level');
-  assert.equal((await call('items/gone/low-alert',{level:4},'PUT')).status,409);
-  low=await call('items/cups/low-alert',{level:null},'PUT');assert.equal(low.status,200);assert.equal(tables.app_items[0].low_alert,null);
-  tables.app_sessions[0].account='yunis';tables.app_devices[0].account='yunis';tables.app_sessions[0].app_accounts={roles:['history']};
-  assert.equal((await call('items/cups/low-alert',{level:4},'PUT')).status,403,'without Manage items: no');
   reset();newResult={ok:true};
   assert.equal((await call('items/merge',{keepId:'a',removeId:'b'})).status,404,'item merging was removed');
   reset();

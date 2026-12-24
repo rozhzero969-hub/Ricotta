@@ -1,6 +1,31 @@
 /* What's New is a standalone page from the account menu. Release notes are newest first.
    The live teaser is read-only here; the owner manages it in Admin. */
 const WHATS_NEW = [
+  {id:'2026-12-24-4', date:'2026-12-24', notes:{
+    en:['Order levels has a new page. Count each item once: receipts add to it, transfers take away, and only Main Storage counts.',
+      'Search the levels by name, other names or supplier, or show one supplier.',
+      'The ! button explains everything about the levels, with an example to try. Ask Rico opens Rico in the other half of the page.',
+      'Recount goes through your items one by one and shows what was different from what was expected.',
+      'Tell Rico what you have, like 4 sets of cola, and he shows a card that saves it.',
+      'Each item shows how many days it lasts, and Rico suggests levels from what really leaves the storage.',
+      'Numbers are typed on our own number pad on phones, and days are picked in our own calendar.',
+      'Fixed: levels were not saved.'],
+    ku:['ئاستەکانی داواکاری پەڕەیەکی نوێی هەیە. هەر کاڵایەک یەک جار بژمێرە: وەسڵ زیادی دەکات، گواستنەوە کەمی دەکات، و تەنها کۆگای سەرەکی دەژمێردرێت.',
+      'لە ئاستەکاندا بە ناو، ناوەکانی تر یان دابینکەر بگەڕێ، یان تەنها یەک دابینکەر پیشان بدە.',
+      'دوگمەی ! هەموو شتێک دەربارەی ئاستەکان ڕوون دەکاتەوە، لەگەڵ نموونەیەک بۆ تاقیکردنەوە. لە ریکۆ بپرسە، ریکۆ لە نیوەکەی تری پەڕەکە دەکاتەوە.',
+      'ژماردنەوە یەک بە یەک بە کاڵاکانتدا دەڕوات و پیشانی دەدات چی لەگەڵ چاوەڕوانکراو جیاواز بوو.',
+      'بە ریکۆ بڵێ چیت هەیە، وەک 4 سێت کۆلا، و کارتێک پیشان دەدات کە پاشەکەوتی دەکات.',
+      'هەر کاڵایەک پیشان دەدات بەشی چەند ڕۆژ دەکات، و ریکۆ ئاست پێشنیار دەکات لەوەی بەڕاستی لە کۆگا دەڕوات.',
+      'لە مۆبایل ژمارەکان بە دوگمەکانی خۆمان دەنووسرێن، و ڕۆژەکان لە ڕۆژژمێری خۆمان هەڵدەبژێردرێن.',
+      'چاککرا: ئاستەکان پاشەکەوت نەدەکران.'],
+    ar:['لمستويات الطلب صفحة جديدة. عُدّ كل مادة مرة واحدة: الإيصالات تزيدها والتحويلات تنقصها، ويُحسب المخزن الرئيسي فقط.',
+      'ابحث في المستويات بالاسم أو الأسماء الأخرى أو المورّد، أو اعرض مورّدًا واحدًا.',
+      'زر ! يشرح كل شيء عن المستويات مع مثال تجرّبه. وزر اسأل ريكو يفتح ريكو في النصف الآخر من الصفحة.',
+      'إعادة العدّ تمر على موادك واحدة تلو الأخرى وتُظهر ما اختلف عن المتوقع.',
+      'أخبر ريكو بما لديك، مثل 4 أطقم كولا، فيعرض بطاقة تحفظه.',
+      'تُظهر كل مادة كم يومًا تكفي، ويقترح ريكو المستويات مما يخرج فعلًا من المخزن.',
+      'تُكتب الأرقام على لوحة أرقامنا الخاصة في الهاتف، وتُختار الأيام من تقويمنا الخاص.',
+      'تم الإصلاح: لم تكن المستويات تُحفظ.']}},
   {id:'2026-12-24-3', date:'2026-12-24', notes:{
     en:['Pages change in the shape of the page you open, softly. Pressing another tab half way carries on from there.',
       'The app is dark by default. Change it in Settings, under Look.',

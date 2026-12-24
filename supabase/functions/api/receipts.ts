@@ -37,7 +37,6 @@ import { frameHelperRoute } from "./rico-frames.ts";
 import "../_shared/receipts.js";
 import { claimTransfer, transferHelperRoute, tview } from "./transfers.ts";
 import { checkRecipeAlerts } from "./recipe-alerts.ts";
-import { checkLowStock } from "./low-stock.ts";
 import { checkLevels } from "./order-levels.ts";
 import { pricesHelperRoute, takePrices } from "./rr-prices.ts";
 import { keep } from "./kept.ts";
@@ -514,11 +513,11 @@ export async function saveCatalog(db: any, b: any): Promise<{ error?: string; ok
   if (error) return { error: "save_failed" };
   // Just written: the alerts and reads that follow use this copy without reading 200 KB back.
   keep(db, CATALOG, (await catalogVersion(db)) ?? catalogStamp(savedAt)!, { data, updated_at: savedAt });
-  // New stock: items that dropped to their low stock level alert Rozh and Yunis (once per drop).
+  // New stock: items that dropped below their order level alert Rozh and Yunis (once per drop).
   // Done after the answer, so Rico never waits for it.
   // The recipes using that stock may change too (recipe-alerts.ts: Ahmad hears once per change).
   if (titems.length) {
-    const low = checkLowStock(db).then(() => checkLevels(db)).then(() => checkRecipeAlerts(db));
+    const low = checkLevels(db).then(() => checkRecipeAlerts(db));
     if ((globalThis as any).EdgeRuntime?.waitUntil) (globalThis as any).EdgeRuntime.waitUntil(low); else low.catch(() => {});
   }
   // The read for Check now: what changed is kept for the button's answer.

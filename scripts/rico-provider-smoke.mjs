@@ -38,6 +38,7 @@ const db = {
       }
       return Promise.resolve({ data: totals, error: null });
     }
+    if (name === 'app_internal_stock_use' || name === 'app_internal_stock_counts') return Promise.resolve({ data: [], error: null });
     assert.equal(name, 'app_internal_reserve_assistant');
     const id = usage.length + 1;
     usage.push({ id, device_id: args.p_device_id, account: args.p_account, model: args.p_model, input_tokens: 0, output_tokens: 0 });

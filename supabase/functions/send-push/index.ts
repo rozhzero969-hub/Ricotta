@@ -8,7 +8,7 @@
 //   - the api function, for a signed-in person:
 //       {type:"supplier-test", supplierId}        test of one supplier's reminder
 //       {type:"assistant", title, bodyEn, bodyKu, bodyAr}  a message sent through Rico
-//   - the api function, when items drop to their low stock level (api low-stock.ts):
+//   - the api function, when items drop to their order level (api order-levels.ts):
 //       {type:"low-stock", bodyEn, bodyKu, bodyAr}  to Rozh's and Yunis's signed-in phones
 //       {type:"stock-names", bodyEn, bodyKu, bodyAr}  new mistakes in Ricotta Restaurant item names, to Rozh
 //   - the api function, after a sign-in from a phone never seen before:
@@ -684,7 +684,7 @@ Deno.serve(async (req) => {
         }), new Set(["rozha"])));
       }
       case "low-stock": {
-        // Items at or below their low stock level (api low-stock.ts): Rozh's and Yunis's signed-in phones.
+        // Items at or below their order level (api order-levels.ts): Rozh's and Yunis's signed-in phones.
         const w = written(body);
         if (!w.any) return json({ error: "empty message" }, 400);
         return json(await sendReminder((lang) => ({

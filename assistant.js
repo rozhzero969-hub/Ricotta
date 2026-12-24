@@ -988,7 +988,7 @@ function renderRicoProposal(p, mi){
 function renderRicoProposalCard(p, mi){
   const done = p.status === 'applied', gone = ['dismissed','undone','expired'].includes(p.status), saving = p.status === 'saving';
   // A card for something this person may not do (Admin, Access) says so instead of offering a button.
-  const need = {new_item:'catalog', edit_item:'catalog', item_aliases:'catalog', new_supplier:'catalog', notify:'notify', streak:'assistant'}[p.kind];
+  const need = {new_item:'catalog', edit_item:'catalog', item_aliases:'catalog', new_supplier:'catalog', stock_level:'catalog', notify:'notify', streak:'assistant'}[p.kind];
   const blocked = !!need && !canDo(need) && !done && !gone;
   const actions = primaryLabel=> blocked ? `<div class="rico-card-state">${esc(t('ricoNoAccess'))}</div>` : gone
       ? `<div class="rico-card-state">${p.status==='undone'?t('ricoUndone'):p.status==='expired'?t('ricoCardOld'):t('ricoDismissed')}</div>`
@@ -1076,6 +1076,12 @@ function renderRicoProposalCard(p, mi){
     if(typeof p.url !== 'string' || !p.url.startsWith('https://pos.shaydattendance.com/')) return '';
     const name = (t('rrPages') || {})[p.page] || t('rrPages').home;
     return `<a class="rico-open" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${ICON_RR_OPEN}<span>${esc(t('rrOpenPage')(name))}</span></a>`;
+  }
+  // What the person said is in Main Storage, and the levels to keep (Rozh, 2026-12-24): saved only on Save.
+  if(p.kind === 'stock_level' && Array.isArray(p.entries) && p.entries.length){
+    const said = (n, x)=>`<bdi dir="${isRtl() ? 'rtl' : 'ltr'}">${esc(lvNum(n))} ${esc(unitLabel(x.unitId) || x.unit)}</bdi>`;
+    body = p.entries.map(x=>`<div class="rico-card-line"><span dir="auto">${esc(x.name)}${x.warn === undefined ? '' : `<small>${t('lvCardLevel')(said(x.warn, x), said(x.keep, x))}</small>`}</span>${x.count === undefined ? '' : `<b>${said(x.count, x)}${x.loose ? ` + <bdi>${esc(lvNum(x.loose))} ${esc(unitLabel(x.looseUnit) || x.looseName)}</bdi>` : ''}</b>`}</div>`).join('');
+    return ricoCard(ICON_LV_COUNT, t(p.entries.some(x=>x.count !== undefined) ? 'lvCardCount' : 'levels'), body, actions(t('save')), p);
   }
   // A routine Rico offers to keep: saved only when the person taps Save.
   if(p.kind === 'routine' && p.routine){
@@ -2122,7 +2128,7 @@ function ricoHistoryForServer(){
   return rico.messages.filter(m=>!m.streaming && !(m.role==='assistant' && !m.text && !(m.proposals||[]).length)).slice(-RICO_HISTORY_SENT).map(m=>{
     let content = ricoClean(m.text);
     (m.proposals||[]).forEach(p=>{
-      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, chart:`chart of ${p.data} by ${p.group}, ${p.from} to ${p.to}`, kitchen_check:'list of what the kitchen check found', streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
+      const what = {order:`order draft (${(p.lines||[]).length} items)`, new_item:`add item "${p.name}"`, edit_item:`edit item "${p.name}"`, item_aliases:`update aliases for ${(p.entries||[]).length} items`, new_supplier:`add supplier "${p.name}"`, stock_level:`save stock counts or order levels for ${(p.entries || []).length} items`, notify:'notification', open:p.place ? `open ${p.place} (find_in_app)` : `open ${p.screen}`, transfer_draft:`transfer draft ${p.from} to ${p.to} (saved as a draft)`, routine:`save routine "${p.routine?.text}" (${p.routine?.kind}) at ${p.routine?.time}`, routine_change:`${p.action} the saved task "${p.before}"`, stock_list:p.mode === 'missing_price' ? 'stock items without a usable last purchase price' : p.mode === 'search' ? `stock of "${p.query}" in ${p.storage}` : `list of what is low in ${p.storage}`, rr_link:`button to open Ricotta Restaurant ${p.page}`, needs_list:'list of what needs the person', price_list:'list of price changes', spend:`spending for ${p.period}`, invoice_report:`invoice report for ${p.month}${p.supplier ? ' (' + p.supplier + ')' : ''} with PDF and Excel`, invoice_research:ricoResearchNote(p), price_lookup:`last prices${p.query ? ' for "' + p.query + '"' : ''}${p.storage ? ' of items going to ' + p.storage : ''} with PDF and Excel`, chart:`chart of ${p.data} by ${p.group}, ${p.from} to ${p.to}`, kitchen_check:'list of what the kitchen check found', streak:`bring back the ${p.days}-day streak`, compare:`comparison of ${p.a?.from} to ${p.a?.to} with ${p.b?.from} to ${p.b?.to} (${p.main}) with Excel and PDF`, contact:`Call and WhatsApp buttons for ${p.name}`}[p.kind] || p.kind;
       content += ['supplier_quotes','stock_list','needs_list','price_list','spend','rr_link','invoice_report','invoice_research','price_lookup','compare','contact','chart','kitchen_check'].includes(p.kind) ? `\n[card ${what}: shown]` : `\n[card ${what}: ${p.status || 'waiting for the person'}]`;
     });
     if(m.role === 'user' && m.photo) content = '[photo] ' + content;
@@ -2497,6 +2503,19 @@ async function ricoApply(mi, id, btn){
       state.suppliers.push(next);
       logActivity({action:'add', type:'supplier', name:p.name, fields:[{k:'name',to:p.name}].concat(p.phone?[{k:'phone',to:p.phone}]:[])});
       p.doneLabel = t('savedMsg')(p.name);
+      return true;
+    }
+    if(p.kind === 'stock_level'){
+      // One after the other; what is saved is marked, so a second try sends only the rest.
+      let last = null;
+      for(const x of p.entries){
+        const path = 'order-levels/item/' + encodeURIComponent(x.itemId);
+        if(x.count !== undefined && !x.counted){ last = await api(path + '/count', {method:'POST', body:{qty:x.count, loose:x.loose || 0}}); if(!last.ok) break; x.counted = true; }
+        if(x.warn !== undefined && !x.levelled){ last = await api(path, {method:'PUT', body:{warn:x.warn, keep:x.keep}}); if(!last.ok) break; x.levelled = true; }
+      }
+      if(last?.ok && Array.isArray(last.data?.rows)) lvTake(last.data);
+      if(last && !last.ok){ await showAlert(t(last.status === 403 ? 'ricoNoAccess' : 'saveFailed')); return false; }
+      p.doneLabel = t('lvCardSaved')(p.entries.length);
       return true;
     }
     if(p.kind === 'streak'){

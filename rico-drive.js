@@ -46,7 +46,7 @@ function driveScreen(){
     if(els.length >= 220) break;
     if(el.matches('input[type=password], [autocomplete="one-time-code"], [data-pin], .pin-input')) continue;   // never a PIN or a password
     if(el.closest('#ricoSide, .rico-composer, .rico-drive-ui, #ricoMini')) continue;
-    const native = el.matches('select.sel-native');
+    const native = el.matches('.sel-native');
     if(!native && !driveVisible(el)) continue;
     if(el.matches('button, input, select, textarea') && el.disabled) continue;
     if(el.matches('.sel-btn')) continue;   // its select stands for it (picked with "choose")
@@ -116,7 +116,7 @@ async function driveMoveTo(el){
   await driveWait(60);
   const c = document.querySelector('#ricoDriveUi .rdv-cursor');
   if(!c) return;
-  const r = (el.matches('select.sel-native') && el._selBtn ? el._selBtn : el).getBoundingClientRect();
+  const r = (el._selBtn ? el._selBtn : el).getBoundingClientRect();
   c.style.transform = `translate(${Math.round(r.left + Math.min(r.width / 2, 40))}px, ${Math.round(r.top + r.height / 2)}px)`;
   await driveWait(window.__ricottaStillForTests ? 0 : 560);
 }
@@ -277,7 +277,8 @@ function ricoDriveCard(p){
 /* ---------- Talk to Rico from any screen (Rozh, 2026-12-15) ----------
    The top-bar Ask opens a small chat over the screen you are on beneath Ask, so you can ask while you work, or while Rico works. Rico is told which screen
    you are on, so "how do I ..." gets an answer for that screen. "Open" moves to Rico's own page. */
-function ricoMiniOpen(){
+/* dock: a box he fills completely instead of floating beneath Ask (the guide of Order levels, beside it). */
+function ricoMiniOpen({dock, closed} = {}){
   if(document.getElementById('ricoMini')) return ricoMiniClose();
   if(state.view === 'assistant' || document.documentElement.classList.contains('moment') || document.querySelector('.qs-full')) return;
   const box = document.createElement('section');
@@ -291,8 +292,10 @@ function ricoMiniOpen(){
       <button type="button" class="rico-mine-btn" id="ricoMineBtn" aria-label="${esc(t('ricoMine'))}" title="${esc(t('ricoMine'))}" aria-expanded="false" hidden>${RICO_MINE_IC}</button>
       ${rvButton()}
       <button type="submit" class="rm-send" aria-label="${esc(t('ricoSend'))}" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>`;
-  document.body.appendChild(box);
-  pageSky.lend(box);
+  if(dock) box.classList.add('docked');
+  (dock || document.body).appendChild(box);
+  box.onClosed = closed;
+  if(!dock) pageSky.lend(box);
   ricoMiniPaint();
   const input = box.querySelector('textarea'), send = box.querySelector('.rm-send');
   const grow = ()=>{ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; send.disabled = !input.value.trim() || rico.streaming; };
@@ -315,7 +318,7 @@ function ricoMiniOpen(){
   for(const target of [window,window.visualViewport]){
     for(const type of ['resize','scroll']) target?.addEventListener(type,anchor,{signal:watch.signal,passive:true});
   }
-  anchor();
+  if(dock) watch.abort(); else anchor();
   input.value = ricoReadDraft() || ''; grow();
   input.oninput = ()=>{ grow(); if(account === state.account) lset(ricoDraftKey(),input.value || null); };
   input.onkeydown = e=>{ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); box.querySelector('form').requestSubmit(); } if(e.key === 'Escape') ricoMiniClose(); };
@@ -362,7 +365,7 @@ function ricoMiniExpand(box){
 function renderRicoMiniHome(){
   const name = typeof ricoGreeting === 'function' ? ricoGreeting() : t('ricoName');
   return `<div class="rm-home"><span class="rm-star" aria-hidden="true">${gspark()}</span><h2 class="rm-hi" dir="auto">${esc(name)}</h2><p class="rm-sub">${esc(ricoQuietSub())}</p>
-    <div class="rm-asks">${ricoStarterChips().slice(0, 3).map(([action, text])=>`<button type="button" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''} dir="auto">${esc(text)}</button>`).join('')}</div></div>`;
+    <div class="rm-asks">${(document.querySelector('#ricoMini.docked') ? t('lvG').ask.map(x=>['', x]) : ricoStarterChips().slice(0, 3)).map(([action, text])=>`<button type="button" data-rico-ask="${esc(text)}"${action ? ` data-rico-action="${action}"` : ''} dir="auto">${esc(text)}</button>`).join('')}</div></div>`;
 }
 function ricoMiniPaint(){
   ricoMineSync();
@@ -382,7 +385,7 @@ function ricoMiniPaint(){
 function ricoMiniClose(instant){
   const box = document.getElementById('ricoMini');
   if(!box) return;
-  box.stopAnchor?.();
+  box.stopAnchor?.(); box.onClosed?.();
   // Going to Rico's own page: gone at once, so his messages and buttons are never on the page twice.
   if(instant === true){ if(state.view === 'assistant') pageSky.back(); else pageSky.gone(box); box.remove(); pageSky.sync(); return; }
   box.classList.remove('on');

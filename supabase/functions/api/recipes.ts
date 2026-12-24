@@ -19,6 +19,7 @@
 // "recipe" and "ingredient"), so Rozh sees what Ahmad did.
 // Ahmad adds every recipe himself (nothing is imported). Units only come from Manage, Units: this route
 // never creates one. Costs are worked out here, from the last price paid in Ricotta Restaurant.
+import { orderItemExtras } from "./order-levels.ts";
 import "../_shared/search.js";
 import "../_shared/transfers.js";
 import "../_shared/stock-link.js";
@@ -64,19 +65,16 @@ const str = (v: any, n: number) => typeof v === "string" && v.trim().length <= n
 const bucket = "recipe-photos";
 const MAX_PRICE = 1_000_000_000;
 
-/* The stock item names at or below a low stock level Rozh set on an ordering item linked to them
-   (several links: their amounts added together, as on the Order screen). */
-export function lowStockNames(rows: any[], titems: any[]) {
-  const L = SL(), by = new Map((titems ?? []).map((t: any) => [t.name, t])), out = new Set<string>();
-  for (const r of rows ?? []) {
-    const level = L.lowLevel(r?.low_alert);
-    if (level === null) continue;
-    const names = L.linksOf(r).filter((n: string) => by.has(n));
-    if (!names.length) continue;
-    const count = names.length === 1 ? L.counted(by.get(names[0])) : L.combine(names.map((n: string) => by.get(n))).count;
-    if (count.qty <= level + 1e-9) names.forEach((n: string) => out.add(n));
-  }
-  return out;
+/* The stock item names of the ordering items that are below their order level ("warn me below", counted in
+   Main Storage as on the Levels page). */
+async function lowStockNames(db: any, units: any[], titems: any[]) {
+  const levels = await db.from("app_order_levels").select("item_id").limit(5000), ids = (levels.data ?? []).map((l: any) => l.item_id);
+  if (levels.error || !ids.length) return new Set<string>();
+  const { data, error } = await db.from("app_items").select("id,unit_id,stock_item,stock_items").in("id", ids);
+  if (error) return new Set<string>();
+  const items = (data ?? []).map((r: any) => ({ id: r.id, unit: r.unit_id, stockItem: r.stock_item, stockItems: SL().linksOf(r) }));
+  const extra = await orderItemExtras(db, items, new Map(titems.map((t: any) => [t.name, t])), units);
+  return new Set<string>(items.filter((i: any) => extra(i).level?.low).flatMap((i: any) => i.stockItems));
 }
 
 /* A recipe as the app gets it: its category (a column, so deleting a category empties it by itself) sits
@@ -95,7 +93,7 @@ export async function loadCategories(db: any) {
 }
 
 /* Everything a recipe's cost needs, read once: the recipes, their categories, ingredients, units,
-   Ricotta Restaurant's items, the invoices kept (the last 60 days) and the low stock levels. */
+   Ricotta Restaurant's items, the invoices kept (the last 60 days) and the order levels. */
 /* The invoices for the last prices (about 500 KB with their lines). They change only when Cloud Rico
    or Rico on the Mac saves or removes some (every 15 minutes at most), and every save sets read_at, so
    the newest read_at and the count (a few bytes) say whether the copy this server keeps is still the
@@ -116,13 +114,12 @@ export function bookInvoices(db: any) {
   }).catch((error: unknown) => ({ data: null, error }));
 }
 export async function loadBook(db: any) {
-  const [r, i, u, cat, inv, low, categories] = await Promise.all([
+  const [r, i, u, cat, inv, categories] = await Promise.all([
     db.from("app_recipes").select(RECIPE_COLUMNS).order("updated_at", { ascending: false }).limit(500),
     db.from("app_recipe_ingredients").select("*").order("name").limit(2000),
-    db.from("app_units").select("id,en").order("id").limit(1000),
+    db.from("app_units").select("id,en,ku,ar").order("id").limit(1000),
     catalogOf(db),
     bookInvoices(db),
-    db.from("app_items").select("stock_item,stock_items,low_alert").not("low_alert", "is", null).limit(5000),
     loadCategories(db),
   ]);
   if (r.error || i.error || u.error) throw new Error("load_failed");
@@ -133,7 +130,7 @@ export async function loadBook(db: any) {
   const catNames = new Map<string, string>(categories.map((c: any) => [c.id, c.name]));
   return { recipes: (r.data ?? []).map(shapeRecipe), categories, catName: (x: any) => catNames.get(x?.data?.category) ?? "", ingredients: i.data ?? [], units: u.data ?? [], titems, stockAt: cat?.at ?? null, ctx,
     invoices,
-    pricesReady: !inv.error, lowNames: lowStockNames(low.error ? [] : low.data, titems) };
+    pricesReady: !inv.error, lowNames: await lowStockNames(db, u.data ?? [], titems).catch(() => new Set<string>()) };
 }
 
 /* A line kept as {ingredient, qty, unit}: qty a number with at most 3 decimals, or null while Ahmad
