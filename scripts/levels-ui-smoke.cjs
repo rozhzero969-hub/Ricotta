@@ -85,4 +85,4 @@ async function phone(engine){
     assert.deepEqual(errors, []);
   }finally{ await browser.close(); }
 }
-(async()=>{ await Promise.all([computer(), phone(chromium), phone(webkit)]); console.log('Order levels page: search, supplier, count, trail, guide, Recount, Rico card, number pad and calendar PASS'); })().catch(e=>{ console.error(e); process.exit(1); });
+(async()=>{ await Promise.all([computer(), ...[chromium, webkit].filter(e=>e === chromium || require('node:fs').existsSync(e.executablePath())).map(phone)]); console.log('Order levels page: search, supplier, count, trail, guide, Recount, Rico card, number pad and calendar PASS'); })().catch(e=>{ console.error(e); process.exit(1); });
