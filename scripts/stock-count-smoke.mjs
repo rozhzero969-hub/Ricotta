@@ -64,6 +64,14 @@ r = await call('GET', ''); assert.equal(row(r).have, 6.5, 'a receipt saved a min
 tables.app_rr_catalog[0].data.stockAt = ago(600); tables.app_rr_catalog[0].updated_at = ago(600); tables.app_rr_transfers.push({ id: 'z', status: 'moved', mode: 'real', from_zone: MAIN, to_zone: 'Kebab', moved_at: ago(1), lines: [{ item: 'Cola', unit: 'set', qty: 5 }] });
 r = await call('GET', ''); assert.deepEqual([r.b.stale, row(r).have, row(r).order, r.b.orders[0]?.lines[0].qty], [true, 1.5, 5, 5]);
 const counts = tables.app_stock_counts; tables.app_stock_counts = []; r = await call('GET', ''); assert.deepEqual([row(r).old, row(r).order, r.b.orders.length], [true, 0, 0], 'an old number nobody counted orders nothing'); tables.app_stock_counts = counts;
+// Rico: "I have 4 sets of cola, warn me below 4 and keep 6" shows a card, only for people who manage items; nothing is saved by it.
+{
+  const { _internals: I } = await import('../supabase/functions/api/assistant.ts'), cards = [], saved = tables.app_stock_counts.length, asked = { items: [{ item_id: 'cola', in_stock: 4, warn_below: 4, always_keep: 6 }] };
+  assert.equal((await I.proposeStockLevel(db, { full: false, roles: ['assistant'] }, asked, (e) => cards.push(e))).error, 'no_access'); assert.equal(cards.length, 0);
+  for (const who of [{ full: true, roles: [] }, { full: false, roles: ['catalog'] }]) assert.equal((await I.proposeStockLevel(db, who, asked, (e) => cards.push(e))).shown, true);
+  const p = cards[0].proposal; assert.deepEqual([cards.length, p.kind, p.entries[0].count, p.entries[0].warn, p.entries[0].keep], [2, 'stock_level', 4, 4, 6]);
+  assert.equal(tables.app_stock_counts.length, saved, 'nothing saved before Save is tapped');
+}
 // The trail, a recount that says how far off it was, and taking it back.
 let t = (await call('GET', '/item/cola/trail')).b; assert.deepEqual(t.moves.map((m) => [m.kind, m.qty, m.other]), [['transfer_out', -2, 'Kebab'], ['purchase_in', 4, null]]);
 r = await call('POST', '/item/cola/count', { qty: 1, loose: 6 }); assert.deepEqual([row(r).have, tables.app_stock_counts[1].expected_base], [1.25, 36], 'one set and 6 pieces');

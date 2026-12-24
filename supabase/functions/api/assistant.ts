@@ -493,14 +493,14 @@ async function toolOrderFromLevels(db: any, w: World, a: any) {
 const levelLinks = (i: any): string[] => (globalThis as any).RicottaOrderLevels.linksOf(i);
 /* How an item's stock is known, and how fast it goes. */
 function stockWords(b: Loaded, id: string) {
-  const v = itemView(b, b.items.find((i: any) => i.id === id)), c = v.count;
+  const v = itemView(b, b.items.find((i: any) => i.id === id)), c: any = v.count;
   return { in_stock: v.have, unit: v.unit, ...(v.loose ? { one_holds: `${v.loose.per} ${v.loose.unit}` } : {}),
     ...(!c ? { counted: "never: this is Ricotta Restaurant's own number" } : c.recount ? { counted: c.recount === "below" ? "more left than there was: count it again" : "its stock item changed: count it again" } : { counted: { on: c.at.slice(0, 10), was: c.qty, came_since: c.came, went_since: c.went } }),
     ...(v.perDay ? { leaves_per_day: v.perDay, lasts_days: v.lasts, ...(v.suggest ? { suggested: { warn_below: v.suggest.warn, always_keep: v.suggest.keep } } : {}) } : { leaves_per_day: "not enough movements yet" }) };
 }
 /* A card that saves what a person said: how much there is in Main Storage, and the two levels. */
 async function proposeStockLevel(db: any, w: World, a: any, emit: Emit) {
-  if (!w.can.catalog) return { error: "no_access", note: "Only people who manage items can change counts and levels. Say so briefly." };
+  if (!w.full && !w.roles.includes("catalog")) return { error: "no_access", note: "Only people who manage items can change counts and levels. Say so briefly." };
   const b = await loadBoard(db), asked = Array.isArray(a.items) ? a.items.slice(0, 40) : [], entries: any[] = [], problems: string[] = [];
   const amount = (x: unknown) => x === undefined || x === null || x === "" ? null : Number(x);
   for (const x of asked) {
@@ -530,7 +530,7 @@ async function toolOrderLevels(db: any, w: World, a: any) {
   // Asked about one item that has no level: what is known about it, so a level can be talked about.
   const bare = q && !a.low_only ? search.rank(b.items.filter((i: any) => i.kind !== "expense" && levelLinks(i).length && !b.levelOf.has(i.id) && (!sup || i.supplier_id === sup.id)), q, (i: any) => [i.name, ...(i.aliases ?? [])]).slice(0, 8) : [];
   return { stock_read: b.stockAt, stale: b.board.stale, items_with_a_level: b.board.rows.length, busy_days: b.busy.map((d: any) => `${d.name}: ${d.from_day} to ${d.to_day}, +${d.percent}%`),
-    items: found.slice(0, 60).map((r: any) => ({ name: r.name, supplier: supplierName(w, r.supplierId), unit: r.unit, warn_below: r.warn, always_keep: r.keep,
+    items: found.slice(0, 60).map((r: any) => ({ name: r.name, supplier: supplierName(w, r.supplierId), warn_below: r.warn, always_keep: r.keep,
       ...(r.have !== undefined ? { in_stock: r.have, on_the_way: r.way, order_now: r.order } : {}), ...stockWords(b, r.itemId), state: r.old ? "the stock read is too old and nobody counted it" : WHY[r.state] ?? ({ ok: "enough", low: "below its level: order", waiting: "low, but enough is on the way" } as any)[r.state] })),
     ...(bare.length ? { without_a_level: bare.map((i: any) => ({ item_id: i.id, name: i.name, supplier: supplierName(w, i.supplier_id), ...stockWords(b, i.id) })) } : {}),
     note: "Only Main Storage counts. counted: what a person counted, with every receipt added and every transfer and waste taken away since. An item that is not listed has no level: say so, never invent one. suggested comes from how much really leaves the storage: offer it, never as a fact. To set a level or a count use propose_stock_level." };
@@ -2441,7 +2441,7 @@ async function runTool(db: any, w: World, name: string, a: any, emit: Emit, auto
 }
 
 /* For local tests only (not used by the app). */
-export const _internals = { MAX_TURNS, execTools, pause, READ_ONLY_TOOLS, TOOL_BATCH, streamAnthropic, streamGemini, loadWorld, runTool, toolFindItems, toolListSuppliers, toolOrderHistory, toolPatterns, toolSuggestOrder, toolReviewDraft, toolInsights, contextBlock, proposeOrder, proposeNewItem, proposeEditItem, proposeItemAliases, MANUAL, TOOLS, moodFilter, erbilParts };
+export const _internals = { MAX_TURNS, execTools, pause, READ_ONLY_TOOLS, TOOL_BATCH, streamAnthropic, streamGemini, loadWorld, runTool, toolFindItems, toolListSuppliers, toolOrderHistory, toolPatterns, toolSuggestOrder, toolReviewDraft, toolInsights, contextBlock, proposeOrder, proposeStockLevel, proposeNewItem, proposeEditItem, proposeItemAliases, MANUAL, TOOLS, moodFilter, erbilParts };
 
 /* ---------- A chat's name ----------
    After the first answer in a new chat the app asks for a short name for it (like other AI apps):
