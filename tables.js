@@ -29,8 +29,8 @@ function tableStats(){
   return tableStatsCache;
 }
 const QUIET_MS = 30 * 86400000;
-/* An item with a low stock alert set (Manage, Items: its column and the With alert / No alert chips). */
-const itemHasAlert = i=>i.lowAlert !== null && i.lowAlert !== undefined;
+/* An item with an order level (Manage, Items: its column and the With a level / No level chips). */
+const itemHasAlert = i=>!!i.level;
 /* Manage showing expense items: the empty list says so and its button adds an expense item. */
 const expenseList = kind=> kind === 'items' && typeof manageSplit === 'function' && manageSplit() && manageKind() === 'expense';
 const emptyRows = (kind, all)=> expenseList(kind) ? emptyState(t(all ? 'noExpenseItemsYet' : 'tableNoneHere'), all && canDo('catalog') ? 'expense' : null)
@@ -47,8 +47,7 @@ const TABLES = {
       {id:'month', label:()=>t('fileOrdersMonth'), value:i=>String(tableStats().items[i.id]?.orders.size || 0), sort:i=>tableStats().items[i.id]?.orders.size || 0, end:true, short:n=>t('tableOrders')(n)},
       {id:'last', label:()=>t('fileLastOrdered'), value:i=>itemLast(i) ? timeAgo(itemLast(i)) : t('never'), sort:i=>itemLast(i) || '', short:v=>v},
       {id:'available', label:()=>t('fileAvailable'), value:i=>i.available === false ? t('fileNo') : t('fileYes'), sort:i=>i.available === false ? 1 : 0},
-      // The low stock alert: on or off only (its level shows in the item's own form).
-      {id:'alert', label:()=>t('lowAlertLabel'), value:i=>itemHasAlert(i) ? t('alertOnShort') : t('alertOffShort'), sort:i=>itemHasAlert(i) ? 0 : 1, short:v=>v},
+      {id:'alert', label:()=>t('levels'), value:i=>itemHasAlert(i) ? t('alertOnShort') : t('alertOffShort'), sort:i=>itemHasAlert(i) ? 0 : 1, short:v=>v},
       {id:'kind', label:()=>t('itemKindLabel'), value:i=>t(itemKind(i) === 'expense' ? 'kindExpense' : 'kindFood'), sort:i=>itemKind(i), text:true, hidden:true},
       {id:'note', label:()=>t('itemNoteLabel'), value:i=>i.note || '', sort:i=>i.note || '', text:true, hidden:true},
     ],

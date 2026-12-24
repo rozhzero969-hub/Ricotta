@@ -141,7 +141,8 @@ const rolesOf = (account: string, saved: unknown) => account === "rozha" ? [...R
   : Array.isArray(saved) ? ROLES.filter((r) => saved.includes(r)) : account === "ahmad" ? [] : [...DEFAULT_ROLES];
 // Account settings the app may save (Settings), and the ones with a list of choices.
 const SETTING_KEYS = new Set(["ckOne", "ricoInlineWindow", "swipe", "showLastQty", "compactRows", "soundQty", "soundSent", "soundRico", "soundError", "soundMilestone", "soundUndo", "soundNotify", "soundChat", "soundWork", "motionBg", "topStreak", "topFx", "topRico", "ricoSheet", "simpleView", "tables", "kitchenMode", "milestones", "ricoAutoStart", "tfAuto", "tourExpenses", "tourRecipes", "tourRecipes2", "recipeAlerts"]);
-const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"], notesMode: ["show", "quiet", "off"] };
+const SETTING_CHOICES: Record<string, string[]> = { darkMode: ["auto", "on", "off"], ricoStyle: ["normal", "short", "warm"],
+  startPage: ["auto", "order", "history", "receipts", "transfers", "assistant", "recipes", "recipeItems", "stock", "waste", "meals", "manage", "record", "admin", "minibar"], notesMode: ["show", "quiet", "off"] };
 // Rozh may undo an order she sent this long without typing her PIN.
 const UNDO_MS = 15 * 60_000;
 // Allowed browser origin for this app. Set ALLOWED_ORIGIN if the production

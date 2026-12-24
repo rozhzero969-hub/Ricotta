@@ -28,6 +28,16 @@ const server = http.createServer((req, res)=>{
     await page.waitForTimeout(1200);
     const wait = ms=>page.waitForTimeout(ms), live = ()=>page.evaluate(()=>window.__streams.flatMap(s=>s.getTracks()).filter(x=>x.readyState === 'live').length);
 
+    // Dark unless someone chose otherwise; the first page; Stock's marks; a page change that leaves nothing behind.
+    assert.equal(await page.evaluate(()=>{ const own = state.settings.darkMode; delete state.settings.darkMode; applyPrefs(); const d = document.documentElement.classList.contains('dark'); state.settings.darkMode = own; applyPrefs(); return d; }), true, 'dark by default');
+    const first = await page.evaluate(async()=>{ await setSetting('startPage', 'stock'); const was = state.view, out = []; for(const v of ['stock', 'nowhere', 'auto']){ state.view = 'order'; openFirstPage(v); out.push(state.view); } state.view = was; await setSetting('startPage', 'auto'); return out; });
+    assert.deepEqual(first, ['stock', 'order', 'order'], 'only a page this account has');
+    const stock = await page.evaluate(async()=>{ goView('stock'); goView('order'); goView('stock'); await new Promise(r=>setTimeout(r, 1400)); render(); const links = stkLinks();
+      return {marks:[...document.querySelectorAll('.stk-row')].every(r=>!!r.querySelector('.stk-link') === links.has(r.querySelector('.stk-name bdi').textContent)), some:document.querySelectorAll('.stk-row .stk-link').length, left:document.querySelectorAll('.page-ghost,.shaping,.gliding').length, moving:!!glide}; });
+    assert.deepEqual({...stock, some:stock.some > 0}, {marks:true, some:true, left:0, moving:false}, 'linked items are marked, the others are not');
+    // Rico's small chat never stands over a full-screen page.
+    assert.equal(await page.evaluate(async()=>{ goView('order'); ricoMiniOpen(); await openStreakSheet(); ricoMiniOpen(); const n = document.querySelectorAll('.rico-mini').length; streakPage.close(); return n; }), 0, 'no chat over the streak');
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('moment'), null, {timeout:8000});
     // Every page has its own movement, Settings and Admin have none, and the switch in Settings stills the pages but
     // not the streak, the order code or the sign-in.
     const sky = ()=>page.evaluate(()=>[document.documentElement.dataset.sky || '', pageSky.look()?.Y ?? 0, document.querySelectorAll('body > .page-sky').length]);

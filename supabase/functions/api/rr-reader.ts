@@ -10,6 +10,7 @@
 // minutes of failing, Rozh gets one alert per kind of problem, and one when it works again.
 // Called every minute by send-push's tick (POST rr-reader/tick with the cron secret); it decides here
 // what is due. Never logs or returns the PIN or the sign-in token.
+import { readMoves } from "./rr-moves.ts";
 import { nextOldWork, oldMonths, foldOldPrices, markOldUnits, OLD_DAYS, OLD_AT_ONCE, type OldState } from "./rr-old-prices.ts";
 
 type Fetch = typeof fetch;
@@ -435,8 +436,8 @@ export async function readerTick(d: TickDeps) {
   if (!d.force && st.problem && ["pin", "branch"].includes(st.problem.kind) && st.last_run_at && t0 - Date.parse(st.last_run_at) < PIN_RETRY) {
     return { did: [], problem: st.problem, waiting: true };
   }
-  // Down or too slow for 10+ minutes: tried every 5 minutes until it answers (Read now still tries at once).
-  if (!d.force && st.problem && ["down", "timeout"].includes(st.problem.kind) && st.problem.since && t0 - Date.parse(st.problem.since) >= SLOW_AFTER
+  // Down, too slow or refusing for 10+ minutes: tried every 5 minutes until it answers (Read now still tries at once).
+  if (!d.force && st.problem && ["down", "timeout", "changed"].includes(st.problem.kind) && st.problem.since && t0 - Date.parse(st.problem.since) >= SLOW_AFTER
       && st.last_run_at && t0 - Date.parse(st.last_run_at) < SLOW_EVERY - 20_000) {
     return { did: [], problem: st.problem, waiting: true };
   }
@@ -475,6 +476,9 @@ export async function readerTick(d: TickDeps) {
       // Kept at once, so a later step that fails never makes the stock look old.
       st.catalog_ok_at = nowIso(); counts.items = body.titems.length; counts.zones = body.zones.length;
       done.push("catalog");
+      // What moved in Main Storage since the last read: it keeps our own count right. A failure waits for the next read.
+      try { const n = await readMoves(d.db, client.get, t0); counts.moves = n; counts.moves_at = new Date(t0).toISOString(); delete counts.moves_error; }
+      catch (e) { counts.moves_error = String((e as Error)?.message ?? (e as any)?.code ?? e).slice(0, 200); }
       const changed = unitsChanged(before?.titems, body.titems);
       if (changed.length) {
         counts.reread = [...new Set([...(Array.isArray(counts.reread) ? counts.reread : []), ...changed])].slice(0, 100);

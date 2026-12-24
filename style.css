@@ -2160,8 +2160,8 @@ html.dark .rico-pct.up{color:#FF6961}html.dark .rico-pct.down{color:#30D158}
   /* Rico takes the window: his chats sit where the app's tabs were. The back arrow returns to the app. */
   html.rico-own .bottomnav{display:none}
   html.rico-mode .rico-page{display:block}
-  html.rico-mode .rico-head{justify-content:center;padding:0 0 10px;margin:-8px 0 14px;border-bottom:.5px solid var(--line);border-radius:0}
-  html.rico-mode .rico-head>.rico-bot,html.rico-mode .rico-head-text{display:none}
+  html.rico-mode .rico-head{justify-content:center;padding:0;margin:-8px 0 20px;border:0}
+  html.rico-mode .rico-head>.rico-bot,html.rico-mode .rico-head-text{display:none!important}
   html.rico-mode .rico-head-title{display:block;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:1.0625rem}
   html.rico-mode .rico-page.empty .rico-head{display:none}
   html.rico-mode .rico-thread{max-width:760px}
@@ -2323,11 +2323,6 @@ html.dark .item-row.low-alert{background:rgba(250,204,21,.14)}
   .item-row.low-alert.has-qty{box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.5)}
 }
 /* The setting (an item's form, and its stock sheet): on or off, then the level and its counting unit. */
-.low-alert .check-row{margin:2px 0 10px;font-size:1rem}
-.low-alert-level{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:6px}
-.field .low-alert-level label{display:inline;margin:0;font-size:.9375rem;font-weight:400;color:var(--ink)}
-.field .low-alert-level input{width:104px;flex:0 0 auto;text-align:center;font-variant-numeric:tabular-nums}
-.low-alert-level b{font-weight:600}
 /* Stock link suggestions: the best matches, one tap each, Link on the right. */
 .stock-sug{margin-top:8px;border-radius:12px;background:var(--surface-2);overflow:hidden}
 .stock-sug-title{padding:8px 12px 2px;font-size:.75rem;font-weight:600;color:var(--ink-soft)}
@@ -7572,18 +7567,18 @@ html .record-filters{margin:-6px -16px 0!important;padding:6px 16px 14px!importa
 @media (max-width:540px){html .rr-filter-chips{padding-block:6px 14px;margin-block:-6px -8px}}
 /* Both WhatsApp buttons (History's share and Recipes' Send on WhatsApp) in WhatsApp's own green #25D366 with
    white words and WhatsApp's mark (Rozh, 2026-12-18). The same colour in light and dark. */
-html :is(.hist-actions .btn.hist-wa,a.rc-wa),html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa),
-html :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{opacity:1!important;filter:none!important;}
-@media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa):hover{background:#22c55e!important}}
-html :is(.hist-actions .btn.hist-wa,a.rc-wa) svg{color:#fff;flex:none}
+html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa),html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa),
+html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa):not(:disabled):hover{opacity:1!important;filter:none!important;}
+@media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa):hover{background:#22c55e!important}}
+html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa) svg{color:#fff;flex:none}
 /* WhatsApp buttons from Rozh's two pictures (2026-12-18): light mode is WhatsApp's green tile with the white
    mark; dark mode is a near-black tile with the mark in WhatsApp green. */
-html :is(.hist-actions .btn.hist-wa,a.rc-wa),html :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{background:linear-gradient(180deg,#5cc95f,#3f9c43)!important;color:#fff!important;
+html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa),html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa):not(:disabled):hover{background:linear-gradient(180deg,#5cc95f,#3f9c43)!important;color:#fff!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 18px -10px rgba(63,156,67,.85)!important}
-html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa),html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa):not(:disabled):hover{background:linear-gradient(180deg,#2e2e2e,#161616)!important;color:#fff!important;
+html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa),html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa):not(:disabled):hover{background:linear-gradient(180deg,#2e2e2e,#161616)!important;color:#fff!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 .5px rgba(255,255,255,.08),0 8px 18px -10px rgba(0,0,0,.8)!important}
-html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa) svg{color:#5fd36a;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
-@media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa):hover{filter:brightness(1.06)!important}}
+html.dark :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa) svg{color:#5fd36a;filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+@media (hover:hover){html :is(.hist-actions .btn.hist-wa,a.rc-wa,a.btn.queue-wa):hover{filter:brightness(1.06)!important}}
 /* What Rico did as a Mac Terminal window (Rozh's pick B, 2026-12-18). Always dark, like Terminal. Long lines
    wrap under their own words, never under the time. */
 html .rr-term-wrap{position:relative}
@@ -8167,6 +8162,9 @@ html .rc-drag-ghost{transition:box-shadow .2s ease;box-shadow:0 18px 40px -12px 
 .tk-on{display:inline-flex;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tk-c{position:relative;display:inline-block;perspective:3em}
 .tk-new{display:inline-block}
+.tk-drum>b{font-weight:inherit;visibility:hidden}
+.tk-drum>i{position:absolute;inset:0;font-style:normal;text-align:center;pointer-events:none;will-change:transform,opacity}
+.tk-drum>i::before{content:attr(data-d)}
 .tk-old{position:absolute;inset:0;font-style:normal;text-align:center;pointer-events:none}
 .tk-old::before{content:attr(data-d)}
 .stepper{position:relative}
@@ -8962,7 +8960,7 @@ html .sky-on :is(.q-mark,.rm-star) .gspark path{fill:#fff}
 html .sky-on :is(.q-mark,.rm-star) .gspark{filter:drop-shadow(0 2px 14px rgba(140,240,192,.45))}
 html .sky-on .rico-intro.q-intro .q-chips .rico-chip,html .sky-on .rico-intro.q-intro .q-chips .rico-chip-ic{color:var(--on-sky-soft)}
 @media (hover:hover){html .sky-on .rico-intro.q-intro .q-chips .rico-chip:hover{background:var(--on-sky-box);color:#fff}html .sky-on .rico-response-actions button:hover{background:var(--on-sky-box);color:#fff}}
-html .sky-on .rico-head{border-color:rgba(255,255,255,.14)}
+
 html[data-sky="rico"] .rico-composer#ricoComposer{background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-sky="rico"] .rico-round{background:var(--surface);color:var(--ink)}
 html[data-sky="rico"] .rico-round:disabled{opacity:1;color:var(--ink-faint)}
@@ -9380,7 +9378,10 @@ html .queue-card.front{position:relative;z-index:10;margin:0;padding:22px 20px 1
 .queue-items span{min-width:0;overflow-wrap:anywhere}.queue-items b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
 .queue-note{margin:0 0 14px;font-size:.875rem;color:var(--ink-soft)}
 html .queue-go{width:100%;height:54px;min-height:54px;gap:9px;border-radius:999px;border:0;background:var(--lq-go);box-shadow:var(--lq-go-rim);color:#fff;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-.queue-pdf{display:block;min-height:44px;margin:6px auto 0;padding:0 18px;border:0;background:none;color:var(--tint);font:inherit;font-weight:600;font-size:.9375rem;cursor:pointer}
+html .queue-wa{width:100%;height:54px;min-height:54px;gap:10px;border-radius:999px;border:0;font-weight:600;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html .queue-wa .wa-mark{width:24px;height:24px}
+html .btn.queue-pdf{width:100%;height:50px;min-height:50px;margin-top:10px;gap:10px;border-radius:999px;font-weight:600}
+.queue-pdf .pdf-mark{width:24px;height:24px;flex:none}
 html .queue-card.pile{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;position:relative;width:calc(100% - var(--n)*24px);height:74px;margin:-28px auto 0;padding:0 20px 12px;border-radius:26px;font:inherit;text-align:start;color:var(--ink);cursor:pointer;box-shadow:0 8px 20px -16px rgba(0,0,0,.5)}
 .queue-card.pile .queue-name{font-size:.9375rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.queue-card.pile small{flex:none;font-size:.875rem;color:var(--ink-soft)}
 .queue-sent{list-style:none;margin:0;padding:0 4px}
@@ -9407,6 +9408,75 @@ html .modal-box.modal-challenge{max-width:340px;padding:28px 22px 20px;border-ra
 .push-banner-actions .btn{flex:1 1 auto;padding-inline:14px;font-size:.9375rem;white-space:nowrap}
 html .queue-card:is(.front,.pile){background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}html.dark .queue-card:is(.front,.pile){background:#1A1F1D}html.dark .queue-card.pile{background:#151A18}
 
+/* ===== 2026-12-24, second batch ===== */
+/* Light and dark change as one picture: the old look fades off the new one (changeLook in app.js). */
+html.look-now *,html.look-now ::before,html.look-now ::after{transition:none!important}
+html.look-fade::view-transition-group(*){animation:none}
+html.look-fade::view-transition-new(root){animation:none;mix-blend-mode:normal;opacity:1}
+html.look-fade::view-transition-old(root){z-index:1;mix-blend-mode:normal;animation:lookOff .42s cubic-bezier(.4,0,.2,1) both}
+@keyframes lookOff{to{opacity:0}}
+/* Stock: linked to an ordering item. */
+.stk-name bdi{unicode-bidi:isolate}
+.stk-link{display:inline-grid;place-items:center;width:22px;height:22px;margin-inline-start:8px;border-radius:50%;vertical-align:-5px;color:var(--tint);background:rgba(var(--accent-rgb),.18)}
+html.dark .stk-link{color:#7FD9AC;background:rgba(79,166,122,.28)}
+.stk-key{display:flex;align-items:center;gap:8px;margin:4px 0 12px;padding-inline-start:6px;font-size:.875rem;color:var(--ink-soft)}
+.stk-key .stk-link{margin:0;vertical-align:0}
+/* Settings: the page the app opens on. */
+.first-page-row>.sel-btn{flex:none;width:auto;min-width:156px;max-width:48%;margin-inline-start:auto}
+/* The small chat in light mode: a light page with the page's own words. */
+html .rico-mini.sky-day{background:var(--bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* The order code, the streak and the sending pages in light mode (Rozh, 2026-12-24): the same light on a light page. */
+html:not(.dark) .sel-sheet.qs-full:not([data-on=scan]) .sel-panel{color-scheme:light;color:#14211C;background:#F2F4F3}
+html:not(.dark) .qs-full:not([data-on=scan]) :is(.qs-x,.qs-seg){color:#14211C;background:rgba(255,255,255,.6);box-shadow:inset 0 1px .5px #fff,0 6px 18px -10px rgba(10,40,28,.35)}
+html:not(.dark) .qs-full:not([data-on=scan]) .qs-seg button{color:#3F504B}
+html:not(.dark) .qs-full:not([data-on=scan]) .qs-seg i{background:#1F6B4C}
+html:not(.dark) .qs-full:not([data-on=scan]) .qs-seg button[aria-selected="true"]{color:#fff}
+html:not(.dark) .qs-full:not([data-on=scan]) .qs-meta{color:#3F504B}
+html:not(.dark) .qs-full .qs-menu{color:#14211C;background:rgba(255,255,255,.97);box-shadow:inset 0 1px .5px #fff,0 0 0 .5px rgba(0,0,0,.08),0 24px 60px -16px rgba(10,40,28,.45)}
+html:not(.dark) .qs-full .qs-menu>*{color:#14211C}
+@media (hover:hover){html:not(.dark) .qs-full .qs-menu>*:hover{background:rgba(11,43,38,.07)}}
+html:not(.dark) .moment-page:not(.sign-sky):is(.ring-page,.streak-page){color:#14211C;background:#F2F4F3}
+html:not(.dark) .ring-page :is(.os-count,.os-low h2){color:#14211C}
+html:not(.dark) .ring-page .os-low p{color:#3F504B}
+html:not(.dark) .ring-page .os-low li{background:rgba(255,255,255,.72);color:#14211C}
+html:not(.dark) .ring-page .os-low button{color:#fff;background:linear-gradient(180deg,#3F9473,#256A50)}
+html:not(.dark) .ring-page .os-tick path{stroke:#14523A}
+html:not(.dark) .moment-page.streak-page{color:#3A1D10;background:#FBF7F3}
+html:not(.dark) .moment-page:is(.ring-page,.streak-page) button:focus-visible{outline-color:rgba(20,33,28,.45)}
+html:not(.dark) .sk-num{text-shadow:none}html:not(.dark) .sk-num span{color:#7A3413}
+html:not(.dark) :is(.sk-unit,.sk-again p,.sk-facts div){color:#6B4330}
+html:not(.dark) .sk-dial line{stroke:rgba(140,70,30,.24)}html:not(.dark) .sk-dial .l{stroke:#C8642A}
+html:not(.dark) .sk-low{background:rgba(255,255,255,.72);box-shadow:inset 0 1px .5px #fff,0 18px 44px -26px rgba(120,60,25,.5)}
+html:not(.dark) .sk-days li{color:#6B4330}html:not(.dark) :is(.sk-days .now,.sk-facts b){color:#3A1D10}
+html:not(.dark) .sk-days li::before{background:rgba(160,85,40,.2)}html:not(.dark) .sk-days .y+.y::before{background:#E88A4C}
+html:not(.dark) .sk-days em{background:#F6EAE1;box-shadow:inset 0 0 0 2px rgba(160,85,40,.24)}
+html:not(.dark) .sk-days .y em{background:radial-gradient(circle at 35% 28%,#FFD3AE,#F08C48 55%,#C8642A);box-shadow:0 4px 12px -4px rgba(200,100,42,.7)}
+html:not(.dark) :is(.sk-facts,.sk-again){border-color:rgba(140,70,30,.16)}html:not(.dark) .sk-facts div+div{border-color:rgba(140,70,30,.16)}
+html:not(.dark) .sk-x{color:#3A1D10;background:rgba(255,255,255,.7)}
+/* From page to page, each box by itself (pageShape in sky.js): the pages stand still and have no background of their own. */
+html .content.shaping,html .page-ghost.shaping>.content{background:none!important;will-change:auto}
+@media(max-width:899px){.first-page-row>.sel-btn{margin-inline-start:0;max-width:none}}
+/* ---------- Always see-through, clearer (Rozh, 2026-12-24): over 60% of the desktop shows, also in full screen ----------
+   The app keeps a third of Apple's frosted material (MainWindowController.swift). The page adds a thin tint, its moving
+   light as a glow over the desktop, and darker (or lighter) glass only under words. The sidebar is the same floating
+   panel as without see-through. */
+html.mac-shell.see-through{--g-window:rgba(246,250,248,.2);--g-panel:rgba(255,255,255,.52);--g-card:rgba(255,255,255,.5);--st-side:rgba(255,255,255,.34);--st-edge:rgba(255,255,255,.6)}
+html.mac-shell.see-through.dark{--g-window:rgba(8,14,12,.24);--g-panel:rgba(10,16,14,.42);--g-panel-line:rgba(255,255,255,.1);--g-card:rgba(8,12,11,.34);--st-side:rgba(8,14,12,.32);--st-edge:rgba(255,255,255,.16)}
+html.mac-shell.see-through[data-sky] #app{background:var(--g-window)!important}
+html.mac-shell.see-through .page-sky.on:not(.lent),html.mac-shell.see-through[data-sky=page] .page-sky.on:not(.lent){opacity:.3}
+html.mac-shell.see-through .sky-page{--surface:rgba(255,255,255,.52);--surface-2:rgba(255,255,255,.42);--ink-soft:#33413C;--ink-faint:#3F4E48}
+html.mac-shell.see-through.dark .sky-page{--surface:rgba(10,16,14,.42);--surface-2:rgba(255,255,255,.08);--ink-soft:#D3DAD7;--ink-faint:#C4CCC8}
+html.mac-shell.see-through.dark #app>.content{text-shadow:0 0 12px rgba(0,0,0,.35)}
+html.mac-shell.see-through.dark #app>.content :is(button,.btn,input,textarea){text-shadow:none}
+@media (min-width:960px){
+  html.mac-shell.see-through .bottomnav,html.mac-shell.see-through.rico-own #app>.rico-side{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html.mac-shell.see-through:not(.side-hidden) .bottomnav::before,html.mac-shell.see-through.rico-own #app>.rico-side::before{content:"";position:absolute;inset:12px;z-index:-1;border-radius:26px;pointer-events:none;background:var(--st-side);box-shadow:inset 0 0 0 1px var(--st-edge),0 18px 44px -22px rgba(0,0,0,.4)}
+  html.mac-shell.see-through.rico-own #app>.rico-side::before{inset:0}
+  html.mac-shell.see-through:not(.side-hidden) .bottomnav{padding-inline:22px;isolation:isolate}
+  html.mac-shell.see-through:not(.side-hidden) .bottomnav .navbtn{margin-inline-end:0}
+  html.mac-shell.see-through:not(.side-hidden) .bottomnav>.side-fold{inset-inline-end:26px}
+}
+@media (min-width:960px){html.mac-shell.see-through:not(.side-hidden) .bottomnav .nav-indicator{left:20px;right:20px;border-radius:999px}}
 /* Watch and learn • the stage frames the whole device, including during close-ups. */
 .film{
   --ease-film:cubic-bezier(.22,.84,.26,1);

@@ -1152,6 +1152,22 @@
           }
         }
       }
+    },
+    "Exit Full Screen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخروج من ملء الشاشة"
+          }
+        },
+        "ckb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دەرچوون لە پڕ بە شاشە"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -15,6 +15,7 @@
    Depends on: haloGlow, ringGlow (glow.js), canMove, featureOn (features.js), state, t, esc, api. */
 const momentRest = on=>{
   const app = document.getElementById('app');
+  if(on) ricoMiniClose(true);   // the small chat never stands over a full-screen page
   document.documentElement.classList.toggle('moment', on);
   if(app) app.inert = on;
 };
@@ -146,7 +147,7 @@ const streakPage = (()=>{
       <div class="sk-low"><p class="sk-say" role="status"></p><ul class="sk-days">${dayList(first)}</ul><div class="sk-facts"><div class="sk-next"></div><div class="sk-best"></div></div><div class="sk-again" hidden></div></div>`;
     document.body.append(el); momentRest(true);
     words(first); fit(); partV = 0; partTo = still ? goals(count).part : 0; P.f = partTo; open_ = still ? 1 : 0; P.g = 1;
-    light = haloGlow($('.mo-light'), {listen:el, still, live:frame});
+    light = haloGlow($('.mo-light'), {listen:el, still, live:frame, day:lightLook});
     if(!light?.live){ still = true; open_ = 1; el.classList.add('no-light'); }
     shape(); el.classList.add('on');
     later(()=>{ partTo = goals(count).part; }, 1500);
@@ -182,7 +183,7 @@ function ringPage(cls, label, html){
   const start = pressedAt && Date.now() - pressedAt.t < 60000 ? pressedAt : {x:innerWidth / 2, y:innerHeight * .88}; now.x = start.x; now.y = start.y;
   place();
   const lay = ()=>{ mid.style.transform = `translate3d(${now.x}px,${now.y}px,0)`; el.style.clipPath = clip < 1 ? `circle(${now.r * 1.6 * Math.min(1, clip * 8) + clip * clip * Math.hypot(innerWidth, innerHeight)}px at ${now.x}px ${now.y}px)` : 'none'; };
-  const light = ringGlow(el.querySelector('.mo-light'), {listen:el, still:false, live:dt=>{
+  const light = ringGlow(el.querySelector('.mo-light'), {listen:el, still:false, day:lightLook, live:dt=>{
     if(dt){ clip = Math.min(1, clip + dt * (.5 + clip * 2.2)); for(const k in v){ const s = k === 'r' ? gone ? 14 : 30 : 26; v[k] += ((goal[k] - now[k]) * s - v[k] * 2 * Math.sqrt(s) * (k === 'r' && !gone ? .72 : 1)) * dt; now[k] += v[k] * dt; } }
     lay(); return now;
   }});

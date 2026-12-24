@@ -57,6 +57,15 @@ enum RicottaNavigation {
         (url.scheme == "https" && url.host == "challenges.cloudflare.com") || isAppPage(url)
     }
     /// Ids of Ricotta Assistant's reminders as the page sends them: plain numbers (Ricotta Assistant's message ids) or letters, digits and
+    /// A phone number for a WhatsApp chat: country code and digits only.
+    static func isPhone(_ text: String) -> Bool { (8...15).contains(text.utf8.count) && text.utf8.allSatisfy { (48...57).contains($0) } }
+    /// A safe file name for an order: no folders, no hidden files, always one ".pdf".
+    static func pdfName(_ text: String) -> String {
+        var base = text.components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)).joined(separator: " ")
+        if base.lowercased().hasSuffix(".pdf") { base = String(base.dropLast(4)) }
+        base = String(base.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).prefix(100))
+        return (base.isEmpty ? "Order" : base) + ".pdf"
+    }
     /// dashes (UUIDs), at most 64 characters. Anything else is ignored.
     static func isReminderId(_ id: String) -> Bool {
         (1...64).contains(id.utf8.count) && id.utf8.allSatisfy { ("0"..."9").contains(Character(UnicodeScalar($0))) ||

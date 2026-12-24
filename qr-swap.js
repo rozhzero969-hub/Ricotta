@@ -81,6 +81,7 @@ async function qsReadPhoto(file){
 async function openQrSwap(opener, {fromQueue = false} = {}){
   const account = state.account;
   if(!account || !canOpen('order') || document.querySelector('.qs-full')) return;
+  ricoMiniClose(true);
   const {el, close} = openKitchenSheet('qs-full', `
     <div class="qs-glow" aria-hidden="true"></div><div class="qs-stage"></div>
     <div class="qs-cam" hidden><video playsinline muted></video></div>
@@ -108,12 +109,12 @@ async function openQrSwap(opener, {fromQueue = false} = {}){
 
   // The light behind the code (Rozh's pick, 2026-12-23): opens like a flower, then settles along the bottom.
   // The dots stay on top of it, smaller in number and quieter. It rests while the camera is on.
-  const light = ()=>{ if(!glow && canMove()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot}); if(!glow.live) glow = null; } };
+  const light = ()=>{ if(!glow && canMove()){ glow = window.qrGlow(q('.qs-glow'), {listen:stage, spot, day:lightLook}); if(!glow.live) glow = null; } };
   const lightOff = ()=>{ glow?.stop(); glow = null; };
   light();
   const drawCode = (text, dim = false)=>{
     code?.stop();
-    code = window.qrPlay(stage, text, {spot, logo, dim, still:!qsMotion(), field:glow ? .36 : 0, onTouch:kind=>{ try{ haptic(kind === 'tap' ? 'light' : 'medium'); }catch{} }});
+    code = window.qrPlay(stage, text, {spot, logo, dim, still:!qsMotion(), day:lightLook(), field:glow ? .36 : 0, onTouch:kind=>{ try{ haptic(kind === 'tap' ? 'light' : 'medium'); }catch{} }});
   };
   const makeCode = async ()=>{
     const lines = orderLinkLines(fromQueue);

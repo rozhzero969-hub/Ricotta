@@ -34,7 +34,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     private var railEvent: [String: Any]?
 
     init() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
+        let window = RicottaWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "Ricotta"
@@ -55,6 +55,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.fullScreenPrimary)
         super.init(window: window)
+        window.onFill = { [weak self] on in self?.filled(on) }
         self.toolbar = toolbar
         window.delegate = self
         // Size and position are remembered between launches.
@@ -81,6 +82,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         material.material = .sidebar
         material.blendingMode = .behindWindow
         material.state = .active
+        clearMaterial()
         pin(material, in: root)
 
         let configuration = WKWebViewConfiguration()
@@ -120,7 +122,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     private func installFlags(_ controller: WKUserContentController) {
         controller.removeAllUserScripts()
         // Only known names reach the page (Preferences reads anything else as the default).
-        var source = "window.RICOTTA_NATIVE_SHELL = true; window.RICOTTA_MAC_SHELL = true; window.RICOTTA_SEE_THROUGH = \(Preferences.seeThrough ? "true" : "false"); " +
+        var source = "window.RICOTTA_NATIVE_SHELL = true; window.RICOTTA_MAC_SHELL = true; window.RICOTTA_SEND_PDF = true; window.RICOTTA_SEE_THROUGH = \(Preferences.seeThrough ? "true" : "false"); " +
             "window.RICOTTA_APP_ICON = '\(Preferences.appIcon)'; window.RICOTTA_THEME = '\(Preferences.theme)';"
         if clearSavedSessionForPIN,
            let origin = URLComponents(url: RicottaNavigation.home, resolvingAgainstBaseURL: false),
@@ -158,7 +160,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     func seeThroughChanged() {
         installFlags(webView.configuration.userContentController) // for the next load
         send(Preferences.seeThrough ? .seeThroughOn : .seeThroughOff)
+        clearMaterial()
+        (window as? RicottaWindow)?.seeThroughChanged()
     }
+    /// See-through: only a third of the frosted material stays, so the desktop itself is seen and not just its colours.
+    /// Without it the material is whole (it shows while the app opens).
+    private func clearMaterial() { material.alphaValue = Preferences.seeThrough ? 0.3 : 1 }
 
     static var hasTouchID: Bool {
         let context = LAContext()
@@ -376,6 +383,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             board.setData(data, forType: .png)
             return
         }
+        if let event = message.body as? [String: Any], event["kind"] as? String == "send-pdf" {
+            guard let order = OrderPDF(event) else { dispatch("pdf-failed"); return }
+            order.handToWhatsApp { [weak self] word in self?.dispatch(word) }
+            return
+        }
         if let event = message.body as? [String: Any], event["kind"] as? String == "side-rail" {
             sideRail(event)
             return
@@ -464,7 +476,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { leftFullScreen() }
     func windowWillExitFullScreen(_ notification: Notification) { leftFullScreen() }
-    func windowDidExitFullScreen(_ notification: Notification) { leftFullScreen() }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        leftFullScreen()
+        (window as? RicottaWindow)?.leftNativeFullScreen()
+    }
+    /// See-through full screen keeps the window buttons, so the page keeps the room for them.
+    private func filled(_ on: Bool) {
+        if on { railOff(animated: false) } else { railFollowWindow() }
+    }
     // MARK: The folded sidebar outside the window
     /// The page asks for the pill (folded sidebar, not full screen) with its tabs and the open one, or
     /// asks for it to go. The page hides its own icons only after the app says the pill is out.
@@ -624,6 +643,113 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     private func present(_ alert: NSAlert, _ done: @escaping (NSApplication.ModalResponse) -> Void) {
         if let window, window.isVisible { alert.beginSheetModal(for: window, completionHandler: done) }
         else { done(alert.runModal()) }
+    }
+}
+
+/// The window. macOS puts a full-screen window on a black space of its own, where nothing can show through. So while
+/// "Always See-Through" is on, full screen fills the screen on the desktop instead: the menu bar and the Dock step
+/// aside (they come back at the edges of the screen), and the desktop stays behind Ricotta. Off: Apple's full screen.
+final class RicottaWindow: NSWindow {
+    var onFill: ((Bool) -> Void)?
+    private(set) var isFilled = false
+    private var before = NSRect.zero, autosave = "", fillNext = false
+    private var isNative: Bool { styleMask.contains(.fullScreen) }
+
+    override func toggleFullScreen(_ sender: Any?) {
+        if isFilled { unfill() }
+        else if Preferences.seeThrough, !isNative { fill() }
+        else { super.toggleFullScreen(sender) }
+    }
+    override func performZoom(_ sender: Any?) { if isFilled { unfill() } else { super.performZoom(sender) } }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        isFilled ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+    override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleFullScreen(_:)) {
+            item.title = isFilled || isNative ? String(localized: "Exit Full Screen") : String(localized: "Enter Full Screen")
+            return true
+        }
+        return super.validateMenuItem(item)
+    }
+    func seeThroughChanged() {
+        if Preferences.seeThrough, isNative { fillNext = true; super.toggleFullScreen(nil) }
+        else if !Preferences.seeThrough, isFilled { unfill(); super.toggleFullScreen(nil) }
+    }
+    func leftNativeFullScreen() { if fillNext { fillNext = false; fill() } }
+
+    private func fill() {
+        guard let screen = screen ?? NSScreen.main else { return }
+        before = frame
+        // The size to come back to stays the remembered one, also when Ricotta is quit like this.
+        autosave = frameAutosaveName
+        setFrameAutosaveName("")
+        isFilled = true
+        isMovable = false
+        NSApp.presentationOptions = [.autoHideDock, .autoHideMenuBar]
+        setFrame(screen.frame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        NotificationCenter.default.addObserver(self, selector: #selector(refit), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        onFill?(true)
+    }
+    private func unfill() {
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        isFilled = false
+        isMovable = true
+        NSApp.presentationOptions = []
+        setFrame(before, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        setFrameAutosaveName(autosave)
+        onFill?(false)
+    }
+    @objc private func refit() { if isFilled, let screen = screen ?? NSScreen.main { setFrame(screen.frame, display: true) } }
+    override func close() { if isFilled { unfill() }; super.close() }
+}
+
+/// An order as a PDF, handed to the supplier's WhatsApp chat (Rozh, 2026-12-24): the file goes on the clipboard, the
+/// chat opens, and it is pasted there. Sending it is always the person's own press. macOS asks once whether Ricotta
+/// may press keys (Privacy & Security); until then the file waits on the clipboard for a Command-V.
+struct OrderPDF {
+    static let whatsApp = "net.whatsapp.WhatsApp"
+    let name: String, phone: String, data: Data
+
+    init?(_ event: [String: Any]) {
+        guard let name = event["name"] as? String, let phone = event["phone"] as? String, let text = event["pdf"] as? String,
+              RicottaNavigation.isPhone(phone), text.count < 22_000_000,
+              let data = Data(base64Encoded: text), data.starts(with: Array("%PDF-".utf8)) else { return nil }
+        self.name = RicottaNavigation.pdfName(name); self.phone = phone; self.data = data
+    }
+
+    func handToWhatsApp(_ done: @escaping (String) -> Void) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Orders for WhatsApp", isDirectory: true)
+        let file = folder.appendingPathComponent(name)
+        guard let chat = URL(string: "whatsapp://send?phone=\(phone)"),
+              (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
+              (try? data.write(to: file, options: .atomic)) != nil else { done("pdf-failed"); return }
+        let board = NSPasteboard.general
+        board.clearContents()
+        guard board.writeObjects([file as NSURL]) else { done("pdf-failed"); return }
+        let copied = board.changeCount
+        let wasOpen = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.whatsApp).isEmpty
+        guard NSWorkspace.shared.open(chat) else { done("pdf-failed"); return }
+        guard CGPreflightPostEventAccess() else { _ = CGRequestPostEventAccess(); done("pdf-copied"); return }
+        paste(copied, tries: 40, settle: wasOpen ? 1.1 : 3.5, done)
+    }
+    /// Pastes only while WhatsApp is in front and the clipboard still holds this order.
+    private func paste(_ copied: Int, tries: Int, settle: Double, _ done: @escaping (String) -> Void) {
+        func ready() -> Bool {
+            NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.whatsApp && NSPasteboard.general.changeCount == copied
+        }
+        guard ready() else {
+            guard tries > 0 else { done("pdf-copied"); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { paste(copied, tries: tries - 1, settle: settle, done) }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
+            let v: CGKeyCode = 9
+            guard ready(), let down = CGEvent(keyboardEventSource: nil, virtualKey: v, keyDown: true),
+                  let up = CGEvent(keyboardEventSource: nil, virtualKey: v, keyDown: false) else { done("pdf-copied"); return }
+            down.flags = .maskCommand; up.flags = .maskCommand
+            down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+            done("pdf-pasted")
+        }
     }
 }
 

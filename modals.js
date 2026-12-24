@@ -676,10 +676,12 @@ function tickNumber(el, from, to, dir, flash = true){
   to = String(to);
   if(from == null || !TK_DIGIT.test(String(from))) from = to.replace(/./g, c=>TK_DIGIT.test(c) ? tkZero(c) : c);
   from = String(from);
-  const now = performance.now(), quick = now - (el._tkAt || -1e9) < 140;   // a held + button: just the number
+  const now = performance.now(), quick = now - (el._tkAt || -1e9) < 190;   // a held + button: the counter keeps rolling
   el._tkAt = now;
   clearTimeout(el._tk);
   const still = typeof reducedMotion === 'function' && reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if((quick || el._drum) && !still && DRUM_NUMBER.test(from) && DRUM_NUMBER.test(to)){ rollDrum(el, Number(from), Number(to)); return; }
+  drumOff(el);
   if(from === to || still || quick || !el.animate || !TK_DIGIT.test(to)){ el.classList.remove('tk-on'); el.textContent = to; return; }
   const up = dir ? dir !== 'down' : tkValue(to) >= tkValue(from);
   const f = from.length >= to.length ? from.slice(-to.length) : from.padStart(to.length, ' ');
@@ -710,21 +712,52 @@ function tickNumber(el, from, to, dir, flash = true){
   if(flash && !el.closest('.hero-card')) el.animate([{color:up ? '#1FA35C' : '#E5484D'}, {color:up ? '#1FA35C' : '#E5484D', offset:.55}, {}], {duration:end + 500, easing:'ease-out'});
   el._tk = setTimeout(()=>{ el.textContent = to; el.classList.remove('tk-on'); }, end + 60);
 }
+/* While + or − is held (Rozh, 2026-12-24): one counter that keeps rolling. It follows the amount wherever it
+   goes, each digit turning into the next (the tens as the ones pass 9), and slows to a soft stop on release.
+   The amount itself is the real text; the turning digits are only drawn over it. */
+const DRUM_NUMBER = /^\d{1,6}$/;
+function drumOff(el){ if(el?._drum){ cancelAnimationFrame(el._drum.raf); el._drum = null; el.classList.remove('tk-on'); } }
+function rollDrum(el, from, to, done){
+  const d = el._drum || (el._drum = {at:from, raf:0, last:0});
+  d.to = to; d.done = done || d.done;
+  const text = String(to);
+  el.classList.add('tk-on'); el.textContent = '';
+  d.cols = [...text].map((c, i)=>{
+    const s = document.createElement('span'); s.className = 'tk-c tk-drum'; s.innerHTML = `<b>${c}</b><i></i><i></i>`; el.appendChild(s);
+    return {p:10 ** (text.length - 1 - i), a:s.children[1], b:s.children[2]};
+  });
+  const put = (n, digit, y)=>{ n.dataset.d = digit; n.style.transform = `translateY(${(y * 78).toFixed(1)}%)`; n.style.opacity = Math.max(0, 1 - Math.abs(y) * 1.15).toFixed(3); };
+  const draw = ()=>d.cols.forEach(({p, a, b})=>{
+    const base = Math.floor(d.at / p), turn = Math.max(0, d.at % p - (p - 1));
+    put(a, base || p === 1 ? base % 10 : '', -turn); put(b, (base + 1) % 10, 1 - turn);
+  });
+  const step = now=>{
+    if(el._drum !== d) return;
+    const dt = Math.min(50, now - (d.last || now - 16)); d.last = now;
+    d.at += (d.to - d.at) * (1 - Math.exp(-dt / 70));
+    if(Math.abs(d.to - d.at) < .006 || !el.isConnected){ el._drum = null; el.textContent = String(d.to); el.classList.remove('tk-on'); d.done?.(); return; }
+    draw(); d.raf = requestAnimationFrame(step);
+  };
+  draw();
+  if(!d.raf) d.raf = requestAnimationFrame(step);
+}
 /* The amount in a box (− amount +): a box can't hold moving digits, so they are drawn exactly over it
    while its own text waits, unseen. Typing, or the next press, takes them away at once. */
 function tickInput(input, from, to){
+  const held = typeof stepHold !== 'undefined' && !!stepHold?.run && DRUM_NUMBER.test(from) && DRUM_NUMBER.test(to);
+  if(held && input._tkOver?._held){ rollDrum(input._tkOver.firstChild, Number(from), Number(to)); return; }
   input._tkOver?.remove(); input._tkOver = null; input.classList.remove('tk-wait');
-  const box = input.parentElement, now = performance.now(), quick = now - (input._tkAt || -1e9) < 140;
-  input._tkAt = now;
-  if(!box || quick || reducedMotion() || !input.animate || !input.offsetWidth) return;
+  const box = input.parentElement;
+  if(!box || reducedMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches || !input.animate || !input.offsetWidth) return;
   const over = document.createElement('span'), cs = getComputedStyle(input);
   over.className = 'tk-over'; over.setAttribute('aria-hidden', 'true');
   over.style.cssText = `left:${input.offsetLeft}px;top:${input.offsetTop}px;width:${input.offsetWidth}px;height:${input.offsetHeight}px;font:${cs.font};color:${cs.color}`;
   over.innerHTML = '<span dir="ltr"></span>';
   box.appendChild(over); input._tkOver = over; input.classList.add('tk-wait');
-  tickNumber(over.firstChild, String(from), String(to), Number(to) >= Number(from) ? 'up' : 'down', false);
   const gone = ()=>{ if(input._tkOver === over){ input._tkOver = null; input.classList.remove('tk-wait'); } over.remove(); input.removeEventListener('input', gone); };
   input.addEventListener('input', gone);
+  if(held){ over._held = true; rollDrum(over.firstChild, Number(from), Number(to), gone); return; }
+  tickNumber(over.firstChild, String(from), String(to), Number(to) >= Number(from) ? 'up' : 'down', false);
   setTimeout(gone, 900);
 }
 /* A red badge (Rozh's video, 2026-12-23): it slides in on the diagonal and pops when its number grows. */
